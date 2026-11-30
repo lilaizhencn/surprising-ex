@@ -120,7 +120,9 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                 if (reservation == null || !reservationAsset().equals(identities.asset(reservation.assetId())))
                     throw new IllegalStateException("spot amend original reservation is missing or mismatched");
                 var balance = accountBook.balance(userId, reservation.assetId());
-                if (balance == null || required > Math.addExact(balance.availableUnits(), reservation.reservedUnits()))
+                if (balance == null)
+                    throw rejected("BALANCE_NOT_FOUND", "required balance is missing");
+                if (required > Math.addExact(balance.availableUnits(), reservation.reservedUnits()))
                     throw rejected("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient for amended order");
             }
             Position position = positionKey == 0 ? null : lane.position(positionKey);

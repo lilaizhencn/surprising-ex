@@ -269,10 +269,7 @@ final class AccountOrderOperations {
         UserAccount user = lane.user(userId);
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
-        if (user == null || balance == null || balance.availableUnits() < requiredReservation) {
-            throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE",
-                    "available balance is insufficient");
-        }
+        requireAvailableReservation(user, balance, requiredReservation);
         Order order = prepared != null && !prepared.commandSlotValue() ? prepared
                 : book.accountLanesStarted()
                 ? lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position, book.retiredOwnerSequence)
@@ -305,16 +302,28 @@ final class AccountOrderOperations {
         }
         UserAccount user = book.user(userId);
         AccountBalance balance = book.balance(userId, assetId);
-        if (user == null || balance == null || balance.availableUnits() < requiredReservation) {
-            throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE",
-                    "available balance is insufficient");
-        }
+        requireAvailableReservation(user, balance, requiredReservation);
         Order order = prepareControlOrder(userId, command, commandId, symbolId);
         OrderFundsReservation reservation = order.prepareReservation(command.reservationKind(), assetId, requiredReservation);
         long userRevision = Math.incrementExact(user.revision());
         reserveOrder(order, reservation, clientKey);
         book.setUserState(userId, userRevision, user.positionMode());
         book.incrementCommandRevision();
+    }
+
+
+    /** 下单预留前区分账户不存在、币种余额不存在和可用不足；可用不足的判定保持 availableUnits 与所需预留的直接比较。 */
+    private static void requireAvailableReservation(UserAccount user, AccountBalance balance, long requiredReservation) {
+        if (user == null) {
+            throw new CoreStateRejectedException("USER_NOT_FOUND", "user does not exist");
+        }
+        if (balance == null) {
+            throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
+        }
+        if (balance.availableUnits() < requiredReservation) {
+            throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE",
+                    "available balance is insufficient");
+        }
     }
 
     Order placeTriggerChildInLane(long userId, ResolvedPlaceOrder command, UUID commandId,

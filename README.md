@@ -411,4 +411,4 @@ Historical observations and their limitations are in [PERFORMANCE_VALIDATION.md]
 
 做市周期还须区分“RPC 返回”和“成功补单”：启用参考盘口而参考数据不可用时，仍按原逻辑撤空自己的不安全报价，但应标记 `DEGRADED / REFERENCE_MARKET_UNAVAILABLE`，不能报告 `CYCLE_SUCCESS`。补单拒绝与参考不可用使用每进程最多每 5 秒一条的静态原因诊断，不记录账户、订单或余额。只有必要参考恢复、正常补单成功后，才恢复成功状态。
 
-本地做市诊断（2026-11-19）：仅重载Maker加载脱敏诊断后，现货1001/永续604实测出现Core `INSUFFICIENT_AVAILABLE_BALANCE` 补单拒绝，API/WS可通但盘口仍空。该码同时覆盖账户/币种余额缺失或可用不足，不据此自动充值、解冻或调整风控；详细运行包校验与验证边界见 `PERFORMANCE_VALIDATION.md`。
+本地做市诊断（2026-11-19）：仅重载Maker加载脱敏诊断后，现货1001/永续604实测出现Core补单拒绝，API/WS可通但盘口仍空。当时下单预留把账户不存在、币种余额不存在和可用不足都映射为 `INSUFFICIENT_AVAILABLE_BALANCE`，因此不能只凭该码自动充值、解冻或调整风控。当前下单预留已拆成 `USER_NOT_FOUND`、`BALANCE_NOT_FOUND`、`INSUFFICIENT_AVAILABLE_BALANCE`；详细运行包校验与验证边界见 `PERFORMANCE_VALIDATION.md`。

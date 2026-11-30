@@ -11,14 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
-import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 基于 Nacos 服务发现的动态 Aeron 集群拓扑提供者。
- * 自动从 Nacos 发现指定产品线的集群成员实例，提取主机地址并按 nodeId 严格排序；
- * 在未发现或异常时自动回退到 fallback 静态配置。
+ * 基于 Nacos 服务发现的 Aeron 集群拓扑提供者。
+ * 从 Nacos 发现指定产品线的集群成员，提取主机地址并按 nodeId 排序；
+ * 未发现、实例数不符合或查询异常时直接失败，不回退静态配置或上次成功结果。
  */
 public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyProvider, AutoCloseable {
 
@@ -28,38 +27,37 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
     private final boolean ownsNamingService;
     private final String serviceName;
     private final String group;
-    private final AeronClusterTopologyProvider fallback;
-    private final Map<ProductLine, List<String>> cache = new ConcurrentHashMap<>();
 
-    public NacosAeronClusterTopologyProvider(String serverAddr, AeronClusterTopologyProvider fallback) {
-        this(serverAddr, "surprising-aeron-core", "DEFAULT_GROUP", fallback);
+    public NacosAeronClusterTopologyProvider(String serverAddr) {
+        this(serverAddr, "surprising-aeron-core", "DEFAULT_GROUP");
     }
 
-    public NacosAeronClusterTopologyProvider(String serverAddr, String serviceName, String group, AeronClusterTopologyProvider fallback) {
-        this(createNamingService(serverAddr), true, serviceName, group, fallback);
+    public NacosAeronClusterTopologyProvider(String serverAddr, String serviceName, String group) {
+        this(createNamingService(serverAddr), true, serviceName, group);
     }
 
-    public NacosAeronClusterTopologyProvider(NamingService namingService, AeronClusterTopologyProvider fallback) {
-        this(namingService, false, "surprising-aeron-core", "DEFAULT_GROUP", fallback);
+    public NacosAeronClusterTopologyProvider(NamingService namingService) {
+        this(namingService, false, "surprising-aeron-core", "DEFAULT_GROUP");
     }
 
-    public NacosAeronClusterTopologyProvider(
+    NacosAeronClusterTopologyProvider(
             NamingService namingService,
             boolean ownsNamingService,
             String serviceName,
-            String group,
-            AeronClusterTopologyProvider fallback) {
+            String group) {
         this.namingService = Objects.requireNonNull(namingService, "namingService");
         this.ownsNamingService = ownsNamingService;
         this.serviceName = (serviceName == null || serviceName.isBlank()) ? "surprising-aeron-core" : serviceName.trim();
         this.group = (group == null || group.isBlank()) ? "DEFAULT_GROUP" : group.trim();
-        this.fallback = fallback;
     }
 
     private static NamingService createNamingService(String serverAddr) {
+        if (serverAddr == null || serverAddr.isBlank()) {
+            throw new IllegalStateException("Nacos server address is required for Aeron topology discovery");
+        }
         try {
             Properties properties = new Properties();
-            properties.put(PropertyKeyConst.SERVER_ADDR, (serverAddr == null || serverAddr.isBlank()) ? "127.0.0.1:8848" : serverAddr.trim());
+            properties.put(PropertyKeyConst.SERVER_ADDR, serverAddr.trim());
             return NamingFactory.createNamingService(properties);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to create Nacos NamingService for Aeron topology: " + e.getMessage(), e);
@@ -69,42 +67,37 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
     @Override
     public List<String> lookupHostnames(ProductLine productLine) {
         Objects.requireNonNull(productLine, "productLine");
+        List<Instance> instances;
         try {
-            List<Instance> instances = namingService.selectInstances(serviceName, group, true);
-            if (instances != null && !instances.isEmpty()) {
-                List<Instance> matched = instances.stream()
-                        .filter(inst -> {
-                            Map<String, String> meta = inst.getMetadata();
-                            return meta != null && productLine.name().equalsIgnoreCase(meta.get("productLine"));
-                        })
-                        .sorted(Comparator.comparingInt(this::extractNodeId))
-                        .toList();
-
-                if (matched.size() == 1 || matched.size() == ProductLineClusterLayout.MEMBER_COUNT) {
-                    List<String> hostnames = matched.stream().map(Instance::getIp).toList();
-                    cache.put(productLine, hostnames);
-                    log.debug("Resolved Aeron cluster hostnames from Nacos productLine={} hostnames={}", productLine, hostnames);
-                    return hostnames;
-                } else if (!matched.isEmpty()) {
-                    log.warn("Nacos returned unexpected instance count ({}) for productLine={}, required 1 or 3",
-                            matched.size(), productLine);
-                }
-            }
+            instances = namingService.selectInstances(serviceName, group, true);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException(failureMessage(productLine), e);
         } catch (Exception e) {
-            log.warn("Failed to query Aeron cluster topology from Nacos (serviceName={}): {}", serviceName, e.getMessage());
+            throw new IllegalStateException(failureMessage(productLine), e);
         }
+        if (instances == null || instances.isEmpty()) {
+            throw new IllegalStateException(failureMessage(productLine) + ": Nacos returned no instances");
+        }
+        List<Instance> matched = instances.stream()
+                .filter(inst -> {
+                    Map<String, String> meta = inst.getMetadata();
+                    return meta != null && productLine.name().equalsIgnoreCase(meta.get("productLine"));
+                })
+                .sorted(Comparator.comparingInt(this::extractNodeId))
+                .toList();
+        if (matched.size() != 1 && matched.size() != ProductLineClusterLayout.MEMBER_COUNT) {
+            throw new IllegalStateException(failureMessage(productLine)
+                    + ": Nacos returned unexpected instance count (" + matched.size() + "), required 1 or "
+                    + ProductLineClusterLayout.MEMBER_COUNT);
+        }
+        List<String> hostnames = matched.stream().map(Instance::getIp).toList();
+        log.debug("Resolved Aeron cluster hostnames from Nacos productLine={} hostnames={}", productLine, hostnames);
+        return hostnames;
+    }
 
-        // 尝试从本地缓存返回
-        List<String> cached = cache.get(productLine);
-        if (cached != null && !cached.isEmpty()) {
-            return cached;
-        }
-
-        if (fallback != null) {
-            return fallback.lookupHostnames(productLine);
-        }
-        throw new IllegalStateException("Failed to resolve Aeron cluster topology from Nacos for productLine="
-                + productLine + " (serviceName=" + serviceName + ", group=" + group + ") and no fallback is configured");
+    private String failureMessage(ProductLine productLine) {
+        return "Failed to resolve Aeron cluster topology from Nacos for productLine="
+                + productLine + " (serviceName=" + serviceName + ", group=" + group + ")";
     }
 
     private int extractNodeId(Instance instance) {

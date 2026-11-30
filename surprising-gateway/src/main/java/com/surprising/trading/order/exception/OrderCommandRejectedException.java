@@ -22,6 +22,8 @@ public final class OrderCommandRejectedException extends RuntimeException {
             case LEVERAGE_REPRICE_INCREASE_BLOCKED -> "Only lowering leverage is supported while repricing margin.";
             case OPTION_LEVERAGE_UNSUPPORTED -> "Leverage adjustment is unavailable for this option contract.";
             case INSUFFICIENT_BALANCE, INSUFFICIENT_AVAILABLE_BALANCE -> "Insufficient available balance.";
+            case USER_NOT_FOUND -> "The trading account does not exist.";
+            case BALANCE_NOT_FOUND -> "The requested asset balance does not exist.";
             case POSITION_MODE_SWITCH_BLOCKED -> "Close positions and cancel open orders before changing position mode.";
             case POSITION_NOT_FOUND -> "The position is no longer open. Refresh and try again.";
             case ORDER_NOT_FOUND, ENTITY_NOT_FOUND -> "The requested order or record is no longer available.";

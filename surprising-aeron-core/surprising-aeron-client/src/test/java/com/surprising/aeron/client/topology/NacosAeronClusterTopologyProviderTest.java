@@ -18,61 +18,83 @@ import static org.mockito.Mockito.when;
 class NacosAeronClusterTopologyProviderTest {
 
     @Test
-    @DisplayName("当 Nacos 无实例时应平滑回退到 fallback 静态配置")
-    void shouldFallbackWhenNoInstances() throws Exception {
+    @DisplayName("Nacos 无实例时应直接失败，不回退静态地址")
+    void shouldFailWhenNoInstances() throws Exception {
         NamingService namingService = Mockito.mock(NamingService.class);
         when(namingService.selectInstances(eq("surprising-aeron-core"), eq("DEFAULT_GROUP"), anyBoolean()))
                 .thenReturn(List.of());
 
-        AeronClusterTopologyProvider fallback = AeronClusterTopologyProvider.ofStatic(List.of("127.0.0.1"));
-        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(
-                namingService, false, "surprising-aeron-core", "DEFAULT_GROUP", fallback)) {
-            List<String> hostnames = provider.lookupHostnames(ProductLine.SPOT);
-            assertThat(hostnames).containsExactly("127.0.0.1");
+        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(namingService)) {
+            assertThatThrownBy(() -> provider.lookupHostnames(ProductLine.SPOT))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Failed to resolve Aeron cluster topology from Nacos")
+                    .hasMessageContaining("Nacos returned no instances")
+                    .hasMessageNotContaining("127.0.0.1");
         }
     }
 
     @Test
-    @DisplayName("当 Nacos 存在 3 节点实例时应按 nodeId 升序解析主机列表")
+    @DisplayName("Nacos 存在 3 节点实例时应按 nodeId 升序解析主机列表")
     void shouldResolveThreeNodesOrderedByNodeId() throws Exception {
         NamingService namingService = Mockito.mock(NamingService.class);
 
-        Instance node2 = new Instance();
-        node2.setIp("10.0.0.3");
-        node2.setMetadata(Map.of("productLine", "SPOT", "nodeId", "2"));
+        Instance node2 = instance("10.0.0.3", "2");
+        Instance node0 = instance("10.0.0.1", "0");
+        Instance node1 = instance("10.0.0.2", "1");
 
-        Instance node0 = new Instance();
-        node0.setIp("10.0.0.1");
-        node0.setMetadata(Map.of("productLine", "SPOT", "nodeId", "0"));
-
-        Instance node1 = new Instance();
-        node1.setIp("10.0.0.2");
-        node1.setMetadata(Map.of("productLine", "SPOT", "nodeId", "1"));
-
-        // 打乱顺序模拟 Nacos 返回
         when(namingService.selectInstances(eq("surprising-aeron-core"), eq("DEFAULT_GROUP"), anyBoolean()))
                 .thenReturn(List.of(node2, node0, node1));
 
-        AeronClusterTopologyProvider fallback = AeronClusterTopologyProvider.ofStatic(List.of("127.0.0.1"));
-        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(
-                namingService, false, "surprising-aeron-core", "DEFAULT_GROUP", fallback)) {
-            List<String> hostnames = provider.lookupHostnames(ProductLine.SPOT);
-            assertThat(hostnames).containsExactly("10.0.0.1", "10.0.0.2", "10.0.0.3");
+        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(namingService)) {
+            assertThat(provider.lookupHostnames(ProductLine.SPOT))
+                    .containsExactly("10.0.0.1", "10.0.0.2", "10.0.0.3");
         }
     }
 
     @Test
-    @DisplayName("当 Nacos 无实例且未配置显式 fallback 时应快速失败而非静默回退到 127.0.0.1")
-    void shouldFailFastWhenNoInstancesAndNoFallback() throws Exception {
+    @DisplayName("查询异常后即使此前成功过，也不返回上次主机列表")
+    void shouldNotReuseLastSuccessfulHostsWhenDiscoveryFails() throws Exception {
         NamingService namingService = Mockito.mock(NamingService.class);
         when(namingService.selectInstances(eq("surprising-aeron-core"), eq("DEFAULT_GROUP"), anyBoolean()))
-                .thenReturn(List.of());
+                .thenReturn(List.of(instance("10.0.0.1", "0")))
+                .thenThrow(new RuntimeException("nacos unavailable"));
 
-        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(
-                namingService, false, "surprising-aeron-core", "DEFAULT_GROUP", null)) {
+        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(namingService)) {
+            assertThat(provider.lookupHostnames(ProductLine.SPOT)).containsExactly("10.0.0.1");
             assertThatThrownBy(() -> provider.lookupHostnames(ProductLine.SPOT))
                     .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("no fallback is configured");
+                    .hasMessageContaining("Failed to resolve Aeron cluster topology from Nacos")
+                    .hasMessageNotContaining("10.0.0.1");
         }
+    }
+
+    @Test
+    @DisplayName("实例数不符合要求时应失败，不回退静态地址")
+    void shouldFailWhenInstanceCountIsUnexpected() throws Exception {
+        NamingService namingService = Mockito.mock(NamingService.class);
+        when(namingService.selectInstances(eq("surprising-aeron-core"), eq("DEFAULT_GROUP"), anyBoolean()))
+                .thenReturn(List.of(instance("10.0.0.1", "0"), instance("10.0.0.2", "1")));
+
+        try (NacosAeronClusterTopologyProvider provider = new NacosAeronClusterTopologyProvider(namingService)) {
+            assertThatThrownBy(() -> provider.lookupHostnames(ProductLine.SPOT))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("unexpected instance count (2)")
+                    .hasMessageNotContaining("127.0.0.1");
+        }
+    }
+
+    @Test
+    @DisplayName("未提供 Nacos 地址时不能默认连 127.0.0.1:8848")
+    void shouldRequireServerAddress() {
+        assertThatThrownBy(() -> new NacosAeronClusterTopologyProvider(" "))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Nacos server address is required");
+    }
+
+    private static Instance instance(String ip, String nodeId) {
+        Instance node = new Instance();
+        node.setIp(ip);
+        node.setMetadata(Map.of("productLine", "SPOT", "nodeId", nodeId));
+        return node;
     }
 }

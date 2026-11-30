@@ -53,6 +53,10 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
                     topology.productLine(), topology.nodeId());
             return;
         }
+        if (properties.serverAddr().isBlank()) {
+            throw new IllegalStateException(
+                    "Nacos server address is required when Aeron node registration is enabled");
+        }
         initNamingService();
         registerWithRetry();
     }
