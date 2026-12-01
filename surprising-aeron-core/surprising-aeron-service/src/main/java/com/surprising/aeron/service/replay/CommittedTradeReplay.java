@@ -20,44 +20,35 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 
 /** 独立导出工作进程使用的确定性交易回放副本。 */
+@Accessors(fluent = true, chain = false)
 public final class CommittedTradeReplay implements AutoCloseable {
     private final TradingCore state;
     private final RealtimeOutbox outbox = new RealtimeOutbox(65536, 32 * 1024 * 1024);
     private final com.surprising.aeron.service.realtime.TradingRealtimeBoundary.StateCapture capture;
     private com.surprising.aeron.service.funding.FundingSettlementService.FundingResult fundingResult;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private CommittedFundingPage fundingPage;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private CommittedDeliveryPage deliveryPage;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private CommittedCommandResult commandResult;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private CommittedBalanceFlow balanceFlow;
     private final Map<Long, Long> algoByChild = new HashMap<>();
-    @Accessors(fluent = true, chain = false)
     @Getter
     private List<CoreAlgoOrderView> algoChanges = List.of();
     private final ArrayList<LiquidationChange> liquidationChanges = new ArrayList<>();
 
-    /** 当前 apply 已完成的强平变化。 */
     public List<LiquidationChange> liquidationChanges() { return List.copyOf(liquidationChanges); }
 
-    /** 创建指定产品线空运行时或从快照恢复，挂载只采集订单投影的实时捕获器与资金费观察器，再遍历已有算法父单重建子单路由。 */
     public CommittedTradeReplay(ProductLine product, byte[] snapshot) {
         this(product, snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().selfTradeAllowedUsers());
     }
 
-    /** 创建带显式自成交白名单的确定性交易回放副本。 */
     public CommittedTradeReplay(ProductLine product, byte[] snapshot, Set<Long> selfTradeAllowedUsers) {
         var config = com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()
                 .withSelfTradeAllowedUsers(selfTradeAllowedUsers);
-        state =
-                snapshot == null
-                        ? new TradingCore(product, config)
+        state = snapshot == null ? new TradingCore(product, config)
                         : TradingCore.fromSnapshot(product, snapshot, config);
         state.parkOnIdle(true);
         state.assertClusterCallbackComplete();
@@ -68,7 +59,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         forEachRetainedAlgo(ignored -> {});
     }
 
-    /** 清上次导出结果后解码，拒绝跨产品帧、跳过外部查询。捕获丢失或未完成即报错，调用方不得前移检查点。finally 只中止捕获，不承诺回滚已执行副本。 */
     public List<RealtimeFrame> apply(byte[] bytes, long timestamp, long logPosition) {
         algoChanges = List.of();
         liquidationChanges.clear();
@@ -82,8 +72,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
             throw new IllegalArgumentException("cross-product replay message");
         if (command.header().kind() == WireMessageKind.QUERY) return List.of();
         var balanceTarget = balanceFlowTarget(command);
-        var beforeBalance = balanceTarget == null ? null
-                : balanceUnits(balanceTarget.userId(), balanceTarget.asset());
+        var beforeBalance = balanceTarget == null ? null : balanceUnits(balanceTarget.userId(), balanceTarget.asset());
         var delivery = deliveryCommand(command);
         var deliveryBalances = delivery == null ? List.<BeforeDeliveryBalance>of() : deliveryBalances(delivery, timestamp, logPosition);
         long dropped = outbox.droppedBatches(), failures = capture.failures();
@@ -160,8 +149,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                         command.header().commandId(), command.header().messageType(), clientOrderId, instrumentId,
                         status, code, applied, logPosition, timestamp, cancelResults);
             }
-            if (balanceTarget != null && commandResult != null
-                    && commandResult.status() == ResponseStatus.APPLIED) {
+            if (balanceTarget != null && commandResult != null && commandResult.status() == ResponseStatus.APPLIED) {
                 var afterBalance = balanceUnits(balanceTarget.userId(), balanceTarget.asset());
                 var delta = afterBalance.subtract(beforeBalance);
                 if (delta.signum() != 0 || command.header().messageType() == CoreMessageType.ADJUST_BALANCE
@@ -190,8 +178,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 if (!flows.isEmpty()) deliveryPage = new CommittedDeliveryPage(state.productLine(), timestamp, delivery, flows);
             }
             capture.commit(state.realtimeExportSequence());
-            if (outbox.droppedBatches() != dropped || capture.failures() != failures)
-                throw new IllegalStateException(
+            if (outbox.droppedBatches() != dropped || capture.failures() != failures) throw new IllegalStateException(
                         "reliable replay event capture incomplete; checkpoint must not advance");
             var changes = new ArrayList<RealtimeFrame>();
             byte[] encoded;
@@ -208,10 +195,8 @@ public final class CommittedTradeReplay implements AutoCloseable {
         }
     }
 
-    /** 读取回放副本当前记录的复制业务时间。 */
     public long clusterTimestamp() { return state.currentClusterTimestamp(); }
 
-    /** Baseline existing retained orders once at exporter startup, before following new commands. */
     public List<CoreTradeFeeObservation> retainedTradeFeeBaselines() {
         var accountBook = state.accountBook();
         boolean acquired = false;
@@ -236,7 +221,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         }
     }
 
-    /** Export worker only: observes authoritative cumulative fees after the original settlement. */
     public List<CoreTradeFeeObservation> tradeFeeObservations(List<RealtimeFrame> changes) {
         var latest = new LinkedHashMap<Long, CoreOrderStateView>();
         for (var frame : changes) {
@@ -288,7 +272,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         }
     }
 
-    /** 在既有 Owner 账户访问边界读单资产可用加冻结总额，以 BigInteger 求和。 */
     private java.math.BigInteger balanceUnits(long user, String asset) {
         Integer id = state.identities().findAssetId(asset);
         if (id == null) return java.math.BigInteger.ZERO;
@@ -306,8 +289,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 acquired = true;
             }
             var balance = accountBook.balance(user, id);
-            return balance == null ? java.math.BigInteger.ZERO
-                    : java.math.BigInteger.valueOf(balance.availableUnits())
+            return balance == null ? java.math.BigInteger.ZERO : java.math.BigInteger.valueOf(balance.availableUnits())
                             .add(java.math.BigInteger.valueOf(balance.lockedUnits()));
         } finally {
             if (acquired) accountBook.releaseOwnerLaneAccess();
@@ -317,7 +299,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
     /** 本次余额或转账命令要比较的用户、资产与可空转账元数据，由辅助解析构造，不另存账户状态。 */
     private record BalanceFlowTarget(long userId, String asset, TransferFundsCommand transfer) {}
 
-    /** 显式冷查询本回放副本的组合财务状态，先收集待完成转账双方用户供快照判断。 */
     public com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot portfolioSnapshot(long asOf, long maximumMarkAgeMillis) {
         var pendingUsers = new HashSet<Long>();
         state.pendingTransfers().values().forEach(transfer -> {
@@ -328,7 +309,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 asOf, maximumMarkAgeMillis, pendingUsers);
     }
 
-    /** 遍历本副本保留的算法路由，查询实际父单并更新子单索引，再交给消费者。 */
     public void forEachRetainedAlgo(java.util.function.Consumer<CoreAlgoOrderView> consumer) {
         state.algoOrderIndex().forEachRoute(route -> {
             var value = readAlgo(route.userId(), route.algoOrderId());
@@ -352,7 +332,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         }
     }
 
-    /** 从成功父单更新、首个立即成交子单客户号及普通订单变化收集脏父单，按首次发现顺序查询最终父视图并更新路由。 */
     private void collectAlgoChanges(CoreMessage command, List<RealtimeFrame> changes) {
         var dirty = new LinkedHashMap<Long, Long>();
         if (command.header().messageType() == CoreMessageType.UPSERT_ALGO_ORDER
@@ -392,7 +371,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         algoChanges = List.copyOf(values);
     }
 
-    /** 启动重建时分页查询本副本保留的触发记录，校验游标和一至五百一十二的页大小。 */
     public List<CoreTriggerOrderStateView> retainedTriggersBefore(long before, int limit) {
         if (before < 0 || limit < 1 || limit > 512) throw new IllegalArgumentException("invalid retained trigger page");
         long now = System.currentTimeMillis();
@@ -427,7 +405,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         return List.copyOf(balances);
     }
 
-    /** 在本副本 Owner 读取边界直接读取结算资产，余额缺失或总额溢出时拒绝推进交割检查点。 */
     private long deliveryBalance(long user, String asset) {
         var accountBook = state.accountBook();
         Integer assetId = state.identities().findAssetId(asset);
@@ -452,7 +429,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         }
     }
 
-    /** 内部盘口异步结果最多等五秒并检查健康，最终必须 OK 且回调边界干净，不访问在线集群。 */
     private CoreResponse replayQuery(CoreMessageType type, long user, byte[] payload, long timestamp, long position) {
         var request = new CoreMessage(CoreMessageHeader.query(type, UUID.randomUUID(), state.productLine(),
                 CommandSource.OPERATIONS, 0, timestamp, user, timestamp, timestamp), payload);
@@ -474,31 +450,17 @@ public final class CommittedTradeReplay implements AutoCloseable {
     /** 本页交割执行前保存的用户、结算资产与总额三个标量，供同页完成后计算差额。 */
     private record BeforeDeliveryBalance(long userId, String asset, long totalUnits) {}
 
-    /** 读取回放副本当前实时导出序号。 */
-    public long exportSequence() {
-        return state.realtimeExportSequence();
-    }
+    public long exportSequence() { return state.realtimeExportSequence(); }
 
-    /** 要求副本回调工作已结束，再生成当前交易活动摘要。 */
     public CommittedTradingActivity currentTradingActivity(long now) {
         state.assertClusterCallbackComplete();
         return com.surprising.aeron.service.query.CommittedTradingActivityCapture.capture(state.accountBook(), state.identities(), now);
     }
 
-    /** 要求本副本回调工作已结束，再交真实快照入口编码恢复状态。 */
-    public byte[] snapshot() {
-        state.assertClusterCallbackComplete();
-        return state.snapshot();
-    }
+    public byte[] snapshot() { state.assertClusterCallbackComplete(); return state.snapshot(); }
 
-    /** 读取本副本用于快照配对的业务哈希。 */
-    public long businessHash() {
-        return state.stateHash();
-    }
+    public long businessHash() { return state.stateHash(); }
 
-    /** 关闭独立回放运行时及其资源，不关闭或操纵在线交易 Core。 */
     @Override
-    public void close() {
-        state.close();
-    }
+    public void close() { state.close(); }
 }

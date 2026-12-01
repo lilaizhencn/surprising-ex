@@ -1,10 +1,6 @@
 package com.surprising.aeron.protocol;
 
-public record CoreLiquidationActionView(
-        long liquidationId,
-        long userId,
-        String instrumentId,
-        CoreMarginMode marginMode,
+public record CoreLiquidationActionView(long liquidationId, long userId, String instrumentId, CoreMarginMode marginMode,
         CorePositionSide positionSide,
         long triggerPriceSequence,
         long signedQuantitySteps,
@@ -12,7 +8,6 @@ public record CoreLiquidationActionView(
         long markPriceTicks,
         String status,
         long cursorOrderId) {
-
     public CoreLiquidationActionView(long liquidationId, long userId, String instrumentId,
                                      CoreMarginMode marginMode, CorePositionSide positionSide,
                                      long triggerPriceSequence,

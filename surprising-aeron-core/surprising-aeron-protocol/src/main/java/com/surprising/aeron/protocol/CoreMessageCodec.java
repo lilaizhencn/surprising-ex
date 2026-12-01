@@ -5,11 +5,9 @@ import java.nio.ByteOrder;
 import java.util.Objects;
 
 public final class CoreMessageCodec {
-
     public static final int MAX_PAYLOAD_LENGTH = 16 * 1024 * 1024;
 
-    private CoreMessageCodec() {
-    }
+    private CoreMessageCodec() {}
 
     public static byte[] encode(CoreMessage message) {
         byte[] encoded = new byte[encodedLength(message)];
@@ -20,9 +18,7 @@ public final class CoreMessageCodec {
     public static int encodedLength(CoreMessage message) {
         Objects.requireNonNull(message, "message");
         int payloadLength = message.payloadLength();
-        if (payloadLength > MAX_PAYLOAD_LENGTH) {
-            throw new IllegalArgumentException("message payload is too large");
-        }
+        if (payloadLength > MAX_PAYLOAD_LENGTH) throw new IllegalArgumentException("message payload is too large");
         return headerLength(message.header()) + payloadLength;
     }
 
@@ -60,8 +56,7 @@ public final class CoreMessageCodec {
             throw new IllegalArgumentException("destination is smaller than encoded response");
         }
         encodeHeader(destination, header, payloadLength);
-        CoreProtocol.encodeResponsePayload(
-                response, committedCoreSequence, destination, CoreProtocol.HEADER_LENGTH);
+        CoreProtocol.encodeResponsePayload(response, committedCoreSequence, destination, CoreProtocol.HEADER_LENGTH);
         return encodedLength;
     }
 
@@ -89,9 +84,7 @@ public final class CoreMessageCodec {
         }
         ByteBuffer buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
         int magic = buffer.getInt();
-        if (magic != CoreProtocol.MAGIC) {
-            throw new ProtocolException("invalid protocol magic");
-        }
+        if (magic != CoreProtocol.MAGIC) throw new ProtocolException("invalid protocol magic");
         int schemaVersion = Short.toUnsignedInt(buffer.getShort());
         if (schemaVersion != CoreProtocol.SCHEMA_VERSION) {
             throw new ProtocolException("unsupported schema version: " + schemaVersion);
@@ -116,9 +109,7 @@ public final class CoreMessageCodec {
             throw new ProtocolException("invalid payload length: " + payloadLength);
         }
         byte[] payload = payloadLength == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLength];
-        if (payloadLength > 0) {
-            buffer.get(payload);
-        }
+        if (payloadLength > 0) buffer.get(payload);
         CoreMessageHeader header = new CoreMessageHeader(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine,
                 source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
         return CoreMessage.owned(header, payload);

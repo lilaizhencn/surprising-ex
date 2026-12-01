@@ -13,7 +13,6 @@ public record CoreTransportConfiguration(
         @DefaultValue Service service,
         @DefaultValue("aeron:udp?term-length=16m") String clusterIngressChannel,
         @DefaultValue("aeron:ipc?term-length=1m") String archiveLocalControlChannel) {
-
     public CoreTransportConfiguration {
         if (maxConcurrentSessions < 1 || maxConcurrentSessions > 1_024) {
             throw new IllegalArgumentException("surprising.aeron.max-concurrent-sessions must be in [1,1024]");

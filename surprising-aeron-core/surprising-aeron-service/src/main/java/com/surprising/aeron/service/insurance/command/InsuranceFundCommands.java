@@ -10,7 +10,6 @@ import com.surprising.aeron.service.treasury.SystemFunds;
 /** 保险基金调整的财库控制任务，持有金额输入、回滚范围及完成状态。请求解码与提交发布由 Owner 派发入口负责。 */
 public final class InsuranceFundCommands {
     private InsuranceFundCommands() { }
-    /** Owner 解析资产、金额及下一产品修订，创建本次调整任务并初始化派发及完成标记。 */
     public static AdjustmentWork prepare(AccountBook accountBook,
             IdIndex identities, AdjustInsuranceFundCommand command) {
         accountBook.assertOwner();

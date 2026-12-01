@@ -20,7 +20,6 @@ import org.slf4j.LoggerFactory;
  * 未发现、实例数不符合或查询异常时直接失败，不回退静态配置或上次成功结果。
  */
 public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyProvider, AutoCloseable {
-
     private static final Logger log = LoggerFactory.getLogger(NacosAeronClusterTopologyProvider.class);
 
     private final NamingService namingService;
@@ -40,10 +39,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         this(namingService, false, "surprising-aeron-core", "DEFAULT_GROUP");
     }
 
-    NacosAeronClusterTopologyProvider(
-            NamingService namingService,
-            boolean ownsNamingService,
-            String serviceName,
+    NacosAeronClusterTopologyProvider(NamingService namingService, boolean ownsNamingService, String serviceName,
             String group) {
         this.namingService = Objects.requireNonNull(namingService, "namingService");
         this.ownsNamingService = ownsNamingService;
@@ -78,8 +74,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         if (instances == null || instances.isEmpty()) {
             throw new IllegalStateException(failureMessage(productLine) + ": Nacos returned no instances");
         }
-        List<Instance> matched = instances.stream()
-                .filter(inst -> {
+        List<Instance> matched = instances.stream().filter(inst -> {
                     Map<String, String> meta = inst.getMetadata();
                     return meta != null && productLine.name().equalsIgnoreCase(meta.get("productLine"));
                 })
@@ -106,8 +101,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
             if (nodeIdStr != null) {
                 try {
                     return Integer.parseInt(nodeIdStr.trim());
-                } catch (NumberFormatException ignored) {
-                }
+                } catch (NumberFormatException ignored) {}
             }
         }
         return 0;
@@ -118,8 +112,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         if (ownsNamingService && namingService != null) {
             try {
                 namingService.shutDown();
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
         }
     }
 }

@@ -62,7 +62,5 @@ public final class CancelOrderBatchCommand {
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "CancelOrderBatchCommand[orders=" + orders + "]"; }
 
-    public List<CancelOrderCommand> items() {
-        return orders;
-    }
+    public List<CancelOrderCommand> items() { return orders; }
 }

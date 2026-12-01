@@ -10,6 +10,5 @@ public record CoreOrderProtection(long marketMaxSlippagePpm, long marketMaxMarkA
                 || limitPriceMaxMarkAgeMs < 1 || limitPriceMaxMarkAgeMs > 600_000)
             throw new IllegalArgumentException("invalid order price protection");
     }
-    /** 旧日志的既定规则，以及新产品线数据库初始化值。 */
     public static CoreOrderProtection initial() { return new CoreOrderProtection(10_000, 5_000, false, 50_000, 5_000); }
 }

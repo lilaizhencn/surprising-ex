@@ -19,11 +19,7 @@ public final class CoreMessageHeader {
     private long correlationId;
     private UUID cachedCommandId;
 
-    public CoreMessageHeader(
-        int schemaVersion,
-        CoreMessageType messageType,
-        long commandIdMsb,
-        long commandIdLsb,
+    public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb,
         ProductLine productLine,
         CommandSource source,
         long sourceId,
@@ -36,11 +32,7 @@ public final class CoreMessageHeader {
                 submittedAtEpochMillis, correlationId);
     }
 
-    public CoreMessageHeader(
-        int schemaVersion,
-        CoreMessageType messageType,
-        UUID commandId,
-        ProductLine productLine,
+    public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, UUID commandId, ProductLine productLine,
         CommandSource source,
         long sourceId,
         long sourceSequence,
@@ -56,15 +48,11 @@ public final class CoreMessageHeader {
     void assign(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
             CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis,
             long correlationId) {
-        if (schemaVersion <= 0) {
-            throw new IllegalArgumentException("schemaVersion must be positive");
-        }
+        if (schemaVersion <= 0) throw new IllegalArgumentException("schemaVersion must be positive");
         Objects.requireNonNull(messageType, "messageType");
         Objects.requireNonNull(productLine, "productLine");
         Objects.requireNonNull(source, "source");
-        if (sourceSequence < 0) {
-            throw new IllegalArgumentException("sourceSequence must not be negative");
-        }
+        if (sourceSequence < 0) throw new IllegalArgumentException("sourceSequence must not be negative");
         if (submittedAtEpochMillis < 0) {
             throw new IllegalArgumentException("submittedAtEpochMillis must not be negative");
         }
@@ -125,10 +113,7 @@ public final class CoreMessageHeader {
         source = null; cachedCommandId = null;
     }
 
-    public static CoreMessageHeader command(
-            CoreMessageType messageType,
-            long commandIdMsb,
-            long commandIdLsb,
+    public static CoreMessageHeader command(CoreMessageType messageType, long commandIdMsb, long commandIdLsb,
             ProductLine productLine,
             CommandSource source,
             long sourceId,
@@ -142,10 +127,7 @@ public final class CoreMessageHeader {
                 source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
 
-    public static CoreMessageHeader command(
-            CoreMessageType messageType,
-            UUID commandId,
-            ProductLine productLine,
+    public static CoreMessageHeader command(CoreMessageType messageType, UUID commandId, ProductLine productLine,
             CommandSource source,
             long sourceId,
             long sourceSequence,
@@ -159,10 +141,7 @@ public final class CoreMessageHeader {
         return header;
     }
 
-    public static CoreMessageHeader query(
-            CoreMessageType messageType,
-            long queryIdMsb,
-            long queryIdLsb,
+    public static CoreMessageHeader query(CoreMessageType messageType, long queryIdMsb, long queryIdLsb,
             ProductLine productLine,
             CommandSource source,
             long sourceId,
@@ -176,10 +155,7 @@ public final class CoreMessageHeader {
                 sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
 
-    public static CoreMessageHeader query(
-            CoreMessageType messageType,
-            UUID queryId,
-            ProductLine productLine,
+    public static CoreMessageHeader query(CoreMessageType messageType, UUID queryId, ProductLine productLine,
             CommandSource source,
             long sourceId,
             long sourceSequence,
@@ -199,8 +175,7 @@ public final class CoreMessageHeader {
     }
 
     @Override public boolean equals(Object other) {
-        return other instanceof CoreMessageHeader value
-                && schemaVersion == value.schemaVersion
+        return other instanceof CoreMessageHeader value && schemaVersion == value.schemaVersion
                 && messageType == value.messageType
                 && commandIdMsb == value.commandIdMsb
                 && commandIdLsb == value.commandIdLsb

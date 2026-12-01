@@ -17,8 +17,6 @@ public record CoreAlgoOrderState(
         long nextSliceAtEpochMillis, long createdAtEpochMillis,
         long updatedAtEpochMillis, long revision, List<Long> childOrderIds,
         long retiredExecutedQuantitySteps, long pendingClosedChildId) {
-
-    /** 创建初始母单状态，历史退役子单成交量和待处理的已关闭子单编号都设为 0。 */
     public CoreAlgoOrderState(
         long algoOrderId, long userId, String clientAlgoOrderId, String instrumentId, int algoTypeCode,
         CoreOrderSide side, long priceTicks, long quantitySteps, long childQuantitySteps,
@@ -33,7 +31,6 @@ public record CoreAlgoOrderState(
                 createdAtEpochMillis,updatedAtEpochMillis,revision,childOrderIds,0,0);
     }
 
-    /** 返回更新了退役子单累计成交量和待处理关闭子单编号的新母单，其余执行计划及修订号保持原值。 */
     public CoreAlgoOrderState withRetiredProgress(long executed, long pendingChild) {
         return new CoreAlgoOrderState(algoOrderId,userId,clientAlgoOrderId,instrumentId,algoTypeCode,side,
                 priceTicks,quantitySteps,childQuantitySteps,intervalSeconds,durationSeconds,marginMode,positionSide,
@@ -60,14 +57,9 @@ public record CoreAlgoOrderState(
         }
         for (int i = 0; i < childOrderIds.size(); i++) {
             Long value = childOrderIds.get(i);
-            if (value <= 0) {
-                throw new IllegalArgumentException("invalid algo order state");
-            }
+            if (value <= 0) throw new IllegalArgumentException("invalid algo order state");
         }
     }
 
-    /** 按协议状态编号判断母单是否结束，3、4、5 都不再作为运行中母单处理。 */
-    public boolean terminal() {
-        return statusCode == 3 || statusCode == 4 || statusCode == 5;
-    }
+    public boolean terminal() { return statusCode == 3 || statusCode == 4 || statusCode == 5; }
 }

@@ -1,17 +1,12 @@
 package com.surprising.aeron.protocol;
 
-public record ExecuteAdlCommand(
-        long liquidationId,
-        long targetUserId,
-        String instrumentId,
-        CoreMarginMode marginMode,
+public record ExecuteAdlCommand(long liquidationId, long targetUserId, String instrumentId, CoreMarginMode marginMode,
         CorePositionSide positionSide,
         long expectedSignedQuantitySteps,
         long expectedEntryPriceTicks,
         long markPriceSequence,
         long closeQuantitySteps,
         long coveredUnits) {
-
     public ExecuteAdlCommand {
         if (liquidationId <= 0 || targetUserId <= 0 || instrumentId == null || instrumentId.isBlank()
                 || marginMode == null || positionSide == null || expectedSignedQuantitySteps == 0

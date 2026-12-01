@@ -35,9 +35,7 @@ public final class ArchiveHistoryRetentionMain {
         if (clusterDir == null || aeronDir == null || checkpoint == null) {
             throw new IllegalArgumentException("cluster dir, aeron dir and export checkpoint are required");
         }
-        if (retentionDays < 1) {
-            throw new IllegalArgumentException("retention days must be positive");
-        }
+        if (retentionDays < 1) throw new IllegalArgumentException("retention days must be positive");
         if (!Files.isRegularFile(checkpoint)) {
             System.out.println("RETENTION=SKIPPED reason=export-checkpoint-missing");
             return;
@@ -66,9 +64,7 @@ public final class ArchiveHistoryRetentionMain {
                 .aeronDirectoryName(aeronDir.toString())
                 .controlRequestChannel(controlChannel)
                 .controlResponseChannel(controlChannel))) {
-            for (long recordingId : termRecordings) {
-                deleted += purge(archive, recordingId, purgePosition);
-            }
+            for (long recordingId : termRecordings) deleted += purge(archive, recordingId, purgePosition);
         }
         System.out.printf("RETENTION=PURGED position=%d segments=%d%n", purgePosition, deleted);
     }
@@ -86,11 +82,8 @@ public final class ArchiveHistoryRetentionMain {
         }) < 1 || start[0] < 0) {
             return 0;
         }
-        long aligned = AeronArchive.segmentFileBasePosition(
-                start[0], purgePosition, termLength[0], segmentLength[0]);
-        if (aligned <= start[0]) {
-            return 0;
-        }
+        long aligned = AeronArchive.segmentFileBasePosition(start[0], purgePosition, termLength[0], segmentLength[0]);
+        if (aligned <= start[0]) return 0;
         try {
             return archive.purgeSegments(recordingId, aligned);
         } catch (ArchiveException busy) {

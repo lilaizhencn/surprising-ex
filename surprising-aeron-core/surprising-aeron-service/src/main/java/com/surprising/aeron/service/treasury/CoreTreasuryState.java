@@ -4,15 +4,12 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.AssetBalance;
 import com.surprising.aeron.model.InstrumentId;
-import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.support.collection.StateMapSupport;
 import java.util.Map;
 import java.util.TreeMap;
 
 /** 快照与恢复使用的系统账本值。 */
-public record CoreTreasuryState(
-        Map<String, Long> feeBalances,
-        Map<String, Long> insuranceBalances,
+public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long> insuranceBalances,
         Map<String, Long> insuranceDeficits,
         Map<String, Long> liquidationFeeBalances,
         Map<String, Long> fundingResidualBalances,
@@ -22,7 +19,6 @@ public record CoreTreasuryState(
         Map<String, Long> lifecycleSettlements,
         Map<String, FundingProgress> fundingProgress,
         Map<String, LifecycleProgress> lifecycleProgress) {
-
     public CoreTreasuryState {
         if (feeBalances == null || insuranceBalances == null || insuranceDeficits == null
                 || liquidationFeeBalances == null || fundingResidualBalances == null
@@ -44,7 +40,6 @@ public record CoreTreasuryState(
         lifecycleProgress = lifecycleProgresses(lifecycleProgress);
     }
 
-    /** 创建七类资金、完成编号和进度均为空的冷账本值。 */
     public static CoreTreasuryState empty() {
         return new CoreTreasuryState(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
@@ -55,9 +50,7 @@ public record CoreTreasuryState(
         Map<String, Long> result = new TreeMap<>();
         source.forEach((asset, units) -> {
             String normalizedAsset = AssetBalance.normalizeAsset(asset);
-            if (units == null) {
-                throw new IllegalArgumentException("invalid treasury units");
-            }
+            if (units == null) throw new IllegalArgumentException("invalid treasury units");
             if (units != 0 && result.put(normalizedAsset, units) != null) {
                 throw new IllegalArgumentException("duplicate treasury asset");
             }
@@ -116,8 +109,7 @@ public record CoreTreasuryState(
     }
 
     /** 资金费续页的固定费率、用户游标和计算价格。 */
-    public record FundingProgress(long settlementId, long fundingRatePpm,
-            long nextCursorUserId, long markPriceTicks) {
+    public record FundingProgress(long settlementId, long fundingRatePpm, long nextCursorUserId, long markPriceTicks) {
         public FundingProgress {
             if (settlementId <= 0 || Math.absExact(fundingRatePpm) > 1_000_000
                     || nextCursorUserId < 0 || markPriceTicks <= 0) {

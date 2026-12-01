@@ -7,7 +7,6 @@ import java.util.UUID;
 
 public sealed interface CoreCommandOutcome
         permits CoreCommandOutcome.Terminal, CoreCommandOutcome.ResultUnknown, CoreCommandOutcome.NotAccepted {
-
     record Terminal(CoreResponse response) implements CoreCommandOutcome {
         public Terminal {
             Objects.requireNonNull(response, "response");
@@ -44,9 +43,7 @@ public sealed interface CoreCommandOutcome
             this.rejection = rejection;
         }
 
-        public NotAccepted rejection() {
-            return rejection;
-        }
+        public NotAccepted rejection() { return rejection; }
     }
 
     static NotAccepted notAccepted(long rawOfferResult) {
@@ -61,9 +58,7 @@ public sealed interface CoreCommandOutcome
             reason = NotAcceptedReason.CLOSED;
         } else if (rawOfferResult == Publication.MAX_POSITION_EXCEEDED) {
             reason = NotAcceptedReason.MAX_POSITION_EXCEEDED;
-        } else {
-            reason = NotAcceptedReason.UNKNOWN;
-        }
+        } else reason = NotAcceptedReason.UNKNOWN;
         return new NotAccepted(reason, rawOfferResult);
     }
 }

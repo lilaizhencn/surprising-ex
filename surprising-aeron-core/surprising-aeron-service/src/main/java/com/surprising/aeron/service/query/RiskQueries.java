@@ -26,19 +26,14 @@ import lombok.NoArgsConstructor;
 /** 按查询时的持仓和行情即时计算风险及 ADL 候选，不把后台分批强平扫描的旧风险缓存直接当查询结果。生产查询由 Owner 固定市场输入，再由所属账户 Lane 读取账户。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RiskQueries {
-
-    /** 候选顺序依次为优先分数从大到小、未实现盈利从大到小、用户编号从小到大、币对编号字符串从小到大。 */
     private static final Comparator<CoreAdlCandidateView> ADL_ORDER =
             Comparator.comparingLong(CoreAdlCandidateView::priorityScorePpm).reversed()
-                    .thenComparing(Comparator.comparingLong(
-                            CoreAdlCandidateView::unrealizedProfitUnits).reversed())
+                    .thenComparing(Comparator.comparingLong(CoreAdlCandidateView::unrealizedProfitUnits).reversed())
                     .thenComparingLong(CoreAdlCandidateView::userId)
                     .thenComparing(CoreAdlCandidateView::instrumentId);
 
-    /** 比例放大一百万倍后的统一分母，避免用浮点数计算查询风险和 ADL 分数。 */
     private static final long PPM = 1_000_000L;
 
-    /** 生产账户 Lane 的单用户入口，要求正用户编号和 Owner 已固定的市场输入，再按当前持仓计算风险结果。 */
     public static List<CoreRiskSnapshotView> userSnapshots(AccountBook accountBook,
             IdIndex identities, long userId, MarketInputs markets) {
         if (userId <= 0 || markets == null) throw new IllegalArgumentException("risk query Lane inputs are required");
@@ -51,12 +46,10 @@ public final class RiskQueries {
         for (long key : accountBook.positionKeysForUser(userId)) {
             Position position = accountBook.position(key);
             if (position == null || position.signedQuantitySteps() == 0) continue;
-            if (values.size() >= OperationalQueries.MAX_QUERY_ENTITIES)
-                throw new QueryTooLargeException();
+            if (values.size() >= OperationalQueries.MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
             CoreInstrument instrument = markets.instrument(position.symbolId());
             MarkPrice mark = markets.mark(position.symbolId());
-            if (instrument == null || mark == null)
-                throw new IllegalStateException("risk query source is missing");
+            if (instrument == null || mark == null) throw new IllegalStateException("risk query source is missing");
             long quantity = position.signedQuantitySteps();
             long pnl = CoreContractMath.pnlUnits(instrument, quantity, position.entryPriceTicks(), mark.markPriceTicks());
             long maintenance = CoreContractMath.maintenanceMarginUnits(instrument, quantity,
@@ -100,7 +93,6 @@ public final class RiskQueries {
         return List.copyOf(result);
     }
 
-    /** 生产 Lane 按 Owner 准备的整数持仓键读取目标用户仓位，核对路由用户一致，再用固定市场输入计算候选。 */
     public static CoreAdlCandidateView adlCandidate(AccountBook accountBook, IdIndex identities,
             long userId, long positionKey, String asset, MarketInputs markets) {
         if (userId <= 0 || markets == null) throw new IllegalArgumentException("ADL query Lane inputs are required");
@@ -129,14 +121,12 @@ public final class RiskQueries {
                 mark.markPriceTicks(), mark.priceSequence(), notional, profit, margin, profitRate, leverage, priority);
     }
 
-    /** 按统一 ADL 比较规则二分插入候选，超过条数限制时删除最末项，调用方传入的列表应已按同一规则排序。 */
     public static void addAdlCandidate(ArrayList<CoreAdlCandidateView> candidates, CoreAdlCandidateView candidate, int limit) {
         int insertAt = java.util.Collections.binarySearch(candidates, candidate, ADL_ORDER);
         candidates.add(insertAt < 0 ? -insertAt - 1 : insertAt, candidate);
         if (candidates.size() > limit) candidates.removeLast();
     }
 
-    /** 对各 Lane 已排序的有限候选列表做多路归并，每次选最优头项，达到 limit 或全部耗尽后结束。 */
     public static List<CoreAdlCandidateView> mergeAdlCandidates(List<? extends List<CoreAdlCandidateView>> laneCandidates,
             int limit) {
         int[] cursors = new int[laneCandidates.size()];
@@ -185,9 +175,7 @@ public final class RiskQueries {
         return wallet;
     }
 
-    /** 按结算资产定位用户余额，缺少资产编号或余额记录时按 0，存在时返回可用与冻结金额之和并检查整数溢出。 */
-    private static long totalBalance(
-            AccountBook accountBook, long userId, String asset, MarketInputs markets) {
+    private static long totalBalance(AccountBook accountBook, long userId, String asset, MarketInputs markets) {
         Integer assetId = markets.assetIds.get(asset);
         AccountBalance balance = assetId == null ? null : accountBook.balance(userId, assetId);
         return balance == null ? 0 : Math.addExact(balance.availableUnits(), balance.lockedUnits());
@@ -197,7 +185,6 @@ public final class RiskQueries {
         return numerator <= 0 || denominator <= 0 ? 0 : multiplyDivideCapped(numerator, PPM, denominator);
     }
 
-    /** 先精确整数乘法再做整数除法，发生乘法溢出等算术异常时返回最大 long。按中间运算是否溢出来封顶，不重试大整数计算。 */
     private static long multiplyDivideCapped(long left, long right, long divisor) {
         try {
             return Math.multiplyExact(left, right) / divisor;
@@ -208,6 +195,5 @@ public final class RiskQueries {
 
     /** 单个持仓在本次查询中的临时估值，先算并保留本仓盈亏、维持保证金和市值变化，再在用户内按结算资产合并全仓风险。 */
     private record PositionValuation(Position position, CoreInstrument instrument, MarkPrice mark,
-                                     long pnl, long maintenance, long equityDelta, long notional) {
-    }
+                                     long pnl, long maintenance, long equityDelta, long notional) {}
 }

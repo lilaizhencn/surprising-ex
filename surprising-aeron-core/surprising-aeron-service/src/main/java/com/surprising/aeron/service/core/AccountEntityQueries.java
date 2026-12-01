@@ -33,9 +33,7 @@ final class AccountEntityQueries {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
         AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) {
-            return scoped.laneId() == laneId ? scoped.user(userId) : null;
-        }
+        if (scoped != null) return scoped.laneId() == laneId ? scoped.user(userId) : null;
         AccountPartition lane = book.accountLanes[laneId];
         book.enterLaneCommandScope(lane);
         try {
@@ -50,9 +48,7 @@ final class AccountEntityQueries {
         int laneId = book.topology.accountLaneId(userId);
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) {
-            if (scoped.laneId() != laneId) {
-                throw new IllegalStateException("balance query crossed its owner lane");
-            }
+            if (scoped.laneId() != laneId) throw new IllegalStateException("balance query crossed its owner lane");
             IntObjectHashMap<AccountBalance> balances = scoped.userBalances(userId);
             return balances == null ? null : balances.get(assetId);
         }
@@ -110,9 +106,7 @@ final class AccountEntityQueries {
         book.assertOwner();
         book.requireAccountReadOwnership();
         AccountPartition lane = book.currentLaneCommandScope();
-        if (lane == null) {
-            lane = book.accountLanes[book.topology.accountLaneId(userId)];
-        }
+        if (lane == null) lane = book.accountLanes[book.topology.accountLaneId(userId)];
         if (lane == null || lane.laneId() != book.topology.accountLaneId(userId)) {
             throw new IllegalStateException("risk cursor must run in the user's Lane");
         }
@@ -187,64 +181,48 @@ final class AccountEntityQueries {
                 : Collections.unmodifiableNavigableSet(new TreeSet<>(keys));
     }
 
+    private Order visibleOrder(AccountPartition lane, long orderId, boolean scoped) {
+        Order order = lane.order(orderId);
+        if (order == null || !lane.pendingReservation(orderId)) return order;
+        if (scoped && lane.queryScopeActive()) return null;
+        if (!scoped || Thread.currentThread() == book.owner) {
+            if (book.changedOrders.get(orderId) != null || book.orderBatchMutationScope) return order;
+            if (order.clientOrderId() != null && order.clientOrderId().startsWith("TRIGGER:")) return order;
+            return null;
+        }
+        return order;
+    }
+
+    private OrderFundsReservation visibleReservation(AccountPartition lane, long orderId, boolean scoped) {
+        OrderFundsReservation r = lane.reservation(orderId);
+        if (r == null || !lane.pendingReservation(orderId)) return r;
+        if (scoped && lane.queryScopeActive()) return null;
+        if (!scoped || Thread.currentThread() == book.owner) {
+            return (book.changedReservations.contains(orderId) || book.orderBatchMutationScope) ? r : null;
+        }
+        return r;
+    }
+
+    private AccountPartition routedOrderLane(long orderId) {
+        if (book.bizIndex == null) return null;
+        var route = book.bizIndex.activeOrders().activeOrderRoute(orderId);
+        return route == null ? null : book.accountLanes[book.topology.accountLaneId(route.userId())];
+    }
+
     Order order(long orderId) {
         book.assertOwner();
         book.requireAccountReadOwnership();
         AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) {
-            Order order = scoped.order(orderId);
-            if (order != null) {
-                if (scoped.queryScopeActive() && scoped.pendingReservation(orderId)) {
-                    return null;
-                }
-                if (Thread.currentThread() == book.owner && scoped.pendingReservation(orderId)) {
-                    if (book.changedOrders.get(orderId) != null || book.orderBatchMutationScope) {
-                        return order;
-                    }
-                    if (order.clientOrderId() != null && order.clientOrderId().startsWith("TRIGGER:")) {
-                        return order;
-                    }
-                    return null;
-                }
-                return order;
-            }
-            return null;
+        if (scoped != null) return visibleOrder(scoped, orderId, true);
+        AccountPartition routed = routedOrderLane(orderId);
+        if (routed != null) {
+            routed.assertOwner();
+            if (routed.order(orderId) != null) return visibleOrder(routed, orderId, false);
         }
-        if (book.bizIndex != null) {
-            var route = book.bizIndex.activeOrders().activeOrderRoute(orderId);
-            if (route != null) {
-                AccountPartition lane = book.accountLanes[book.topology.accountLaneId(route.userId())];
-                lane.assertOwner();
-                Order order = lane.order(orderId);
-                if (order != null) {
-                    if (lane.pendingReservation(orderId)) {
-                        if (book.changedOrders.get(orderId) != null || book.orderBatchMutationScope) {
-                            return order;
-                        }
-                        if (order.clientOrderId() != null && order.clientOrderId().startsWith("TRIGGER:")) {
-                            return order;
-                        }
-                        return null;
-                    }
-                    return order;
-                }
-            }
-        }
-        for (int i = 0; i < book.accountLanes.length; i++) {
-            book.accountLanes[i].assertOwner();
-            Order order = book.accountLanes[i].order(orderId);
-            if (order != null) {
-                if (book.accountLanes[i].pendingReservation(orderId)) {
-                    if (book.changedOrders.get(orderId) != null || book.orderBatchMutationScope) {
-                        return order;
-                    }
-                    if (order.clientOrderId() != null && order.clientOrderId().startsWith("TRIGGER:")) {
-                        return order;
-                    }
-                    continue;
-                }
-                return order;
-            }
+        for (AccountPartition lane : book.accountLanes) {
+            lane.assertOwner();
+            Order visible = visibleOrder(lane, orderId, false);
+            if (visible != null) return visible;
         }
         return null;
     }
@@ -253,51 +231,16 @@ final class AccountEntityQueries {
         book.assertOwner();
         book.requireAccountReadOwnership();
         AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) {
-            OrderFundsReservation reservation = scoped.reservation(orderId);
-            if (reservation != null) {
-                if (scoped.queryScopeActive() && scoped.pendingReservation(orderId)) {
-                    return null;
-                }
-                if (Thread.currentThread() == book.owner && scoped.pendingReservation(orderId)) {
-                    if (book.changedReservations.contains(orderId) || book.orderBatchMutationScope) {
-                        return reservation;
-                    }
-                    return null;
-                }
-                return reservation;
-            }
-            return null;
+        if (scoped != null) return visibleReservation(scoped, orderId, true);
+        AccountPartition routed = routedOrderLane(orderId);
+        if (routed != null) {
+            routed.assertOwner();
+            if (routed.reservation(orderId) != null) return visibleReservation(routed, orderId, false);
         }
-        if (book.bizIndex != null) {
-            var route = book.bizIndex.activeOrders().activeOrderRoute(orderId);
-            if (route != null) {
-                AccountPartition lane = book.accountLanes[book.topology.accountLaneId(route.userId())];
-                lane.assertOwner();
-                OrderFundsReservation reservation = lane.reservation(orderId);
-                if (reservation != null) {
-                    if (lane.pendingReservation(orderId)) {
-                        if (book.changedReservations.contains(orderId) || book.orderBatchMutationScope) {
-                            return reservation;
-                        }
-                        return null;
-                    }
-                    return reservation;
-                }
-            }
-        }
-        for (int i = 0; i < book.accountLanes.length; i++) {
-            book.accountLanes[i].assertOwner();
-            OrderFundsReservation reservation = book.accountLanes[i].reservation(orderId);
-            if (reservation != null) {
-                if (book.accountLanes[i].pendingReservation(orderId)) {
-                    if (book.changedReservations.contains(orderId) || book.orderBatchMutationScope) {
-                        return reservation;
-                    }
-                    continue;
-                }
-                return reservation;
-            }
+        for (AccountPartition lane : book.accountLanes) {
+            lane.assertOwner();
+            OrderFundsReservation visible = visibleReservation(lane, orderId, false);
+            if (visible != null) return visible;
         }
         return null;
     }
@@ -306,9 +249,7 @@ final class AccountEntityQueries {
         book.assertOwner();
         book.requireAccountReadOwnership();
         AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) {
-            return scoped.position(positionKey);
-        }
+        if (scoped != null) return scoped.position(positionKey);
         if (book.indexIdentities != null) {
             var identity = book.indexIdentities.positionIdentity(positionKey);
             if (identity != null) {
@@ -367,8 +308,7 @@ final class AccountEntityQueries {
         book.requireAccountReadOwnership();
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();
-            if (lane.anyLiquidation(value ->
-                    (symbolId < 0 || value.symbolId() == symbolId)
+            if (lane.anyLiquidation(value -> (symbolId < 0 || value.symbolId() == symbolId)
                     && value.status() != CoreLiquidationState.Status.COMPLETED
                     && value.status() != CoreLiquidationState.Status.CANCELED)) return true;
         }

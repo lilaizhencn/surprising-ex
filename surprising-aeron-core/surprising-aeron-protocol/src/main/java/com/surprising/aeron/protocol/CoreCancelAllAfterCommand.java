@@ -1,12 +1,8 @@
 package com.surprising.aeron.protocol;
 
-public record CoreCancelAllAfterCommand(
-        CoreCancelAllAfterAction action,
-        String symbolScope,
-        long countdownMillis,
+public record CoreCancelAllAfterCommand(CoreCancelAllAfterAction action, String symbolScope, long countdownMillis,
         long expectedRevision,
         long updatedAtEpochMillis) {
-
     public static CoreCancelAllAfterCommand set(String scope, long countdown, long now) {
         return new CoreCancelAllAfterCommand(CoreCancelAllAfterAction.SET, scope, countdown, 0, now);
     }
@@ -28,13 +24,11 @@ public record CoreCancelAllAfterCommand(
             throw new IllegalArgumentException("invalid cancel-all-after command");
         switch (action) {
             case SET -> {
-                if (countdownMillis < 0)
-                    throw new IllegalArgumentException("invalid cancel-all-after timer");
+                if (countdownMillis < 0) throw new IllegalArgumentException("invalid cancel-all-after timer");
                 expectedRevision = 0;
             }
             case CLAIM, RETRY, COMPLETE -> {
-                if (expectedRevision < 0)
-                    throw new IllegalArgumentException("invalid cancel-all-after revision");
+                if (expectedRevision < 0) throw new IllegalArgumentException("invalid cancel-all-after revision");
                 countdownMillis = 0;
             }
         }

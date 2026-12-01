@@ -28,8 +28,6 @@ import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 /** 在线到期或固定价格结算的续步入口。Owner 校验命令后保存本页工作对象，按原控制派发器依次让账户 Lane 撤单、准备后值、应用账户，让 System Ledger 核对保险并记录财库及进度。Owner 通过 poll 收集完成状态。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ContractExpirySettlementService {
-
-    /** 校验结算编号、产品规则和已有游标，选取当前订单页。同一编号已经完整结算时返回完成对象，否则优先重用已经可回收的工作对象及其分组容量。 */
     public static SettlementWork prepare(SettlementWork reuse, SettleInstrumentCommand command, Iterable<Long> indexedUserIds,
             ActiveOrderIndex activeOrderIndex, AccountBook accountBook, IdIndex identities) {
         if (command == null || indexedUserIds == null
@@ -72,19 +70,12 @@ public final class ContractExpirySettlementService {
     public static final class SettlementWork extends SystemLedgerCommand implements java.util.function.IntFunction<Object> {
         /** Owner 轮询所处的执行或等待位置。 */
         private enum Phase {
-            /** 下一次派发本页账户侧撤单。 */
             CANCEL,
-            /** 等待撤单回执。 */
             CANCEL_WAIT,
-            /** 收齐准备后值回执，随后转入账本保险核对，尚未应用账户。 */
             PREPARE_WAIT,
-            /** 等待账本保险结果，不足则结束本页，足够才派发账户应用。 */
             BUDGET_WAIT,
-            /** 等待账户后值应用完毕并收集各 Lane 清算差额。 */
             APPLY_WAIT,
-            /** 等待账本保存撤单进度或最终清算差额，再构造本页结果。 */
             FINAL_WAIT,
-            /** 本次工作已经有结果或已被清理，仍需看结果判断整个结算是否完成。 */
             DONE
         }
         /** 同一工作对象当前交给账本执行的财务操作。 */
@@ -94,7 +85,6 @@ public final class ContractExpirySettlementService {
             FINAL
         }
 
-        /** 当前页固定结算命令，Owner 初始化后供账户和账本阶段读取。 */
         private SettleInstrumentCommand command;
         private CoreInstrument instrument;
         private ProductTradingRules kernel;
@@ -107,19 +97,15 @@ public final class ContractExpirySettlementService {
         private final ArrayList<CancellationOrder>[] ordersByLane;
         private long orderLaneMask;
         private long userLaneMask;
-        /** Owner 当前等待或准备执行的阶段。 */
         private Phase phase;
         private List<UserSettlement>[] prepared;
         private CoreSettlementProgressView result;
         private FinancialPhase financialPhase;
-        /** budgetSufficient：账本核对整页保险后的结果，完成回执发布后由 Owner 读取。 */
         private boolean budgetSufficient;
         private long requiredInsurance, nextOrderCursor;
-        /** 各账户 Lane 实际应用后按原顺序累计的清算金额，账本最终阶段再合并。 */
         private long[] clearingByLane;
 
-        private SettlementWork(SettleInstrumentCommand command,
-                AccountBook accountBook, CoreInstrument instrument,
+        private SettlementWork(SettleInstrumentCommand command, AccountBook accountBook, CoreInstrument instrument,
                 ProductTradingRules kernel, int symbolId, int assetId,
                 List<CancellationOrder> selectedOrders, boolean moreOrders, Iterable<Long> indexedUserIds) {
             int laneCount = accountBook.topology().accountLaneCount();
@@ -147,7 +133,6 @@ public final class ContractExpirySettlementService {
             return (ArrayList<CancellationOrder>[]) new ArrayList<?>[laneCount];
         }
 
-        /** 账本未激活时直接选用户，否则延后交给账本线程选页。 */
         @SuppressWarnings("unchecked")
         private SettlementWork reset(SettleInstrumentCommand command, AccountBook accountBook,
                 CoreInstrument instrument, ProductTradingRules kernel, int symbolId, int assetId,
@@ -196,10 +181,7 @@ public final class ContractExpirySettlementService {
             indexedUserIds = null;
         }
 
-        /** 返回本页实际交给账户 Lane 的同一份用户列表，避免结果路径再遍历索引。工作对象重置或清理后不可继续借用旧页。 */
-        public List<Long> selectedUsers() {
-            return userPage == null ? List.of() : userPage.userIds();
-        }
+        public List<Long> selectedUsers() { return userPage == null ? List.of() : userPage.userIds(); }
 
         private SettlementWork resetCompleted(AccountBook accountBook, CoreSettlementProgressView result) {
             initializeLedgerCommand(accountBook);
@@ -215,7 +197,6 @@ public final class ContractExpirySettlementService {
             return this;
         }
 
-        /** 命令槽回收前清除当前命令、页面和准备后值引用，并保留分组容量。 */
         public void clearReferences() {
             indexedUserIds = null;
             command = null;  instrument = null; kernel = null;
@@ -226,12 +207,10 @@ public final class ContractExpirySettlementService {
             if (prepared != null) Arrays.fill(prepared, null);
         }
 
-        /** 创建无需再推进账户或账本的已完成结算页。 */
         static SettlementWork completed(AccountBook accountBook, CoreSettlementProgressView result) {
             return new SettlementWork(accountBook, result);
         }
 
-        /** Owner 分次推进本页：派发撤单并收齐回执，再派发后值计算、核对整页保险、应用账户，最后等账本记录差额和进度。 */
         public boolean poll() {
             accountBook.assertOwner();
             if (phase == Phase.DONE) return true;
@@ -302,7 +281,6 @@ public final class ContractExpirySettlementService {
             }
         }
 
-        /** 由当前目标账户 Lane 按已派发阶段执行撤单、只读准备或应用后值。本实例复用作控制派发器的 Lane 函数，Owner 不在这里改账户。 */
         @Override
         public Object apply(int lane) {
             switch (phase) {
@@ -321,12 +299,10 @@ public final class ContractExpirySettlementService {
             requireLedgerAccepted();
         }
 
-        /** 保险足够时保持原财务范围开放，以便之后账户应用和最终差额共用该范围。 */
         @Override protected boolean financialScopeComplete() {
             return financialPhase != FinancialPhase.INSURANCE || !budgetSufficient;
         }
 
-        /** 在 System Ledger 上执行当前财务阶段：保存撤单进度、汇总并预扣保险，或合并账户回执后保存结算完成标记和用户游标。 */
         @Override protected void applyLedger(SystemFunds ledger) {
             if (financialPhase == FinancialPhase.ORDER_PROGRESS) {
                 ledger.setLifecycleProgress(symbolId, new SystemFunds.LifecycleProgressRuntime(command.settlementId(), command.settlementPriceTicks(), false, nextOrderCursor, 0, 0));
@@ -362,7 +338,6 @@ public final class ContractExpirySettlementService {
             else ledger.setLifecycleProgress(symbolId, new SystemFunds.LifecycleProgressRuntime(command.settlementId(), command.settlementPriceTicks(), true, 0, userPage.nextCursorUserId(), 0));
         }
 
-        /** 返回本次工作已经发布的页结果。 */
         public CoreSettlementProgressView result() {
             if (result == null) throw new IllegalStateException("settlement has not completed");
             return result;
@@ -370,10 +345,8 @@ public final class ContractExpirySettlementService {
     }
 
     /** 一个用户尚未应用的结算后值。键与持仓数组保留原容量，只能应用非空持仓槽。 */
-    record UserSettlement(AccountBalance balance, long[] keys,
-                          Position[] positions, long clearing, long insurance) { }
+    record UserSettlement(AccountBalance balance, long[] keys, Position[] positions, long clearing, long insurance) { }
 
-    /** 在所属账户 Lane 只计算本页用户的结算后值，不写余额和持仓。 */
     static List<UserSettlement> prepareLane(AccountBook accountBook, CoreInstrument instrument,
                                             ProductTradingRules kernel, SettleInstrumentCommand command,
                                             LongArrayList users, int symbolId, int assetId) {
@@ -418,14 +391,12 @@ public final class ContractExpirySettlementService {
             long equity = Math.addExact(Math.addExact(available, crossMargin), crossPnl);
             if (equity < 0) insurance = Math.addExact(insurance, Math.negateExact(equity));
             Math.incrementExact(accountBook.user(userId).revision());
-            plans.add(new UserSettlement(
-                    new AccountBalance(userId, assetId, Math.max(0, equity), locked),
+            plans.add(new UserSettlement(new AccountBalance(userId, assetId, Math.max(0, equity), locked),
                     keys, positions, Math.negateExact(totalPnl), insurance));
         }
         return plans;
     }
 
-    /** 在所属账户 Lane 应用保险已确认的后值：替换有效持仓、替换余额并推进用户修订号，返回清算盈亏差额供财库应用。此步骤不再次检查保险，也不在这里实现跨 Lane 回滚。 */
     static long applyLane(AccountBook accountBook, List<UserSettlement> plans) {
         long clearing = 0;
         for (UserSettlement plan : plans) {
@@ -440,7 +411,6 @@ public final class ContractExpirySettlementService {
         return clearing;
     }
 
-    /** 只处理当前 Lane 所属用户的订单。 */
     static void cancelOrdersOnLane(AccountBook accountBook, Collection<CancellationOrder> orders) {
         if (orders == null || orders.isEmpty()) return;
         for (var order : orders) {
@@ -451,14 +421,12 @@ public final class ContractExpirySettlementService {
         }
     }
 
-    /** 把非空用户分组转换成参与 Lane 位图。 */
     static long laneMask(LongArrayList[] groups) {
         long mask = 0;
         for (int lane = 0; lane < groups.length; lane++) if (!groups[lane].isEmpty()) mask |= 1L << lane;
         return mask;
     }
 
-    /** 把存在且非空的订单分组转换成参与 Lane 位图，未分配的分组直接跳过。 */
     static long laneMask(ArrayList<CancellationOrder>[] groups) {
         long mask = 0;
         for (int lane = 0; lane < groups.length; lane++) {
@@ -467,9 +435,7 @@ public final class ContractExpirySettlementService {
         return mask;
     }
 
-    /** 读取命令指定币对，缺失时返回业务拒绝。 */
-    static CoreInstrument requireInstrument(AccountBook accountBook,
-                                                 SettleInstrumentCommand command) {
+    static CoreInstrument requireInstrument(AccountBook accountBook, SettleInstrumentCommand command) {
         CoreInstrument instrument = accountBook.instrument(command.instrumentId());
         if (instrument == null) {
             throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument state is missing");
@@ -477,9 +443,7 @@ public final class ContractExpirySettlementService {
         return instrument;
     }
 
-    /** 首次分页必须从双零游标开始。已有进度时，结算编号、价格、撤单阶段与两个游标必须完全匹配，否则拒绝续页。 */
-    static void validateProgress(SystemFunds.LifecycleProgressRuntime progress,
-                                 SettleInstrumentCommand command) {
+    static void validateProgress(SystemFunds.LifecycleProgressRuntime progress, SettleInstrumentCommand command) {
         if (progress == null && (command.cursorUserId() != 0 || command.cursorOrderId() != 0)) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor must start at zero");
         }
@@ -491,5 +455,4 @@ public final class ContractExpirySettlementService {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor does not match progress");
         }
     }
-
 }

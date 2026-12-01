@@ -22,43 +22,31 @@ import com.surprising.aeron.support.math.OptionContractMath;
 import com.surprising.instrument.api.math.PerpetualContractMath;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 
 public final class RiskScanner {
     private final AccountBook accountBook;
-    /** 本命令共用的业务编号映射，Owner 准备路由和 Lane 估值时使用。 */
     private final IdIndex identities;
     private final PositionUserIndex positionUsers;
     private int budget;
-    /** 本命令尚未消耗的工作预算，Owner 每片完成后扣减。 */
     private int remaining;
     private final RiskLaneProgress[] inputs;
-    /** Owner 按 Lane 编号收集的估值回执，后续用于编号和合并游标。 */
     private final Page[] results;
     private final int[] allocations;
     private final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[] userPages;
     private int sliceBudget;
-    /** Owner 选中的本片原扫描记录，含行情序号及各 Lane 上次进度。 */
     private RiskScanner.State initial;
-    /** Owner 捕获的币对配置引用，Lane 估值只读使用，不在这里深复制配置。 */
     private CoreInstrument instrument;
-    /** Owner 捕获且与扫描序号一致的行情记录，交 Lane 估值。 */
     private MarkPrice mark;
     private int settleAssetId;
-    /** laneMask：账本准备的参与估值 Lane 位集合，Owner 在路由发布后据此派发。creationMask：Owner 根据估值回执整理的新增强平写入 Lane 位集合。nextLiquidationId：Owner 给当前片段分配完需求后得到的下一强平编号。 */
     private long laneMask, creationMask, nextLiquidationId;
-    /** nextLane：下一轮从哪个 Lane 开始分配预算，Owner 在本片结束时提交为轮转位置。work：当前片段实际扣减的预算，参与 Lane 或空访问至少各计一个单位。 */
     private int nextLane, work;
     private int phase;
 
-    /** 创建使用持仓用户索引的风险续扫对象，初始化一次各 Lane 缓冲区，再按本命令设置预算。 */
-    public RiskScanner(int maxWork, PositionUserIndex positionUsers, AccountBook accountBook,
-            IdIndex identities) {
+    public RiskScanner(int maxWork, PositionUserIndex positionUsers, AccountBook accountBook, IdIndex identities) {
         if (maxWork <= 0 || maxWork > 4096 || positionUsers == null
                 || accountBook == null || identities == null) throw new IllegalArgumentException("invalid risk scan budget");
         accountBook.assertOwner();
@@ -74,12 +62,9 @@ public final class RiskScanner {
         resetForCommand(maxWork);
     }
 
-    /** Owner 为下一命令重新设置预算和阶段，复用各 Lane 数组，丢弃旧命令完成或失败回滚后的残留片段。 */
     public void resetForCommand(int maxWork) {
         accountBook.assertOwner();
-        if (maxWork <= 0 || maxWork > 4096) {
-            throw new IllegalArgumentException("invalid risk scan budget");
-        }
+        if (maxWork <= 0 || maxWork > 4096) throw new IllegalArgumentException("invalid risk scan budget");
         // 直接命令槽由 Owner 串行复用。
         // 续步失败且 Lane 工作已回滚后， 这里可能仍停在阶段 1 或 2。
         // 下一命令重置时必须丢弃旧页和旧输入。
@@ -96,14 +81,12 @@ public final class RiskScanner {
         phase = 0;
     }
 
-    /** 取配置的最低工作量与待扫币对数乘 8 的较大值，再封顶到 4096，使积压币对增加时获得确定且有界的预算。 */
     public static int adaptiveBudget(int minimum, int pendingInstruments) {
         if (minimum < 1 || minimum > 4096 || pendingInstruments < 0)
             throw new IllegalArgumentException("invalid adaptive risk scan budget");
         return (int) Math.min(4096L, Math.max(minimum, pendingInstruments * 8L));
     }
 
-    /** Owner 非阻塞推进已有阶段：准备一片、准备用户页、派发并收集 Lane 估值、给新强平编号并等原 Lane 写入，最后提交游标。 */
     public boolean poll() {
         accountBook.assertOwner();
         if (phase == 3) return true;
@@ -120,8 +103,7 @@ public final class RiskScanner {
         }
         if (laneMask != 0 && !accountBook.pollControlLanes()) return false;
         if (phase == 1) {
-            for (int lane = 0; lane < inputs.length; lane++)
-                if ((laneMask & (1L << lane)) != 0)
+            for (int lane = 0; lane < inputs.length; lane++) if ((laneMask & (1L << lane)) != 0)
                     results[lane] = (Page) accountBook.controlLaneResult(lane);
             assignLiquidationIds();
             if (creationMask != 0) {
@@ -140,10 +122,8 @@ public final class RiskScanner {
         return phase == 3;
     }
 
-    /** 返回本命令已扣除的工作预算，空币对或空 Lane 的访问也至少计一个单位。 */
     public int completedWork() { return budget - remaining; }
 
-    /** Owner 捕获所选币对当前扫描、配置、匹配序号的行情和结算资产，记录本片预算并重置路由发布标记。 */
     private void prepare(RiskScanner.State selected, int sliceBudget) {
         initial = selected;
         if (initial == null || initial.riskComplete() || sliceBudget <= 0)
@@ -156,7 +136,6 @@ public final class RiskScanner {
         this.sliceBudget = sliceBudget;
     }
 
-    /** 先发布持仓用户索引输入，再为每个 Lane 准备有界用户页与恢复游标，从上次轮转点给未完成 Lane 分配预算。 */
     private void prepareRoutes() {
         List<RiskLaneProgress> cursors = initial.laneProgress();
         if (!cursors.isEmpty() && cursors.size() != inputs.length)
@@ -195,7 +174,6 @@ public final class RiskScanner {
         }
     }
 
-    /** Owner 按 Lane 编号从小到大收集工作量，为新增强平需求分配连续编号，结果与线程完成先后无关。 */
     private void assignLiquidationIds() {
         nextLiquidationId = accountBook.nextLiquidationId();
         if (laneMask == 0) work = 1;
@@ -209,7 +187,6 @@ public final class RiskScanner {
         }
     }
 
-    /** Owner 合并各 Lane 的游标和修订号，提交下一强平编号及轮转位置。 */
     private void finish() {
         List<RiskLaneProgress> cursors = new ArrayList<>(inputs.length);
         boolean complete = true;
@@ -221,9 +198,7 @@ public final class RiskScanner {
         }
         if (nextLiquidationId != accountBook.nextLiquidationId()) accountBook.setNextLiquidationId(nextLiquidationId);
         if (complete) nextLane = inputs.length - 1;
-        if (!complete) {
-            while (cursors.get(nextLane).complete()) nextLane = (nextLane + 1) % inputs.length;
-        }
+        if (!complete) while (cursors.get(nextLane).complete()) nextLane = (nextLane + 1) % inputs.length;
         long scheduledRevision = Math.incrementExact(accountBook.revision());
         RiskScanner.State next;
         if (complete && initial.scanStartPriceSequence() != initial.priceSequence()) {
@@ -241,8 +216,7 @@ public final class RiskScanner {
         accountBook.putRiskScan(next);
     }
 
-    static Page scan(AccountBook accountBook, int laneId, RiskLaneProgress initial,
-                                        LongArrayList indexedUserIds,
+    static Page scan(AccountBook accountBook, int laneId, RiskLaneProgress initial, LongArrayList indexedUserIds,
                                         CoreInstrument changedInstrument, MarkPrice changedMark,
                                         int settleAssetId, int changedSymbolId, int maxWork,
                                         IdIndex identities) {
@@ -252,12 +226,9 @@ public final class RiskScanner {
         long userRevision = initial.userRevision();
         long expectedMarketRevision = initial.marketRevision();
         while (remaining > 0) {
-            UserAccount user = progress.userId() == 0
-                    ? nextUser(accountBook, indexedUserIds, progress.lastUserId())
+            UserAccount user = progress.userId() == 0 ? nextUser(accountBook, indexedUserIds, progress.lastUserId())
                     : accountBook.user(progress.userId());
-            if (user == null) {
-                return finishPage(progress, maxWork - remaining, true, creations);
-            }
+            if (user == null) return finishPage(progress, maxWork - remaining, true, creations);
             if (progress.userId() == 0 || user.revision() != userRevision
                     || expectedMarketRevision != accountBook.marketRevision()) {
                 progress = new RiskLaneProgress(progress.lastUserId(), false, user.userId(), 0, "-", 0,
@@ -276,8 +247,7 @@ public final class RiskScanner {
         return finishPage(progress, maxWork - remaining, complete, creations);
     }
 
-    private static UserPage processUser(AccountBook accountBook, int laneId,
-                                        RiskLaneProgress scan, UserAccount user,
+    private static UserPage processUser(AccountBook accountBook, int laneId, RiskLaneProgress scan, UserAccount user,
                                         CoreInstrument changedInstrument, MarkPrice changedMark,
                                         int settleAssetId, int changedSymbolId, int maxWork,
                                         RiskScanner.LiquidationBatch creations,
@@ -327,8 +297,7 @@ public final class RiskScanner {
                 OrderFundsReservation reservation = nextReservation(accountBook, user.userId(), reservationCursor);
                 if (reservation == null) {
                     if (maintenance == 0) {
-                        return new UserPage(new RiskLaneProgress(user.userId(), false, 0, 0, "-", 0, 0, 0, 0, 0),
-                                work);
+                        return new UserPage(new RiskLaneProgress(user.userId(), false, 0, 0, "-", 0, 0, 0, 0, 0), work);
                     }
                     phase = 2;
                     positionCursor = "-";
@@ -345,8 +314,7 @@ public final class RiskScanner {
             }
             long positionIdentity = accountBook.nextRiskPositionKey(user.userId(), positionCursor, identities);
             if (positionIdentity == 0) {
-                return new UserPage(new RiskLaneProgress(user.userId(), false, 0, 0, "-", 0, 0, 0, 0, 0),
-                        work);
+                return new UserPage(new RiskLaneProgress(user.userId(), false, 0, 0, "-", 0, 0, 0, 0, 0), work);
             }
             positionCursor = identities.positionKey(user.userId(), positionIdentity);
             Position position = accountBook.position(positionIdentity);
@@ -449,8 +417,7 @@ public final class RiskScanner {
         int symbolId = position.symbolId();
         CoreInstrument instrument = result.instrument;
         MarkPrice mark = result.mark;
-        if (instrument == null || mark == null || result.symbolId != symbolId
-                || instrument != position.instrument()
+        if (instrument == null || mark == null || result.symbolId != symbolId || instrument != position.instrument()
                 || result.marketRevision != result.scanMarketRevision
                 || result.accountBook != accountBook) {
             instrument = accountBook.instrument(identities.instrumentId(symbolId));
@@ -477,7 +444,6 @@ public final class RiskScanner {
         return true;
     }
 
-    /** 不需维持保证金时为 0，权益不为正或中间乘法溢出时用最大 long 表示极高风险。 */
     private static long riskRatio(long maintenance, long equity) {
         if (maintenance <= 0) return 0;
         if (equity <= 0) return Long.MAX_VALUE;
@@ -502,17 +468,13 @@ public final class RiskScanner {
     /** 一个账户 Lane 复用的单持仓估值暂存区，处理下一持仓时覆盖。只缓存当前币对的配置和行情，跨市场修订或跨运行时不能沿用旧缓存。 */
     public static final class PositionRiskScratch {
         private CoreInstrument instrument;
-        /** 缓存币对本次采用的行情引用，不能跨失效的市场修订继续用。 */
         private MarkPrice mark;
         private int symbolId = -1;
         private long marketRevision = Long.MIN_VALUE;
         private long scanMarketRevision = Long.MIN_VALUE;
-        /** 缓存所对应的运行时引用，防止同一暂存区误用另一运行时的市场数据。 */
         private AccountBook accountBook;
         private long priceSequence;
-        /** 当前持仓的未实现盈亏，单位为结算资产最小整数单位。 */
         private long unrealized;
-        /** 当前持仓所需维持保证金，单位为结算资产最小整数单位。 */
         private long maintenance;
         private long equityDelta;
     }
@@ -532,8 +494,7 @@ public final class RiskScanner {
     /** 单个用户在本批内的估值进度及工作量，用来区分用户已经算完与预算耗尽后还要继续两种情况。 */
     private record UserPage(RiskLaneProgress progress, int workUnits) { }
 
-    public record State(
-        int symbolId, int accountLaneId, long priceSequence, long scanStartPriceSequence,
+    public record State(int symbolId, int accountLaneId, long priceSequence, long scanStartPriceSequence,
         boolean riskComplete, boolean triggerComplete, int triggerPhase,
         long triggerPriceCursor, long triggerOrderCursor, long triggerUpperId,
         long triggerMarkPriceTicks, long triggerGeneratedAtEpochMillis,
@@ -551,14 +512,9 @@ public final class RiskScanner {
         }
     }
 
-    /** 批次续扫的确切用户位置来自当前轮转 Lane。 */
-    public long lastUserId() {
-        return laneProgress.isEmpty() ? 0 : laneProgress.get(accountLaneId).lastUserId();
-    }
+    public long lastUserId() { return laneProgress.isEmpty() ? 0 : laneProgress.get(accountLaneId).lastUserId(); }
 
-    public boolean complete() {
-        return riskComplete && triggerComplete;
-    }
+    public boolean complete() { return riskComplete && triggerComplete; }
 
     public State withTriggerProgress(boolean complete, int phase, long priceCursor, long orderCursor,
             long upperId, long markPriceTicks, long generatedAtEpochMillis) {
@@ -600,21 +556,13 @@ public static final class LiquidationBatch {
     private final int capacity;
     private Position[] positions;
     private long[] priceSequences;
-    /** Lane 写入数量，完成发布后由 owner 读取。 */
     private int count;
-    /** owner 唯一写入的起始编号，派发后由 Lane 读取。 */
     private long firstId;
 
-    /** 返回本批新增的清算需求数，Owner 在 Lane 结果发布后据此预留连续编号。 */
     int size() { return count; }
 
-    /** 开始下一批时清零有效数量和编号起点，复用原数组。 */
-    public void reset() {
-        count = 0;
-        firstId = 0;
-    }
+    public void reset() { count = 0; firstId = 0; }
 
-    /** Lane 保存需要新建强平计划的持仓引用及触发价格序号。 */
     void add(Position position, long priceSequence) {
         if (positions == null) {
             positions = new Position[capacity];
@@ -625,14 +573,12 @@ public static final class LiquidationBatch {
         priceSequences[count++] = priceSequence;
     }
 
-    /** Owner 为本批预留从 nextId 开始的连续编号，返回下一批可用的起点。整数溢出直接报错。 */
     long assign(long nextId) {
         long end = Math.addExact(nextId, count);
         firstId = nextId;
         return end;
     }
 
-    /** 原账户 Lane 使用 Owner 已分配的编号，把本批需求逐条落为 PLANNED 强平记录。 */
     void apply(AccountBook accountBook) {
         if (firstId <= 0) throw new IllegalStateException("risk liquidation IDs not assigned");
         for (int i = 0; i < count; i++) {
@@ -643,5 +589,4 @@ public static final class LiquidationBatch {
         }
     }
 }
-
 }

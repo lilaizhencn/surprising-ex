@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Objects;
 
 public final class ProductLineClusterLayout {
-
     private static final int BASE_PORT = 20_000;
     private static final int PORTS_PER_PRODUCT_LINE = 1_000;
     private static final int PORTS_PER_NODE = 100;
@@ -16,8 +15,7 @@ public final class ProductLineClusterLayout {
     private static final int LOG_OFFSET = 4;
     private static final int TRANSFER_OFFSET = 5;
 
-    private ProductLineClusterLayout() {
-    }
+    private ProductLineClusterLayout() {}
 
     public static int clusterId(ProductLine productLine) {
         return 100 + Objects.requireNonNull(productLine, "productLine").ordinal();
@@ -50,16 +48,13 @@ public final class ProductLineClusterLayout {
         requireHostnames(hostnames);
         StringBuilder endpoints = new StringBuilder();
         for (int memberId = 0; memberId < hostnames.size(); memberId++) {
-            if (!endpoints.isEmpty()) {
-                endpoints.append(',');
-            }
+            if (!endpoints.isEmpty()) endpoints.append(',');
             endpoints.append(memberId).append('=').append(hostnames.get(memberId)).append(':')
                     .append(port(productLine, memberId, CLIENT_FACING_OFFSET));
         }
         return endpoints.toString();
     }
 
-    /** 显式单成员部署用于本地开发；三成员部署保留原有地址与端口规则。 */
     public static void requireHostnames(List<String> hostnames) {
         if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != MEMBER_COUNT)
                 || hostnames.stream().anyMatch(host -> host == null || host.isBlank())) {

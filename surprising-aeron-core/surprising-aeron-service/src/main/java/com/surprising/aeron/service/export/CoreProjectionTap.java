@@ -55,18 +55,14 @@ public final class CoreProjectionTap {
         this.activityIntervalNanos = TimeUnit.MILLISECONDS.toNanos(Math.max(250L, activityIntervalMillis));
     }
 
-    public boolean enabled() {
-        return exporter != null && exporter.enabled();
-    }
+    public boolean enabled() { return exporter != null && exporter.enabled(); }
 
     public void attach(TradingCore state) {
         if (!enabled() || state == null) return;
         state.observeReplayFundingPayments(result -> fundingResult = result);
     }
 
-    public void onLiquidation(LiquidationChange change) {
-        if (change != null) liquidationChanges.add(change);
-    }
+    public void onLiquidation(LiquidationChange change) { if (change != null) liquidationChanges.add(change); }
 
     public void beginControlCommand(TradingCore state, CoreMessage command) {
         if (!enabled() || !exporter.isLeader() || command == null) return;
@@ -90,11 +86,7 @@ public final class CoreProjectionTap {
         pendingDeliveryBalances = List.of();
     }
 
-    public void commitCommand(
-            TradingCore state,
-            CoreMessage command,
-            CoreResponse response,
-            long position,
+    public void commitCommand(TradingCore state, CoreMessage command, CoreResponse response, long position,
             long timestamp,
             List<RealtimeFrame> orderChanges) {
         if (!enabled() || !exporter.isLeader() || state == null || command == null) {
@@ -120,17 +112,13 @@ public final class CoreProjectionTap {
                 activity = CommittedTradingActivityCapture.capture(state.accountBook(), state.identities(), timestamp);
             }
 
-            if ((orderChanges != null && !orderChanges.isEmpty())
-                    || commandResult != null
-                    || balanceFlow != null
+            if ((orderChanges != null && !orderChanges.isEmpty()) || commandResult != null || balanceFlow != null
                     || fundingPage != null
                     || deliveryPage != null
                     || !feeObservations.isEmpty()
                     || !liquidations.isEmpty()
                     || activity != null) {
-                exporter.offer(new CoreProjectionExporter.ExportItem(
-                        state.realtimeExportSequence(),
-                        position,
+                exporter.offer(new CoreProjectionExporter.ExportItem(state.realtimeExportSequence(), position,
                         timestamp,
                         orderChanges == null ? List.of() : orderChanges,
                         commandResult,
@@ -204,14 +192,12 @@ public final class CoreProjectionTap {
             }
             cancelResults = List.copyOf(items);
         }
-        return new CommittedCommandResult(
-                state.productLine(), command.header().userId(), command.header().commandId(),
+        return new CommittedCommandResult(state.productLine(), command.header().userId(), command.header().commandId(),
                 command.header().messageType(), clientOrderId, instrumentId,
                 status, code, applied, position, timestamp, cancelResults);
     }
 
-    private CommittedBalanceFlow buildBalanceFlow(
-            TradingCore state, CoreMessage command, CoreResponse response,
+    private CommittedBalanceFlow buildBalanceFlow(TradingCore state, CoreMessage command, CoreResponse response,
             CommittedCommandResult commandResult, long position, long timestamp) {
         if (pendingBalanceTarget == null || beforeBalance == null || commandResult == null
                 || commandResult.status() != ResponseStatus.APPLIED) return null;
@@ -229,11 +215,8 @@ public final class CoreProjectionTap {
 
     private CommittedFundingPage buildFundingPage(
             TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp) {
-        if (fundingResult == null || response == null || response.commandStatus() != ResponseStatus.APPLIED) {
-            return null;
-        }
-        return new CommittedFundingPage(
-                state.productLine(), position, timestamp,
+        if (fundingResult == null || response == null || response.commandStatus() != ResponseStatus.APPLIED) return null;
+        return new CommittedFundingPage(state.productLine(), position, timestamp,
                 TradingCommandCodec.decodeApplyFunding(command.payload()),
                 fundingResult.progress(), response.resultCode().name(), fundingResult.payments());
     }
@@ -249,16 +232,14 @@ public final class CoreProjectionTap {
             long total = balanceUnits(state, before.userId(), before.asset()).longValueExact();
             long amount = Math.subtractExact(total, before.totalUnits());
             if (amount != 0) {
-                flows.add(new CommittedDeliveryPage.DeliveryCashFlow(
-                        before.userId(), before.asset(), amount, total));
+                flows.add(new CommittedDeliveryPage.DeliveryCashFlow(before.userId(), before.asset(), amount, total));
             }
         }
         return flows.isEmpty() ? null : new CommittedDeliveryPage(
                 state.productLine(), timestamp, pendingDeliveryCommand, flows);
     }
 
-    private static List<CoreTradeFeeObservation> buildFeeObservations(
-            TradingCore state, List<RealtimeFrame> changes) {
+    private static List<CoreTradeFeeObservation> buildFeeObservations(TradingCore state, List<RealtimeFrame> changes) {
         if (changes == null || changes.isEmpty()) return List.of();
         var latest = new LinkedHashMap<Long, CoreOrderStateView>();
         for (var frame : changes) {
@@ -266,9 +247,7 @@ public final class CoreProjectionTap {
             var order = CoreStateQueryCodec.decodeOrderState(frame.payload());
             if (order.executedQuantitySteps() == 0) continue;
             var prior = latest.get(order.orderId());
-            if (prior == null || prior.revision() < order.revision()) {
-                latest.put(order.orderId(), order);
-            }
+            if (prior == null || prior.revision() < order.revision()) latest.put(order.orderId(), order);
         }
         if (latest.isEmpty()) return List.of();
         var result = new ArrayList<CoreTradeFeeObservation>(latest.size());
@@ -277,8 +256,7 @@ public final class CoreProjectionTap {
             if (instrument == null) continue;
             String feeAsset = state.productLine() == ProductLine.SPOT
                     ? instrument.quoteAsset() : instrument.settleAsset();
-            result.add(new CoreTradeFeeObservation(
-                    order.orderId(), order.userId(), order.instrumentId(),
+            result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrumentId(),
                     feeAsset, order.cumulativeFeeUnits(),
                     order.clusterPosition(), order.updatedAtEpochMillis()));
         }

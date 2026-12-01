@@ -33,23 +33,18 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 @Component
 public final class AeronCoreLifecycle implements ApplicationListener<ContextClosedEvent>, DisposableBean {
-
     private final ClusterTopology topology;
     private final AeronTradingClusterService clusteredService;
-    /** Spring 启动时已绑定并校验的网络和线程配置。 */
     private final CoreTransportConfiguration transport;
-    /** 主线程等待的关闭信号。 */
     private final ShutdownSignalBarrier barrier = new ShutdownSignalBarrier();
 
-    /** 依次启动网络驱动、归档、共识模块和交易容器，然后等待关闭信号。正常退出时先关闭交易容器，再关闭底层驱动，避免业务还在使用已释放的网络内存。 */
     @SuppressWarnings("try")
     public void startAndAwaitShutdown() {
         Supplier<IdleStrategy> serviceIdleStrategy = serviceIdleStrategySupplier(transport.service().idleStrategy());
         File nodeDirectory = topology.nodeDirectory().toFile();
         String aeronDirectoryName = topology.aeronDirectoryName();
 
-        MediaDriver.Context mediaDriverContext = new MediaDriver.Context()
-                .aeronDirectoryName(aeronDirectoryName)
+        MediaDriver.Context mediaDriverContext = new MediaDriver.Context().aeronDirectoryName(aeronDirectoryName)
                 .threadingMode(transport.core().threadingMode())
                 .clientLivenessTimeoutNs(coreClientLivenessTimeoutNs())
                 .publicationUnblockTimeoutNs(corePublicationUnblockTimeoutNs())
@@ -58,8 +53,7 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
 
         AeronArchive.Context replicationArchiveContext = new AeronArchive.Context()
                 .controlResponseChannel("aeron:udp?endpoint=" + topology.hostname() + ":0");
-        Archive.Context archiveContext = new Archive.Context()
-                .aeronDirectoryName(aeronDirectoryName)
+        Archive.Context archiveContext = new Archive.Context().aeronDirectoryName(aeronDirectoryName)
                 .archiveDir(new File(nodeDirectory, "archive"))
                 .controlChannel(topology.archiveControlChannel())
                 .archiveClientContext(replicationArchiveContext)
@@ -70,15 +64,13 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
                 .threadingMode(ArchiveThreadingMode.SHARED)
                 .replicationChannel(topology.replicationChannel());
 
-        AeronArchive.Context localArchiveClient = new AeronArchive.Context()
-                .lock(NoOpLock.INSTANCE)
+        AeronArchive.Context localArchiveClient = new AeronArchive.Context().lock(NoOpLock.INSTANCE)
                 .controlRequestChannel(archiveContext.localControlChannel())
                 .controlResponseChannel(archiveContext.localControlChannel())
                 .aeronDirectoryName(aeronDirectoryName);
 
         File clusterDirectory = new File(nodeDirectory, "cluster");
-        ConsensusModule.Context consensusContext = new ConsensusModule.Context()
-                .clusterId(topology.clusterId())
+        ConsensusModule.Context consensusContext = new ConsensusModule.Context().clusterId(topology.clusterId())
                 .clusterMemberId(topology.nodeId())
                 .clusterMembers(topology.clusterMembers())
                 .clusterDir(clusterDirectory)
@@ -88,8 +80,7 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
                 .archiveContext(localArchiveClient.clone())
                 .errorHandler(errorHandler("consensus-module"));
 
-        try (
-                ClusteredMediaDriver ignored = ClusteredMediaDriver.launch(
+        try (ClusteredMediaDriver ignored = ClusteredMediaDriver.launch(
                     mediaDriverContext.terminationHook(barrier::signalAll),
                     archiveContext,
                     consensusContext.terminationHook(barrier::signalAll))) {
@@ -100,11 +91,8 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
                     .clusterDir(clusterDirectory)
                     .clusteredService(clusteredService)
                     .errorHandler(errorHandler("clustered-service"));
-            if (serviceIdleStrategy != null) {
-                serviceContext.idleStrategySupplier(serviceIdleStrategy);
-            }
-            try (
-                    ClusteredServiceContainer ignoredContainer = ClusteredServiceContainer.launch(
+            if (serviceIdleStrategy != null) serviceContext.idleStrategySupplier(serviceIdleStrategy);
+            try (ClusteredServiceContainer ignoredContainer = ClusteredServiceContainer.launch(
                     serviceContext.terminationHook(barrier::signalAll))) {
                 log.info("Aeron core started productLine={} nodeId={} clusterId={} host={}",
                         topology.productLine(), topology.nodeId(), topology.clusterId(), topology.hostname());
@@ -113,24 +101,16 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
         }
     }
 
-    /** Spring 上下文关闭时唤醒启动线程，让它按资源层次退出。 */
     @Override
-    public void onApplicationEvent(@NonNull ContextClosedEvent event) {
-        barrier.signalAll();
-    }
+    public void onApplicationEvent(@NonNull ContextClosedEvent event) { barrier.signalAll(); }
 
-    /** Spring 销毁组件时释放关闭信号屏障本身占用的资源。 */
     @Override
-    public void destroy() {
-        barrier.close();
-    }
+    public void destroy() { barrier.close(); }
 
-    /** 创建生产使用的错误处理器，遇到致命错误时立即结束进程，交给外部监督程序恢复节点。 */
     private static ErrorHandler errorHandler(String component) {
         return errorHandler(component, status -> Runtime.getRuntime().halt(status));
     }
 
-    /** 区分可继续运行的警告与必须停止的故障。终止动作可由测试替换，避免测试真的结束 JVM。 */
     static ErrorHandler errorHandler(String component, java.util.function.IntConsumer terminate) {
         return throwable -> {
             if (throwable instanceof AeronException aeronException
@@ -148,12 +128,8 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
         };
     }
 
-    /** 返回驱动判定客户端失去活跃状态的超时时间，单位为纳秒，当前为 30 秒。 */
-    static long coreClientLivenessTimeoutNs() {
-        return TimeUnit.SECONDS.toNanos(30);
-    }
+    static long coreClientLivenessTimeoutNs() { return TimeUnit.SECONDS.toNanos(30); }
 
-    /** 每个交易容器独立创建可变等待策略，null 保留 Aeron 自己的默认工厂。 */
     static Supplier<IdleStrategy> serviceIdleStrategySupplier(ServiceIdleStrategy strategy) {
         if (strategy == null) return null;
         return switch (strategy) {
@@ -162,9 +138,5 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
         };
     }
 
-    /** 返回 Publication 阻塞后允许驱动尝试解阻的时间，单位为纳秒，当前为 60 秒。 */
-    static long corePublicationUnblockTimeoutNs() {
-        return TimeUnit.SECONDS.toNanos(60);
-    }
-
+    static long corePublicationUnblockTimeoutNs() { return TimeUnit.SECONDS.toNanos(60); }
 }

@@ -65,10 +65,7 @@ import java.util.function.LongConsumer;
 
 @Slf4j
 public final class W4LifecycleQaMain implements AutoCloseable {
-
-    static final List<ProductLine> REQUIRED_PRODUCT_LINES = List.of(
-            ProductLine.SPOT,
-            ProductLine.LINEAR_PERPETUAL,
+    static final List<ProductLine> REQUIRED_PRODUCT_LINES = List.of(ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
             ProductLine.INVERSE_PERPETUAL,
             ProductLine.LINEAR_DELIVERY,
             ProductLine.INVERSE_DELIVERY,
@@ -119,8 +116,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     public static void main(String[] args) throws IOException {
-        ProductLine productLine = ProductLine.requireExternalCode(requiredProperty(
-                "surprising.aeron.product-line"));
+        ProductLine productLine = ProductLine.requireExternalCode(requiredProperty("surprising.aeron.product-line"));
         String configuredProductLine = System.getenv("PRODUCT_LINE");
         if (configuredProductLine != null && !configuredProductLine.isBlank()
                 && ProductLine.requireExternalCode(configuredProductLine) != productLine) {
@@ -142,16 +138,12 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             throw new IllegalArgumentException("unsupported W4 mode: " + mode);
         }
         Path manifest = Path.of(requiredProperty("surprising.aeron.w4-manifest"));
-        if (Files.exists(manifest)) {
-            throw new IllegalStateException("manifest already exists: " + manifest);
-        }
+        if (Files.exists(manifest)) throw new IllegalStateException("manifest already exists: " + manifest);
         Files.createDirectories(manifest.toAbsolutePath().getParent());
         List<String> hosts = Arrays.stream(System.getProperty(
                         "surprising.aeron.hostnames", "localhost,localhost,localhost").split(","))
                 .map(String::trim).filter(value -> !value.isEmpty()).toList();
-        if (hosts.size() != 3) {
-            throw new IllegalArgumentException("AERON_HOSTNAMES must contain three members");
-        }
+        if (hosts.size() != 3) throw new IllegalArgumentException("AERON_HOSTNAMES must contain three members");
         String egress = System.getProperty("surprising.aeron.egress-hostname", "localhost");
         try (SurprisingAeronClient client = SurprisingAeronClient.connect(
                 productLine, hosts, egress, Duration.ofSeconds(10))) {
@@ -186,8 +178,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
 
     private Map<String, String> providerUrls() {
         Map<String, String> urls = new LinkedHashMap<>();
-        Map<String, Integer> ports = Map.of(
-                "instrument", 9094, "price", 9082, "trading", 9094, "risk", 9087,
+        Map<String, Integer> ports = Map.of("instrument", 9094, "price", 9082, "trading", 9094, "risk", 9087,
                 "funding", 9087, "liquidation", 9087, "insurance", 9087,
                 "adl", 9087, "account", 9094, "maker", 9096);
         for (var entry : ports.entrySet()) {
@@ -214,14 +205,10 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
     }
 
-    private String request(String service, String method, String path, String body,
-                           Map<String, String> headers) {
+    private String request(String service, String method, String path, String body, Map<String, String> headers) {
         String base = providerUrls.get(service);
-        if (base == null) {
-            throw new IllegalArgumentException("unknown provider service: " + service);
-        }
-        HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(base + path))
+        if (base == null) throw new IllegalArgumentException("unknown provider service: " + service);
+        HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(base + path))
                 .timeout(Duration.ofSeconds(20));
 
         headers.forEach(builder::header);
@@ -247,18 +234,12 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
     }
 
-    private static Map<String, String> adminHeaders() {
-        return Map.of("X-Admin-User-Id", "w4-qa-admin");
-    }
+    private static Map<String, String> adminHeaders() { return Map.of("X-Admin-User-Id", "w4-qa-admin"); }
 
-    private static String json(String value) {
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-    }
+    private static String json(String value) { return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
 
     private void run(boolean verifyOnly) {
-        if (verifyOnly) {
-            throw new IllegalStateException("W4_VERIFY_REQUIRES_REAL_RECONCILIATION");
-        }
+        if (verifyOnly) throw new IllegalStateException("W4_VERIFY_REQUIRES_REAL_RECONCILIATION");
         if (!verifyOnly) {
             captureBaselineFunds();
             seedMakerAccount();
@@ -279,14 +260,11 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     private void seedMakerAccount() {
-        if (makerUserId <= 0) {
-            throw new IllegalStateException("MAKER_USER_ID_REQUIRED");
-        }
+        if (makerUserId <= 0) throw new IllegalStateException("MAKER_USER_ID_REQUIRED");
         initializeMakerUsers(makerUserIds, userId -> adjust(userId, settleAsset(), 1_000));
         if (productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY) {
             long insuranceSeed = 2_000;
-            command(CoreMessageType.ADJUST_INSURANCE_FUND, 0,
-                    TradingCommandCodec.encodeAdjustInsuranceFund(
+            command(CoreMessageType.ADJUST_INSURANCE_FUND, 0, TradingCommandCodec.encodeAdjustInsuranceFund(
                             new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(settleAsset(), insuranceSeed)));
             expectedFunds.merge(settleAsset(), insuranceSeed, Math::addExact);
             rows.add("INSURANCE_FUND_SEEDED");
@@ -313,9 +291,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         userIds.forEach(initializer::accept);
     }
 
-    static String makerRunOncePath() {
-        return "/api/v1/admin/market-maker/run-once";
-    }
+    static String makerRunOncePath() { return "/api/v1/admin/market-maker/run-once"; }
 
     static String scenarioSymbol(ProductLine productLine, String scenario, long seed) {
         return "W4-" + productLine.name().replace('_', '-') + '-' + scenario + '-' + seed;
@@ -333,9 +309,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
     }
 
-    private void runFaults() {
-        requireProviderCapabilities("faults");
-    }
+    private void runFaults() { requireProviderCapabilities("faults"); }
 
     private void runSpot() {
         String instrumentId = scenarioSymbol(productLine, "1", seed);
@@ -421,8 +395,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 long seller = user(110 + optionTypeOffset(optionType) + moneynessOffset(moneyness));
                 int optionCode = optionType.equals("CALL") ? 0 : 1;
                 long settlementPrice = optionSettlementPrice(optionType, moneyness);
-                setupInstrument(instrumentId, ContractType.VANILLA_OPTION, optionCode, STRIKE,
-                        2_000_000_000_000L);
+                setupInstrument(instrumentId, ContractType.VANILLA_OPTION, optionCode, STRIKE, 2_000_000_000_000L);
                 applyMark(instrumentId, 100);
                 adjust(buyer, "USDT", 2_000);
                 adjust(seller, "USDT", 2_000);
@@ -442,8 +415,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
     }
 
-    private void setupInstrument(String instrumentId, ContractType type, int optionCode,
-                                 long strike, long expiry) {
+    private void setupInstrument(String instrumentId, ContractType type, int optionCode, long strike, long expiry) {
         registerInstrumentViaProvider(instrumentId, type, optionCode, strike, expiry);
         command(CoreMessageType.REGISTER_INSTRUMENT, 0,
                 TradingCommandCodec.encodeRegisterInstrument(new RegisterInstrumentCommand(
@@ -459,8 +431,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                                              long strike, long expiry) {
         boolean spot = type == ContractType.SPOT;
         boolean perpetual = type.isPerpetual();
-        String instrumentType = spot ? "SPOT" : (perpetual ? "PERPETUAL"
-                : (type.isDelivery() ? "DELIVERY" : "OPTION"));
+        String instrumentType = spot ? "SPOT" : (perpetual ? "PERPETUAL" : (type.isDelivery() ? "DELIVERY" : "OPTION"));
         String quote = type.isInverse() ? "USD" : "USDT";
         String expiryJson = expiry > 0 ? json(Instant.ofEpochMilli(expiry).toString()) : "null";
         String strikeJson = type.isOption() ? Long.toString(strike) : "null";
@@ -472,8 +443,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         long initialMargin = type.isOption() ? 100_000L : 10_000L;
         long bracketInitialMargin = type.isOption() ? 150_000L : 10_000L;
         long maintenanceMargin = type.isOption() ? 50_000L : 5_000L;
-        String brackets = spot ? "[]"
-                : "[{\"bracketNo\":1,\"notionalFloorUnits\":0,\"notionalCapUnits\":5000000000000"
+        String brackets = spot ? "[]" : "[{\"bracketNo\":1,\"notionalFloorUnits\":0,\"notionalCapUnits\":5000000000000"
                 + ",\"maxLeveragePpm\":" + maxLeverage + ",\"initialMarginRatePpm\":"
                 + bracketInitialMargin + ",\"maintenanceMarginRatePpm\":" + maintenanceMargin
                 + ",\"optionMarginFactorPpm\":1000000}]";
@@ -529,9 +499,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 break;
             } catch (IllegalStateException exception) {
                 last = exception;
-                if (!exception.getMessage().contains("HTTP_400") || attempt == 5) {
-                    throw exception;
-                }
+                if (!exception.getMessage().contains("HTTP_400") || attempt == 5) throw exception;
                 try {
                     Thread.sleep(250L * attempt);
                 } catch (InterruptedException interrupted) {
@@ -540,9 +508,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 }
             }
         }
-        if (last != null) {
-            throw last;
-        }
+        if (last != null) throw last;
         providerBoundaryObserved = true;
         expectedFunds.merge(asset, units, Math::addExact);
     }
@@ -565,9 +531,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 break;
             } catch (IllegalStateException exception) {
                 last = exception;
-                if (!exception.getMessage().contains("HTTP_400") || attempt == 20) {
-                    throw exception;
-                }
+                if (!exception.getMessage().contains("HTTP_400") || attempt == 20) throw exception;
                 try {
                     Thread.sleep(100L * attempt);
                 } catch (InterruptedException interrupted) {
@@ -582,8 +546,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         String acceptedResponse = response;
         response = awaitOrderResult(response);
         log.info("W4_ORDER_RESPONSE userId={} orderId={} side={} body={}", userId, orderId, side, response);
-        if (!response.contains("\"outcome\":\"TERMINAL\"")
-                || !response.contains("\"code\":\"NONE\"")) {
+        if (!response.contains("\"outcome\":\"TERMINAL\"") || !response.contains("\"code\":\"NONE\"")) {
             throw new IllegalStateException("order command did not complete: " + response);
         }
         if (instrumentId.startsWith("W4-SPOT-")) {
@@ -597,16 +560,11 @@ public final class W4LifecycleQaMain implements AutoCloseable {
 
     private String awaitOrderResult(String initialResponse) {
         String response = initialResponse;
-        if (response.contains("\"outcome\":\"TERMINAL\"")) {
-            return response;
-        }
+        if (response.contains("\"outcome\":\"TERMINAL\"")) return response;
         String commandId = jsonString(response, "\"commandId\":\"");
         for (int attempt = 1; attempt <= 40; attempt++) {
-            response = request("command", "GET", "/api/v1/trading/orders/commands/" + commandId,
-                    null, Map.of());
-            if (response.contains("\"outcome\":\"TERMINAL\"")) {
-                return response;
-            }
+            response = request("command", "GET", "/api/v1/trading/orders/commands/" + commandId, null, Map.of());
+            if (response.contains("\"outcome\":\"TERMINAL\"")) return response;
             if (!response.contains("\"outcome\":\"RESULT_UNKNOWN\"")
                     && !response.contains("\"outcome\":\"MATCHING_PENDING\"")) {
                 return response;
@@ -661,8 +619,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     private void applyFunding(String instrumentId, long settlementId, long fundingRatePpm) {
-        command(CoreMessageType.APPLY_FUNDING, 0,
-                TradingCommandCodec.encodeApplyFunding(new ApplyFundingCommand(
+        command(CoreMessageType.APPLY_FUNDING, 0, TradingCommandCodec.encodeApplyFunding(new ApplyFundingCommand(
                         settlementId, instrumentId, fundingRatePpm, 0, 256)));
     }
 
@@ -676,11 +633,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         for (int attempt = 0; attempt < 20; attempt++) {
             try {
                 CoreSettlementProgressView progress = readSettlementProgress(instrumentId);
-                if (progress.complete() && progress.ordersComplete()) {
-                    return;
-                }
-            } catch (RuntimeException ignored) {
-            }
+                if (progress.complete() && progress.ordersComplete()) return;
+            } catch (RuntimeException ignored) {}
             try {
                 Thread.sleep(250L);
             } catch (InterruptedException ex) {
@@ -695,8 +649,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         request("risk", "GET", "/api/v1/risk/account/latest?userId=" + userId
                 + "&accountType=" + productLine.accountTypeCode()
                 + "&settleAsset=" + settleAsset(), null, Map.of());
-        request("maker", "POST", makerRunOncePath(),
-                "{\"strategyId\":null,\"instrumentId\":" + json(instrumentId)
+        request("maker", "POST", makerRunOncePath(), "{\"strategyId\":null,\"instrumentId\":" + json(instrumentId)
                         + ",\"productLine\":" + json(productLine.name()) + "}", adminHeaders());
         providerBoundaryObserved = true;
         if (productLine == ProductLine.LINEAR_PERPETUAL || productLine == ProductLine.INVERSE_PERPETUAL) {
@@ -708,8 +661,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     private void resolveBoundedLiquidationWork(String instrumentId) {
-        CoreLiquidationWorkView work = liquidationWork(instrumentId, 0,
-                CoreLiquidationWorkView.Purpose.EXECUTION);
+        CoreLiquidationWorkView work = liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.EXECUTION);
         if (work.riskScanPending()) {
             command(CoreMessageType.CONTINUE_RISK_SCAN, 0,
                     TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(256)));
@@ -724,16 +676,12 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 try {
                     command(CoreMessageType.EXECUTE_LIQUIDATION, action.userId(), payload);
                 } catch (IllegalStateException exception) {
-                    if (!exception.getMessage().contains("LIQUIDATION_STATE_CONFLICT")) {
-                        throw exception;
-                    }
+                    if (!exception.getMessage().contains("LIQUIDATION_STATE_CONFLICT")) throw exception;
                     CoreLiquidationWorkView refreshed = liquidationWork(instrumentId, 0,
                             CoreLiquidationWorkView.Purpose.EXECUTION);
                     boolean stillPending = refreshed.actions().stream()
                             .anyMatch(candidate -> candidate.liquidationId() == action.liquidationId());
-                    if (stillPending) {
-                        throw exception;
-                    }
+                    if (stillPending) throw exception;
                     rows.add(productLine + ":LIQUIDATION_WORK_ALREADY_APPLIED:" + action.liquidationId());
                 }
                 return null;
@@ -742,10 +690,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         if (!work.actions().isEmpty() || !work.resolutions().isEmpty()) {
             rows.add(productLine + ":LIQUIDATION_WORK_APPLIED");
         }
-        CoreLiquidationWorkView insurance = liquidationWork(instrumentId, 0,
-                CoreLiquidationWorkView.Purpose.INSURANCE);
-        CoreLiquidationWorkView adl = liquidationWork(instrumentId, 0,
-                CoreLiquidationWorkView.Purpose.ADL);
+        CoreLiquidationWorkView insurance = liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.INSURANCE);
+        CoreLiquidationWorkView adl = liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.ADL);
         for (CoreLiquidationWorkView.Resolution resolution : insurance.resolutions()) {
             expectedFunds.merge(resolution.asset(), Math.negateExact(resolution.deficitUnits()), Math::addExact);
             rows.add(productLine + ":LIQUIDATION_LOSS_RECOGNIZED:" + resolution.deficitUnits());
@@ -780,9 +726,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     private void reconcile() {
-        if (makerUserId <= 0) {
-            throw new IllegalStateException("MAKER_USER_ID_REQUIRED");
-        }
+        if (makerUserId <= 0) throw new IllegalStateException("MAKER_USER_ID_REQUIRED");
         Set<Long> reconciliationUsers = new LinkedHashSet<>(participantUsers);
         reconciliationUsers.addAll(makerUserIds);
         for (int attempt = 1; attempt <= 100; attempt++) {
@@ -807,9 +751,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             }
             for (var systemFunds : CoreStateQueryCodec.decodeTreasuryState(
                     query(CoreMessageType.TREASURY_STATE_QUERY, 0, new byte[0]))) {
-                if (systemFunds.feeBalanceUnits() != 0) {
-                    feeLedgerObserved = true;
-                }
+                if (systemFunds.feeBalanceUnits() != 0) feeLedgerObserved = true;
                 fees.put(systemFunds.asset(), systemFunds.feeBalanceUnits());
                 insurance.put(systemFunds.asset(), systemFunds.insuranceBalanceUnits());
                 deficits.put(systemFunds.asset(), systemFunds.insuranceDeficitUnits());
@@ -821,8 +763,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     queryResponse(CoreMessageType.BUSINESS_STATE_HASH_QUERY, 0, new byte[0]).data());
             if (hashBefore != hashAfter) {
                 if (attempt == 100) {
-                    throw new IllegalStateException("RECONCILIATION_SNAPSHOT_UNSTABLE users="
-                            + reconciliationUsers);
+                    throw new IllegalStateException("RECONCILIATION_SNAPSHOT_UNSTABLE users=" + reconciliationUsers);
                 }
                 continue;
             }
@@ -859,14 +800,11 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     private void requireFeeLedgerObserved() {
-        if (!feeLedgerObserved) {
-            throw new IllegalStateException("TRADE_FEES_NOT_OBSERVED productLine=" + productLine);
-        }
+        if (!feeLedgerObserved) throw new IllegalStateException("TRADE_FEES_NOT_OBSERVED productLine=" + productLine);
     }
 
     private void crossLineGuard() {
-        ProductLine wrongLine = productLine == ProductLine.OPTION
-                ? ProductLine.SPOT : ProductLine.OPTION;
+        ProductLine wrongLine = productLine == ProductLine.OPTION ? ProductLine.SPOT : ProductLine.OPTION;
         CoreMessage wrong = new CoreMessage(CoreMessageHeader.command(
                 CoreMessageType.ADJUST_BALANCE, UUID.nameUUIDFromBytes("w4-cross-line".getBytes(StandardCharsets.UTF_8)),
                 wrongLine, CommandSource.OPERATIONS, sourceId, 0, 1, System.currentTimeMillis(), 1),
@@ -888,9 +826,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             var symbolLevels = book.levels().stream().filter(level -> instrumentId.equals(level.instrumentId())).toList();
             levels = symbolLevels.size();
             levelDetails = symbolLevels;
-            if (levels == 0) {
-                return;
-            }
+            if (levels == 0) return;
             try {
                 Thread.sleep(50L);
             } catch (InterruptedException exception) {
@@ -921,14 +857,10 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     if ("REJECTED".equals(status)) {
                         throw new IllegalStateException("spot order rejected after command acceptance: " + response);
                     }
-                    if (!"FILLED".equals(status)) {
-                        allFilled = false;
-                    }
+                    if (!"FILLED".equals(status)) allFilled = false;
                 } catch (IllegalStateException exception) {
                     String message = exception.getMessage();
-                    if (!message.startsWith("HTTP_404") && !message.startsWith("HTTP_409")) {
-                        throw exception;
-                    }
+                    if (!message.startsWith("HTTP_404") && !message.startsWith("HTTP_409")) throw exception;
                     allFilled = false;
                 }
             }
@@ -977,9 +909,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     @Override
-    public void close() {
-        indexFeed.close();
-    }
+    public void close() { indexFeed.close(); }
 
     private static final class ControlledIndexFeed implements AutoCloseable {
         private final AtomicLong markPriceTicks = new AtomicLong(100L);
@@ -1037,14 +967,10 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
 
         @Override
-        public void close() {
-            server.stop(0);
-            executor.shutdownNow();
-        }
+        public void close() { server.stop(0); executor.shutdownNow(); }
     }
 
-    private record SpotOrder(long userId, long orderId, String instrumentId) {
-    }
+    private record SpotOrder(long userId, long orderId, String instrumentId) {}
 
     private void command(CoreMessageType type, long userId, byte[] payload) {
         long currentSequence = nextSequence();
@@ -1068,8 +994,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     private CoreResponse awaitCommandResult(UUID commandId, long userId, CoreMessageType commandType) {
         for (int attempt = 1; attempt <= 40; attempt++) {
             long correlation = nextSequence();
-            CoreMessage query = new CoreMessage(CoreMessageHeader.query(
-                    CoreMessageType.COMMAND_RESULT_QUERY,
+            CoreMessage query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.COMMAND_RESULT_QUERY,
                     UUID.nameUUIDFromBytes((productLine + ":command-result:" + correlation + ':' + commandId)
                             .getBytes(StandardCharsets.UTF_8)),
                     productLine, CommandSource.OPERATIONS, sourceId, 0, userId,
@@ -1077,15 +1002,12 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     CoreStateQueryCodec.encodeCommandResultQuery(commandId));
             try {
                 CoreResponse response = client.submit(query);
-                if (response.status() == ResponseStatus.OK) {
-                    return response;
-                }
+                if (response.status() == ResponseStatus.OK) return response;
                 if (response.resultCode() != CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION) {
                     throw new IllegalStateException(commandType + " result query rejected result="
                             + response.resultCode());
                 }
-            } catch (ResultUnknownException ignored) {
-            }
+            } catch (ResultUnknownException ignored) {}
             try {
                 Thread.sleep(100L);
             } catch (InterruptedException interrupted) {
@@ -1128,28 +1050,15 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         throw last == null ? new IllegalStateException("W4 query did not execute") : last;
     }
 
-    long nextSequence() {
-        sequence = Math.incrementExact(sequence);
-        return sequence;
-    }
+    long nextSequence() { sequence = Math.incrementExact(sequence); return sequence; }
 
-    long sequence() {
-        return sequence;
-    }
+    long sequence() { return sequence; }
 
     void writeManifest(Path manifest, String mode) throws IOException {
-        if (!"execute".equals(mode)) {
-            throw new IllegalStateException("W4_MODE_PASS_FORBIDDEN mode=" + mode);
-        }
-        if (!reconciliationObserved) {
-            throw new IllegalStateException("FUNDS_RECONCILIATION_REQUIRED");
-        }
-        if (!makerReconciliationObserved) {
-            throw new IllegalStateException("MAKER_RECONCILIATION_REQUIRED");
-        }
-        if (!providerBoundaryObserved) {
-            throw new IllegalStateException("PROVIDER_BOUNDARY_REQUIRED");
-        }
+        if (!"execute".equals(mode)) throw new IllegalStateException("W4_MODE_PASS_FORBIDDEN mode=" + mode);
+        if (!reconciliationObserved) throw new IllegalStateException("FUNDS_RECONCILIATION_REQUIRED");
+        if (!makerReconciliationObserved) throw new IllegalStateException("MAKER_RECONCILIATION_REQUIRED");
+        if (!providerBoundaryObserved) throw new IllegalStateException("PROVIDER_BOUNDARY_REQUIRED");
         List<String> output = new ArrayList<>();
         output.add("manifestVersion=1");
         output.add("productLine=" + productLine);
@@ -1177,9 +1086,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         return value;
     }
 
-    private long order(int offset) {
-        return Math.addExact(26_000_000_000L, Math.addExact(seed * 1_000L, offset));
-    }
+    private long order(int offset) { return Math.addExact(26_000_000_000L, Math.addExact(seed * 1_000L, offset)); }
 
     private String settleAsset() {
         return productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY
@@ -1198,9 +1105,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         };
     }
 
-    private static int optionTypeOffset(String optionType) {
-        return optionType.equals("CALL") ? 0 : 50;
-    }
+    private static int optionTypeOffset(String optionType) { return optionType.equals("CALL") ? 0 : 50; }
 
     private static int moneynessOffset(String moneyness) {
         return switch (moneyness) {
@@ -1224,29 +1129,21 @@ public final class W4LifecycleQaMain implements AutoCloseable {
 
     private static String requiredProperty(String name) {
         String value = System.getProperty(name);
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " is required");
-        }
+        if (value == null || value.isBlank()) throw new IllegalArgumentException(name + " is required");
         return value.trim();
     }
 
     private static long positiveLong(String name, long fallback) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(fallback)));
-        if (value <= 0) {
-            throw new IllegalArgumentException(name + " must be positive");
-        }
+        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
         return value;
     }
 
     private static long configuredPositiveLong(String name) {
         String value = System.getProperty(name);
-        if (value == null || value.isBlank()) {
-            return 0;
-        }
+        if (value == null || value.isBlank()) return 0;
         long parsed = Long.parseLong(value);
-        if (parsed <= 0) {
-            throw new IllegalArgumentException(name + " must be positive");
-        }
+        if (parsed <= 0) throw new IllegalArgumentException(name + " must be positive");
         return parsed;
     }
 }

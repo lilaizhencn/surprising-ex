@@ -2,10 +2,7 @@ package com.surprising.aeron.protocol;
 
 import com.surprising.product.api.ProductLine;
 
-public record CoreTriggerOrderStateView(
-        long triggerOrderId,
-        ProductLine productLine,
-        long userId,
+public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId,
         String clientTriggerOrderId,
         String ocoGroupId,
         String instrumentId,
@@ -35,7 +32,6 @@ public record CoreTriggerOrderStateView(
         long updatedAtEpochMillis,
         long revision,
         CoreTriggerPriceSource priceSource) {
-
     public CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId,
                                      String clientTriggerOrderId, String ocoGroupId, String instrumentId,
                                      CoreOrderSide side, CoreTriggerOrderType triggerType,

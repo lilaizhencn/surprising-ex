@@ -12,14 +12,10 @@ public enum ReservationKind {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static ReservationKind fromWireCode(int wireCode) {
-        return Arrays.stream(values())
-                .filter(value -> value.wireCode == wireCode)
-                .findFirst()
+        return Arrays.stream(values()).filter(value -> value.wireCode == wireCode).findFirst()
                 .orElseThrow(() -> new ProtocolException("unsupported reservation kind: " + wireCode));
     }
 }

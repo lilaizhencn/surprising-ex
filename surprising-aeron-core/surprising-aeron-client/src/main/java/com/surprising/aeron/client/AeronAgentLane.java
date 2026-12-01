@@ -78,13 +78,9 @@ final class AeronAgentLane {
     private AeronPoolRequest commandRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload,
                                             AeronPoolRequest.Mode mode, AeronClientPool.CommandOrderCheckCallback callback) {
         AeronPoolRequest request = availableRequests.poll();
-        if (request == null) {
-            return null;
-        }
+        if (request == null) return null;
         long correlationId = nextCorrelation.incrementAndGet();
-        if (mode.oneWay) {
-            correlationId = -correlationId;
-        }
+        if (mode.oneWay) correlationId = -correlationId;
         request.reset(null, commandId, mode, callback, false);
         request.correlationId = correlationId;
         request.commandType = type;
@@ -96,9 +92,7 @@ final class AeronAgentLane {
 
     AeronPoolRequest queryRequest(CoreMessageType type, UUID queryId, long userId, byte[] payload) {
         AeronPoolRequest request = availableRequests.poll();
-        if (request == null) {
-            return null;
-        }
+        if (request == null) return null;
         long correlationId = nextCorrelation.incrementAndGet();
         CoreMessage message = new CoreMessage(CoreMessageHeader.query(type, queryId, pool.productLine,
                 CommandSource.GATEWAY, sourceId, 0, userId, Instant.now().toEpochMilli(),
@@ -109,9 +103,7 @@ final class AeronAgentLane {
 
     AeronPoolRequest preparedRequest(CoreMessage message, AeronPoolRequest.Mode mode) {
         AeronPoolRequest request = availableRequests.poll();
-        if (request != null) {
-            request.reset(message, message.header().commandId(), mode, null, true);
-        }
+        if (request != null) request.reset(message, message.header().commandId(), mode, null, true);
         return request;
     }
 
@@ -119,8 +111,7 @@ final class AeronAgentLane {
         if (request.preparedCorrelation) {
             long correlationId = request.correlationId;
             if (!claimedCorrelations.add(correlationId)) {
-                request.fail(new IllegalStateException(
-                        "duplicate in-flight Aeron correlationId=" + correlationId));
+                request.fail(new IllegalStateException("duplicate in-flight Aeron correlationId=" + correlationId));
                 return true;
             }
             request.correlationClaimed = true;
@@ -140,16 +131,12 @@ final class AeronAgentLane {
             request.releaseCorrelation();
             return false;
         }
-        if (pool.egressDispatcher.parked) {
-            LockSupport.unpark(pool.egressDispatcher.thread);
-        }
+        if (pool.egressDispatcher.parked) LockSupport.unpark(pool.egressDispatcher.thread);
         failure = pool.dispatcherFailure.get();
         if ((pool.closed.get() || pool.dispatcherStopped.get() || failure != null) && mailbox.remove(request)) {
             if (failure == null) {
                 request.notAccepted(CoreCommandOutcome.notAccepted(Publication.CLOSED));
-            } else {
-                request.fail(failure);
-            }
+            } else request.fail(failure);
         }
         return true;
     }
@@ -158,16 +145,13 @@ final class AeronAgentLane {
         request.notAccepted(rejection);
     }
 
-    void recycleUnqueued(AeronPoolRequest request) {
-        request.recycle();
-    }
+    void recycleUnqueued(AeronPoolRequest request) { request.recycle(); }
 
     void recycle(AeronPoolRequest request) {
         request.releaseCorrelation();
         request.clear();
         if (!availableRequests.offer(request)) {
-            pool.dispatcherFailure.compareAndSet(null,
-                    new IllegalStateException("Aeron request slot returned twice"));
+            pool.dispatcherFailure.compareAndSet(null, new IllegalStateException("Aeron request slot returned twice"));
         }
     }
 
@@ -184,7 +168,5 @@ final class AeronAgentLane {
         keepAliveAtNanos = 0;
     }
 
-    void releaseCorrelation(long correlationId) {
-        claimedCorrelations.remove(correlationId);
-    }
+    void releaseCorrelation(long correlationId) { claimedCorrelations.remove(correlationId); }
 }

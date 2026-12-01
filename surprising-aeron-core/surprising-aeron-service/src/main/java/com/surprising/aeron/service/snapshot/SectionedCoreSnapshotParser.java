@@ -32,8 +32,6 @@ import lombok.NoArgsConstructor;
 /** 把已经按段接收且通过外层 CRC 的负载解成 Core、Matcher 和运行时辅助组件，并核对同一冻结点的哈希、路由与水位。恢复入口随后创建候选运行时、装回各 Lane 状态并激活原生订单簿。解析清单时只使用组件，不启动运行线程。构造约定：禁止实例化静态组件解析工具。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SectionedCoreSnapshotParser {
-
-    /** 按固定段位置依次解码元数据、来源、幂等结果、Matcher、交易状态、费率、划转和 Lane 清单，检查 Lane 数量、摘要及整体配对，再解码终态保留索引并返回组件。假定外层 Recovery 已确认段结构及 CRC，不在这里重新校验 CRC。 */
     static Components parse(byte[][] payloads, ProductLine expectedProductLine,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         HeaderManifest manifest = SectionedCoreSnapshotValidation.parseHeader(payloads[0], expectedProductLine);
@@ -54,15 +52,13 @@ public final class SectionedCoreSnapshotParser {
         SectionedCoreSnapshotValidation.validateAccountLanes(manifest, accountLanes);
         SectionedCoreSnapshotValidation.validatePairing(
                 manifest, sourceSequences, matcherSnapshot, tradingState, feePolicies, pendingTransfers);
-        long checksum = ByteBuffer.wrap(payloads[payloads.length - 1])
-                .order(ByteOrder.LITTLE_ENDIAN).getLong();
+        long checksum = ByteBuffer.wrap(payloads[payloads.length - 1]).order(ByteOrder.LITTLE_ENDIAN).getLong();
         CompletedOrderArchive retention = CompletedOrderArchive.decode(payloads[7]);
         return new Components(manifest.productLine(), manifest.appliedCommandCount(),
                 commandResults, sourceSequences, matcherSnapshot, tradingState, feePolicies,
                 pendingTransfers, retention, accountLanes, manifest, checksum);
     }
 
-    /** 构造器参数错误转为协议异常，列表顺序/重复等进一步约束由 AccountLaneSnapshot 自身检查。 */
     private static AccountLaneSnapshot parseAccountLane(
             byte[] payload, com.surprising.aeron.config.LaneTopology topology, int expectedLaneId) {
         ByteBuffer lane = wrap(payload);
@@ -70,9 +66,7 @@ public final class SectionedCoreSnapshotParser {
             throw new ProtocolException("truncated account lane section");
         }
         int laneId = lane.getInt();
-        if (laneId != expectedLaneId) {
-            throw new ProtocolException("account lane section route mismatch");
-        }
+        if (laneId != expectedLaneId) throw new ProtocolException("account lane section route mismatch");
         long revision = lane.getLong();
         long appliedSequence = lane.getLong();
         long committedSequence = lane.getLong();
@@ -80,9 +74,7 @@ public final class SectionedCoreSnapshotParser {
         long localFundsHash = lane.getLong();
         int userCount = readCount(lane, 1_000_000, "account lane user");
         int userBytes = Math.multiplyExact(userCount, Long.BYTES);
-        if (lane.remaining() != userBytes) {
-            throw new ProtocolException("invalid account lane user section length");
-        }
+        if (lane.remaining() != userBytes) throw new ProtocolException("invalid account lane user section length");
         List<Long> userIds = new ArrayList<>(userCount);
         for (int index = 0; index < userCount; index++) {
             long userId = lane.getLong();
@@ -99,7 +91,6 @@ public final class SectionedCoreSnapshotParser {
         }
     }
 
-    /** 读取有上限的来源数并要求段长度精确匹配，逐项检查来源码、非负水位与重复键，按输入顺序保存。 */
     private static Map<TradingCore.SourceKey, Long> parseSources(byte[] payload) {
         ByteBuffer sources = wrap(payload);
         int sourceCount = readCount(sources, TradingCore.Limits.MAX_SOURCE_SEQUENCES, "source sequence");
@@ -118,7 +109,6 @@ public final class SectionedCoreSnapshotParser {
         return sourceSequences;
     }
 
-    /** 读取有上限的幂等结果数，逐条解析并拒绝重复 UUID，完成后要求段内没有尾随垃圾。 */
     private static Map<UUID, CommandResultLog.StoredResult> parseResults(byte[] payload) {
         ByteBuffer results = wrap(payload);
         int resultCount = readCount(results, TradingCore.Limits.MAX_IDEMPOTENCY_RESULTS, "result");
@@ -133,7 +123,6 @@ public final class SectionedCoreSnapshotParser {
         return commandResults;
     }
 
-    /** 成功后恢复原 limit，异常时整次解析失败。 */
     private static SnapshotResult readResult(ByteBuffer source) {
         if (source.remaining() < Integer.BYTES) throw new ProtocolException("truncated snapshot command result");
         int encodedLength = source.getInt();
@@ -163,35 +152,23 @@ public final class SectionedCoreSnapshotParser {
     }
 
     private static int readCount(ByteBuffer buffer, int maximum, String label) {
-        if (buffer.remaining() < Integer.BYTES) {
-            throw new ProtocolException("truncated snapshot " + label + " count");
-        }
+        if (buffer.remaining() < Integer.BYTES) throw new ProtocolException("truncated snapshot " + label + " count");
         int count = buffer.getInt();
-        if (count < 0 || count > maximum) {
-            throw new ProtocolException("invalid snapshot " + label + " count");
-        }
+        if (count < 0 || count > maximum) throw new ProtocolException("invalid snapshot " + label + " count");
         return count;
     }
 
-    private static ByteBuffer wrap(byte[] payload) {
-        return ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
-    }
+    private static ByteBuffer wrap(byte[] payload) { return ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN); }
 
-    /** 段内仍有未读取字节时明确拒绝尾随垃圾，防止只解析合法前缀。 */
     private static void requireConsumed(ByteBuffer buffer, String section) {
-        if (buffer.hasRemaining()) {
-            throw new ProtocolException("snapshot " + section + " section has trailing garbage");
-        }
+        if (buffer.hasRemaining()) throw new ProtocolException("snapshot " + section + " section has trailing garbage");
     }
 
     /** 解析一条幂等记录时使用的 UUID 与结果值配对，不是新执行业务产生的响应。 */
-    private record SnapshotResult(UUID commandId, CommandResultLog.StoredResult value) {
-    }
+    private record SnapshotResult(UUID commandId, CommandResultLog.StoredResult value) {}
 
     /** 已经解码并完成组件配对的输入集合。保留状态与原生模块引用以及待移交的终态索引，可用于查看清单或准备、激活恢复运行时。 */
-    record Components(
-            ProductLine productLine,
-            long appliedCommandCount,
+    record Components(ProductLine productLine, long appliedCommandCount,
             Map<UUID, CommandResultLog.StoredResult> commandResults,
             Map<TradingCore.SourceKey, Long> sourceSequences,
             OrderBookSnapshot matcherSnapshot,
@@ -202,8 +179,6 @@ public final class SectionedCoreSnapshotParser {
             List<AccountLaneSnapshot> accountLanes,
             HeaderManifest manifest,
             long checksum) {
-
-        /** 核对产品线和账户 Lane 清单与 Core 状态配对，准备尚未激活的候选运行时，恢复 Lane 元数据后激活订单簿并返回。 */
         TradingCore restore(ProductLine expectedProductLine,
                 com.surprising.aeron.config.CoreRuntimeConfiguration configuration, boolean activate) {
             requireProductLine(expectedProductLine);
@@ -231,7 +206,6 @@ public final class SectionedCoreSnapshotParser {
             }
         }
 
-        /** 再次核对预期产品线后，从已解析元数据和 Matcher 构造公开清单，不创建运行时，也不计算新 CRC。 */
         CoreSnapshotManifest manifest(ProductLine expectedProductLine) {
             requireProductLine(expectedProductLine);
             return new CoreSnapshotManifest(productLine, SectionedCoreSnapshotCodec.VERSION,

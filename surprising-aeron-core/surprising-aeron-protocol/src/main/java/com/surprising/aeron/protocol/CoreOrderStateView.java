@@ -3,11 +3,7 @@ package com.surprising.aeron.protocol;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 
-public record CoreOrderStateView(
-        long orderId,
-        ProductLine productLine,
-        long userId,
-        String instrumentId,
+public record CoreOrderStateView(long orderId, ProductLine productLine, long userId, String instrumentId,
         CoreOrderSide side,
         long priceTicks,
         long quantitySteps,
@@ -31,11 +27,7 @@ public record CoreOrderStateView(
         long clusterPosition,
         String status,
         long revision) implements CoreOrderStateSource {
-    public CoreOrderStateView(
-        long orderId,
-        ProductLine productLine,
-        long userId,
-        String instrumentId,
+    public CoreOrderStateView(long orderId, ProductLine productLine, long userId, String instrumentId,
         CoreOrderSide side,
         long priceTicks,
         long quantitySteps,
@@ -59,7 +51,6 @@ public record CoreOrderStateView(
         long revision) {
         this(orderId, productLine, userId, instrumentId, side, priceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedQuantitySteps == 0 ? 0 : -1, 0, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision);
     }
-
 
     public CoreOrderStateView(long orderId, ProductLine productLine, long userId, String instrumentId,
                               CoreOrderSide side, long priceTicks, long quantitySteps,

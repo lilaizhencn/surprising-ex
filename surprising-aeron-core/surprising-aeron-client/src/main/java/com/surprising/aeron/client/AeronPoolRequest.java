@@ -68,8 +68,7 @@ final class AeronPoolRequest {
         this.operationId = Objects.requireNonNull(operationId, "operationId");
         this.mode = Objects.requireNonNull(mode, "mode");
         this.commandFuture = mode == Mode.COMMAND_OUTCOME ? new CompletableFuture<>() : null;
-        this.responseFuture = mode == Mode.COMMAND_RESPONSE || mode == Mode.QUERY
-                ? new CompletableFuture<>() : null;
+        this.responseFuture = mode == Mode.COMMAND_RESPONSE || mode == Mode.QUERY ? new CompletableFuture<>() : null;
         this.orderCheckFuture = mode == Mode.ONE_WAY_FUTURE ? new CompletableFuture<>() : null;
         this.orderCheckCallback = orderCheckCallback;
         this.preparedCorrelation = preparedCorrelation;
@@ -82,31 +81,23 @@ final class AeronPoolRequest {
         lifecycle = nextGeneration << 2;
     }
 
-    long generation() {
-        return lifecycle >>> 2;
-    }
+    long generation() { return lifecycle >>> 2; }
 
-    boolean oneWay() {
-        return mode.oneWay;
-    }
+    boolean oneWay() { return mode.oneWay; }
 
     boolean beginOffer() {
         long current = lifecycle;
-        return (current & PHASE_MASK) == QUEUED
-                && LIFECYCLE.compareAndSet(this, current, current | OFFERING);
+        return (current & PHASE_MASK) == QUEUED && LIFECYCLE.compareAndSet(this, current, current | OFFERING);
     }
 
     void prepareForRetry() {
         long current = lifecycle;
-        if ((current & PHASE_MASK) != OFFERING
-                || !LIFECYCLE.compareAndSet(this, current, current & ~PHASE_MASK))
+        if ((current & PHASE_MASK) != OFFERING || !LIFECYCLE.compareAndSet(this, current, current & ~PHASE_MASK))
             throw new IllegalStateException("query retry lost its request lease");
     }
 
     void startQueueTimeout(long timeoutNanos) {
-        if (queueDeadlineNanos == 0) {
-            queueDeadlineNanos = Math.addExact(System.nanoTime(), timeoutNanos);
-        }
+        if (queueDeadlineNanos == 0) queueDeadlineNanos = Math.addExact(System.nanoTime(), timeoutNanos);
     }
 
     boolean queueExpired(long now) {
@@ -114,9 +105,7 @@ final class AeronPoolRequest {
         return phase != OFFERING && (phase == CANCELLED || queueDeadlineNanos != 0 && now >= queueDeadlineNanos);
     }
 
-    boolean isQuery() {
-        return mode == Mode.QUERY;
-    }
+    boolean isQuery() { return mode == Mode.QUERY; }
 
     boolean cancelBeforeOffer(long expectedGeneration) {
         long current = lifecycle;
@@ -129,107 +118,59 @@ final class AeronPoolRequest {
         return false;
     }
 
+    private void finishWithCallback(AeronClientPool.CommandOrderCheckCallback callback, UUID commandId,
+                                    AeronClientPool.TryCommandResult result) {
+        try { invokeCallback(callback, commandId, result); } finally { owner.recycle(this); }
+    }
+
     void acceptedOneWay(long offerResult) {
-        if (!claimCompletion()) {
-            return;
-        }
-        CompletableFuture<Long> future = orderCheckFuture;
+        if (!claimCompletion()) return;
         AeronClientPool.CommandOrderCheckCallback callback = orderCheckCallback;
         UUID commandId = operationId;
-        if (future != null) {
-            future.complete(offerResult);
-        }
-        try {
-            invokeCallback(callback, commandId, AeronClientPool.TryCommandResult.SENT);
-        } finally {
-            owner.recycle(this);
-        }
+        if (orderCheckFuture != null) orderCheckFuture.complete(offerResult);
+        finishWithCallback(callback, commandId, AeronClientPool.TryCommandResult.SENT);
     }
 
     void terminal(CoreResponse response) {
-        if (!claimCompletion()) {
-            return;
-        }
+        if (!claimCompletion()) return;
         AeronClientPool.ClientTransportBoundary.record("delivered", operationId);
-        CompletableFuture<CoreCommandOutcome> outcome = commandFuture;
-        CompletableFuture<CoreResponse> result = responseFuture;
-        if (outcome != null) {
-            outcome.complete(new CoreCommandOutcome.Terminal(response));
-        } else if (result != null) {
-            result.complete(response);
-        }
+        if (commandFuture != null) commandFuture.complete(new CoreCommandOutcome.Terminal(response));
+        else if (responseFuture != null) responseFuture.complete(response);
         owner.recycle(this);
     }
 
     void notAccepted(CoreCommandOutcome.NotAccepted rejection) {
-        if (!claimCompletion()) {
-            return;
-        }
-        CompletableFuture<Long> orderCheck = orderCheckFuture;
-        CompletableFuture<CoreCommandOutcome> outcome = commandFuture;
-        CompletableFuture<CoreResponse> result = responseFuture;
+        if (!claimCompletion()) return;
         AeronClientPool.CommandOrderCheckCallback callback = orderCheckCallback;
         UUID commandId = operationId;
-        if (orderCheck != null) {
-            orderCheck.complete(rejection.rawOfferResult());
-        }
-        if (outcome != null) {
-            outcome.complete(rejection);
-        } else if (result != null) {
-            result.completeExceptionally(new CoreCommandOutcome.NotAcceptedException(rejection));
-        }
-        try {
-            invokeCallback(callback, commandId, AeronClientPool.mapTryCommandResult(rejection.rawOfferResult()));
-        } finally {
-            owner.recycle(this);
-        }
+        if (orderCheckFuture != null) orderCheckFuture.complete(rejection.rawOfferResult());
+        if (commandFuture != null) commandFuture.complete(rejection);
+        else if (responseFuture != null) responseFuture.completeExceptionally(new CoreCommandOutcome.NotAcceptedException(rejection));
+        finishWithCallback(callback, commandId, AeronClientPool.mapTryCommandResult(rejection.rawOfferResult()));
     }
 
     void resultUnknown() {
-        if (!claimCompletion()) {
-            return;
-        }
-        CompletableFuture<CoreCommandOutcome> outcome = commandFuture;
-        CompletableFuture<CoreResponse> result = responseFuture;
+        if (!claimCompletion()) return;
         UUID commandId = operationId;
-        if (outcome != null) {
-            outcome.complete(new CoreCommandOutcome.ResultUnknown(commandId));
-        } else if (result != null) {
-            result.completeExceptionally(new ResultUnknownException(commandId,
+        if (commandFuture != null) commandFuture.complete(new CoreCommandOutcome.ResultUnknown(commandId));
+        else if (responseFuture != null) {
+            responseFuture.completeExceptionally(new ResultUnknownException(commandId,
                     "Aeron request was admitted but its result is unknown"));
         }
         owner.recycle(this);
     }
 
     void fail(RuntimeException failure) {
-        if (!claimCompletion()) {
-            return;
-        }
-        CompletableFuture<Long> orderCheck = orderCheckFuture;
-        CompletableFuture<CoreCommandOutcome> outcome = commandFuture;
-        CompletableFuture<CoreResponse> result = responseFuture;
+        if (!claimCompletion()) return;
         AeronClientPool.CommandOrderCheckCallback callback = orderCheckCallback;
         UUID commandId = operationId;
-        if (orderCheck != null) {
-            orderCheck.completeExceptionally(failure);
-        }
-        if (outcome != null) {
-            outcome.completeExceptionally(failure);
-        } else if (result != null) {
-            result.completeExceptionally(failure);
-        }
-        try {
-            invokeCallback(callback, commandId, AeronClientPool.TryCommandResult.UNAVAILABLE);
-        } finally {
-            owner.recycle(this);
-        }
+        if (orderCheckFuture != null) orderCheckFuture.completeExceptionally(failure);
+        if (commandFuture != null) commandFuture.completeExceptionally(failure);
+        else if (responseFuture != null) responseFuture.completeExceptionally(failure);
+        finishWithCallback(callback, commandId, AeronClientPool.TryCommandResult.UNAVAILABLE);
     }
 
-    void recycle() {
-        if (claimCompletion()) {
-            owner.recycle(this);
-        }
-    }
+    void recycle() { if (claimCompletion()) owner.recycle(this); }
 
     private boolean claimCompletion() {
         long current = lifecycle;
@@ -241,18 +182,9 @@ final class AeronPoolRequest {
     }
 
     void clear() {
-        message = null;
-        commandType = null;
-        commandPayload = null;
-        correlationId = 0;
-        operationId = null;
-        mode = null;
-        commandFuture = null;
-        responseFuture = null;
-        orderCheckFuture = null;
-        orderCheckCallback = null;
-        queueDeadlineNanos = 0;
-        deadlineNanos = 0;
+        message = null; commandType = null; commandPayload = null; correlationId = 0; operationId = null;
+        mode = null; commandFuture = null; responseFuture = null; orderCheckFuture = null;
+        orderCheckCallback = null; queueDeadlineNanos = 0; deadlineNanos = 0;
     }
 
     void releaseCorrelation() {
@@ -262,14 +194,12 @@ final class AeronPoolRequest {
         }
     }
 
-    private static void invokeCallback(
-            AeronClientPool.CommandOrderCheckCallback callback, UUID commandId,
+    private static void invokeCallback(AeronClientPool.CommandOrderCheckCallback callback, UUID commandId,
             AeronClientPool.TryCommandResult result) {
         if (callback != null) {
             try {
                 callback.onOrderCheck(commandId, result);
-            } catch (RuntimeException ignored) {
-            }
+            } catch (RuntimeException ignored) {}
         }
     }
 }

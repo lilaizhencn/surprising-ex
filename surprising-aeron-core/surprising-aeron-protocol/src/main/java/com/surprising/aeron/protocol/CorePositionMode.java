@@ -12,9 +12,7 @@ public enum CorePositionMode {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static CorePositionMode fromWireCode(int wireCode) {
         return Arrays.stream(values()).filter(value -> value.wireCode == wireCode).findFirst()

@@ -57,7 +57,5 @@ public final class PlaceOrderBatchCommand {
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "PlaceOrderBatchCommand[orders=" + orders + "]"; }
 
-    public List<PlaceOrderCommand> items() {
-        return orders;
-    }
+    public List<PlaceOrderCommand> items() { return orders; }
 }

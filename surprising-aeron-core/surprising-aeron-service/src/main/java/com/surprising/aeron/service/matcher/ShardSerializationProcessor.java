@@ -33,13 +33,11 @@ final class ShardSerializationProcessor implements ISerializationProcessor {
     @Override
     public boolean storeData(long snapshotId, long sequence, long timestampNs, SerializedModuleType type,
                              int instanceId, WriteBytesMarshallable writer) {
-        return delegate.storeData(snapshotId, sequence, timestampNs, type,
-                globalInstance(type, instanceId), writer);
+        return delegate.storeData(snapshotId, sequence, timestampNs, type, globalInstance(type, instanceId), writer);
     }
 
     @Override
-    public <T> T loadData(long snapshotId, SerializedModuleType type, int instanceId,
-                          Function<BytesIn, T> reader) {
+    public <T> T loadData(long snapshotId, SerializedModuleType type, int instanceId, Function<BytesIn, T> reader) {
         return delegate.loadData(snapshotId, type, globalInstance(type, instanceId), reader);
     }
 
@@ -54,14 +52,10 @@ final class ShardSerializationProcessor implements ISerializationProcessor {
     }
 
     @Override
-    public void enableJournaling(long afterSeq, ExchangeApi api) {
-        delegate.enableJournaling(afterSeq, api);
-    }
+    public void enableJournaling(long afterSeq, ExchangeApi api) { delegate.enableJournaling(afterSeq, api); }
 
     @Override
-    public NavigableMap<Long, SnapshotDescriptor> findAllSnapshotPoints() {
-        return delegate.findAllSnapshotPoints();
-    }
+    public NavigableMap<Long, SnapshotDescriptor> findAllSnapshotPoints() { return delegate.findAllSnapshotPoints(); }
 
     @Override
     public void replayJournalStep(long snapshotId, long seqFrom, long seqTo, ExchangeApi api) {
@@ -74,8 +68,7 @@ final class ShardSerializationProcessor implements ISerializationProcessor {
     }
 
     @Override
-    public void replayJournalFullAndThenEnableJouraling(
-            InitialStateConfiguration initialState, ExchangeApi api) {
+    public void replayJournalFullAndThenEnableJouraling(InitialStateConfiguration initialState, ExchangeApi api) {
         delegate.replayJournalFullAndThenEnableJouraling(initialState, api);
     }
 }

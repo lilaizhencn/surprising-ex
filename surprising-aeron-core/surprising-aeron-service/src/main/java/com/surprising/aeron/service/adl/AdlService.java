@@ -20,10 +20,7 @@ import lombok.NoArgsConstructor;
 /** ADL 步骤 1–4：源强平校验、目标账户减仓、源强平补亏、账本记账。Owner 只安排顺序并收集完成结果。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AdlService {
-
-    /** 优先复用已经可回收的命令续步，初始化新 ADL 输入并返回给 Owner 轮询。 */
-    public static AdlWork begin(AdlWork reuse, ExecuteAdlCommand command,
-            AccountBook accountBook, IdIndex identities) {
+    public static AdlWork begin(AdlWork reuse, ExecuteAdlCommand command, AccountBook accountBook, IdIndex identities) {
         if (command == null || accountBook == null || identities == null || !accountBook.productLine().isDerivative()) {
             throw new IllegalArgumentException("invalid ADL apply");
         }
@@ -37,8 +34,7 @@ public final class AdlService {
             throw new CoreStateRejectedException("STALE_MARK_PRICE", "ADL mark price changed");
         long positionKey = identities.positionKey(command.targetUserId(), instrument, command.positionSide());
         AdlWork work = reuse == null || !reuse.reusable() ? new AdlWork() : reuse;
-        work.prepare(command, accountBook, instrument, mark, positionKey,
-                identities.assetId(instrument.settleAsset()));
+        work.prepare(command, accountBook, instrument, mark, positionKey, identities.assetId(instrument.settleAsset()));
         work.fundingInProgress = accountBook.systemFunds().fundingProgress(symbolId) != null;
         accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(route.userId()), work);
         return work;
@@ -56,9 +52,7 @@ public final class AdlService {
         private long clearingUnits;
         /** 原有源校验、目标减仓、源补亏、账户发布和账本交接的互斥阶段。 */
         private enum Phase { CAPTURE, TARGET, SOURCE, ACCOUNTS, DONE }
-        /** Owner 推进当前阶段。 */
         private Phase phase;
-        /** Owner 准备时捕获的该币对资金费切仓是否进行中，源校验据此拒绝冲突。 */
         private boolean fundingInProgress;
 
         private void prepare(ExecuteAdlCommand command, AccountBook accountBook,
@@ -75,7 +69,6 @@ public final class AdlService {
             this.phase = Phase.CAPTURE;
         }
 
-        /** 在当前账户 Lane 执行对应阶段：先检查源强平状态、资金费边界和覆盖范围。 */
         @Override
         public Object apply(int ignored) {
             switch (phase) {
@@ -105,7 +98,6 @@ public final class AdlService {
             return null;
         }
 
-        /** Owner 非阻塞等待源校验、目标减仓和必要的源强平更新，登记目标账户变化后派发账本。 */
         @Override
         public boolean getAsBoolean() {
             if (phase == Phase.DONE) return true;
@@ -145,14 +137,12 @@ public final class AdlService {
             return false;
         }
 
-        /** 账本消费目标账户的资金差额，完成清算对手项和亏空抵减。 */
         @Override protected void applyLedger(SystemFunds ledger) {
             long nextDeficit = Math.subtractExact(ledger.insuranceDeficit(settleAssetId), command.coveredUnits());
             long nextClearing = Math.addExact(ledger.clearingPnl(settleAssetId), clearingUnits);
             ledger.setInsurance(settleAssetId, ledger.insurance(settleAssetId), nextDeficit);
             ledger.setClearingPnl(settleAssetId, nextClearing);
         }
-
     }
 
     private static long applyAdlTarget(ExecuteAdlCommand command, AccountBook accountBook,
@@ -178,9 +168,7 @@ public final class AdlService {
                 : position.signedQuantitySteps() > 0 ? remainingAbs : Math.negateExact(remainingAbs);
         long releasedMargin = com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(position.positionMarginUnits(), command.closeQuantitySteps(), currentAbs);
         AccountBalance balance = accountBook.balance(command.targetUserId(), settleAssetId);
-        if (balance == null) {
-            throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
-        }
+        if (balance == null) throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
         long closeCashDelta = instrument.contractType().isOption()
                 ? OptionContractMath.optionMarketValueUnits(instrument,
                 position.signedQuantitySteps() > 0 ? command.closeQuantitySteps()
@@ -196,8 +184,7 @@ public final class AdlService {
         Position nextPosition = new Position(position.userId(), position.symbolId(), position.assetId(),
                 position.marginMode(), position.positionSide(), position.instrument(),
                 nextQuantity, remainingAbs == 0 ? 0 : position.entryPriceTicks(), nextEntryValue,
-                Math.addExact(position.realizedPnlUnits(),
-                        instrument.contractType().isOption() ? 0 : coverCapacity),
+                Math.addExact(position.realizedPnlUnits(), instrument.contractType().isOption() ? 0 : coverCapacity),
                 Math.subtractExact(position.positionMarginUnits(), releasedMargin));
         accountBook.replaceBalance(nextBalance);
         accountBook.replacePosition(positionKey, nextPosition);
@@ -205,7 +192,6 @@ public final class AdlService {
         return clearingUnits;
     }
 
-    /** 归零则完成，否则继续保留 ADL_REQUIRED，执行价格和已收费用保持原记录。 */
     private static void completeAdlLiquidation(ExecuteAdlCommand command, AccountBook accountBook) {
         RiskScanner.LiquidationOrder current = accountBook.liquidation(command.liquidationId());
         long nextDeficit = Math.subtractExact(current.deficitUnits(), command.coveredUnits());
@@ -219,5 +205,4 @@ public final class AdlService {
                 current.liquidationFeeUnits(), nextStatus, 0);
         accountBook.replaceLiquidation(nextLiquidation);
     }
-
 }

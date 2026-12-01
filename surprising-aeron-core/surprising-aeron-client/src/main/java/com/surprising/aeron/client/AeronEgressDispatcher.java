@@ -23,14 +23,10 @@ final class AeronEgressDispatcher implements Runnable {
         lanes[lanes.length - 1] = pool.reservedControlAgent;
         this.thread = new Thread(this, pool.clientName + "-egress-dispatcher");
         this.thread.setDaemon(true);
-        if (!startAgents) {
-            rejectQueuedAsClosed();
-        }
+        if (!startAgents) rejectQueuedAsClosed();
     }
 
-    void start() {
-        thread.start();
-    }
+    void start() { thread.start(); }
 
     @Override
     public void run() {
@@ -40,15 +36,9 @@ final class AeronEgressDispatcher implements Runnable {
             while (!pool.closed.get()) {
                 boolean worked = false;
                 boolean hasRequests = false;
-                for (AeronAgentLane lane : lanes) {
-                    worked |= openSession(lane);
-                }
-                for (AeronAgentLane lane : lanes) {
-                    worked |= pollSession(lane);
-                }
-                for (AeronAgentLane lane : lanes) {
-                    worked |= keepAliveSession(lane);
-                }
+                for (AeronAgentLane lane : lanes) worked |= openSession(lane);
+                for (AeronAgentLane lane : lanes) worked |= pollSession(lane);
+                for (AeronAgentLane lane : lanes) worked |= keepAliveSession(lane);
                 for (AeronAgentLane lane : lanes) {
                     worked |= admitQueued(lane);
                     expireQueued(lane);
@@ -66,9 +56,7 @@ final class AeronEgressDispatcher implements Runnable {
                     }
                     parked = true;
                     try {
-                        if (!hasDispatchableRequests()) {
-                            LockSupport.parkNanos(this, waitNanos);
-                        }
+                        if (!hasDispatchableRequests()) LockSupport.parkNanos(this, waitNanos);
                     } finally {
                         parked = false;
                     }
@@ -95,8 +83,7 @@ final class AeronEgressDispatcher implements Runnable {
     private boolean hasDispatchableRequests() {
         for (AeronAgentLane lane : lanes) {
             AeronPoolRequest next = lane.mailbox.peek();
-            if (next != null && lane.deferredAdminOffer == null
-                    && lane.session != null && lane.session.connected()
+            if (next != null && lane.deferredAdminOffer == null && lane.session != null && lane.session.connected()
                     && (next.oneWay() || lane.pending.size() < lane.maxInFlight)) return true;
         }
         return false;
@@ -104,17 +91,13 @@ final class AeronEgressDispatcher implements Runnable {
 
     private void openSessions() {
         for (AeronAgentLane lane : lanes) {
-            if (pool.closed.get()) {
-                return;
-            }
+            if (pool.closed.get()) return;
             openSession(lane);
         }
     }
 
     private boolean openSession(AeronAgentLane lane) {
-        if (pool.closed.get() || lane.session != null || System.nanoTime() < lane.reconnectAtNanos) {
-            return false;
-        }
+        if (pool.closed.get() || lane.session != null || System.nanoTime() < lane.reconnectAtNanos) return false;
         try {
             lane.session = Objects.requireNonNull(pool.sessionFactory.open(), "sessionFactory returned null");
             return true;
@@ -127,9 +110,7 @@ final class AeronEgressDispatcher implements Runnable {
 
     private boolean pollSession(AeronAgentLane lane) {
         AeronClientPool.Session current = lane.session;
-        if (current == null) {
-            return false;
-        }
+        if (current == null) return false;
         try {
             int fragments = current.pollEgress(pool.capacity.egressFragmentLimit());
             if (!lane.pending.isEmpty()) current.drainResponses(lane.responseConsumer);
@@ -139,9 +120,7 @@ final class AeronEgressDispatcher implements Runnable {
                 lane.pending.clear();
                 closeSession(lane);
             }
-            if (failure == null && fragments > 0) {
-                lane.connected();
-            }
+            if (failure == null && fragments > 0) lane.connected();
             return fragments > 0;
         } catch (RuntimeException exception) {
             lane.pending.values().forEach(AeronPoolRequest::resultUnknown);
@@ -154,9 +133,7 @@ final class AeronEgressDispatcher implements Runnable {
     private boolean keepAliveSession(AeronAgentLane lane) {
         AeronClientPool.Session current = lane.session;
         long now = System.nanoTime();
-        if (current == null || now < lane.keepAliveAtNanos) {
-            return false;
-        }
+        if (current == null || now < lane.keepAliveAtNanos) return false;
         try {
             if (current.keepAlive()) {
                 lane.connected();
@@ -193,9 +170,7 @@ final class AeronEgressDispatcher implements Runnable {
                 return worked;
             }
             AeronPoolRequest request = lane.mailbox.poll();
-            if (request == null) {
-                return worked;
-            }
+            if (request == null) return worked;
             worked = true;
             if (!request.beginOffer()) {
                 request.recycle();
@@ -235,28 +210,22 @@ final class AeronEgressDispatcher implements Runnable {
             if (!request.oneWay()) {
                 request.deadlineNanos = System.nanoTime() + pool.responseTimeout.toNanos();
                 lane.pending.put(request.message.header().correlationId(), request);
-            } else {
-                request.acceptedOneWay(offerResult);
-            }
+            } else request.acceptedOneWay(offerResult);
         } else {
             if (offerResult == Publication.ADMIN_ACTION && !request.oneWay()) {
                 pool.adminActionRetries.incrementAndGet();
                 lane.deferredAdminOffer = request;
                 return;
             }
-            if ((offerResult == Publication.NOT_CONNECTED || offerResult == Publication.CLOSED)
-                    && request.isQuery()) {
+            if ((offerResult == Publication.NOT_CONNECTED || offerResult == Publication.CLOSED) && request.isQuery()) {
                 closeSession(lane);
                 request.prepareForRetry();
-                if (lane.mailbox.offer(request)) {
-                    return;
-                }
+                if (lane.mailbox.offer(request)) return;
                 request.notAccepted(CoreCommandOutcome.notAccepted(Publication.BACK_PRESSURED));
                 return;
             }
             request.notAccepted(CoreCommandOutcome.notAccepted(offerResult));
-            if (offerResult == Publication.NOT_CONNECTED
-                    || offerResult == Publication.CLOSED
+            if (offerResult == Publication.NOT_CONNECTED || offerResult == Publication.CLOSED
                     || offerResult == Publication.MAX_POSITION_EXCEEDED) {
                 closeSession(lane);
             }
@@ -277,13 +246,10 @@ final class AeronEgressDispatcher implements Runnable {
     private void expireQueued(AeronAgentLane lane) {
         if (lane.mailbox.isEmpty()) return;
         long now = System.nanoTime();
-        long rejection = lane.session == null || !lane.session.connected()
-                ? Publication.NOT_CONNECTED
+        long rejection = lane.session == null || !lane.session.connected() ? Publication.NOT_CONNECTED
                 : Publication.BACK_PRESSURED;
         lane.mailbox.removeIf(request -> {
-            if (!request.queueExpired(now)) {
-                return false;
-            }
+            if (!request.queueExpired(now)) return false;
             request.notAccepted(CoreCommandOutcome.notAccepted(rejection));
             return true;
         });
@@ -318,9 +284,7 @@ final class AeronEgressDispatcher implements Runnable {
                 RuntimeException first = pool.dispatcherFailure.get();
                 if (first == null) {
                     pool.dispatcherFailure.compareAndSet(null, exception);
-                } else {
-                    first.addSuppressed(exception);
-                }
+                } else first.addSuppressed(exception);
             }
         }
     }
@@ -329,13 +293,9 @@ final class AeronEgressDispatcher implements Runnable {
         AeronClientPool.Session current = lane.session;
         lane.session = null;
         try {
-            if (current != null) {
-                current.close();
-            }
+            if (current != null) current.close();
         } finally {
-            if (!pool.closed.get() && !pool.dispatcherStopped.get()) {
-                lane.reconnectLater();
-            }
+            if (!pool.closed.get() && !pool.dispatcherStopped.get()) lane.reconnectLater();
         }
     }
 
@@ -380,33 +340,25 @@ final class AeronEgressDispatcher implements Runnable {
             closeSessions();
             closeMediaDriver();
         }
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
+        if (interrupted) Thread.currentThread().interrupt();
         return pool.dispatcherFailure.get();
     }
 
-    boolean isAlive() {
-        return thread.isAlive();
-    }
+    boolean isAlive() { return thread.isAlive(); }
 
     private void closeMediaDriver() {
         MediaDriver driver;
         synchronized (pool.mediaDriver) {
             driver = pool.mediaDriver.getAndSet(null);
         }
-        if (driver == null || !pool.ownsMediaDriver) {
-            return;
-        }
+        if (driver == null || !pool.ownsMediaDriver) return;
         try {
             driver.close();
         } catch (RuntimeException exception) {
             RuntimeException first = pool.dispatcherFailure.get();
             if (first == null) {
                 pool.dispatcherFailure.compareAndSet(null, exception);
-            } else {
-                first.addSuppressed(exception);
-            }
+            } else first.addSuppressed(exception);
         }
     }
 }

@@ -29,22 +29,17 @@ import lombok.NoArgsConstructor;
 /** 原生订单簿快照清单版本十的二进制格式。使用 DataInput/DataOutput 的大端整数顺序，逐模块和整条正文分别校验 CRC32C，保存拓扑、配对水位/哈希、注册表及原生模块。与交易状态快照三十九的小端字段格式不同，不能混用读取器。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OrderBookSnapshotCodec {
-
     private static final int MAGIC = 0x4d534e50;
     private static final int VERSION = 10;
-    /** 沿用分段 Core 快照规定的最大区段字节数，包含末尾八字节校验值。 */
     private static final int HARD_MAX_SNAPSHOT_BYTES = SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES;
     private static final int MAX_REGISTRY_ENTRIES = 1_000_000;
-    /** 单个原生模块载荷上限，在总快照限额内预留一百二十八字节空间。 */
     private static final int MAX_MODULE_BYTES = HARD_MAX_SNAPSHOT_BYTES - 128;
 
-    /** 在调用方已经扣除外层封套/段头和已编码部分的预算内写入，扩容前拒绝超限。 */
     public static byte[] encode(OrderBookSnapshot snapshot, int maximumSnapshotBytes) {
         if (maximumSnapshotBytes <= Long.BYTES || maximumSnapshotBytes > HARD_MAX_SNAPSHOT_BYTES)
             throw new IllegalArgumentException("invalid matcher snapshot byte limit");
         try {
-            BoundedByteArrayOutputStream body =
-                    new BoundedByteArrayOutputStream(maximumSnapshotBytes - Long.BYTES);
+            BoundedByteArrayOutputStream body = new BoundedByteArrayOutputStream(maximumSnapshotBytes - Long.BYTES);
             try (DataOutputStream output = new DataOutputStream(body)) {
                 output.writeInt(MAGIC);
                 output.writeInt(VERSION);
@@ -98,14 +93,11 @@ public final class OrderBookSnapshotCodec {
         }
     }
 
-    /** 路由来自快照，空环与队列容量来自当前部署。 */
     public static OrderBookSnapshot decode(byte[] encoded, LaneTopology deploymentTopology) {
         if (encoded != null && encoded.length > HARD_MAX_SNAPSHOT_BYTES) {
             throw new ProtocolException("matcher snapshot exceeds maximum size");
         }
-        if (encoded == null || encoded.length < 64) {
-            throw new ProtocolException("matcher snapshot is truncated");
-        }
+        if (encoded == null || encoded.length < 64) throw new ProtocolException("matcher snapshot is truncated");
         long storedChecksum = ByteBuffer.wrap(encoded, encoded.length - Long.BYTES, Long.BYTES).getLong();
         int actualChecksum = checksum(encoded, 0, encoded.length - Long.BYTES);
         if (storedChecksum != Integer.toUnsignedLong(actualChecksum)) {
@@ -206,9 +198,7 @@ public final class OrderBookSnapshotCodec {
         return new String(input.readNBytes(length), StandardCharsets.UTF_8);
     }
 
-    private static int checksum(byte[] data) {
-        return checksum(data, 0, data.length);
-    }
+    private static int checksum(byte[] data) { return checksum(data, 0, data.length); }
 
     private static int checksum(byte[] data, int offset, int length) {
         CRC32C checksum = new CRC32C();
@@ -225,10 +215,7 @@ public final class OrderBookSnapshotCodec {
         }
 
         @Override
-        public synchronized void write(int value) {
-            requireCapacity(1);
-            super.write(value);
-        }
+        public synchronized void write(int value) { requireCapacity(1); super.write(value); }
 
         @Override
         public synchronized void write(byte[] data, int offset, int length) {
@@ -236,9 +223,7 @@ public final class OrderBookSnapshotCodec {
             super.write(data, offset, length);
         }
 
-        public synchronized void copyTo(byte[] destination) {
-            System.arraycopy(buf, 0, destination, 0, count);
-        }
+        public synchronized void copyTo(byte[] destination) { System.arraycopy(buf, 0, destination, 0, count); }
 
         private void requireCapacity(int additionalBytes) {
             if (additionalBytes < 0 || count > maximumBytes - additionalBytes) {

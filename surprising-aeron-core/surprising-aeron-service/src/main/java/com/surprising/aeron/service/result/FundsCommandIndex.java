@@ -31,9 +31,7 @@ public final class FundsCommandIndex implements AutoCloseable {
             throw new IllegalStateException("funds index belongs to bound owner thread");
     }
 
-    public void assertHealthy() {
-        if (closed) throw new IllegalStateException("funds command index is closed");
-    }
+    public void assertHealthy() { if (closed) throw new IllegalStateException("funds command index is closed"); }
 
     public CommandFingerprint get(long msb, long lsb) {
         assertHealthy();
@@ -52,7 +50,6 @@ public final class FundsCommandIndex implements AutoCloseable {
         return id == null ? null : get(id.getMostSignificantBits(), id.getLeastSignificantBits());
     }
 
-    /** 幂等入口直接比较原语指纹列，命中时不重建 CommandFingerprint 对象。 */
     public Match match(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
@@ -91,14 +88,12 @@ public final class FundsCommandIndex implements AutoCloseable {
         put(id.getMostSignificantBits(), id.getLeastSignificantBits(), fingerprint);
     }
 
-    /** 在资金业务变更前完成可能失败的扩容。 */
     public void reserveNext() {
         assertHealthy();
         assertOwner();
         if (count >= occupied.length * 2 / 3) grow();
     }
 
-    /** 保持旧快照的 UUID 大端字节序和按完整 UUID 升序排列。 */
     public void write(DataOutput output) throws IOException {
         assertHealthy();
         output.writeInt(count);
@@ -155,8 +150,7 @@ public final class FundsCommandIndex implements AutoCloseable {
     }
 
     private boolean sameFingerprint(int slot, CommandFingerprint fingerprint) {
-        return fingerprint0[slot] == readWord(fingerprint, 0)
-                && fingerprint1[slot] == readWord(fingerprint, 8)
+        return fingerprint0[slot] == readWord(fingerprint, 0) && fingerprint1[slot] == readWord(fingerprint, 8)
                 && fingerprint2[slot] == readWord(fingerprint, 16)
                 && fingerprint3[slot] == readWord(fingerprint, 24);
     }
@@ -168,14 +162,12 @@ public final class FundsCommandIndex implements AutoCloseable {
         mixed *= 0xff51afd7ed558ccdL;
         mixed ^= mixed >>> 33;
         int slot = (int) mixed & mask;
-        while (entries[slot] != 0 && (highs[slot] != msb || lows[slot] != lsb))
-            slot = (slot + 1) & mask;
+        while (entries[slot] != 0 && (highs[slot] != msb || lows[slot] != lsb)) slot = (slot + 1) & mask;
         return slot;
     }
 
     private void grow() {
-        if (occupied.length >= 1 << 28)
-            throw new IllegalStateException("funds command index capacity exhausted");
+        if (occupied.length >= 1 << 28) throw new IllegalStateException("funds command index capacity exhausted");
         int capacity = occupied.length << 1;
         long[] nextHigh = new long[capacity], nextLow = new long[capacity];
         long[] next0 = new long[capacity], next1 = new long[capacity];

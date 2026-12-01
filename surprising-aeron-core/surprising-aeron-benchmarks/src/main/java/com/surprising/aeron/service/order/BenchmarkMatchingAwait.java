@@ -32,8 +32,7 @@ public final class BenchmarkMatchingAwait {
             if (idle++ < 1_024) {
                 Thread.onSpinWait();
             } else {
-                java.util.concurrent.locks.LockSupport.parkNanos(
-                        state, Math.min(remainingNanos, 1_000L));
+                java.util.concurrent.locks.LockSupport.parkNanos(state, Math.min(remainingNanos, 1_000L));
                 if (Thread.currentThread().isInterrupted()) {
                     throw new IllegalStateException("matching completion wait was interrupted");
                 }
@@ -41,7 +40,6 @@ public final class BenchmarkMatchingAwait {
         }
         return null;
     }
-    /** 读取现有槽内事实，供测试/基准等待使用；不执行结算或提交。 */
     public static com.surprising.aeron.service.matcher.OrderMatchingResult takeMatchingResult(
             TradingCore owner, long sequence) {
         if (owner.fatalFailure() != null) return null;

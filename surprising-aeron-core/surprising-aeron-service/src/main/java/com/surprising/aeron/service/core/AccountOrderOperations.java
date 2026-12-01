@@ -55,9 +55,7 @@ final class AccountOrderOperations {
         }
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(reservation.assetId());
-        if (balance == null) {
-            throw new IllegalArgumentException("runtime cancellation balance is missing: " + orderId);
-        }
+        if (balance == null) throw new IllegalArgumentException("runtime cancellation balance is missing: " + orderId);
         book.accountRollback.captureBalanceBefore(userId, reservation.assetId());
         balance.release(releaseUnits);
         if (book.currentMatcherSettlementChangesScope() != null && book.currentLaneCommandScope() == lane) {
@@ -71,8 +69,7 @@ final class AccountOrderOperations {
             book.publishReservation(orderId, reservation);
             return terminalOrder;
         }
-        Order terminalOrder = order.withStatus(CoreOrderStatus.CANCELED,
-                Math.incrementExact(order.revision()), -1, -1);
+        Order terminalOrder = order.withStatus(CoreOrderStatus.CANCELED, Math.incrementExact(order.revision()), -1, -1);
         OrderFundsReservation released = reservation.release(releaseUnits);
         lane.replacePendingReservation(reservation, released);
         lane.putOrder(terminalOrder);
@@ -114,8 +111,7 @@ final class AccountOrderOperations {
             throw new IllegalStateException("terminal order reservation is missing: " + (order == null ? 0 : order.orderId()));
         long orderId = order.orderId();
         OrderFundsReservation reservation = preparedReservation == null ? lane.reservation(orderId) : preparedReservation;
-        if (reservation == null)
-            throw new IllegalStateException("terminal order reservation is missing: " + orderId);
+        if (reservation == null) throw new IllegalStateException("terminal order reservation is missing: " + orderId);
         AccountBalance balance = book.balance(lane, userId, reservation.assetId());
         if (balance == null) throw new IllegalStateException("terminal order balance is missing: " + orderId);
         long releaseUnits = reservation.reservedUnits();
@@ -181,9 +177,7 @@ final class AccountOrderOperations {
         long orderId = order.orderId();
         long userId = order.userId();
         int assetId = reservation.assetId();
-        if (book.order(orderId) != null) {
-            throw new IllegalArgumentException("runtime order already exists: " + orderId);
-        }
+        if (book.order(orderId) != null) throw new IllegalArgumentException("runtime order already exists: " + orderId);
         book.accountRollback.captureUserBefore(userId);
         book.accountRollback.captureOrderBefore(orderId, userId);
         book.accountRollback.captureReservationBefore(orderId, userId);
@@ -216,8 +210,7 @@ final class AccountOrderOperations {
         Long2LongHashMap userClientOrders = lane.userClientOrders(userId);
         if (clientKey != 0 && userClientOrders != null && userClientOrders.containsKey(clientKey))
             throw new IllegalArgumentException("runtime client order already exists: " + clientKey);
-        if (lane.user(userId) == null)
-            throw new IllegalArgumentException("runtime user is not registered: " + userId);
+        if (lane.user(userId) == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
         if (balance == null)
@@ -270,8 +263,7 @@ final class AccountOrderOperations {
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
         requireAvailableReservation(user, balance, requiredReservation);
-        Order order = prepared != null && !prepared.commandSlotValue() ? prepared
-                : book.accountLanesStarted()
+        Order order = prepared != null && !prepared.commandSlotValue() ? prepared : book.accountLanesStarted()
                 ? lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position, book.retiredOwnerSequence)
                 : preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position);
         OrderFundsReservation reservation = order.prepareReservation(
@@ -311,18 +303,11 @@ final class AccountOrderOperations {
         book.incrementCommandRevision();
     }
 
-
-    /** 下单预留前区分账户不存在、币种余额不存在和可用不足；可用不足的判定保持 availableUnits 与所需预留的直接比较。 */
     private static void requireAvailableReservation(UserAccount user, AccountBalance balance, long requiredReservation) {
-        if (user == null) {
-            throw new CoreStateRejectedException("USER_NOT_FOUND", "user does not exist");
-        }
-        if (balance == null) {
-            throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
-        }
+        if (user == null) throw new CoreStateRejectedException("USER_NOT_FOUND", "user does not exist");
+        if (balance == null) throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
         if (balance.availableUnits() < requiredReservation) {
-            throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE",
-                    "available balance is insufficient");
+            throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient");
         }
     }
 

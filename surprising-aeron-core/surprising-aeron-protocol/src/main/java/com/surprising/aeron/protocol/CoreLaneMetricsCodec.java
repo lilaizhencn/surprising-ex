@@ -4,26 +4,20 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 public final class CoreLaneMetricsCodec {
-
     private static final int VERSION = 1;
     private static final int FIXED_INT_COUNT = 12;
     private static final int LANE_LONG_COUNT = 5 + CoreLaneMetricsView.OPERATION_TYPE_COUNT * 4;
     private static final int LANE_INT_COUNT = 3;
 
-    private CoreLaneMetricsCodec() {
-    }
+    private CoreLaneMetricsCodec() {}
 
     public static byte[] encode(CoreLaneMetricsView view) {
         int laneCount = view.accountLaneCount();
         int capacity = Math.addExact(Math.addExact(Math.multiplyExact(FIXED_INT_COUNT, Integer.BYTES), Long.BYTES),
-                Math.multiplyExact(laneCount,
-                        Math.addExact(Math.multiplyExact(LANE_LONG_COUNT, Long.BYTES),
+                Math.multiplyExact(laneCount, Math.addExact(Math.multiplyExact(LANE_LONG_COUNT, Long.BYTES),
                                 Math.multiplyExact(LANE_INT_COUNT, Integer.BYTES))));
         ByteBuffer buffer = ByteBuffer.allocate(capacity).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(VERSION)
-                .putInt(view.matchingEngineCount())
-                .putInt(laneCount)
-                .putInt(view.matcherDispatchDepth())
+        buffer.putInt(VERSION).putInt(view.matchingEngineCount()).putInt(laneCount).putInt(view.matcherDispatchDepth())
                 .putInt(view.matcherDispatchCapacity())
                 .putInt(view.matcherDispatchHighWaterMark())
                 .putInt(view.matchingCompletionDepth())
@@ -59,8 +53,7 @@ public final class CoreLaneMetricsCodec {
         private long stateWritten;
         private long operationsWritten;
 
-        public Encoder(int matchingEngines, int lanes,
-                       int dispatchDepth, int dispatchCapacity, int dispatchHighWater,
+        public Encoder(int matchingEngines, int lanes, int dispatchDepth, int dispatchCapacity, int dispatchHighWater,
                        int completionDepth, int completionCapacity, int completionHighWater,
                        int contextDepth, int contextCapacity, int contextHighWater, long committedSequence) {
             if (matchingEngines <= 0 || lanes <= 0 || lanes > Long.SIZE || committedSequence < 0) {
@@ -148,8 +141,7 @@ public final class CoreLaneMetricsCodec {
         }
 
         private int operationOffset(int lane, int operation, int field) {
-            return FIXED_INT_COUNT * Integer.BYTES + Long.BYTES
-                    + lanes * (5 * Long.BYTES + 3 * Integer.BYTES)
+            return FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (5 * Long.BYTES + 3 * Integer.BYTES)
                     + ((field * lanes + lane) * CoreLaneMetricsView.OPERATION_TYPE_COUNT + operation) * Long.BYTES;
         }
 
@@ -210,13 +202,9 @@ public final class CoreLaneMetricsCodec {
         }
     }
 
-    private static void put(ByteBuffer buffer, long[] values) {
-        for (long value : values) buffer.putLong(value);
-    }
+    private static void put(ByteBuffer buffer, long[] values) { for (long value : values) buffer.putLong(value); }
 
-    private static void put(ByteBuffer buffer, int[] values) {
-        for (int value : values) buffer.putInt(value);
-    }
+    private static void put(ByteBuffer buffer, int[] values) { for (int value : values) buffer.putInt(value); }
 
     private static long[] readLongs(ByteBuffer buffer, int count) {
         requireRemaining(buffer, Math.multiplyExact(count, Long.BYTES));

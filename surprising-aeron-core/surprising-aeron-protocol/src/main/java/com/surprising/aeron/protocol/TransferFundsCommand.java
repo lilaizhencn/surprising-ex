@@ -4,10 +4,7 @@ import com.surprising.product.api.ProductLine;
 import java.util.Locale;
 import java.util.Objects;
 
-public record TransferFundsCommand(
-        long transferId,
-        ProductLine sourceProductLine,
-        ProductLine targetProductLine,
+public record TransferFundsCommand(long transferId, ProductLine sourceProductLine, ProductLine targetProductLine,
         String sourceAccountType,
         String targetAccountType,
         String asset,
@@ -16,7 +13,6 @@ public record TransferFundsCommand(
         String reason,
         long sourceUserId,
         long targetUserId) {
-
     public TransferFundsCommand {
         if (transferId <= 0 || amountUnits <= 0 || sourceUserId <= 0 || targetUserId <= 0) {
             throw new IllegalArgumentException("transferId and amountUnits must be positive");

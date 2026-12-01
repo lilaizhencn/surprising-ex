@@ -6,24 +6,17 @@ import java.util.function.Supplier;
  * 当 Aeron 集群处于 LIFECYCLE_IN_PROGRESS 转换期时的业务重试执行器。
  */
 public final class AeronLifecycleRetry {
-
     private static final AeronLifecycleRetry SHARED = new AeronLifecycleRetry();
 
     private final int maxAttempts;
     private final long baseDelayMillis;
 
-    public AeronLifecycleRetry() {
-        this(20, 25L);
-    }
+    public AeronLifecycleRetry() { this(20, 25L); }
 
-    public static AeronLifecycleRetry shared() {
-        return SHARED;
-    }
+    public static AeronLifecycleRetry shared() { return SHARED; }
 
     public AeronLifecycleRetry(int maxAttempts, long baseDelayMillis) {
-        if (maxAttempts < 1 || baseDelayMillis < 1) {
-            throw new IllegalArgumentException("invalid lifecycle retry bounds");
-        }
+        if (maxAttempts < 1 || baseDelayMillis < 1) throw new IllegalArgumentException("invalid lifecycle retry bounds");
         this.maxAttempts = maxAttempts;
         this.baseDelayMillis = baseDelayMillis;
     }
@@ -49,9 +42,7 @@ public final class AeronLifecycleRetry {
 
     private static boolean isLifecycleBusy(Throwable exception) {
         for (Throwable current = exception; current != null; current = current.getCause()) {
-            if (current.getMessage() != null && current.getMessage().contains("LIFECYCLE_IN_PROGRESS")) {
-                return true;
-            }
+            if (current.getMessage() != null && current.getMessage().contains("LIFECYCLE_IN_PROGRESS")) return true;
         }
         return false;
     }

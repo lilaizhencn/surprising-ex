@@ -5,15 +5,12 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 public final class CoreOrderPreflightCodec {
-
-    private CoreOrderPreflightCodec() {
-    }
+    private CoreOrderPreflightCodec() {}
 
     public static byte[] encode(CoreOrderPreflightView view) {
         int assetLength = CoreStateQueryCodec.utf8Length(view.reservationAsset());
         if (assetLength == 0 || assetLength > 64) throw new IllegalArgumentException("invalid reservation asset");
-        ByteBuffer buffer = ByteBuffer.allocate(Short.BYTES + assetLength + Long.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN)
+        ByteBuffer buffer = ByteBuffer.allocate(Short.BYTES + assetLength + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN)
                 .putShort((short) assetLength);
         CoreStateQueryCodec.writeUtf8Bytes(buffer, view.reservationAsset());
         return buffer.putLong(view.reservedUnits()).array();

@@ -13,7 +13,6 @@ public record CommittedCommandResult(ProductLine product, long userId, UUID comm
                                      CoreMessageType commandType, String clientOrderId, String instrumentId,
                                      ResponseStatus status, CoreResultCode code, long appliedCommandCount,
                                      long clusterPosition, long occurredAt, List<CancelBatchItem> cancelResults) {
-    /** 命令必须为 COMMAND，收据只能是已应用或拒绝，不能仍为 MATCHING_PENDING，身份及日志元数据必须有效。 */
     public CommittedCommandResult {
         cancelResults = cancelResults == null ? List.of() : List.copyOf(cancelResults);
         if (cancelResults.size() > 50 || (!cancelResults.isEmpty() && commandType != CoreMessageType.CANCEL_ORDER_BATCH))
@@ -30,7 +29,6 @@ public record CommittedCommandResult(ProductLine product, long userId, UUID comm
 
     /** 单个批撤请求的确定性结果，只有请求下标、订单身份、成功标记与结果码，不复制完整订单。 */
     public record CancelBatchItem(int index, long orderId, boolean success, String code) {
-        /** 成功当且仅当码为 NONE，不允许保留 MATCHING_PENDING。 */
         public CancelBatchItem {
             if (index < 0 || orderId <= 0 || code == null || code.isBlank()
                     || CoreResultCode.valueOf(code) == CoreResultCode.MATCHING_PENDING

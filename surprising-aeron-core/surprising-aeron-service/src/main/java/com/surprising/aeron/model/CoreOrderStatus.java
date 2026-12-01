@@ -5,11 +5,7 @@ public enum CoreOrderStatus {
     OPEN,
     CANCELED,
     FILLED,
-    /** 订单处理被拒绝，不能继续参与成交。 */
     REJECTED;
 
-    /** 判断订单是否已经结束。 */
-    public boolean terminal() {
-        return this != OPEN;
-    }
+    public boolean terminal() { return this != OPEN; }
 }

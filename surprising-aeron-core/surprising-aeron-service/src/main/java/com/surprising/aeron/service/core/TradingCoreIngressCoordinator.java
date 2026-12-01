@@ -30,9 +30,7 @@ final class TradingCoreIngressCoordinator {
         if (!core.activated()) core.activate();
         core.assertOwner();
         long user = message.header().userId();
-        if (message.header().productLine() != core.productLine || user <= 0) {
-            return rememberPipelineRoute(window, false);
-        }
+        if (message.header().productLine() != core.productLine || user <= 0) return rememberPipelineRoute(window, false);
         window.resetCandidate(user);
         try {
             DecodedOrderCommand decoded = window.decoded(message);
@@ -129,8 +127,7 @@ final class TradingCoreIngressCoordinator {
                 return core.batches.beginOrderBatchMatching(message, clusterTimestamp, clusterPosition,
                         sourceKey, fingerprint);
             }
-            return core.orderChecks.beginMatching(message, clusterTimestamp, clusterPosition,
-                    sourceKey, fingerprint);
+            return core.orderChecks.beginMatching(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint);
         }
         return applyDirectCommand(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint);
     }
@@ -229,8 +226,7 @@ final class TradingCoreIngressCoordinator {
             ResponseStatus status, CoreResultCode resultCode) {
         long nextAppliedCommandCount = Math.incrementExact(core.state.appliedCommandCount);
         if (!core.directCommand.finalizationPrepared()) {
-            if (status != ResponseStatus.APPLIED
-                    && (core.commits.publication.dirty()
+            if (status != ResponseStatus.APPLIED && (core.commits.publication.dirty()
                     || core.accountBook.revision() != beforeRuntimeRevision
                     || core.accountBook.hasUncommittedCommandChanges())) {
                 core.rollbackCommandState(runtimeCommandCheckpoint, positionIdentityCheckpoint,
@@ -242,9 +238,7 @@ final class TradingCoreIngressCoordinator {
             }
             if (status == ResponseStatus.APPLIED) {
                 try {
-                    if (!core.triggers.collectClosingTriggerIds().isEmpty()) {
-                        core.commits.publication.request();
-                    }
+                    if (!core.triggers.collectClosingTriggerIds().isEmpty()) core.commits.publication.request();
                 } catch (ArithmeticException failure) {
                     if (deferFinalizationRejection(CoreResultCode.ARITHMETIC_OVERFLOW)) return null;
                     throw failure;
@@ -277,8 +271,7 @@ final class TradingCoreIngressCoordinator {
             core.directCommand.clearCommitEvent();
         }
         if (status == ResponseStatus.APPLIED) {
-            core.accountBook.validateControlFunds(
-                    message.header().messageType() == CoreMessageType.ADJUST_BALANCE
+            core.accountBook.validateControlFunds(message.header().messageType() == CoreMessageType.ADJUST_BALANCE
                     || message.header().messageType() == CoreMessageType.TRANSFER_OUT
                     || message.header().messageType() == CoreMessageType.TRANSFER_IN
                     || message.header().messageType() == CoreMessageType.ADJUST_INSURANCE_FUND);
@@ -292,8 +285,7 @@ final class TradingCoreIngressCoordinator {
     private CoreResponse finishResponseAfterFundsRetention(CoreMessage message, long clusterTimestamp,
             long clusterPosition, TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint,
             ResponseStatus status, CoreResultCode resultCode, long nextAppliedCommandCount) {
-        if (TradingCore.isFundsIdempotencyCommand(message.header().messageType())
-                && status == ResponseStatus.APPLIED) {
+        if (TradingCore.isFundsIdempotencyCommand(message.header().messageType()) && status == ResponseStatus.APPLIED) {
             core.completedOrderArchive.retainFundsCommand(message.header().commandIdMsb(),
                     message.header().commandIdLsb(), fingerprint);
         }

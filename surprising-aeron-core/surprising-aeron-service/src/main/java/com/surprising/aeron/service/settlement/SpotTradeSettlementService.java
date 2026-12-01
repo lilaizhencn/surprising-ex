@@ -23,8 +23,6 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 /** 下单步骤 4.4 的现货结算。构造约定：只提供静态现货结算入口，不允许单独创建工具实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SpotTradeSettlementService {
-
-    /** 在线所属 Lane 入口，至多一笔成交直接应用，多笔复用现货累加器。 */
     static void applyLane(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
                           AccountBook accountBook, CoreInstrument instrument,
                           int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
@@ -41,13 +39,7 @@ public final class SpotTradeSettlementService {
             applyLaneAccumulated(takerOrderId, plan, lane, laneId, accountBook, instrument, baseAssetId,
                     quoteAssetId, systemFundsChange, commitTimestamp, commitPosition, localTaker);
         }
-        localTaker = lane.order(takerOrderId);
-        if (localTaker != null) {
-            if (!localTaker.canceled() && (localTaker.timeInForce().immediate()
-                    || localTaker.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET)) {
-                accountBook.updateOrderStatusInLane(lane, localTaker.orderId(), CoreOrderStatus.CANCELED,
-                        Math.incrementExact(localTaker.revision()), commitTimestamp, commitPosition);
-            }
+        if (TradeSettlement.cancelImmediateTakerIfNeeded(accountBook, lane, takerOrderId, commitTimestamp, commitPosition) != null) {
             releaseTerminalReservation(accountBook, lane, takerOrderId);
         }
     }
@@ -79,7 +71,6 @@ public final class SpotTradeSettlementService {
         }
     }
 
-    /** 借用所属 Lane 的现货累加器，按原事件顺序计算本地各订单，先发布余额再发布订单和预留，finally 清理暂存。故障回滚仍由外层结算边界负责。 */
     private static void applyLaneAccumulated(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
                                              AccountBook accountBook, CoreInstrument instrument,
                                              int baseAssetId, int quoteAssetId,
@@ -108,7 +99,6 @@ public final class SpotTradeSettlementService {
         }
     }
 
-    /** 核对订单预留及扣款资产，按买卖方向计算基础和计价余额、手续费、预留消耗及累计成交，写回所属 Lane 并记录系统费用。发生异常时不在此提供自动事务回滚。 */
     static Order applyFill(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument, Order order,
                                   long fillPriceTicks, long fillQuantitySteps, boolean taker,
                                   int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
@@ -175,9 +165,7 @@ public final class SpotTradeSettlementService {
         private final java.util.ArrayDeque<SpotFillCursor> free = new java.util.ArrayDeque<>();
         private final java.util.ArrayDeque<IntObjectHashMap<SpotBalanceState>> freeBalanceMaps =
                 new java.util.ArrayDeque<>();
-        /** 本 Lane 保留的空闲单用户资产余额暂存对象池，避免每轮结算重新分配。 */
-        private final java.util.ArrayDeque<SpotBalanceState> freeBalanceStates =
-                new java.util.ArrayDeque<>();
+        private final java.util.ArrayDeque<SpotBalanceState> freeBalanceStates = new java.util.ArrayDeque<>();
         private AccountBook accountBook;
         private AccountPartition lane;
         private CoreInstrument instrument;
@@ -186,7 +174,6 @@ public final class SpotTradeSettlementService {
         private long commitTimestamp;
         private long commitPosition;
 
-        /** 保存本轮单币对、所属 Lane、资产及业务元数据，不清理上一轮活动项，调用方必须先完成 clear。 */
         void reset(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument,
                    int baseAssetId, int quoteAssetId, long commitTimestamp, long commitPosition) {
             this.accountBook = accountBook;
@@ -198,7 +185,6 @@ public final class SpotTradeSettlementService {
             this.commitPosition = commitPosition;
         }
 
-        /** 首次遇到订单时检查权威订单和预留，借用游标并关联同用户同资产共用的本轮余额状态。随后按原成交顺序累加本笔并记录财务差额。 */
         void apply(long orderId, boolean taker, long price, long quantity, SystemFundsChange systemFunds) {
             SpotFillCursor cursor = cursors.get(orderId);
             if (cursor == null) {
@@ -216,7 +202,6 @@ public final class SpotTradeSettlementService {
             cursor.apply(price, quantity, taker, systemFunds);
         }
 
-        /** 先把全部用户资产余额写回 Lane，再发布每个订单及预留。预留更新会捕获余额后值，不能颠倒此顺序。 */
         void publish() {
             balances.forEachKeyValue((userId, userBalances) ->
                     userBalances.forEachKeyValue((assetId, balance) -> balance.publish(accountBook, lane)));
@@ -224,7 +209,6 @@ public final class SpotTradeSettlementService {
             cursors.forEachKeyValue((orderId, cursor) -> cursor.publish(accountBook));
         }
 
-        /** 释放游标引用并归还游标池，清空各用户资产 Map 后归还空 Map 池，解除本轮上下文。余额暂存值不跨轮保留，不自动发布或回滚。 */
         void clear() {
             cursors.forEachKeyValue((orderId, cursor) -> {
                 cursor.clear();
@@ -268,7 +252,6 @@ public final class SpotTradeSettlementService {
             private long available;
             private long locked;
 
-            /** 保存用户资产身份及本轮起点是否存在，并从权威余额复制可用和冻结标量，缺失时用零。 */
             void reset(long userId, int assetId, AccountBalance current) {
                 this.userId = userId;
                 this.assetId = assetId;
@@ -277,7 +260,6 @@ public final class SpotTradeSettlementService {
                 locked = current == null ? 0 : current.lockedUnits();
             }
 
-            /** 按起点存在标记在所属 Lane 更新或创建余额，写入本轮聚合后的可用和冻结金额。 */
             void publish(AccountBook accountBook, AccountPartition lane) {
                 if (exists) accountBook.replaceBalance(lane, userId, assetId, available, locked);
                 else accountBook.putBalance(lane, new AccountBalance(userId, assetId, available, locked));
@@ -297,9 +279,7 @@ public final class SpotTradeSettlementService {
             private long consumed;
             private long fills;
 
-            /** 保存订单和预留起点引用，关联同用户共用资产余额，载入累计成交、费用和预留消耗并清零本轮成交数。 */
-            void reset(Order order, OrderFundsReservation reservation,
-                       SpotBalanceState base, SpotBalanceState quote) {
+            void reset(Order order, OrderFundsReservation reservation, SpotBalanceState base, SpotBalanceState quote) {
                 originalOrder = order;
                 originalReservation = reservation;
                 this.base = base;
@@ -312,7 +292,6 @@ public final class SpotTradeSettlementService {
                 fills = 0;
             }
 
-            /** 核对正价正量及剩余量，按买卖方向更新共享余额暂存，校验预留累计不超额，累计订单数量、费用和成交价值。 */
             void apply(long price, long quantity, boolean taker, SystemFundsChange systemFunds) {
                 if (price <= 0 || quantity <= 0 || quantity > remaining) {
                     throw new IllegalArgumentException("invalid runtime spot fill");
@@ -332,8 +311,7 @@ public final class SpotTradeSettlementService {
                     if (feeDelta < 0) quote.locked = Math.subtractExact(quote.locked, Math.negateExact(feeDelta));
                     else if (feeDelta > 0) quote.available = creditAvailable(
                             quote.available, quote.locked, feeDelta, quoteAssetId, systemFunds);
-                    base.available = creditAvailable(
-                            base.available, base.locked, baseUnits, baseAssetId, systemFunds);
+                    base.available = creditAvailable(base.available, base.locked, baseUnits, baseAssetId, systemFunds);
                 } else {
                     reservationDebit = baseUnits;
                     base.locked = Math.subtractExact(base.locked, baseUnits);
@@ -356,7 +334,6 @@ public final class SpotTradeSettlementService {
                 systemFunds.addFee(quoteAssetId, Math.negateExact(feeDelta));
             }
 
-            /** 有成交才写回预留及订单累计值，按成交次数推进订单与用户修订。 */
             void publish(AccountBook state) {
                 if (fills == 0) return;
                 CoreOrderStatus status = remaining == 0 ? CoreOrderStatus.FILLED : CoreOrderStatus.OPEN;
@@ -372,7 +349,6 @@ public final class SpotTradeSettlementService {
                 }
             }
 
-            /** 释放本轮订单、预留及两资产余额暂存引用并清零成交数，其他原语值由下次 reset 覆盖。 */
             void clear() {
                 originalOrder = null;
                 originalReservation = null;
@@ -383,7 +359,6 @@ public final class SpotTradeSettlementService {
         }
     }
 
-    /** 按卖方成交价款与手续费净入账；盈余信用封顶至 Long.MAX_VALUE - locked 并记入清算差额。 */
     private static long applyQuoteProceeds(long available, long locked, long quoteUnits, long feeDelta,
                                            int quoteAssetId, SystemFundsChange systemFundsChange) {
         if (feeDelta >= 0) {
@@ -391,27 +366,19 @@ public final class SpotTradeSettlementService {
             return creditAvailable(credited, locked, feeDelta, quoteAssetId, systemFundsChange);
         }
         long netQuoteDelta = quoteUnits + feeDelta;
-        return netQuoteDelta >= 0
-                ? creditAvailable(available, locked, netQuoteDelta, quoteAssetId, systemFundsChange)
+        return netQuoteDelta >= 0 ? creditAvailable(available, locked, netQuoteDelta, quoteAssetId, systemFundsChange)
                 : Math.addExact(available, netQuoteDelta);
     }
 
-    /** 将非负成交入账封顶在 Long.MAX_VALUE - locked，保持 available + locked 不溢出并路由超额至清算平衡表。 */
     static long creditAvailable(long available, long locked, long creditUnits,
                                 int assetId, SystemFundsChange systemFundsChange) {
-        if (creditUnits < 0) {
-            throw new IllegalArgumentException("spot credit units must be non-negative");
-        }
-        if (creditUnits == 0) {
-            return available;
-        }
+        if (creditUnits < 0) throw new IllegalArgumentException("spot credit units must be non-negative");
+        if (creditUnits == 0) return available;
         long maxAvailable = Long.MAX_VALUE - locked;
         long headroom = available >= maxAvailable ? 0L : maxAvailable - available;
         long credited = Math.min(creditUnits, headroom);
         long overflow = creditUnits - credited;
-        if (overflow > 0) {
-            systemFundsChange.addClearing(assetId, overflow);
-        }
+        if (overflow > 0) systemFundsChange.addClearing(assetId, overflow);
         return available + credited;
     }
 
@@ -421,9 +388,7 @@ public final class SpotTradeSettlementService {
         else accountBook.replaceBalance(lane, userId, assetId, available, locked);
     }
 
-    /** 只在原 Matcher 结算作用域释放终态订单的剩余预留，实际释放金额为正才增加用户修订。 */
     static void releaseTerminalReservation(AccountBook accountBook, AccountPartition lane, long orderId) {
         TradeSettlement.releaseCanceledReservation(accountBook, lane, lane.order(orderId));
     }
-
 }

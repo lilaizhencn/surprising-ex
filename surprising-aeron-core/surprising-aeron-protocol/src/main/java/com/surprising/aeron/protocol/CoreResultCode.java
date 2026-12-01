@@ -119,9 +119,7 @@ public enum CoreResultCode {
     private static final CoreResultCode[] BY_WIRE_CODE = new CoreResultCode[124];
 
     static {
-        for (CoreResultCode value : values()) {
-            BY_WIRE_CODE[value.wireCode] = value;
-        }
+        for (CoreResultCode value : values()) BY_WIRE_CODE[value.wireCode] = value;
     }
 
     private final int wireCode;
@@ -130,17 +128,11 @@ public enum CoreResultCode {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static CoreResultCode fromWireCode(int wireCode) {
-        CoreResultCode result = wireCode >= 0 && wireCode < BY_WIRE_CODE.length
-                ? BY_WIRE_CODE[wireCode]
-                : null;
-        if (result == null) {
-            throw new ProtocolException("unsupported result code: " + wireCode);
-        }
+        CoreResultCode result = wireCode >= 0 && wireCode < BY_WIRE_CODE.length ? BY_WIRE_CODE[wireCode] : null;
+        if (result == null) throw new ProtocolException("unsupported result code: " + wireCode);
         return result;
     }
 

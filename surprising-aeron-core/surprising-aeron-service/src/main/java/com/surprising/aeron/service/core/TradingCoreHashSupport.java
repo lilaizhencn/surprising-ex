@@ -10,12 +10,9 @@ final class TradingCoreHashSupport {
     private static final long HASH_OFFSET_BASIS = TradingCore.ExecutionState.HASH_OFFSET_BASIS;
     private static final long HASH_PRIME = TradingCore.ExecutionState.HASH_PRIME;
 
-    private TradingCoreHashSupport() {
-    }
+    private TradingCoreHashSupport() {}
 
-    static long canonicalBusinessStateHash(
-            long base,
-            Map<Long, CoreFeePolicyState> policies,
+    static long canonicalBusinessStateHash(long base, Map<Long, CoreFeePolicyState> policies,
             Map<Long, TransferFundsCommand> transfers) {
         long feePolicyHash = computeFeePolicyHash(policies);
         if (feePolicyHash != 0) base = mix(base, feePolicyHash);

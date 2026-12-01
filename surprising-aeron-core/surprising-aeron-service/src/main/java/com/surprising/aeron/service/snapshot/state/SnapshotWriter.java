@@ -26,8 +26,6 @@ import lombok.NoArgsConstructor;
 /** 在快照、查询和审计边界把运行时实体转回可导出的交易值。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SnapshotWriter {
-
-    /** 在 Owner 上取得快照视图，过滤待完成预约，将其冻结金额移回可用余额并减去预约贡献的修订次数。调用方须保证快照所需的线程和一致性边界。 */
     public static TradingCoreState writeSnapshot(AccountBook accountBook, IdIndex identities) {
         if (accountBook == null || identities == null) throw new IllegalArgumentException("runtime and identities required");
         accountBook.assertOwner();
@@ -37,7 +35,6 @@ public final class SnapshotWriter {
         Map<Long, Map<Long, OrderFundsReservation.Snapshot>> reservationsByUser = new HashMap<>();
 
         accountBook.reservationsForSnapshot().forEachKeyValue((orderId, reservation) -> {
-
             if (accountBook.pendingReservations().pendingReservation(orderId, reservation.userId())) return;
             if (!runtimeUsers.containsKey(reservation.userId())) {
                 throw new IllegalStateException("reservation owner is not registered: " + reservation.userId());
@@ -51,7 +48,6 @@ public final class SnapshotWriter {
         Map<Long, Map<String, CorePositionState>> positionsByUser = new HashMap<>();
 
         accountBook.positionsForSnapshot().forEachKeyValue((positionKey, position) -> {
-
             if (!runtimeUsers.containsKey(position.userId())) {
                 throw new IllegalStateException("position owner is not registered: " + position.userId());
             }
@@ -153,7 +149,6 @@ public final class SnapshotWriter {
                 new TreeMap<>(accountBook.triggerOrdersForRuntime()));
     }
 
-    /** 由财库唯一所有者线程遍历各子账和进度，把内部资产、币对编号解析为业务名称，构造 CoreTreasuryState。 */
     public static CoreTreasuryState writeSystemFunds(SystemFunds ledger, IdIndex identities) {
         Map<String, Long> fees = new TreeMap<>();
         ledger.feeBalances().forEachKeyValue((id, units) -> fees.put(identities.asset(id), units));
@@ -172,8 +167,7 @@ public final class SnapshotWriter {
         ledger.roundingResidualBalances().forEachKeyValue((id, units) ->
                 roundingResiduals.put(identities.asset(id), units));
         Map<String, Long> clearingPnl = new TreeMap<>();
-        ledger.clearingPnlBalances().forEachKeyValue((id, units) ->
-                clearingPnl.put(identities.asset(id), units));
+        ledger.clearingPnlBalances().forEachKeyValue((id, units) -> clearingPnl.put(identities.asset(id), units));
         Map<String, Long> funding = new TreeMap<>();
         ledger.fundingSettlements().forEachKeyValue((id, value) -> funding.put(identities.instrumentId(id), value));
         Map<String, Long> lifecycle = new TreeMap<>();
@@ -191,5 +185,4 @@ public final class SnapshotWriter {
                 fundingResiduals, roundingResiduals, clearingPnl, funding, lifecycle,
                 fundingProgress, lifecycleProgress);
     }
-
 }

@@ -64,16 +64,11 @@ public final class AmendOrderCommand {
     boolean isCommandSlot() { return commandSlot; }
     AmendOrderCommand immutableValue() { return commandSlot ? new AmendOrderCommand(originalOrderId, replacementOrderId, newClientOrderId, rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly) : this; }
 
-    public AmendOrderCommand(
-            long originalOrderId,
-            long replacementOrderId,
-            String newClientOrderId,
-            Long priceTicks,
+    public AmendOrderCommand(long originalOrderId, long replacementOrderId, String newClientOrderId, Long priceTicks,
             Long quantitySteps,
             CoreTimeInForce timeInForce,
             Boolean postOnly) {
-        this(originalOrderId, replacementOrderId, newClientOrderId,
-                priceTicks == null ? UNCHANGED_PRICE : priceTicks,
+        this(originalOrderId, replacementOrderId, newClientOrderId, priceTicks == null ? UNCHANGED_PRICE : priceTicks,
                 quantitySteps == null ? UNCHANGED_QUANTITY : quantitySteps,
                 timeInForce,
                 postOnly == null ? UNCHANGED_POST_ONLY : (byte) (postOnly ? 1 : 0));

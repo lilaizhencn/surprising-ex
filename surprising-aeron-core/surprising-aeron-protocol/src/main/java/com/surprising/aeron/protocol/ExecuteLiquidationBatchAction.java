@@ -2,14 +2,10 @@ package com.surprising.aeron.protocol;
 
 import java.nio.charset.StandardCharsets;
 
-public record ExecuteLiquidationBatchAction(
-        long liquidationId,
-        long userId,
-        String instrumentId,
+public record ExecuteLiquidationBatchAction(long liquidationId, long userId, String instrumentId,
         long triggerPriceSequence,
         long executionPriceTicks,
         long cursorOrderId) {
-
     private static final int MAX_SYMBOL_BYTES = 64;
 
     public ExecuteLiquidationBatchAction {

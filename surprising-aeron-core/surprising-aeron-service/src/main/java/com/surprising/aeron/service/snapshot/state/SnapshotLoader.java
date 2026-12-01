@@ -40,16 +40,11 @@ import lombok.NoArgsConstructor;
 /** 把已解码的交易状态装回可变运行时的恢复入口。完成后清除本次装载变化并释放线程归属，交给后续运行线程接管。这里只恢复内存，不负责读取快照字节或启动 Cluster。构造约定：工具类仅提供恢复转换，不创建实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SnapshotLoader {
-
-    /** 通过统一配置入口绑定独立运行的拓扑，随后按指定身份表恢复运行时。 */
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities) {
-        return loadSnapshot(source, identities,
-                CoreConfiguration.standaloneLaneTopology());
+        return loadSnapshot(source, identities, CoreConfiguration.standaloneLaneTopology());
     }
 
-    /** 按给定拓扑创建原权威数据的可变表示，先装载业务值和身份，再核对客户订单别名、重建索引与账户哈希，最后释放运行时和身份表的装载线程归属。 */
-    public static AccountBook loadSnapshot(
-            TradingCoreState source, IdIndex identities, LaneTopology topology) {
+    public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities, LaneTopology topology) {
         return loadSnapshot(source, identities, topology, CoreRuntimeConfiguration.standalone());
     }
 
@@ -108,8 +103,7 @@ public final class SnapshotLoader {
         source.treasuryState().lifecycleProgress().forEach((instrumentId, progress) -> {
             requireInstrument(source, instrumentId);
             accountBook.systemFunds().setLifecycleProgress(identities.symbolId(instrumentId),
-                    new SystemFunds.LifecycleProgressRuntime(progress.settlementId(),
-                            progress.settlementPriceTicks(),
+                    new SystemFunds.LifecycleProgressRuntime(progress.settlementId(), progress.settlementPriceTicks(),
                             progress.ordersComplete(), progress.nextCursorOrderId(), progress.nextCursorUserId(),
                             progress.requiredInsuranceUnits()));
         });
@@ -155,8 +149,7 @@ public final class SnapshotLoader {
         CancelAllAfterIndex cancelAllAfterIndex = new CancelAllAfterIndex(source);
         ActiveOrderIndex activeOrderIndex = new ActiveOrderIndex(source);
         AdlPositionIndex adlPositionIndex = new AdlPositionIndex(source, identities);
-        BizIndex bizIndex = new BizIndex(
-                positionUserIndex, openInterestIndex, triggerOrderIndex, algoOrderIndex,
+        BizIndex bizIndex = new BizIndex(positionUserIndex, openInterestIndex, triggerOrderIndex, algoOrderIndex,
                 liquidationIndex, cancelAllAfterIndex, activeOrderIndex, adlPositionIndex);
         accountBook.bindFactIndexes(bizIndex, identities);
         accountBook.rebuildAccountLaneHashes();
@@ -166,8 +159,7 @@ public final class SnapshotLoader {
         return accountBook;
     }
 
-    private static void validateClientIndex(TradingCoreState source, AccountBook accountBook,
-                                             IdIndex identities) {
+    private static void validateClientIndex(TradingCoreState source, AccountBook accountBook, IdIndex identities) {
         for (Map.Entry<ClientOrderKey, Long> entry : source.clientOrderIndex().entrySet()) {
             ClientOrderKey key = entry.getKey();
             long clientKey = identities.clientKey(key.userId(), key.clientOrderId());
@@ -178,9 +170,7 @@ public final class SnapshotLoader {
         }
     }
 
-    /** 把只读订单的数量、状态、价格、费用、时间和成交值等字段完整装入新的 Order，并关联已解析的币对与内部编号。 */
-    public static Order toRuntimeOrder(CoreOrderState order, IdIndex identities,
-                                              CoreInstrument instrument) {
+    public static Order toRuntimeOrder(CoreOrderState order, IdIndex identities, CoreInstrument instrument) {
         return new Order(order.orderId(), order.productLine(), order.userId(),
                 identities.symbolId(order.instrumentId()), instrument, order.side(),
                 order.matchingPriceTicks(),
@@ -192,7 +182,6 @@ public final class SnapshotLoader {
                 order.clusterPosition(), order.status(), order.revision());
     }
 
-    /** 恢复订单预留的总额、已释放额和已消耗额。总额使用 OrderFundsReservation.Snapshot.reservedUnits，不能误当作当前剩余额度。 */
     static OrderFundsReservation toRuntimeReservation(long userId, OrderFundsReservation.Snapshot reservation,
                                                     IdIndex identities) {
         return new OrderFundsReservation(reservation.orderId(), userId, identities.symbolId(reservation.instrumentId()),
@@ -206,7 +195,6 @@ public final class SnapshotLoader {
         return side.hedgeSide() ? normalized + ':' + side.name() : normalized;
     }
 
-    /** 从旧状态按规范化币对名取得注册配置，缺失时终止恢复，避免产生没有配置依据的订单或持仓。 */
     private static CoreInstrument requireInstrument(TradingCoreState source, String instrumentId) {
         CoreInstrument instrument = source.instruments().get(InstrumentId.requireValid(instrumentId));
         if (instrument == null) throw new IllegalStateException("instrument is not registered: " + instrumentId);

@@ -26,36 +26,24 @@ import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import lombok.extern.slf4j.Slf4j;
 
+@Accessors(fluent = true, chain = false)
 public final class OrderCommitService {
-    /** 唯一所属交易 Owner，串行访问命令槽和发布边界。借用本提交边界所属的 Owner 运行时。 */
-    @Accessors(fluent = true, chain = false)
     @Getter
     final TradingCore owner;
 
-    /** 保存所属 Owner 并创建同一运行时的发布边界，不另建账户或账本状态。 */
-    public OrderCommitService(TradingCore owner) {
-        this.owner = owner;
-        this.publication = new Publication(owner);
-    }
+    public OrderCommitService(TradingCore owner) { this.owner = owner; this.publication = new Publication(owner); }
 
     long[] appliedMatcherSequences;
 
-    @Accessors(fluent = true, chain = false)
-    @Getter
-    @Setter
+    @Getter @Setter
     int dispatchedSettlementInFlight;
 
-    @Accessors(fluent = true, chain = false)
-    @Getter
-    @Setter
+    @Getter @Setter
     int dispatchedSettlementHighWaterMark;
 
-    /** 同一 Owner 使用的索引及变化发布边界，不另存账户事实。 */
     public final Publication publication;
 
-    /** 只由 Owner 收尾仍在途的拒单。保存幂等拒绝，必要时校验并推进尚未应用的 Matcher 证据，最后回收事件、退休槽并结束事实作用域。 */
     public CoreResponse completeRejectedMatching(long sequence) {
         owner.assertOwner();
         OrderCommand pending = owner.pendingMatching().get(sequence);
@@ -102,17 +90,13 @@ public final class OrderCommitService {
         return owner.finishFactContext(response);
     }
 
-    /** 要求 Owner 身份，按完整 Core 序号找到槽后进入同一完成入口。 */
-    public CoreResponse completeMatching(long sequence,
-                                  OrderMatchingResult matchingResult,
+    public CoreResponse completeMatching(long sequence, OrderMatchingResult matchingResult,
                                   long clusterTimestamp, long clusterPosition) {
         owner.assertOwner();
         return completeMatching(owner.pendingMatching().get(sequence), matchingResult, clusterTimestamp, clusterPosition);
     }
 
-    /** 检查 Lane 健康和证据可恢复性，收下单准入，等待财务、Matcher 路由及账户完成。按原提交边界恢复控制或批次续步。不能协调的结果按故障恢复处理。 */
-    CoreResponse completeMatching(OrderCommand pending,
-                                  OrderMatchingResult matchingResult,
+    CoreResponse completeMatching(OrderCommand pending, OrderMatchingResult matchingResult,
                                   long clusterTimestamp, long clusterPosition) {
         owner.assertOwner();
         if (pending == null || matchingResult == null) return null;
@@ -230,8 +214,7 @@ public final class OrderCommitService {
             OrderMatchingResult directResult = waitingBatch.itemSettlementEvent().directResult();
             validateMatchingEvidence(pending, directResult);
             applyMatcherProgress(directResult);
-            return owner.batches().completeOrderBatchMatching(
-                    sequence, directResult,
+            return owner.batches().completeOrderBatchMatching(sequence, directResult,
                     clusterTimestamp, clusterPosition);
         }
         if (waitingBatch != null && waitingBatch.itemSettlementEvent() != null) {
@@ -367,7 +350,6 @@ public final class OrderCommitService {
         return finishAppliedMatching(pending, matchingResult, false);
     }
 
-    /** 核对序号可提交，编码或使用已有响应切片，累计成交数并保存幂等终态，随后移交构建器及可选 Lane 响应租约。 */
     private CoreResponse storeTerminalResponse(OrderCommand pending, OrderMatchingResult matchingResult,
             ResponseStatus status, CoreResultCode resultCode) {
         long applied = pending.sequence();
@@ -391,14 +373,12 @@ public final class OrderCommitService {
         return response;
     }
 
-    /** 完成发布、检查资金守恒、关闭资金派发顺序边界并保存终态。 */
     private CoreResponse finishTerminalMatching(OrderCommand pending, OrderMatchingResult matchingResult) {
         publication.complete();
         ResponseStatus status = matchingResult.accepted() ? ResponseStatus.APPLIED : ResponseStatus.REJECTED;
         CoreResultCode resultCode = matchingResult.accepted() ? CoreResultCode.NONE : CoreResultCode.MATCHING_REJECTED;
         closeFinancialDispatch(pending);
-        CoreResponse response = storeTerminalResponse(
-                pending, matchingResult, status, resultCode);
+        CoreResponse response = storeTerminalResponse(pending, matchingResult, status, resultCode);
         if (pending.takePipelinedSettlementCounted()) {
             dispatchedSettlementInFlight--;
             if (dispatchedSettlementInFlight < 0) {
@@ -456,16 +436,12 @@ public final class OrderCommitService {
         return finishTerminalMatching(pending, matchingResult);
     }
 
-    /** 直达事件完整后收集资金和实体变化，标记 Lane 完成并按操作整理成交与触发结果，接入 Treasury、推进既有修订并物化视图。收集失败转为需要恢复的撮合故障。 */
-    CoreResponse completeDispatchedMatcherSettlement(
-            OrderCommand pending,
-            OrderMatchingResult matchingResult) {
+    CoreResponse completeDispatchedMatcherSettlement(OrderCommand pending, OrderMatchingResult matchingResult) {
         com.surprising.aeron.service.settlement.TradeSettlement event = pending.settlementEvent();
         if (event == null || !event.complete()) return null;
         owner.captureRealtimeTrades(pending);
         try {
-            owner.accountBook().collectMatcherSettlement(
-                    event, owner.completedOrderArchive(),
+            owner.accountBook().collectMatcherSettlement(event, owner.completedOrderArchive(),
                     owner.resultBuilder.changedUserIds(), owner.resultBuilder.changedOrderIds());
             owner.resultBuilder.markLaneCommitIdsSeeded();
             pending.completeLanes(event.requiredLaneMask());
@@ -494,8 +470,7 @@ public final class OrderCommitService {
                 case TRIGGER -> matchingResult.accepted() ? 1 : 2;
                 default -> 1;
             };
-            owner.accountBook().setMetadata(owner.productLine(),
-                    Math.addExact(owner.accountBook().revision(),
+            owner.accountBook().setMetadata(owner.productLine(), Math.addExact(owner.accountBook().revision(),
                             Math.addExact(revisionDelta, pending.settlementPlan().preCancellationCount())));
             publication.request();
             owner.resultBuilder.materializeChangeAccumulators();
@@ -519,10 +494,7 @@ public final class OrderCommitService {
         return finishTerminalMatching(pending, matchingResult);
     }
 
-    /** 从请求用户、成交 maker、成功或失败撤单所对应的现有路由和强平动作确定初始参与账户位图。结算操作人不代表持仓所有者，生命周期实际用户由控制业务完成后补入。 */
-    long expectedLaneMask(
-            OrderCommand pending,
-            OrderMatchingResult result) {
+    long expectedLaneMask(OrderCommand pending, OrderMatchingResult result) {
         long mask = 0;
         long activeUserId = pending.command().header().userId();
         // 品种结算改变的是实际持仓和订单所有者的账户，操作人不因此成为参与账户。
@@ -553,18 +525,15 @@ public final class OrderCommitService {
         return mask;
     }
 
-    /** 按账户 Lane 数返回全部合法位。六十四个 Lane 用全一位图，避免位移回绕。 */
     public long validAccountLaneMask() {
         int count = owner.matchingAdapter().topology().accountLaneCount();
         return count == Long.SIZE ? -1L : (1L << count) - 1L;
     }
 
-    /** 要求槽已满足它登记的全部账户完成条件，否则抛错。 */
     public void requireCompleteAccountLanes(OrderCommand context) {
         if (!context.complete()) throw new IllegalStateException("account lane ACK barrier is incomplete");
     }
 
-    /** 字节租约在终态移交前仍归原构建器。 */
     private void retainControlResponse(OrderCommand pending, OrderMatchingResult matchingResult) {
         if (pending.resultData() == null && (owner.resultBuilder.commandRiskScanControl != null
                 || owner.resultBuilder.commandLiquidationProgress != null
@@ -573,16 +542,13 @@ public final class OrderCommitService {
         }
     }
 
-    /** 按完整序号检查槽池仍被占用，再读取控制挂起标记。 */
     public boolean controlPending(long sequence) {
         if (!owner.pendingMatching().claimed(sequence)) return false;
         OrderCommand slot = owner.pendingMatching().required(sequence);
         return slot.controlPending();
     }
 
-    /** 先登记全部动作用户以完成 Lane 回执。 */
-    void applyLiquidationBatch(
-            com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand batch,
+    void applyLiquidationBatch(com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand batch,
             OrderMatchingResult matchingResult,
             OrderCommand pending) {
         for (var action : batch.actions()) owner.resultBuilder.markUserChanged(action.userId());
@@ -590,9 +556,7 @@ public final class OrderCommitService {
             int obsolete = 0;
             for (var action : batch.actions()) {
                 var liquidation = owner.liquidationIndex().route(action.liquidationId());
-                if (liquidation == null || !liquidation.executable()) {
-                    obsolete++;
-                }
+                if (liquidation == null || !liquidation.executable()) obsolete++;
             }
             owner.resultBuilder.commandLiquidationBatchResult = new CoreLiquidationBatchResultView(batch.actions().size(), 0,
                     batch.actions().size() - obsolete, obsolete, 0, 0);
@@ -604,10 +568,8 @@ public final class OrderCommitService {
             java.util.function.BooleanSupplier accountWork;
             RiskScanner riskWork;
             long beforeRiskRevision;
-            /** 是否已经判断并启动本批风险续扫，避免重复准备。 */
             boolean riskStarted;
 
-            /** 先收上次账户工作，再逐动作跳过失效计划、选择撤单页和准备强平执行。有异步账户批次就让出 Owner。 */
             @Override public boolean getAsBoolean() {
                 if (accountWork != null) {
                     if (!accountWork.getAsBoolean()) return false;
@@ -686,22 +648,17 @@ public final class OrderCommitService {
         pending.deferControl(work);
     }
 
-    /** 完整应用或无变化拒绝可正常完成。已知前缀只允许授权撤单或替换旧单且不能含成交，检查的是允许集合而非重建全部前缀。强平或结算的部分前缀以及致命分歧要求恢复。 */
-    public boolean matchingResultNeedsRecovery(OrderCommand pending,
-                                                OrderMatchingResult result) {
-        if (result.outcome() == OrderMatchingResult.Outcome.APPLIED
-                || result.outcome()
+    public boolean matchingResultNeedsRecovery(OrderCommand pending, OrderMatchingResult result) {
+        if (result.outcome() == OrderMatchingResult.Outcome.APPLIED || result.outcome()
                 == OrderMatchingResult.Outcome.REJECTED_UNCHANGED) {
             return false;
         }
-        if (result.outcome()
-                == OrderMatchingResult.Outcome.KNOWN_PREFIX_APPLIED) {
+        if (result.outcome() == OrderMatchingResult.Outcome.KNOWN_PREFIX_APPLIED) {
             List<Long> expected = result instanceof com.surprising.aeron.service.settlement.TradeSettlement direct
                     ? direct.completedPreMatchingCancellations() : pending.preMatchingCancellationOrderIds();
             var replacement = pending.orderBatch() != null
                     ? pending.orderBatch().replacementOrderCheck() : pending.matchingOrderCheck();
-            long replacedOrderId = replacement != null
-                    && (pending.operation() == OrderCommand.Operation.REPLACE
+            long replacedOrderId = replacement != null && (pending.operation() == OrderCommand.Operation.REPLACE
                     || pending.operation() == OrderCommand.Operation.AMEND)
                     ? replacement.originalOrderId() : 0;
             boolean containsTrade = false;
@@ -723,21 +680,16 @@ public final class OrderCommitService {
                     break;
                 }
             }
-            boolean knownPrefix = (!expected.isEmpty() || replacedOrderId != 0)
-                    && !containsTrade && cancellationsValid;
+            boolean knownPrefix = (!expected.isEmpty() || replacedOrderId != 0) && !containsTrade && cancellationsValid;
             if (!knownPrefix) return true;
         }
         if (pending.operation() == OrderCommand.Operation.LIQUIDATION
                 || pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH
                 || pending.operation() == OrderCommand.Operation.SETTLEMENT) return true;
-        return result.outcome()
-                == OrderMatchingResult.Outcome.FATAL_DIVERGENCE;
+        return result.outcome() == OrderMatchingResult.Outcome.FATAL_DIVERGENCE;
     }
 
-    /** 核对 Core 序号、命令 UUID，以及结果所属逻辑分片的序号严格大于已应用值。 */
-    void validateMatchingEvidence(
-            OrderCommand pending,
-            OrderMatchingResult result) {
+    void validateMatchingEvidence(OrderCommand pending, OrderMatchingResult result) {
         int matcherShardId = result.nativeMatcherShardId();
         long appliedMatcherSequence = matcherSequence(matcherShardId);
         if (result.nativeCoreSequence() != pending.sequence()
@@ -749,7 +701,6 @@ public final class OrderCommitService {
         }
     }
 
-    /** 把快照中提供的各分片进度写入已分配数组，空快照不处理，未提供的分片不在此清零。 */
     public void initializeMatcherProgress(OrderBookSnapshot snapshot) {
         if (snapshot == null) return;
         for (com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress progress
@@ -759,25 +710,18 @@ public final class OrderCommitService {
         }
     }
 
-    /** 保存已经由调用方核验的结果分片序号。 */
-    void applyMatcherProgress(
-            OrderMatchingResult result) {
+    void applyMatcherProgress(OrderMatchingResult result) {
         int index = matcherProgressIndex(result.nativeMatcherShardId());
         appliedMatcherSequences[index] = result.nativeMatcherSequence();
     }
 
-    /** 保存直达事件最后一个 Matcher 序号，适用于事件内包含多个撮合动作的路径。 */
     void applyMatcherProgress(com.surprising.aeron.service.settlement.TradeSettlement event) {
         int index = matcherProgressIndex(event.directMatcherShard());
         appliedMatcherSequences[index] = event.directLastMatcherSequence();
     }
 
-    /** 读取指定逻辑分片已经应用的 Matcher 序号。 */
-    long matcherSequence(int matcherShardId) {
-        return appliedMatcherSequences[matcherProgressIndex(matcherShardId)];
-    }
+    long matcherSequence(int matcherShardId) { return appliedMatcherSequences[matcherProgressIndex(matcherShardId)]; }
 
-    /** 逻辑分片加一映射到数组，负一控制分片占零下标，普通分片从一下标开始。 */
     int matcherProgressIndex(int matcherShardId) {
         int index = matcherShardId + 1;
         if (index < 0 || index >= appliedMatcherSequences.length) {
@@ -786,20 +730,16 @@ public final class OrderCommitService {
         return index;
     }
 
-    /** 在允许序号内激活队首批次、排空已有完成通知并推进账本资金 FIFO，不提交终态。 */
     public void advanceMatchingProgress(long throughSequence) {
         long first = owner.pendingMatching().firstSequence();
         if (first > throughSequence) return;
         OrderCommand pending = owner.pendingMatching().get(first);
         PendingOrderBatch head = pending == null ? null : pending.orderBatch();
-        if (head != null && !head.activated()) {
-            owner.batches().activateOrderBatch(head, pending, true);
-        }
+        if (head != null && !head.activated()) owner.batches().activateOrderBatch(head, pending, true);
         if (owner.matchingProgress.hasDrainWork()) owner.matchingProgress.drainMatchingCompletions();
         dispatchReadyMatcherFinancialSettlements(throughSequence);
     }
 
-    /** 按既有账本游标顺序派发就绪且已投递的资金事件，不等待响应退休。邮箱满或事实未就绪就返回，顺序批次未结束前保留当前资金游标。 */
     public void dispatchReadyMatcherFinancialSettlements(long throughSequence) {
         OrderCommand pending;
         while ((pending = owner.pendingMatching().ledgerDispatchHead()) != null
@@ -819,7 +759,6 @@ public final class OrderCommitService {
         }
     }
 
-    /** 检查账本游标是否有可重试的关闭或派发工作，让邮箱曾满的 Owner 即使没有新通知也能再推进。 */
     public boolean hasFinancialDispatchWork() {
         OrderCommand pending = owner.pendingMatching().ledgerDispatchHead();
         if (pending == null) return false;
@@ -829,7 +768,6 @@ public final class OrderCommitService {
                 || pending.orderBatch() == null || pending.orderBatch().matchingApplied());
     }
 
-    /** 否则优先批次当前项，再选整批或普通事件，要求事实 ready 且已派发账户。 */
     private TradeSettlement financialDispatchEvent(OrderCommand pending) {
         // 控制命令和顺序批次在同一 Core 命令内还可能产生后续资金。
         if (pending == null || pending.controlPending() || pending.ledgerDispatchClosed()) return null;
@@ -839,7 +777,6 @@ public final class OrderCommitService {
         return event != null && event.ready() && event.dispatched() ? event : null;
     }
 
-    /** 关闭本命令资金顺序边界并尝试推进后继资金，不释放发布或响应租约。 */
     public void closeFinancialDispatch(OrderCommand pending) {
         pending.ledgerDispatchClosed(true);
         dispatchReadyMatcherFinancialSettlements(Long.MAX_VALUE);
@@ -855,7 +792,6 @@ public final class OrderCommitService {
         return owner.accountBook().pollMatcherFinancialSettlement(batch.settlementEvent());
     }
 
-    /** 必要时先收普通下单准入，再检查拒单、财务、批次账户工作及事件完成条件。 */
     public boolean matchingCommitReady(OrderCommand pending) {
         if (pending == null) return false;
         if (pending.operation() == OrderCommand.Operation.PLACE && pending.placeOrderCheck() != null) {
@@ -884,23 +820,18 @@ public final class OrderCommitService {
         return pending.hasMatchingCompletion() || pending.matchingResult() != null;
     }
 
-    /** 消费直达就绪位并增加一次调度修订，业务结算事实由队首从原事件收集。 */
     public void drainMatcherSettlementCompletions() {
         if (owner.accountBook().takeDirectMatcherSettlementReadyLaneMask() != 0)
             owner.pendingMatching().progressChanged();
     }
 
-    /** 只看全局队首并检查是否能尝试提交，未就绪返回空。 */
     OrderCommand pollReadyPending() {
         OrderCommand pending = owner.pendingMatching().head();
         return matchingCommitReady(pending) ? pending : null;
     }
 
-    /** 确认队首在上限内，推进一次已有完成源后再探测队首，不阻塞等待 Matcher 或账户线程。 */
     OrderCommand pollReadyHead(long throughSequence) {
-        if (owner.pendingMatching().isEmpty() || owner.pendingMatching().firstSequence() > throughSequence) {
-            return null;
-        }
+        if (owner.pendingMatching().isEmpty() || owner.pendingMatching().firstSequence() > throughSequence) return null;
         advanceMatchingProgress(throughSequence);
         return pollReadyPending();
     }
@@ -927,20 +858,17 @@ public final class OrderCommitService {
         return matching;
     }
 
-    /** 使用不受限的序号上限，按给定尝试预算推进队首并回调实际完成响应。 */
     public int commitReadyMatching(int maxCompletions, long clusterTimestamp, long clusterPosition,
                             boolean awaitFirst, TradingCore.MatchingCommitHandler handler) {
         return commitReadyMatching(maxCompletions, clusterTimestamp, clusterPosition, awaitFirst, Long.MAX_VALUE, handler);
     }
 
-    /** 使用同一个上限控制本轮资金派发及终态提交，进入完整推进入口。 */
     int commitReadyMatching(int maxCompletions, long clusterTimestamp, long clusterPosition,
                             boolean awaitFirst, long throughSequence, TradingCore.MatchingCommitHandler handler) {
         return commitReadyMatching(maxCompletions, clusterTimestamp, clusterPosition, awaitFirst,
                 throughSequence, throughSequence, true, handler);
     }
 
-    /** 要求 Owner 健康、正尝试预算和非空处理器，可先推进资金到派发上限，再逐队首尝试提交。 */
     int commitReadyMatching(int maxCompletions, long clusterTimestamp, long clusterPosition,
                             boolean awaitFirst, long throughSequence, long dispatchThroughSequence,
                             boolean advanceProgress, TradingCore.MatchingCommitHandler handler) {
@@ -955,34 +883,27 @@ public final class OrderCommitService {
         while (attempts < maxCompletions) {
             if (owner.pendingMatching().firstSequence() > throughSequence) break;
             OrderCommand pending = pollReadyPending();
-            if (pending == null && attempts == 0 && awaitFirst) {
-                pending = pollReadyHead(throughSequence);
-            }
+            if (pending == null && attempts == 0 && awaitFirst) pending = pollReadyHead(throughSequence);
             if (pending == null) break;
             long sequence = pending.sequence();
             CoreResponse response = commitReadyPending(pending, clusterTimestamp, clusterPosition);
             attempts++;
             owner.pendingMatching().progressChanged();
             // 保留未完成队首，让下一轮 Owner 调度重试，不在这里阻塞。
-            if (response == null) {
-                break;
-            }
+            if (response == null) break;
             handler.onCommitted(sequence, response);
             completed++;
         }
         return completed;
     }
 
-    /** 在正提交上限内只尝试一个有序队首，把可空响应直接交窗口持有者。 */
     public CoreResponse commitReadyMatchingHead(long clusterTimestamp, long clusterPosition,
                                          long throughSequence, long dispatchThroughSequence,
                                          boolean advanceProgress) {
         owner.assertOwner();
         owner.assertHealthy();
         if (throughSequence <= 0) throw new IllegalArgumentException("matching head sequence must be positive");
-        if (advanceProgress) {
-            advanceMatchingProgress(dispatchThroughSequence);
-        }
+        if (advanceProgress) advanceMatchingProgress(dispatchThroughSequence);
         if (owner.pendingMatching().firstSequence() > throughSequence) return null;
         OrderCommand pending = pollReadyPending();
         if (pending == null || pending.sequence() > throughSequence) return null;
@@ -1004,11 +925,9 @@ public final class OrderCommitService {
             return completeRejectedMatching(sequence);
         }
         OrderMatchingResult matching = matchingResult(pending);
-        return matching == null ? null
-                : completeMatching(pending, matching, clusterTimestamp, clusterPosition);
+        return matching == null ? null : completeMatching(pending, matching, clusterTimestamp, clusterPosition);
     }
 
-    /** 按调用方给定长度新建零进度数组，调用方须包含控制分片位置。 */
     public void initializeMatcherProgress(int count) { appliedMatcherSequences = new long[count]; }
     private void applySettlementChangedIds(com.surprising.aeron.protocol.SettleInstrumentCommand command) {
         var progress = owner.lifecycleProgress(command.instrumentId());
@@ -1022,31 +941,23 @@ public final class OrderCommitService {
     }
 
 public static final class Publication {
-    /** 只由 Owner 推进的所属交易运行时。 */
     private final TradingCore owner;
     private long runtimePatchRevision;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private boolean deferred;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private boolean dirty;
-    /** 当前是否正在 publish 中，防止重入。 */
     private boolean active;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private long publishedSequence;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private boolean activated;
     private boolean closed;
 
-    /** 保存非空所属运行时，不启动线程，也不复制账户状态。 */
     Publication(TradingCore owner) {
         this.owner = Objects.requireNonNull(owner);
     }
 
-    /** 要求没有积累或正在执行的发布，且发布序号非负，再恢复索引修订水位及发布序号。 */
     public void initialize(long runtimePatchRevision, long publishedSequence) {
         if (deferred || dirty || active) {
             throw new IllegalStateException("cannot initialize an active commit publication");
@@ -1056,22 +967,18 @@ public static final class Publication {
         this.publishedSequence = publishedSequence;
     }
 
-    /** 拒绝激活已关闭发布器，否则标记可使用。 */
     public void activate() {
         if (closed) throw new IllegalStateException("cannot activate closed commit publication");
         activated = true;
     }
 
-    /** 未激活或已关闭时抛错，防止在无效生命周期内发布。 */
     public void assertHealthy() {
         if (closed) throw new IllegalStateException("commit publication is closed");
         if (!activated) throw new IllegalStateException("commit publication is not activated");
     }
 
-    /** 只标记关闭，不自行补发当前变化或停止其他线程。 */
     public void close() { closed = true; }
 
-    /** 积累模式只记脏。 */
     public void request() {
         if (deferred) {
             dirty = true;
@@ -1080,28 +987,24 @@ public static final class Publication {
         publish();
     }
 
-    /** 拒绝重复开始积累，然后开启命令发布批次并清空待发布标记。 */
     public void begin() {
         if (deferred) throw new IllegalStateException("snapshot projection batch is already active");
         deferred = true;
         dirty = false;
     }
 
-    /** 清理本批标记。 */
     public void complete() {
         boolean changed = dirty;
         clearBatchState();
         if (changed) publish();
     }
 
-    /** 拒绝在已有积累或发布执行中覆盖标记，再恢复调用方保存的待发布状态。 */
     public void restore(boolean dirty) {
         if (deferred || active) throw new IllegalStateException("another commit publication is active");
         deferred = true;
         this.dirty = dirty;
     }
 
-    /** 拒绝重入并检查生命周期，计算下一发布序号。内部运行异常记录恢复故障后继续抛出，不回滚已发生的部分变化。 */
     void publish() {
         if (active) throw new IllegalStateException("owner commit publisher is already active");
         active = true;
@@ -1130,11 +1033,6 @@ public static final class Publication {
         }
     }
 
-    /** 清空积累及待发布标记，不改变发布水位、生命周期或账户状态。 */
-    public void clearBatchState() {
-        deferred = false;
-        dirty = false;
-    }
+    public void clearBatchState() { deferred = false; dirty = false; }
 }
-
 }

@@ -114,13 +114,9 @@ public enum CoreMessageType {
         this.kind = kind;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
-    public WireMessageKind kind() {
-        return kind;
-    }
+    public WireMessageKind kind() { return kind; }
 
     public static CoreMessageType fromWireCode(int wireCode) {
         if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) {

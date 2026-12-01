@@ -10,9 +10,7 @@ public enum CoreQueryClass {
 
     public static CoreQueryClass classify(CoreMessageType type) {
         Objects.requireNonNull(type, "type");
-        if (type.kind() != WireMessageKind.QUERY) {
-            throw new IllegalArgumentException("query message type is required");
-        }
+        if (type.kind() != WireMessageKind.QUERY) throw new IllegalArgumentException("query message type is required");
         return switch (type) {
             case COMMAND_RESULT_QUERY, ORDER_PREFLIGHT_QUERY,
                     STATE_HASH_QUERY, BUSINESS_STATE_HASH_QUERY, USER_STATE_HASH_QUERY, ORDER_STATE_HASH_QUERY,

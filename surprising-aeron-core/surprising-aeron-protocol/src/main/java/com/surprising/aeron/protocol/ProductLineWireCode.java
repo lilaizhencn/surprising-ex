@@ -5,7 +5,6 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public final class ProductLineWireCode {
-
     private static final Map<ProductLine, Integer> CODES = new EnumMap<>(ProductLine.class);
 
     static {
@@ -17,14 +16,11 @@ public final class ProductLineWireCode {
         CODES.put(ProductLine.OPTION, 6);
     }
 
-    private ProductLineWireCode() {
-    }
+    private ProductLineWireCode() {}
 
     public static int encode(ProductLine productLine) {
         Integer code = CODES.get(productLine);
-        if (code == null) {
-            throw new ProtocolException("unsupported product line: " + productLine);
-        }
+        if (code == null) throw new ProtocolException("unsupported product line: " + productLine);
         return code;
     }
 

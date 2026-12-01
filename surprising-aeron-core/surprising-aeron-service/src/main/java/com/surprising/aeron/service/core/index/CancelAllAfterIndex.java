@@ -13,17 +13,12 @@ import java.util.function.Function;
 
 /** 延时全撤计时器的 Owner 调度索引。 */
 public final class CancelAllAfterIndex {
-
     private final Long2ObjectOpenHashMap<NavigableSet<TimerKey>> idsByUser = new Long2ObjectOpenHashMap<>();
     private final NavigableSet<TimerKey> allDue = new TreeSet<>();
     private final Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> valuesByKey = new java.util.HashMap<>();
 
-    /** 从冷状态重建所有计时器的全局及按用户调度桶。 */
-    public CancelAllAfterIndex(TradingCoreState state) {
-        rebuild(state);
-    }
+    public CancelAllAfterIndex(TradingCoreState state) { rebuild(state); }
 
-    /** 要求 lookup 非空，把数量夹在一到一万，按时间及用户取候选后再读真实值过滤范围。 */
     public List<CoreCancelAllAfterKey> query(long userId, String symbolScope, long dueAtEpochMillis, int limit,
                                              Function<CoreCancelAllAfterKey, CoreCancelAllAfterState> lookup) {
         if (lookup == null) throw new IllegalArgumentException("cancel-all-after lookup is required");
@@ -47,14 +42,12 @@ public final class CancelAllAfterIndex {
         return List.copyOf(result);
     }
 
-    /** 先按原键找上次应用值并移除旧时间桶，再加入非空新值。 */
     public void apply(CoreCancelAllAfterKey key, CoreCancelAllAfterState after) {
         CoreCancelAllAfterState previous = valuesByKey.remove(key);
         if (previous != null) remove(previous);
         if (after != null) add(after);
     }
 
-    /** 清全部桶及旧值表，再从冷状态计时器逐一登记。 */
     public void rebuild(TradingCoreState state) {
         idsByUser.clear();
         allDue.clear();
@@ -82,7 +75,6 @@ public final class CancelAllAfterIndex {
     /** 全撤计时器调度排序键，以毫秒时间、用户及范围文本共同打破并列。 */
     private record TimerKey(long triggerAtEpochMillis, long userId, String symbolScope)
             implements Comparable<TimerKey> {
-        /** 先按到期时间、再按用户 ID、最后按范围文本自然字典序比较。 */
         @Override
         public int compareTo(TimerKey other) {
             int due = Long.compare(triggerAtEpochMillis, other.triggerAtEpochMillis);

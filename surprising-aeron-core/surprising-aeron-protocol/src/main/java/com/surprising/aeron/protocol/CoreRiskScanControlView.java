@@ -1,15 +1,10 @@
 package com.surprising.aeron.protocol;
 
-public record CoreRiskScanControlView(
-        long version,
-        String ruleName,
-        boolean enabled,
-        long scanDelayMs,
+public record CoreRiskScanControlView(long version, String ruleName, boolean enabled, long scanDelayMs,
         int scanBatchSize,
         String updatedBy,
         String reason,
         long updatedAtEpochMillis) {
-
     public CoreRiskScanControlView {
         if (version <= 0 || ruleName == null || ruleName.isBlank() || ruleName.length() > 128
                 || scanDelayMs < 0 || scanBatchSize < 1

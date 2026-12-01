@@ -10,9 +10,7 @@ public enum CoreOrderSide {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static CoreOrderSide fromWireCode(int wireCode) {
         return switch (wireCode) {

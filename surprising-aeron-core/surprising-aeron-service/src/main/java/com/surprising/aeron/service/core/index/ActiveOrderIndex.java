@@ -10,7 +10,6 @@ import com.surprising.aeron.model.CoreOrderStatus;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.service.order.Order;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -23,23 +22,18 @@ import org.agrona.collections.LongHashSet;
 
 /** Owner 持有的活跃订单路由索引，只收录 OPEN 订单的订单号、用户和标的，不持有账户 Lane 的权威订单正文。路由对象和查询暂存均不能跨索引修改长期借用。 */
 public final class ActiveOrderIndex {
-
     public static final int MAX_PAGE_SIZE = 1_024;
     private static final int INITIAL_INDEX_CAPACITY = 256;
     private static final int INITIAL_USER_INDEX_CAPACITY = 64;
     private static final int INITIAL_SYMBOL_INDEX_CAPACITY = 8;
     // 成员表采用后移删除，避免有界订单周转留下墓碑。
-    /** 用户到 OPEN 订单号成员集合，Owner 更新。 */
     private final Long2ObjectHashMap<LongHashSet> idsByUser =
             new Long2ObjectHashMap<>(INITIAL_USER_INDEX_CAPACITY, 0.65f, false);
-    /** 永久标的文本到 OPEN 订单号成员集合，Owner 更新。 */
     private final Map<String, LongHashSet> idsBySymbol =
             new org.agrona.collections.Object2ObjectHashMap<>(INITIAL_INDEX_CAPACITY, 0.65f, false);
     private final Long2ObjectHashMap<IndexedOrder> ordersById =
             new Long2ObjectHashMap<>(INITIAL_INDEX_CAPACITY, 0.65f, false);
-    /** Owner 独占的已清空路由对象池，随索引存活。 */
     private final ArrayDeque<IndexedOrder> recycledOrders = new ArrayDeque<>(INITIAL_INDEX_CAPACITY);
-    /** Owner 独占的空成员桶池，桶中无旧订单身份。 */
     private final ArrayDeque<LongHashSet> recycledMemberships = new ArrayDeque<>();
     private static final int MAX_RECYCLED_ORDERS = 4_096;
     private static final int MAX_RECYCLED_MEMBERSHIPS = 64, MAX_RECYCLED_MEMBERSHIP_CAPACITY = 4_096;
@@ -50,24 +44,17 @@ public final class ActiveOrderIndex {
         @Accessors(fluent = true, chain = false)
         @Getter
         private String instrumentId;
-        /** 建立只含订单、用户、标的的路由持有者，不保存余额、预留或 Order。 */
         IndexedOrder(long orderId, long userId, String instrumentId) { reset(orderId, userId, instrumentId); }
-        /** 原地改写路由，供新增或原对象复用。 */
         void reset(long orderId, long userId, String instrumentId) {
             this.orderId = orderId; this.userId = userId; this.instrumentId = instrumentId;
         }
-        /** 回收前清零数字并释放标的文本，不让池中对象保留已结束订单身份。 */
         void clear() { orderId = userId = 0; instrumentId = null; }
-        /** 读取该路由当前订单号。 */
         public long orderId() { return orderId; }
-        /** 读取该路由当前用户。 */
         public long userId() { return userId; }
     }
     // Owner 独占的有界页筛选暂存，不按全订单深度分配。
-    /** Owner 独占、延迟创建的一千零二十五槽页筛选堆，不按全订单深度扩容。 */
     private long[] pageScratch;
 
-    /** 从已提交冷状态重建 OPEN 订单索引。 */
     public ActiveOrderIndex(TradingCoreState state) {
         for (CoreOrderState order : state.orders().values()) {
             if (!isActive(order)) continue;
@@ -77,15 +64,10 @@ public final class ActiveOrderIndex {
             }
             applyRoute(order.orderId(), order.userId(), order.instrumentId());
         }
-
     }
 
-    /** 借出当前可变路由对象供撤单定位。无订单为空，调用方不能保留到下一次索引修改之后。 */
-    public IndexedOrder activeOrderRoute(long orderId) {
-        return ordersById.get(orderId);
-    }
+    public IndexedOrder activeOrderRoute(long orderId) { return ordersById.get(orderId); }
 
-    /** 按用户、标的及排他的订单号上界查询降序页。 */
     public Page page(long userId, String instrumentId, long beforeOrderId, int limit) {
         if (beforeOrderId < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("invalid active-order page");
@@ -120,8 +102,7 @@ public final class ActiveOrderIndex {
         var iterator = allOrders == null ? source.iterator() : null;
         while (allOrders != null ? allOrders.hasNext() : iterator.hasNext()) {
             long orderId = allOrders != null ? allOrders.nextLong() : iterator.nextValue();
-            if (beforeOrderId != 0 && orderId >= beforeOrderId
-                    || filter != null && !filter.contains(orderId)) continue;
+            if (beforeOrderId != 0 && orderId >= beforeOrderId || filter != null && !filter.contains(orderId)) continue;
             if (size < limit + 1) {
                 int child = size++;
                 while (child > 0) {
@@ -151,7 +132,6 @@ public final class ActiveOrderIndex {
         return new Page(ImmutableLongArrayList.takeOwnership(result), nextCursor);
     }
 
-    /** 从同一 Owner 索引页直接取撤单路由，生命周期处理与撮合控制共用这一选择顺序。 */
     public LifecycleOrderChunk lifecycleOrders(long userId, String instrumentId, long cursorOrderId, int maxOrders) {
         Page page = page(userId, instrumentId, cursorOrderId, maxOrders);
         ArrayList<CancellationOrder> selected = new ArrayList<>(page.orderIds().size());
@@ -166,19 +146,16 @@ public final class ActiveOrderIndex {
 
     /** 生命周期撤单的一页订单描述和下一页游标。 */
     public record LifecycleOrderChunk(List<CancellationOrder> orders, long nextCursorOrderId) {
-        /** 根据下一页订单游标是否为零，判断生命周期撤单是否还有后续页。 */
         public boolean more() { return nextCursorOrderId != 0; }
     }
 
     /** 独立只读的降序订单号页及排他游标。 */
     public record Page(ImmutableLongArrayList orderIds, long nextCursorOrderId) {
-        /** 编号列表已不可变，不再次复制或校验排序及页大小。 */
         public Page {
             if (orderIds == null || nextCursorOrderId < 0) throw new IllegalArgumentException("invalid page");
         }
     }
 
-    /** 变更后仍为 OPEN 才保留路由，并用身份表还原标的文本。 */
     public void apply(long orderId, Order after, IdIndex identities) {
         Order current = after != null && after.status() == CoreOrderStatus.OPEN ? after : null;
         applyRoute(orderId, current == null ? 0 : current.userId(),
@@ -266,5 +243,4 @@ public final class ActiveOrderIndex {
         if (ids.capacity() <= MAX_RECYCLED_MEMBERSHIP_CAPACITY
                 && recycledMemberships.size() < MAX_RECYCLED_MEMBERSHIPS) recycledMemberships.addFirst(ids);
     }
-
 }

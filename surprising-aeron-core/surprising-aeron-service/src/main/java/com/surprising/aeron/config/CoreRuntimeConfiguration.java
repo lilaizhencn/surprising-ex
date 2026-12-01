@@ -20,7 +20,6 @@ public record CoreRuntimeConfiguration(
         @DefaultValue("1024") int laneInitialEntities,
         @DefaultValue SnapshotLimits snapshot,
         java.util.Set<Long> selfTradeAllowedUsers) {
-
     public CoreRuntimeConfiguration {
         requireRange("lane-completion-spins", laneCompletionSpins, 0, Integer.MAX_VALUE);
         requireRange("max-pending-matching", maxPendingMatching, 1, 1 << 20);
@@ -34,10 +33,8 @@ public record CoreRuntimeConfiguration(
         requireRange("matcher-group-nanos", matcherGroupNanos, 1, Integer.MAX_VALUE);
         requireRange("lane-initial-entities", laneInitialEntities, 16, 1 << 20);
         if (snapshot == null) throw new IllegalArgumentException("snapshot limits are required");
-        selfTradeAllowedUsers = selfTradeAllowedUsers == null
-                ? java.util.Set.of()
-                : selfTradeAllowedUsers.stream()
-                        .filter(java.util.Objects::nonNull)
+        selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of()
+                : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull)
                         .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
@@ -46,16 +43,13 @@ public record CoreRuntimeConfiguration(
             throw new IllegalArgumentException("surprising.aeron." + name + " must be in [" + min + "," + max + "]");
     }
 
-    /** 工具与测试的显式非 Spring 边界：只绑定系统属性和环境变量，不隐式加载 YAML。 */
     public static CoreRuntimeConfiguration standalone() {
         return Binder.get(new StandardEnvironment())
                 .bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class));
     }
 
-    /** 返回替换 selfTradeAllowedUsers 后的配置副本。 */
     public CoreRuntimeConfiguration withSelfTradeAllowedUsers(java.util.Set<Long> users) {
-        return new CoreRuntimeConfiguration(
-                laneCompletionSpins, maxPendingMatching, snapshotTimeoutSeconds,
+        return new CoreRuntimeConfiguration(laneCompletionSpins, maxPendingMatching, snapshotTimeoutSeconds,
                 ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots,
                 matcherGroupSize, matcherGroupNanos, laneInitialEntities,
                 snapshot, users);
@@ -69,5 +63,4 @@ public record CoreRuntimeConfiguration(
                     com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES);
         }
     }
-
 }

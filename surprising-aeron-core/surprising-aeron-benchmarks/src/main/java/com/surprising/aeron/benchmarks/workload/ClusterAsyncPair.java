@@ -10,7 +10,6 @@ import java.util.function.Supplier;
 public final class ClusterAsyncPair {
     private ClusterAsyncPair() { }
 
-    /** An independent order: only price readiness is a prerequisite, never another order's result. */
     public static CompletableFuture<Void> independent(CompletableFuture<Void> price,
             Supplier<CompletableFuture<CoreResponse>> submit,
             BiConsumer<CoreResponse, Long> terminal, LongSupplier nanoTime) {

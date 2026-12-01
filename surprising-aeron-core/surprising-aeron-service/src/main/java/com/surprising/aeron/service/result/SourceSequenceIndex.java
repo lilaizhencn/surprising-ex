@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 
 /** Owner 独占的来源序号表，用来源种类和来源 ID 定位已记录序号。原始数值数组承担查询，首次出现顺序单独记录供快照导出。写入只校验非负，不保证新序号大于旧值，命令顺序规则由外层执行。 */
+@Accessors(fluent = true, chain = false)
 public final class SourceSequenceIndex {
     private static final float LOAD_FACTOR = 0.70f;
     private int[] sourceCodes;
@@ -15,20 +16,14 @@ public final class SourceSequenceIndex {
     private long[] sequences;
     private TradingCore.SourceKey[] keys;
     private boolean[] occupied;
-    /** 按首次出现顺序保存的来源代码。 */
     private int[] insertionSourceCodes;
-    /** 按首次出现顺序保存的来源 ID，与来源代码数组配对。 */
     private long[] insertionSourceIds;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private int size;
-    /** 首次出现顺序数组中有效来源条数。 */
     private int insertionCount;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private TradingCore.SourceKey lastLookupKey;
 
-    /** 按初始条数选择二次幂表容量，建立数组后依次导入已有来源。 */
     public SourceSequenceIndex(Map<TradingCore.SourceKey, Long> initial) {
         int expected = initial == null ? 0 : initial.size();
         int capacity = 16;
@@ -42,14 +37,12 @@ public final class SourceSequenceIndex {
         }
     }
 
-    /** 按非空来源和来源 ID 查询序号，未命中返回传入默认值。 */
     public long lookupOrDefault(CommandSource source, long sourceId, long defaultValue) {
         int slot = find(source, sourceId);
         lastLookupKey = slot < 0 ? null : keys[slot];
         return slot < 0 ? defaultValue : sequences[slot];
     }
 
-    /** 校验来源非空和序号非负。已有键直接覆盖值，新键按负载扩表后登记规范键和首次出现顺序，不做递增比较。 */
     public void put(CommandSource source, long sourceId, long sequence) {
         if (source == null || sequence < 0) throw new IllegalArgumentException("invalid source sequence");
         int slot = find(source, sourceId);
@@ -73,7 +66,6 @@ public final class SourceSequenceIndex {
         insertionSourceIds[insertionCount++] = sourceId;
     }
 
-    /** 使用调用方已有来源键写入，命中只更新序号，新键保留原键对象并追加首次出现顺序。 */
     public void put(TradingCore.SourceKey key, long sequence) {
         if (key == null) throw new IllegalArgumentException("source key is required");
         if (sequence < 0) throw new IllegalArgumentException("invalid source sequence");
@@ -95,7 +87,6 @@ public final class SourceSequenceIndex {
         insertionSourceIds[insertionCount++] = key.sourceId();
     }
 
-    /** 按来源首次出现顺序创建独立可修改 LinkedHashMap。 */
     public Map<TradingCore.SourceKey, Long> snapshot() {
         LinkedHashMap<TradingCore.SourceKey, Long> result = new LinkedHashMap<>(Math.max(1, size));
         for (int index = 0; index < insertionCount; index++) {
@@ -106,14 +97,12 @@ public final class SourceSequenceIndex {
         return result;
     }
 
-    /** 按现有全部来源计算并异或序号摘要。 */
     public long digest() {
         long digest = 0;
         for (int index = 0; index < insertionCount; index++) {
             CommandSource source = CommandSource.fromWireCode(insertionSourceCodes[index]);
             long sourceId = insertionSourceIds[index];
-            digest ^= TradingCore.sourceSequenceDigest(
-                    keys[find(source, sourceId)], sequenceAt(source, sourceId));
+            digest ^= TradingCore.sourceSequenceDigest(keys[find(source, sourceId)], sequenceAt(source, sourceId));
         }
         return digest;
     }
@@ -128,9 +117,7 @@ public final class SourceSequenceIndex {
         return -1;
     }
 
-    private long sequenceAt(CommandSource source, long sourceId) {
-        return sequences[find(source, sourceId)];
-    }
+    private long sequenceAt(CommandSource source, long sourceId) { return sequences[find(source, sourceId)]; }
 
     private int insertionSlot(CommandSource source, long sourceId) {
         int mask = occupied.length - 1;
@@ -139,7 +126,6 @@ public final class SourceSequenceIndex {
         return slot;
     }
 
-    /** 已有来源数和首次出现顺序数组保持原含义。 */
     private void resize() {
         int[] oldSources = sourceCodes;
         long[] oldIds = sourceIds;
@@ -159,7 +145,6 @@ public final class SourceSequenceIndex {
         }
     }
 
-    /** 分配查询数组，首次建表时同时分配来源顺序数组。重建时不清已有顺序和计数。 */
     private void allocate(int capacity) {
         sourceCodes = new int[capacity];
         sourceIds = new long[capacity];
@@ -172,7 +157,6 @@ public final class SourceSequenceIndex {
         }
     }
 
-    /** 为逐项追加首次出现的来源预留容量，不足时把两组顺序数组各扩一倍。 */
     private void ensureInsertionCapacity(int required) {
         if (required <= insertionSourceCodes.length) return;
         int next = insertionSourceCodes.length << 1;

@@ -16,9 +16,7 @@ import java.util.UUID;
 
 @Slf4j
 public final class ClusterProbeMain {
-
-    private ClusterProbeMain() {
-    }
+    private ClusterProbeMain() {}
 
     public static void main(String[] args) {
         ProductLine productLine = ProductLine.requireExternalCode(

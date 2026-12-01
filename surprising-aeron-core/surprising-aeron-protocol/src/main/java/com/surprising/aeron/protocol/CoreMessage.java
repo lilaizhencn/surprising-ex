@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.Objects;
 
 public final class CoreMessage {
-
     public static final byte[] EMPTY_PAYLOAD = new byte[0];
 
     private CoreMessageHeader header;
@@ -15,13 +14,10 @@ public final class CoreMessage {
     private final CoreMessageHeader decoderHeader;
     private final CoreMessageHeader decoderResponseHeader;
     private final CoreResponse decoderResponse;
-    /** Internal waiting metadata must not occupy the independent terminal-response lease. */
     private final CoreResponse decoderPendingResponse;
     private final CommandFingerprint decoderFingerprint;
 
-    public CoreMessage(CoreMessageHeader header, byte[] payload) {
-        this(header, payload, false);
-    }
+    public CoreMessage(CoreMessageHeader header, byte[] payload) { this(header, payload, false); }
 
     public static CoreMessage owned(CoreMessageHeader header, byte[] payload) {
         return new CoreMessage(header, payload, true);
@@ -35,8 +31,7 @@ public final class CoreMessage {
         decoderPendingResponse = null;
         decoderFingerprint = null;
         this.header = Objects.requireNonNull(header, "header").immutableValue();
-        this.payload = owned
-                ? Objects.requireNonNull(payload, "payload")
+        this.payload = owned ? Objects.requireNonNull(payload, "payload")
                 : payload == null || payload.length == 0 ? EMPTY_PAYLOAD : Arrays.copyOf(payload, payload.length);
         payloadLength = this.payload.length;
     }
@@ -51,7 +46,6 @@ public final class CoreMessage {
     }
     public static CoreMessage decoderSlot() { return new CoreMessage(); }
 
-    /** One serial decoder producer; release comes from the final Owner/response consumer. */
     public boolean acquireDecoderSlot() {
         if (!decoderSlot) throw new IllegalStateException("message is not a decoder slot");
         if (decoderLeased) return false;
@@ -59,11 +53,8 @@ public final class CoreMessage {
         return true;
     }
 
-    public byte[] decoderPayloadBuffer(int length) {
-        return decoderPayloadBuffer(length, length);
-    }
+    public byte[] decoderPayloadBuffer(int length) { return decoderPayloadBuffer(length, length); }
 
-    /** The decoder chooses capacity; every reader must use payloadLength, never spare tail bytes. */
     public byte[] decoderPayloadBuffer(int length, int capacity) {
         if (!decoderSlot || !decoderLeased || length < 0 || capacity < length)
             throw new IllegalStateException("decoder slot is not owned or has invalid capacity");
@@ -90,7 +81,6 @@ public final class CoreMessage {
         header = decoderHeader;
     }
 
-    /** Owner 在命令和响应编码均完成后归还唯一解码租约。 */
     public void releaseDecoderSlot() {
         if (!decoderSlot) return;
         if (!decoderLeased) throw new IllegalStateException("decoder slot was released twice");
@@ -109,7 +99,6 @@ public final class CoreMessage {
         return decoderFingerprint;
     }
 
-    /** Transport header shares this input's lease; its consumer must retain before publication. */
     public CoreMessageHeader responseHeader(CoreMessageType responseType) {
         if (!decoderSlot) return header.response(responseType);
         if (!decoderLeased) throw new IllegalStateException("decoder slot is not leased");
@@ -135,7 +124,6 @@ public final class CoreMessage {
         return decoderResponse.prepareCommandSlot(status, commandStatus, resultCode, sequence, data, offset, length);
     }
 
-    /** Waiting metadata is stable for this input lease, separate from its eventual terminal response. */
     public CoreResponse matchingPendingResponse(CoreResultCode resultCode, long sequence) {
         if (!decoderSlot) return CoreResponse.owned(ResponseStatus.OK, ResponseStatus.OK, resultCode,
                 sequence, EMPTY_PAYLOAD);
@@ -150,22 +138,13 @@ public final class CoreMessage {
                 resultCode, sequence, EMPTY_PAYLOAD, 0, 0);
     }
 
-    public CoreMessageHeader header() {
-        return header;
-    }
+    public CoreMessageHeader header() { return header; }
 
-    public byte[] payload() {
-        return payloadLength == 0 ? EMPTY_PAYLOAD : Arrays.copyOf(payload, payloadLength);
-    }
+    public byte[] payload() { return payloadLength == 0 ? EMPTY_PAYLOAD : Arrays.copyOf(payload, payloadLength); }
 
-    /** Borrowed backing array; only the first payloadLength() bytes belong to this message. */
-    public byte[] payloadUnsafe() {
-        return payload;
-    }
+    public byte[] payloadUnsafe() { return payload; }
 
-    public int payloadLength() {
-        return payloadLength;
-    }
+    public int payloadLength() { return payloadLength; }
 
     public void copyPayloadTo(byte[] destination, int offset) {
         Objects.requireNonNull(destination, "destination");
@@ -177,8 +156,7 @@ public final class CoreMessage {
 
     @Override
     public boolean equals(Object other) {
-        return this == other || other instanceof CoreMessage message
-                && header.equals(message.header)
+        return this == other || other instanceof CoreMessage message && header.equals(message.header)
                 && Arrays.equals(payload, 0, payloadLength, message.payload, 0, message.payloadLength);
     }
 
@@ -190,7 +168,5 @@ public final class CoreMessage {
     }
 
     @Override
-    public String toString() {
-        return "CoreMessage[header=" + header + ", payload=" + Arrays.toString(payload()) + "]";
-    }
+    public String toString() { return "CoreMessage[header=" + header + ", payload=" + Arrays.toString(payload()) + "]"; }
 }

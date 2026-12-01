@@ -26,18 +26,13 @@ import lombok.NoArgsConstructor;
 /** 账本资产、资金费及到期结算进度、条件单、算法母单和定时撤单的查询视图组装。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OperationalQueries {
-
     public static final int MAX_QUERY_ENTITIES = 10_000;
-    /** 单次查询允许扫描的索引规模上限 16384，避免结果少但遍历范围无限大。 */
     public static final int MAX_INDEX_SCAN = 16_384;
 
-    /** 通过运行时的账本静止读取入口获取资产视图，再调用账本数据版本的组装方法。 */
-    public static List<CoreTreasuryAssetView> systemFundsAssets(
-            AccountBook accountBook, IdIndex identities) {
+    public static List<CoreTreasuryAssetView> systemFundsAssets(AccountBook accountBook, IdIndex identities) {
         return accountBook.queryLedgerAtRest(ledger -> systemFundsAssets(ledger, identities));
     }
 
-    /** 先检查总账项规模，再合并手续费、保险、亏空及各类残差中的资产编号，读取每种资产各项余额并按资产代码排序，返回只读列表。 */
     public static List<CoreTreasuryAssetView> systemFundsAssets(SystemFunds systemFunds, IdIndex identities) {
         if (systemFunds.assetLedgerEntryCount() > MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
         var ids = new org.eclipse.collections.impl.set.mutable.primitive.IntHashSet();
@@ -62,19 +57,16 @@ public final class OperationalQueries {
         return List.copyOf(views);
     }
 
-    /** 已知币对有进行中的资金费时返回结算编号和下一用户游标。 */
     public static CoreFundingProgressView fundingProgress(
             AccountBook accountBook, IdIndex identities, String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         if (symbolId == null) return new CoreFundingProgressView(0, true, 0, 0);
         SystemFunds systemFunds = accountBook.systemFunds();
         SystemFunds.FundingProgressRuntime progress = systemFunds.fundingProgress(symbolId);
-        return progress == null
-                ? new CoreFundingProgressView(systemFunds.fundingSettlement(symbolId), true, 0, 0)
+        return progress == null ? new CoreFundingProgressView(systemFunds.fundingSettlement(symbolId), true, 0, 0)
                 : new CoreFundingProgressView(progress.settlementId(), false, progress.nextCursorUserId(), 0);
     }
 
-    /** 读取到期结算的订单与用户继续游标、订单阶段完成标记及所需保险金额。 */
     public static CoreSettlementProgressView settlementProgress(
             AccountBook accountBook, IdIndex identities, String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
@@ -87,7 +79,6 @@ public final class OperationalQueries {
                 progress.nextCursorOrderId(), progress.nextCursorUserId(), 0, 0, progress.requiredInsuranceUnits());
     }
 
-    /** 查询一笔算法母单，在子单扫描上限内汇总退役及仍保留子单的成交量和活动数量。 */
     public static CoreAlgoOrderView algoOrder(AccountBook accountBook, long algoOrderId) {
         CoreAlgoOrderState state = accountBook.algoOrder(algoOrderId);
         if (state == null) return null;
@@ -114,7 +105,6 @@ public final class OperationalQueries {
                 activeCount, state.pendingClosedChildId());
     }
 
-    /** 沿给定定时器键读取仍存在的倒计时撤单记录，扫描超限时报错，结果达到一万条就停止并返回只读视图列表。 */
     public static List<CoreCancelAllAfterView> cancelAllAfter(
             AccountBook accountBook, Iterable<CoreCancelAllAfterKey> keys) {
         ArrayList<CoreCancelAllAfterView> result = new ArrayList<>();

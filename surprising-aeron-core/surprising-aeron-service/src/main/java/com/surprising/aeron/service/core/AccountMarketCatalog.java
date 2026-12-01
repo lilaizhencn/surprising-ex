@@ -65,9 +65,7 @@ final class AccountMarketCatalog {
         book.assertOwner();
         RiskScanner.State selected = null;
         for (RiskScanner.State scan : book.riskScans.values()) {
-            if (!scan.complete() && (selected == null || scan.symbolId() < selected.symbolId())) {
-                selected = scan;
-            }
+            if (!scan.complete() && (selected == null || scan.symbolId() < selected.symbolId())) selected = scan;
         }
         return selected;
     }
@@ -76,9 +74,7 @@ final class AccountMarketCatalog {
         book.assertOwner();
         RiskScanner.State selected = null;
         for (RiskScanner.State scan : book.riskScans.values()) {
-            if (!scan.riskComplete() && (selected == null || compareRiskProgress(scan, selected) < 0)) {
-                selected = scan;
-            }
+            if (!scan.riskComplete() && (selected == null || compareRiskProgress(scan, selected) < 0)) selected = scan;
         }
         return selected;
     }
@@ -92,9 +88,7 @@ final class AccountMarketCatalog {
         book.assertOwner();
         int count = 0;
         for (RiskScanner.State scan : book.riskScans.values()) {
-            if (!scan.complete()) {
-                count++;
-            }
+            if (!scan.complete()) count++;
         }
         return count;
     }
@@ -114,9 +108,7 @@ final class AccountMarketCatalog {
     }
 
     void updateRiskScanControl(UpdateRiskScanControlCommand command, long updatedAtEpochMillis) {
-        if (command == null) {
-            throw new IllegalArgumentException("invalid runtime risk scan control update");
-        }
+        if (command == null) throw new IllegalArgumentException("invalid runtime risk scan control update");
         book.assertOwner();
         CoreRiskScanControlView current = book.riskScanControl();
         if (command.expectedVersion() != current.version()) {
@@ -132,9 +124,7 @@ final class AccountMarketCatalog {
     }
 
     void replaceRiskScan(RiskScanner.State scan) {
-        if (scan == null) {
-            throw new IllegalArgumentException("invalid runtime risk scan");
-        }
+        if (scan == null) throw new IllegalArgumentException("invalid runtime risk scan");
         putRiskScan(scan);
         book.incrementCommandRevision();
     }
@@ -244,15 +234,9 @@ final class AccountMarketCatalog {
         return true;
     }
 
-    FeePolicyBook feePolicyBook() {
-        book.assertOwner();
-        return book.feePolicies;
-    }
+    FeePolicyBook feePolicyBook() { book.assertOwner(); return book.feePolicies; }
 
-    Map<Long, CoreFeePolicyState> feePoliciesSnapshot() {
-        book.assertOwner();
-        return book.feePolicies.snapshot();
-    }
+    Map<Long, CoreFeePolicyState> feePoliciesSnapshot() { book.assertOwner(); return book.feePolicies.snapshot(); }
 
     void restoreFeePolicies(Map<Long, CoreFeePolicyState> restored) {
         book.assertOwner();

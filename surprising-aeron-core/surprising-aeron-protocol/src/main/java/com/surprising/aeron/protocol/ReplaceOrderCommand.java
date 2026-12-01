@@ -9,10 +9,7 @@ public final class ReplaceOrderCommand {
         commandSlot = false;
         assign(originalOrderId, replacement == null ? null : replacement.immutableValue());
     }
-    private ReplaceOrderCommand() {
-        commandSlot = true;
-        replacement = PlaceOrderCommand.commandSlot();
-    }
+    private ReplaceOrderCommand() { commandSlot = true; replacement = PlaceOrderCommand.commandSlot(); }
     public static ReplaceOrderCommand commandSlot() { return new ReplaceOrderCommand(); }
     public long originalOrderId() { return originalOrderId; }
     public PlaceOrderCommand replacement() { return replacement; }

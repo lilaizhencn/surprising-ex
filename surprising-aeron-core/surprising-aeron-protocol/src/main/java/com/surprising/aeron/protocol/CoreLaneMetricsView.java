@@ -1,9 +1,6 @@
 package com.surprising.aeron.protocol;
 
-public record CoreLaneMetricsView(
-        int matchingEngineCount,
-        int accountLaneCount,
-        int matcherDispatchDepth,
+public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount, int matcherDispatchDepth,
         int matcherDispatchCapacity,
         int matcherDispatchHighWaterMark,
         int matchingCompletionDepth,
@@ -25,7 +22,6 @@ public record CoreLaneMetricsView(
         long[] accountLaneLatencySamples,
         long[] accountLaneTotalLatencyNanos,
         long[] accountLaneMaxLatencyNanos) {
-
     public static final int OPERATION_TYPE_COUNT = 4;
 
     public CoreLaneMetricsView {
@@ -84,13 +80,9 @@ public record CoreLaneMetricsView(
         accountLaneMaxLatencyNanos = accountLaneMaxLatencyNanos.clone();
     }
 
-    private static boolean length(long[] values, int expected) {
-        return values != null && values.length == expected;
-    }
+    private static boolean length(long[] values, int expected) { return values != null && values.length == expected; }
 
-    private static boolean length(int[] values, int expected) {
-        return values != null && values.length == expected;
-    }
+    private static boolean length(int[] values, int expected) { return values != null && values.length == expected; }
 
     @Override public long[] accountLaneRevisions() { return accountLaneRevisions.clone(); }
     @Override public long[] accountLaneAppliedSequences() { return accountLaneAppliedSequences.clone(); }

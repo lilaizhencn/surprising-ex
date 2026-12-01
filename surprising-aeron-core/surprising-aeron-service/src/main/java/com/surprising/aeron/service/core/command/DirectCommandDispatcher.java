@@ -19,19 +19,15 @@ import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
 /** Owner 按协议消息类型寻找对应业务入口的分发表，覆盖余额、配置、风险和条件单等直接命令。 */
 public final class DirectCommandDispatcher
         implements java.util.function.IntFunction<Object>, java.util.function.BooleanSupplier {
-    /** 本产品线唯一交易 Owner，提供命令上下文、权威状态、控制槽与提交入口。 */
     private final TradingCore owner;
     private final TriggerOrderCommands triggers;
-    /** 当前唯一待应用费率政策，经控制邮箱交给 Lane 0，Owner 收集完成或明确失败后清除。 */
     private UpsertFeePolicyCommand pendingFeePolicy;
 
-    /** 接入交易 Owner 及既有业务处理入口并逐项要求非空，避免运行中遇到缺失分支。 */
     public DirectCommandDispatcher(TradingCore owner, TriggerOrderCommands triggers) {
         this.owner = java.util.Objects.requireNonNull(owner);
         this.triggers = java.util.Objects.requireNonNull(triggers);
     }
 
-    /** 命中支持的消息类型就调用相应入口，正常返回后给真。 */
     public boolean dispatch(CoreMessage message, long clusterTimestamp) {
         switch (message.header().messageType()) {
             case ADJUST_BALANCE -> executeAdjustBalance(message);
@@ -105,17 +101,14 @@ public final class DirectCommandDispatcher
                 pendingBefore, startedAt);
     }
 
-    /** 优先选风险未完扫描，否则选仍有触发工作的一项。 */
     private void executeContinueRiskScan(CoreMessage message) {
         var command = TradingCommandCodec.decodeContinueRiskScan(message.payloadUnsafe());
         var control = owner.accountBook().riskScanControl();
         if (!control.enabled() || command.maxUsers() > control.scanBatchSize()) {
-            throw new CoreStateRejectedException("INVALID_COMMAND",
-                    "risk scan continuation exceeds current control");
+            throw new CoreStateRejectedException("INVALID_COMMAND", "risk scan continuation exceeds current control");
         }
         var activeRiskScan = owner.accountBook().firstRiskIncompleteScan();
-        var activeScan = activeRiskScan == null
-                ? owner.accountBook().firstIncompleteRiskScan() : activeRiskScan;
+        var activeScan = activeRiskScan == null ? owner.accountBook().firstIncompleteRiskScan() : activeRiskScan;
         if (activeScan == null) return;
         String instrumentId = owner.identities().instrumentId(activeScan.symbolId());
         int pendingBefore = owner.pendingRiskScanCount();
@@ -125,8 +118,7 @@ public final class DirectCommandDispatcher
         int riskBudget = activeScan.triggerComplete() ? maxWork : maxWork / 2;
         RiskScanner risk = null;
         if (!activeScan.riskComplete() && riskBudget > 0) {
-            risk = owner.directCommand.reusableRiskScanCoordinator(
-                    riskBudget);
+            risk = owner.directCommand.reusableRiskScanCoordinator(riskBudget);
         }
         owner.directCommand.deferRiskScanControl(risk, activeScan.symbolId(), instrumentId, maxWork,
                 pendingBefore, startedAt, beforeRevision);
@@ -236,7 +228,6 @@ public final class DirectCommandDispatcher
 public enum OperationType {
     COMMAND,
     SETTLEMENT,
-    /** 在账户所属 Lane 内读取数据，不以查询名义绕过线程所有权。 */
     QUERY,
     RISK
 }

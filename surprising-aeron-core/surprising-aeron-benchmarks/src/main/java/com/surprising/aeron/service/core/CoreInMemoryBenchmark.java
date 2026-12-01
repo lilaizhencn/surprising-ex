@@ -23,13 +23,11 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public final class CoreInMemoryBenchmark {
-
     private static final String SYMBOL = "13";
     private static final long USER_ID = 1001;
     private static final long BALANCE_UNITS = 1_000_000_000_000L;
 
-    private CoreInMemoryBenchmark() {
-    }
+    private CoreInMemoryBenchmark() {}
 
     public static void main(String[] args) {
         int orders = positive(args, 0, 100_000);
@@ -61,8 +59,7 @@ public final class CoreInMemoryBenchmark {
                 long operationStarted = System.nanoTime();
                 applied(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, placeSequence,
                         10L + index * 2, TradingCommandCodec.encodePlaceOrder(place(orderId)));
-                applied(state, CoreMessageType.CANCEL_ORDER, CommandSource.GATEWAY, cancelSequence,
-                        11L + index * 2,
+                applied(state, CoreMessageType.CANCEL_ORDER, CommandSource.GATEWAY, cancelSequence, 11L + index * 2,
                         TradingCommandCodec.encodeCancelOrder(new com.surprising.aeron.protocol.CancelOrderCommand(orderId)));
                 if (measured) latencies[index] = System.nanoTime() - operationStarted;
             }
@@ -75,8 +72,7 @@ public final class CoreInMemoryBenchmark {
     }
 
     private static RegisterInstrumentCommand instrument() {
-        return new RegisterInstrumentCommand(
-                SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0);
+        return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0);
     }
 
     private static void applied(TradingCore state, CoreMessageType type, CommandSource source,
@@ -110,9 +106,7 @@ public final class CoreInMemoryBenchmark {
                         sequence, matching, message.header().submittedAtEpochMillis(), sequence);
                 if (completed == null) Thread.onSpinWait();
             }
-            if (completed == null) {
-                throw new IllegalStateException("benchmark matching completion lost");
-            }
+            if (completed == null) throw new IllegalStateException("benchmark matching completion lost");
         }
     }
 
@@ -130,6 +124,5 @@ public final class CoreInMemoryBenchmark {
         return sorted[Math.max(0, Math.min(index, sorted.length - 1))] / 1_000L;
     }
 
-    private record Result(int orders, long elapsedNanos, long[] latencies) {
-    }
+    private record Result(int orders, long elapsedNanos, long[] latencies) {}
 }

@@ -1,8 +1,7 @@
 package com.surprising.aeron.protocol;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
+import com.surprising.aeron.protocol.WireCodec.Reader;
+import com.surprising.aeron.protocol.WireCodec.Writer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,82 +9,59 @@ public final class CoreAlgoOrderCodec {
     private static final int VERSION = 5;
     private static final int COMMAND_VERSION = 6;
     private static final int MAX_TEXT_BYTES = 256;
-    private static final int FIXED_ITEM_BYTES =
-            Long.BYTES * 16 + Integer.BYTES * 8 + Byte.BYTES;
 
-    private CoreAlgoOrderCodec() { }
+    private CoreAlgoOrderCodec() {}
 
     public static byte[] encodeCommand(CoreAlgoOrderCommand command) {
-        int length = switch (command) {
-            case CoreAlgoOrderCommand.Create value -> Integer.BYTES * 7 + Long.BYTES * 6 + 1
-                    - (value.algoTypeCode() == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? Integer.BYTES : 0)
-                    + (value.algoTypeCode() == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : Long.BYTES)
-                    + textLength(value.clientAlgoOrderId()) + textLength(value.instrumentId());
-            case CoreAlgoOrderCommand.Update value -> Integer.BYTES * 3 + Long.BYTES * 6
-                    + textLength(value.rejectReason());
-        };
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(COMMAND_VERSION);
+        Writer w = new Writer(128).intValue(COMMAND_VERSION);
         switch (command) {
-            case CoreAlgoOrderCommand.Create value -> {
-                buffer.putInt(1).putLong(value.algoOrderId());
-                CoreStateQueryCodec.putText(buffer, value.clientAlgoOrderId(), true, MAX_TEXT_BYTES);
-                CoreStateQueryCodec.putText(buffer, value.instrumentId(), true, MAX_TEXT_BYTES);
-                buffer.putInt(value.algoTypeCode()).putInt(value.side().wireCode())
-                        .putLong(value.priceTicks()).putLong(value.quantitySteps()).putLong(value.childQuantitySteps());
-                if (value.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) buffer.putLong(value.intervalSeconds());
-                buffer.putLong(value.durationSeconds())
-                        .putInt(value.marginMode().wireCode()).putInt(value.positionSide().wireCode())
-                        .put((byte) (value.reduceOnly() ? 1 : 0));
-                if (value.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) buffer.putInt(value.timeInForce().wireCode());
-                buffer.putLong(value.startAtEpochMillis());
+            case CoreAlgoOrderCommand.Create v -> {
+                w.intValue(1).longValue(v.algoOrderId())
+                        .text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
+                        .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
+                        .longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
+                if (v.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) w.longValue(v.intervalSeconds());
+                w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode())
+                        .intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
+                if (v.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) w.intValue(v.timeInForce().wireCode());
+                w.longValue(v.startAtEpochMillis());
             }
-            case CoreAlgoOrderCommand.Update value -> {
-                buffer.putInt(2).putLong(value.algoOrderId()).putLong(value.expectedRevision())
-                        .putInt(value.statusCode()).putLong(value.currentOrderId());
-                CoreStateQueryCodec.putText(buffer, value.rejectReason(), true, MAX_TEXT_BYTES);
-                buffer.putLong(value.nextSliceAtEpochMillis())
-                        .putLong(value.updatedAtEpochMillis()).putLong(value.appendedChildOrderId());
-            }
+            case CoreAlgoOrderCommand.Update v -> w.intValue(2).longValue(v.algoOrderId())
+                    .longValue(v.expectedRevision()).intValue(v.statusCode()).longValue(v.currentOrderId())
+                    .text(v.rejectReason(), MAX_TEXT_BYTES, true).longValue(v.nextSliceAtEpochMillis())
+                    .longValue(v.updatedAtEpochMillis()).longValue(v.appendedChildOrderId());
         }
-        return buffer.array();
+        return w.toByteArray();
     }
 
     public static CoreAlgoOrderCommand decodeCommand(byte[] payload) {
-        Reader reader = new Reader(payload);
-        if (reader.intValue() != COMMAND_VERSION) throw new ProtocolException("unsupported algo command version");
-        CoreAlgoOrderCommand value = switch (reader.intValue()) {
-            case 1 -> readCreate(reader);
-            case 2 -> new CoreAlgoOrderCommand.Update(reader.longValue(), reader.longValue(), reader.intValue(),
-                    reader.longValue(), reader.text(), reader.longValue(), reader.longValue(),
-                    reader.longValue());
+        Reader r = new Reader(payload);
+        r.version(COMMAND_VERSION);
+        CoreAlgoOrderCommand value = switch (r.intValue()) {
+            case 1 -> {
+                long id = r.longValue();
+                String clientId = r.text(MAX_TEXT_BYTES, true), instrumentId = r.text(MAX_TEXT_BYTES, true);
+                int type = r.intValue();
+                CoreOrderSide side = CoreOrderSide.fromWireCode(r.intValue());
+                long price = r.longValue(), qty = r.longValue(), childQty = r.longValue();
+                long interval = type == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : r.longValue();
+                yield new CoreAlgoOrderCommand.Create(id, clientId, instrumentId, type, side, price, qty,
+                        childQty, interval, r.longValue(), CoreMarginMode.fromWireCode(r.intValue()),
+                        CorePositionSide.fromWireCode(r.intValue()), r.booleanValue(),
+                        type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC : CoreTimeInForce.fromWireCode(r.intValue()),
+                        r.longValue());
+            }
+            case 2 -> new CoreAlgoOrderCommand.Update(r.longValue(), r.longValue(), r.intValue(),
+                    r.longValue(), r.text(MAX_TEXT_BYTES, true), r.longValue(), r.longValue(), r.longValue());
             default -> throw new ProtocolException("unsupported algo command action");
         };
-        reader.consumed();
+        r.requireConsumed();
         return value;
-    }
-
-    private static CoreAlgoOrderCommand.Create readCreate(Reader reader) {
-        long id = reader.longValue();
-        String clientId = reader.text(), instrumentId = reader.text();
-        int type = reader.intValue();
-        CoreOrderSide side = CoreOrderSide.fromWireCode(reader.intValue());
-        long price = reader.longValue(), quantity = reader.longValue(), childQuantity = reader.longValue();
-        long interval = type == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : reader.longValue();
-        return new CoreAlgoOrderCommand.Create(id, clientId, instrumentId, type, side, price, quantity,
-                childQuantity, interval, reader.longValue(), CoreMarginMode.fromWireCode(reader.intValue()),
-                CorePositionSide.fromWireCode(reader.intValue()), reader.bool(),
-                type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC
-                        : CoreTimeInForce.fromWireCode(reader.intValue()), reader.longValue());
     }
 
     public static byte[] encode(CoreAlgoOrderView value) {
         if (value == null) throw new IllegalArgumentException("algo order is required");
-        int length = Integer.BYTES * 2 + encodedItemLength(value);
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(VERSION).putInt(1);
-        write(buffer, value);
-        return buffer.array();
+        return encodeList(List.of(value));
     }
 
     public static CoreAlgoOrderView decode(byte[] payload) {
@@ -96,136 +72,73 @@ public final class CoreAlgoOrderCodec {
 
     public static byte[] encodeList(List<CoreAlgoOrderView> values) {
         if (values == null) throw new IllegalArgumentException("algo orders are required");
-        int length = Integer.BYTES * 2;
-        for (CoreAlgoOrderView value : values) {
-            length = Math.addExact(length, encodedItemLength(value));
+        Writer w = new Writer(8 + values.size() * 200).intValue(VERSION).intValue(values.size());
+        for (CoreAlgoOrderView v : values) {
+            if (v == null) throw new IllegalArgumentException("algo order is required");
+            w.longValue(v.algoOrderId()).longValue(v.userId())
+                    .text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
+                    .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
+                    .longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
+            if (v.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) w.longValue(v.intervalSeconds());
+            w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode())
+                    .intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
+            if (v.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) w.intValue(v.timeInForce().wireCode());
+            w.intValue(v.statusCode()).longValue(v.currentOrderId()).text(v.rejectReason(), MAX_TEXT_BYTES, true)
+                    .longValue(v.startAtEpochMillis()).longValue(v.nextSliceAtEpochMillis())
+                    .longValue(v.createdAtEpochMillis()).longValue(v.updatedAtEpochMillis()).longValue(v.revision())
+                    .intValue(v.childOrderIds().size());
+            for (Long childOrderId : v.childOrderIds()) w.longValue(childOrderId);
+            w.longValue(v.executedQuantitySteps()).longValue(v.activeQuantitySteps())
+                    .intValue(v.activeChildOrderCount()).longValue(v.pendingClosedChildId());
         }
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(VERSION).putInt(values.size());
-        for (CoreAlgoOrderView value : values) {
-            write(buffer, value);
-        }
-        return buffer.array();
+        return w.toByteArray();
     }
 
     public static List<CoreAlgoOrderView> decodeList(byte[] payload) {
-        Reader reader = new Reader(payload); reader.version();
-        int count = reader.count(); List<CoreAlgoOrderView> values = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) values.add(read(reader));
-        reader.consumed(); return List.copyOf(values);
+        Reader r = new Reader(payload);
+        r.version(VERSION);
+        int count = r.count("algo", 1_000_000);
+        List<CoreAlgoOrderView> values = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            long id = r.longValue(), userId = r.longValue();
+            String clientId = r.text(MAX_TEXT_BYTES, true), instrumentId = r.text(MAX_TEXT_BYTES, true);
+            int type = r.intValue();
+            CoreOrderSide side = CoreOrderSide.fromWireCode(r.intValue());
+            long price = r.longValue(), qty = r.longValue(), childQty = r.longValue();
+            long interval = type == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : r.longValue();
+            long duration = r.longValue();
+            CoreMarginMode margin = CoreMarginMode.fromWireCode(r.intValue());
+            CorePositionSide position = CorePositionSide.fromWireCode(r.intValue());
+            boolean reduce = r.booleanValue();
+            CoreTimeInForce tif = type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC : CoreTimeInForce.fromWireCode(r.intValue());
+            int status = r.intValue(); long current = r.longValue(); String reason = r.text(MAX_TEXT_BYTES, true);
+            long start = r.longValue(), next = r.longValue(), created = r.longValue(), updated = r.longValue(), revision = r.longValue();
+            int childCount = r.count("child", 1_000_000);
+            List<Long> children = new ArrayList<>(childCount);
+            for (int c = 0; c < childCount; c++) children.add(r.longValue());
+            values.add(new CoreAlgoOrderView(id, userId, clientId, instrumentId, type, side, price, qty, childQty,
+                    interval, duration, margin, position, reduce, tif, status, current, reason,
+                    start, next, created, updated, revision, children,
+                    r.longValue(), r.longValue(), r.intValue(), r.longValue()));
+        }
+        r.requireConsumed();
+        return List.copyOf(values);
     }
 
     public static byte[] encodeQuery(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
-        String normalizedInstrument = instrumentId == null ? "" : instrumentId;
-        int length = Long.BYTES * 3 + Integer.BYTES + textLength(normalizedInstrument);
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putLong(userId).putLong(algoOrderId);
-        CoreStateQueryCodec.putText(buffer, normalizedInstrument, true, MAX_TEXT_BYTES);
-        buffer.putLong(dueAtEpochMillis).putInt(limit);
-        return buffer.array();
+        return new Writer(64).longValue(userId).longValue(algoOrderId)
+                .text(instrumentId == null ? "" : instrumentId, MAX_TEXT_BYTES, true)
+                .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
 
     public static Query decodeQuery(byte[] payload) {
-        Reader reader = new Reader(payload); Query query = new Query(reader.longValue(), reader.longValue(), reader.text(),
-                reader.longValue(), reader.intValue()); reader.consumed(); return query;
-    }
-
-    private static int encodedItemLength(CoreAlgoOrderView value) {
-        if (value == null) throw new IllegalArgumentException("algo order is required");
-        int length = FIXED_ITEM_BYTES
-                - (value.algoTypeCode() == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? Long.BYTES : 0)
-                - (value.algoTypeCode() == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? Integer.BYTES : 0);
-        length = Math.addExact(length, textLength(value.clientAlgoOrderId()));
-        length = Math.addExact(length, textLength(value.instrumentId()));
-        length = Math.addExact(length, textLength(value.rejectReason()));
-        return Math.addExact(length, Math.multiplyExact(value.childOrderIds().size(), Long.BYTES));
-    }
-
-    private static int textLength(String value) {
-        if (value == null) throw new IllegalArgumentException("text is required");
-        int bytes = CoreStateQueryCodec.utf8Length(value);
-        if (bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("text too long");
-        return Integer.BYTES + bytes;
-    }
-
-    private static void write(ByteBuffer buffer, CoreAlgoOrderView value) {
-        writeFields(buffer, value);
-        buffer.putLong(value.executedQuantitySteps()).putLong(value.activeQuantitySteps())
-                .putInt(value.activeChildOrderCount()).putLong(value.pendingClosedChildId());
-    }
-
-    private static void writeFields(ByteBuffer buffer, CoreAlgoOrderView value) {
-        buffer.putLong(value.algoOrderId()).putLong(value.userId());
-        CoreStateQueryCodec.putText(buffer, value.clientAlgoOrderId(), true, MAX_TEXT_BYTES);
-        CoreStateQueryCodec.putText(buffer, value.instrumentId(), true, MAX_TEXT_BYTES);
-        buffer.putInt(value.algoTypeCode()).putInt(value.side().wireCode())
-                .putLong(value.priceTicks()).putLong(value.quantitySteps()).putLong(value.childQuantitySteps());
-        if (value.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) buffer.putLong(value.intervalSeconds());
-        buffer.putLong(value.durationSeconds())
-                .putInt(value.marginMode().wireCode()).putInt(value.positionSide().wireCode())
-                .put((byte) (value.reduceOnly() ? 1 : 0));
-        if (value.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) buffer.putInt(value.timeInForce().wireCode());
-        buffer.putInt(value.statusCode()).putLong(value.currentOrderId());
-        CoreStateQueryCodec.putText(buffer, value.rejectReason(), true, MAX_TEXT_BYTES);
-        buffer.putLong(value.startAtEpochMillis()).putLong(value.nextSliceAtEpochMillis())
-                .putLong(value.createdAtEpochMillis())
-                .putLong(value.updatedAtEpochMillis()).putLong(value.revision())
-                .putInt(value.childOrderIds().size());
-        for (Long childOrderId : value.childOrderIds()) {
-            buffer.putLong(childOrderId);
-        }
-    }
-
-
-
-    private static CoreAlgoOrderView read(Reader reader) {
-        long id = reader.longValue(), userId = reader.longValue(); String clientId = reader.text(), instrumentId = reader.text();
-        int type = reader.intValue(); CoreOrderSide side = CoreOrderSide.fromWireCode(reader.intValue());
-        long price = reader.longValue(), quantity = reader.longValue(), childQuantity = reader.longValue();
-        long interval = type == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : reader.longValue();
-        long duration = reader.longValue();
-        CoreMarginMode margin = CoreMarginMode.fromWireCode(reader.intValue());
-        CorePositionSide position = CorePositionSide.fromWireCode(reader.intValue());
-        boolean reduce = reader.bool();
-        CoreTimeInForce tif = type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC
-                : CoreTimeInForce.fromWireCode(reader.intValue());
-        int status = reader.intValue(); long current = reader.longValue(); String reason = reader.text();
-        long start = reader.longValue(), next = reader.longValue();
-        long created = reader.longValue(), updated = reader.longValue(), revision = reader.longValue();
-        int childCount = reader.count(); List<Long> children = new ArrayList<>(childCount);
-        for (int index = 0; index < childCount; index++) children.add(reader.longValue());
-        return new CoreAlgoOrderView(id, userId, clientId, instrumentId, type, side, price, quantity, childQuantity,
-                interval, duration, margin, position, reduce, tif, status, current, reason,
-                start, next, created, updated, revision, children, reader.longValue(),
-                reader.longValue(), reader.intValue(), reader.longValue());
+        Reader r = new Reader(payload);
+        Query query = new Query(r.longValue(), r.longValue(), r.text(MAX_TEXT_BYTES, true), r.longValue(), r.intValue());
+        r.requireConsumed();
+        return query;
     }
 
     public record Query(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
         public Query { if (userId < 0 || algoOrderId < 0 || dueAtEpochMillis < 0 || limit < 1 || limit > 1000) throw new IllegalArgumentException("invalid algo query"); }
-    }
-
-    private static final class Reader {
-        private final byte[] payload;
-        private final ByteBuffer buffer;
-        Reader(byte[] payload) {
-            if (payload == null) throw new ProtocolException("payload required");
-            this.payload = payload;
-            this.buffer = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
-        }
-        void version() { if (intValue() != VERSION) throw new ProtocolException("unsupported algo codec version"); }
-        int intValue() { require(4); return buffer.getInt(); } long longValue() { require(8); return buffer.getLong(); }
-        boolean bool() { require(1); byte value = buffer.get(); if (value != 0 && value != 1) throw new ProtocolException("invalid boolean"); return value == 1; }
-        int count() { int value = intValue(); if (value < 0 || value > 1_000_000) throw new ProtocolException("invalid count"); return value; }
-        String text() {
-            int length = count();
-            if (length > MAX_TEXT_BYTES) throw new ProtocolException("text too long");
-            require(length);
-            if (length == 0) return "";
-            String value = new String(payload, buffer.position(), length, StandardCharsets.UTF_8);
-            buffer.position(buffer.position() + length);
-            return value;
-        }
-        void require(int count) { if (buffer.remaining() < count) throw new ProtocolException("truncated algo payload"); }
-        void consumed() { if (buffer.hasRemaining()) throw new ProtocolException("trailing algo payload"); }
     }
 }

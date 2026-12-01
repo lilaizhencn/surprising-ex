@@ -185,9 +185,7 @@ final class OrderBookSnapshotSupport {
         }
         List<Map.Entry<String, Integer>> entries = new ArrayList<>();
         for (Map.Entry<String, Integer> entry : engine.symbols.entrySet()) {
-            if (engine.topology().matcherShardId(entry.getValue()) == shardId) {
-                entries.add(entry);
-            }
+            if (engine.topology().matcherShardId(entry.getValue()) == shardId) entries.add(entry);
         }
         entries.sort(Map.Entry.comparingByKey());
         ArrayList<CoreBookLevelView> levels = new ArrayList<>();
@@ -210,8 +208,7 @@ final class OrderBookSnapshotSupport {
             mergedLevels.addAll(shard.levels());
         }
         mergedSymbols.sort(String::compareTo);
-        mergedLevels.sort(Comparator.comparing(CoreBookLevelView::instrumentId)
-                .thenComparing(CoreBookLevelView::side)
+        mergedLevels.sort(Comparator.comparing(CoreBookLevelView::instrumentId).thenComparing(CoreBookLevelView::side)
                 .thenComparingLong(CoreBookLevelView::priceTicks));
         return new OrderBookDepthSnapshot(mergedSymbols, mergedLevels);
     }
@@ -226,8 +223,7 @@ final class OrderBookSnapshotSupport {
             levels.add(new CoreBookLevelView(instrumentId, CoreOrderSide.BUY, book.bidPrices[index],
                     book.bidVolumes[index], book.bidOrders[index]));
         }
-        levels.sort(Comparator.comparing(CoreBookLevelView::side)
-                .thenComparingLong(CoreBookLevelView::priceTicks));
+        levels.sort(Comparator.comparing(CoreBookLevelView::side).thenComparingLong(CoreBookLevelView::priceTicks));
         return levels;
     }
 
@@ -236,15 +232,11 @@ final class OrderBookSnapshotSupport {
         long max = Long.MIN_VALUE;
         for (int i = 0; i < modules.size(); i++) {
             long seq = modules.get(i).sequence();
-            if (seq > max) {
-                max = seq;
-            }
+            if (seq > max) max = seq;
         }
         return max;
     }
 
-    private record ReconciledOrder(
-            int symbolId, long orderId, long userId, OrderAction action,
-            long price, long size, long filled, long reserveBidPrice) {
-    }
+    private record ReconciledOrder(int symbolId, long orderId, long userId, OrderAction action,
+            long price, long size, long filled, long reserveBidPrice) {}
 }

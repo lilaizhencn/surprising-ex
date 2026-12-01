@@ -11,48 +11,39 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** 一个账户分片的客户订单身份行表、正向客户订单映射及订单到客户别名的反向索引。跨线程监控只读发布数量，不直接读取行表。 */
+@Accessors(fluent = true, chain = false)
 public final class ClientOrderIdRegistry {
     @lombok.NonNull
     private final AccountPartition lane;
     final LongObjectHashMap<Long2LongHashMap> clientOrderIndex;
-    @Accessors(fluent = true, chain = false)
     @Getter
     final OrderKeyIndex clientKeysByOrderId = new OrderKeyIndex();
     private final Long2LongHashMap rowsByKey = new Long2LongHashMap(16, 0.65f, 0);
-    /** 按行保存的确定性客户身份键，空行置零。 */
     private long[] keys = new long[16];
     private long[] users = new long[16];
     private long[] references = new long[16];
-    /** 按行保存的客户号文本，最后一个引用释放时清空，避免回收行继续持有文本。 */
     private String[] names = new String[16];
     private int[] freeRows = new int[16];
     private int freeCount;
     private int nextRow;
-    /** 监控可见的存活身份行数，Owner 只观察此计数，不读取原语表和身份行。 */
-    @Accessors(fluent = true, chain = false)
     @Getter
     private volatile int publishedCount;
     private IdIndex releasingClientIdentities;
     private long releasingClientUser;
-    /** 常驻的客户别名释放回调，避免每个终态订单新建捕获对象。 */
     private final LongProcedure releaseClientIdentity = this::releaseClientIdentity;
     private Long2LongHashMap unlinkingClientOrders;
     private long unlinkingOrderId;
     private final LongProcedure unlinkClientOrder = this::unlinkClientOrder;
 
-    public ClientOrderIdRegistry(AccountPartition lane) {
-        this(lane, 16);
-    }
+    public ClientOrderIdRegistry(AccountPartition lane) { this(lane, 16); }
 
     public ClientOrderIdRegistry(AccountPartition lane, int initialEntityCapacity) {
         this.lane = java.util.Objects.requireNonNull(lane, "lane");
         this.clientOrderIndex = new LongObjectHashMap<>(initialEntityCapacity);
     }
 
-    /** 由所属账户分片校验或认领当前线程。 */
     private void assertOwner() { lane.assertOwner(); }
 
-    /** 已有键先核对用户和文本，retain 为 true 才增加已有引用。 */
     public long prepare(long key, long userId, String name, boolean retain) {
         assertOwner();
         int row = row(key);
@@ -65,14 +56,12 @@ public final class ClientOrderIdRegistry {
         return -key;
     }
 
-    /** 只在键、用户与客户号文本全部匹配时返回正键。 */
     public long find(long key, long userId, String name) {
         assertOwner();
         int row = row(key);
         return row >= 0 && users[row] == userId && names[row].equals(name) ? key : 0;
     }
 
-    /** 要求身份键存在且属于指定用户后返回客户号文本，不允许借其他用户的键读取文本。 */
     public String name(long key, long userId) {
         assertOwner();
         int row = row(key);
@@ -81,7 +70,6 @@ public final class ClientOrderIdRegistry {
         return names[row];
     }
 
-    /** 要求键及完整身份匹配后撤回一个引用。 */
     public void rollback(long key, long userId, String name) {
         assertOwner();
         int row = row(key);
@@ -90,14 +78,12 @@ public final class ClientOrderIdRegistry {
         releaseRow(key, row);
     }
 
-    /** 键存在且归属用户匹配时释放一个引用。 */
     public void release(long key, long userId) {
         assertOwner();
         int row = row(key);
         if (row >= 0 && users[row] == userId) releaseRow(key, row);
     }
 
-    /** 借用身份字典及用户编号，遍历该订单的全部客户别名并释放引用。 */
     public void releaseOrderClientIdentities(IdIndex identities, long orderId, long userId) {
         assertOwner();
         if (releasingClientIdentities != null)
@@ -112,7 +98,6 @@ public final class ClientOrderIdRegistry {
         releasingClientIdentities.releaseClientKeyInLane(lane, releasingClientUser, clientKey);
     }
 
-    /** 仅移除仍指向该订单的用户客户号映射，再删除订单到别名的反向记录。避免删掉已被新订单接管的映射。 */
     public void removeClientOrdersForOrder(long userId, long orderId) {
         assertOwner();
         if (unlinkingClientOrders != null) throw new IllegalStateException("nested client order unlink");
@@ -130,7 +115,6 @@ public final class ClientOrderIdRegistry {
         if (unlinkingClientOrders.get(clientKey) == unlinkingOrderId) unlinkingClientOrders.remove(clientKey);
     }
 
-    /** 核对指定行的用户和客户号文本，防止确定性键碰撞后误用其他身份。 */
     private void requireIdentity(int row, long userId, String name) {
         if (users[row] != userId || !names[row].equals(name))
             throw new IllegalStateException("deterministic client identity collision");
@@ -175,7 +159,6 @@ public final class ClientOrderIdRegistry {
         private final Long2LongHashMap single = new Long2LongHashMap(-1);
         private final Long2ObjectHashMap<LongHashSet> multiple = new Long2ObjectHashMap<>();
 
-        /** 给订单加入别名，重复加入不增加成员。 */
         public void add(long orderId, long key) {
             LongHashSet keys = multiple.get(orderId);
             if (keys != null) {
@@ -194,7 +177,6 @@ public final class ClientOrderIdRegistry {
             }
         }
 
-        /** 只移除指定别名。 */
         public void remove(long orderId, long key) {
             LongHashSet keys = multiple.get(orderId);
             if (keys == null) {
@@ -205,7 +187,6 @@ public final class ClientOrderIdRegistry {
             }
         }
 
-        /** 把该订单当前的全部别名交给回调，零别名也正常输出。遍历顺序沿用容器，不保证排序。 */
         public void forEach(long orderId, LongProcedure consumer) {
             LongHashSet keys = multiple.get(orderId);
             if (keys != null) keys.forEach(consumer);
@@ -215,10 +196,6 @@ public final class ClientOrderIdRegistry {
             }
         }
 
-        /** 删除订单的所有反向别名记录。 */
-        public void remove(long orderId) {
-            single.remove(orderId);
-            multiple.remove(orderId);
-        }
+        public void remove(long orderId) { single.remove(orderId); multiple.remove(orderId); }
     }
 }

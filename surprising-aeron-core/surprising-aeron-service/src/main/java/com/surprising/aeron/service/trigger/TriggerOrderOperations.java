@@ -15,15 +15,11 @@ import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
 
 /** 条件单在 AccountBook 中的生命周期和准入校验业务操作。 */
 public final class TriggerOrderOperations {
-
     private final AccountBook accountBook;
 
-    public TriggerOrderOperations(AccountBook accountBook) {
-        this.accountBook = accountBook;
-    }
+    public TriggerOrderOperations(AccountBook accountBook) { this.accountBook = accountBook; }
 
-    public void upsertTriggerOrder(long userId,
-                                   CoreTriggerOrderStateView view, int symbolId,
+    public void upsertTriggerOrder(long userId, CoreTriggerOrderStateView view, int symbolId,
                                    long positionKey, boolean instrumentSettled) {
         accountBook.requireRevisionCapacity();
         CoreTriggerOrderState trigger = prepareTriggerPlacement(userId, view, symbolId, positionKey, instrumentSettled);
@@ -31,9 +27,7 @@ public final class TriggerOrderOperations {
         accountBook.incrementCommandRevision();
     }
 
-    /** 先校验止盈和止损两腿关系，再分别完成登记校验，并预检两次版本递增容量。 */
-    public void placeOcoPair(long userId,
-                             CoreTriggerOrderStateView takeProfit, CoreTriggerOrderStateView stopLoss,
+    public void placeOcoPair(long userId, CoreTriggerOrderStateView takeProfit, CoreTriggerOrderStateView stopLoss,
                              int symbolId, long positionKey, boolean instrumentSettled) {
         TriggerOrderCommands.validateOcoPair(takeProfit, stopLoss);
         var first = prepareTriggerPlacement(userId, takeProfit, symbolId, positionKey, instrumentSettled);
@@ -45,9 +39,7 @@ public final class TriggerOrderOperations {
         accountBook.incrementCommandRevision();
     }
 
-    /** 核对归属、客户标识、币对存在和未结算、普通编号与客户编号不重复，再检查持仓容量。 */
-    public CoreTriggerOrderState prepareTriggerPlacement(long userId,
-                                                        CoreTriggerOrderStateView view, int symbolId,
+    public CoreTriggerOrderState prepareTriggerPlacement(long userId, CoreTriggerOrderStateView view, int symbolId,
                                                         long positionKey, boolean instrumentSettled) {
         if (view == null || userId <= 0 || symbolId < 0 || positionKey < 0) {
             throw new IllegalArgumentException("invalid prepared runtime trigger order update");
@@ -77,8 +69,7 @@ public final class TriggerOrderOperations {
         return CoreTriggerOrderState.from(view, instrument);
     }
 
-    private void validateTriggerPlacement(long userId, int symbolId,
-                                          long positionKey, CoreTriggerOrderStateView view) {
+    private void validateTriggerPlacement(long userId, int symbolId, long positionKey, CoreTriggerOrderStateView view) {
         UserAccount user = accountBook.user(userId);
         if (user == null) throw new CoreStateRejectedException("USER_NOT_FOUND", "user does not exist");
         if (!accountBook.productLine().isDerivative()) return;
@@ -104,14 +95,12 @@ public final class TriggerOrderOperations {
         long openReduceOnly = accountBook.openReduceOnlyQuantity(
                 userId, symbolId, view.positionSide(), closeSide, view.marginMode());
         long projectedTriggerCapacity = accountBook.projectedTriggerCapacity(userId, view);
-        if (Math.addExact(openReduceOnly, projectedTriggerCapacity)
-                > Math.absExact(position.signedQuantitySteps())) {
+        if (Math.addExact(openReduceOnly, projectedTriggerCapacity) > Math.absExact(position.signedQuantitySteps())) {
             throw new CoreStateRejectedException("TRIGGER_CLOSE_CAPACITY_EXCEEDED",
                     "trigger order quantity exceeds available position");
         }
     }
 
-    /** 核对用户归属，已不开放的条件单返回 false。 */
     public boolean cancelTriggerOrder(long userId, long triggerOrderId) {
         requireTriggerInput(userId, triggerOrderId);
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
@@ -124,7 +113,6 @@ public final class TriggerOrderOperations {
         return true;
     }
 
-    /** 只取消仍为 PENDING 的条件单并写回后状态，命令级版本发布由原提交事件负责，本辅助入口不重复递增命令版本。 */
     public boolean cancelPendingTriggerOrderForCommit(long triggerId) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerId);
         if (current.status() != CoreTriggerOrderStatus.PENDING) return false;
@@ -132,7 +120,6 @@ public final class TriggerOrderOperations {
         return true;
     }
 
-    /** 仅允许 PENDING 转为 TRIGGERING，记录本轮触发序号和价格。 */
     public boolean claimTriggerOrder(long triggerOrderId, long triggerSequence,
                                     long triggeredPriceTicks, long triggeredAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
@@ -142,7 +129,6 @@ public final class TriggerOrderOperations {
         return true;
     }
 
-    /** 仅允许已认领的 TRIGGERING 记录按结果转为 TRIGGERED 或 TRIGGER_FAILED，写子单编号及原因。 */
     public boolean completeTriggerOrder(long triggerOrderId, boolean success,
                                        long placedOrderId, String rejectReason, long completedAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
@@ -153,9 +139,7 @@ public final class TriggerOrderOperations {
         return true;
     }
 
-    /** 只更新仍开放的移动止损，采用调用方算出的高低价格水位和激活时间，保留原执行信息并递增版本。 */
-    public boolean updateTrailingTriggerOrder(long triggerOrderId,
-                                             long highestPriceTicks, long lowestPriceTicks,
+    public boolean updateTrailingTriggerOrder(long triggerOrderId, long highestPriceTicks, long lowestPriceTicks,
                                              long activatedAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
         if (!current.status().open() || current.triggerType() != CoreTriggerOrderType.TRAILING_STOP) return false;
@@ -174,7 +158,6 @@ public final class TriggerOrderOperations {
         return true;
     }
 
-    /** 只有待触发、设置了到期时间且已到期的记录才转为 EXPIRED，其他情况返回 false。 */
     public boolean expireTriggerOrder(long triggerOrderId, long expiredAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
         if (current.status() != CoreTriggerOrderStatus.PENDING || current.expiresAtEpochMillis() == 0
@@ -184,9 +167,7 @@ public final class TriggerOrderOperations {
         return true;
     }
 
-    /** 仅把更新时间不晚于给定界限的 TRIGGERING 记录恢复为 PENDING，清除子单关联及触发序号价格。 */
-    public boolean retryTriggerOrder(long triggerOrderId,
-                                    long staleBeforeEpochMillis, long retryAtEpochMillis) {
+    public boolean retryTriggerOrder(long triggerOrderId, long staleBeforeEpochMillis, long retryAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
         if (current.status() != CoreTriggerOrderStatus.TRIGGERING
                 || current.updatedAtEpochMillis() > staleBeforeEpochMillis) return false;
@@ -208,15 +189,11 @@ public final class TriggerOrderOperations {
         if (triggerOrderId <= 0) throw new IllegalArgumentException("invalid runtime trigger order");
         accountBook.assertOwner();
         CoreTriggerOrderState current = accountBook.triggerOrder(triggerOrderId);
-        if (current == null) {
-            throw new CoreStateRejectedException("TRIGGER_ORDER_NOT_FOUND", "trigger order not found");
-        }
+        if (current == null) throw new CoreStateRejectedException("TRIGGER_ORDER_NOT_FOUND", "trigger order not found");
         return current;
     }
 
     private static void requireTriggerInput(long userId, long triggerOrderId) {
-        if (userId <= 0 || triggerOrderId <= 0) {
-            throw new IllegalArgumentException("invalid runtime trigger order");
-        }
+        if (userId <= 0 || triggerOrderId <= 0) throw new IllegalArgumentException("invalid runtime trigger order");
     }
 }

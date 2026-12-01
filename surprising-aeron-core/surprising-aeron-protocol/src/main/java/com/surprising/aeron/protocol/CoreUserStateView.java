@@ -3,16 +3,11 @@ package com.surprising.aeron.protocol;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 
-public record CoreUserStateView(
-        ProductLine productLine,
-        long userId,
-        long revision,
-        CorePositionMode positionMode,
+public record CoreUserStateView(ProductLine productLine, long userId, long revision, CorePositionMode positionMode,
         List<CoreBalanceView> balances,
         List<CoreReservationView> reservations,
         List<CorePositionView> positions,
         List<CoreLeverageView> leverages) {
-
     public CoreUserStateView {
         if (productLine == null || userId <= 0 || revision < 0 || positionMode == null
                 || balances == null || reservations == null || positions == null || leverages == null) {

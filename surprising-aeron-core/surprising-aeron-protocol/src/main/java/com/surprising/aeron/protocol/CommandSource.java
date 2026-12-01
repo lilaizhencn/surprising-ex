@@ -28,9 +28,7 @@ public enum CommandSource {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static CommandSource fromWireCode(int wireCode) {
         if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) {

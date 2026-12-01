@@ -28,9 +28,7 @@ final class TradingCoreRealtimeCoordinator {
         return core.state.realtimeCapture;
     }
 
-    boolean realtimeSnapshotPending() {
-        return pendingRealtimeSnapshot != null;
-    }
+    boolean realtimeSnapshotPending() { return pendingRealtimeSnapshot != null; }
 
     int pollRealtimeSnapshot() {
         if (pendingRealtimeSnapshot == null || !pendingRealtimeSnapshot.isDone()) return 0;

@@ -15,11 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public final class OfflineReplayMain {
-
     private static final int MAX_MESSAGE_LENGTH = 16 * 1024 * 1024;
 
-    private OfflineReplayMain() {
-    }
+    private OfflineReplayMain() {}
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) {
@@ -63,9 +61,7 @@ public final class OfflineReplayMain {
                 }
                 if (response.resultCode() == CoreResultCode.MATCHING_PENDING) {
                     var queryId = message.header().commandId();
-                    if (state.bookQueries.hasPendingQuery(queryId)) {
-                        drainQuery(state, queryId);
-                    }
+                    if (state.bookQueries.hasPendingQuery(queryId)) drainQuery(state, queryId);
                 }
                 messages++;
             }
@@ -75,8 +71,7 @@ public final class OfflineReplayMain {
         }
     }
 
-    private static void drainMatching(TradingCore state, int pendingBefore,
-            CoreMessage message, long position) {
+    private static void drainMatching(TradingCore state, int pendingBefore, CoreMessage message, long position) {
         long deadline = System.nanoTime() + 30_000_000_000L;
         while (state.pendingMatching().size() > pendingBefore) {
             // Reuse the live Owner's ordered completion path, including admission rejection,

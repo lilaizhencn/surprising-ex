@@ -5,7 +5,6 @@ import com.surprising.aeron.service.risk.RiskMarginCalculator;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.model.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreMarginMode;
 import com.surprising.aeron.protocol.CoreOrderSide;
 import com.surprising.aeron.protocol.CorePositionSide;
@@ -14,7 +13,6 @@ import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.OrderCheckService.OrderCheckSummary;
 import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.service.settlement.DerivativeTradeSettlementService;
 import com.surprising.aeron.service.settlement.SpotTradeSettlementService;
@@ -33,7 +31,6 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 /** 账户分片的活跃订单敞口统计、预留待完成计数、持仓分组索引及用户分页游标。从活跃订单增量维护准入需要的数量和模式条数，避免逐次扫描订单。 */
 public final class AccountExposureIndex {
     private final AccountPartition lane;
-    /** 当前准入作用域首次创建用户成员集合时使用的容量提示，默认 2，批量结束后由外层恢复。 */
     int orderCheckIndexCapacity = 2;
     final LongObjectHashMap<org.agrona.collections.LongHashSet> activeOrderIdsByUser;
     final LongObjectHashMap<org.agrona.collections.LongHashSet> reservationIdsByUser;
@@ -46,7 +43,6 @@ public final class AccountExposureIndex {
     private final Long2ObjectHashMap<Int2ObjectHashMap<OrderCheckAggregate>> summariesByUser =
             new Long2ObjectHashMap<>();
     private final java.util.ArrayDeque<OrderCheckAggregate> emptyAggregates = new java.util.ArrayDeque<>();
-    /** 每次 inspect 覆盖的准入统计返回槽，调用方不能保存为长期快照。 */
     private final OrderCheckSummary summary = new OrderCheckSummary();
     int symbolId;
 
@@ -59,9 +55,7 @@ public final class AccountExposureIndex {
         this.pendingReservationCountsByUser = new LongIntHashMap(initialEntityCapacity);
     }
 
-    /** 用外层选择的稠密合约编号读取准入汇总，把数量和冲突模式条数写入同一个复用返回槽。 */
-    public OrderCheckSummary inspect(
-            long userId, CorePositionSide positionSide,
+    public OrderCheckSummary inspect(long userId, CorePositionSide positionSide,
             CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(userId);
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(symbolId);
@@ -98,9 +92,7 @@ public final class AccountExposureIndex {
         if (active(replacement)) update(replacement, 1);
     }
 
-    private void update(Order order, int direction) {
-        update(order, direction, order.remainingQuantitySteps());
-    }
+    private void update(Order order, int direction) { update(order, direction, order.remainingQuantitySteps()); }
 
     private void update(Order order, int direction, long remainingQuantity) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(order.userId());
@@ -184,9 +176,7 @@ public final class AccountExposureIndex {
         totalPendingReservations = 0;
     }
 
-    static boolean active(Order order) {
-        return order != null && !order.status().terminal();
-    }
+    static boolean active(Order order) { return order != null && !order.status().terminal(); }
 
     /** 单个用户、单个合约的活跃订单统计。 */
     static final class OrderCheckAggregate {
@@ -225,12 +215,10 @@ public final class AccountExposureIndex {
 
         private void update(Order order, int direction, long remainingQuantity) {
             long quantityDelta = direction > 0 ? remainingQuantity : Math.negateExact(remainingQuantity);
-            long currentQuantity = order.reduceOnly()
-                    ? reduceOnly(order.side())
+            long currentQuantity = order.reduceOnly() ? reduceOnly(order.side())
                     : pending(order.positionSide(), order.side());
             long nextQuantity = Math.addExact(currentQuantity, quantityDelta);
-            int nextMargin = Math.addExact(
-                    marginMode(order.positionSide(), order.marginMode()), direction);
+            int nextMargin = Math.addExact(marginMode(order.positionSide(), order.marginMode()), direction);
             int nextOrders = Math.addExact(orders, direction);
             if (nextQuantity < 0 || nextMargin < 0 || nextOrders < 0) {
                 throw new IllegalStateException("admission order index underflow");
@@ -249,9 +237,7 @@ public final class AccountExposureIndex {
             };
         }
 
-        long reduceOnly(CoreOrderSide side) {
-            return side == CoreOrderSide.BUY ? reduceBuy : reduceSell;
-        }
+        long reduceOnly(CoreOrderSide side) { return side == CoreOrderSide.BUY ? reduceBuy : reduceSell; }
 
         int marginMode(CorePositionSide positionSide, CoreMarginMode marginMode) {
             return switch (positionSide) {
@@ -287,7 +273,6 @@ public final class AccountExposureIndex {
 
     /** 资金费和到期结算共用的账户索引页。 */
     public record Page(ImmutableLongArrayList userIds, long nextCursorUserId, boolean complete) {
-        /** 按全局用户编号选择排他游标之后的一页，并额外观察一条记录判断是否还有后页。 */
         public static Page select(Iterable<Long> indexedUserIds, long startCursorUserId, int limit) {
             if (limit <= 0) return new Page(ImmutableLongArrayList.empty(), 0, true);
             ImmutableLongArrayList.Builder selected = new ImmutableLongArrayArrayBuilder(limit).builder();
@@ -299,18 +284,14 @@ public final class AccountExposureIndex {
             }
             for (Long userId : usersAfterCursor) {
                 if (userId == null || userId <= startCursorUserId) continue;
-                if (selected.size() == limit) {
-                    return new Page(selected.freeze(), selected.last(), false);
-                }
+                if (selected.size() == limit) return new Page(selected.freeze(), selected.last(), false);
                 selected.add(userId.longValue());
             }
             return new Page(selected.freeze(), 0, true);
         }
 
         private record ImmutableLongArrayArrayBuilder(int limit) {
-            ImmutableLongArrayList.Builder builder() {
-                return new ImmutableLongArrayList.Builder(Math.min(limit, 64));
-            }
+            ImmutableLongArrayList.Builder builder() { return new ImmutableLongArrayList.Builder(Math.min(limit, 64)); }
         }
     }
 }
@@ -350,7 +331,6 @@ final class LaneColdState {
     RiskScanner.LiquidationBatch riskLiquidationBatch;
     final LeverageLookup leverageLookup = new LeverageLookup();
     final IdIndex.LookupScratch identityLookupScratch = new IdIndex.LookupScratch();
-    /** 仅遍历用户修订时借用的命令收据，结束后清空，禁止嵌套借用。 */
     AccountPartitionCommit.Delta userRevisionChanges;
     final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure advanceUserRevision;
     final DerivativeTradeSettlementService.DerivativeSettlementAccumulator derivativeSettlementAccumulator =
@@ -361,19 +341,12 @@ final class LaneColdState {
     final DerivativeTradeSettlementService.FillCursor singleFillCursor =
             new DerivativeTradeSettlementService.FillCursor();
     volatile int queueHighWaterMark;
-    /** 各 Matcher 分片已应用的 Core 命令水位，支持多 Matcher 并发偏序推进。 */
     final long[] appliedSequencesByShard = new long[Long.SIZE];
-    /** 各 Matcher 分片已完成提交的 Core 命令水位，支持多 Matcher 并发偏序推进。 */
     final long[] committedSequencesByShard = new long[Long.SIZE];
-    /** 最近重建或恢复的业务状态哈希缓存，不随每次字段写入自动重算。 */
     long localStateHash = 0xcbf29ce484222325L;
-    /** 最近重建或恢复的余额哈希缓存，只包含用户、资产及可用冻结金额。 */
     long localFundsHash = 0xcbf29ce484222325L;
-    /** 是否处于命令访问作用域的标记，本身不提供锁或跨线程发布。 */
     boolean commandScopeActive;
-    /** 是否处于查询访问作用域的标记，不能代替实际读取屏障。 */
     boolean queryScopeActive;
-    /** Owner 归还已脱离业务表订单的 SPSC 队列，等最终退休水位后才复用，容量为 4096。 */
     final org.agrona.concurrent.OneToOneConcurrentArrayQueue<Order> retiredOrders =
             new org.agrona.concurrent.OneToOneConcurrentArrayQueue<>(4_096);
     final java.util.ArrayDeque<Order> reusableOrders = new java.util.ArrayDeque<>();

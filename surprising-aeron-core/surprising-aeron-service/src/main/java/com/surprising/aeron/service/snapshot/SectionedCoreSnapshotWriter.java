@@ -21,12 +21,7 @@ import lombok.NoArgsConstructor;
 /** 把同一快照边界的运行时状态编码成有序字节片段。调用方负责冻结和输入生命周期，本类不暂停交易线程。构造约定：禁止实例化静态快照写入工具。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SectionedCoreSnapshotWriter {
-
-    /** 复用同一栅栏物化的状态、费率及划转，审计完整业务哈希并计算资金哈希，核对 Matcher 清单、快照号、Core 水位及 Cluster 元数据。 */
-    static CoreSnapshotImage capture(
-            TradingCore state,
-            OrderBookSnapshot matcherSnapshot,
-            long snapshotId,
+    static CoreSnapshotImage capture(TradingCore state, OrderBookSnapshot matcherSnapshot, long snapshotId,
             long coreSequence,
             long clusterTimestamp,
             long clusterPosition,
@@ -80,9 +75,7 @@ public final class SectionedCoreSnapshotWriter {
         payloads.add(CoreFeePolicySnapshotCodec.encode(image.feePolicies()));
         payloads.add(CoreTransferSnapshotCodec.encode(image.pendingTransfers()));
         payloads.add(image.completedOrderArchive());
-        for (AccountLaneSnapshot lane : image.accountLanes()) {
-            payloads.add(accountLane(lane));
-        }
+        for (AccountLaneSnapshot lane : image.accountLanes()) payloads.add(accountLane(lane));
         int sectionCount = Math.addExact(payloads.size(), 1);
         if (sectionCount != SectionedCoreSnapshotCodec.sectionCount(matcherSnapshot.topology().accountLaneCount())) {
             throw new IllegalStateException("account lane snapshot section count mismatch");
@@ -94,12 +87,9 @@ public final class SectionedCoreSnapshotWriter {
             requireSectionLength(payload.length);
             totalLength = Math.addExact(totalLength, payload.length);
         }
-        if (totalLength > maximumSnapshotBytes) {
-            throw new IllegalArgumentException("core snapshot exceeds maximum size");
-        }
+        if (totalLength > maximumSnapshotBytes) throw new IllegalArgumentException("core snapshot exceeds maximum size");
 
-        byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH)
-                .order(ByteOrder.LITTLE_ENDIAN)
+        byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(SectionedCoreSnapshotCodec.MAGIC)
                 .putShort((short) SectionedCoreSnapshotCodec.VERSION)
                 .putShort((short) 0)
@@ -125,8 +115,7 @@ public final class SectionedCoreSnapshotWriter {
     }
 
     private static byte[] header(CoreSnapshotImage image) {
-        ByteBuffer buffer = ByteBuffer.allocate(SectionedCoreSnapshotCodec.HEADER_LENGTH)
-                .order(ByteOrder.LITTLE_ENDIAN)
+        ByteBuffer buffer = ByteBuffer.allocate(SectionedCoreSnapshotCodec.HEADER_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
                 .put((byte) ProductLineWireCode.encode(image.productLine()))
                 .putLong(image.appliedCommandCount())
                 .putLong(image.snapshotId())
@@ -141,7 +130,6 @@ public final class SectionedCoreSnapshotWriter {
         return buffer.array();
     }
 
-    /** 用精确加乘法分配一个 Lane 段，依次写编号、修订、应用/提交水位、状态/资金哈希及用户数量和现有用户顺序。 */
     private static byte[] accountLane(AccountLaneSnapshot lane) {
         int length = Math.addExact(Integer.BYTES * 2 + Long.BYTES * 5,
                 Math.multiplyExact(lane.userIds().size(), Long.BYTES));
@@ -153,7 +141,6 @@ public final class SectionedCoreSnapshotWriter {
         return buffer.array();
     }
 
-    /** 按来源 Map 当前迭代顺序写条目数、来源码、来源实例和消费水位。 */
     private static byte[] sources(Map<TradingCore.SourceKey, Long> sourceSequences) {
         int count = sourceSequences.size();
         int length = Math.toIntExact(Integer.BYTES + Math.multiplyExact(
@@ -167,7 +154,6 @@ public final class SectionedCoreSnapshotWriter {
         return buffer.array();
     }
 
-    /** 先精确累计所有命令结果条目长度并检查单段上限，再按 Map 当前迭代顺序写条目数与每条结果。 */
     private static byte[] results(Map<UUID, CommandResultLog.StoredResult> commandResults) {
         long length = Integer.BYTES;
         for (CommandResultLog.StoredResult result : commandResults.values()) {
@@ -193,12 +179,10 @@ public final class SectionedCoreSnapshotWriter {
         buffer.put(result.responseDataUnsafe(), result.responseDataOffsetUnsafe(), result.responseDataLength());
     }
 
-    /** 返回固定七十六字节加响应数据长度，以精确加法防止条目大小溢出。 */
     private static int resultEntryLength(CommandResultLog.StoredResult result) {
         return Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, result.responseDataLength());
     }
 
-    /** 生成八字节小端段头，包含一基顺序段号和负载字节数，不在此额外检查参数。 */
     private static byte[] sectionHeader(int id, int payloadLength) {
         return ByteBuffer.allocate(SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH)
                 .order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(payloadLength).array();

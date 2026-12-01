@@ -13,7 +13,6 @@ import java.util.List;
 
 /** Algo-order and cancel-all-after timer state transitions executed under AccountBook owner access. */
 final class AlgoOrderOperations {
-
     private final AccountBook book;
 
     AlgoOrderOperations(AccountBook book) {
@@ -39,8 +38,7 @@ final class AlgoOrderOperations {
                 } catch (ArithmeticException overflow) {
                     throw new CoreStateRejectedException("INVALID_CANCEL_ALL_AFTER_TRIGGER", "timer deadline overflow");
                 }
-                next = new CoreCancelAllAfterState(userId, command.symbolScope(), status,
-                        triggerAt,
+                next = new CoreCancelAllAfterState(userId, command.symbolScope(), status, triggerAt,
                         command.updatedAtEpochMillis(),
                         current == null ? 1 : Math.incrementExact(current.revision()));
             }
@@ -82,9 +80,7 @@ final class AlgoOrderOperations {
     }
 
     private static void requireCancelAllAfterRevision(CoreCancelAllAfterState current, CoreCancelAllAfterCommand command) {
-        if (current == null) {
-            throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_FOUND", "timer not found");
-        }
+        if (current == null) throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_FOUND", "timer not found");
         if (command.expectedRevision() != current.revision()) {
             throw new CoreStateRejectedException("STALE_CANCEL_ALL_AFTER_REVISION", "timer revision is stale");
         }
@@ -102,9 +98,7 @@ final class AlgoOrderOperations {
     }
 
     void upsertAlgoOrder(long userId, CoreAlgoOrderCommand command, int symbolId, long clusterTimestamp) {
-        if (command == null || userId <= 0) {
-            throw new IllegalArgumentException("invalid prepared algo update");
-        }
+        if (command == null || userId <= 0) throw new IllegalArgumentException("invalid prepared algo update");
         book.assertOwner();
         CoreAlgoOrderState current = book.algoOrder(command.algoOrderId());
         if (current != null && current.userId() != userId) {

@@ -5,11 +5,9 @@ import com.surprising.product.api.ProductLine;
 import java.util.Objects;
 
 public final class CoreLaneMetricsPrometheusFormatter {
-
     private static final String[] OPERATION_TYPES = {"command", "settlement", "query", "risk"};
 
-    private CoreLaneMetricsPrometheusFormatter() {
-    }
+    private CoreLaneMetricsPrometheusFormatter() {}
 
     public static String format(ProductLine productLine, CoreLaneMetricsView metrics) {
         Objects.requireNonNull(productLine, "productLine");

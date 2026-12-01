@@ -34,7 +34,6 @@ public final class RealtimeOutbox {
         staged = tail; stagedBytes = 0; failed = false; active = true;
     }
 
-    /** Ownership of encoded bytes transfers to this queue. Never modify them after staging. */
     public boolean stage(byte[] bytes) {
         if (!active) throw new IllegalStateException("no realtime batch");
         if (failed) return false;
@@ -91,7 +90,6 @@ public final class RealtimeOutbox {
         return bytes;
     }
 
-    /** Register before rechecking the queue so a concurrent commit cannot lose its wakeup. */
     void awaitData(long timeoutNanos) {
         if (head != tail) return;
         waitingConsumer = Thread.currentThread();

@@ -32,7 +32,6 @@ import lombok.extern.slf4j.Slf4j;
 /** Measures the local perpetual path from maker submission through taker fill application. */
 @Slf4j
 public final class CorePerpetualEndToEndBenchmark {
-
     private static final String SYMBOL = "13";
     private static final long MAKER_USER_ID = 1001L;
     private static final long TAKER_USER_ID = 1002L;
@@ -40,8 +39,7 @@ public final class CorePerpetualEndToEndBenchmark {
     private static final int DEFAULT_MAKER_DEPTH = 1;
     private static final int MAX_MAKER_DEPTH = 1_000;
 
-    private CorePerpetualEndToEndBenchmark() {
-    }
+    private CorePerpetualEndToEndBenchmark() {}
 
     public static void main(String[] args) {
         int cycles = positive(args, 0, 1_000);
@@ -65,9 +63,7 @@ public final class CorePerpetualEndToEndBenchmark {
     }
 
     public static BaselineResult measure(int cycles, int warmupCycles, int makerDepth) {
-        if (cycles <= 0 || warmupCycles <= 0) {
-            throw new IllegalArgumentException("benchmark counts must be positive");
-        }
+        if (cycles <= 0 || warmupCycles <= 0) throw new IllegalArgumentException("benchmark counts must be positive");
         if (makerDepth <= 0 || makerDepth > MAX_MAKER_DEPTH) {
             throw new IllegalArgumentException("maker depth must be in [1, " + MAX_MAKER_DEPTH + "]");
         }
@@ -104,8 +100,7 @@ public final class CorePerpetualEndToEndBenchmark {
                 TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
     }
 
-    private static Result run(TradingCore state, Sequences sequences, int cycles, int makerDepth,
-                              boolean measured) {
+    private static Result run(TradingCore state, Sequences sequences, int cycles, int makerDepth, boolean measured) {
         long[] latencies = measured ? new long[Math.multiplyExact(cycles, makerDepth + 1)] : new long[0];
         long started = System.nanoTime();
         long matchedQuantity = 0;
@@ -180,8 +175,7 @@ public final class CorePerpetualEndToEndBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             response = state.directCommand.poll();
-            if (System.nanoTime() >= deadline)
-                throw new IllegalStateException("direct command timed out: " + type);
+            if (System.nanoTime() >= deadline) throw new IllegalStateException("direct command timed out: " + type);
             if (response == null) Thread.onSpinWait();
         }
         if (response == null) throw new IllegalStateException("command has no response: " + type);
@@ -197,9 +191,7 @@ public final class CorePerpetualEndToEndBenchmark {
     }
 
     private static RegisterInstrumentCommand instrument() {
-        return new RegisterInstrumentCommand(
-                SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1,
-                new CoreInstrumentRiskLimits(
+        return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, new CoreInstrumentRiskLimits(
                         100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
                         java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000))),
                 0, 0, 0, -1, 0);
@@ -226,12 +218,9 @@ public final class CorePerpetualEndToEndBenchmark {
         private long orderId = 1_000_000L;
     }
 
-    private record Completion(long matchedQuantity) {
-    }
+    private record Completion(long matchedQuantity) {}
 
-    private record Result(int cycles, int makerDepth, long elapsedNanos, long[] latencies,
-                          long matchedQuantity) {
-    }
+    private record Result(int cycles, int makerDepth, long elapsedNanos, long[] latencies, long matchedQuantity) {}
 
     public record BaselineResult(int cycles, int makerDepth, long elapsedNanos, long[] latenciesNanos,
                                  long matchedQuantity, int pendingMatching, int terminalTombstones) {
@@ -239,13 +228,9 @@ public final class CorePerpetualEndToEndBenchmark {
             latenciesNanos = latenciesNanos.clone();
         }
 
-        public long finalizedOrders() {
-            return Math.multiplyExact((long) cycles, makerDepth + 1L);
-        }
+        public long finalizedOrders() { return Math.multiplyExact((long) cycles, makerDepth + 1L); }
 
         @Override
-        public long[] latenciesNanos() {
-            return latenciesNanos.clone();
-        }
+        public long[] latenciesNanos() { return latenciesNanos.clone(); }
     }
 }

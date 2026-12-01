@@ -14,14 +14,10 @@ public enum CoreCancelAllAfterAction {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static CoreCancelAllAfterAction fromWireCode(int wireCode) {
-        return Arrays.stream(values())
-                .filter(value -> value.wireCode == wireCode)
-                .findFirst()
+        return Arrays.stream(values()).filter(value -> value.wireCode == wireCode).findFirst()
                 .orElseThrow(() -> new ProtocolException("unsupported cancel-all-after action: " + wireCode));
     }
 }

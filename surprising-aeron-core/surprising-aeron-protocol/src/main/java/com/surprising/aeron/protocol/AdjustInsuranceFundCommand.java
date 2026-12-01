@@ -6,8 +6,6 @@ public record AdjustInsuranceFundCommand(String asset, long deltaUnits) {
             throw new IllegalArgumentException("invalid insurance fund adjustment");
         }
         asset = asset.trim().toUpperCase();
-        if (!asset.matches("[A-Z0-9]{2,20}")) {
-            throw new IllegalArgumentException("invalid insurance fund asset");
-        }
+        if (!asset.matches("[A-Z0-9]{2,20}")) throw new IllegalArgumentException("invalid insurance fund asset");
     }
 }

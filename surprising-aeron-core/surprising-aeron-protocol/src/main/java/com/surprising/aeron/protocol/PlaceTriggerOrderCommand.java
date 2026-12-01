@@ -10,7 +10,6 @@ public record PlaceTriggerOrderCommand(
         CoreOrderType orderType, CoreTimeInForce timeInForce, long priceTicks, long quantitySteps,
         CoreMarginMode marginMode, CorePositionSide positionSide, long expiresAtEpochMillis,
         CoreTriggerPriceSource priceSource) {
-
     public PlaceTriggerOrderCommand {
         clientTriggerOrderId = clientTriggerOrderId == null ? "" : clientTriggerOrderId;
         ocoGroupId = ocoGroupId == null ? "" : ocoGroupId;

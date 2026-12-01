@@ -15,11 +15,9 @@ import java.util.concurrent.CompletableFuture;
 final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResult> implements AccountLaneCommand,
         java.util.function.Function<AccountPartition, CoreResponse> {
     private final TradingCore owner;
-    /** userId：必须存在的预检用户编号，只在其所属 Lane 读取账户。 */
     private final long commandCount, userId;
     private final long openInterest;
     private final com.surprising.aeron.protocol.PlaceOrderCommand command;
-    /** Owner 固定的预检币对、标记价、费率及结算状态输入。 */
     private final com.surprising.aeron.service.order.OrderCheckService.Context context;
 
     PreflightQuery(TradingCore owner, long commandCount, long userId, com.surprising.aeron.protocol.PlaceOrderCommand command,
@@ -29,12 +27,9 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
         this.command = command; this.context = context;
         if (context.instrument().usesOpenInterestForUserLimit() && !command.reduceOnly()) {
             this.openInterest = owner.accountBook().ledgerOrderCheckOpenInterest(command.instrumentId());
-        } else {
-            this.openInterest = 0;
-        }
+        } else this.openInterest = 0;
     }
 
-    /** 进入所属账户的合法只读范围执行预检，把业务拒绝、算术溢出或非法参数转换为查询响应，然后保存结果并通知 Owner。 */
     @Override public void execute(AccountPartition lane) {
         CoreResponse response;
         try { response = owner.accountBook().readAccountLane(lane, this); }
@@ -45,7 +40,6 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
         complete(CoreQueryService.QueryResult.encoded(response));
     }
 
-    /** 按固定输入解析订单规则，在当前 Lane 取得客户及持仓身份，计算所需预留并编码资产和金额。 */
     @Override public CoreResponse apply(AccountPartition lane) {
         var order = com.surprising.aeron.service.order.OrderCheckService.resolve(context, userId, command);
         long reserved = com.surprising.aeron.service.order.OrderCheckService.requiredReservationForQuery(

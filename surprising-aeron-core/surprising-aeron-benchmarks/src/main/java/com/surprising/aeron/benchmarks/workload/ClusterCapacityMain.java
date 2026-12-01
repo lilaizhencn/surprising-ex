@@ -49,7 +49,6 @@ import org.HdrHistogram.Histogram;
 
 @Slf4j
 public final class ClusterCapacityMain implements AutoCloseable {
-
     private static final long FUNDING_UNITS = 1_000_000_000_000L;
     private static final long PRICE_TICKS = 100;
     private static final long QUANTITY_STEPS = 1;
@@ -88,11 +87,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private long occupancySamples;
     private long occupancySum;
 
-    private ClusterCapacityMain(
-            ProductLine productLine,
-            List<String> hosts,
-            String egress,
-            List<String> symbols,
+    private ClusterCapacityMain(ProductLine productLine, List<String> hosts, String egress, List<String> symbols,
             long seed,
             int workers,
             int connections,
@@ -141,8 +136,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
                         "surprising.aeron.hostnames", "localhost,localhost,localhost").split(","))
                 .map(String::trim).toList();
         String egress = System.getProperty("surprising.aeron.egress-hostname", "localhost");
-        String symbolPrefix = System.getProperty("surprising.aeron.instrumentId", "15")
-                .trim().toUpperCase();
+        String symbolPrefix = System.getProperty("surprising.aeron.instrumentId", "15").trim().toUpperCase();
         int symbolCount = positiveInt("surprising.aeron.capacity-instrumentId-count", 128);
         int baseSymbolId = Integer.parseInt(symbolPrefix);
         List<String> symbols = java.util.stream.IntStream.range(0, symbolCount)
@@ -159,8 +153,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         long offered = nonNegativeLong("surprising.aeron.capacity-offered-commands-per-second", 0);
         Workload workload = Workload.valueOf(System.getProperty(
                 "surprising.aeron.capacity-workload", "MATCH").trim().toUpperCase());
-        if (workload.asynchronous()
-                && (workers > asyncInFlight || offered != 0)) {
+        if (workload.asynchronous() && (workers > asyncInFlight || offered != 0)) {
             throw new IllegalArgumentException("async workloads require workers <= total in-flight and offered=0");
         }
         String mode = System.getProperty("surprising.aeron.capacity-mode", "run").trim().toLowerCase();
@@ -172,17 +165,13 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 log.info("capacityVerify=PASS productLine={} workers={} symbols={} fundsDiff=0 bookLevels=0", productLine, workers, symbols.size());
             } else if ("run".equals(mode)) {
                 benchmark.run();
-            } else {
-                throw new IllegalArgumentException("surprising.aeron.capacity-mode must be run or verify");
-            }
+            } else throw new IllegalArgumentException("surprising.aeron.capacity-mode must be run or verify");
         }
     }
 
     private void run() throws Exception {
         setup();
-        if (warmupSeconds > 0) {
-            execute(warmupSeconds, false);
-        }
+        if (warmupSeconds > 0) execute(warmupSeconds, false);
         auditLaneMetrics("before");
         long warmupMatches = matches.getAndSet(0);
         failures.set(0);
@@ -304,9 +293,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
                                 cancelCycle(workerId, measured);
                             } else if (workload == Workload.PLACE_ONLY) {
                                 placeOnlyCycle(workerId, cycle++, measured);
-                            } else {
-                                markPriceCycle(workerId, cycle++, measured);
-                            }
+                            } else markPriceCycle(workerId, cycle++, measured);
                         } catch (RuntimeException exception) {
                             failures.incrementAndGet();
                             firstFailure.compareAndSet(null, exception);
@@ -416,9 +403,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     if (measured) makerMetrics.recordFinalized(nanos);
                 }, (response, nanos) -> {
                     record(response, nanos, measured);
-                    if (measured) {
-                        takerMetrics.recordFinalized(nanos);
-                    }
+                    if (measured) takerMetrics.recordFinalized(nanos);
                     matches.incrementAndGet();
                 }, System::nanoTime);
                 count++;
@@ -540,9 +525,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     private void cancelOrders(String encodedOrders) {
-        if (encodedOrders == null || encodedOrders.isBlank()) {
-            return;
-        }
+        if (encodedOrders == null || encodedOrders.isBlank()) return;
         for (String encodedOrder : encodedOrders.split(",")) {
             String[] fields = encodedOrder.trim().split(":");
             if (fields.length != 2) {
@@ -622,15 +605,11 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     private void throttle() {
-        if (offeredCommandsPerSecond == 0) {
-            return;
-        }
+        if (offeredCommandsPerSecond == 0) return;
         long interval = Math.max(1, 1_000_000_000L / offeredCommandsPerSecond);
         long permit = nextPermitNanos.getAndAdd(interval);
         long remaining = permit - System.nanoTime();
-        if (remaining > 0) {
-            LockSupport.parkNanos(remaining);
-        }
+        if (remaining > 0) LockSupport.parkNanos(remaining);
     }
 
     private void refreshMarkIfDue(String instrumentId, boolean measured) {
@@ -660,9 +639,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             }
             return response.data();
         });
-        long unexpectedLevels = book.levels().stream()
-                .filter(level -> symbols.contains(level.instrumentId()))
-                .count();
+        long unexpectedLevels = book.levels().stream().filter(level -> symbols.contains(level.instrumentId())).count();
         if (unexpectedLevels != 0) {
             throw new IllegalStateException("capacity book is not empty symbols=" + symbols
                     + " levels=" + unexpectedLevels);
@@ -679,7 +656,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
     }
 
-    /** Read actual topology and drained queues outside the offered-load window. */
     private void auditLaneMetrics(String phase) {
         CoreLaneMetricsView view = awaitDrainedTopology(() -> {
             var response = clients.query(CoreMessageType.LANE_METRICS_QUERY, stableId("lane-metrics:" + phase),
@@ -697,7 +673,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 Arrays.toString(view.accountLaneQueueHighWaterMarks()), view.committedCoreSequence());
     }
 
-    /** Terminal replies may precede the final worker queue publication. Wait only outside measurement. */
     static CoreLaneMetricsView awaitDrainedTopology(java.util.function.Supplier<CoreLaneMetricsView> query,
             int expectedMatchers, int expectedLanes, long timeoutNanos) {
         long started = System.nanoTime();
@@ -786,13 +761,9 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 });
     }
 
-    private long firstUser(int pair) {
-        return 50_000_000_000L + seed * 1_000L + pair * 2L;
-    }
+    private long firstUser(int pair) { return 50_000_000_000L + seed * 1_000L + pair * 2L; }
 
-    private long secondUser(int pair) {
-        return firstUser(pair) + 1;
-    }
+    private long secondUser(int pair) { return firstUser(pair) + 1; }
 
     private String settleAsset() {
         return productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY
@@ -842,13 +813,9 @@ public final class ClusterCapacityMain implements AutoCloseable {
             this.expectedIntervalNanos = expectedIntervalNanos;
         }
 
-        synchronized void recordOffered() {
-            offered++;
-        }
+        synchronized void recordOffered() { offered++; }
 
-        synchronized void recordAccepted() {
-            accepted++;
-        }
+        synchronized void recordAccepted() { accepted++; }
 
         synchronized void measureBetween(long startNanos, long endNanos) {
             if (endNanos <= startNanos) throw new IllegalArgumentException("measurement window must be positive");
@@ -876,8 +843,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
         synchronized SteadyMetricsSnapshot steadySnapshot(long elapsedNanos) {
             if (elapsedNanos <= 0) throw new IllegalArgumentException("elapsed time must be positive");
-            return new SteadyMetricsSnapshot(steadyFinalized,
-                    steadyFinalized * 1_000_000_000.0 / elapsedNanos,
+            return new SteadyMetricsSnapshot(steadyFinalized, steadyFinalized * 1_000_000_000.0 / elapsedNanos,
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(50)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(99)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(99.9)),
@@ -889,8 +855,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
         synchronized MetricsSnapshot snapshot(long elapsedNanos) {
             if (elapsedNanos <= 0) throw new IllegalArgumentException("elapsed time must be positive");
-            return new MetricsSnapshot(offered, accepted, finalized,
-                    finalized * 1_000_000_000.0 / elapsedNanos,
+            return new MetricsSnapshot(offered, accepted, finalized, finalized * 1_000_000_000.0 / elapsedNanos,
                     micros(50), micros(99), micros(99.9), finalizationLatency.getTotalCount(),
                     micros(90), micros(95), TimeUnit.NANOSECONDS.toMicros(finalizationLatency.getMaxValue()));
         }
@@ -922,8 +887,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
     record MetricsSnapshot(long offered, long accepted, long finalized, double finalizedPerSecond,
                            long p50Micros, long p99Micros, long p999Micros, long correctedSampleCount,
-                           long p90Micros, long p95Micros, long maxMicros) {
-    }
+                           long p90Micros, long p95Micros, long maxMicros) {}
 
     /** Terminal increments and latency within the fixed window, excluding warmup and drain. */
     record SteadyMetricsSnapshot(long finalized, double finalizedPerSecond,
@@ -939,39 +903,29 @@ public final class ClusterCapacityMain implements AutoCloseable {
         return total / workers + (worker < total % workers ? 1 : 0);
     }
 
-    private static UUID stableId(String value) {
-        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
-    }
+    private static UUID stableId(String value) { return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8)); }
 
     private static int positiveInt(String name, int defaultValue) {
         int value = Integer.parseInt(System.getProperty(name, Integer.toString(defaultValue)));
-        if (value <= 0) {
-            throw new IllegalArgumentException(name + " must be positive");
-        }
+        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
         return value;
     }
 
     private static int nonNegativeInt(String name, int defaultValue) {
         int value = Integer.parseInt(System.getProperty(name, Integer.toString(defaultValue)));
-        if (value < 0) {
-            throw new IllegalArgumentException(name + " must be non-negative");
-        }
+        if (value < 0) throw new IllegalArgumentException(name + " must be non-negative");
         return value;
     }
 
     private static long positiveLong(String name, long defaultValue) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(defaultValue)));
-        if (value <= 0) {
-            throw new IllegalArgumentException(name + " must be positive");
-        }
+        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
         return value;
     }
 
     private static long nonNegativeLong(String name, long defaultValue) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(defaultValue)));
-        if (value < 0) {
-            throw new IllegalArgumentException(name + " must be non-negative");
-        }
+        if (value < 0) throw new IllegalArgumentException(name + " must be non-negative");
         return value;
     }
 
@@ -989,7 +943,5 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     @Override
-    public void close() {
-        clients.close();
-    }
+    public void close() { clients.close(); }
 }

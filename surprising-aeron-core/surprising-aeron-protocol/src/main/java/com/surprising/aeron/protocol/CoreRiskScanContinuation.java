@@ -13,8 +13,5 @@ public record CoreRiskScanContinuation(String instrumentId, long priceSequence, 
         }
     }
 
-    public boolean exact() {
-        return priceSequence > 0 && !"-".equals(instrumentId);
-    }
-
+    public boolean exact() { return priceSequence > 0 && !"-".equals(instrumentId); }
 }

@@ -1,19 +1,17 @@
 package com.surprising.aeron.protocol;
 
+import com.surprising.aeron.protocol.WireCodec.Reader;
+import com.surprising.aeron.protocol.WireCodec.Writer;
 import com.surprising.product.api.ProductLine;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
 public final class CoreStateQueryCodec {
-
     private static final int VERSION = 6;
     private static final int MAX_TEXT_BYTES = 64;
 
-    private CoreStateQueryCodec() {
-    }
+    private CoreStateQueryCodec() {}
 
     public static byte[] encodeStateHash(long stateHash) {
         Writer writer = new Writer(Long.BYTES);
@@ -58,14 +56,10 @@ public final class CoreStateQueryCodec {
         return encodeFundingProgressQuery(instrumentId);
     }
 
-    public static String decodeSettlementProgressQuery(byte[] encoded) {
-        return decodeFundingProgressQuery(encoded);
-    }
+    public static String decodeSettlementProgressQuery(byte[] encoded) { return decodeFundingProgressQuery(encoded); }
 
     public static byte[] encodeCommandResultQuery(UUID commandId) {
-        if (commandId == null) {
-            throw new IllegalArgumentException("commandId is required");
-        }
+        if (commandId == null) throw new IllegalArgumentException("commandId is required");
         Writer writer = new Writer(Long.BYTES * 2);
         writer.longValue(commandId.getMostSignificantBits());
         writer.longValue(commandId.getLeastSignificantBits());
@@ -155,118 +149,45 @@ public final class CoreStateQueryCodec {
         return writer.toByteArray();
     }
 
+    private static Writer userStateHeader(ProductLine productLine, long userId, long revision, CorePositionMode mode, int capacity) {
+        return new Writer(capacity).intValue(VERSION).intValue(ProductLineWireCode.encode(productLine))
+                .longValue(userId).longValue(revision).intValue(mode.wireCode());
+    }
+
     public static byte[] encodeSingleBalanceUserState(ProductLine productLine, long userId, String asset, long available, long locked) {
-        int length = Integer.BYTES * 4 + Long.BYTES * 2 + textLength(asset) + Long.BYTES * 2 + Integer.BYTES * 3;
-        Writer writer = new Writer(length);
-        writer.intValue(VERSION);
-        writer.intValue(ProductLineWireCode.encode(productLine));
-        writer.longValue(userId);
-        writer.longValue(0);
-        writer.intValue(CorePositionMode.ONE_WAY.wireCode());
-        writer.intValue(1);
-        writer.text(asset);
-        writer.longValue(available);
-        writer.longValue(locked);
-        writer.intValue(0);
-        writer.intValue(0);
-        writer.intValue(0);
-        return writer.toByteArray();
+        return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 64 + textLength(asset))
+                .intValue(1).text(asset).longValue(available).longValue(locked)
+                .intValue(0).intValue(0).intValue(0).toByteArray();
     }
 
     public static byte[] encodeSingleReservationUserState(ProductLine productLine, long userId, long orderId, String instrumentId,
                                                            ReservationKind kind, String asset, long reserved, long released, long consumed, long orderSteps) {
-        int length = Integer.BYTES * 4 + Long.BYTES * 2
-                + Integer.BYTES
-                + Integer.BYTES + Long.BYTES + textLength(instrumentId) + Integer.BYTES + textLength(asset) + Long.BYTES * 4
-                + Integer.BYTES
-                + Integer.BYTES;
-        Writer writer = new Writer(length);
-        writer.intValue(VERSION);
-        writer.intValue(ProductLineWireCode.encode(productLine));
-        writer.longValue(userId);
-        writer.longValue(0);
-        writer.intValue(CorePositionMode.ONE_WAY.wireCode());
-        writer.intValue(0);
-        writer.intValue(1);
-        writer.longValue(orderId);
-        writer.text(instrumentId);
-        writer.intValue(kind.wireCode());
-        writer.text(asset);
-        writer.longValue(reserved);
-        writer.longValue(released);
-        writer.longValue(consumed);
-        writer.longValue(orderSteps);
-        writer.intValue(0);
-        writer.intValue(0);
-        return writer.toByteArray();
+        return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 96 + textLength(instrumentId) + textLength(asset))
+                .intValue(0).intValue(1).longValue(orderId).text(instrumentId).intValue(kind.wireCode()).text(asset)
+                .longValue(reserved).longValue(released).longValue(consumed).longValue(orderSteps)
+                .intValue(0).intValue(0).toByteArray();
     }
 
     public static byte[] encodeSinglePositionUserState(ProductLine productLine, long userId, String instrumentId, String marginAsset,
                                                         CoreMarginMode marginMode, CorePositionSide positionSide, long signedQuantitySteps,
                                                         long entryPriceTicks, long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
-        int length = Integer.BYTES * 4 + Long.BYTES * 2
-                + Integer.BYTES
-                + Integer.BYTES
-                + Integer.BYTES + textLength(instrumentId) + textLength(marginAsset) + Integer.BYTES * 2 + Long.BYTES * 5
-                + Integer.BYTES;
-        Writer writer = new Writer(length);
-        writer.intValue(VERSION);
-        writer.intValue(ProductLineWireCode.encode(productLine));
-        writer.longValue(userId);
-        writer.longValue(0);
-        writer.intValue(CorePositionMode.ONE_WAY.wireCode());
-        writer.intValue(0);
-        writer.intValue(0);
-        writer.intValue(1);
-        writer.text(instrumentId);
-        writer.text(marginAsset);
-        writer.intValue(marginMode.wireCode());
-        writer.intValue(positionSide.wireCode());
-        writer.longValue(signedQuantitySteps);
-        writer.longValue(entryPriceTicks);
-        writer.longValue(entryValueTicks);
-        writer.longValue(realizedPnlUnits);
-        writer.longValue(positionMarginUnits);
-        writer.intValue(0);
-        return writer.toByteArray();
+        return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 96 + textLength(instrumentId) + textLength(marginAsset))
+                .intValue(0).intValue(0).intValue(1).text(instrumentId).text(marginAsset)
+                .intValue(marginMode.wireCode()).intValue(positionSide.wireCode())
+                .longValue(signedQuantitySteps).longValue(entryPriceTicks).longValue(entryValueTicks)
+                .longValue(realizedPnlUnits).longValue(positionMarginUnits).intValue(0).toByteArray();
     }
 
     public static byte[] encodeSingleLeverageUserState(ProductLine productLine, long userId, String instrumentId,
                                                         CoreMarginMode marginMode, long leveragePpm) {
-        int length = Integer.BYTES * 4 + Long.BYTES * 2
-                + Integer.BYTES
-                + Integer.BYTES
-                + Integer.BYTES
-                + Integer.BYTES + textLength(instrumentId) + Integer.BYTES + Long.BYTES;
-        Writer writer = new Writer(length);
-        writer.intValue(VERSION);
-        writer.intValue(ProductLineWireCode.encode(productLine));
-        writer.longValue(userId);
-        writer.longValue(0);
-        writer.intValue(CorePositionMode.ONE_WAY.wireCode());
-        writer.intValue(0);
-        writer.intValue(0);
-        writer.intValue(0);
-        writer.intValue(1);
-        writer.text(instrumentId);
-        writer.intValue(marginMode.wireCode());
-        writer.longValue(leveragePpm);
-        return writer.toByteArray();
+        return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 64 + textLength(instrumentId))
+                .intValue(0).intValue(0).intValue(0).intValue(1)
+                .text(instrumentId).intValue(marginMode.wireCode()).longValue(leveragePpm).toByteArray();
     }
 
     public static byte[] encodeUserMetadataState(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) {
-        int length = Integer.BYTES * 4 + Long.BYTES * 2 + Integer.BYTES * 4;
-        Writer writer = new Writer(length);
-        writer.intValue(VERSION);
-        writer.intValue(ProductLineWireCode.encode(productLine));
-        writer.longValue(userId);
-        writer.longValue(revision);
-        writer.intValue(positionMode.wireCode());
-        writer.intValue(0);
-        writer.intValue(0);
-        writer.intValue(0);
-        writer.intValue(0);
-        return writer.toByteArray();
+        return userStateHeader(productLine, userId, revision, positionMode, 48)
+                .intValue(0).intValue(0).intValue(0).intValue(0).toByteArray();
     }
 
     public static int encodedUserStateLength(CoreUserStateView state) {
@@ -320,8 +241,7 @@ public final class CoreStateQueryCodec {
             String marginAsset = reader.text();
             CoreMarginMode marginMode = CoreMarginMode.fromWireCode(reader.intValue());
             CorePositionSide positionSide = CorePositionSide.fromWireCode(reader.intValue());
-            positions.add(new CorePositionView(instrumentId, marginAsset, marginMode, positionSide,
-                    reader.longValue(),
+            positions.add(new CorePositionView(instrumentId, marginAsset, marginMode, positionSide, reader.longValue(),
                     reader.nonNegativeLong("entryPriceTicks"), reader.nonNegativeLong("entryValueTicks"),
                     reader.longValue(), reader.nonNegativeLong("positionMarginUnits")));
         }
@@ -360,8 +280,7 @@ public final class CoreStateQueryCodec {
         output.putInt(VERSION).putLong(state.orderId())
                 .putInt(ProductLineWireCode.encode(state.productLine())).putLong(state.userId());
         putText(output, state.instrumentId(), false);
-        output.putInt(state.side().wireCode())
-                .putLong(state.priceTicks()).putLong(state.quantitySteps())
+        output.putInt(state.side().wireCode()).putLong(state.priceTicks()).putLong(state.quantitySteps())
                 .putLong(state.executedQuantitySteps()).putLong(state.remainingQuantitySteps())
                 .put((byte) (state.reduceOnly() ? 1 : 0)).putInt(state.marginMode().wireCode())
                 .putInt(state.positionSide().wireCode()).putInt(state.orderType().wireCode())
@@ -395,7 +314,6 @@ public final class CoreStateQueryCodec {
         output.putInt(lengthOffset, length);
     }
 
-    /** Shared UTF-8 wire writer, including Java's replacement for an unpaired surrogate. */
     static void writeUtf8Bytes(java.nio.ByteBuffer output, String value) {
         for (int index = 0; index < value.length(); index++) {
             char current = value.charAt(index);
@@ -424,18 +342,14 @@ public final class CoreStateQueryCodec {
     private static int textLength(String value) {
         if (value == null) throw new IllegalArgumentException("query text is required");
         int bytes = utf8Length(value);
-        if (bytes == 0 || bytes > MAX_TEXT_BYTES) {
-            throw new IllegalArgumentException("invalid query text length");
-        }
+        if (bytes == 0 || bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("invalid query text length");
         return Math.addExact(Integer.BYTES, bytes);
     }
 
     private static int optionalTextLength(String value) {
         if (value == null) throw new IllegalArgumentException("optional query text is required");
         int bytes = utf8Length(value);
-        if (bytes > MAX_TEXT_BYTES) {
-            throw new IllegalArgumentException("invalid optional query text length");
-        }
+        if (bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("invalid optional query text length");
         return Math.addExact(Integer.BYTES, bytes);
     }
 
@@ -561,15 +475,12 @@ public final class CoreStateQueryCodec {
     public static int encodedOpenOrdersLength(CoreOpenOrdersView view) {
         if (view == null) throw new IllegalArgumentException("open orders view is required");
         long length = Integer.BYTES * 2L;
-        for (CoreOrderStateView order : view.orders()) {
-            length = Math.addExact(length, encodedOrderStateLength(order));
-        }
+        for (CoreOrderStateView order : view.orders()) length = Math.addExact(length, encodedOrderStateLength(order));
         return Math.toIntExact(length);
     }
 
     public static CoreOpenOrdersView decodeOpenOrders(byte[] encoded) {
-        return new CoreOpenOrdersView(
-                decodeOpenOrdersList(encoded, 0, encoded == null ? 0 : encoded.length));
+        return new CoreOpenOrdersView(decodeOpenOrdersList(encoded, 0, encoded == null ? 0 : encoded.length));
     }
 
     static List<CoreOrderStateView> decodeOpenOrdersList(byte[] encoded, int offset, int length) {
@@ -577,332 +488,88 @@ public final class CoreStateQueryCodec {
         reader.version(1);
         int count = reader.count("open orders");
         List<CoreOrderStateView> orders = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            orders.add(readOrderState(reader));
-        }
+        for (int index = 0; index < count; index++) orders.add(readOrderState(reader));
         reader.requireConsumed();
         return orders;
     }
 
-    public static byte[] encodeOrderBookView(CoreOrderBookView state) {
-        Writer writer = new Writer();
-        writer.intValue(VERSION);
-        writer.longValue(state.exportSequence());
-        writer.intValue(state.levels().size());
-        for (CoreBookLevelView level : state.levels()) {
-            writer.text(level.instrumentId());
-            writer.intValue(level.side().wireCode());
-            writer.longValue(level.priceTicks());
-            writer.longValue(level.quantitySteps());
-            writer.longValue(level.orderCount());
+    private static void writeBookLevels(Writer w, List<CoreBookLevelView> levels) {
+        w.intValue(levels.size());
+        for (CoreBookLevelView l : levels) {
+            w.text(l.instrumentId()).intValue(l.side().wireCode())
+                    .longValue(l.priceTicks()).longValue(l.quantitySteps()).longValue(l.orderCount());
         }
-        return writer.toByteArray();
+    }
+
+    private static List<CoreBookLevelView> readBookLevels(Reader r) {
+        int count = r.count("levels");
+        List<CoreBookLevelView> levels = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            levels.add(new CoreBookLevelView(r.text(), CoreOrderSide.fromWireCode(r.intValue()),
+                    r.positiveLong("priceTicks"), r.positiveLong("quantitySteps"), r.positiveLong("orderCount")));
+        }
+        return levels;
+    }
+
+    public static byte[] encodeOrderBookView(CoreOrderBookView state) {
+        Writer w = new Writer().intValue(VERSION).longValue(state.exportSequence());
+        writeBookLevels(w, state.levels());
+        return w.toByteArray();
     }
 
     public static byte[] encodeOrderBookQuery(CoreOrderBookQuery query) {
-        Writer writer = new Writer(Integer.BYTES * 2 + optionalTextLength(query.instrumentId()));
-        writer.intValue(1);
-        writer.optionalText(query.instrumentId());
-        writer.intValue(query.depth());
-        return writer.toByteArray();
+        return new Writer(Integer.BYTES * 2 + optionalTextLength(query.instrumentId()))
+                .intValue(1).optionalText(query.instrumentId()).intValue(query.depth()).toByteArray();
     }
 
     public static CoreOrderBookQuery decodeOrderBookQuery(byte[] encoded) {
-        Reader reader = new Reader(encoded);
-        reader.version(1);
-        CoreOrderBookQuery query = new CoreOrderBookQuery(reader.optionalText(), reader.intValue());
-        reader.requireConsumed();
+        Reader r = new Reader(encoded);
+        r.version(1);
+        CoreOrderBookQuery query = new CoreOrderBookQuery(r.optionalText(), r.intValue());
+        r.requireConsumed();
         return query;
     }
 
-    public static byte[] encodeOrderBookBootstrapQuery(CoreOrderBookBootstrapQuery query) {
-        Writer writer = new Writer(Integer.BYTES * 3
-                + optionalTextLength(query.snapshotId())
-                + optionalTextLength(query.symbolCursor()));
-        writer.intValue(1);
-        writer.optionalText(query.snapshotId());
-        writer.optionalText(query.symbolCursor());
-        writer.intValue(query.limit());
-        writer.intValue(query.depth());
-        return writer.toByteArray();
+    public static byte[] encodeOrderBookBootstrapQuery(CoreOrderBookBootstrapQuery q) {
+        return new Writer(Integer.BYTES * 3 + optionalTextLength(q.snapshotId()) + optionalTextLength(q.symbolCursor()))
+                .intValue(1).optionalText(q.snapshotId()).optionalText(q.symbolCursor())
+                .intValue(q.limit()).intValue(q.depth()).toByteArray();
     }
 
     public static CoreOrderBookBootstrapQuery decodeOrderBookBootstrapQuery(byte[] encoded) {
-        Reader reader = new Reader(encoded);
-        reader.version(1);
-        CoreOrderBookBootstrapQuery query = new CoreOrderBookBootstrapQuery(
-                reader.optionalText(), reader.optionalText(), reader.intValue(), reader.intValue());
-        reader.requireConsumed();
-        return query;
+        Reader r = new Reader(encoded);
+        r.version(1);
+        CoreOrderBookBootstrapQuery q = new CoreOrderBookBootstrapQuery(r.optionalText(), r.optionalText(), r.intValue(), r.intValue());
+        r.requireConsumed();
+        return q;
     }
 
     public static byte[] encodeOrderBookBootstrapPage(CoreOrderBookBootstrapPage page) {
-        Writer writer = new Writer();
-        writer.intValue(1);
-        writer.text(page.snapshotId());
-        writer.longValue(page.exportSequence());
-        writer.optionalText(page.nextSymbolCursor());
-        writer.intValue(page.complete() ? 1 : 0);
-        writer.intValue(page.levels().size());
-        for (CoreBookLevelView level : page.levels()) {
-            writer.text(level.instrumentId());
-            writer.intValue(level.side().wireCode());
-            writer.longValue(level.priceTicks());
-            writer.longValue(level.quantitySteps());
-            writer.longValue(level.orderCount());
-        }
-        return writer.toByteArray();
+        Writer w = new Writer().intValue(1).text(page.snapshotId()).longValue(page.exportSequence())
+                .optionalText(page.nextSymbolCursor()).intValue(page.complete() ? 1 : 0);
+        writeBookLevels(w, page.levels());
+        return w.toByteArray();
     }
 
     public static CoreOrderBookBootstrapPage decodeOrderBookBootstrapPage(byte[] encoded) {
-        Reader reader = new Reader(encoded);
-        reader.version(1);
-        String snapshotId = reader.text();
-        long exportSequence = reader.nonNegativeLong("exportSequence");
-        String nextSymbolCursor = reader.optionalText();
-        int completeCode = reader.intValue();
-        if (completeCode != 0 && completeCode != 1) {
-            throw new ProtocolException("invalid order-book bootstrap completion flag");
-        }
-        boolean complete = completeCode == 1;
-        int count = reader.count("levels");
-        List<CoreBookLevelView> levels = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            levels.add(new CoreBookLevelView(reader.text(), CoreOrderSide.fromWireCode(reader.intValue()),
-                    reader.positiveLong("priceTicks"), reader.positiveLong("quantitySteps"),
-                    reader.positiveLong("orderCount")));
-        }
-        reader.requireConsumed();
-        return new CoreOrderBookBootstrapPage(snapshotId, exportSequence, nextSymbolCursor, complete, levels);
+        Reader r = new Reader(encoded);
+        r.version(1);
+        String snapshotId = r.text();
+        long exportSequence = r.nonNegativeLong("exportSequence");
+        String nextSymbolCursor = r.optionalText();
+        int completeCode = r.intValue();
+        if (completeCode != 0 && completeCode != 1) throw new ProtocolException("invalid order-book bootstrap completion flag");
+        List<CoreBookLevelView> levels = readBookLevels(r);
+        r.requireConsumed();
+        return new CoreOrderBookBootstrapPage(snapshotId, exportSequence, nextSymbolCursor, completeCode == 1, levels);
     }
 
     public static CoreOrderBookView decodeOrderBookView(byte[] encoded) {
-        Reader reader = new Reader(encoded);
-        reader.version(VERSION);
-        long exportSequence = reader.nonNegativeLong("exportSequence");
-        int count = reader.count("levels");
-        List<CoreBookLevelView> levels = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            levels.add(new CoreBookLevelView(reader.text(), CoreOrderSide.fromWireCode(reader.intValue()),
-                    reader.positiveLong("priceTicks"), reader.positiveLong("quantitySteps"),
-                    reader.positiveLong("orderCount")));
-        }
-        reader.requireConsumed();
+        Reader r = new Reader(encoded);
+        r.version(VERSION);
+        long exportSequence = r.nonNegativeLong("exportSequence");
+        List<CoreBookLevelView> levels = readBookLevels(r);
+        r.requireConsumed();
         return new CoreOrderBookView(exportSequence, levels);
-    }
-
-    private static final class Writer {
-        private byte[] output;
-        private int offset;
-
-        private Writer() {
-            this(128);
-        }
-
-        private Writer(int capacity) {
-            if (capacity < 0) throw new IllegalArgumentException("writer capacity must not be negative");
-            output = new byte[capacity];
-        }
-
-        void byteValue(int value) {
-            ensureCapacity(Byte.BYTES);
-            output[offset++] = (byte) value;
-        }
-
-        void intValue(int value) {
-            ensureCapacity(Integer.BYTES);
-            for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
-                output[offset++] = (byte) (value >>> shift);
-            }
-        }
-
-        void longValue(long value) {
-            ensureCapacity(Long.BYTES);
-            for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
-                output[offset++] = (byte) (value >>> shift);
-            }
-        }
-
-        void text(String value) {
-            if (value == null) {
-                throw new IllegalArgumentException("query text is required");
-            }
-            int byteLength = utf8Length(value);
-            if (byteLength == 0 || byteLength > MAX_TEXT_BYTES) {
-                throw new IllegalArgumentException("invalid query text length");
-            }
-            intValue(byteLength);
-            writeUtf8(value, byteLength);
-        }
-
-        void optionalText(String value) {
-            int byteLength = utf8Length(value);
-            if (byteLength > MAX_TEXT_BYTES) {
-                throw new IllegalArgumentException("invalid optional query text length");
-            }
-            intValue(byteLength);
-            writeUtf8(value, byteLength);
-        }
-
-        byte[] toByteArray() {
-            return offset == output.length ? output : Arrays.copyOf(output, offset);
-        }
-
-        private void writeUtf8(String value, int byteLength) {
-            if (byteLength == 0) {
-                return;
-            }
-            ensureCapacity(byteLength);
-            for (int index = 0; index < value.length(); index++) {
-                char current = value.charAt(index);
-                if (current < 0x80) {
-                    output[offset++] = (byte) current;
-                } else if (current < 0x800) {
-                    output[offset++] = (byte) (0xc0 | current >>> 6);
-                    output[offset++] = (byte) (0x80 | current & 0x3f);
-                } else if (Character.isHighSurrogate(current) && index + 1 < value.length()
-                        && Character.isLowSurrogate(value.charAt(index + 1))) {
-                    int codePoint = Character.toCodePoint(current, value.charAt(++index));
-                    output[offset++] = (byte) (0xf0 | codePoint >>> 18);
-                    output[offset++] = (byte) (0x80 | codePoint >>> 12 & 0x3f);
-                    output[offset++] = (byte) (0x80 | codePoint >>> 6 & 0x3f);
-                    output[offset++] = (byte) (0x80 | codePoint & 0x3f);
-                } else if (Character.isSurrogate(current)) {
-                    output[offset++] = (byte) '?';
-                } else {
-                    output[offset++] = (byte) (0xe0 | current >>> 12);
-                    output[offset++] = (byte) (0x80 | current >>> 6 & 0x3f);
-                    output[offset++] = (byte) (0x80 | current & 0x3f);
-                }
-            }
-        }
-
-        private void ensureCapacity(int additional) {
-            int required = Math.addExact(offset, additional);
-            if (required <= output.length) return;
-            int doubled = output.length <= Integer.MAX_VALUE / 2 ? output.length * 2 : Integer.MAX_VALUE;
-            output = Arrays.copyOf(output, Math.max(required, doubled));
-        }
-    }
-
-    private static final class Reader {
-        private final byte[] input;
-        private final int limit;
-        private int offset;
-
-        Reader(byte[] input) {
-            this(input, 0, input == null ? 0 : input.length);
-        }
-
-        Reader(byte[] input, int offset, int length) {
-            if (input == null) {
-                throw new ProtocolException("query state is required");
-            }
-            if (offset < 0 || length < 0 || offset > input.length - length) {
-                throw new ProtocolException("invalid query state range");
-            }
-            this.input = input;
-            this.offset = offset;
-            this.limit = offset + length;
-        }
-
-        void version(int expected) {
-            int version = intValue();
-            if (version != expected) {
-                throw new ProtocolException("unsupported query state version: " + version);
-            }
-        }
-
-        int byteValue() {
-            require(1);
-            return Byte.toUnsignedInt(input[offset++]);
-        }
-
-        int intValue() {
-            require(Integer.BYTES);
-            int value = 0;
-            for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
-                value |= Byte.toUnsignedInt(input[offset++]) << shift;
-            }
-            return value;
-        }
-
-        long longValue() {
-            require(Long.BYTES);
-            long value = 0;
-            for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
-                value |= (long) Byte.toUnsignedInt(input[offset++]) << shift;
-            }
-            return value;
-        }
-
-        long positiveLong(String field) {
-            long value = longValue();
-            if (value <= 0) {
-                throw new ProtocolException(field + " must be positive");
-            }
-            return value;
-        }
-
-        long nonNegativeLong(String field) {
-            long value = longValue();
-            if (value < 0) {
-                throw new ProtocolException(field + " must not be negative");
-            }
-            return value;
-        }
-
-        int count(String field) {
-            int value = intValue();
-            if (value < 0 || value > limit) {
-                throw new ProtocolException("invalid " + field + " count: " + value);
-            }
-            return value;
-        }
-
-        String text() {
-            int length = count("text");
-            if (length == 0 || length > MAX_TEXT_BYTES) {
-                throw new ProtocolException("invalid query text length: " + length);
-            }
-            require(length);
-            String value = new String(input, offset, length, StandardCharsets.UTF_8);
-            offset += length;
-            return value;
-        }
-
-        String optionalText() {
-            int length = count("optional text");
-            if (length > MAX_TEXT_BYTES) {
-                throw new ProtocolException("invalid optional query text length: " + length);
-            }
-            if (length == 0) {
-                return "";
-            }
-            require(length);
-            String value = new String(input, offset, length, StandardCharsets.UTF_8);
-            offset += length;
-            return value;
-        }
-
-        boolean booleanValue() {
-            int value = byteValue();
-            if (value != 0 && value != 1) {
-                throw new ProtocolException("invalid query boolean: " + value);
-            }
-            return value == 1;
-        }
-
-        void requireConsumed() {
-            if (offset != limit) {
-                throw new ProtocolException("trailing bytes in query state");
-            }
-        }
-
-        private void require(int length) {
-            if (length < 0 || offset > limit - length) {
-                throw new ProtocolException("truncated query state");
-            }
-        }
     }
 }

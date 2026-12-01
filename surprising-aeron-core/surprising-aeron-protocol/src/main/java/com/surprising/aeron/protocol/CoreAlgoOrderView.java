@@ -16,7 +16,6 @@ public record CoreAlgoOrderView(
         long updatedAtEpochMillis, long revision, List<Long> childOrderIds,
         long executedQuantitySteps, long activeQuantitySteps, int activeChildOrderCount,
         long pendingClosedChildId) {
-
     public CoreAlgoOrderView {
         if (algoTypeCode == CoreAlgoOrderCommand.TWAP_TYPE_CODE) timeInForce = CoreTimeInForce.IOC;
         if (algoTypeCode == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) intervalSeconds = 0;

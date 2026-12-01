@@ -28,8 +28,6 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 /** 下单步骤 4.4 的衍生品结算入口。构造约定：只提供静态结算入口，不允许单独创建工具实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DerivativeTradeSettlementService {
-
-    /** 在线所属 Lane 入口：至多一次成交直接应用，多笔成交复用累加器。 */
     static void applyLane(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
                           AccountBook accountBook, IdIndex identities,
                           CoreInstrument instrument, int settleAssetId,
@@ -47,18 +45,10 @@ public final class DerivativeTradeSettlementService {
             applyLaneAccumulated(takerOrderId, plan, lane, laneId, accountBook, identities, instrument,
                     settleAssetId, systemFundsChange, commitTimestamp, commitPosition, localTaker);
         }
-        localTaker = lane.order(takerOrderId);
-        if (localTaker != null) {
-            if (!localTaker.canceled() && (localTaker.timeInForce().immediate()
-                    || localTaker.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET)) {
-                accountBook.updateOrderStatusInLane(lane, localTaker.orderId(), CoreOrderStatus.CANCELED,
-                        Math.incrementExact(localTaker.revision()), commitTimestamp, commitPosition);
-            }
-            TradeSettlement.releaseCanceledReservation(accountBook, lane, localTaker);
-        }
+        localTaker = TradeSettlement.cancelImmediateTakerIfNeeded(accountBook, lane, takerOrderId, commitTimestamp, commitPosition);
+        if (localTaker != null) TradeSettlement.releaseCanceledReservation(accountBook, lane, localTaker);
     }
 
-    /** maker 完全成交时释放预留，保留原事件顺序。 */
     private static void applyLaneDirect(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
                                         AccountBook accountBook, IdIndex identities,
                                         CoreInstrument instrument, int settleAssetId,
@@ -89,15 +79,13 @@ public final class DerivativeTradeSettlementService {
         }
     }
 
-    /** 借用当前 Lane 的连续成交累加器，按原事件顺序计算本地各订单，最后发布剩余游标。无论成功与否都清理暂存引用，已写回变化的回滚由外层负责。 */
     private static void applyLaneAccumulated(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
                                              AccountBook accountBook, IdIndex identities,
                                              CoreInstrument instrument, int settleAssetId,
                                              SystemFundsChange systemFundsChange,
                                              long commitTimestamp, long commitPosition,
                                              Order localTaker) {
-        DerivativeSettlementAccumulator accumulator =
-                lane.derivativeSettlementAccumulator();
+        DerivativeSettlementAccumulator accumulator = lane.derivativeSettlementAccumulator();
         accumulator.reset(accountBook, lane, identities, instrument, settleAssetId, commitTimestamp, commitPosition);
         try {
             for (int index = plan.firstMatcherEvent(laneId); index >= 0;
@@ -119,16 +107,12 @@ public final class DerivativeTradeSettlementService {
 
     /** 所属 Lane 独占的多笔衍生品成交累加器。每笔财务差额仍按成交顺序生成，最终发布不重复收费，外层仍负责失败回滚。 */
     public static final class DerivativeSettlementAccumulator {
-        private final LongObjectHashMap<FillCursor> cursors =
-                new LongObjectHashMap<>();
-        /** 本轮每用户最近的活动订单编号，切换时先写回旧游标以保持同用户账户顺序。 */
+        private final LongObjectHashMap<FillCursor> cursors = new LongObjectHashMap<>();
         private final LongLongHashMap activeOrderByUser = new LongLongHashMap();
         private final LongLongHashMap crossLeverageByUser = new LongLongHashMap();
         private final LongLongHashMap isolatedLeverageByUser = new LongLongHashMap();
-        private final java.util.ArrayDeque<FillCursor> free =
-                new java.util.ArrayDeque<>();
+        private final java.util.ArrayDeque<FillCursor> free = new java.util.ArrayDeque<>();
         private AccountBook accountBook;
-        /** 本轮累加器独占服务的账户 Lane，不共享给其他账户线程。 */
         private AccountPartition lane;
         private IdIndex identities;
         private CoreInstrument instrument;
@@ -136,7 +120,6 @@ public final class DerivativeTradeSettlementService {
         private long commitTimestamp;
         private long commitPosition;
 
-        /** 保存本次单币对结算使用的所属 Lane、运行时、资产及业务元数据。不清空旧游标，调用方必须先结束并 clear 上一轮。 */
         void reset(AccountBook accountBook, AccountPartition lane, IdIndex identities,
                    CoreInstrument instrument, int settleAssetId,
                    long commitTimestamp, long commitPosition) {
@@ -149,9 +132,7 @@ public final class DerivativeTradeSettlementService {
             this.commitPosition = commitPosition;
         }
 
-        /** 首次遇到订单时准备独占游标。 */
-        void apply(long orderId, boolean taker, long price, long quantity,
-                   SystemFundsChange systemFunds) {
+        void apply(long orderId, boolean taker, long price, long quantity, SystemFundsChange systemFunds) {
             FillCursor cursor = cursors.get(orderId);
             if (cursor == null) {
                 Order order = TradeSettlement.requireOpen(lane, orderId);
@@ -181,12 +162,8 @@ public final class DerivativeTradeSettlementService {
             cursor.applyNext(price, quantity, taker, systemFunds);
         }
 
-        /** 把本轮仍保留的每个订单游标写回账户，不重复记入已经按笔记录的财务差额。不同用户的遍历顺序不作为撮合顺序。 */
-        void publish() {
-            cursors.forEachKeyValue((orderId, cursor) -> publishCursor(cursor));
-        }
+        void publish() { cursors.forEachKeyValue((orderId, cursor) -> publishCursor(cursor)); }
 
-        /** 清空活动游标引用并归还本 Lane 游标池，清除同用户活动订单及两种杠杆暂存，释放本轮上下文。不自动发布或回滚账户。 */
         void clear() {
             cursors.forEachKeyValue((orderId, cursor) -> {
                 cursor.clear();
@@ -202,7 +179,6 @@ public final class DerivativeTradeSettlementService {
             instrument = null;
         }
 
-        /** 同用户切换订单时移除并发布前一订单游标，再清理入空闲池。 */
         private void flush(long orderId) {
             FillCursor cursor = cursors.remove(orderId);
             if (cursor == null) throw new IllegalStateException("active derivative cursor is missing");
@@ -211,7 +187,6 @@ public final class DerivativeTradeSettlementService {
             free.addFirst(cursor);
         }
 
-        /** 把游标最终累计结果写回所属 Lane，财务参数传空避免重复。 */
         private void publishCursor(FillCursor cursor) {
             TradeSettlement.releaseCanceledReservation(accountBook, lane, cursor.publish(accountBook, lane, cursor.positionKey(), null));
         }
@@ -227,12 +202,10 @@ public final class DerivativeTradeSettlementService {
             Long configuredLeverage = accountBook.leverage(lane, order.userId(), instrument.instrumentId(), order.marginMode());
             leverage = configuredLeverage == null ? instrument.maxLeveragePpm() : configuredLeverage;
         }
-        apply(accountBook, lane, identities, instrument, order,
-                identities.preparedPositionKey(lane, order),
+        apply(accountBook, lane, identities, instrument, order, identities.preparedPositionKey(lane, order),
                 priceTicks, quantitySteps, taker, leverage, settleAssetId, systemFundsChange, commitTimestamp, commitPosition);
     }
 
-    /** 校验单笔成交、账户预留及余额归属，借用所属 Lane 的单笔游标计算并发布结果。 */
     static void apply(AccountBook accountBook, AccountPartition lane, IdIndex identities,
                       CoreInstrument instrument, Order order,
                       long positionKey, long fillPriceTicks, long fillQuantitySteps,
@@ -248,8 +221,7 @@ public final class DerivativeTradeSettlementService {
                 || order.symbolId() < 0 || settleAssetId < 0) {
             throw new IllegalArgumentException("runtime fill instrument identity mismatch");
         }
-        if (order.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET
-                && order.priceTicks() < 0) {
+        if (order.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET && order.priceTicks() < 0) {
             throw new IllegalArgumentException("invalid market order price");
         }
         if (fillQuantitySteps > order.remainingQuantitySteps()) {
@@ -290,11 +262,9 @@ public final class DerivativeTradeSettlementService {
         private long executed, remaining, cumulativeFee, orderRevision, consumed, fills;
         private long executedValueHigh, executedValueLow;
         private long timestamp, clusterPosition;
-        /** feeTreasuryUnits：最近一笔成交对应的系统手续费变化，逐笔覆盖而非累计。clearingTreasuryUnits：最近一笔实际计入余额盈亏的反向系统清算变化，逐笔覆盖。 */
         private long feeSystemFundsUnits, clearingSystemFundsUnits;
         private long positionKey, leveragePpm;
 
-        /** 把当前订单、预留、持仓和余额起点装入游标，重置本轮成交次数。 */
         void reset(CoreInstrument instrument, Order order, OrderFundsReservation reservation,
                    Position current, long available, long locked, int assetId, MarkPrice mark) {
             if (instrument == null || order == null || reservation == null || available < 0 || locked < 0
@@ -315,25 +285,20 @@ public final class DerivativeTradeSettlementService {
             cumulativeFee = order.cumulativeFeeUnits(); orderRevision = order.revision();
             consumed = reservation.consumedUnits(); fills = 0;
         }
-        /** 以预留总额减去已释放额和游标累计已消耗额，得到本轮仍可使用的订单预留。 */
         long reservedUnits() {
             return Math.subtractExact(originalReservation.totalReservedUnits(),
                     Math.addExact(originalReservation.releasedUnits(), consumed));
         }
-        /** 按给定价格、数量、角色和杠杆计算下一笔成交，更新游标。 */
         void step(long price, long size, boolean taker, long leverage, long timestamp, long position) {
             calculateInto(this, price, size, taker, leverage, timestamp, position);
         }
-        /** 使用 begin 保存的杠杆和业务元数据累加一笔成交，并立刻按原事件顺序记入本笔费用及实际盈亏财务差额。 */
         void applyNext(long price, long size, boolean taker, SystemFundsChange systemFunds) {
             step(price, size, taker, leveragePpm, timestamp, clusterPosition);
             // 每笔立即记财务差额，保持与 maker 差额交错出现的原始成交顺序。
             systemFunds.addFee(settleAssetId, feeSystemFundsUnits);
             systemFunds.addClearing(settleAssetId, clearingSystemFundsUnits);
         }
-        /** 返回 begin 为本聚合订单准备的持仓身份键。 */
         long positionKey() { return positionKey; }
-        /** 有成交才把游标累计的预留、余额、持仓、订单和用户修订写回所属 Lane。 */
         Order publish(AccountBook accountBook, AccountPartition lane, long positionKey, SystemFundsChange systemFunds) {
             if (fills == 0) return null;
             CoreOrderStatus nextStatus = remaining == 0 ? CoreOrderStatus.FILLED : originalOrder.status();
@@ -352,14 +317,12 @@ public final class DerivativeTradeSettlementService {
             accountBook.advanceUserRevision(lane, originalOrder.userId(), fills);
             return nextOrder;
         }
-        /** 释放本轮币对、订单、预留和标记价引用，并清除成交数、持仓键及缓存杠杆。其余原语值在下次 reset 或 begin 覆盖，不提供账户回滚。 */
         void clear() {
             instrument = null; originalOrder = null; originalReservation = null; riskMark = null;
             fills = 0; positionKey = 0; leveragePpm = 0;
         }
     }
 
-    /** 为连续成交准备调用方独占游标，要求旧游标已清理。 */
     static void begin(FillCursor cursor, AccountBook accountBook, AccountPartition lane, CoreInstrument instrument,
                       Order order, long positionKey, long leverage, int assetId,
                       long timestamp, long position) {
@@ -419,17 +382,14 @@ public final class DerivativeTradeSettlementService {
         long feeDelta = CoreContractMath.feeDeltaUnits(instrument, fillPriceTicks, fillQuantitySteps, feeRatePpm);
         long premiumDebit = Math.max(0, Math.negateExact(premiumDelta));
         long feeDebit = Math.max(0, Math.negateExact(feeDelta));
-        long premiumMarginFunding = instrument.contractType().isOption()
-                ? OptionTradingRules.premiumMarginFunding(
+        long premiumMarginFunding = instrument.contractType().isOption() ? OptionTradingRules.premiumMarginFunding(
                         instrument, premiumDelta, openSteps, marginIncrease, fillPriceTicks) : 0;
         long premiumFeeFunding = instrument.contractType().isOption() && premiumDelta > 0
                 ? Math.min(feeDebit, Math.subtractExact(premiumDelta, premiumMarginFunding)) : 0;
         long proportionalBudget = com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(state.reservedUnits(), fillQuantitySteps,
                 state.remaining);
-        long fillReservationBudget = Math.min(state.reservedUnits(),
-                Math.max(feeDebit, proportionalBudget));
-        boolean betterFill = order.side() == CoreOrderSide.BUY
-                ? fillPriceTicks < order.matchingPriceTicks()
+        long fillReservationBudget = Math.min(state.reservedUnits(), Math.max(feeDebit, proportionalBudget));
+        boolean betterFill = order.side() == CoreOrderSide.BUY ? fillPriceTicks < order.matchingPriceTicks()
                 : fillPriceTicks > order.matchingPriceTicks();
         boolean samePriceRounding = fillPriceTicks == order.matchingPriceTicks() && closeSteps == 0
                 && marginIncrease > Math.max(0, fillReservationBudget - feeDebit)
@@ -445,12 +405,10 @@ public final class DerivativeTradeSettlementService {
         }
         long reservationDebit = Math.addExact(Math.subtractExact(marginIncrease, premiumMarginFunding),
                 Math.addExact(premiumDebit, Math.subtractExact(feeDebit, premiumFeeFunding)));
-        long reservationShortfall = Math.max(0,
-                Math.subtractExact(reservationDebit, state.reservedUnits()));
+        long reservationShortfall = Math.max(0, Math.subtractExact(reservationDebit, state.reservedUnits()));
         if (reservationShortfall > 0 && closeSteps == 0) {
             throw new CoreStateRejectedException("INSUFFICIENT_ORDER_RESERVATION",
-                    "runtime reservation is insufficient: orderId=" + order.orderId()
-                            + ", required=" + reservationDebit
+                    "runtime reservation is insufficient: orderId=" + order.orderId() + ", required=" + reservationDebit
                             + ", remaining=" + state.reservedUnits());
         }
         long releasedMarginDebit = reservationShortfall;
@@ -470,8 +428,7 @@ public final class DerivativeTradeSettlementService {
         long realizedPnl = 0;
         if (closeSteps > 0) {
             long signedClose = currentQuantity > 0 ? closeSteps : Math.negateExact(closeSteps);
-            realizedPnl = kernel.realizedPnlUnits(
-                    instrument, signedClose, state.entryPrice, fillPriceTicks);
+            realizedPnl = kernel.realizedPnlUnits(instrument, signedClose, state.entryPrice, fillPriceTicks);
         }
         long appliedPnl;
         if (realizedPnl >= 0) {
@@ -486,8 +443,7 @@ public final class DerivativeTradeSettlementService {
         else if (premiumDelta > 0) {
             long retainedPremium = Math.addExact(premiumMarginFunding, premiumFeeFunding);
             nextLocked = Math.addExact(nextLocked, retainedPremium);
-            nextAvailable = Math.addExact(nextAvailable,
-                    Math.subtractExact(premiumDelta, retainedPremium));
+            nextAvailable = Math.addExact(nextAvailable, Math.subtractExact(premiumDelta, retainedPremium));
         }
         if (feeDelta < 0) nextLocked = Math.subtractExact(nextLocked, Math.negateExact(feeDelta));
         else if (feeDelta > 0) nextAvailable = Math.addExact(nextAvailable, feeDelta);
@@ -538,8 +494,7 @@ public final class DerivativeTradeSettlementService {
         state.clearingSystemFundsUnits = Math.negateExact(appliedPnl);
     }
 
-    private static long openingMarginForFill(CoreInstrument instrument,
-                                             long projectedQuantitySteps,
+    private static long openingMarginForFill(CoreInstrument instrument, long projectedQuantitySteps,
                                              long signedFillSteps,
                                              long openSteps,
                                              long priceTicks,
@@ -549,5 +504,4 @@ public final class DerivativeTradeSettlementService {
                 ? OptionTradingRules.openingMarginForFill(instrument, projectedQuantitySteps, signedFillSteps, openSteps, riskMark)
                 : CoreContractMath.openingMarginForFill(instrument, projectedQuantitySteps, openSteps, priceTicks, leveragePpm);
     }
-
 }

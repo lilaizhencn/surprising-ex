@@ -32,9 +32,7 @@ final class AccountStateChangeTracker {
         this.book = book;
     }
 
-    void flushPublishedChanges(int laneId,
-            PrimitiveLongChangeSet changedUsers,
-            PrimitiveLongChangeSet changedOrders) {
+    void flushPublishedChanges(int laneId, PrimitiveLongChangeSet changedUsers, PrimitiveLongChangeSet changedOrders) {
         AccountPartitionCommit.Delta changes = book.laneDeltas[laneId];
         changes.recordControlChanges(book, laneId);
         if (book.accountRollback.balancePatch(laneId).size() != 0) book.markBalancesChanged();
@@ -212,9 +210,7 @@ final class AccountStateChangeTracker {
     }
 
     void releaseRetiredPositionIdentity(IdIndex identities, long positionKey) {
-        if (!book.riskPositionIdentities.contains(positionKey)) {
-            identities.releasePositionKey(positionKey);
-        }
+        if (!book.riskPositionIdentities.contains(positionKey)) identities.releasePositionKey(positionKey);
     }
 
     void retainDirectPositionIdentity(AccountPartition lane, IdIndex identities, CoreInstrument instrument, Order order) {
@@ -304,9 +300,7 @@ final class AccountStateChangeTracker {
         if (book.ledgerControl != null) {
             book.ledgerControl.commitScope();
             book.ledgerControl = null;
-        } else {
-            book.systemFunds.clearChangedKeys();
-        }
+        } else book.systemFunds.clearChangedKeys();
         book.accountRollback.publishAndClearBalances();
         if (book.controlFundsValidated) {
             book.controlPositionUndo.clear();

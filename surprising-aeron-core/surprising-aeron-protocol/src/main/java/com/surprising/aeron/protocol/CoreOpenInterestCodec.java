@@ -6,9 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CoreOpenInterestCodec {
-
-    private CoreOpenInterestCodec() {
-    }
+    private CoreOpenInterestCodec() {}
 
     public static byte[] encode(List<CoreOpenInterestView> values) {
         if (values == null) throw new IllegalArgumentException("open interest values are required");
@@ -42,9 +40,7 @@ public final class CoreOpenInterestCodec {
                 }
                 String instrumentId = new String(source, buffer.position(), length, StandardCharsets.UTF_8);
                 buffer.position(buffer.position() + length);
-                values.add(new CoreOpenInterestView(
-                        instrumentId,
-                        buffer.getLong(), buffer.getLong()));
+                values.add(new CoreOpenInterestView(instrumentId, buffer.getLong(), buffer.getLong()));
             }
             if (buffer.hasRemaining()) throw new ProtocolException("trailing open interest bytes");
             return List.copyOf(values);

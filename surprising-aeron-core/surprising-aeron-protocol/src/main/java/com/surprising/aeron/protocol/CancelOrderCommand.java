@@ -5,19 +5,14 @@ public final class CancelOrderCommand {
     private long orderId;
     private final boolean commandSlot;
 
-    public CancelOrderCommand(long orderId) {
-        commandSlot = false;
-        assign(orderId);
-    }
+    public CancelOrderCommand(long orderId) { commandSlot = false; assign(orderId); }
 
     private CancelOrderCommand() { commandSlot = true; }
     public static CancelOrderCommand commandSlot() { return new CancelOrderCommand(); }
     public long orderId() { return orderId; }
 
     private void assign(long orderId) {
-        if (orderId <= 0) {
-            throw new IllegalArgumentException("orderId must be positive");
-        }
+        if (orderId <= 0) throw new IllegalArgumentException("orderId must be positive");
         this.orderId = orderId;
     }
 

@@ -6,7 +6,6 @@ import com.surprising.aeron.service.instrument.CoreInstrument;
 public record MarkPrice(int symbolId, CoreInstrument instrument, long markPriceTicks,
                                long indexPriceTicks, long forwardPriceTicks, long priceSequence,
                                long generatedAtEpochMillis, long lastPriceTicks) {
-    /** 创建尚未提供最新成交价的行情，lastPriceTicks 设为 0，其余行情和配置由调用方传入。 */
     public MarkPrice(int symbolId, CoreInstrument instrument, long markPriceTicks,
                             long indexPriceTicks, long forwardPriceTicks, long priceSequence,
                             long generatedAtEpochMillis) {
@@ -22,7 +21,6 @@ public record MarkPrice(int symbolId, CoreInstrument instrument, long markPriceT
         }
     }
 
-    /** 创建只提供标记价的行情，指数价、远期价和最新成交价都设为 0。 */
     public MarkPrice(int symbolId, CoreInstrument instrument, long markPriceTicks, long priceSequence,
                             long generatedAtEpochMillis) {
         this(symbolId, instrument, markPriceTicks, 0, 0, priceSequence, generatedAtEpochMillis);

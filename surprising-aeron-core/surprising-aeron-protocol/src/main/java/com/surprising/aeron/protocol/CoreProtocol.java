@@ -4,14 +4,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 public final class CoreProtocol {
-
     public static final int MAGIC = 0x53584558;
     public static final int SCHEMA_VERSION = 17;
     public static final int HEADER_LENGTH = 72;
     public static final int RESPONSE_FIXED_PAYLOAD_LENGTH = 32;
 
-    private CoreProtocol() {
-    }
+    private CoreProtocol() {}
 
     public static byte[] responsePayload(CoreResponse response) {
         byte[] payload = new byte[responsePayloadLength(response)];
@@ -27,8 +25,7 @@ public final class CoreProtocol {
     static int encodeResponsePayload(CoreResponse response, long committedCoreSequence,
                                      byte[] destination, int offset) {
         int length = responsePayloadLength(response);
-        if (committedCoreSequence < 0 || destination == null || offset < 0
-                || offset > destination.length - length) {
+        if (committedCoreSequence < 0 || destination == null || offset < 0 || offset > destination.length - length) {
             throw new IllegalArgumentException("invalid response payload destination");
         }
         byte[] data = response.dataUnsafe();
@@ -75,9 +72,7 @@ public final class CoreProtocol {
             throw new ProtocolException("invalid response data length: " + dataLength);
         }
         byte[] data = dataLength == 0 ? CoreResponse.EMPTY_DATA : new byte[dataLength];
-        if (dataLength > 0) {
-            buffer.get(data);
-        }
+        if (dataLength > 0) buffer.get(data);
         return CoreResponse.decoded(status, commandStatus, resultCode, committedCoreSequence, appliedCommandCount, data);
     }
 }

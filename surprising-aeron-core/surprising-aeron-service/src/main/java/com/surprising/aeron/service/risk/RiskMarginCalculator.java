@@ -13,8 +13,6 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RiskMarginCalculator {
-
-    /** 拒绝未注册币对、旧价格序号或缺失的期权风险价格，写入新行情并重建本币对扫描。 */
     public static void applyMarkPriceRuntime(ApplyMarkPriceCommand command, AccountBook accountBook,
                                              IdIndex identities) {
         if (command == null || accountBook == null || identities == null) {
@@ -33,8 +31,7 @@ public final class RiskMarginCalculator {
         RiskScanner.State currentScan = accountBook.riskScan(symbolId);
         long scanStart = currentScan != null && !currentScan.riskComplete()
                 ? currentScan.scanStartPriceSequence() : command.priceSequence();
-        int accountLaneId = currentScan != null && !currentScan.riskComplete()
-                ? currentScan.accountLaneId() : 0;
+        int accountLaneId = currentScan != null && !currentScan.riskComplete() ? currentScan.accountLaneId() : 0;
         boolean disabled = !accountBook.riskScanControl().enabled();
         var progress = !disabled && currentScan != null && !currentScan.riskComplete()
                 ? currentScan.laneProgress() : java.util.List.<com.surprising.aeron.model.RiskLaneProgress>of();
@@ -55,7 +52,6 @@ public final class RiskMarginCalculator {
         }
     }
 
-    /** 空仓无需强平。 */
     public static boolean canLiquidate(com.surprising.instrument.api.model.ContractType type, long quantity) {
         return quantity != 0 && !(type.isOption() && quantity > 0);
     }
@@ -70,10 +66,6 @@ public final class RiskMarginCalculator {
         }
     }
 
-    /** 按捕获的风险比例读取等级，保持原固定阈值规则。 */
-    public CoreRiskStatus status() {
-        return CoreRiskStatus.of(marginRatioPpm);
-    }
+    public CoreRiskStatus status() { return CoreRiskStatus.of(marginRatioPpm); }
 }
-
 }

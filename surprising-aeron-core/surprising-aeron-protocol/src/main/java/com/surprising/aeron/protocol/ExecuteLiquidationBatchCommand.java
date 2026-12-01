@@ -2,19 +2,15 @@ package com.surprising.aeron.protocol;
 
 import java.util.List;
 
-public record ExecuteLiquidationBatchCommand(
-        List<ExecuteLiquidationBatchAction> actions,
-        int maxCancelOrders,
+public record ExecuteLiquidationBatchCommand(List<ExecuteLiquidationBatchAction> actions, int maxCancelOrders,
         long liquidationFeeRatePpm,
         CoreRiskScanContinuation riskScanContinuation,
         int maxRiskScanUsers) {
-
     public static final int WIRE_VERSION = 1;
     public static final int MAX_ACTIONS = 1_000;
     public static final int MAX_CANCEL_ORDERS = 1_024;
     public static final int MAX_RISK_SCAN_USERS = 4_096;
 
-    /** Preserve the exact queried continuation when combining execution and bounded risk work. */
     public static ExecuteLiquidationBatchCommand fromWork(CoreLiquidationWorkView work,
                                                           long liquidationFeeRatePpm, int maxRiskScanUsers) {
         if (work == null) throw new IllegalArgumentException("liquidation work is required");

@@ -10,9 +10,7 @@ import com.surprising.aeron.protocol.CoreStateQueryCodec;
 import java.util.ArrayList;
 
 public final class OrderBookBootstrapLoader {
-
-    private OrderBookBootstrapLoader() {
-    }
+    private OrderBookBootstrapLoader() {}
 
     public static CoreOrderBookView load(Query query) {
         String snapshotId = "";

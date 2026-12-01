@@ -12,13 +12,9 @@ public enum CoreTimeInForce {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
-    public boolean immediate() {
-        return this == IOC || this == FOK;
-    }
+    public boolean immediate() { return this == IOC || this == FOK; }
 
     public static CoreTimeInForce fromWireCode(int wireCode) {
         return switch (wireCode) {

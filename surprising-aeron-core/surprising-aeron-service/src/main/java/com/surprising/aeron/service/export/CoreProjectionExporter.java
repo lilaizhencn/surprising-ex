@@ -44,20 +44,13 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** 与 surprising-trading-api 中 PublicTradeEvent JSON 结构完全一致。 */
-    private record PublicTradePayload(
-            String tradeId,
-            long sequence,
-            String instrumentId,
-            String takerSide,
+    private record PublicTradePayload(String tradeId, long sequence, String instrumentId, String takerSide,
             long priceTicks,
             long quantitySteps,
             Instant eventTime
     ) {}
 
-    public record ExportItem(
-            long exportSequence,
-            long clusterPosition,
-            long occurredAt,
+    public record ExportItem(long exportSequence, long clusterPosition, long occurredAt,
             List<RealtimeFrame> orderChanges,
             CommittedCommandResult commandResult,
             List<CoreAlgoOrderView> algoChanges,
@@ -94,21 +87,13 @@ public final class CoreProjectionExporter implements AutoCloseable {
         this.batchMaxRecords = config == null ? 256 : Math.max(1, config.getBatchMaxRecords());
     }
 
-    public boolean enabled() {
-        return enabled && !bootstrapServers.isEmpty();
-    }
+    public boolean enabled() { return enabled && !bootstrapServers.isEmpty(); }
 
-    public void setLeader(boolean isLeader) {
-        leader.set(isLeader);
-    }
+    public void setLeader(boolean isLeader) { leader.set(isLeader); }
 
-    public boolean isLeader() {
-        return leader.get();
-    }
+    public boolean isLeader() { return leader.get(); }
 
-    public long droppedCount() {
-        return droppedCount.get();
-    }
+    public long droppedCount() { return droppedCount.get(); }
 
     public synchronized void start() {
         if (!enabled() || running.get()) return;
@@ -122,7 +107,6 @@ public final class CoreProjectionExporter implements AutoCloseable {
                 CoreProjectionBatchEvent.projectionTopic(productLine));
     }
 
-    /** Owner 线程非阻塞入队；队列满时丢弃并限频告警，绝不阻塞 Cluster 线程。 */
     public void offer(ExportItem item) {
         if (!enabled() || !leader.get() || item == null) return;
         if (!queue.offer(item)) {
@@ -237,11 +221,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
         if (!orderChanges.isEmpty() || !commandResults.isEmpty() || !algoChanges.isEmpty()
                 || !balanceFlows.isEmpty() || !liquidationChanges.isEmpty() || !feeObservations.isEmpty()
                 || !fundingPages.isEmpty() || !deliveryPages.isEmpty() || statsEvent != null) {
-            var event = new CoreProjectionBatchEvent(
-                    productLine,
-                    maxExportSeq,
-                    maxClusterPos,
-                    maxOccurredAt,
+            var event = new CoreProjectionBatchEvent(productLine, maxExportSeq, maxClusterPos, maxOccurredAt,
                     orderChanges,
                     commandResults,
                     algoChanges,
@@ -269,10 +249,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
         long quantity = b.getLong();
         b.getLong();
         int side = b.get();
-        var payload = new PublicTradePayload(
-                frame.entityId(),
-                ++tradeSequence,
-                frame.instrumentId(),
+        var payload = new PublicTradePayload(frame.entityId(), ++tradeSequence, frame.instrumentId(),
                 ORDER_SIDES[side].name(),
                 price,
                 quantity,

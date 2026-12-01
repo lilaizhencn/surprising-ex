@@ -21,11 +21,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
 
 /** 按全局分片号路由与执行订单簿命令。分片间可以独立完成，Owner 用就绪位图回收传输槽，单分片内仍保持顺序。 */
+@Accessors(fluent = true, chain = false)
 public final class OrderBookRouter implements AutoCloseable {
     private final ShardPipeline[] shards;
-    /** Owner 现有命令槽环，Matcher 完成结果直接发布到其中，组内不另存一份业务结果表。 */
     private final OrderCommandQueue.Pool contexts;
-    /** Matcher 发布完成时置位、Owner 一次取清的就绪位图，用来筛选需要回收的分片。 */
     private final com.surprising.aeron.service.core.PaddedReadyMask completedShardMask;
 
     public OrderBookRouter(int shardCount, int capacityPerShard, OrderCommandQueue.Pool contexts) {
@@ -37,8 +36,7 @@ public final class OrderBookRouter implements AutoCloseable {
         shards = new ShardPipeline[shardCount];
         for (int shard = 0; shard < shardCount; shard++) {
             int shardId = shard;
-            shards[shard] = new ShardPipeline(shard, capacityPerShard,
-                    () -> completedShardMask.setBit(shardId));
+            shards[shard] = new ShardPipeline(shard, capacityPerShard, () -> completedShardMask.setBit(shardId));
         }
     }
 
@@ -50,8 +48,7 @@ public final class OrderBookRouter implements AutoCloseable {
         }
     }
 
-    public void submit(int shardId, long coreSequence, Supplier<?> command,
-                       TradeSettlement settlement) {
+    public void submit(int shardId, long coreSequence, Supplier<?> command, TradeSettlement settlement) {
         if (coreSequence <= 0 || command == null) throw new IllegalArgumentException("invalid matcher submission");
         ShardPipeline shard = shard(shardId);
         OrderCommand context = contexts.required(coreSequence);
@@ -60,18 +57,14 @@ public final class OrderBookRouter implements AutoCloseable {
             if (settlement != null && settlement.direct()) {
                 settlement.matcherCompletionRoute(context, shardId);
                 shard.submit(coreSequence, command, settlement);
-            } else {
-                shard.submit(coreSequence, command, settlement, context);
-            }
+            } else shard.submit(coreSequence, command, settlement, context);
         } catch (RuntimeException failure) {
             if (context.submittedMatcherShard() == shardId) context.releaseMatcherSubmission(shardId);
             throw failure;
         }
     }
 
-    public boolean hasMatchingCompletions() {
-        return completedShardMask.get() != 0;
-    }
+    public boolean hasMatchingCompletions() { return completedShardMask.get() != 0; }
 
     public void drainMatchingCompletions() {
         long readyMask = completedShardMask.getAndClear();
@@ -131,9 +124,7 @@ public final class OrderBookRouter implements AutoCloseable {
     }
 
     public void setParkOnIdle(boolean parkOnIdle) {
-        for (ShardPipeline shard : shards) {
-            shard.setParkOnIdle(parkOnIdle);
-        }
+        for (ShardPipeline shard : shards) shard.setParkOnIdle(parkOnIdle);
     }
 
     private ShardPipeline shard(int shardId) {
@@ -166,7 +157,6 @@ public final class OrderBookRouter implements AutoCloseable {
         if (failure instanceof RuntimeException runtime) throw runtime;
     }
 
-    /** 单个订单簿分片的串行执行与完成交接。由单一 Owner 提交、独立 MatcherThread 执行、Owner 按本分片顺序回收传输槽。 */
     @Slf4j
     public static final class ShardPipeline implements AutoCloseable {
         private static final VarHandle CURSORS = MethodHandles.arrayElementVarHandle(long[].class);
@@ -181,17 +171,13 @@ public final class OrderBookRouter implements AutoCloseable {
         private volatile boolean parked;
         private volatile boolean parkOnIdle;
 
-        void setParkOnIdle(boolean parkOnIdle) {
-            this.parkOnIdle = parkOnIdle;
-        }
+        void setParkOnIdle(boolean parkOnIdle) { this.parkOnIdle = parkOnIdle; }
         private Runnable startupAction;
         private long cachedConsumedPosition;
         private long cachedCompletedPosition;
         private volatile boolean accepting;
-        @Accessors(fluent = true, chain = false)
         @Getter
         private volatile int submissionHighWaterMark;
-        @Accessors(fluent = true, chain = false)
         @Getter
         private volatile int completionHighWaterMark;
         private volatile boolean started;
@@ -257,9 +243,7 @@ public final class OrderBookRouter implements AutoCloseable {
             submitInternal(coreSequence, command, settlement, null);
         }
 
-        void submit(long coreSequence, Supplier<?> command,
-                    TradeSettlement settlement,
-                    OrderCommand resultTarget) {
+        void submit(long coreSequence, Supplier<?> command, TradeSettlement settlement, OrderCommand resultTarget) {
             if (coreSequence <= 0 || resultTarget == null || settlement != null && settlement.direct())
                 throw new IllegalArgumentException("invalid command result target");
             submitInternal(coreSequence, command, settlement, resultTarget);
@@ -277,8 +261,7 @@ public final class OrderBookRouter implements AutoCloseable {
             return pollResult(token);
         }
 
-        private void submitInternal(long token, Supplier<?> command,
-                                    TradeSettlement settlement,
+        private void submitInternal(long token, Supplier<?> command, TradeSettlement settlement,
                                     OrderCommand resultTarget) {
             if (token == 0 || command == null) throw new IllegalArgumentException("matcher command is invalid");
             rethrowPublicationFailure();
@@ -306,9 +289,7 @@ public final class OrderBookRouter implements AutoCloseable {
             if (depth > submissionHighWaterMark) {
                 cachedConsumedPosition = (long) CURSORS.getVolatile(cursors, CONSUMED);
                 depth = Math.toIntExact(position + 1 - cachedConsumedPosition);
-                if (depth > submissionHighWaterMark) {
-                    submissionHighWaterMark = depth;
-                }
+                if (depth > submissionHighWaterMark) submissionHighWaterMark = depth;
             }
         }
 
@@ -387,9 +368,7 @@ public final class OrderBookRouter implements AutoCloseable {
             return Math.toIntExact((long) CURSORS.getVolatile(cursors, COMPLETED) - (long) CURSORS.getVolatile(cursors, CONSUMED));
         }
 
-        public int capacity() {
-            return requestedCapacity;
-        }
+        public int capacity() { return requestedCapacity; }
 
         private void run(TradingCpuAffinity configuration) {
             try (var affinity = configuration.matcher(workerId)) {
@@ -487,9 +466,7 @@ public final class OrderBookRouter implements AutoCloseable {
                     if (position - cachedConsumed > completionHighWaterMark) {
                         cachedConsumed = (long) CURSORS.getVolatile(cursors, CONSUMED);
                         int compDepth = Math.toIntExact(position - cachedConsumed);
-                        if (compDepth > completionHighWaterMark) {
-                            completionHighWaterMark = compDepth;
-                        }
+                        if (compDepth > completionHighWaterMark) completionHighWaterMark = compDepth;
                     }
                     if (publicationFailure != null) break;
                 }
@@ -540,9 +517,7 @@ public final class OrderBookRouter implements AutoCloseable {
         public boolean workerStopped() { return worker == null || !worker.isAlive(); }
 
         @Override
-        public void close() {
-            close(null);
-        }
+        public void close() { close(null); }
 
         public void close(Runnable action) {
             Thread activeWorker = worker;

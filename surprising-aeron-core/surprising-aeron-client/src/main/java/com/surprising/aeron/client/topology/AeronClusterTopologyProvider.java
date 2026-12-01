@@ -8,7 +8,6 @@ import java.util.List;
  */
 @FunctionalInterface
 public interface AeronClusterTopologyProvider {
-
     /**
      * 获取指定产品线的 Aeron 集群成员节点主机/IP 列表（按 nodeId 0, 1, 2 升序排列）。
      *

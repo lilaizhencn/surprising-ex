@@ -7,11 +7,7 @@ import com.surprising.product.api.ProductLine;
 import java.util.List;
 
 /** Core 异步导出到 Kafka 的已提交投影增量批次（无状态 Gateway 消费后直接落库）。 */
-public record CoreProjectionBatchEvent(
-        ProductLine product,
-        long exportSequence,
-        long clusterPosition,
-        long occurredAt,
+public record CoreProjectionBatchEvent(ProductLine product, long exportSequence, long clusterPosition, long occurredAt,
         List<RealtimeFrame> orderChanges,
         List<CommittedCommandResult> commandResults,
         List<CoreAlgoOrderView> algoChanges,
@@ -35,22 +31,14 @@ public record CoreProjectionBatchEvent(
         portfolioCutoffs = portfolioCutoffs == null ? List.of() : List.copyOf(portfolioCutoffs);
     }
 
-    public static String projectionTopic(ProductLine product) {
-        return "surprising-core-projection-" + product.name();
-    }
+    public static String projectionTopic(ProductLine product) { return "surprising-core-projection-" + product.name(); }
 
-    public record PortfolioCutoffEvent(
-            CommittedPortfolioSnapshot snapshot,
-            long clusterPosition,
-            long exportSequence,
+    public record PortfolioCutoffEvent(CommittedPortfolioSnapshot snapshot, long clusterPosition, long exportSequence,
             long coveredFrom,
             boolean opening
     ) {}
 
-    public record StatisticsEvent(
-            CommittedTradingActivity activity,
-            long clusterPosition,
-            long exportSequence,
+    public record StatisticsEvent(CommittedTradingActivity activity, long clusterPosition, long exportSequence,
             long occurredAt
     ) {}
 }

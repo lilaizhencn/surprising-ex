@@ -21,23 +21,17 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
     private final long commandCount;
     final long laneMask;
     private final CoreLiquidationWorkView.Query requested;
-    /** 按强平编号顺序选择的本次扫描候选，保险分支包括最终返回页以外的相关计划。 */
     private final long[] ids;
     private final int[] lanes, assetIds;
-    /** Owner 为各候选固定的规范币对对象，Lane 读取计划时核对身份。 */
     private final com.surprising.aeron.service.instrument.CoreInstrument[] instruments;
     private final CoreLiquidationWorkView.Resolution[] receipts;
     private final com.surprising.aeron.protocol.CoreLiquidationActionView[] actions;
-    /** Owner 为各候选固定的标记价输入，执行页用它核对触发价格序号。 */
     private final com.surprising.aeron.service.market.MarkPrice[] marks;
-    /** Owner 固定的风险续扫信息，与本次工作页一起返回。 */
     private final com.surprising.aeron.protocol.CoreRiskScanContinuation continuation;
     private final boolean sourceComplete;
-    /** 各账户 Lane 的失败码，账本先检查失败再编码工作页，避免返回部分成功。 */
     private final CoreResultCode[] failures;
     private final InsuranceAllocationPolicy.AllocationInputs[] claims;
     private final java.util.concurrent.atomic.AtomicLong completed = new java.util.concurrent.atomic.AtomicLong();
-    /** 按扫描上限固定候选编号、所属 Lane、币对、结算资产和标记价，并记录是否已选完来源及风险续扫信息。 */
     LiquidationWorkQuery(TradingCore owner, long commandCount, CoreLiquidationWorkView.Query requested, java.util.NavigableSet<Long> candidates) {
         this.owner = owner;
         this.commandCount = commandCount; this.requested = requested;
@@ -65,7 +59,6 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
         }
         laneMask = mask;
     }
-    /** 当前 Lane 读取其候选计划，按工作类型和固定市场输入筛选执行动作或缺口回执。保险页还准备本 Lane 的全部相关请求，记录错误后发布完成位并通知 Owner。 */
     @Override public void execute(AccountPartition lane) {
         try { owner.accountBook().readAccountLane(lane, owned -> {
             for (int index = 0; index < ids.length; index++) {
@@ -107,9 +100,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
         }
         completed.getAndUpdate(mask -> mask | (1L << lane.laneId()));
     }
-    /** 只有所有目标 Lane 的完成位齐全，才可读取回执。 */
     public boolean ready() { return completed.get() == laneMask; }
-    /** 等待 Lane 已完成后，先返回失败或组装有界工作页。保险页依据全部请求和原基金余额计算建议金额，编码结果并通知 Owner，不执行资金支付。 */
     public void apply(SystemFunds ledger) {
         CoreResponse response;
         try {

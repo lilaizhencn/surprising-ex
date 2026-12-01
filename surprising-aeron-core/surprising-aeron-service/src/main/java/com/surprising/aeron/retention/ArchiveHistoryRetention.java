@@ -38,21 +38,14 @@ public final class ArchiveHistoryRetention {
         }
         long cutoff = nowMillis - retention.toMillis();
         long newestRecoverable = newestCompleteSnapshot(snapshots);
-        if (newestRecoverable < 0) {
-            return -1;
-        }
+        if (newestRecoverable < 0) return -1;
         long oldestHistory = newestPositionAtOrBefore(snapshots, cutoff);
-        if (oldestHistory < 0) {
-            return -1;
-        }
+        if (oldestHistory < 0) return -1;
         long purgePosition = Math.min(oldestHistory, exportedLogPosition);
-        if (purgePosition > newestRecoverable) {
-            purgePosition = newestRecoverable;
-        }
+        if (purgePosition > newestRecoverable) purgePosition = newestRecoverable;
         return purgePosition > 0 ? purgePosition : -1;
     }
 
-    /** Reads the live trade-export cursor. Repair checkpoints use a different file and are ignored by the caller. */
     public static long readExportLogPosition(Path checkpoint) throws IOException {
         ByteBuffer header = ByteBuffer.allocate(4096).order(ByteOrder.BIG_ENDIAN);
         try (FileChannel channel = FileChannel.open(checkpoint, StandardOpenOption.READ)) {
@@ -60,15 +53,11 @@ public final class ArchiveHistoryRetention {
                 // A short product name always fits in the first page.
             }
             header.flip();
-            if (header.remaining() < 4) {
-                throw new IOException("trade export checkpoint is truncated");
-            }
+            if (header.remaining() < 4) throw new IOException("trade export checkpoint is truncated");
             if (header.getInt() != EXPORT_CHECKPOINT_MAGIC) {
                 throw new IOException("trade export checkpoint purpose is not the live exporter");
             }
-            if (header.remaining() < 2 + 8 + 8 + 4) {
-                throw new IOException("trade export checkpoint is truncated");
-            }
+            if (header.remaining() < 2 + 8 + 8 + 4) throw new IOException("trade export checkpoint is truncated");
             int nameLength = Short.toUnsignedInt(header.getShort());
             if (nameLength <= 0 || nameLength > header.remaining()) {
                 throw new IOException("trade export checkpoint product name is invalid");
@@ -78,9 +67,7 @@ public final class ArchiveHistoryRetention {
             if (new String(name, StandardCharsets.UTF_8).isBlank()) {
                 throw new IOException("trade export checkpoint product name is blank");
             }
-            if (header.remaining() < 8 + 8 + 4) {
-                throw new IOException("trade export checkpoint is truncated");
-            }
+            if (header.remaining() < 8 + 8 + 4) throw new IOException("trade export checkpoint is truncated");
             long position = header.getLong();
             long sequence = header.getLong();
             int payloadLength = header.getInt();
@@ -94,15 +81,13 @@ public final class ArchiveHistoryRetention {
     }
 
     private static long newestCompleteSnapshot(List<Snapshot> snapshots) {
-        return completeSnapshots(snapshots).stream()
-                .max(Comparator.comparingLong(Snapshot::logPosition))
+        return completeSnapshots(snapshots).stream().max(Comparator.comparingLong(Snapshot::logPosition))
                 .map(Snapshot::logPosition)
                 .orElse(-1L);
     }
 
     private static long newestPositionAtOrBefore(List<Snapshot> snapshots, long cutoffMillis) {
-        return completeSnapshots(snapshots).stream()
-                .filter(snapshot -> snapshot.timestampMillis() <= cutoffMillis)
+        return completeSnapshots(snapshots).stream().filter(snapshot -> snapshot.timestampMillis() <= cutoffMillis)
                 .max(Comparator.comparingLong(Snapshot::logPosition))
                 .map(Snapshot::logPosition)
                 .orElse(-1L);
@@ -124,13 +109,9 @@ public final class ArchiveHistoryRetention {
             for (Snapshot snapshot : group) {
                 consensus |= snapshot.serviceId() == CONSENSUS_SERVICE_ID;
                 trading |= snapshot.serviceId() == TRADING_SERVICE_ID;
-                if (newest == null || snapshot.timestampMillis() > newest.timestampMillis()) {
-                    newest = snapshot;
-                }
+                if (newest == null || snapshot.timestampMillis() > newest.timestampMillis()) newest = snapshot;
             }
-            if (consensus && trading && newest != null) {
-                complete.add(newest);
-            }
+            if (consensus && trading && newest != null) complete.add(newest);
         }
         return complete;
     }

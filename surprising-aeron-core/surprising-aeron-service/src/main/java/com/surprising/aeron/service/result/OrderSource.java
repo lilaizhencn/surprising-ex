@@ -21,17 +21,9 @@ public final class OrderSource implements CoreOrderStateSource {
     @Getter
     private String instrumentId;
 
-    /** 借用订单引用并固定本次编码需要的币对文本。 */
-    public void set(Order order, String instrumentId) {
-        this.order = order;
-        this.instrumentId = instrumentId;
-    }
+    public void set(Order order, String instrumentId) { this.order = order; this.instrumentId = instrumentId; }
 
-    /** 移除适配器中的订单和币对引用，不改变实际订单状态。 */
-    public void clear() {
-        order = null;
-        instrumentId = null;
-    }
+    public void clear() { order = null; instrumentId = null; }
 
     public long orderId() { return order.orderId(); }
     public ProductLine productLine() { return order.productLine(); }

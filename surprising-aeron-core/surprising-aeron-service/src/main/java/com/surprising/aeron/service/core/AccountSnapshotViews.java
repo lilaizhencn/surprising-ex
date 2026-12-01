@@ -132,9 +132,7 @@ final class AccountSnapshotViews {
         return values;
     }
 
-    IntObjectHashMap<MarkPrice> markPricesForSnapshot() {
-        return book.markPrices;
-    }
+    IntObjectHashMap<MarkPrice> markPricesForSnapshot() { return book.markPrices; }
 
     LongObjectHashMap<RiskMarginCalculator.Snapshot> riskSnapshotsForSnapshot() {
         LongObjectHashMap<RiskMarginCalculator.Snapshot> values = new LongObjectHashMap<>();
@@ -144,9 +142,7 @@ final class AccountSnapshotViews {
         return values;
     }
 
-    IntObjectHashMap<RiskScanner.State> riskScansForSnapshot() {
-        return book.riskScans;
-    }
+    IntObjectHashMap<RiskScanner.State> riskScansForSnapshot() { return book.riskScans; }
 
     List<AccountLaneSnapshot> accountLaneSnapshots(long fenceSequence, TradingCoreState globalState) {
         book.assertOwner();
@@ -156,9 +152,7 @@ final class AccountSnapshotViews {
         book.pendingReservations.assertPendingReservationCounts();
         boolean acquired = book.accountLanesStarted() && !book.ownerLaneAccess();
         try {
-            if (acquired) {
-                while (!book.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            }
+            if (acquired) while (!book.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
             for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
                 book.onLane(laneId, lane -> {
                     lane.requireSnapshot(fenceSequence);
@@ -171,21 +165,16 @@ final class AccountSnapshotViews {
                 snapshots.add(book.onLane(currentLaneId, lane -> lane.snapshot(fenceSequence)));
             }
             for (AccountLaneSnapshot snapshot : snapshots) {
-                boolean unchanged = book.onLane(snapshot.laneId(), lane ->
-                        lane.revision() == snapshot.revision()
+                boolean unchanged = book.onLane(snapshot.laneId(), lane -> lane.revision() == snapshot.revision()
                                 && lane.appliedSequence() == snapshot.appliedSequence()
                                 && lane.committedSequence() == snapshot.committedSequence()
                                 && lane.localStateHash() == snapshot.localStateHash()
                                 && lane.localFundsHash() == snapshot.localFundsHash());
-                if (!unchanged) {
-                    throw new IllegalStateException("account lane changed during snapshot capture");
-                }
+                if (!unchanged) throw new IllegalStateException("account lane changed during snapshot capture");
             }
             return List.copyOf(snapshots);
         } finally {
-            if (acquired) {
-                book.releaseOwnerLaneAccess();
-            }
+            if (acquired) book.releaseOwnerLaneAccess();
         }
     }
 
@@ -251,8 +240,7 @@ final class AccountSnapshotViews {
         book.pendingReservations.clearRestoredPendingReservations();
     }
 
-    static void validateAccountLaneSnapshotManifest(
-            List<AccountLaneSnapshot> snapshots, long fenceSequence,
+    static void validateAccountLaneSnapshotManifest(List<AccountLaneSnapshot> snapshots, long fenceSequence,
             TradingCoreState globalState, LaneTopology topology) {
         if (snapshots == null || topology == null || snapshots.size() != topology.accountLaneCount()
                 || globalState == null || fenceSequence < 0) {
@@ -260,16 +248,12 @@ final class AccountSnapshotViews {
         }
         @SuppressWarnings("unchecked")
         TreeSet<Long>[] expectedUsers = new TreeSet[topology.accountLaneCount()];
-        for (int laneId = 0; laneId < expectedUsers.length; laneId++) {
-            expectedUsers[laneId] = new TreeSet<>();
-        }
-        globalState.users().keySet().forEach(userId ->
-                expectedUsers[topology.accountLaneId(userId)].add(userId));
+        for (int laneId = 0; laneId < expectedUsers.length; laneId++) expectedUsers[laneId] = new TreeSet<>();
+        globalState.users().keySet().forEach(userId -> expectedUsers[topology.accountLaneId(userId)].add(userId));
         boolean[] present = new boolean[topology.accountLaneCount()];
         for (AccountLaneSnapshot snapshot : snapshots) {
             int laneId = snapshot.laneId();
-            if (laneId < 0 || laneId >= present.length || present[laneId]
-                    || snapshot.appliedSequence() != fenceSequence
+            if (laneId < 0 || laneId >= present.length || present[laneId] || snapshot.appliedSequence() != fenceSequence
                     || snapshot.committedSequence() != fenceSequence) {
                 throw new IllegalArgumentException("invalid account lane snapshot manifest");
             }
@@ -306,8 +290,7 @@ final class AccountSnapshotViews {
             if (batch != null && book.topology.accountLaneId(batch.userId()) == id) {
                 for (int index = 0; index < batch.count(); index++) {
                     Order order = batch.order(index);
-                    if (order == null || lane.pendingReservationSequence(order.orderId()) != coreSequence)
-                        continue;
+                    if (order == null || lane.pendingReservationSequence(order.orderId()) != coreSequence) continue;
                     lane.completePendingReservation(order.orderId(), coreSequence);
                     completed++;
                 }

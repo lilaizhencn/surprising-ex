@@ -1,10 +1,6 @@
 package com.surprising.aeron.protocol;
 
-public record CoreAdlCandidateView(
-        long userId,
-        String instrumentId,
-        String asset,
-        CoreMarginMode marginMode,
+public record CoreAdlCandidateView(long userId, String instrumentId, String asset, CoreMarginMode marginMode,
         CorePositionSide positionSide,
         long signedQuantitySteps,
         long entryPriceTicks,
@@ -15,5 +11,4 @@ public record CoreAdlCandidateView(
         long marginUnits,
         long profitRatePpm,
         long effectiveLeveragePpm,
-        long priorityScorePpm) {
-}
+        long priorityScorePpm) {}

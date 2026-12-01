@@ -23,15 +23,11 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
     private final String clientName;
     private final CoreMessageType type;
     private final CoreResponse[] responses;
-    /** 各 Lane 是否命中单实体的标记，合并订单查询时检查只能有一个所有者命中。 */
     private final boolean[] found;
-    /** Owner 按挂单索引选出的固定顺序编号数组，非挂单页为 null。 */
     private final com.surprising.aeron.support.collection.ImmutableLongArrayList openOrderIds;
     private final com.surprising.aeron.protocol.CoreOrderStateView[] openOrders;
     private final AlgoQueryPage algoPage;
-    /** 触发单页的固定路由与结果槽，投递前由 Owner 设置。 */
     TriggerQueryPage triggerPage;
-    /** 待完成划转页的固定路由与结果槽，投递前由 Owner 设置。 */
     PendingTransferQueryPage transferPage;
     private final AtomicLong completedLaneMask = new AtomicLong();
 
@@ -47,7 +43,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         openOrders = openOrderIds == null ? null : new com.surprising.aeron.protocol.CoreOrderStateView[openOrderIds.size()];
     }
 
-    /** 在目标 Lane 建立只读范围并记录本 Lane 响应。原子累计完成位并拒绝重复完成，最后一个 Lane 归并和保存结果，通知 Owner。 */
     @Override public void execute(AccountPartition lane) {
         CoreResponse response;
         try { response = owner.accountBook().readAccountLane(lane, this); }
@@ -76,7 +71,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         complete(CoreQueryService.QueryResult.encoded(completed));
     }
 
-    /** 在当前 Lane 原位读取所选划转、触发、算法、挂单或单实体详情。 */
     @Override public CoreResponse apply(AccountPartition lane) {
         if (transferPage != null) {
             for (int index = 0; index < transferPage.ids().length; index++) {
@@ -99,8 +93,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         if (algoPage != null) {
             for (int index = 0; index < algoPage.ids().length; index++) {
                 if (owner.accountBook().topology().accountLaneId(algoPage.users()[index]) != lane.laneId()) continue;
-                algoPage.views()[index] = OperationalQueries.algoOrder(
-                        owner.accountBook(), algoPage.ids()[index]);
+                algoPage.views()[index] = OperationalQueries.algoOrder(owner.accountBook(), algoPage.ids()[index]);
             }
             return null;
         }
@@ -133,7 +126,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         return new CoreResponse(ResponseStatus.OK, commandCount, encoded);
     }
 
-    /** 先检查所选 Lane 的参数或超限失败，再按原索引顺序合并列表。算法父单额外核对全局子单条数，单订单必须只有一个 Lane 命中。 */
     private CoreResponse completedResponse() {
         long pending = laneMask;
         while (pending != 0) {

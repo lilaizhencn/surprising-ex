@@ -10,9 +10,7 @@ public enum CoreMarginMode {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static CoreMarginMode fromWireCode(int wireCode) {
         return switch (wireCode) {

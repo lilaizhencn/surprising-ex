@@ -1,14 +1,9 @@
 package com.surprising.aeron.protocol;
 
-public record UpdateRiskScanControlCommand(
-        long expectedVersion,
-        String ruleName,
-        boolean enabled,
-        long scanDelayMs,
+public record UpdateRiskScanControlCommand(long expectedVersion, String ruleName, boolean enabled, long scanDelayMs,
         int scanBatchSize,
         String adminUserId,
         String reason) {
-
     public UpdateRiskScanControlCommand {
         if (expectedVersion <= 0 || ruleName == null || ruleName.isBlank() || ruleName.length() > 128
                 || scanDelayMs < 0 || scanBatchSize < 1

@@ -7,8 +7,7 @@ public record CoreSettlementProgressView(long settlementId, boolean complete, bo
                                       long nextCursorOrderId, long nextCursorUserId, int processedOrders, int processedUsers) {
         this(settlementId, complete, ordersComplete, nextCursorOrderId, nextCursorUserId, processedOrders, processedUsers, 0);
     }
-    public CoreSettlementProgressView(long settlementId, boolean complete, long nextCursorUserId,
-                                      int processedUsers) {
+    public CoreSettlementProgressView(long settlementId, boolean complete, long nextCursorUserId, int processedUsers) {
         this(settlementId, complete, true, 0, nextCursorUserId, 0, processedUsers);
     }
 

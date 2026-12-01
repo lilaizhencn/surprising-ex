@@ -1,7 +1,5 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.service.position.Position;
-
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
@@ -16,57 +14,34 @@ import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.AccountTransactionRollback;
-import com.surprising.aeron.service.account.UserAccount;
-import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.TradingCore;
-import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.matcher.OrderCancelResult;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
-import com.surprising.aeron.service.result.OrderSource;
-import com.surprising.aeron.service.result.ResponseSlotPool;
 import com.surprising.aeron.service.settlement.TradeSettlement;
-import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntFunction;
-import lombok.AccessLevel;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
-import lombok.experimental.Accessors;
 
 @RequiredArgsConstructor
 public final class OrderBatchProcessor {
-    /** 唯一所属交易 Owner，共用原有账户及提交状态。 */
     final TradingCore owner;
 
     private PendingOrderBatch firstBatch, lastBatch;
     private int batchCount;
 
-    /** 返回排序链是否还有未退休批次，不表示其已开始执行。 */
     public boolean hasPendingBatches() { return firstBatch != null; }
-    /** 借用当前最早批次，空链返回空。 */
     PendingOrderBatch firstBatch() { return firstBatch; }
-    /** 返回已登记排序链的批次数量。 */
     int pendingBatchCount() { return batchCount; }
-    /** 按完整 Core 序号从已有命令环取得批次，不另建序号到批次的索引。 */
     public PendingOrderBatch batch(long sequence) {
         OrderCommand pending = owner.pendingMatching().get(sequence);
         return pending == null ? null : pending.orderBatch;
     }
 
-    /** 核对命令槽、批次序号和未占用链接，要求序号递增，再把批次连到尾部并绑定原槽。 */
     void registerBatch(OrderCommand pending, PendingOrderBatch batch) {
         if (pending.orderBatch != null || pending.sequence() != batch.sequence
                 || owner.pendingMatching().get(batch.sequence) != pending
@@ -81,10 +56,8 @@ public final class OrderBatchProcessor {
         batchCount++;
     }
 
-    /** 核对原登记关系，摘除前后链接并解除命令槽绑定，更新首尾及数量。 */
     void unregisterBatch(OrderCommand pending, PendingOrderBatch batch) {
-        if (pending.orderBatch != batch || batchCount == 0
-                || batch.previousBatch == null && firstBatch != batch
+        if (pending.orderBatch != batch || batchCount == 0 || batch.previousBatch == null && firstBatch != batch
                 || batch.nextBatch == null && lastBatch != batch)
             throw new IllegalStateException("batch command registration is missing");
         if (batch.previousBatch == null) firstBatch = batch.nextBatch;
@@ -97,20 +70,16 @@ public final class OrderBatchProcessor {
         batchCount--;
     }
 
-    /** 逐个解除排序链与命令槽的登记，不在此清对象、归池或回滚账户。 */
     public void clearPendingBatches() {
-        while (firstBatch != null)
-            unregisterBatch(owner.pendingMatching().get(firstBatch.sequence), firstBatch);
+        while (firstBatch != null) unregisterBatch(owner.pendingMatching().get(firstBatch.sequence), firstBatch);
     }
 
     final HashMap<String, PendingOrderBatch> pipelinedBatchBySymbol = new HashMap<>();
 
     int activePipelinedOrderBatches;
 
-    /** Owner 持有的已退休批次复用池，Matcher 或账户仍借用时不能归还。 */
     final java.util.ArrayDeque<PendingOrderBatch> orderBatchPendingPool = new java.util.ArrayDeque<>();
 
-    /** 解码并检查整批订单身份，已知业务错误释放预备批次并拒绝。其他输入错误按原撮合顺序记拒绝。成功分配整批序号并登记依赖，尝试流水或队首激活，尚未完成则释放 Owner 账户访问权并返回待处理状态。 */
     public CoreResponse beginOrderBatchMatching(CoreMessage message, long clusterTimestamp,
                                                   long clusterPosition, TradingCore.SourceKey sourceKey,
                                                   CommandFingerprint fingerprint) {
@@ -137,8 +106,7 @@ public final class OrderBatchProcessor {
         registerBatch(pending, batch);
         owner.pendingMatching().registerSubmission(sequence, orderBatchMatcherShard(batch));
         owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
-        CoreResponse completed = tryActivatePipelinedOrderBatch(batch, pending)
-                ? null
+        CoreResponse completed = tryActivatePipelinedOrderBatch(batch, pending) ? null
                 : !pending.clusterIndependent && owner.pendingMatching().firstSequence() == sequence
                 ? activateOrderBatch(batch, pending, false) : null;
         if (completed != null) return completed;
@@ -146,13 +114,10 @@ public final class OrderBatchProcessor {
         return message.matchingPendingResponse(com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
 
-    /** 首次建立本批提交上下文，否则恢复原上下文，再标记激活。 */
-    public CoreResponse activateOrderBatch(PendingOrderBatch batch, OrderCommand pending,
-                                             boolean deferCompletion) {
+    public CoreResponse activateOrderBatch(PendingOrderBatch batch, OrderCommand pending, boolean deferCompletion) {
         boolean firstActivation = !batch.commitStarted();
         if (firstActivation) beginOrderBatchCommitContext(batch, pending);
-        else if (pending.hasCommitContext())
-            owner.restoreMatchingCommitContext(pending);
+        else if (pending.hasCommitContext()) owner.restoreMatchingCommitContext(pending);
         else owner.activateFactContext(pending.command(), pending.fingerprint());
         batch.activated(true);
         if (preparePipelinedPlaceBatch(batch, pending)) {
@@ -168,7 +133,6 @@ public final class OrderBatchProcessor {
         return response;
     }
 
-    /** 独立批量撤单可先尝试提交。 */
     boolean tryActivatePipelinedOrderBatch(PendingOrderBatch batch, OrderCommand pending) {
         if (pending.clusterIndependent && batch.kind == OrderBatchKind.CANCEL && !batch.sequentialOrderCheck) {
             batch.activated(true);
@@ -190,7 +154,6 @@ public final class OrderBatchProcessor {
         return true;
     }
 
-    /** 首次登记本批各品种的最新批次引用并计数，独立模式沿用入口已经核对的依赖。违背所有权约束抛错，已写入的前缀不在此回滚。 */
     void registerPipelinedBatchSymbols(PendingOrderBatch batch, OrderCommand pending) {
         if (batch.pipelineRegistered()) return;
         for (String instrumentId : batch.preparedSymbols) {
@@ -203,12 +166,9 @@ public final class OrderBatchProcessor {
         activePipelinedOrderBatches++;
     }
 
-    /** 只移除仍指向本批的品种条目，清登记位并递减活动数，计数为负时抛错。 */
     void unregisterPipelinedBatchSymbols(PendingOrderBatch batch) {
         if (!batch.pipelineRegistered()) return;
-        for (String instrumentId : batch.preparedSymbols) {
-            pipelinedBatchBySymbol.remove(instrumentId, batch);
-        }
+        for (String instrumentId : batch.preparedSymbols) pipelinedBatchBySymbol.remove(instrumentId, batch);
         batch.pipelineRegistered(false);
         activePipelinedOrderBatches--;
         if (activePipelinedOrderBatches < 0) {
@@ -216,11 +176,8 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 检查本批能否整批准入：必须 PLACE、全部同 Matcher 分片、没有只减仓项及需要逐项 OI 判断的产品，并校验订单身份。 */
     boolean preparePipelinedPlaceBatch(PendingOrderBatch batch, OrderCommand pending) {
-        if (batch.sequentialOrderCheck || batch.kind != OrderBatchKind.PLACE) {
-            return false;
-        }
+        if (batch.sequentialOrderCheck || batch.kind != OrderBatchKind.PLACE) return false;
         long userId = pending.command().header().userId();
         try {
             int batchMatcherShard = -1;
@@ -250,9 +207,7 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 确定本批唯一分片，把整批输入列、客户键列、订单回执列和原日志元数据交所属账户做整批准入。 */
-    void dispatchPipelinedPlaceBatchOrderCheck(
-            OrderCommand pending, PendingOrderBatch batch) {
+    void dispatchPipelinedPlaceBatchOrderCheck(OrderCommand pending, PendingOrderBatch batch) {
         int shard = batch.decodedCommand == null
                 ? owner.matchingAdapter().matcherShardId(batch.preparedSymbols.getFirst())
                 : batch.decodedCommand.matcherShard(owner.matchingAdapter(), batch.preparedSymbols.getFirst());
@@ -264,7 +219,6 @@ public final class OrderBatchProcessor {
                 batch.clusterTimestamp, batch.clusterPosition);
     }
 
-    /** 固定提交边界并准备整批直达事件，绑定固定 Matcher 任务后提交。 */
     void submitPipelinedPlaceBatch(OrderCommand pending, PendingOrderBatch batch) {
         pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
         long userId = pending.command().header().userId();
@@ -281,14 +235,11 @@ public final class OrderBatchProcessor {
         batch.markPredispatched();
         pending.countPipelinedSettlement();
         owner.commits.dispatchedSettlementInFlight(owner.commits.dispatchedSettlementInFlight() + 1);
-        owner.commits.dispatchedSettlementHighWaterMark(Math.max(
-                owner.commits.dispatchedSettlementHighWaterMark(),
+        owner.commits.dispatchedSettlementHighWaterMark(Math.max(owner.commits.dispatchedSettlementHighWaterMark(),
                 owner.commits.dispatchedSettlementInFlight()));
     }
 
-    /** 在 Matcher 按批内顺序执行各已准入下单并写同一直达事件，保留本项事件和状态、累计成交数。 */
-    Object submitPreparedPipelinedPlaceBatch(
-            OrderCommand pending, PendingOrderBatch batch, long userId, int shard) {
+    Object submitPreparedPipelinedPlaceBatch(OrderCommand pending, PendingOrderBatch batch, long userId, int shard) {
         try {
             exchange.core2.core.common.MatcherResult firstNative = null;
             java.util.Objects.requireNonNull(batch.settlementEvent, "direct batch settlement");
@@ -321,7 +272,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 从当前游标逐项准入，账户或改单回执未齐就挂起。账户已处理并回滚的准入失败不拿全局修订作无变化判断。成功项交 Matcher 后让出 Owner，全部无原生动作的后台激活也保留到有序提交发布终态。 */
     CoreResponse startOrderBatchItem(PendingOrderBatch batch, OrderCommand pending,
                                              long clusterTimestamp, long clusterPosition,
                                              boolean deferCompletion) {
@@ -374,8 +324,7 @@ public final class OrderBatchProcessor {
                 batch.itemOrderCheck = null;
                 if (!laneOrderCheckFailure)
                     requireUnchangedRejectedBatchItem(pending, runtimeRevisionBefore, exception);
-                appendOrderBatchResult(item, ResponseStatus.REJECTED,
-                        exception instanceof ArithmeticException
+                appendOrderBatchResult(item, ResponseStatus.REJECTED, exception instanceof ArithmeticException
                                 ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND);
                 batch.nextIndex++;
             }
@@ -389,9 +338,7 @@ public final class OrderBatchProcessor {
         return finishOrderBatch(batch, pending, clusterTimestamp, clusterPosition);
     }
 
-    /** 本批同品种复用已捕获的只读配置、标记价和资产编号。 */
-    PendingOrderBatch.Decision prepareBatchDecision(
-            PendingOrderBatch batch, String instrumentId) {
+    PendingOrderBatch.Decision prepareBatchDecision(PendingOrderBatch batch, String instrumentId) {
         int index = batch.preparedSymbols.indexOf(instrumentId);
         if (index >= 0) return batch.preparedContextDecisions[index];
         var context = OrderCheckService.context(owner.accountBook(), owner.identities(), instrumentId, batch.clusterTimestamp);
@@ -403,15 +350,13 @@ public final class OrderBatchProcessor {
         int quoteAssetId = baseAsset.equals(quoteAsset) ? baseAssetId : owner.identities().assetId(quoteAsset);
         int settleAssetId = quoteAsset.equals(settleAsset) ? quoteAssetId
                 : baseAsset.equals(settleAsset) ? baseAssetId : owner.identities().assetId(settleAsset);
-        var decision = new PendingOrderBatch.Decision(context, 0,
-                baseAssetId, quoteAssetId, settleAssetId);
+        var decision = new PendingOrderBatch.Decision(context, 0, baseAssetId, quoteAssetId, settleAssetId);
         index = batch.preparedSymbols.size();
         batch.preparedSymbols.add(instrumentId);
         batch.preparedContextDecisions[index] = decision;
         return decision;
     }
 
-    /** 用本批品种判断输入准备固定账户预留工作，绑定当前 Core 序号和项下标，返回同一工作供 Owner 轮询。 */
     private java.util.function.BooleanSupplier beginBatchReservation(PendingOrderBatch batch, long userId,
                                                                     PlaceOrderCommand command, UUID commandId) {
         var decision = prepareBatchDecision(batch, command.instrumentId());
@@ -431,9 +376,7 @@ public final class OrderBatchProcessor {
         owner.commits.publication.request();
     }
 
-    /** 临时切到整批原时间和日志位置。finally 恢复原 Owner 时间位置，账户工作仍由所属 Lane 完成。 */
-    void prepareOrderBatchItem(PendingOrderBatch batch, OrderBatchItem item, long userId,
-                                       UUID commandId) {
+    void prepareOrderBatchItem(PendingOrderBatch batch, OrderBatchItem item, long userId, UUID commandId) {
         long previousTimestamp = owner.currentClusterTimestamp();
         long previousPosition = owner.currentClusterPosition();
         owner.currentClusterTimestamp(batch.clusterTimestamp);
@@ -492,7 +435,6 @@ public final class OrderBatchProcessor {
         return null;
     }
 
-    /** 完成则抛出已有拒绝，再用 Owner 路由索引核对全局订单号和客户身份，保存替换准入及先撤列表。 */
     private boolean collectBatchAmendOrderCheck(PendingOrderBatch batch, long userId) {
         var event = batch.replacementOrderCheckEvent;
         if (!event.complete()) { owner.accountBook().assertAccountLanesHealthy(); return false; }
@@ -514,7 +456,6 @@ public final class OrderBatchProcessor {
         batch.replacementOrderCheck = null;
     }
 
-    /** 撤单交连续同分片片段路径。顺序下单或改单用当前已准入项预先借直达事件，再把固定任务交 Matcher。账户结算事件在撮合前已存在，Owner 后续只收集它。 */
     void submitOrderBatchMatching(OrderCommand pending) {
         PendingOrderBatch batch = pending.orderBatch;
         if (batch == null) return;
@@ -554,12 +495,10 @@ public final class OrderBatchProcessor {
             batch.items.get(batch.nextIndex).captureAdmittedOrder(direct.admittedOrder());
             if (owner.realtimeCapture() != null) batch.items.get(batch.nextIndex).realtimeTakerOrder = batch.items.get(batch.nextIndex).admittedOrder;
         }
-        owner.matcherPipeline().submit(shard, pending.sequence(),
-                prepareOrderBatchMatchingCommand(
+        owner.matcherPipeline().submit(shard, pending.sequence(), prepareOrderBatchMatchingCommand(
                         pending, batch, batch.items.get(batch.nextIndex), shard, direct), direct);
     }
 
-    /** 从当前项起合并连续且路由存在的同分片撤单，保留原项顺序。 */
     void submitCancelBatchChunk(OrderCommand pending, PendingOrderBatch batch) {
         batch.lastMatchingResult = null;
         int shard = orderBatchMatcherShard(batch);
@@ -604,9 +543,7 @@ public final class OrderBatchProcessor {
         owner.matcherPipeline().submit(shard, pending.sequence(), batch.cancelBatchChunkSubmission, direct);
     }
 
-    /** 要求已有槽、批次及 Matcher 事实，不能协调的结果进入故障恢复。 */
-    public CoreResponse completeOrderBatchMatching(long sequence,
-                                                    OrderMatchingResult matchingResult,
+    public CoreResponse completeOrderBatchMatching(long sequence, OrderMatchingResult matchingResult,
                                                     long clusterTimestamp, long clusterPosition) {
         OrderCommand pending = owner.pendingMatching().get(sequence);
         PendingOrderBatch batch = batch(sequence);
@@ -635,9 +572,7 @@ public final class OrderBatchProcessor {
                 batch.itemSettlementEvent = null;
                 batch.lastMatchingResult = null;
                 boolean trackChanges = !batch.laneCommitCompleted();
-                if (trackChanges) {
-                    batch.changedUserIds.add(pending.command().header().userId());
-                }
+                if (trackChanges) batch.changedUserIds.add(pending.command().header().userId());
                 while (batch.nextIndex < batch.cancellationChunkEnd) {
                     OrderBatchItem item = batch.items.get(batch.nextIndex);
                     if (trackChanges && item.status == ResponseStatus.APPLIED)
@@ -648,9 +583,7 @@ public final class OrderBatchProcessor {
                 return startOrderBatchItem(batch, pending, clusterTimestamp, clusterPosition, false);
             }
             throw failOrderBatch(batch, pending, "cancel chunk requires its direct Matcher fact", null);
-        } else {
-            applyCompletedOrderBatchItem(batch, pending, matchingResult);
-        }
+        } else applyCompletedOrderBatchItem(batch, pending, matchingResult);
         if (batch.itemSettlementEvent != null) {
             if (batch.itemSettlementEvent.complete()) {
                 // Owner 尚未回到提交轮询时，直达事件可能已经完成。
@@ -667,7 +600,6 @@ public final class OrderBatchProcessor {
         return startOrderBatchItem(batch, pending, clusterTimestamp, clusterPosition, false);
     }
 
-    /** 收当前项已完成财务验证的账户结算。随后完成项结果、回收事件并开始下一项，运行异常转为批次恢复故障。 */
     public CoreResponse completeOrderBatchItemSettlement(PendingOrderBatch batch, OrderCommand pending,
                                                  long timestamp, long position) {
         try {
@@ -687,7 +619,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 保存当前项 Matcher 事实并校验直达事件、收集执行明细。账户或准入仍待完成则返回，否则结束该项。 */
     void applyCompletedOrderBatchItem(PendingOrderBatch batch, OrderCommand pending,
                                       OrderMatchingResult matchingResult) {
         batch.lastMatchingResult = matchingResult;
@@ -701,7 +632,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 撮合已发生后的异常必须恢复，不能伪装普通拒单或重试同一修改。 */
     private void finishOrderBatchItem(PendingOrderBatch batch, OrderCommand pending,
                                       OrderMatchingResult matchingResult) {
         OrderBatchItem item = batch.items.get(batch.nextIndex);
@@ -720,7 +650,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 标记 Matcher 故障，清未登记触发子单并停止仍占用槽的撮合续步，结束批次账户作用域，再交原运行时生成致命恢复异常。调用方抛出该异常，不能继续当普通项拒绝处理。 */
     public FatalMatchingDivergenceException failOrderBatch(
             PendingOrderBatch batch, OrderCommand pending, String detail, Throwable cause) {
         // 已发生的撮合事实不能在此撤销。
@@ -729,17 +658,13 @@ public final class OrderBatchProcessor {
                 + " detail=" + detail);
         owner.orderChecks().clearQueuedMatching();
         owner.pendingMatching().forEach(value -> {
-            if (value.claimed) {
-                value.resetMatchingContinuation();
-            }
+            if (value.claimed) value.resetMatchingContinuation();
         });
         owner.accountBook().endOrderBatchMutationScope();
         return owner.failMatching(pending, detail, cause);
     }
 
-    /** 要求 PLACE 有准入副本，必要时绑定实时身份并复制非撤单项执行明细。PLACE 和 AMEND 必须使用当前项的直达事件，账户资金事实仍由事件执行，撤单变化由片段收集入口处理。 */
-    void applyOrderBatchMatcherResult(
-            PendingOrderBatch batch, OrderBatchItem item, OrderCommand pending,
+    void applyOrderBatchMatcherResult(PendingOrderBatch batch, OrderBatchItem item, OrderCommand pending,
             OrderMatchingResult matchingResult) {
         if (item.admittedOrder == null && batch.kind == OrderBatchKind.PLACE)
             throw new IllegalStateException("batch place admission receipt is missing");
@@ -771,14 +696,11 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 只把已经决定的状态和结果码写入该项，不编码整批或重新执行账户业务。 */
-    void appendOrderBatchResult(OrderBatchItem item,
-                                ResponseStatus status, CoreResultCode resultCode) {
+    void appendOrderBatchResult(OrderBatchItem item, ResponseStatus status, CoreResultCode resultCode) {
         item.status = status;
         item.resultCode = resultCode;
     }
 
-    /** 开始整批收尾并建立账户位图，收整批账户及财务结算结果，必要时等待最终账户盖戳和响应编码。 */
     public CoreResponse finishOrderBatch(PendingOrderBatch batch, OrderCommand pending,
                                           long clusterTimestamp, long clusterPosition) {
         if (!batch.finishing()) {
@@ -830,8 +752,7 @@ public final class OrderBatchProcessor {
             throw failOrderBatch(batch, pending, "order batch account lane mask mismatch", null);
         }
         try {
-            owner.accountBook().setMetadata(owner.productLine(),
-                    Math.incrementExact(owner.accountBook().revision()));
+            owner.accountBook().setMetadata(owner.productLine(), Math.incrementExact(owner.accountBook().revision()));
             if (pending.completedLaneMask() != pending.expectedLaneMask()) {
                 throw new IllegalStateException("order batch account lane mask mismatch");
             }
@@ -873,28 +794,22 @@ public final class OrderBatchProcessor {
         return owner.finishFactContext(response);
     }
 
-    /** 只初始化一次，从已观察结算位、整批事件和变化用户汇总实际参与账户。 */
     void initializeOrderBatchLaneContext(PendingOrderBatch batch, OrderCommand pending) {
         if (batch.laneContextInitialized()) return;
         long expectedLaneMask = batch.observedSettlementLaneMask;
-        if (batch.settlementEvent != null) {
-            expectedLaneMask |= batch.settlementEvent.requiredLaneMask();
-        }
+        if (batch.settlementEvent != null) expectedLaneMask |= batch.settlementEvent.requiredLaneMask();
         for (int index = 0; index < batch.changedUserIds.size(); index++) {
-            expectedLaneMask |= owner.matchingAdapter().topology().accountLaneMask(
-                    batch.changedUserIds.valueAt(index));
+            expectedLaneMask |= owner.matchingAdapter().topology().accountLaneMask(batch.changedUserIds.valueAt(index));
         }
         batch.actualLaneMask = expectedLaneMask;
         var finalMatchingResult = batch.lastMatchingResult == null
                 ? batch.noNativeCommandResult.withCoreSequenceInPlace(batch.sequence)
                 : batch.lastMatchingResult;
-        pending.result(
-                finalMatchingResult, expectedLaneMask, owner.commits.validAccountLaneMask());
+        pending.result(finalMatchingResult, expectedLaneMask, owner.commits.validAccountLaneMask());
         if (batch.laneCommitCompleted() && expectedLaneMask != 0) pending.completeLanes(expectedLaneMask);
         batch.laneContextInitialized(true);
     }
 
-    /** 要求当前批次及项游标有效，返回当前项需要的 Matcher 分片。 */
     int orderBatchMatcherShard(PendingOrderBatch batch) {
         if (batch == null || batch.nextIndex < 0 || batch.nextIndex >= batch.items.size()) {
             throw new IllegalArgumentException("order batch matcher route is unavailable");
@@ -902,15 +817,13 @@ public final class OrderBatchProcessor {
         return matcherShardForBatchItem(batch, batch.items.get(batch.nextIndex));
     }
 
-    /** 汇总尚未提交项还会用到的分片，已提交的流水整批直接为空。 */
     long remainingMatcherShardMask(PendingOrderBatch batch) {
         long mask = 0;
         if (batch.pipelined && batch.sequence != 0
                 && owner.pendingMatching().get(batch.sequence).isMatchingSubmitted()) return 0;
         int firstUnsubmitted = batch.nextIndex;
         if (batch.itemSettlementEvent != null) {
-            firstUnsubmitted = batch.kind == OrderBatchKind.CANCEL
-                    ? batch.cancellationChunkEnd : batch.nextIndex + 1;
+            firstUnsubmitted = batch.kind == OrderBatchKind.CANCEL ? batch.cancellationChunkEnd : batch.nextIndex + 1;
         }
         for (int index = firstUnsubmitted; index < batch.items.size(); index++) {
             if (batch.kind != OrderBatchKind.PLACE && owner.activeOrderIndex().activeOrderRoute(
@@ -939,7 +852,6 @@ public final class OrderBatchProcessor {
                 : batch.decodedCommand.matcherShard(owner.matchingAdapter(), instrumentId);
     }
 
-    /** 开启原命令事实及批次变更作用域，取得整批提交权并开始发布积累。 */
     void beginOrderBatchCommitContext(PendingOrderBatch batch, OrderCommand pending) {
         owner.activateFactContext(pending.command(), pending.fingerprint());
         owner.resultBuilder.beginCommand();
@@ -948,7 +860,6 @@ public final class OrderBatchProcessor {
         owner.commits.publication.begin();
     }
 
-    /** 独立预备撤单可直接建上下文。其他流水批次要求 Owner 已登记准入且事件成功完成，再收集释放整批准入并请求发布。 */
     public void beginPipelinedOrderBatchCommit(PendingOrderBatch batch, OrderCommand pending) {
         PlaceBatchCheckEvent orderCheck = batch.placeBatchOrderCheckEvent;
         boolean preparedCancel = pending.clusterIndependent && batch.kind == OrderBatchKind.CANCEL;
@@ -965,7 +876,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 只有前面各批均已登记流水品种且候选全部品种不重叠时返回假。否则按既有依赖规则认为冲突。 */
     boolean conflictsWithEarlierPipelinedBatch(PendingOrderBatch candidate) {
         if (activePipelinedOrderBatches != pendingBatchCount() - 1) return true;
         for (OrderBatchItem item : candidate.items) {
@@ -993,7 +903,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 按 PLACE、CANCEL 或 AMEND 已解码批次借上下文并逐项保存输入。 */
     PendingOrderBatch decodeOrderBatch(CoreMessage message, DecodedOrderCommand decodedCommand,
                                                long clusterTimestamp, long clusterPosition) {
         CoreMessageType type = message.header().messageType();
@@ -1032,15 +941,13 @@ public final class OrderBatchProcessor {
             batch.decodedCommand = decodedCommand;
             for (int i = 0; i < count; i++) {
                 AmendOrderCommand value = orders.get(i);
-                batch.addItem(value.replacementOrderId(), value.originalOrderId(),
-                        value.replacementOrderId(), value);
+                batch.addItem(value.replacementOrderId(), value.originalOrderId(), value.replacementOrderId(), value);
             }
             return batch;
         }
         throw new IllegalArgumentException("unsupported order batch type");
     }
 
-    /** 从 Owner 池中取第一个容量足够的上下文并移出池，没有则按项数创建，再绑定本批种类和原日志元数据。 */
     PendingOrderBatch acquireOrderBatchPending(
             OrderBatchKind kind, int itemCount, long clusterTimestamp, long clusterPosition) {
         PendingOrderBatch selected = null;
@@ -1056,7 +963,6 @@ public final class OrderBatchProcessor {
         return selected.initialize(kind, clusterTimestamp, clusterPosition);
     }
 
-    /** 空批次直接返回。否则解除品种登记及改单事件，清理对象后在池未满时归池。 */
     void releaseOrderBatchPending(PendingOrderBatch batch) {
         if (batch == null) return;
         unregisterPipelinedBatchSymbols(batch);
@@ -1065,7 +971,6 @@ public final class OrderBatchProcessor {
         if (orderBatchPendingPool.size() < owner.configuration().maxPendingMatching()) orderBatchPendingPool.addFirst(batch);
     }
 
-    /** PLACE 留到实际准入检查。撤改单只用 Owner 稳定路由核对已有原单归属，缺失订单留到各项准入判定，不跨线程读账户订单表。 */
     void validateOrderBatchIdentity(PendingOrderBatch batch, long userId) {
         if (batch.kind == OrderBatchKind.PLACE) return;
         for (OrderBatchItem item : batch.items) {
@@ -1078,9 +983,7 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 对尚未交账户处理的拒绝项检查全局修订未变。若已经变化则结束批次作用域并报告恢复故障。 */
-    void requireUnchangedRejectedBatchItem(OrderCommand pending,
-                                           long runtimeRevisionBefore,
+    void requireUnchangedRejectedBatchItem(OrderCommand pending, long runtimeRevisionBefore,
                                            RuntimeException exception) {
         if (owner.accountBook().revision() != runtimeRevisionBefore) {
             owner.accountBook().endOrderBatchMutationScope();
@@ -1088,7 +991,6 @@ public final class OrderBatchProcessor {
         }
     }
 
-    /** 要求当前项已有直达事件，保存原先撤路由，再按下单准入副本或改单解析准入准备槽内固定 Matcher 任务。 */
     java.util.function.Supplier<?> prepareOrderBatchMatchingCommand(
             OrderCommand pending, PendingOrderBatch batch, OrderBatchItem item, int shard,
             com.surprising.aeron.service.settlement.TradeSettlement direct) {
@@ -1115,7 +1017,6 @@ public final class OrderBatchProcessor {
         private long userId;
         private int shard;
 
-        /** 把已固定的执行器、槽、批次、用户和分片放进本批复用任务，供 Matcher 之后调用。 */
         void prepare(OrderBatchProcessor executor, OrderCommand pending, PendingOrderBatch batch, long userId, int shard) {
             this.executor = executor;
             this.pending = pending;
@@ -1124,7 +1025,6 @@ public final class OrderBatchProcessor {
             this.shard = shard;
         }
 
-        /** 在任务无人借用后解除本轮引用并清原语参数，保留对象。 */
         void clear() {
             executor = null;
             pending = null;
@@ -1133,7 +1033,6 @@ public final class OrderBatchProcessor {
             shard = 0;
         }
 
-        /** 在 Matcher 准备该用户的品种路由，再逐项执行已准入流水批次。任务执行前必须已取得完整输入。 */
         @Override
         public Object get() {
             executor.owner.matchingAdapter().prepareOrderRoutes(userId, batch.preparedSymbols);
@@ -1149,10 +1048,8 @@ public final class OrderBatchProcessor {
         private int shard;
         private int start;
         private int chunkEnd;
-        /** 撤单片段预先准备并持有发布租约的直达结算事件。 */
         private com.surprising.aeron.service.settlement.TradeSettlement direct;
 
-        /** 保存本次同分片撤单片段的起止游标、命令槽及直达事件，供 Matcher 顺序执行。 */
         void prepare(OrderBatchProcessor executor, OrderCommand pending, PendingOrderBatch batch, int shard,
                      int start, int chunkEnd, com.surprising.aeron.service.settlement.TradeSettlement direct) {
             this.executor = executor;
@@ -1164,7 +1061,6 @@ public final class OrderBatchProcessor {
             this.direct = direct;
         }
 
-        /** 任务交接结束后清执行器、槽、批次、事件及范围，供下一片段复用。 */
         void clear() {
             executor = null;
             pending = null;
@@ -1175,7 +1071,6 @@ public final class OrderBatchProcessor {
             direct = null;
         }
 
-        /** 在 Matcher 按片段原顺序逐项撤单，局部下标从零写直达事件。 */
         @Override
         public Object get() {
             exchange.core2.core.common.MatcherResult firstNative = null;
@@ -1191,5 +1086,4 @@ public final class OrderBatchProcessor {
             return firstNative;
         }
     }
-
 }

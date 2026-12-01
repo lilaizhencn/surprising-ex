@@ -24,16 +24,10 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class OrderMatchingFlow {
-
-    /** 组织本条交接链的所属交易运行时，不复制各线程业务事实。 */
     private final TradingCore owner;
 
-    /** 保存非空所属运行时引用，不创建第二份交易状态。 */
-    public OrderMatchingFlow(TradingCore owner) {
-        this.owner = java.util.Objects.requireNonNull(owner);
-    }
+    public OrderMatchingFlow(TradingCore owner) { this.owner = java.util.Objects.requireNonNull(owner); }
 
-    /** 若已有待命令，仍占新 Core 序号并登记有序拒绝项，先返回 MATCHING_PENDING，等待前序退休。队列为空时直接记录源水位和幂等拒绝结果后返回。 */
     CoreResponse recordRejectedMatching(CoreMessage message, TradingCore.SourceKey sourceKey,
                                         CommandFingerprint fingerprint, CoreResultCode resultCode) {
         if (!owner.pendingMatching().isEmpty()) {
@@ -45,8 +39,7 @@ public final class OrderMatchingFlow {
             pending.rejectMatching(resultCode);
             owner.pendingMatching().completeSubmission(sequence);
             owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
-            return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK,
-                    CoreResultCode.MATCHING_PENDING, sequence,
+            return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, CoreResultCode.MATCHING_PENDING, sequence,
                     TradingCore.EMPTY_RESPONSE_DATA);
         }
         long sequence = owner.nextAppliedSequence();
@@ -58,12 +51,10 @@ public final class OrderMatchingFlow {
                 sequence, TradingCore.EMPTY_RESPONSE_DATA);
     }
 
-    /** 退休前解除生命周期范围，确认替换/下单准入已收齐，必要时取消已无后续执行的 Matcher 等待并释放收据。返回可复用原槽，异常不会回滚此前已解除的辅助记录。 */
     public OrderCommand removePendingMatching(long sequence) {
         owner.orderChecks().releasePendingLifecycle(sequence);
         int shard = owner.pendingMatching().submissionShard(sequence);
-        boolean releasesSubmissionHead = shard >= 0
-                && owner.pendingMatching().isSubmissionHead(sequence, shard);
+        boolean releasesSubmissionHead = shard >= 0 && owner.pendingMatching().isSubmissionHead(sequence, shard);
         OrderCommand current = owner.pendingMatching().get(sequence);
         if (current != null) {
             if (current.replacementOrderCheck() != null) {
@@ -90,22 +81,19 @@ public final class OrderMatchingFlow {
         return removed;
     }
 
-    /** 只检查序号仍在待队列且高于已提交水位，不在此递增或写入已提交水位。 */
     public void commitMatchingSequence(long sequence) {
         if (!owner.pendingMatching().contains(sequence) || sequence <= owner.committedCoreSequence()) {
             throw new IllegalStateException("matching sequence is not pending above the committed watermark");
         }
     }
 
-    /** 固定命令的 Cluster 独立模式，可复用已准备分片，然后入队并为非批量命令登记分片提交顺序。 */
     void putPendingMatching(OrderCommand pending) {
         pending.clusterIndependent = owner.clusterPipelineOrderCheck();
         if (owner.pendingMatching().size() >= owner.pendingMatching().capacity()) {
             throw new IllegalStateException("matching pending capacity is exhausted");
         }
         try {
-            if (owner.clusterPipelineOrderCheck()
-                    && owner.preparedRouteUserLaneBit() != 0
+            if (owner.clusterPipelineOrderCheck() && owner.preparedRouteUserLaneBit() != 0
                     && owner.preparedRouteMatcherShard() >= 0) {
                 pending.cachedMatcherShard(owner.preparedRouteMatcherShard());
             }
@@ -122,7 +110,6 @@ public final class OrderMatchingFlow {
         }
     }
 
-    /** 优先返回槽缓存，否则从生命周期或普通命令路由取得品种并计算分片。 */
     public int matcherShard(OrderCommand pending) {
         int cached = pending.cachedMatcherShard();
         if (cached >= 0) return cached;
@@ -136,7 +123,6 @@ public final class OrderMatchingFlow {
         return shard;
     }
 
-    /** 按强平批次动作顺序与账户校验收据挑出 PLANNED/ORDERED 且需要撤单的工作，使用剩余撤单预算分页，返回固定外层列表，不再执行账户强平。 */
     List<CancellationOrder> batchCancellationOrders(OrderCommand pending) {
         var command = pending.decodedCommand().liquidationBatch();
         List<CancellationOrder> orders = new ArrayList<>();
@@ -157,7 +143,6 @@ public final class OrderMatchingFlow {
         return orders;
     }
 
-    /** 等待本分片提交头及替换/强平校验，准备 Lane 结果目标。未就绪时直接返回，不在 Owner 阻塞等 Lane。 */
     void submitMatching(OrderCommand pending) {
         boolean batchContinuation = pending.orderBatch != null && pending.orderBatch.commitStarted()
                 && pending.orderBatch.nextIndex > 0 && pending.isMatchingSubmitted();
@@ -168,8 +153,7 @@ public final class OrderMatchingFlow {
         pending.prepareLaneResultTarget(owner.responseSlotPool());
         if (pending.orderBatch != null) {
             owner.batches().submitOrderBatchMatching(pending);
-            if (pending.isMatchingSubmitted()
-                    && owner.pendingMatching().submissionShard(pending.sequence()) >= 0
+            if (pending.isMatchingSubmitted() && owner.pendingMatching().submissionShard(pending.sequence()) >= 0
                     && owner.batches().remainingMatcherShardMask(pending.orderBatch) == 0)
                 owner.matchingProgress.submissionCompleted(pending);
             return;
@@ -200,7 +184,6 @@ public final class OrderMatchingFlow {
         if (pending.placeOrderCheck() == null) owner.matchingProgress.submissionCompleted(pending);
     }
 
-    /** 空列表返回负一，全部同分片返回该号，遇到混合分片返回负二。 */
     int singleMatcherShard(List<CancellationOrder> orders) {
         int shardId = -1;
         for (var order : orders) {
@@ -211,13 +194,11 @@ public final class OrderMatchingFlow {
         return shardId;
     }
 
-    /** 普通命令用缓存静态路由，批次按当前批次项的目标分片决定提交顺序。 */
     int pendingSubmissionShard(OrderCommand pending) {
         PendingOrderBatch batch = pending.orderBatch;
         return batch == null ? matcherShard(pending) : owner.batches().orderBatchMatcherShard(batch);
     }
 
-    /** 要求同步辅助结果非空且 Core 序号匹配，再保存到严格占用槽并增加调度修订，已有结果的保留规则由槽实现决定。 */
     public void publishMatchingCompletion(long sequence, OrderMatchingResult.Control result) {
         if (result == null || result.nativeCoreSequence() != sequence) {
             throw new IllegalStateException("synchronous matcher returned an invalid result");
@@ -226,7 +207,6 @@ public final class OrderMatchingFlow {
         owner.pendingMatching().progressChanged();
     }
 
-    /** 准入未完成检查 Lane 健康后返回假。 */
     boolean collectReplaceOrderCheckIfReady(OrderCommand pending) {
         var event = pending.replacementOrderCheck();
         if (event == null || pending.matchingOrderCheck() != null || pending.hasMatchingRejection()) return true;
@@ -273,7 +253,6 @@ public final class OrderMatchingFlow {
         return true;
     }
 
-    /** 只在第一次 Owner 收据收集时保存准入或拒绝，随后推进分片提交顺序。 */
     public boolean collectPlaceOrderCheckIfReady(OrderCommand pending) {
         if (pending == null || pending.placeOrderCheck() == null) return true;
         var orderCheck = pending.placeOrderCheck();
@@ -299,7 +278,6 @@ public final class OrderMatchingFlow {
         return true;
     }
 
-    /** 只有 Owner 已收齐且 Matcher 已消费该收据时，取走并归还下单准入事件。 */
     void releasePlaceOrderCheckIfConsumed(OrderCommand pending) {
         if (pending != null && pending.placeOrderCheckOwnerCollected()
                 && pending.placeOrderCheck() != null && pending.placeOrderCheck().matcherConsumed()) {
@@ -314,13 +292,11 @@ public final class OrderMatchingFlow {
         }
     }
 
-    /** 检查槽池仍占用完整序号且已登记拒绝码，不要求该槽此刻一定已链接到全局队列。 */
     public boolean hasPendingMatchingRejection(long sequence) {
         return owner.pendingMatching().claimed(sequence)
                 && owner.pendingMatching().required(sequence).hasMatchingRejection();
     }
 
-    /** 控制命令准备有序撤单任务。交易命令把槽上已有的先撤路由交给 Matcher。 */
     Supplier<?> prepareMatchingCommand(OrderCommand pending,
             com.surprising.aeron.service.settlement.TradeSettlement direct) {
         if (isControlCommand(pending)) return prepareControlCancellations(pending);
@@ -387,58 +363,44 @@ public final class OrderMatchingFlow {
         return pending.prepareControlMatching(owner, orders);
     }
 
-    /** 把先撤订单号按当前活动索引转成路由身份，已经没有路由的订单跳过，空结果共用空表。 */
     List<CancellationOrder> preMatchingCancellationOrders(OrderCommand pending) {
         List<Long> orderIds = pending.preMatchingCancellationOrderIds();
         if (orderIds.isEmpty()) return List.of();
         ArrayList<CancellationOrder> orders = new ArrayList<>(orderIds.size());
         for (long orderId : orderIds) {
             var order = owner.activeOrderIndex().activeOrderRoute(orderId);
-            if (order != null) {
-                orders.add(new CancellationOrder(order.orderId(), order.userId(), order.instrumentId()));
-            }
+            if (order != null) orders.add(new CancellationOrder(order.orderId(), order.userId(), order.instrumentId()));
         }
         return orders.isEmpty() ? List.of() : orders;
     }
 
 public static final class Progress {
-    /** 当前 Owner 运行时及其现有队列/事件入口。 */
     private final TradingCore owner;
     private long readyShardMask;
     private long nextHealthCheckNs = System.nanoTime();
 
-    /** 保存非空所属运行时，使用既有命令和事件结构推进，不创建新工作线程。 */
-    public Progress(TradingCore owner) {
-        this.owner = java.util.Objects.requireNonNull(owner);
-    }
+    public Progress(TradingCore owner) { this.owner = java.util.Objects.requireNonNull(owner); }
 
-    /** 合法非负分片释放提交头后置就绪位，外层保证分片在 long 位范围内。 */
-    void submissionHeadReleased(int shard) {
-        if (shard >= 0) readyShardMask |= 1L << shard;
-    }
+    void submissionHeadReleased(int shard) { if (shard >= 0) readyShardMask |= 1L << shard; }
 
-    /** 检查各分片是否仍有提交头，有则置位，提示批量结束后重试后继命令。 */
     void batchCompleted() {
         for (int shard = 0; shard < owner.matchingAdapter().topology().matchingEngineCount(); shard++) {
             if (owner.pendingMatching().submissionHead(shard) != null) readyShardMask |= 1L << shard;
         }
     }
 
-    /** 不是本分片提交头则延后。 */
     boolean submissionDeferred(long sequence) {
         OrderCommand pending = owner.pendingMatching().get(sequence);
         if (pending != null) {
             int shardId = owner.matchingFlow.pendingSubmissionShard(pending);
             if (!owner.pendingMatching().isSubmissionHead(sequence, shardId)) return true;
         }
-        if (!owner.batches().hasPendingBatches() || sequence <= owner.batches().firstBatch().sequence)
-            return false;
+        if (!owner.batches().hasPendingBatches() || sequence <= owner.batches().firstBatch().sequence) return false;
         return pending == null || !pending.clusterIndependent
                 || (owner.batches().remainingMatcherShardMask(owner.batches().firstBatch())
                     & (1L << owner.matchingFlow.pendingSubmissionShard(pending))) != 0;
     }
 
-    /** 更新调度修订、解除当前分片提交链接，若有批次、后继或延后项则置位重试。 */
     public void submissionCompleted(OrderCommand pending) {
         owner.pendingMatching().progressChanged();
         int shard = owner.matchingFlow.pendingSubmissionShard(pending);
@@ -450,7 +412,6 @@ public static final class Progress {
         }
     }
 
-    /** 先收准入就绪分片提示，逐就绪分片只推进提交头。失败则清理准备数据，单项保留已知拒绝，多项转顺序准入。普通 PLACE 可以先提交 Matcher 等收据，顺序批次项仍由批次执行器拥有游标。 */
     public void progressPlaceBatchOrderChecks() {
         drainPlaceOrderCheckNotifications();
         if (readyShardMask == 0 && hasDeferredMatchingSubmission()) {
@@ -470,8 +431,7 @@ public static final class Progress {
                 }
                 var orderCheck = pending.placeOrderCheck();
                 PendingOrderBatch orderBatch = pending.orderBatch;
-                PlaceBatchCheckEvent batchOrderCheck = orderBatch == null
-                        ? null : orderBatch.placeBatchOrderCheckEvent;
+                PlaceBatchCheckEvent batchOrderCheck = orderBatch == null ? null : orderBatch.placeBatchOrderCheckEvent;
                 if (pending != null && pending.hasMatchingRejection()) {
                     readyShardMask &= ~shardBit;
                     break;
@@ -505,8 +465,7 @@ public static final class Progress {
                         orderBatch.pipelined = false;
                         orderBatch.sequentialOrderCheck = true;
                         // 只有一项时，Lane 已校验并回滚，无需重做部分批次准入。
-                        if (orderBatch.items.size() == 1
-                                && (rejection instanceof CoreStateRejectedException
+                        if (orderBatch.items.size() == 1 && (rejection instanceof CoreStateRejectedException
                                 || rejection instanceof ArithmeticException
                                 || rejection instanceof IllegalArgumentException)) {
                             CoreResultCode code = rejection instanceof CoreStateRejectedException stateRejection
@@ -539,8 +498,7 @@ public static final class Progress {
                     if (!pending.isMatchingSubmitted()) {
                         owner.batches().submitPipelinedPlaceBatch(pending, orderBatch);
                         pending.matchingSubmitted();
-                        if (owner.batches().remainingMatcherShardMask(orderBatch) == 0)
-                            submissionCompleted(pending);
+                        if (owner.batches().remainingMatcherShardMask(orderBatch) == 0) submissionCompleted(pending);
                     }
                     if (owner.pendingMatching().isSubmissionHead(pending.sequence(), shard)) {
                         readyShardMask &= ~shardBit;
@@ -558,12 +516,10 @@ public static final class Progress {
         }
     }
 
-    /** 取清运行时账户准入的分片就绪位并合入本地提示，不在这里取走准入 payload。 */
     void drainPlaceOrderCheckNotifications() {
         readyShardMask |= owner.accountBook().takeAccountOrderCheckReadyShardMask();
     }
 
-    /** 比较最早延后命令和未激活批次的 Core 序号，先推进较早项。流水批次可尝试并行激活，顺序准入必须等到全局队首，使用原时间、位置和来源恢复延后命令。 */
     public void submitDeferredMatchingAfterBatch() {
         while (!owner.pendingMatching().isEmpty()) {
             PendingOrderBatch batch = owner.batches().firstBatch();
@@ -575,9 +531,7 @@ public static final class Progress {
                 batch = null;
             } else if (batch != null && !batch.activated()) {
                 pending = owner.pendingMatching().get(batch.sequence);
-            } else {
-                return;
-            }
+            } else return;
             if (batch != null && !batch.activated()) {
                 if (owner.batches().tryActivatePipelinedOrderBatch(batch, pending)) continue;
                 // 顺序准入共用当前回滚/提交边界，前序命令尚能发布该边界时不能启动。
@@ -596,16 +550,13 @@ public static final class Progress {
         }
     }
 
-    /** 检查跨分片撤单、分片就绪位、运行时/Matcher 通知或 Owner 本地续步是否仍需推进，不代表命令已经完成。 */
     public boolean hasDrainWork() {
-        return owner.crossShardCancellations().hasPending()
-                || readyShardMask != 0
+        return owner.crossShardCancellations().hasPending() || readyShardMask != 0
                 || owner.accountBook().hasMatchingNotifications()
                 || owner.matcherPipeline().hasMatchingCompletions()
                 || hasLocalMatchingWork();
     }
 
-    /** 各推进一次跨分片控制、下单收据、分片提交及 Matcher/结算通知，更新待队列修订。 */
     public void drainMatchingCompletions() {
         if (owner.crossShardCancellations().hasPending()) owner.crossShardCancellations().poll();
         drainPlaceOrderCheckCompletions();
@@ -620,7 +571,6 @@ public static final class Progress {
         if (owner.accountBook().hasSettlementNotifications()) owner.commits.drainMatcherSettlementCompletions();
     }
 
-    /** 未提交项只唤起其分片，已提交项尝试由 Owner 收据收集并记进展，准入数据保留在原事件。 */
     private void drainPlaceOrderCheckCompletions() {
         long readyLanes = owner.accountBook().takePlaceOrderCheckReadyLaneMask();
         while (readyLanes != 0) {
@@ -639,7 +589,6 @@ public static final class Progress {
         }
     }
 
-    /** 判断没有新通知时是否仍有资金派发、批次激活/提交或可就绪队首等本地工作。 */
     public boolean hasLocalMatchingWork() {
         if (readyShardMask != 0 || owner.commits.hasFinancialDispatchWork()) return true;
         OrderCommand head = owner.pendingMatching().get(owner.pendingMatching().firstSequence());
@@ -653,17 +602,12 @@ public static final class Progress {
 
     private boolean hasDeferredMatchingSubmission() {
         OrderCommand head = owner.pendingMatching().get(owner.pendingMatching().firstSequence());
-        return head != null && !head.hasMatchingRejection()
-                && !head.isMatchingSubmitted() && !head.deferredMatching()
+        return head != null && !head.hasMatchingRejection() && !head.isMatchingSubmitted() && !head.deferredMatching()
                 && head.orderBatch == null;
     }
 
-    /** 用当前 nanoTime 检查通知及周期性健康状态。 */
-    public boolean hasNotifications() {
-        return hasNotifications(System.nanoTime());
-    }
+    public boolean hasNotifications() { return hasNotifications(System.nanoTime()); }
 
-    /** 空路径最多约每毫秒主动检查一次 Owner 健康，避免故障 Lane 没发通知而永远不被发现。 */
     public boolean hasNotifications(long now) {
         if (now - nextHealthCheckNs >= 0) {
             owner.assertHealthy();
@@ -672,7 +616,6 @@ public static final class Progress {
         return owner.accountBook().hasMatchingNotifications() || owner.matcherPipeline().hasMatchingCompletions();
     }
 }
-
 }
 
 final class ControlMatchCallback implements Supplier<Object> {
@@ -689,16 +632,11 @@ final class ControlMatchCallback implements Supplier<Object> {
         this.orders = Objects.requireNonNull(orders);
     }
 
-    void clear() {
-        owner = null;
-        orders = null;
-    }
+    void clear() { owner = null; orders = null; }
 
     @Override
     public Object get() {
-        return owner.matchingAdapter().cancelControlOrders(
-                slot.coreSequence,
-                slot.command().header().commandId(),
+        return owner.matchingAdapter().cancelControlOrders(slot.coreSequence, slot.command().header().commandId(),
                 slot.command().header().submittedAtEpochMillis(),
                 orders);
     }
@@ -871,18 +809,13 @@ final class SettlementCallback implements BooleanSupplier {
         this.work = Objects.requireNonNull(work);
     }
 
-    void clear() {
-        coordinator = null;
-        work = null;
-    }
+    void clear() { coordinator = null; work = null; }
 
     @Override
     public boolean getAsBoolean() {
         if (!work.poll()) return false;
         coordinator.owner().resultBuilder.beginChangedUsers();
-        for (long user : work.selectedUsers()) {
-            coordinator.owner().resultBuilder.addChangedUser(user);
-        }
+        for (long user : work.selectedUsers()) coordinator.owner().resultBuilder.addChangedUser(user);
         coordinator.owner().resultBuilder.commandSettlementProgress = work.result();
         coordinator.publication.request();
         return true;
@@ -916,4 +849,3 @@ final class LiquidationCallback implements BooleanSupplier {
         return true;
     }
 }
-

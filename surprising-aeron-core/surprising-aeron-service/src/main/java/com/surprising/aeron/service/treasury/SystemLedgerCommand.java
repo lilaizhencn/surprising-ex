@@ -29,7 +29,6 @@ public abstract class SystemLedgerCommand {
 
     protected boolean financialScopeComplete() { return true; }
 
-    /** 同步记账。业务拒绝恢复财库前值，其他异常交外层故障边界。 */
     public final void apply(SystemFunds ledger) {
         rejection = null;
         scopeClosed = false;
@@ -46,9 +45,7 @@ public abstract class SystemLedgerCommand {
         }
     }
 
-    protected final void requireLedgerAccepted() {
-        if (rejection != null) throw rejection;
-    }
+    protected final void requireLedgerAccepted() { if (rejection != null) throw rejection; }
 
     public final boolean allowsRiskInput() { return scopeCompleted; }
 
@@ -69,7 +66,6 @@ public abstract class SystemLedgerCommand {
         scopeClosed = true;
     }
 
-    /** 同步核对资金并应用持仓索引。 */
     public final void validateFunds(boolean externalAdjustment) {
         requireLedgerAccepted();
         if (!scopeCompleted) throw new IllegalStateException("Ledger financial scope is incomplete");

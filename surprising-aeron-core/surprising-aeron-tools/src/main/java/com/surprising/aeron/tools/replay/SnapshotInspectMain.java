@@ -8,9 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public final class SnapshotInspectMain {
-
-    private SnapshotInspectMain() {
-    }
+    private SnapshotInspectMain() {}
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) {

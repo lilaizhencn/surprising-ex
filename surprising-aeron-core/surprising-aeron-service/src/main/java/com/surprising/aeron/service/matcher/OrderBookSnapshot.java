@@ -12,11 +12,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** 原生订单簿快照清单，配对产品线、拓扑、Core 水位与业务哈希、引擎哈希、注册表和序列化模块。账户和原生订单簿的逐项核对仍由恢复引擎负责。 */
-public record OrderBookSnapshot(
-        ProductLine productLine,
-        LaneTopology topology,
-        long snapshotId,
-        long coreSequence,
+public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, long snapshotId, long coreSequence,
         long matcherSequence,
         List<ShardProgress> matcherShardProgress,
         long coreBusinessStateHash,
@@ -24,11 +20,8 @@ public record OrderBookSnapshot(
         Map<String, Integer> symbols,
         Set<Long> users,
         List<SerializedModule> modules) {
-
     /** 保存一份订单簿分片的执行进度，把分片身份和已经到达的撮合序号放在一起。 */
     public record ShardProgress(int matcherShardId, long matcherSequence) {
-
-        /** 拒绝超出编号下界的分片和负撮合序号，避免携带无效游标参与提交或恢复检查。 */
         public ShardProgress {
             if (matcherShardId < -1 || matcherSequence < 0) {
                 throw new IllegalArgumentException("invalid matcher shard progress");
@@ -36,10 +29,8 @@ public record OrderBookSnapshot(
         }
     }
 
-    /** 分片进度必须按负一到最后撮合分片的完整顺序。每类引擎模块实例必须齐全、唯一且编号有效，各模块序号在零到 matcherSequence 之间，并要求最大模块序号恰好等于该水位。 */
     public OrderBookSnapshot {
-        if (productLine == null || topology == null
-                || snapshotId <= 0 || coreSequence < 0
+        if (productLine == null || topology == null || snapshotId <= 0 || coreSequence < 0
                 || matcherSequence < 0 || matcherShardProgress == null || symbols == null || users == null
                 || modules == null || modules.isEmpty()) {
             throw new IllegalArgumentException("invalid matcher snapshot manifest");
@@ -55,9 +46,7 @@ public record OrderBookSnapshot(
             }
         }
         for (Long userId : users) {
-            if (userId == null || userId <= 0) {
-                throw new IllegalArgumentException("invalid matcher registries");
-            }
+            if (userId == null || userId <= 0) throw new IllegalArgumentException("invalid matcher registries");
         }
         if (matcherShardProgress.size() != topology.matchingEngineCount() + 1) {
             throw new IllegalArgumentException("incomplete matcher shard progress");
@@ -81,17 +70,13 @@ public record OrderBookSnapshot(
                 }
                 matching[module.instanceId()] = true;
 
-            } else {
-                throw new IllegalArgumentException("unsupported matcher module");
-            }
+            } else throw new IllegalArgumentException("unsupported matcher module");
         }
-        if (modules.size() != topology.matchingEngineCount()
-                || maximumModuleSequence != matcherSequence) {
+        if (modules.size() != topology.matchingEngineCount() || maximumModuleSequence != matcherSequence) {
             throw new IllegalArgumentException("incomplete matcher snapshot modules");
         }
     }
 
-    /** 逐项要求产品线、Core 序号和业务哈希与清单相同。不在此重算引擎哈希、核对模块内容或执行恢复。 */
     public void verifyCoreManifest(ProductLine expectedProductLine, long expectedCoreSequence,
                                    long expectedBusinessStateHash) {
         if (expectedProductLine != productLine || expectedCoreSequence != coreSequence

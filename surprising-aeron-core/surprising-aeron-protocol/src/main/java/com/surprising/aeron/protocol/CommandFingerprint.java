@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.Objects;
 
 public final class CommandFingerprint {
-
     public static final int LENGTH = 32;
     private static final int CANONICAL_VERSION = 2;
     private static final int HEADER_LENGTH = Integer.BYTES * 6 + Long.BYTES;
@@ -15,13 +14,9 @@ public final class CommandFingerprint {
     private final boolean slotValue;
     private boolean initialized;
 
-    private CommandFingerprint(byte[] value) {
-        this(value, false);
-    }
+    private CommandFingerprint(byte[] value) { this(value, false); }
 
-    private CommandFingerprint(byte[] value, boolean owned) {
-        this(value, owned, false);
-    }
+    private CommandFingerprint(byte[] value, boolean owned) { this(value, owned, false); }
 
     private CommandFingerprint(byte[] value, boolean owned, boolean slotValue) {
         if (value.length != LENGTH) {
@@ -32,10 +27,7 @@ public final class CommandFingerprint {
         initialized = !slotValue;
     }
 
-    /** The owning decoder or result record may overwrite this metadata only between its leases. */
-    public static CommandFingerprint reusableSlot() {
-        return new CommandFingerprint(new byte[LENGTH], true, true);
-    }
+    public static CommandFingerprint reusableSlot() { return new CommandFingerprint(new byte[LENGTH], true, true); }
 
     public boolean isSlotValue() { return slotValue; }
 
@@ -62,9 +54,7 @@ public final class CommandFingerprint {
         if (slotValue && !initialized) throw new IllegalStateException("fingerprint slot is not leased");
     }
 
-    public static CommandFingerprint of(CoreMessage message) {
-        return new Calculator().of(message);
-    }
+    public static CommandFingerprint of(CoreMessage message) { return new Calculator().of(message); }
 
     /** One serial producer owns the digest/header; only ofBorrowed opts into an input lease. */
     public static final class Calculator {
@@ -121,21 +111,13 @@ public final class CommandFingerprint {
     }
 
     public static CommandFingerprint fromBytes(byte[] value) {
-        if (value == null) {
-            throw new ProtocolException("command fingerprint is required");
-        }
+        if (value == null) throw new ProtocolException("command fingerprint is required");
         return new CommandFingerprint(value);
     }
 
-    public byte[] bytes() {
-        requireInitialized();
-        return value.clone();
-    }
+    public byte[] bytes() { requireInitialized(); return value.clone(); }
 
-    public byte byteAt(int index) {
-        requireInitialized();
-        return value[index];
-    }
+    public byte byteAt(int index) { requireInitialized(); return value[index]; }
 
     @Override
     public boolean equals(Object other) {
@@ -146,18 +128,13 @@ public final class CommandFingerprint {
     }
 
     @Override
-    public int hashCode() {
-        requireInitialized();
-        return Arrays.hashCode(value);
-    }
+    public int hashCode() { requireInitialized(); return Arrays.hashCode(value); }
 
     @Override
     public String toString() {
         requireInitialized();
         StringBuilder result = new StringBuilder(value.length * 2);
-        for (byte byteValue : value) {
-            result.append(String.format("%02x", Byte.toUnsignedInt(byteValue)));
-        }
+        for (byte byteValue : value) result.append(String.format("%02x", Byte.toUnsignedInt(byteValue)));
         return result.toString();
     }
 

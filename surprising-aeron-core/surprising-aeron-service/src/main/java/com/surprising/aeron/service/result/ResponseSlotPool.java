@@ -22,7 +22,6 @@ public final class ResponseSlotPool {
     private final int slotCount;
     private final boolean isPowerOfTwo;
     private final int slotMask;
-    /** 并发借槽的轮转起点计数器。 */
     private final AtomicInteger allocateCursor = new AtomicInteger();
 
     private final int identityMask;
@@ -33,7 +32,6 @@ public final class ResponseSlotPool {
 
     /** 一次响应编码可使用的数组描述符，保存池归属和槽号。 */
     public static final class Slot {
-        /** 借出底层数组，必须遵守描述符借用期并另带有效长度。 */
         @Accessors(fluent = true, chain = false)
         @Getter
         byte[] storage;
@@ -47,20 +45,14 @@ public final class ResponseSlotPool {
             this.slotIndex = slotIndex;
         }
 
-        /** 复用底层数组对应的 ByteBuffer 并清读写位置。 */
         public java.nio.ByteBuffer writer() {
             if (writer == null || writer.array() != storage) writer = java.nio.ByteBuffer.wrap(storage);
             return writer.clear();
         }
-
 }
 
-    /** 按 Owner 命令窗口配置计算固定槽数，使用默认每槽六十四 KiB 容量建池。 */
-    public ResponseSlotPool() {
-        this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone());
-    }
+    public ResponseSlotPool() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()); }
 
-    /** 读取 JVM 命令窗口配置，按至少六十四的窗口预算另留二百五十六槽，再取至少五百一十二的二次幂容量。 */
     public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
         this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES);
     }
@@ -72,7 +64,6 @@ public final class ResponseSlotPool {
         return slots;
     }
 
-    /** 要求槽数和每槽字节数为正，预分配固定数组、描述符与原子状态，并建立按数组对象身份查槽的探测表。 */
     public ResponseSlotPool(int slotCount, int slotBytes) {
         if (slotCount <= 0 || slotBytes <= 0) throw new IllegalArgumentException("invalid response slot pool");
         this.slotCount = slotCount;
@@ -105,14 +96,12 @@ public final class ResponseSlotPool {
         }
     }
 
-    /** 零长返回共享空数组。其余尝试原子借固定槽，不能借时创建精确长度独立数组。池数组可能大于有效响应，调用方必须另带有效长度。 */
     byte[] acquire(int requiredLength) {
         if (requiredLength == 0) return TradingCore.EMPTY_RESPONSE_DATA;
         int index = claimPooledSlot(requiredLength);
         return index < 0 ? new byte[requiredLength] : slots[index];
     }
 
-    /** 零长返回共享空描述符。 */
     public Slot acquireSlot(int requiredLength) {
         if (requiredLength == 0) return EMPTY_SLOT;
         int index = claimPooledSlot(requiredLength);
@@ -129,9 +118,7 @@ public final class ResponseSlotPool {
         int count = this.slotCount;
         for (int i = 0; i < count; i++) {
             int index = powerOfTwo ? ((start + i) & mask) : ((start + i) % count);
-            if (slotStates.get(index) == 0L && slotStates.compareAndSet(index, 0L, TRANSPORT_UNIT)) {
-                return index;
-            }
+            if (slotStates.get(index) == 0L && slotStates.compareAndSet(index, 0L, TRANSPORT_UNIT)) return index;
         }
         return -1;
     }
@@ -149,13 +136,11 @@ public final class ResponseSlotPool {
         }
     }
 
-    /** 只对本池描述符归还一份发送引用。 */
     public void release(Slot slot) {
         if (slot == null || !slot.槽池Backed || slot.slotIndex < 0) return;
         releaseSlot(slot.slotIndex);
     }
 
-    /** 先按数组身份查槽，只归还本池数组的一份发送引用。 */
     public void release(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
@@ -171,13 +156,10 @@ public final class ResponseSlotPool {
                 throw new IllegalStateException("response slot pool transport slot released more than once");
             }
             long next = state - TRANSPORT_UNIT;
-            if (slotStates.compareAndSet(index, state, next)) {
-                return;
-            }
+            if (slotStates.compareAndSet(index, state, next)) return;
         }
     }
 
-    /** 数组属于本池时增加一份发送或输出持有引用。 */
     public void retain(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
@@ -185,20 +167,14 @@ public final class ResponseSlotPool {
         retainSlot(index);
     }
 
-    /** 已有任意借用引用时用 CAS 增加一份发送引用，完全空闲槽不能凭旧数组引用重新续借。 */
     private void retainSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
-            if (state == 0L) {
-                throw new IllegalStateException("response slot pool slot is not leased");
-            }
-            if (slotStates.compareAndSet(index, state, state + TRANSPORT_UNIT)) {
-                return;
-            }
+            if (state == 0L) throw new IllegalStateException("response slot pool slot is not leased");
+            if (slotStates.compareAndSet(index, state, state + TRANSPORT_UNIT)) return;
         }
     }
 
-    /** 本池数组新增一份独立账本引用，避免首次发送结束后字节提前被覆盖。 */
     void retainLedger(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
@@ -209,16 +185,11 @@ public final class ResponseSlotPool {
     private void retainLedgerSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
-            if (state == 0L) {
-                throw new IllegalStateException("response slot pool slot is not leased");
-            }
-            if (slotStates.compareAndSet(index, state, state + 1L)) {
-                return;
-            }
+            if (state == 0L) throw new IllegalStateException("response slot pool slot is not leased");
+            if (slotStates.compareAndSet(index, state, state + 1L)) return;
         }
     }
 
-    /** 淘汰或替换结果后归还本池数组的一份账本引用。 */
     void releaseLedger(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
@@ -234,16 +205,11 @@ public final class ResponseSlotPool {
                 throw new IllegalStateException("response slot pool ledger slot released more than once");
             }
             long next = state - 1L;
-            if (slotStates.compareAndSet(index, state, next)) {
-                return;
-            }
+            if (slotStates.compareAndSet(index, state, next)) return;
         }
     }
 
-    /** 在生命周期清理边界强制把全部槽计数清零。 */
     void clear() {
-        for (int index = 0; index < slotCount; index++) {
-            slotStates.set(index, 0L);
-        }
+        for (int index = 0; index < slotCount; index++) slotStates.set(index, 0L);
     }
 }

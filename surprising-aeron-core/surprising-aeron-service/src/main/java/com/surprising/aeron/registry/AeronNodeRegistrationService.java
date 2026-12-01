@@ -29,7 +29,6 @@ import org.springframework.stereotype.Component;
 @Component
 @EnableConfigurationProperties(AeronRegistryProperties.class)
 public class AeronNodeRegistrationService implements SmartInitializingSingleton, DisposableBean, ClusterRoleChangeListener {
-
     private static final Logger log = LoggerFactory.getLogger(AeronNodeRegistrationService.class);
 
     private final ClusterTopology topology;
@@ -54,17 +53,14 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
             return;
         }
         if (properties.serverAddr().isBlank()) {
-            throw new IllegalStateException(
-                    "Nacos server address is required when Aeron node registration is enabled");
+            throw new IllegalStateException("Nacos server address is required when Aeron node registration is enabled");
         }
         initNamingService();
         registerWithRetry();
     }
 
     private synchronized void initNamingService() {
-        if (namingService != null || closed) {
-            return;
-        }
+        if (namingService != null || closed) return;
         try {
             Properties nacosProps = new Properties();
             nacosProps.put(PropertyKeyConst.SERVER_ADDR, properties.serverAddr());
@@ -80,9 +76,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         Cluster.Role prev = currentRole.getAndSet(newRole);
         log.info("Aeron node role changed productLine={} nodeId={} prev={} new={}",
                 topology.productLine(), topology.nodeId(), prev, newRole);
-        if (properties.enabled() && !closed) {
-            doRegister();
-        }
+        if (properties.enabled() && !closed) doRegister();
     }
 
     private void registerWithRetry() {
@@ -99,21 +93,13 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
     }
 
     private void retryTask() {
-        if (closed || registered.get()) {
-            return;
-        }
-        if (namingService == null) {
-            initNamingService();
-        }
-        if (!doRegister() && !closed) {
-            retryExecutor.schedule(this::retryTask, 5, TimeUnit.SECONDS);
-        }
+        if (closed || registered.get()) return;
+        if (namingService == null) initNamingService();
+        if (!doRegister() && !closed) retryExecutor.schedule(this::retryTask, 5, TimeUnit.SECONDS);
     }
 
     private synchronized boolean doRegister() {
-        if (namingService == null || closed) {
-            return false;
-        }
+        if (namingService == null || closed) return false;
         try {
             Instance instance = buildInstance();
             namingService.registerInstance(properties.serviceName(), properties.group(), instance);
@@ -157,9 +143,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
     }
 
     private String resolveHost() {
-        if (!properties.advertisedIp().isEmpty()) {
-            return properties.advertisedIp();
-        }
+        if (!properties.advertisedIp().isEmpty()) return properties.advertisedIp();
         String host = topology.hostname();
         if ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)) {
             try {
@@ -174,9 +158,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
     @Override
     public synchronized void destroy() {
         closed = true;
-        if (retryExecutor != null) {
-            retryExecutor.shutdownNow();
-        }
+        if (retryExecutor != null) retryExecutor.shutdownNow();
         if (namingService != null && registered.get()) {
             try {
                 ProductLine productLine = topology.productLine();

@@ -1,17 +1,12 @@
 package com.surprising.aeron.protocol;
 
-public record UpsertFeePolicyCommand(
-        long policyId,
-        long policyRevision,
-        long userId,
-        String instrumentId,
+public record UpsertFeePolicyCommand(long policyId, long policyRevision, long userId, String instrumentId,
         long makerFeeRatePpm,
         long takerFeeRatePpm,
         int sourcePriority,
         boolean active,
         long effectiveFromEpochMillis,
         long expireAtEpochMillis) {
-
     public UpsertFeePolicyCommand {
         instrumentId = instrumentId == null ? "" : instrumentId.trim().toUpperCase(java.util.Locale.ROOT);
         if (policyId <= 0 || policyRevision <= 0 || userId <= 0 || instrumentId.length() > 64

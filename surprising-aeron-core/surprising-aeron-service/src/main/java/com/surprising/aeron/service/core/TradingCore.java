@@ -46,7 +46,6 @@ import com.surprising.aeron.service.order.OrderMatchingFlow.Progress;
 import com.surprising.aeron.service.order.OrderBatchProcessor;
 import com.surprising.aeron.service.order.PendingOrderBatch;
 import com.surprising.aeron.service.order.OrderCommandQueue;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import com.surprising.aeron.service.order.DecodedOrderCommand;
 import com.surprising.aeron.service.order.ReplaceOrderCheck;
 import com.surprising.aeron.service.order.OrderCommitService;
@@ -55,7 +54,6 @@ import com.surprising.aeron.service.query.CoreQueryService;
 import com.surprising.aeron.service.result.CommandResultBuilder;
 import com.surprising.aeron.service.result.CommandResultLog;
 import com.surprising.aeron.service.result.CommandResultLog.StoredResult;
-import com.surprising.aeron.service.result.FundsCommandIndex;
 import com.surprising.aeron.service.result.ResponseSlotPool;
 import com.surprising.aeron.service.result.SourceSequenceIndex;
 import com.surprising.aeron.service.retention.CompletedOrderArchive;
@@ -66,7 +64,6 @@ import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,24 +73,20 @@ import java.util.concurrent.CompletableFuture;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 
 /** 交易步骤 1：Owner 上的业务执行入口。接收复制命令后，依次处理查询边界、幂等与来源检查、业务准入、撮合派发和有序完成。本类保存当前命令的变化范围、路由索引、收据及恢复水位， 借出引用不会自动授予跨线程账户读写权限。 */
 @Slf4j
+@Accessors(fluent = true, chain = false)
 public final class TradingCore implements AutoCloseable {
-
     public static final byte[] EMPTY_RESPONSE_DATA = new byte[0];
 
-    @Accessors(fluent = true, chain = false)
     @Getter
     final ProductLine productLine;
     Thread owner;
-    @Accessors(fluent = true, chain = false)
     @Getter
     final IdIndex identities;
-    @Accessors(fluent = true, chain = false)
     @Getter
     final AccountBook accountBook;
     private final OrderBookRouter matcherPipeline;
@@ -101,7 +94,6 @@ public final class TradingCore implements AutoCloseable {
     public final OrderMatchingFlow matchingFlow = new OrderMatchingFlow(this);
     public final OrderMatchingFlow.Progress matchingProgress = new OrderMatchingFlow.Progress(this);
     public final CommandResultBuilder resultBuilder;
-    @Accessors(fluent = true, chain = false)
     @Getter
     final OrderBatchProcessor batches = new OrderBatchProcessor(this);
     public final CoreSnapshotLifecycle snapshots = new CoreSnapshotLifecycle(this);
@@ -130,12 +122,10 @@ public final class TradingCore implements AutoCloseable {
         public static final int MAX_SOURCE_SEQUENCES = 65_536;
         public static final int MAX_BOOK_RESPONSE_LEVELS = 10_000;
         public static final int MAX_BOOK_RESPONSE_BYTES = 1024 * 1024;
-        public static final long MATCHING_AWAIT_TIMEOUT_NANOS =
-                java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+        public static final long MATCHING_AWAIT_TIMEOUT_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
         public static final int MAX_BOOK_BOOTSTRAP_SNAPSHOTS = 4;
 
-        private Limits() {
-        }
+        private Limits() {}
     }
 
     static final class ExecutionState {
@@ -229,9 +219,7 @@ public final class TradingCore implements AutoCloseable {
     public int queuedMatchingCount() { return orderChecks.queuedMatchingCount(); }
     public int defaultTriggerScanBatchSize() { return ExecutionState.DEFAULT_TRIGGER_SCAN_BATCH_SIZE; }
 
-    public TradingCore(ProductLine productLine) {
-        this(productLine, CoreConfiguration.standaloneLaneTopology());
-    }
+    public TradingCore(ProductLine productLine) { this(productLine, CoreConfiguration.standaloneLaneTopology()); }
 
     public TradingCore(ProductLine productLine, CoreRuntimeConfiguration configuration) {
         this(productLine, CoreConfiguration.standaloneLaneTopology(), configuration);
@@ -241,17 +229,14 @@ public final class TradingCore implements AutoCloseable {
         this(productLine, startupTopology, CoreRuntimeConfiguration.standalone());
     }
 
-    public TradingCore(ProductLine productLine, LaneTopology startupTopology,
-            CoreRuntimeConfiguration configuration) {
+    public TradingCore(ProductLine productLine, LaneTopology startupTopology, CoreRuntimeConfiguration configuration) {
         this(productLine, 0, new LinkedHashMap<>(), new LinkedHashMap<>(),
                 TradingCoreState.empty(productLine), new CompletedOrderArchive(), null,
                 0, Map.of(), Map.of(),
                 java.util.Objects.requireNonNull(startupTopology, "startupTopology"), configuration);
     }
 
-    public TradingCore(
-            ProductLine productLine,
-            long appliedCommandCount,
+    public TradingCore(ProductLine productLine, long appliedCommandCount,
             LinkedHashMap<UUID, StoredResult> commandResults,
             LinkedHashMap<SourceKey, Long> lastSourceSequences,
             TradingCoreState snapshotState,
@@ -263,14 +248,11 @@ public final class TradingCore implements AutoCloseable {
         this(productLine, appliedCommandCount, commandResults, lastSourceSequences, snapshotState,
                 completedOrderArchive, matcherSnapshot, projectionSequence, restoredFeePolicies,
                 restoredPendingTransfers,
-                matcherSnapshot == null
-                        ? CoreConfiguration.standaloneLaneTopology()
+                matcherSnapshot == null ? CoreConfiguration.standaloneLaneTopology()
                         : matcherSnapshot.topology(), CoreRuntimeConfiguration.standalone());
     }
 
-    private TradingCore(
-            ProductLine productLine,
-            long appliedCommandCount,
+    private TradingCore(ProductLine productLine, long appliedCommandCount,
             LinkedHashMap<UUID, StoredResult> commandResults,
             LinkedHashMap<SourceKey, Long> lastSourceSequences,
             TradingCoreState snapshotState,
@@ -287,15 +269,12 @@ public final class TradingCore implements AutoCloseable {
         snapshots.lastSnapshotId(matcherSnapshot == null ? 0 : matcherSnapshot.snapshotId());
         long restoredBusinessStateHash = canonicalBusinessStateHash(
                 snapshotState.businessStateHash(), restoredFeePolicies, restoredPendingTransfers);
-        var topology = matcherSnapshot == null
-                ? startupTopology
-                : matcherSnapshot.topology();
+        var topology = matcherSnapshot == null ? startupTopology : matcherSnapshot.topology();
         this.identities = new IdIndex(topology);
         this.accountBook = com.surprising.aeron.service.snapshot.state.SnapshotLoader.loadSnapshot(
                 snapshotState, identities, topology, configuration);
         var indexes = accountBook.bizIndex();
-        var adapter = matcherSnapshot == null
-                ? new OrderBookEngine(topology, false, configuration)
+        var adapter = matcherSnapshot == null ? new OrderBookEngine(topology, false, configuration)
                 : new OrderBookEngine(snapshotState, snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreOrderStatus.OPEN).toList(),
                         appliedCommandCount, matcherSnapshot, false, restoredBusinessStateHash, configuration);
         var queue = new OrderCommandQueue(
@@ -317,8 +296,7 @@ public final class TradingCore implements AutoCloseable {
         this.orderChecks.initializeLifecycleScopes();
         commits.initializeMatcherProgress(adapter.topology().matchingEngineCount() + 1);
         commits.initializeMatcherProgress(matcherSnapshot);
-        this.matcherPipeline = new OrderBookRouter(
-                adapter.topology().matchingEngineCount(),
+        this.matcherPipeline = new OrderBookRouter(adapter.topology().matchingEngineCount(),
                 Math.min(adapter.topology().matcherWindowSize(),
                         adapter.topology().matchingCompletionCapacity()), queue.contexts());
         this.accountBook.restoreFeePolicies(restoredFeePolicies);
@@ -328,9 +306,7 @@ public final class TradingCore implements AutoCloseable {
         identities.releaseOwnerForHandoff();
     }
 
-    public static TradingCore prepareRestore(
-            ProductLine productLine,
-            long appliedCommandCount,
+    public static TradingCore prepareRestore(ProductLine productLine, long appliedCommandCount,
             Map<UUID, StoredResult> commandResults,
             Map<SourceKey, Long> lastSourceSequences,
             TradingCoreState snapshotState,
@@ -365,85 +341,62 @@ public final class TradingCore implements AutoCloseable {
                 feePolicies, pendingTransfers, matcherSnapshot.topology(), configuration);
     }
 
-    /** 接入实时输出队列，创建本产品线的变更捕获器并交给运行时。这里只连接既有业务状态，不启动输出线程。 */
     public com.surprising.aeron.service.realtime.TradingRealtimeBoundary.StateCapture attachRealtime(
             com.surprising.aeron.client.RealtimeOutbox outbox) {
         return realtimeCoordinator.attachRealtime(outbox);
     }
 
-    /** 返回已经发布的投影序号，用它标明实时快照可见的提交边界。 */
     public long realtimeExportSequence() { return commits.publication.publishedSequence(); }
-    /** 判断是否还保存着一个待收集的实时账户快照请求。 */
     public boolean realtimeSnapshotPending() { return realtimeCoordinator.realtimeSnapshotPending(); }
-    /** 判断是否还保存着一个待收集的实时盘口请求。 */
     public boolean realtimeBookPending() { return state.realtimeBook != null; }
 
-    /** 未来结果就绪后先取走等待槽，再按原请求位置、时间和导出序号发布账户快照。收集失败时记录捕获故障，并尝试发布快照不可用事件。 */
     public int pollRealtimeSnapshot() { return realtimeCoordinator.pollRealtimeSnapshot(); }
 
-    /** 收集已就绪的盘口读取并发布 BOOK 事件。 */
     public int pollRealtimeBook() { return realtimeCoordinator.pollRealtimeBook(); }
 
-    /** 实时功能启用且没有同类请求时，确认业务回调已完成，保存原请求元数据并发起账户快照读取。 */
     public void captureRealtimeSnapshot(long userId, long snapshotId, long position, long timestamp) {
         realtimeCoordinator.captureRealtimeSnapshot(userId, snapshotId, position, timestamp);
     }
 
-    /** 实时功能启用且没有同类请求时，在对应 Matcher 的提交栅栏后读取最多 50 档盘口。 */
     public void captureRealtimeBook(String instrumentId, long position, long timestamp) {
         realtimeCoordinator.captureRealtimeBook(instrumentId, position, timestamp);
     }
 
-    /** 独立调用的便捷入口：用请求提交时间作为业务时间，并计算下一个计数作为位置。 */
     public CoreResponse apply(CoreMessage message) {
         return apply(message, message.header().submittedAtEpochMillis(), Math.addExact(state.appliedCommandCount, 1));
     }
 
-    /** 交易入口：激活并绑定 Owner，检查健康、控制命令和快照边界，登记原日志元数据，按查询需要取得读栅栏。先尝试查询，再把合法命令交给幂等和业务准入入口。 */
     public CoreResponse apply(CoreMessage message, long clusterTimestamp, long clusterPosition) {
         if (!activated()) activate();
         assertOwner();
-        if (directCommand.active()) {
-            throw new IllegalStateException("asynchronous control command is still active");
-        }
+        if (directCommand.active()) throw new IllegalStateException("asynchronous control command is still active");
         state.orderCheckPreviousClusterTimestamp = state.currentClusterTimestamp;
         state.orderCheckPreviousClusterPosition = state.currentClusterPosition;
         state.currentClusterTimestamp = clusterTimestamp;
         state.currentClusterPosition = clusterPosition;
         assertHealthy();
-        if (snapshots.inFlightMatcherSnapshot().get() != null
-                || snapshots.snapshotFence() != null) {
+        if (snapshots.inFlightMatcherSnapshot().get() != null || snapshots.snapshotFence() != null) {
             throw new IllegalStateException("snapshot fence is active");
         }
-        if (!pendingMatching.isEmpty()
-                && !isCommitCursorSafeWhileMatching(message)) {
+        if (!pendingMatching.isEmpty() && !isCommitCursorSafeWhileMatching(message)) {
             long userId = message.header().userId();
             if (userId <= 0 || pendingMatching.hasUser(userId)) {
                 throw new IllegalStateException("command or query crossed its account-lane matching cursor");
             }
         }
-        if (message.header().productLine() != productLine) {
-            return rejected(CoreResultCode.PRODUCT_LINE_MISMATCH);
-        }
-        if (message.header().kind() == WireMessageKind.QUERY
-                && requiresOwnerLaneAccessForPreparation(message)
+        if (message.header().productLine() != productLine) return rejected(CoreResultCode.PRODUCT_LINE_MISMATCH);
+        if (message.header().kind() == WireMessageKind.QUERY && requiresOwnerLaneAccessForPreparation(message)
                 && accountLaneReadQuery(message.header().messageType())) {
-            if (singleUserLaneQuery(message.header().messageType())
-                    && message.header().userId() > 0) {
+            if (singleUserLaneQuery(message.header().messageType()) && message.header().userId() > 0) {
                 accountBook.readFence(message.header().userId(), state.committedCoreSequence);
-            } else {
-                accountBook.readFenceAll(state.committedCoreSequence);
-            }
+            } else accountBook.readFenceAll(state.committedCoreSequence);
         }
         CoreResponse queryResponse = bookQueries.routeQuery(message, clusterTimestamp);
         if (queryResponse != null) return queryResponse;
-        if (message.header().kind() != WireMessageKind.COMMAND) {
-            return rejected(CoreResultCode.INVALID_MESSAGE);
-        }
+        if (message.header().kind() != WireMessageKind.COMMAND) return rejected(CoreResultCode.INVALID_MESSAGE);
         return ingressCoordinator.applyCommandIngress(message, clusterTimestamp, clusterPosition);
     }
 
-    /** 判断准备此请求是否需要 Owner 账户访问边界。 */
     public boolean requiresOwnerLaneAccessForPreparation(CoreMessage message) {
         if (message.header().kind() != WireMessageKind.QUERY) return false;
         var type = message.header().messageType();
@@ -457,24 +410,20 @@ public final class TradingCore implements AutoCloseable {
         return true;
     }
 
-    /** 将 Cluster 命令按未提供预解码对象的形式交给统一异步入口。 */
     public CoreResponse applyClusterCommand(CoreMessage message, long timestamp, long position) {
         return applyClusterCommand(message, timestamp, position, null);
     }
 
-    /** 必要时进入异步命令作用域，按独立窗口方式执行已准备的 Cluster 输入。 */
     public CoreResponse applyClusterCommand(CoreMessage message, long timestamp, long position,
                                      DecodedOrderCommand decoded) {
         return applyDecodedCommand(message, timestamp, position, decoded, true);
     }
 
-    /** 为已准备输入补上空的预计算指纹参数，再进入统一执行路径。 */
     public CoreResponse applyDecodedCommand(CoreMessage message, long timestamp, long position,
                                      DecodedOrderCommand decoded, boolean independent) {
         return applyDecodedCommand(message, timestamp, position, decoded, independent, null);
     }
 
-    /** 临时接入本条输入的解码对象、指纹和窗口准入标记，调用正常交易入口。无论成功或抛错都恢复外层调用的准备状态。 */
     public CoreResponse applyDecodedCommand(CoreMessage message, long timestamp, long position,
                                      DecodedOrderCommand decoded, boolean independent,
                                      CommandFingerprint fingerprint) {
@@ -496,7 +445,6 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 取得当前输入的撮合解码结果。复用槽尚未解码时在此延迟解码，使串行输入先经过幂等和来源检查，再落入业务拒绝处理边界。 */
     public DecodedOrderCommand decodeMatchingCommand(CoreMessage message) {
         if (message != state.decodedIngressMessage || state.decodedIngressCommand == null)
             return DecodedOrderCommand.decode(message);
@@ -505,12 +453,10 @@ public final class TradingCore implements AutoCloseable {
         return state.decodedIngressCommand;
     }
 
-    /** 只做独立窗口的路由预检查：支持同一 Matcher 分片的下单、撤单及对应批量命令，排除需要全局持仓量依赖等情况。 */
     public boolean prepareClusterPipelineScope(CoreMessage message, OrderCommandQueue.IngressWindow window) {
         return ingressCoordinator.prepareClusterPipelineScope(message, window);
     }
 
-    /** 直接控制完成入口：必要时回滚被拒绝的命令，收集关闭的触发单、订单变化和账户提交，等待资金校验及发布完成，最后进入资金长期身份保留与终态保存。 */
     public CoreResponse finishDirectCommand(CoreMessage message, long clusterTimestamp, long clusterPosition,
             SourceKey sourceKey, CommandFingerprint fingerprint,
             long beforeRuntimeRevision, long runtimeCommandCheckpoint, long positionIdentityCheckpoint,
@@ -519,14 +465,11 @@ public final class TradingCore implements AutoCloseable {
                 fingerprint, beforeRuntimeRevision, runtimeCommandCheckpoint, positionIdentityCheckpoint,
                 status, resultCode);
     }
-    /** 唯一直接控制命令续步槽，与普通撮合序号槽分开管理。 */
 
-    /** 写入调用方已经判定的来源序号。 */
     void recordSourceSequence(SourceKey sourceKey, long sourceSequence) {
         sourceSequenceIndex.put(sourceKey, sourceSequence);
     }
 
-    /** 列举对外命令中需要撮合路径的类型。 */
     static boolean isMatchingCommand(CoreMessageType type) {
         return type == CoreMessageType.PLACE_ORDER || type == CoreMessageType.CANCEL_ORDER
                 || type == CoreMessageType.REPLACE_ORDER || type == CoreMessageType.AMEND_ORDER
@@ -536,24 +479,17 @@ public final class TradingCore implements AutoCloseable {
                 || type == CoreMessageType.SETTLE_INSTRUMENT;
     }
 
-    /** 判断是否为批量下单、批量撤单或批量改单。 */
     public static boolean isOrderBatchCommand(CoreMessageType type) {
         return type == CoreMessageType.PLACE_ORDER_BATCH || type == CoreMessageType.CANCEL_ORDER_BATCH
                 || type == CoreMessageType.AMEND_ORDER_BATCH;
     }
 
-    /** 清除命令事实激活标记，并把原响应交还调用方。 */
-    public CoreResponse finishFactContext(CoreResponse response) {
-        clearFactContext();
-        return response;
-    }
+    public CoreResponse finishFactContext(CoreResponse response) { clearFactContext(); return response; }
 
-    /** 归还响应占用的缓冲租约。 */
     void releaseResponse(CoreResponse response) {
         if (response != null) responseSlotPool.release(response.dataUnsafe());
     }
 
-    /** 确认命令、指纹和提交发布边界有效，再标记当前命令事实已经激活。 */
     public void activateFactContext(CoreMessage command, CommandFingerprint fingerprint) {
         if (command == null || fingerprint == null) {
             throw new IllegalArgumentException("complete commit context is required before mutation");
@@ -562,19 +498,14 @@ public final class TradingCore implements AutoCloseable {
         state.factContextActive = true;
     }
 
-    /** 结束当前命令事实作用域，不在此执行账户回滚。 */
-    public void clearFactContext() {
-        state.factContextActive = false;
-    }
+    public void clearFactContext() { state.factContextActive = false; }
 
-    /** 将原日志位置和业务时间恢复到准入前值，再生成本次准入拒绝响应。 */
     public CoreResponse orderCheckRejected(CoreResultCode resultCode) {
         state.currentClusterTimestamp = state.orderCheckPreviousClusterTimestamp;
         state.currentClusterPosition = state.orderCheckPreviousClusterPosition;
         return rejected(resultCode);
     }
 
-    /** 判断在途撮合期间是否可继续处理该请求：允许撮合命令和不建立业务读栅栏的运行指标查询。 */
     static boolean isCommitCursorSafeWhileMatching(CoreMessage message) {
         boolean nonFencingQuery = message.header().kind() == WireMessageKind.QUERY
                 && message.header().messageType() == CoreMessageType.LANE_METRICS_QUERY;
@@ -582,7 +513,6 @@ public final class TradingCore implements AutoCloseable {
                 && isMatchingCommand(message.header().messageType()));
     }
 
-    /** 列举需要账户读取边界的业务查询类型，供入口选择读栅栏。 */
     static boolean accountLaneReadQuery(CoreMessageType type) {
         return switch (type) {
             case STATE_HASH_QUERY, BUSINESS_STATE_HASH_QUERY,
@@ -595,7 +525,6 @@ public final class TradingCore implements AutoCloseable {
         };
     }
 
-    /** 列举能够只等待指定用户 Lane 的查询类型，其余账户读取使用整体前缀边界。 */
     static boolean singleUserLaneQuery(CoreMessageType type) {
         return switch (type) {
             case USER_STATE_HASH_QUERY, USER_STATE_QUERY, CLIENT_ORDER_STATE_QUERY,
@@ -605,18 +534,15 @@ public final class TradingCore implements AutoCloseable {
         };
     }
 
-    /** 按 UUID 两个原始长整数查在途撮合序号。 */
     public long matchingSequence(long msb, long lsb) {
         OrderCommand pending = pendingMatching.findByCommandId(msb, lsb);
         return pending == null ? 0 : pending.sequence();
     }
 
-    /** 按可空 UUID 查在途撮合序号。 */
     public long matchingSequence(UUID commandId) {
         return commandId == null ? 0 : matchingSequence(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits());
     }
 
-    /** 探测控制槽、撮合队首及批次中是否有已完成的账户或账本回执可推进。 */
     boolean hasCompletedLaneCommit() {
         var directCommit = directCommand.commitEvent();
         if (directCommit != null && directCommit.complete()) return true;
@@ -633,20 +559,13 @@ public final class TradingCore implements AutoCloseable {
         return batch.laneCommitEvent() != null && batch.laneCommitEvent().complete();
     }
 
-    /** 有序撮合提交完成后的终态交接回调，由 Owner 调用。 */
     @FunctionalInterface
     public interface MatchingCommitHandler {
-        /** 接收已经完成有序提交的命令序号及响应，由外层继续交接终态。 */
         void onCommitted(long sequence, CoreResponse response);
     }
 
-    /** 在 Owner 线程读取当前终态已累计的实际 TRADE 事件数。 */
-    public long terminalTradeCount() {
-        assertOwner();
-        return state.terminalTradeCount;
-    }
+    public long terminalTradeCount() { assertOwner(); return state.terminalTradeCount; }
 
-    /** 在 Owner 上编码 Matcher 队列、在途窗口、提交水位及账户 Lane 观测指标。 */
     public byte[] encodeLaneMetrics() {
         assertOwner();
         int count = matchingAdapter.topology().accountLaneCount();
@@ -657,24 +576,17 @@ public final class TradingCore implements AutoCloseable {
                 matcherPipeline.capacity(), matcherPipeline.completionHighWaterMark(),
                 pendingMatching.inFlight(), pendingMatching.capacity(),
                 pendingMatching.highWaterMark(), state.committedCoreSequence);
-        for (int laneId = 0; laneId < count; laneId++) {
-            accountBook.writeAccountLaneMetrics(laneId, encoder);
-        }
+        for (int laneId = 0; laneId < count; laneId++) accountBook.writeAccountLaneMetrics(laneId, encoder);
         return encoder.finish();
     }
 
-    /** 返回 Matcher 与账户路由共用的 Lane 拓扑。 */
-    LaneTopology laneTopology() {
-        return matchingAdapter.topology();
-    }
+    LaneTopology laneTopology() { return matchingAdapter.topology(); }
 
-    /** 按指定完成栅栏和全局状态请求各账户 Lane 的快照。 */
     public List<com.surprising.aeron.service.snapshot.state.AccountLaneSnapshot> accountLaneSnapshots(
             long fenceSequence, TradingCoreState globalState) {
         return accountBook.accountLaneSnapshots(fenceSequence, globalState);
     }
 
-    /** 只允许在激活前恢复账户 Lane 快照，并使用当前快照全局状态核对恢复边界。 */
     public void restoreAccountLaneSnapshots(
             List<com.surprising.aeron.service.snapshot.state.AccountLaneSnapshot> snapshots,
             long fenceSequence) {
@@ -687,12 +599,8 @@ public final class TradingCore implements AutoCloseable {
         accountBook.setParkOnIdle(parkOnIdle);
     }
 
-    /** 以禁用 CPU 亲和的配置激活运行时。 */
-    public void activate() {
-        activate(TradingCpuAffinity.disabled());
-    }
+    public void activate() { activate(TradingCpuAffinity.disabled()); }
 
-    /** 启动步骤：先校验亲和配置，再启动 Matcher，绑定 Owner，启动账户 Lane 和账本 Lane，最后激活适配器和发布器。 */
     public void activate(TradingCpuAffinity affinity) {
         if (state.activated) return;
         if (state.closed) throw new IllegalStateException("cannot activate closed core state");
@@ -716,17 +624,10 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 返回近期终态墓碑当前条数，用于保留窗口观测。 */
-    int completedOrderArchiveCompletedCount() {
-        return completedOrderArchive.completedCount();
-    }
+    int completedOrderArchiveCompletedCount() { return completedOrderArchive.completedCount(); }
 
-    /** 返回运行时保存的客户身份数量。 */
-    int runtimeClientIdentityCount() {
-        return identities.clientIdentityCount();
-    }
+    int runtimeClientIdentityCount() { return identities.clientIdentityCount(); }
 
-    /** 取得当前业务状态哈希，在完整快照与账户访问边界内物化状态，并合并费用政策和待完成划转哈希。 */
     public long stateHash() {
         accountBook.requireSnapshotFenceReady();
         boolean acquired = acquireOwnerLaneAccess("businessStateHash");
@@ -741,25 +642,15 @@ public final class TradingCore implements AutoCloseable {
 
     /** 单次快照尝试尚未完成时的明确等待信号。 */
     public static final class SnapshotNotReadyException extends IllegalStateException {
-        /** 构造快照尚未准备好的明确异常，交由外层决定是否重试。 */
-        public SnapshotNotReadyException() {
-            super("snapshot not ready");
-        }
+        public SnapshotNotReadyException() { super("snapshot not ready"); }
     }
 
     /** 快照读取栅栏超过等待预算时的故障。 */
     public static final class SnapshotFenceTimeoutException extends IllegalStateException {
-        /** 构造快照栅栏等待超时的明确异常。 */
-        public SnapshotFenceTimeoutException() {
-            super("snapshot fence timed out");
-        }
+        public SnapshotFenceTimeoutException() { super("snapshot fence timed out"); }
     }
 
-    /** 尝试毒化 Matcher 并登记带命令序号的致命分歧。 */
-    public FatalMatchingDivergenceException failMatching(
-            OrderCommand pending,
-            String detail,
-            Throwable cause) {
+    public FatalMatchingDivergenceException failMatching(OrderCommand pending, String detail, Throwable cause) {
         try {
             matchingAdapter.poisonFromOwner("deterministic matcher settlement failed sequence="
                     + pending.sequence() + " operation=" + pending.operation());
@@ -773,13 +664,11 @@ public final class TradingCore implements AutoCloseable {
         return state.fatalFailure;
     }
 
-    /** 必要时激活并确认 Owner 与健康状态，再要求直接命令、在途撮合及盘口查询均已完成。 */
     public void assertClusterCallbackComplete() {
         if (!state.activated) activate();
         assertOwner();
         assertHealthy();
-        if (directCommand.active() || !pendingMatching.isEmpty()
-                || bookQueries.hasPendingQueries()) {
+        if (directCommand.active() || !pendingMatching.isEmpty() || bookQueries.hasPendingQueries()) {
             throw new IllegalStateException("unfinished business work outside cluster log callback"
                     + " direct=" + directCommand.active()
                     + " matching=" + !pendingMatching.isEmpty()
@@ -787,7 +676,6 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 依次检查终态索引、撮合分歧、提交发布、账户 Lane 和发布器故障，发现已有故障立即传播。 */
     public void assertHealthy() {
         completedOrderArchive.assertHealthy();
         if (state.fatalFailure != null) throw state.fatalFailure;
@@ -796,52 +684,37 @@ public final class TradingCore implements AutoCloseable {
         commits.publication.assertHealthy();
     }
 
-    /** 按指定产品线解码完整分块快照，恢复协议决定候选运行时的装配与激活。 */
     public static TradingCore fromSnapshot(ProductLine productLine, byte[] snapshot) {
         return SectionedCoreSnapshotCodec.decode(snapshot, productLine);
     }
 
-    /** 按指定产品线和显式配置解码完整分块快照。 */
     public static TradingCore fromSnapshot(ProductLine productLine, byte[] snapshot,
             CoreRuntimeConfiguration configuration) {
         return SectionedCoreSnapshotCodec.decode(snapshot, productLine, configuration,
                 CoreConfiguration.standaloneLaneTopology());
     }
 
-    /** 只检查快照清单和产品线边界，不在这里运行交易命令。 */
     public static CoreSnapshotManifest inspectSnapshot(ProductLine productLine, byte[] snapshot) {
         return SectionedCoreSnapshotCodec.manifest(snapshot, productLine);
     }
 
-    /** 在 Owner 上计算下一个 Core 序号，溢出直接报错。 */
-    public long nextAppliedSequence() {
-        assertOwner();
-        return Math.incrementExact(state.appliedCommandCount);
-    }
+    public long nextAppliedSequence() { assertOwner(); return Math.incrementExact(state.appliedCommandCount); }
 
-    /** 写入调用方提供的已受理序号，刷新可提交前缀并按需记录来源。序号有效性和调用顺序由上层保证。 */
     public void recordAppliedSequence(long sequence, SourceKey sourceKey, long sourceSequence) {
         assertOwner();
         state.appliedCommandCount = sequence;
         refreshCommittedCoreSequence();
-        if (sourceKey != null) {
-            recordSourceSequence(sourceKey, sourceSequence);
-        }
+        if (sourceKey != null) recordSourceSequence(sourceKey, sourceSequence);
     }
 
-    /** 把已提交水位推进到在途撮合队首之前，或无在途时推进到已受理计数。 */
     public void refreshCommittedCoreSequence() {
         assertOwner();
-        long candidate = pendingMatching.isEmpty()
-                ? state.appliedCommandCount
+        long candidate = pendingMatching.isEmpty() ? state.appliedCommandCount
                 : Math.subtractExact(pendingMatching.firstSequence(), 1);
-        if (candidate > state.committedCoreSequence) {
-            state.committedCoreSequence = candidate;
-        }
+        if (candidate > state.committedCoreSequence) state.committedCoreSequence = candidate;
         accountBook.releaseRetiredOrderFence(state.committedCoreSequence);
     }
 
-    /** 活动账户已启动且当前未持有 Owner 访问边界时，最多自旋等待五秒取得访问权。 */
     private boolean acquireOwnerLaneAccess(String operation) {
         boolean acquired = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
         if (acquired) {
@@ -856,7 +729,6 @@ public final class TradingCore implements AutoCloseable {
         return acquired;
     }
 
-    /** 在快照及账户读取边界内取得物化业务视图。 */
     public TradingCoreState tradingState() {
         accountBook.requireSnapshotFenceReady();
         boolean acquired = acquireOwnerLaneAccess("current state materialization");
@@ -876,53 +748,41 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 已有快照栅栏时使用其固定状态，否则通过正常物化读取取得业务状态。 */
     public TradingCoreState snapshotTradingState() {
         CoreSnapshotLifecycle.SnapshotFence fence = snapshots.snapshotFence();
         return fence != null && fence.snapshotState() != null ? fence.snapshotState() : tradingState();
     }
-    /** 判断是否不存在尚未完成的风险扫描。 */
     boolean runtimeRiskScanComplete() { return accountBook.firstIncompleteRiskScan() == null; }
-    /** 判断指定标的风险扫描是否不存在或已经完成。 */
     boolean runtimeRiskScanComplete(String instrumentId) {
         RiskScanner.State scan = runtimeRiskScan(instrumentId);
         return scan == null || scan.complete();
     }
-    /** 把外部标的转成内部身份并查风险扫描状态，未知标的返回空。 */
     RiskScanner.State runtimeRiskScan(String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         return symbolId == null ? null : accountBook.riskScan(symbolId);
     }
-    /** 把外部标的转成内部身份并查标记价格，未知标的返回空。 */
     MarkPrice runtimeMarkPrice(String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         return symbolId == null ? null : accountBook.markPrice(symbolId);
     }
-    /** 查询指定标的已记录的资金费结算进度值，未知标的返回零。 */
     long runtimeFundingSettlement(String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         return symbolId == null ? 0 : accountBook.systemFunds().fundingSettlement(symbolId);
     }
-    /** 在必要的账户读取边界内查强平状态，并在返回前释放本方法取得的访问权。 */
     RiskScanner.LiquidationOrder runtimeLiquidation(long liquidationId) {
         boolean acquired = acquireOwnerLaneAccess("runtimeLiquidation");
         try {
             return accountBook.liquidation(liquidationId);
         } finally {
-            if (acquired) {
-                accountBook.releaseOwnerLaneAccess();
-            }
+            if (acquired) accountBook.releaseOwnerLaneAccess();
         }
     }
-    /** 检查当前命令事实、直接控制槽和撮合队列是否有在途业务。 */
     public boolean snapshotHasPendingCommands() {
         return state.factContextActive || directCommand.active() || pendingMatching.inFlight() != 0;
     }
-    /** 取得费用政策快照，供快照和哈希边界使用。 */
     public Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies() {
         return accountBook.feePoliciesSnapshot();
     }
-    /** 在必要的账户访问边界内取得运行时提供的待完成划转快照。 */
     public Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers() {
         boolean acquired = acquireOwnerLaneAccess("pendingTransfers");
         try {
@@ -932,17 +792,12 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 取得近期收据表的只读浅层视图。其中响应仍遵守缓冲池租约，不是可永久持有的深复制。 */
-    public Map<UUID, StoredResult> commandResults() {
-        return commandResultLog.entries();
-    }
+    public Map<UUID, StoredResult> commandResults() { return commandResultLog.entries(); }
 
-    /** 复制来源序号表并返回只读映射，避免调用方直接修改 Owner 表。 */
     public Map<SourceKey, Long> lastSourceSequences() {
         return Collections.unmodifiableMap(sourceSequenceIndex.snapshot());
     }
 
-    /** 把当前线程绑定为 Owner。已有其他 Owner 时拒绝，再绑定账户运行时并检查身份表所有权。 */
     void bindOwner() {
         Thread current = Thread.currentThread();
         if (owner != null && owner != current) {
@@ -953,7 +808,6 @@ public final class TradingCore implements AutoCloseable {
         identities.assertOwner();
     }
 
-    /** 首次访问时绑定当前线程，已经绑定时要求调用线程一致。 */
     public void assertOwner() {
         if (owner == null) bindOwner();
         else if (owner != Thread.currentThread()) {
@@ -961,7 +815,6 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 借用准入事件，按当前运行时业务时间解析下单规则并确定结算状态与资产，再派发账户准入。 */
     public com.surprising.aeron.service.order.PlaceOrderCheckEvent dispatchPlaceOrderCheck(
             long userId, PlaceOrderCommand command, UUID commandId, long coreSequence,
             long timestamp, long position) {
@@ -969,8 +822,7 @@ public final class TradingCore implements AutoCloseable {
         com.surprising.aeron.service.treasury.SystemFunds.SettlementStatus settlementStatus;
         int assetId;
         try {
-            OrderCheckService.prepare(event, accountBook, identities, userId,
-                    command, state.currentClusterTimestamp);
+            OrderCheckService.prepare(event, accountBook, identities, userId, command, state.currentClusterTimestamp);
             settlementStatus = accountBook.systemFunds().settlementStatus(event.symbolId());
             var instrument = event.instrument();
             assetId = identities.assetId(productLine.isDerivative() ? instrument.settleAsset()
@@ -980,35 +832,29 @@ public final class TradingCore implements AutoCloseable {
             accountBook.discardPlaceOrderCheck(event);
             throw failure;
         }
-        return accountBook.dispatchPlaceOrderCheck(coreSequence, userId, event, commandId,
-                settlementStatus,
+        return accountBook.dispatchPlaceOrderCheck(coreSequence, userId, event, commandId, settlementStatus,
                 assetId, identities, timestamp, position);
     }
 
-    /** 取得在途命令必须具备的准入结果，缺失视为流程错误。 */
     public ReplaceOrderCheck requireMatchingOrderCheck(OrderCommand pending) {
         ReplaceOrderCheck orderCheck = pending.matchingOrderCheck();
         if (orderCheck == null) throw new IllegalStateException("replace admission is missing");
         return orderCheck;
     }
 
-    /** 先查本命令变化缓冲，包括已删除的空值，再查账户运行时中的订单。 */
     public Order runtimeOrder(long orderId) {
         return accountBook.hasChangedOrder(orderId) ? accountBook.changedOrderValue(orderId)
                 : accountBook.order(orderId);
     }
 
-    /** 查询标的生命周期进度，未知标的返回空。 */
     public com.surprising.aeron.service.treasury.SystemFunds.LifecycleProgressRuntime
             lifecycleProgress(String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         return symbolId == null ? null : accountBook.systemFunds().lifecycleProgress(symbolId);
     }
 
-    /** 仅挂起具有有效续步的撮合提交：把原始变化缓冲、资金累加器及发布标记交给序号槽，清空当前公开变化视图并结束事实作用域，等待按序恢复。 */
     public void suspendMatchingCommitContext(OrderCommand pending) {
-        if (!commits.publication.deferred() || pending == null
-                || pending.settlementEvent() == null
+        if (!commits.publication.deferred() || pending == null || pending.settlementEvent() == null
                 && pending.orderBatch() == null
                 && !commits.controlPending(pending.sequence())) {
             throw new IllegalStateException("matching commit context cannot be suspended");
@@ -1018,9 +864,7 @@ public final class TradingCore implements AutoCloseable {
         seedChangeAccumulators();
         accountBook.acceptChangedUserIds(resultBuilder.changedUserIds()::add);
         OrderCommand context = pending;
-        context.suspendCommitContext(
-                resultBuilder,
-                commits.publication.dirty());
+        context.suspendCommitContext(resultBuilder, commits.publication.dirty());
         commits.publication.clearBatchState();
         resultBuilder.commandChangedUserIds = List.of();
         resultBuilder.commandChangedOrderIds = List.of();
@@ -1028,7 +872,6 @@ public final class TradingCore implements AutoCloseable {
         clearFactContext();
     }
 
-    /** 确认没有其他活动事实或发布作用域后，取回该序号槽保存的变化缓冲与发布上下文，并重置本轮成交数及相关结果字段。 */
     public void restoreMatchingCommitContext(OrderCommand pending) {
         if (commits.publication.deferred() || state.factContextActive) {
             throw new IllegalStateException("another owner commit context is active");
@@ -1046,30 +889,23 @@ public final class TradingCore implements AutoCloseable {
         resultBuilder.commandRiskScanControl = null;
     }
 
-    /** 检查下单身份不为空，且订单号或同用户客户号未命中保留终态。 */
     public void requireOrderIdentityAvailable(long userId, PlaceOrderCommand command) {
         if (command == null || completedOrderArchive.containsOrder(command.orderId(), userId, command.clientOrderId())) {
             throw new CoreStateRejectedException("DUPLICATE_ORDER_ID", "terminal order identity is retained");
         }
     }
 
-    /** 通过 Owner 活动路由、本命令变化订单及终态保留判断订单号是否被占用，不在这里扫描全部账户。 */
     public boolean orderIdInUse(long orderId) {
         return bizIndex.activeOrders().activeOrderRoute(orderId) != null
                 || accountBook.changedOrderValue(orderId) != null || completedOrderArchive.orderIdInUse(orderId);
     }
 
-    /** 中止当前发布，按检查点回滚账户命令及持仓身份注册。此入口不回滚已经执行的 Matcher 状态。 */
-    public void rollbackCommandState(
-            long runtimeCheckpoint,
-            long positionIdentityCheckpoint,
-            long commandSequence) {
+    public void rollbackCommandState(long runtimeCheckpoint, long positionIdentityCheckpoint, long commandSequence) {
         commits.publication.clearBatchState();
         accountBook.rollbackActiveCommand(runtimeCheckpoint, commandSequence);
         identities.rollbackPositionKeys(positionIdentityCheckpoint);
     }
 
-    /** 校验触发子单与原用户一致，派生稳定的内部命令身份，编码触发信息并排入衍生撮合队列。 */
     public void queueTriggerMatching(com.surprising.aeron.model.CoreTriggerOrderState trigger,
                                       long triggerSequence, long triggeredPriceTicks,
                                       long triggeredAtEpochMillis, UUID parentCommandId, Order childOrder) {
@@ -1088,18 +924,13 @@ public final class TradingCore implements AutoCloseable {
                 childOrder, trigger);
     }
 
-    /** 把公开变化列表中的现有身份补入原始累加器，供挂起与恢复复用，不在此清空原列表。 */
     public void seedChangeAccumulators() {
         if (resultBuilder.commandChangedUserIds != null) resultBuilder.changedUserIds().addAll(resultBuilder.commandChangedUserIds);
         if (resultBuilder.commandChangedOrderIds != null) resultBuilder.changedOrderIds().addAll(resultBuilder.commandChangedOrderIds);
     }
 
-    /** 返回运行时记录的待处理风险扫描数量。 */
-    public int pendingRiskScanCount() {
-        return accountBook.incompleteRiskScanCount();
-    }
+    public int pendingRiskScanCount() { return accountBook.incompleteRiskScanCount(); }
 
-    /** 计算本轮耗时及剩余风险扫描数，在 debug 开启时输出诊断。 */
     public void logRiskScan(String operation, String instrumentId, int batchSize, int pendingBefore, long startedAt) {
         long elapsedMicros = (System.nanoTime() - startedAt) / 1_000L;
         int pendingAfter = pendingRiskScanCount();
@@ -1109,7 +940,6 @@ public final class TradingCore implements AutoCloseable {
                 operation, instrumentId, batchSize, elapsedMicros, pendingBefore, pendingAfter);
     }
 
-    /** 逐项停止活动资源，首异常继续传播。清理失败不能跳过账户和账本线程。 */
     @Override
     public void close() {
         if (state.closed) return;
@@ -1155,12 +985,8 @@ public final class TradingCore implements AutoCloseable {
         return first;
     }
 
-    /** 先保存成交计划与 taker 引用，再清在途实时引用。仅捕获 TRADE 事件，实时捕获异常只计故障，不回滚交易。 */
-    public void captureRealtimeTrades(OrderCommand pending) {
-        realtimeCoordinator.captureRealtimeTrades(pending);
-    }
+    public void captureRealtimeTrades(OrderCommand pending) { realtimeCoordinator.captureRealtimeTrades(pending); }
 
-    /** 统计结算计划中的 TRADE 事件条数，不以订单数或成交数量代替。 */
     public static long tradeCount(com.surprising.aeron.service.settlement.TradeSettlementPlan plan) {
         long trades = 0;
         for (int index = 0; index < plan.matcherEventCount(); index++)
@@ -1168,46 +994,35 @@ public final class TradingCore implements AutoCloseable {
         return trades;
     }
 
-    /** 以基础状态哈希为起点，依次混入非空费用政策和待完成划转摘要。调用方仍须提供稳定的映射遍历顺序。 */
-    public static long canonicalBusinessStateHash(
-            long base,
+    public static long canonicalBusinessStateHash(long base,
             Map<Long, com.surprising.aeron.model.CoreFeePolicyState> policies,
             Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> transfers) {
         return TradingCoreHashSupport.canonicalBusinessStateHash(base, policies, transfers);
     }
 
-    /** 按提供映射的值遍历顺序混入待完成划转的业务字段。 */
     static long computeTransferHash(Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> transfers) {
         return TradingCoreHashSupport.computeTransferHash(transfers);
     }
 
-    /** 列举需要长期资金身份去重的余额调整、转出、转入和完成划转命令。 */
     static boolean isFundsIdempotencyCommand(CoreMessageType type) {
         return type == CoreMessageType.ADJUST_BALANCE || type == CoreMessageType.TRANSFER_OUT
                 || type == CoreMessageType.TRANSFER_IN || type == CoreMessageType.COMPLETE_TRANSFER;
     }
 
-    /** 按提供映射的值遍历顺序混入费用政策字段。 */
     static long computeFeePolicyHash(Map<Long, com.surprising.aeron.model.CoreFeePolicyState> policies) {
         return TradingCoreHashSupport.computeFeePolicyHash(policies);
     }
 
-    /** 按从低到高的八个字节混入长整数。自然溢出属于哈希算法，与资金算术无关。 */
-    public static long mix(long hash, long value) {
-        return TradingCoreHashSupport.mix(hash, value);
-    }
+    public static long mix(long hash, long value) { return TradingCoreHashSupport.mix(hash, value); }
 
-    /** 将每个来源键及其序号的摘要异或合并，因此不依赖来源表遍历顺序。 */
     public static long sourceSequenceDigest(Map<SourceKey, Long> sequences) {
         return TradingCoreHashSupport.sourceSequenceDigest(sequences);
     }
 
-    /** 对来源类型、来源身份及该来源序号计算单项摘要。 */
     public static long sourceSequenceDigest(SourceKey key, long sequence) {
         return TradingCoreHashSupport.sourceSequenceDigest(key, sequence);
     }
 
-    /** 使用当前已受理计数生成业务拒绝响应，不在此推进命令水位。 */
     public CoreResponse rejected(CoreResultCode resultCode) {
         return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
                 resultCode, state.appliedCommandCount);
@@ -1215,30 +1030,20 @@ public final class TradingCore implements AutoCloseable {
 
     /** 当前批量命令不适用独立窗口的内部信号，避免为正常分流创建栈轨迹。 */
     public static final class PipelinedBatchNotApplicable extends RuntimeException {
-        /** 构造轻量窗口不适用信号，不生成栈轨迹或启用 suppressed 异常。 */
-        public PipelinedBatchNotApplicable() {
-            super(null, null, false, false);
-        }
+        public PipelinedBatchNotApplicable() { super(null, null, false, false); }
     }
 
     /** 来源类型与来源身份组成的序号跟踪键。 */
-    public record SourceKey(CommandSource source, long sourceId) {
-    }
+    public record SourceKey(CommandSource source, long sourceId) {}
 
-    /** 使用默认快照身份取得完整快照字节，由快照生命周期负责等待和编码。 */
     public byte[] snapshot() { return snapshots.snapshot(); }
-    /** 使用指定快照身份取得完整快照字节。 */
     public byte[] snapshot(long snapshotId) { return snapshots.snapshot(snapshotId); }
 
-    /** Owner 上的跨 Matcher 分片撤单推进器：逐项派发、等待证据并保留原顺序，完整结果再交给已有结算路径。后续队列仅由其 Owner 推进。参数 owner：拥有本跨分片撤单推进器的运行时。 */
     @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
     public static final class CrossShardCancellationCoordinator {
-        /** 拥有此撤单推进器的运行时，所有队列推进遵守其 Owner 约束。 */
         private final TradingCore owner;
-        /** 按登记顺序等待派发与回执的跨分片撤单工作。 */
         private final java.util.ArrayDeque<Progress> pending = new java.util.ArrayDeque<>();
 
-        /** 同一命令只登记一次跨分片撤单，保存其稳定撤单描述并立即尝试推进。 */
         public void start(OrderCommand command, java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders) {
             if (command.crossShardCancellationStarted()) return;
             command.crossShardCancellationStarted(true);
@@ -1246,7 +1051,6 @@ public final class TradingCore implements AutoCloseable {
             poll();
         }
 
-        /** 每轮最多推进 64 次队首操作，逐项向对应 Matcher 提交撤单并收集证据。 */
         public void poll() {
             for (int work = 0; work < 64 && !pending.isEmpty(); work++) {
                 Progress progress = pending.peekFirst();
@@ -1282,24 +1086,20 @@ public final class TradingCore implements AutoCloseable {
             }
         }
 
-        /** 只清本地等待队列，依赖关闭顺序保证工作线程已结束。 */
         void clear() { pending.clear(); }
 
-        /** 判断是否还有跨分片撤单编排等待推进。 */
         public boolean hasPending() { return !pending.isEmpty(); }
 
         /** 一条跨分片撤单的推进状态，保存稳定订单描述、对应结果及当前控制任务身份。只由 Owner 修改。 */
         private static final class Progress implements java.util.function.Supplier<com.surprising.aeron.service.matcher.OrderMatchingResult.Control> {
             final TradingCore owner;
             final OrderCommand command;
-            /** 本轮按顺序借用的稳定撤单描述，列表生命周期由命令保证。 */
             final java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders;
             final java.util.ArrayList<com.surprising.aeron.service.matcher.OrderMatchingResult.Control> results;
             int index, shard;
             long token;
             com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder currentOrder;
             boolean failed;
-            /** 保留本命令及稳定撤单描述，建立同顺序的结果列表，供逐项串行推进。 */
             Progress(TradingCore owner, OrderCommand command, java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders) {
                 this.owner = owner; this.command = command; this.orders = orders;
                 results = new java.util.ArrayList<>(orders.size());
@@ -1314,11 +1114,9 @@ public final class TradingCore implements AutoCloseable {
         }
     }
 
-    /** 按撮合命令类型准备普通下单、触发子单、撤单或改单结算事件。 */
     public com.surprising.aeron.service.settlement.TradeSettlement prepareForMatching(OrderCommand pending) {
         return ingressCoordinator.prepareForMatching(pending);
     }
 
-    /** 借出来源序号索引，写入仍由 Owner 的有序命令完成路径负责。 */
     public SourceSequenceIndex sourceSequenceIndex() { return sourceSequenceIndex; }
 }

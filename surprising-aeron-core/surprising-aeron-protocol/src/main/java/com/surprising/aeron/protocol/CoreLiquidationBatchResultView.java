@@ -1,13 +1,9 @@
 package com.surprising.aeron.protocol;
 
-public record CoreLiquidationBatchResultView(
-        int offeredActions,
-        int appliedActions,
-        int pendingActions,
+public record CoreLiquidationBatchResultView(int offeredActions, int appliedActions, int pendingActions,
         int obsoleteActions,
         int processedOrders,
         int riskScanContinuedUsers) {
-
     public CoreLiquidationBatchResultView {
         if (offeredActions < 0 || offeredActions > ExecuteLiquidationBatchCommand.MAX_ACTIONS
                 || appliedActions < 0 || pendingActions < 0 || obsoleteActions < 0

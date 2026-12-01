@@ -4,15 +4,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 public final class CoreSettlementProgressCodec {
-
     private static final int LENGTH = Long.BYTES * 4 + Byte.BYTES * 2 + Integer.BYTES * 2;
 
-    private CoreSettlementProgressCodec() {
-    }
+    private CoreSettlementProgressCodec() {}
 
     public static byte[] encode(CoreSettlementProgressView view) {
-        return ByteBuffer.allocate(LENGTH).order(ByteOrder.LITTLE_ENDIAN)
-                .putLong(view.settlementId())
+        return ByteBuffer.allocate(LENGTH).order(ByteOrder.LITTLE_ENDIAN).putLong(view.settlementId())
                 .put((byte) (view.complete() ? 1 : 0))
                 .put((byte) (view.ordersComplete() ? 1 : 0))
                 .putLong(view.nextCursorOrderId())
@@ -30,9 +27,7 @@ public final class CoreSettlementProgressCodec {
         ByteBuffer buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
         long settlementId = buffer.getLong();
         byte complete = buffer.get();
-        if (complete != 0 && complete != 1) {
-            throw new ProtocolException("invalid settlement completion flag");
-        }
+        if (complete != 0 && complete != 1) throw new ProtocolException("invalid settlement completion flag");
         byte ordersComplete = buffer.get();
         if (ordersComplete != 0 && ordersComplete != 1) {
             throw new ProtocolException("invalid settlement order completion flag");

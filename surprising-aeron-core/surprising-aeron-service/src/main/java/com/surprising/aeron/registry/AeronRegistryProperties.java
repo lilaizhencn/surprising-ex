@@ -12,7 +12,6 @@ public record AeronRegistryProperties(
         @DefaultValue("DEFAULT_GROUP") String group,
         @DefaultValue("DEFAULT") String clusterName,
         @DefaultValue("") String advertisedIp) {
-
     public AeronRegistryProperties {
         serverAddr = serverAddr == null ? "" : serverAddr.trim();
         serviceName = (serviceName == null || serviceName.isBlank()) ? "surprising-aeron-core" : serviceName.trim();

@@ -8,7 +8,5 @@ public enum CoreTriggerOrderStatus {
     CANCELED,
     EXPIRED;
 
-    public boolean open() {
-        return this == PENDING || this == TRIGGERING;
-    }
+    public boolean open() { return this == PENDING || this == TRIGGERING; }
 }

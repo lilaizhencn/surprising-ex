@@ -27,9 +27,7 @@ public enum ResponseStatus {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
     public static ResponseStatus fromWireCode(int wireCode) {
         if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) {

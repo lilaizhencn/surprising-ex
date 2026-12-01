@@ -10,10 +10,8 @@ import lombok.NoArgsConstructor;
 /** 只在快照、恢复和明确审计边界计算的全量资金哈希。覆盖产品线、每个用户的资产可用/冻结额及七类财库金额，按计数、加和与异或聚合使 Map 遍历顺序不影响结果。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FundsStateHash {
-    /** 条目哈希的固定区分标记，避免把原键值直接当作最终分组哈希。 */
     private static final long HASH_TAG = 0xd6e8feb86659fd93L;
 
-    /** 逐用户汇总资产余额哈希，再加入手续费、保险、亏空、强平费、资金费剩余、舍入剩余和清算盈亏各表。 */
     public static long compute(TradingCoreState state) {
         if (state == null) throw new IllegalArgumentException("funds state is required");
         Aggregate users = new Aggregate();
@@ -66,7 +64,6 @@ public final class FundsStateHash {
         return CoreStateHash.mix(hash, value);
     }
 
-    /** 先混入当前分组名称，再混入条目数、哈希加和和异或，区分业务分组并避免依赖 Map 遍历顺序。 */
     private static long mix(long hash, String name, Aggregate aggregate) {
         hash = CoreStateHash.mix(hash, name);
         hash = CoreStateHash.mix(hash, aggregate.count);

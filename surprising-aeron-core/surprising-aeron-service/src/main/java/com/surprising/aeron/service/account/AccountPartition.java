@@ -21,7 +21,6 @@ import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.aeron.service.settlement.DerivativeTradeSettlementService;
 import com.surprising.aeron.service.settlement.SpotTradeSettlementService;
 import com.surprising.aeron.service.snapshot.state.AccountLaneSnapshot;
@@ -39,21 +38,18 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** 一个账户分片的权威数据与派生索引。工作线程或受控交接后的持有者串行修改用户、余额、订单、预留和持仓。部分入口会核对或认领线程，许多直接读写方法只依赖调用方已进入命令或查询保护范围，返回的表和缓冲并非线程安全副本。 */
+@Accessors(fluent = true, chain = false)
 public final class AccountPartition {
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final int laneId;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final int queueCapacity;
     private final LongHashSet userIds;
     final LongObjectHashMap<UserAccount> users;
     final LongObjectHashMap<IntObjectHashMap<AccountBalance>> balances;
-    /** 订单编号到分片权威订单的表，采用后移删除避免删除标记累积触发整表重建。 */
     final Long2ObjectHashMap<Order> orders;
     final Long2ObjectHashMap<OrderFundsReservation> reservations;
     final LongObjectHashMap<Position> positions;
-    @Accessors(fluent = true, chain = false)
     @Getter
     final ClientOrderIdRegistry clientIdentities;
     final AccountExposureIndex orderCheckOrderIndex;
@@ -63,16 +59,11 @@ public final class AccountPartition {
     long committedSequence;
     long commandOperations;
     long matcherSettlementOperations;
-    /** 当前实际拥有分片状态的线程，受控交接期间允许为空。 */
-    @Accessors(fluent = true, chain = false)
     @Getter(value = AccessLevel.PACKAGE)
     volatile Thread owner;
-    @Accessors(fluent = true, chain = false)
-    @Getter
-    @Setter
+    @Getter @Setter
     TradeSettlementChanges matcherSettlementChanges;
 
-    /** 创建一个分片的账户状态和派生索引，检查编号与队列容量，并计算初始空状态哈希。此时不启动工作线程。 */
     public AccountPartition(int laneId, int queueCapacity) {
         this(laneId, queueCapacity,
                 com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().laneInitialEntities());
@@ -113,7 +104,6 @@ public final class AccountPartition {
     public boolean queryScopeActive() { return cold.queryScopeActive; }
     public void queryScopeActive(boolean queryScopeActive) { cold.queryScopeActive = queryScopeActive; }
 
-    /** 在串行写入约定下保留见过的最大队列深度并返回它。这里只用 volatile，不是支持多写者竞争的原子取最大值。 */
     public int updateQueueHighWaterMark(int depth) {
         int current = cold.queueHighWaterMark;
         if (depth > current) {
@@ -123,7 +113,6 @@ public final class AccountPartition {
         return current;
     }
 
-    /** 按触发编号写入条件记录并维护用户成员索引。 */
     public CoreTriggerOrderState putTrigger(CoreTriggerOrderState value) {
         CoreTriggerOrderState previous = cold.triggerOrders.put(value.triggerOrderId(), value);
         if (previous != null && previous.userId() != value.userId()) unindexTrigger(previous);
@@ -131,7 +120,6 @@ public final class AccountPartition {
         return previous;
     }
 
-    /** 删除条件记录并解除对应用户关联，返回原记录。 */
     public CoreTriggerOrderState removeTrigger(long id) {
         CoreTriggerOrderState previous = cold.triggerOrders.remove(id);
         if (previous != null) unindexTrigger(previous);
@@ -145,12 +133,8 @@ public final class AccountPartition {
         if (ids.isEmpty()) cold.triggerIdsByUser.remove(value.userId());
     }
 
-    /** 接收 Owner 交回的已脱离业务表的订单，交给单生产者单消费者回收队列。 */
-    public void returnRetiredOrder(Order order) {
-        cold.retiredOrders.offer(order);
-    }
+    public void returnRetiredOrder(Order order) { cold.retiredOrders.offer(order); }
 
-    /** 在所属线程收取已跨过最终退休水位的订单，清除旧引用后放入有界复用池，再准备本次订单。 */
     public Order preparedOrder(com.surprising.product.api.ProductLine product, long userId, ResolvedPlaceOrder intent,
             java.util.UUID commandId, int symbolId, long timestamp, long position, long retiredOwnerSequence) {
         assertOwner();
@@ -163,7 +147,6 @@ public final class AccountPartition {
         return Order.preparePooled(cold.reusableOrders.pollLast(), product, userId, intent, commandId, symbolId, timestamp, position);
     }
 
-    /** 借用当前命令收据，逐用户应用结算带来的修订增量并写入收据。禁止嵌套遍历，结束后释放借用。 */
     public void applyUserRevisions(LongLongHashMap revisions, AccountPartitionCommit.Delta changes) {
         assertOwner();
         if (cold.userRevisionChanges != null) throw new IllegalStateException("nested Lane user revision traversal");
@@ -197,42 +180,29 @@ public final class AccountPartition {
         owner = worker;
     }
 
-    public void releaseOwnerForHandoff() {
-        assertOwner();
-        owner = null;
-    }
+    public void releaseOwnerForHandoff() { assertOwner(); owner = null; }
 
     public void assertOwner() {
         Thread current = Thread.currentThread();
         Thread bound = owner;
         if (bound == null && LaneColdState.OWNER.compareAndSet(this, null, current)) return;
-        if (owner != current)
-            throw new IllegalStateException("account lane " + laneId + " is bound to another thread");
+        if (owner != current) throw new IllegalStateException("account lane " + laneId + " is bound to another thread");
     }
 
-    public void recordCommandOperation() {
-        commandOperations++;
-    }
+    public void recordCommandOperation() { commandOperations++; }
 
-    public void recordSettlementOperation() {
-        matcherSettlementOperations++;
-    }
+    public void recordSettlementOperation() { matcherSettlementOperations++; }
 
     public void writeMetrics(com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder encoder,
                       int depth, int capacity, int highWater) {
         long committed = observedCommittedSequence();
         long applied = Math.max(committed, observedAppliedSequence());
-        encoder.writeLane(laneId, observedRevision(), applied, committed,
-                depth, capacity, highWater, 0, 0);
+        encoder.writeLane(laneId, observedRevision(), applied, committed, depth, capacity, highWater, 0, 0);
         encoder.writeOperations(laneId, LaneColdState.EMPTY_METRIC_OPERATIONS, LaneColdState.EMPTY_METRIC_OPERATIONS, LaneColdState.EMPTY_METRIC_OPERATIONS, LaneColdState.EMPTY_METRIC_OPERATIONS);
         long commands = observedOperationCount(0);
-        if (commands != 0) {
-            encoder.addOperation(laneId, 0, commands, 0, 0, 0);
-        }
+        if (commands != 0) encoder.addOperation(laneId, 0, commands, 0, 0, 0);
         long settlements = observedOperationCount(1);
-        if (settlements != 0) {
-            encoder.addOperation(laneId, 1, settlements, 0, 0, 0);
-        }
+        if (settlements != 0) encoder.addOperation(laneId, 1, settlements, 0, 0, 0);
     }
 
     public long observedRevision() { return (long) LaneColdState.METRIC_REVISION.getOpaque(this); }
@@ -298,9 +268,7 @@ public final class AccountPartition {
     private void pendingReservationCompletion(long orderId, long coreSequence, boolean apply) {
         assertOwner();
         long pendingSequence = orderCheckOrderIndex.pendingReservationSequences.get(orderId);
-        if (pendingSequence != coreSequence) {
-            throw new IllegalStateException("pending reservation sequence mismatch");
-        }
+        if (pendingSequence != coreSequence) throw new IllegalStateException("pending reservation sequence mismatch");
         OrderFundsReservation reservation = reservations.get(orderId);
         if (reservation == null) throw new IllegalStateException("pending reservation is missing");
         int userCount = orderCheckOrderIndex.pendingReservationCountsByUser.get(reservation.userId());
@@ -366,15 +334,9 @@ public final class AccountPartition {
         return orderCheckOrderIndex.pendingReservationCountsByUser.get(userId);
     }
 
-    public int pendingReservationCount() {
-        assertOwner();
-        return orderCheckOrderIndex.totalPendingReservations;
-    }
+    public int pendingReservationCount() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations; }
 
-    boolean hasPendingReservations() {
-        assertOwner();
-        return orderCheckOrderIndex.totalPendingReservations != 0;
-    }
+    boolean hasPendingReservations() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations != 0; }
 
     public java.util.List<Long> preMatchingCancellations(long userId, int symbolId,
             com.surprising.aeron.protocol.CoreOrderSide side, long matchingPrice,
@@ -477,17 +439,13 @@ public final class AccountPartition {
         return total;
     }
 
-    public void addReservationId(long userId, long orderId) {
-        orderCheckOrderIndex.addReservationId(userId, orderId);
-    }
+    public void addReservationId(long userId, long orderId) { orderCheckOrderIndex.addReservationId(userId, orderId); }
 
     public void removeReservationId(long userId, long orderId) {
         orderCheckOrderIndex.removeReservationId(userId, orderId);
     }
 
-    public void applied(long coreSequence) {
-        applied(0, coreSequence);
-    }
+    public void applied(long coreSequence) { applied(0, coreSequence); }
 
     public void applied(int shard, long coreSequence) {
         assertOwner();
@@ -499,9 +457,7 @@ public final class AccountPartition {
         revision = Math.incrementExact(revision);
     }
 
-    void requireApplySequence(long coreSequence) {
-        requireApplySequence(0, coreSequence);
-    }
+    void requireApplySequence(long coreSequence) { requireApplySequence(0, coreSequence); }
 
     void requireApplySequence(int shard, long coreSequence) {
         assertOwner();
@@ -520,9 +476,7 @@ public final class AccountPartition {
         }
     }
 
-    public void committed(long coreSequence) {
-        committed(0, coreSequence);
-    }
+    public void committed(long coreSequence) { committed(0, coreSequence); }
 
     public void committed(int shard, long coreSequence) {
         assertOwner();
@@ -533,9 +487,7 @@ public final class AccountPartition {
         committedSequence = Math.max(committedSequence, coreSequence);
     }
 
-    void requireCommit(long coreSequence) {
-        requireCommit(0, coreSequence);
-    }
+    void requireCommit(long coreSequence) { requireCommit(0, coreSequence); }
 
     void requireCommit(int shard, long coreSequence) {
         assertOwner();
@@ -631,9 +583,7 @@ public final class AccountPartition {
         restoreMetadata(snapshot.revision(), snapshot.appliedSequence(), snapshot.committedSequence(),
                 snapshot.localStateHash(), snapshot.localFundsHash());
         userIds.clear();
-        for (int index = 0; index < snapshot.userIds().size(); index++) {
-            userIds.add(snapshot.userIds().get(index));
-        }
+        for (int index = 0; index < snapshot.userIds().size(); index++) userIds.add(snapshot.userIds().get(index));
     }
 
     private static long mix(long hash, long value) {
@@ -725,9 +675,7 @@ public final class AccountPartition {
             for (int index = 0; index < seq.length(); index++) {
                 char character = seq.charAt(index);
                 mixed ^= (character & 0xff);
-                if (character > 0x7f) {
-                    mixed ^= (character >>> 8);
-                }
+                if (character > 0x7f) mixed ^= (character >>> 8);
                 mixed *= 0x100000001b3L;
             }
             return mixed;
@@ -853,9 +801,7 @@ public final class AccountPartition {
             throw new com.surprising.aeron.exception.CoreStateRejectedException("INVALID_ALGO_CHILD", "algo child is still active");
     }
 
-    public void retireAlgoChild(IdIndex identities,
-                                Order child,
-                                AccountPartitionCommit.Delta changes) {
+    public void retireAlgoChild(IdIndex identities, Order child, AccountPartitionCommit.Delta changes) {
         assertOwner();
         String client = child.clientOrderId();
         if (client == null || !client.startsWith("algo-")) return;

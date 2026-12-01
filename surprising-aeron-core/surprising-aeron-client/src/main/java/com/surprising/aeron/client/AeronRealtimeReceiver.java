@@ -73,8 +73,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                             failed(FailureKind.HANDLER, frame, failure);
                         }
                     });
-                    try (var subscription = aeron.addSubscription(channel, streamId, null,
-                            unavailable -> {
+                    try (var subscription = aeron.addSubscription(channel, streamId, null, unavailable -> {
                                 if (running) transportFailed(new IllegalStateException("realtime source image unavailable"));
                             })) {
                         var idle = new BackoffIdleStrategy(0, 0, 100_000L, 250_000L);
@@ -102,7 +101,6 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
 
     public boolean ready() { return running && transportReady && !recoveryRequired; }
     public boolean recoveryRequired() { return recoveryRequired; }
-    /** Called only after downstream subscriptions and baselines have been invalidated. */
     public long recoveryVersion() { return recoveryVersion; }
     public boolean resumeAfterRecovery(long recoveredVersion) {
         synchronized (recoveryLock) {
@@ -162,8 +160,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
             try { aeron.close(); }
             catch (RuntimeException failure) { closeFailure = failure; }
         }
-        if (Thread.currentThread() == worker)
-            throw new IllegalStateException("receiver cannot join its own worker");
+        if (Thread.currentThread() == worker) throw new IllegalStateException("receiver cannot join its own worker");
         boolean interrupted = false;
         long deadline = System.nanoTime() + 5_000_000_000L;
         while (worker.isAlive() && System.nanoTime() < deadline) {

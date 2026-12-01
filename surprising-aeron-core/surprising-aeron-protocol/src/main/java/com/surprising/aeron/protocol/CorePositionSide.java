@@ -11,13 +11,9 @@ public enum CorePositionSide {
         this.wireCode = wireCode;
     }
 
-    public int wireCode() {
-        return wireCode;
-    }
+    public int wireCode() { return wireCode; }
 
-    public boolean hedgeSide() {
-        return this != NET;
-    }
+    public boolean hedgeSide() { return this != NET; }
 
     public static CorePositionSide fromWireCode(int wireCode) {
         return switch (wireCode) {

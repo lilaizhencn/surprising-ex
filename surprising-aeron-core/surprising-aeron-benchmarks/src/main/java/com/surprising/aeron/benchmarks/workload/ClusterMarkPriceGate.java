@@ -17,7 +17,5 @@ public final class ClusterMarkPriceGate {
         return pending;
     }
 
-    private synchronized void published(long timestamp) {
-        publishedMillis = timestamp;
-    }
+    private synchronized void published(long timestamp) { publishedMillis = timestamp; }
 }

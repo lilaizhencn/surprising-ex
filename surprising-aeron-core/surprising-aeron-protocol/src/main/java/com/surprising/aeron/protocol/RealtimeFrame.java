@@ -21,8 +21,7 @@ public record RealtimeFrame(ProductLine productLine, Kind kind, long userId, lon
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof RealtimeFrame that
-                && productLine == that.productLine && kind == that.kind
+        return other instanceof RealtimeFrame that && productLine == that.productLine && kind == that.kind
                 && userId == that.userId && sequence == that.sequence
                 && ordinal == that.ordinal && timestamp == that.timestamp
                 && snapshotId == that.snapshotId

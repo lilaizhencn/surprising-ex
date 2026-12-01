@@ -12,7 +12,6 @@ import java.util.UUID;
 
 /** 撮合分片序号与原生证据账本：单所有者推进，acquire/release 供快照栅栏读取。 */
 final class MatcherEvidenceLedger {
-
     private static final int CACHE_LINE_LONGS = 16;
     private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
 
@@ -72,14 +71,12 @@ final class MatcherEvidenceLedger {
     OrderMatchingResult.Control bindControl(long coreSequence, UUID commandId,
                                             long sequence, OrderMatchingResult.Control result) {
         if (commandId == null || result == null) throw new IllegalArgumentException("matcher evidence is required");
-        advanceStrictly(shardSequences, index(-1), sequence,
-                "matcher shard sequence is not strictly increasing");
+        advanceStrictly(shardSequences, index(-1), sequence, "matcher shard sequence is not strictly increasing");
         return result.bindEvidenceInPlace(coreSequence, commandId.getMostSignificantBits(),
                 commandId.getLeastSignificantBits(), sequence);
     }
 
-    MatcherResult publishNative(
-            long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
+    MatcherResult publishNative(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, int nativeMatcherShardId,
             MatcherResult result, TradeSettlement target) {
         if (result == null || target == null)
@@ -90,15 +87,13 @@ final class MatcherEvidenceLedger {
             advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence,
                     "matcher shard native sequence is not strictly increasing");
         }
-        advanceStrictly(shardSequences, matcherIndex, sequence,
-                "matcher shard sequence is not strictly increasing");
+        advanceStrictly(shardSequences, matcherIndex, sequence, "matcher shard sequence is not strictly increasing");
         target.publishDirectNativeResult(result, coreSequence,
                 commandIdMsb, commandIdLsb, orderId, sequence, matcherShardId);
         return result;
     }
 
-    MatcherResult publishReplacement(
-            long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
+    MatcherResult publishReplacement(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, int nativeMatcherShardId,
             MatcherResult cancellation, MatcherResult result, TradeSettlement target) {
         if (cancellation == null || result == null || target == null)
@@ -115,8 +110,7 @@ final class MatcherEvidenceLedger {
         return result;
     }
 
-    MatcherResult publishBatchItem(
-            long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
+    MatcherResult publishBatchItem(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, int nativeMatcherShardId,
             MatcherResult result, int index, TradeSettlement target) {
         if (result == null || target == null)
@@ -133,8 +127,7 @@ final class MatcherEvidenceLedger {
         return result;
     }
 
-    void publishRejection(
-            long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
+    void publishRejection(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, String resultCode, TradeSettlement target) {
         if (resultCode == null || resultCode.isBlank() || target == null)
             throw new IllegalArgumentException("matcher rejection publication is required");
@@ -148,8 +141,7 @@ final class MatcherEvidenceLedger {
         ArrayList<ShardProgress> progress = new ArrayList<>(shardCount);
         for (int index = 0; index < shardCount; index++) {
             int offset = offset(index);
-            progress.add(new ShardProgress(index - 1,
-                    (long) LONGS.getAcquire(shardSequences, offset)));
+            progress.add(new ShardProgress(index - 1, (long) LONGS.getAcquire(shardSequences, offset)));
         }
         return List.copyOf(progress);
     }
@@ -171,7 +163,5 @@ final class MatcherEvidenceLedger {
         LONGS.setRelease(values, offset, next);
     }
 
-    private static int offset(int index) {
-        return index * CACHE_LINE_LONGS;
-    }
+    private static int offset(int index) { return index * CACHE_LINE_LONGS; }
 }

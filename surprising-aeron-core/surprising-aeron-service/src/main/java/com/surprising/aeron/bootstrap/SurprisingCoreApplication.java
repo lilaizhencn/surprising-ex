@@ -13,13 +13,10 @@ import org.springframework.context.annotation.ComponentScan;
 @SpringBootConfiguration(proxyBeanMethods = false)
 @ComponentScan("com.surprising.aeron")
 public class SurprisingCoreApplication {
-
-    /** 先加载配置和组件，再启动集群。 */
     static void main(String[] args) {
         SpringApplication application = new SpringApplication(SurprisingCoreApplication.class);
         application.setWebApplicationType(WebApplicationType.NONE);
-        try (
-                ConfigurableApplicationContext context = application.run(args)) {
+        try (ConfigurableApplicationContext context = application.run(args)) {
             context.getBean(AeronCoreLifecycle.class).startAndAwaitShutdown();
         }
     }

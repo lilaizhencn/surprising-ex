@@ -13,10 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** 编码前的同一冻结点输入：把 Core 交易状态、Matcher 快照、消费水位、幂等结果、费率、划转和各 Lane 清单配在一起。 */
-public record CoreSnapshotImage(
-        ProductLine productLine,
-        long appliedCommandCount,
-        long sourceSequenceDigest,
+public record CoreSnapshotImage(ProductLine productLine, long appliedCommandCount, long sourceSequenceDigest,
         long snapshotId,
         long projectionSequence,
         long businessStateHash,
@@ -31,7 +28,6 @@ public record CoreSnapshotImage(
         Map<Long, TransferFundsCommand> pendingTransfers,
         byte[] completedOrderArchive,
         List<AccountLaneSnapshot> accountLanes) {
-
     public CoreSnapshotImage {
         if (productLine == null || appliedCommandCount < 0 || snapshotId <= 0 || projectionSequence < 0
                 || clusterTimestamp < 0 || clusterPosition < 0
@@ -43,5 +39,4 @@ public record CoreSnapshotImage(
             throw new IllegalArgumentException("invalid core snapshot image");
         }
     }
-
 }

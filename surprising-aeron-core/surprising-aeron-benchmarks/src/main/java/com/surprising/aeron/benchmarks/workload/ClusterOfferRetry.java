@@ -40,9 +40,7 @@ public final class ClusterOfferRetry {
                 onRetry.run();
                 CompletableFuture.delayedExecutor(1, TimeUnit.MILLISECONDS)
                         .execute(() -> attempt(operation, onRetry, deadline, result));
-            } else {
-                result.completeExceptionally(cause);
-            }
+            } else result.completeExceptionally(cause);
         });
     }
 }

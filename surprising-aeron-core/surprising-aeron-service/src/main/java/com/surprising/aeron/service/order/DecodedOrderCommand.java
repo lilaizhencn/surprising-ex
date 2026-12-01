@@ -1,72 +1,20 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.AdjustPositionMarginCommand;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
 import com.surprising.aeron.protocol.AmendOrderCommand;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
 import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
 import com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand;
 import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.ResponseStatus;
 import com.surprising.aeron.protocol.SettleInstrumentCommand;
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-import com.surprising.aeron.protocol.TransferFundsCommand;
-import com.surprising.aeron.protocol.UpdateLeverageCommand;
-import com.surprising.aeron.protocol.UpdatePositionModeCommand;
-import com.surprising.aeron.service.account.AccountCommandService;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.adl.AdlService;
-import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.TradingCore;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
-import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.fee.FeePolicyBook;
-import com.surprising.aeron.service.funding.FundingSettlementService;
-import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.liquidation.LiquidationService;
-import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
-import com.surprising.aeron.service.matcher.OrderMatchingResult;
-import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.service.result.CommandResultBuilder;
-import com.surprising.aeron.service.result.ResponseSlotPool;
-import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.settlement.TradeSettlement;
-import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
-import com.surprising.aeron.service.treasury.SystemFunds;
-import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
-import com.surprising.aeron.support.collection.ImmutableLongArrayList;
-import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
-import java.util.function.IntFunction;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.experimental.Accessors;
-
 
 public final class DecodedOrderCommand {
-
     private Object value;
     private PlaceOrderCommand placeSlot;
     private PlaceOrderBatchCommand placeBatchSlot;
@@ -79,7 +27,6 @@ public final class DecodedOrderCommand {
     private String routedSymbol;
     private int routedShard;
 
-    /** 同标的复用本命令作用域缓存的 Matcher 分片，换标的才查适配器。调用方提供非空规范标的和匹配的拓扑，缓存不跨线程同步。 */
     public int matcherShard(com.surprising.aeron.service.matcher.OrderBookEngine adapter, String instrumentId) {
         if (!instrumentId.equals(routedSymbol)) {
             routedShard = adapter.matcherShardId(instrumentId);
@@ -88,19 +35,14 @@ public final class DecodedOrderCommand {
         return routedShard;
     }
 
-    /** 普通构造出来的实例不能按窗口槽接口清理或重解码。 */
-    private DecodedOrderCommand(Object value) {
-        bindValue(value);
-    }
+    private DecodedOrderCommand(Object value) { bindValue(value); }
 
-    /** 建立可反复解码和清理的空窗口槽，具体协议载体在首次需要时延迟创建。 */
     public static DecodedOrderCommand commandSlot() {
         var result = new DecodedOrderCommand(null);
         result.commandSlot = true;
         return result;
     }
 
-    /** 只允许复用槽操作，先清旧值、路由及各载体，再按消息类型原位解码常用订单类型。 */
     public void decodeInto(CoreMessage message) {
         if (!commandSlot) throw new IllegalStateException("decoded command is not a window slot");
         clearCommandSlot();
@@ -132,12 +74,9 @@ public final class DecodedOrderCommand {
             if (replaceSlot == null) replaceSlot = ReplaceOrderCommand.commandSlot();
             TradingCommandCodec.decodeReplaceOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), replaceSlot);
             bindValue(replaceSlot);
-        } else {
-            bindValue(decodeRawPayload(message));
-        }
+        } else bindValue(decodeRawPayload(message));
     }
 
-    /** 只允许复用槽清理：解除当前值和路由缓存，清空已创建的各协议载体，但保留载体对象供后续复用。 */
     public void clearCommandSlot() {
         if (!commandSlot) throw new IllegalStateException("cannot clear an immutable decoded command");
         clearValues();
@@ -152,7 +91,6 @@ public final class DecodedOrderCommand {
         if (replaceSlot != null) replaceSlot.clearCommandSlot();
     }
 
-    /** 判断当前 value 是否非空。 */
     public boolean isDecoded() { return value != null; }
 
     private void clearValues() { value = null; }
@@ -164,7 +102,6 @@ public final class DecodedOrderCommand {
         return type.cast(value);
     }
 
-    /** 创建单次解码持有者，不借用本类的窗口复用槽。 */
     public static DecodedOrderCommand decode(CoreMessage message) {
         return new DecodedOrderCommand(decodeRawPayload(message));
     }
@@ -188,26 +125,15 @@ public final class DecodedOrderCommand {
         };
     }
 
-    /** 核对并借出当前普通下单载体。 */
     public PlaceOrderCommand placeOrder() { return required(PlaceOrderCommand.class); }
-    /** 核对并借出当前批量下单载体。 */
     public PlaceOrderBatchCommand placeOrderBatch() { return required(PlaceOrderBatchCommand.class); }
-    /** 核对并借出当前普通撤单载体。 */
     public CancelOrderCommand cancelOrder() { return required(CancelOrderCommand.class); }
-    /** 核对并借出当前批量撤单载体。 */
     public CancelOrderBatchCommand cancelOrderBatch() { return required(CancelOrderBatchCommand.class); }
-    /** 核对并借出当前撤改重下命令载体。 */
     public ReplaceOrderCommand replaceOrder() { return required(ReplaceOrderCommand.class); }
-    /** 核对并借出当前普通改单载体。 */
     public AmendOrderCommand amendOrder() { return required(AmendOrderCommand.class); }
-    /** 核对并借出当前批量改单载体。 */
     public AmendOrderBatchCommand amendOrderBatch() { return required(AmendOrderBatchCommand.class); }
-    /** 核对并借出当前单项强平执行参数。 */
     public ExecuteLiquidationCommand liquidation() { return required(ExecuteLiquidationCommand.class); }
-    /** 核对并借出当前批量强平执行参数。 */
     public ExecuteLiquidationBatchCommand liquidationBatch() { return required(ExecuteLiquidationBatchCommand.class); }
-    /** 核对并借出当前合约到期结算参数。 */
     public SettleInstrumentCommand settlement() { return required(SettleInstrumentCommand.class); }
-    /** 核对并借出触发执行解码器返回的原 long 参数数组。字段顺序沿用现有协议，调用方不得跨槽清理保留引用。 */
     public long[] trigger() { return required(long[].class); }
 }

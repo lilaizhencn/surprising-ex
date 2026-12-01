@@ -3,7 +3,6 @@ package com.surprising.aeron.protocol;
 import java.util.List;
 
 public record CoreOrderBatchResult(List<CoreOrderBatchResult.Item> items) {
-
     public static final int MAX_ITEMS = 50;
 
     public CoreOrderBatchResult {
@@ -19,20 +18,13 @@ public record CoreOrderBatchResult(List<CoreOrderBatchResult.Item> items) {
         }
     }
 
-    public List<Item> results() {
-        return items;
-    }
+    public List<Item> results() { return items; }
 
-    public record Item(
-            int index,
-            long orderId,
-            long originalOrderId,
-            long replacementOrderId,
+    public record Item(int index, long orderId, long originalOrderId, long replacementOrderId,
             ResponseStatus status,
             CoreResultCode resultCode,
             CoreOrderStateView order,
             List<CoreExecutionView> executions) {
-
         public Item {
             if (index < 0 || orderId <= 0 || originalOrderId < 0 || replacementOrderId < 0
                     || status == null || resultCode == null) {

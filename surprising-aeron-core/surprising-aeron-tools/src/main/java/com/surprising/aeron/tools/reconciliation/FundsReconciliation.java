@@ -36,10 +36,8 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 final class FundsReconciliation {
-
     private static final byte[] EMPTY_HASH = new byte[32];
-    private static final Set<Metric> ACCOUNT_METRICS = EnumSet.of(
-            Metric.AVAILABLE, Metric.LOCKED, Metric.RESERVATION,
+    private static final Set<Metric> ACCOUNT_METRICS = EnumSet.of(Metric.AVAILABLE, Metric.LOCKED, Metric.RESERVATION,
             Metric.POSITION_QUANTITY, Metric.POSITION_MARGIN, Metric.REALIZED_PNL);
     private static final Set<Metric> TREASURY_METRICS = EnumSet.of(
             Metric.TREASURY_FEES, Metric.TREASURY_INSURANCE, Metric.TREASURY_DEFICIT,
@@ -48,8 +46,7 @@ final class FundsReconciliation {
     private static final Set<Metric> FLOW_METRICS = EnumSet.of(
             Metric.FEE, Metric.FUNDING, Metric.LIQUIDATION, Metric.INSURANCE, Metric.ADL);
 
-    private FundsReconciliation() {
-    }
+    private FundsReconciliation() {}
 
     static Result reconcile(Config config, QueryGateway gateway) {
         if (config == null || gateway == null) throw new IllegalArgumentException("config and gateway are required");
@@ -98,9 +95,7 @@ final class FundsReconciliation {
             index = Math.incrementExact(index);
             if (role == Role.USER) {
                 progress.userIndex = index;
-            } else {
-                progress.makerIndex = index;
-            }
+            } else progress.makerIndex = index;
             progress.save(config);
         }
         progress.phase = role == Role.USER ? Phase.MAKERS : Phase.TREASURY;
@@ -117,15 +112,13 @@ final class FundsReconciliation {
             }
             putUnique(actual, new StateKey(role, state.userId(), asset, "-", Metric.AVAILABLE),
                     balance.availableUnits());
-            putUnique(actual, new StateKey(role, state.userId(), asset, "-", Metric.LOCKED),
-                    balance.lockedUnits());
+            putUnique(actual, new StateKey(role, state.userId(), asset, "-", Metric.LOCKED), balance.lockedUnits());
             merge(progress.funds, asset, Math.addExact(balance.availableUnits(), balance.lockedUnits()));
         }
         for (var reservation : state.reservations()) {
             String asset = normalized(reservation.asset(), "reservation asset");
             requireExpectedAsset(config, asset);
-            if (reservation.reservedUnits() < 0 || reservation.releasedUnits() < 0
-                    || reservation.consumedUnits() < 0) {
+            if (reservation.reservedUnits() < 0 || reservation.releasedUnits() < 0 || reservation.consumedUnits() < 0) {
                 throw new IllegalStateException("negative reservation order=" + reservation.orderId());
             }
             long remaining = Math.subtractExact(Math.subtractExact(
@@ -288,16 +281,10 @@ final class FundsReconciliation {
         Set<StateKey> expectedKeys = new TreeSet<>(expected.keySet());
         Set<StateKey> actualKeys = new TreeSet<>(actual.keySet());
         if (!actualKeys.equals(expectedKeys)) {
-            throw new IllegalStateException(label + " state key set mismatch expected=" + expectedKeys
-                    + " actual=" + actualKeys);
+            throw new IllegalStateException(label + " state key set mismatch expected=" + expectedKeys + " actual=" + actualKeys);
         }
-        Set<StateKey> keys = new TreeSet<>();
-        keys.addAll(expected.keySet());
-        keys.addAll(actual.keySet());
-        for (StateKey key : keys) {
-            long expectedValue = expected.getOrDefault(key, 0L);
-            long actualValue = actual.getOrDefault(key, 0L);
-            long difference = Math.subtractExact(actualValue, expectedValue);
+        for (StateKey key : expectedKeys) {
+            long difference = Math.subtractExact(actual.getOrDefault(key, 0L), expected.getOrDefault(key, 0L));
             if (difference != 0) {
                 throw new IllegalStateException(label + " metric=" + key.metric + " asset=" + key.asset
                         + " instrumentId=" + key.instrumentId + " difference=" + difference);
@@ -337,9 +324,7 @@ final class FundsReconciliation {
         }
     }
 
-    private static String hex(byte[] bytes) {
-        return java.util.HexFormat.of().formatHex(bytes);
-    }
+    private static String hex(byte[] bytes) { return java.util.HexFormat.of().formatHex(bytes); }
 
     private static byte[] unhex(String value) {
         byte[] bytes = java.util.HexFormat.of().parseHex(value);
@@ -352,9 +337,7 @@ final class FundsReconciliation {
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static <K> void merge(Map<K, Long> values, K key, long amount) {
-        values.merge(key, amount, Math::addExact);
-    }
+    private static <K> void merge(Map<K, Long> values, K key, long amount) { values.merge(key, amount, Math::addExact); }
 
     private static <K> void putUnique(Map<K, Long> values, K key, long amount) {
         if (values.putIfAbsent(key, amount) != null) throw new IllegalStateException("duplicate state key " + key);
@@ -392,8 +375,7 @@ final class FundsReconciliation {
     }
 
     record Result(long userCount, long makerCount, int liquidationPages, long coreStateHash,
-                  String stateHash, String fundsHash, long fundsDifference, Set<String> assets) {
-    }
+                  String stateHash, String fundsHash, long fundsDifference, Set<String> assets) {}
 
     enum Role {
         USER,
@@ -450,9 +432,7 @@ final class FundsReconciliation {
             return value;
         }
 
-        String encoded() {
-            return role + "|" + userId + "|" + asset + "|" + instrumentId + "|" + metric;
-        }
+        String encoded() { return role + "|" + userId + "|" + asset + "|" + instrumentId + "|" + metric; }
 
         static StateKey decode(String value) {
             String[] fields = value.split("\\|", -1);
@@ -462,8 +442,7 @@ final class FundsReconciliation {
         }
     }
 
-    private record AccountKey(Role role, long userId) {
-    }
+    private record AccountKey(Role role, long userId) {}
 
     static final class Ledger {
         private final Map<StateKey, Long> values;
@@ -682,13 +661,9 @@ final class FundsReconciliation {
             return new UserRanges(ranges);
         }
 
-        long size() {
-            return size;
-        }
+        long size() { return size; }
 
-        Stream<Long> stream() {
-            return StreamSupport.stream(spliterator(), false);
-        }
+        Stream<Long> stream() { return StreamSupport.stream(spliterator(), false); }
 
         boolean overlaps(UserRanges other) {
             int left = 0;
@@ -712,9 +687,7 @@ final class FundsReconciliation {
                     high = middle - 1;
                 } else if (userId >= range.endExclusive) {
                     low = middle + 1;
-                } else {
-                    return true;
-                }
+                } else return true;
             }
             return false;
         }
@@ -725,9 +698,7 @@ final class FundsReconciliation {
         }
 
         @Override
-        public Iterator<Long> iterator() {
-            return iterator(0);
-        }
+        public Iterator<Long> iterator() { return iterator(0); }
 
         Iterator<Long> iterator(long skip) {
             if (skip < 0 || skip > size) throw new IllegalArgumentException("invalid range offset " + skip);
@@ -752,9 +723,7 @@ final class FundsReconciliation {
                 }
 
                 @Override
-                public boolean hasNext() {
-                    return rangeIndex < ranges.size();
-                }
+                public boolean hasNext() { return rangeIndex < ranges.size(); }
 
                 @Override
                 public Long next() {
@@ -777,8 +746,7 @@ final class FundsReconciliation {
                     Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.IMMUTABLE | Spliterator.NONNULL);
         }
 
-        private record Range(long start, long endExclusive) {
-        }
+        private record Range(long start, long endExclusive) {}
     }
 
     private static final class Progress {
@@ -811,8 +779,7 @@ final class FundsReconciliation {
             progress.makerIndex = positiveOrZero(values, "makerIndex");
             progress.liquidationPages = Math.toIntExact(positiveOrZero(values, "liquidationPages"));
             progress.liquidationCursor = positiveOrZero(values, "liquidationCursor");
-            progress.liquidationPurposeStarted = Boolean.parseBoolean(required(values,
-                    "liquidationPurposeStarted"));
+            progress.liquidationPurposeStarted = Boolean.parseBoolean(required(values, "liquidationPurposeStarted"));
             progress.coreHashSeen = Boolean.parseBoolean(required(values, "coreHashSeen"));
             progress.coreStateHash = Long.parseLong(required(values, "coreStateHash"));
             progress.stateHash = unhex(required(values, "stateHash"));
@@ -852,8 +819,7 @@ final class FundsReconciliation {
                 try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
                     values.store(writer, "bounded funds reconciliation checkpoint");
                 }
-                Files.move(temporary, absolute, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temporary, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException exception) {
                 throw new IllegalStateException("failed to persist reconciliation checkpoint", exception);
             }

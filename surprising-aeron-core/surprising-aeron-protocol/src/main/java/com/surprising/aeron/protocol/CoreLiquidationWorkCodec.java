@@ -1,58 +1,43 @@
 package com.surprising.aeron.protocol;
 
+import com.surprising.aeron.protocol.WireCodec.Reader;
+import com.surprising.aeron.protocol.WireCodec.Writer;
 import com.surprising.product.api.ProductLine;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class CoreLiquidationWorkCodec {
-
     private static final int VERSION = 4;
     private static final int MAX_ACTIONS = 1_000;
     private static final int MAX_TEXT_BYTES = 64;
-    private static final CoreLiquidationWorkView.Purpose[] PURPOSES =
-            CoreLiquidationWorkView.Purpose.values();
+    private static final CoreLiquidationWorkView.Purpose[] PURPOSES = CoreLiquidationWorkView.Purpose.values();
 
-    private CoreLiquidationWorkCodec() {
-    }
+    private CoreLiquidationWorkCodec() {}
 
     public static byte[] encodeQuery(ProductLine productLine, CoreLiquidationWorkView.Purpose purpose,
                                      long afterLiquidationId, int maxItems, int maxBytes) {
-        return encodeQuery(new CoreLiquidationWorkView.Query(productLine, purpose, afterLiquidationId,
-                maxItems, maxBytes));
+        return encodeQuery(new CoreLiquidationWorkView.Query(productLine, purpose, afterLiquidationId, maxItems, maxBytes));
     }
 
     public static byte[] encodeQuery(CoreLiquidationWorkView.Query query) {
-        return ByteBuffer.allocate(Integer.BYTES * 3 + Byte.BYTES * 2 + Long.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(VERSION)
-                .put((byte) ProductLineWireCode.encode(query.productLine()))
-                .put((byte) query.purpose().ordinal())
-                .putLong(query.afterLiquidationId())
-                .putInt(query.maxItems())
-                .putInt(query.maxBytes())
-                .array();
+        return new Writer(22).intValue(VERSION).byteValue(ProductLineWireCode.encode(query.productLine()))
+                .byteValue(query.purpose().ordinal()).longValue(query.afterLiquidationId())
+                .intValue(query.maxItems()).intValue(query.maxBytes()).toByteArray();
     }
 
     public static CoreLiquidationWorkView.Query decodeQuery(byte[] encoded) {
         Reader reader = new Reader(encoded);
-        reader.version();
+        reader.version(VERSION);
         ProductLine productLine = ProductLineWireCode.decode(reader.byteValue());
         int purposeCode = reader.byteValue();
-        if (purposeCode >= PURPOSES.length) {
-            throw new ProtocolException("invalid liquidation work purpose");
-        }
-        CoreLiquidationWorkView.Purpose purpose = PURPOSES[purposeCode];
+        if (purposeCode >= PURPOSES.length) throw new ProtocolException("invalid liquidation work purpose");
         long cursor = reader.nonNegativeLong("afterLiquidationId");
-        int maxItems = reader.intValue();
-        int maxBytes = reader.intValue();
+        int maxItems = reader.intValue(), maxBytes = reader.intValue();
         reader.requireConsumed();
         try {
-            return new CoreLiquidationWorkView.Query(productLine, purpose, cursor, maxItems, maxBytes);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
+            return new CoreLiquidationWorkView.Query(productLine, PURPOSES[purposeCode], cursor, maxItems, maxBytes);
+        } catch (IllegalArgumentException e) {
+            throw new ProtocolException(e.getMessage());
         }
     }
 
@@ -60,59 +45,38 @@ public final class CoreLiquidationWorkCodec {
         if (work.actions().size() + work.resolutions().size() > MAX_ACTIONS) {
             throw new IllegalArgumentException("too many liquidation work items");
         }
-        int length = emptyWorkLength(work.riskScanContinuation());
-        for (CoreLiquidationActionView action : work.actions()) {
-            length = Math.addExact(length, actionLength(action));
-        }
-        for (CoreLiquidationWorkView.Resolution resolution : work.resolutions()) {
-            length = Math.addExact(length, resolutionLength(resolution));
-        }
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(VERSION)
-                .put((byte) ProductLineWireCode.encode(work.productLine()))
-                .putLong(work.nextCursorLiquidationId())
-                .put((byte) (work.complete() ? 1 : 0))
-                .put((byte) (work.riskScanPending() ? 1 : 0));
+        Writer w = new Writer(emptyWorkLength(work.riskScanContinuation())
+                + work.actions().size() * 96 + work.resolutions().size() * 96);
+        w.intValue(VERSION).byteValue(ProductLineWireCode.encode(work.productLine()))
+                .longValue(work.nextCursorLiquidationId()).bool(work.complete()).bool(work.riskScanPending());
         if (work.riskScanPending()) {
-            CoreStateQueryCodec.putText(buffer, work.riskScanContinuation().instrumentId(), false, MAX_TEXT_BYTES);
-            buffer.putLong(work.riskScanContinuation().priceSequence())
-                    .putLong(work.riskScanContinuation().lastUserId());
+            CoreRiskScanContinuation c = work.riskScanContinuation();
+            w.text(c.instrumentId(), MAX_TEXT_BYTES, false).longValue(c.priceSequence()).longValue(c.lastUserId());
         }
-        buffer.putInt(work.actions().size());
-        for (CoreLiquidationActionView action : work.actions()) {
-            buffer.putLong(action.liquidationId())
-                    .putLong(action.userId());
-            CoreStateQueryCodec.putText(buffer, action.instrumentId(), false, MAX_TEXT_BYTES);
-            buffer.putInt(action.marginMode().wireCode())
-                    .putInt(action.positionSide().wireCode())
-                    .putLong(action.triggerPriceSequence())
-                    .putLong(action.signedQuantitySteps())
-                    .putLong(action.closeQuantitySteps())
-                    .putLong(action.markPriceTicks());
-            CoreStateQueryCodec.putText(buffer, action.status(), false, MAX_TEXT_BYTES);
-            buffer.putLong(action.cursorOrderId());
+        w.intValue(work.actions().size());
+        for (CoreLiquidationActionView a : work.actions()) {
+            w.longValue(a.liquidationId()).longValue(a.userId()).text(a.instrumentId(), MAX_TEXT_BYTES, false)
+                    .intValue(a.marginMode().wireCode()).intValue(a.positionSide().wireCode())
+                    .longValue(a.triggerPriceSequence()).longValue(a.signedQuantitySteps())
+                    .longValue(a.closeQuantitySteps()).longValue(a.markPriceTicks())
+                    .text(a.status(), MAX_TEXT_BYTES, false).longValue(a.cursorOrderId());
         }
-        buffer.putInt(work.resolutions().size());
-        for (CoreLiquidationWorkView.Resolution resolution : work.resolutions()) {
-            buffer.putLong(resolution.liquidationId())
-                    .putLong(resolution.userId());
-            CoreStateQueryCodec.putText(buffer, resolution.instrumentId(), false, MAX_TEXT_BYTES);
-            CoreStateQueryCodec.putText(buffer, resolution.asset(), false, MAX_TEXT_BYTES);
-            buffer.putInt(resolution.marginMode().wireCode())
-                    .putInt(resolution.positionSide().wireCode())
-                    .putLong(resolution.triggerPriceSequence())
-                    .putLong(resolution.signedQuantitySteps())
-                    .putLong(resolution.deficitUnits())
-                    .putLong(resolution.recommendedCoveredUnits())
-                    .put((byte) resolution.purpose().ordinal());
+        w.intValue(work.resolutions().size());
+        for (CoreLiquidationWorkView.Resolution r : work.resolutions()) {
+            w.longValue(r.liquidationId()).longValue(r.userId())
+                    .text(r.instrumentId(), MAX_TEXT_BYTES, false).text(r.asset(), MAX_TEXT_BYTES, false)
+                    .intValue(r.marginMode().wireCode()).intValue(r.positionSide().wireCode())
+                    .longValue(r.triggerPriceSequence()).longValue(r.signedQuantitySteps())
+                    .longValue(r.deficitUnits()).longValue(r.recommendedCoveredUnits())
+                    .byteValue(r.purpose().ordinal());
         }
-        return buffer.array();
+        return w.toByteArray();
     }
 
     public static int emptyWorkLength(CoreRiskScanContinuation continuation) {
         int length = Integer.BYTES * 3 + Byte.BYTES * 3 + Long.BYTES;
-        return continuation == null ? length : Math.addExact(length,
-                textLength(continuation.instrumentId()) + Long.BYTES * 2);
+        return continuation == null ? length
+                : Math.addExact(length, textLength(continuation.instrumentId()) + Long.BYTES * 2);
     }
 
     public static int actionLength(CoreLiquidationActionView action) {
@@ -134,128 +98,50 @@ public final class CoreLiquidationWorkCodec {
 
     public static CoreLiquidationWorkView decodeWork(byte[] encoded) {
         Reader reader = new Reader(encoded);
-        reader.version();
+        reader.version(VERSION);
         ProductLine productLine = ProductLineWireCode.decode(reader.byteValue());
         long nextCursor = reader.nonNegativeLong("nextCursorLiquidationId");
-        boolean complete = reader.booleanValue();
-        boolean pending = reader.booleanValue();
-        CoreRiskScanContinuation continuation = pending
-                ? reader.riskScanContinuation() : null;
-        int count = reader.intValue();
-        if (count < 0 || count > MAX_ACTIONS) throw new ProtocolException("invalid liquidation action count");
+        boolean complete = reader.booleanValue(), pending = reader.booleanValue();
+        CoreRiskScanContinuation continuation = null;
+        if (pending) {
+            try {
+                continuation = new CoreRiskScanContinuation(reader.text(),
+                        reader.nonNegativeLong("priceSequence"), reader.nonNegativeLong("lastUserId"));
+            } catch (IllegalArgumentException e) {
+                throw new ProtocolException(e.getMessage());
+            }
+        }
+        int count = reader.count("liquidation action", MAX_ACTIONS);
         List<CoreLiquidationActionView> actions = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
+        for (int i = 0; i < count; i++) {
             actions.add(new CoreLiquidationActionView(reader.positiveLong("liquidationId"),
                     reader.positiveLong("userId"), reader.text(),
-                    CoreMarginMode.fromWireCode(reader.intValue()),
-                    CorePositionSide.fromWireCode(reader.intValue()),
-                    reader.positiveLong("triggerPriceSequence"),
-                    reader.nonZeroLong("signedQuantitySteps"), reader.positiveLong("closeQuantitySteps"),
-                    reader.positiveLong("markPriceTicks"), reader.text(),
-                    reader.nonNegativeLong("cursorOrderId")));
+                    CoreMarginMode.fromWireCode(reader.intValue()), CorePositionSide.fromWireCode(reader.intValue()),
+                    reader.positiveLong("triggerPriceSequence"), reader.nonZeroLong("signedQuantitySteps"),
+                    reader.positiveLong("closeQuantitySteps"), reader.positiveLong("markPriceTicks"),
+                    reader.text(), reader.nonNegativeLong("cursorOrderId")));
         }
-        int resolutionCount = reader.intValue();
-        if (resolutionCount < 0 || resolutionCount > MAX_ACTIONS - count) {
-            throw new ProtocolException("invalid liquidation resolution count");
-        }
+        int resolutionCount = reader.count("liquidation resolution", MAX_ACTIONS - count);
         List<CoreLiquidationWorkView.Resolution> resolutions = new ArrayList<>(resolutionCount);
-        for (int index = 0; index < resolutionCount; index++) {
-            long liquidationId = reader.positiveLong("liquidationId");
-            long userId = reader.positiveLong("userId");
-            String instrumentId = reader.text();
-            String asset = reader.text();
-            CoreMarginMode marginMode = CoreMarginMode.fromWireCode(reader.intValue());
-            CorePositionSide positionSide = CorePositionSide.fromWireCode(reader.intValue());
-            long triggerPriceSequence = reader.positiveLong("triggerPriceSequence");
-            long signedQuantitySteps = reader.nonZeroLong("signedQuantitySteps");
-            long deficitUnits = reader.positiveLong("deficitUnits");
-            long recommendedCoveredUnits = reader.nonNegativeLong("recommendedCoveredUnits");
+        for (int i = 0; i < resolutionCount; i++) {
+            long id = reader.positiveLong("liquidationId"), uid = reader.positiveLong("userId");
+            String inst = reader.text(), asset = reader.text();
+            CoreMarginMode mm = CoreMarginMode.fromWireCode(reader.intValue());
+            CorePositionSide ps = CorePositionSide.fromWireCode(reader.intValue());
+            long seq = reader.positiveLong("triggerPriceSequence"), qty = reader.nonZeroLong("signedQuantitySteps");
+            long deficit = reader.positiveLong("deficitUnits"), covered = reader.nonNegativeLong("recommendedCoveredUnits");
             int purposeCode = reader.byteValue();
-            if (purposeCode <= CoreLiquidationWorkView.Purpose.EXECUTION.ordinal()
-                    || purposeCode >= PURPOSES.length) {
+            if (purposeCode <= CoreLiquidationWorkView.Purpose.EXECUTION.ordinal() || purposeCode >= PURPOSES.length) {
                 throw new ProtocolException("invalid liquidation resolution purpose");
             }
-            resolutions.add(new CoreLiquidationWorkView.Resolution(liquidationId, userId, instrumentId, asset,
-                    marginMode, positionSide, triggerPriceSequence, signedQuantitySteps,
-                    deficitUnits, recommendedCoveredUnits, PURPOSES[purposeCode]));
+            resolutions.add(new CoreLiquidationWorkView.Resolution(
+                    id, uid, inst, asset, mm, ps, seq, qty, deficit, covered, PURPOSES[purposeCode]));
         }
         reader.requireConsumed();
         try {
             return new CoreLiquidationWorkView(productLine, nextCursor, complete, continuation, actions, resolutions);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
-    }
-
-    private static final class Reader {
-        private final byte[] input;
-        private int offset;
-        Reader(byte[] input) {
-            if (input == null) throw new ProtocolException("liquidation work is required");
-            this.input = input;
-        }
-        void version() {
-            int version = intValue();
-            if (version != VERSION) throw new ProtocolException("unsupported liquidation work version: " + version);
-        }
-        int byteValue() { require(1); return Byte.toUnsignedInt(input[offset++]); }
-        int intValue() {
-            require(Integer.BYTES);
-            int value = 0;
-            for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
-                value |= Byte.toUnsignedInt(input[offset++]) << shift;
-            }
-            return value;
-        }
-        long longValue() {
-            require(Long.BYTES);
-            long value = 0;
-            for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
-                value |= (long) Byte.toUnsignedInt(input[offset++]) << shift;
-            }
-            return value;
-        }
-        long positiveLong(String field) {
-            long value = longValue();
-            if (value <= 0) throw new ProtocolException(field + " must be positive");
-            return value;
-        }
-        long nonZeroLong(String field) {
-            long value = longValue();
-            if (value == 0) throw new ProtocolException(field + " must be non-zero");
-            return value;
-        }
-        long nonNegativeLong(String field) {
-            long value = longValue();
-            if (value < 0) throw new ProtocolException(field + " must be nonnegative");
-            return value;
-        }
-        CoreRiskScanContinuation riskScanContinuation() {
-            try {
-                return new CoreRiskScanContinuation(text(), nonNegativeLong("priceSequence"),
-                        nonNegativeLong("lastUserId"));
-            } catch (IllegalArgumentException exception) {
-                throw new ProtocolException(exception.getMessage());
-            }
-        }
-        String text() {
-            int length = intValue();
-            if (length < 1 || length > MAX_TEXT_BYTES) throw new ProtocolException("invalid text length");
-            require(length);
-            String value = new String(input, offset, length, StandardCharsets.UTF_8);
-            offset += length;
-            return value;
-        }
-        boolean booleanValue() {
-            int value = byteValue();
-            if (value != 0 && value != 1) throw new ProtocolException("invalid boolean");
-            return value == 1;
-        }
-        void requireConsumed() {
-            if (offset != input.length) throw new ProtocolException("trailing liquidation work bytes");
-        }
-        private void require(int length) {
-            if (offset > input.length - length) throw new ProtocolException("truncated liquidation work");
+        } catch (IllegalArgumentException e) {
+            throw new ProtocolException(e.getMessage());
         }
     }
 }

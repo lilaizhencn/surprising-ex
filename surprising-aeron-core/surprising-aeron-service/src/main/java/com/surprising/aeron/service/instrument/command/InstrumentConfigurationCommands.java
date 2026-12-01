@@ -10,7 +10,6 @@ import com.surprising.aeron.service.instrument.CoreInstrument;
 /** 标的注册、配置修改及维护状态转换。 */
 public final class InstrumentConfigurationCommands {
     private InstrumentConfigurationCommands() { }
-    /** 检查输入和所有权，构造本产品线配置并阻止进行中的资金费或生命周期操作。 */
     public static void applyConfiguration(AccountBook accountBook, IdIndex identities,
                                          RegisterInstrumentCommand command) {
         if (accountBook == null || identities == null || command == null) {
@@ -48,8 +47,7 @@ public final class InstrumentConfigurationCommands {
     private static boolean sameInstrumentIdentity(CoreInstrument current, CoreInstrument updated) {
         var before = current.configuration();
         var after = updated.configuration();
-        return before.contractType() == after.contractType()
-                && before.baseAsset().equals(after.baseAsset())
+        return before.contractType() == after.contractType() && before.baseAsset().equals(after.baseAsset())
                 && before.quoteAsset().equals(after.quoteAsset())
                 && before.settleAsset().equals(after.settleAsset())
                 && before.notionalMultiplierUnits() == after.notionalMultiplierUnits()
@@ -61,7 +59,6 @@ public final class InstrumentConfigurationCommands {
                 && before.strikePriceTicks() == after.strikePriceTicks();
     }
 
-    /** 先检查标的并允许相同状态直接返回。 */
     public static void updateMaintenance(AccountBook accountBook, IdIndex identities,
                                    CoreMaintenanceCodec.Command command) {
         if (accountBook == null || identities == null || command == null) {
@@ -77,8 +74,7 @@ public final class InstrumentConfigurationCommands {
         if (before.equals(after)) return;
         if (after.mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.CLOSED
                 && before.mode() != com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.SETTLEMENT) {
-            throw new CoreStateRejectedException("INVALID_COMMAND",
-                    "closed requires completed fixed-price clearance");
+            throw new CoreStateRejectedException("INVALID_COMMAND", "closed requires completed fixed-price clearance");
         }
         if (before.taskId() != command.expectedTaskId()
                 || (before.taskId() != 0 && after.taskId() != 0 && before.taskId() != after.taskId())) {

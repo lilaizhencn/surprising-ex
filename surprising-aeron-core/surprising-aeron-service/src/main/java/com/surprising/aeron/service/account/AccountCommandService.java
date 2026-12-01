@@ -15,7 +15,6 @@ import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.command.DirectCommandDispatcher;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.CoreContractMath;
 import java.lang.invoke.MethodHandles;
@@ -31,6 +30,7 @@ import lombok.experimental.Accessors;
 
 /** 账户设置、资金划转与保证金变更命令服务（合并原 AccountControlTask、DerivativeAccountCommandProcessor 与 ControlLaneDispatcher）。 */
 @NoArgsConstructor
+@Accessors(fluent = true, chain = false)
 public final class AccountCommandService implements IntFunction<Object>, BooleanSupplier {
     private static final byte KIND_BALANCE = 1;
     private static final byte KIND_TRANSFER_OUT = 2;
@@ -40,29 +40,22 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     private static final byte KIND_POSITION_MARGIN = 6;
 
     private byte kind;
-    /** 本续步关联的交易运行时，Owner 与账户分片通过既有控制派发交接。 */
     private AccountBook accountBook;
     private long userId;
     private long nextRevision;
-    /** 本续步是否已由 Owner 收集并完成，或划转完成路径无需派发。 */
     private boolean completed;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private boolean stateChanged;
 
     private int assetId;
     private long deltaUnits;
 
-    /** 当前转出命令，分片处理完且 Owner 收集后解除引用。 */
     private TransferFundsCommand transferCommand;
-    /** Owner 收齐回执后才读取。 */
     private boolean changedOnLane;
     private long transferId;
-    /** 分片是否确实移除了对应待完成记录，Owner 据此核对路由一致性。 */
     private boolean transferRemoved;
 
     private CoreLeverageKey leverageKey;
-    /** 原始不可变杠杆命令，包含目标杠杆及全仓重定价开关。 */
     private UpdateLeverageCommand leverageCommand;
     private int symbolId;
 
@@ -422,8 +415,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             if (notional > bracket.notionalCapUnits() || leveragePpm > bracket.maxLeveragePpm()
                     || CoreContractMath.initialMarginRateFromLeverage(leveragePpm) < bracket.initialMarginRatePpm())
                 throw new CoreStateRejectedException("LEVERAGE_EXCEEDS_RISK_BRACKET", "target leverage exceeds position risk bracket");
-            long margin = Math.max(position.positionMarginUnits(), Math.max(
-                    CoreContractMath.openingMarginForFill(
+            long margin = Math.max(position.positionMarginUnits(), Math.max(CoreContractMath.openingMarginForFill(
                             instrument, position.signedQuantitySteps(), quantity, position.entryPriceTicks(), leveragePpm),
                     CoreContractMath.openingMarginForFill(
                             instrument, position.signedQuantitySteps(), quantity, mark.markPriceTicks(), leveragePpm)));
@@ -503,21 +495,15 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         return position.assetId();
     }
 
-    /** 一个运行时同时推进一项账户控制派发。复用每分片的任务槽，先保存结果和修订增量再发布完成位，Owner 观察到完成位后才读取结果（release/acquire），收齐后再发布变化。 */
     @RequiredArgsConstructor
     public static final class Dispatcher {
         private static final int CACHE_LINE_LONGS = 16;
-        /** long 数组元素的 VarHandle，完成发布用 release、Owner 观察用 acquire。 */
         private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
         private final AccountBook owner;
         private LaneControlTask[] tasks;
         private long[] completedLanes;
-        /** 当前控制派发必须完成的分片位集合。 */
         private long requiredLaneMask;
-        /** Owner 已 acquire 观察到完成的分片缓存位图。 */
         private long observedCompletedMask;
-        /** 当前是否还需要 Owner 收集控制派发结果。 */
-        @Accessors(fluent = true, chain = false)
         @Getter
         private boolean pending;
         private DirectCommandDispatcher.OperationType operationType;
@@ -552,8 +538,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             owner.assertOwner();
             initializeTasks();
             long validMask = tasks.length == 64 ? -1L : (1L << tasks.length) - 1;
-            if (pending || laneMask == 0
-                    || (laneMask & ~validMask) != 0 || operation == null || type == null)
+            if (pending || laneMask == 0 || (laneMask & ~validMask) != 0 || operation == null || type == null)
                 throw new IllegalStateException("invalid control Lane dispatch");
             if (owner.accountLanesStarted()) {
                 owner.ensureLaneWorkerCapacity(laneMask);
@@ -572,9 +557,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 tasks[laneId].operation = operation;
                 if (!owner.accountLanesStarted()) {
                     tasks[laneId].execute(owner.accountLane(laneId));
-                } else {
-                    owner.submitAccountCommand(laneId, tasks[laneId]);
-                }
+                } else owner.submitAccountCommand(laneId, tasks[laneId]);
             }
         }
 

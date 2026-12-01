@@ -3,9 +3,7 @@ package com.surprising.aeron.protocol;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 
-public record CoreLiquidationWorkView(ProductLine productLine,
-                                      long nextCursorLiquidationId,
-                                      boolean complete,
+public record CoreLiquidationWorkView(ProductLine productLine, long nextCursorLiquidationId, boolean complete,
                                       CoreRiskScanContinuation riskScanContinuation,
                                       List<CoreLiquidationActionView> actions,
                                       List<Resolution> resolutions) {
@@ -20,9 +18,7 @@ public record CoreLiquidationWorkView(ProductLine productLine,
         }
     }
 
-    public boolean riskScanPending() {
-        return riskScanContinuation != null;
-    }
+    public boolean riskScanPending() { return riskScanContinuation != null; }
 
     public enum Purpose {
         EXECUTION,
@@ -30,8 +26,7 @@ public record CoreLiquidationWorkView(ProductLine productLine,
         ADL
     }
 
-    public record Query(ProductLine productLine, Purpose purpose, long afterLiquidationId,
-                        int maxItems, int maxBytes) {
+    public record Query(ProductLine productLine, Purpose purpose, long afterLiquidationId, int maxItems, int maxBytes) {
         public Query {
             if (productLine == null || purpose == null || afterLiquidationId < 0
                     || maxItems < 1 || maxItems > 1_000 || maxBytes < 256 || maxBytes > 1_048_576) {

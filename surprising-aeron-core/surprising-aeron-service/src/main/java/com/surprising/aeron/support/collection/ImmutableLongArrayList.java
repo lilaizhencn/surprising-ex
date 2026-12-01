@@ -14,18 +14,14 @@ import lombok.experimental.Accessors;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ImmutableLongArrayList extends AbstractList<Long>
         implements RandomAccess, com.surprising.aeron.support.collection.PrimitiveLongView {
-
     private static final ImmutableLongArrayList EMPTY = new ImmutableLongArrayList(new long[0]);
-    /** 已接管且不得再被外部修改的精确长度数组。 */
     private final long[] values;
 
-    /** 空数组或空引用返回共享空列表，非空则直接接管数组。调用方从此不得再写该数组。 */
     public static ImmutableLongArrayList takeOwnership(long[] values) {
         if (values == null || values.length == 0) return EMPTY;
         return new ImmutableLongArrayList(values);
     }
 
-    /** 取得可安全共用的空列表。 */
     public static ImmutableLongArrayList empty() { return EMPTY; }
 
     /** 短期命令页或结果的只追加构建器，保存 long 数组及有效长度。 */
@@ -35,69 +31,44 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         @Getter
         private int size;
 
-        /** 以至少一个槽建立只追加构建器，负数或零初始容量也取一，不在此拒绝。 */
-        public Builder(int initialCapacity) {
-            values = new long[Math.max(1, initialCapacity)];
-        }
+        public Builder(int initialCapacity) { values = new long[Math.max(1, initialCapacity)]; }
 
-        /** 在有效尾部追加一个 long，容量满时按二倍复制扩容。 */
         public void add(long value) {
             if (size == values.length) values = Arrays.copyOf(values, values.length << 1);
             values[size++] = value;
         }
 
-        /** 返回最后追加的值，尚无元素时报错。 */
         public long last() {
             if (size == 0) throw new IllegalStateException("empty primitive list");
             return values[size - 1];
         }
 
-        /** 空结果复用共享空列表。已填满时交出原数组，否则只复制有效段。 */
         public ImmutableLongArrayList freeze() {
             if (size == 0) return EMPTY;
             return takeOwnership(size == values.length ? values : Arrays.copyOf(values, size));
         }
     }
 
-    /** 按数组下标直接读 long，越界沿用数组异常。 */
-    public long valueAt(int index) {
-        return values[index];
-    }
+    public long valueAt(int index) { return values[index]; }
 
-    /** 读取 primitive 视图长度，与列表大小相同。 */
     @Override public int primitiveSize() { return values.length; }
-    /** 按下标直接读取 primitive 值，越界沿用数组异常。 */
     @Override public long primitiveValueAt(int index) { return values[index]; }
 
-    /** 逐项比较 primitive long 是否存在，找到立即返回，不创建包装值。 */
     public boolean containsLong(long value) {
         for (long candidate : values) if (candidate == value) return true;
         return false;
     }
 
-    /** 复制底层数组，调用方可修改返回副本而不影响本列表。 */
-    public long[] toPrimitiveArray() {
-        return values.clone();
-    }
+    public long[] toPrimitiveArray() { return values.clone(); }
 
-    /** 按原数组顺序把 long 交给回调，不先装箱为 Long。 */
-    public void forEachLong(LongConsumer consumer) {
-        for (long value : values) consumer.accept(value);
-    }
+    public void forEachLong(LongConsumer consumer) { for (long value : values) consumer.accept(value); }
 
-    /** 为 List 契约按下标取值并装箱为 Long，越界沿用数组异常。 */
     @Override
-    public Long get(int index) {
-        return values[index];
-    }
+    public Long get(int index) { return values[index]; }
 
-    /** 返回列表元素数，底层数组没有未用尾段。 */
     @Override
-    public int size() {
-        return values.length;
-    }
+    public int size() { return values.length; }
 
-    /** 只接受 Long 类型对象，拆箱后线性查找。 */
     @Override
     public boolean contains(Object value) {
         if (!(value instanceof Long number)) return false;
@@ -106,7 +77,6 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         return false;
     }
 
-    /** 创建新的 Long 数组并逐项装箱，按 Object 数组契约交出，不暴露原 long 数组。 */
     @Override
     public Object[] toArray() {
         Long[] boxed = new Long[values.length];
@@ -114,13 +84,9 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         return boxed;
     }
 
-    /** 沿用 AbstractCollection 的带类型数组转换规则，按目标数组长度和组件类型写入，仍需装箱。 */
     @Override
-    public <T> T[] toArray(T[] destination) {
-        return super.toArray(destination);
-    }
+    public <T> T[] toArray(T[] destination) { return super.toArray(destination); }
 
-    /** 逐个用本列表的 Long 类型相等规则检查外部集合，任一元素不存在就返回假，空集合为真。 */
     @Override
     public boolean containsAll(Collection<?> collection) {
         for (Object value : collection) if (!contains(value)) return false;

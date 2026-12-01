@@ -2,7 +2,6 @@ package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.protocol.TransferFundsCommand;
-import com.surprising.aeron.service.core.AccountBook;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Map;
@@ -13,14 +12,11 @@ import lombok.NoArgsConstructor;
 /** 尚未完成的跨账户或跨产品线划转快照编解码。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CoreTransferSnapshotCodec {
-
     private static final int VERSION = 3;
 
-    /** 按输入划转 Map 的编号键排序，把划转编号、两端产品线和账户类型、资产金额、引用原因及显式收付款用户写成字段记录，并加版本三头。 */
     public static byte[] encode(Map<Long, TransferFundsCommand> transfers) {
         byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(transfers).values(), command -> {
-            return new SnapshotFields.Writer()
-                    .number(2, command.transferId())
+            return new SnapshotFields.Writer().number(2, command.transferId())
                     .number(3, SnapshotEnumCodes.encode(command.sourceProductLine()))
                     .number(4, SnapshotEnumCodes.encode(command.targetProductLine()))
                     .text(5, command.sourceAccountType()).text(6, command.targetAccountType())
@@ -31,7 +27,6 @@ public final class CoreTransferSnapshotCodec {
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION).put(fields).array();
     }
 
-    /** 按版本三字段恢复原始划转命令，要求产品线编号有效、条目数不超运行时上限且划转编号不重复。 */
     private static Map<Long, TransferFundsCommand> decodeFields(byte[] payload) {
         Map<Long, TransferFundsCommand> transfers = new TreeMap<>();
         var root = new SnapshotFields.Reader(java.util.Arrays.copyOfRange(payload, 4, payload.length));
@@ -48,7 +43,6 @@ public final class CoreTransferSnapshotCodec {
         } catch (IllegalArgumentException invalid) { throw new ProtocolException("invalid transfer snapshot", invalid); }
     }
 
-    /** 仅接受当前字段格式，不读取隐式用户的历史命令布局。 */
     public static Map<Long, TransferFundsCommand> decode(byte[] payload) {
         if (payload == null || payload.length < Integer.BYTES * 2) {
             throw new ProtocolException("truncated transfer snapshot");

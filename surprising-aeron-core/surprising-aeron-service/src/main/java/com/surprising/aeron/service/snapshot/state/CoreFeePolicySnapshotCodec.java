@@ -13,12 +13,10 @@ import lombok.NoArgsConstructor;
 /** 手续费策略独立快照的编解码器。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CoreFeePolicySnapshotCodec {
-
     private static final int VERSION = 1;
     private static final int FIXED_LENGTH = Long.BYTES * 7 + Integer.BYTES + Byte.BYTES + Short.BYTES;
     private static final int TAIL_LENGTH = Long.BYTES * 4 + Integer.BYTES + Byte.BYTES;
 
-    /** 按策略 Map 编号键排序后逐项写入策略编号、修订、适用用户和币对、费率、优先级、启停及有效期，再加版本二的小端头。 */
     public static byte[] encode(Map<Long, CoreFeePolicyState> policies) {
         byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(policies).values(), policy ->
                 new SnapshotFields.Writer().number(1, policy.policyId()).number(2, policy.policyRevision())
@@ -29,7 +27,6 @@ public final class CoreFeePolicySnapshotCodec {
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(2).put(fields).array();
     }
 
-    /** 合法但未知字段由字段读取器保留，未被本业务访问的字段不影响恢复。 */
     private static Map<Long, CoreFeePolicyState> decodeFields(byte[] payload) {
         Map<Long, CoreFeePolicyState> policies = new TreeMap<>();
         var root = new SnapshotFields.Reader(java.util.Arrays.copyOfRange(payload, 4, payload.length));
@@ -44,7 +41,6 @@ public final class CoreFeePolicySnapshotCodec {
         } catch (IllegalArgumentException invalid) { throw new ProtocolException("invalid fee policy snapshot", invalid); }
     }
 
-    /** 校验基本载荷长度及版本，版本二交给字段读取器。 */
     public static Map<Long, CoreFeePolicyState> decode(byte[] payload) {
         if (payload == null || payload.length < Integer.BYTES * 2) {
             throw new ProtocolException("truncated fee policy snapshot");
@@ -75,9 +71,7 @@ public final class CoreFeePolicySnapshotCodec {
             } catch (IllegalArgumentException exception) {
                 throw new ProtocolException(exception.getMessage());
             }
-            if (policies.put(policyId, policy) != null) {
-                throw new ProtocolException("duplicate fee policy snapshot id");
-            }
+            if (policies.put(policyId, policy) != null) throw new ProtocolException("duplicate fee policy snapshot id");
         }
         if (buffer.hasRemaining()) throw new ProtocolException("fee policy snapshot has trailing bytes");
         return java.util.Collections.unmodifiableMap(policies);

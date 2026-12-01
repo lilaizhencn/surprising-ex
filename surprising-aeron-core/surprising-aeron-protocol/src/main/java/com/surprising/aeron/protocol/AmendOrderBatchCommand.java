@@ -62,7 +62,5 @@ public final class AmendOrderBatchCommand {
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "AmendOrderBatchCommand[orders=" + orders + "]"; }
 
-    public List<AmendOrderCommand> items() {
-        return orders;
-    }
+    public List<AmendOrderCommand> items() { return orders; }
 }

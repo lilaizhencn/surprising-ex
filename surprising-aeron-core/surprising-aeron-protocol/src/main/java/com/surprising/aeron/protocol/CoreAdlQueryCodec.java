@@ -1,15 +1,12 @@
 package com.surprising.aeron.protocol;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
+import com.surprising.aeron.protocol.WireCodec.Reader;
+import com.surprising.aeron.protocol.WireCodec.Writer;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class CoreAdlQueryCodec {
-
-    private CoreAdlQueryCodec() {
-    }
+    private CoreAdlQueryCodec() {}
 
     public static byte[] encodeQuery(String asset, int limit) {
         String normalized = asset.trim().toUpperCase();
@@ -17,86 +14,45 @@ public final class CoreAdlQueryCodec {
         if (byteLength < 2 || byteLength > 20 || limit < 1 || limit > 1000) {
             throw new IllegalArgumentException("invalid ADL candidate query");
         }
-        ByteBuffer output = ByteBuffer.allocate(Integer.BYTES * 2 + byteLength)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(byteLength);
-        CoreStateQueryCodec.writeUtf8Bytes(output, normalized);
-        return output.putInt(limit).array();
+        return new Writer(32).text(normalized, 20, false).intValue(limit).toByteArray();
     }
 
     public static Query decodeQuery(byte[] payload) {
-        ByteBuffer input = input(payload);
-        String asset = string(payload, input);
-        if (input.remaining() != Integer.BYTES) throw new ProtocolException("invalid ADL query length");
-        int limit = input.getInt();
+        Reader r = new Reader(payload);
+        String asset = r.text();
+        int limit = r.intValue();
+        r.requireConsumed();
         if (limit < 1 || limit > 1000) throw new ProtocolException("invalid ADL query limit");
         return new Query(asset, limit);
     }
 
     public static byte[] encodeCandidates(List<CoreAdlCandidateView> candidates) {
-        int length = Integer.BYTES;
-        for (var value : candidates) {
-            length = Math.addExact(length, Integer.BYTES * 4 + Long.BYTES * 11
-                    + CoreStateQueryCodec.utf8Length(value.instrumentId())
-                    + CoreStateQueryCodec.utf8Length(value.asset()));
+        Writer w = new Writer(4 + candidates.size() * 128).intValue(candidates.size());
+        for (var v : candidates) {
+            w.longValue(v.userId()).text(v.instrumentId()).text(v.asset())
+                    .intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode())
+                    .longValue(v.signedQuantitySteps()).longValue(v.entryPriceTicks())
+                    .longValue(v.markPriceTicks()).longValue(v.markPriceSequence())
+                    .longValue(v.notionalUnits()).longValue(v.unrealizedProfitUnits())
+                    .longValue(v.marginUnits()).longValue(v.profitRatePpm())
+                    .longValue(v.effectiveLeveragePpm()).longValue(v.priorityScorePpm());
         }
-        ByteBuffer output = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN).putInt(candidates.size());
-        candidates.forEach(value -> {
-            output.putLong(value.userId());
-            putString(output, value.instrumentId());
-            putString(output, value.asset());
-            output.putInt(value.marginMode().wireCode()).putInt(value.positionSide().wireCode())
-                    .putLong(value.signedQuantitySteps()).putLong(value.entryPriceTicks())
-                    .putLong(value.markPriceTicks()).putLong(value.markPriceSequence())
-                    .putLong(value.notionalUnits()).putLong(value.unrealizedProfitUnits())
-                    .putLong(value.marginUnits()).putLong(value.profitRatePpm())
-                    .putLong(value.effectiveLeveragePpm()).putLong(value.priorityScorePpm());
-        });
-        return output.array();
+        return w.toByteArray();
     }
 
     public static List<CoreAdlCandidateView> decodeCandidates(byte[] payload) {
-        ByteBuffer input = input(payload);
-        if (input.remaining() < Integer.BYTES) throw new ProtocolException("ADL candidates are truncated");
-        int count = input.getInt();
-        if (count < 0 || count > 1000) throw new ProtocolException("invalid ADL candidate count");
+        Reader r = new Reader(payload);
+        int count = r.count("ADL candidate", 1000);
         List<CoreAdlCandidateView> result = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            if (input.remaining() < Long.BYTES) throw new ProtocolException("ADL candidate is truncated");
-            long userId = input.getLong();
-            String instrumentId = string(payload, input);
-            String asset = string(payload, input);
-            if (input.remaining() < Integer.BYTES * 2 + Long.BYTES * 10) {
-                throw new ProtocolException("ADL candidate is truncated");
-            }
-            result.add(new CoreAdlCandidateView(userId, instrumentId, asset,
-                    CoreMarginMode.fromWireCode(input.getInt()), CorePositionSide.fromWireCode(input.getInt()),
-                    input.getLong(), input.getLong(), input.getLong(), input.getLong(), input.getLong(),
-                    input.getLong(), input.getLong(), input.getLong(), input.getLong(), input.getLong()));
+        for (int i = 0; i < count; i++) {
+            result.add(new CoreAdlCandidateView(r.longValue(), r.text(), r.text(),
+                    CoreMarginMode.fromWireCode(r.intValue()), CorePositionSide.fromWireCode(r.intValue()),
+                    r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(),
+                    r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue()));
         }
-        if (input.hasRemaining()) throw new ProtocolException("ADL candidates have trailing bytes");
+        r.requireConsumed();
         return List.copyOf(result);
     }
 
-    private static void putString(ByteBuffer output, String value) {
-        output.putInt(CoreStateQueryCodec.utf8Length(value));
-        CoreStateQueryCodec.writeUtf8Bytes(output, value);
-    }
-
-    private static String string(byte[] payload, ByteBuffer input) {
-        if (input.remaining() < Integer.BYTES) throw new ProtocolException("ADL text is truncated");
-        int length = input.getInt();
-        if (length <= 0 || length > 64 || input.remaining() < length) throw new ProtocolException("invalid ADL text");
-        String value = new String(payload, input.position(), length, StandardCharsets.UTF_8);
-        input.position(input.position() + length);
-        return value;
-    }
-
-    private static ByteBuffer input(byte[] payload) {
-        if (payload == null) throw new ProtocolException("ADL payload is required");
-        return ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
-    }
-
-    public record Query(String asset, int limit) {
-    }
+    public record Query(String asset, int limit) {}
 }

@@ -16,8 +16,6 @@ import lombok.RequiredArgsConstructor;
 /** 按结算资产共享保险预算的确定性比例分配。先按触发价格序号、用户、合约、持仓方向及强平编号排序，以大整数计算各缺口比例，整除后的余数按该固定顺序逐项补一。候选唯一性及跨线程引用生命周期由调用方保证。构造约定：只提供保险索赔分组和分配静态入口，不允许单独实例化。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class InsuranceAllocationPolicy {
-
-    /** 索赔固定顺序：触发价格序号、用户、合约名、持仓方向、强平编号。 */
     private static final Comparator<RiskScanner.LiquidationOrder> CLAIM_ORDER = Comparator
             .comparingLong(RiskScanner.LiquidationOrder::triggerPriceSequence)
             .thenComparingLong(RiskScanner.LiquidationOrder::userId)
@@ -25,13 +23,11 @@ public final class InsuranceAllocationPolicy {
             .thenComparingInt(value -> value.positionSide().ordinal())
             .thenComparingLong(RiskScanner.LiquidationOrder::liquidationId);
 
-    /** 当前命令或查询持有的按资产索赔引用分组，预算由账本读取。列表不是永久不可变副本，后续分配会原地排序，生命周期由调用方交接。 */
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class AllocationInputs {
         private final Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset;
     }
 
-    /** 在已有账户 Lane 命令作用域读取对应强平记录，按上游配好的资产数组分组，跳过缺失、非保险阶段或币对对象不符项。 */
     public static AllocationInputs prepareLaneAllocations(AccountBook accountBook, long[] ids,
             int[] assetIds, CoreInstrument[] instruments) {
         if (accountBook.currentLaneCommandScope() == null) throw new IllegalStateException("insurance claim read requires Lane ownership");
@@ -46,7 +42,6 @@ public final class InsuranceAllocationPolicy {
         return new AllocationInputs(byAsset);
     }
 
-    /** 把各 Lane 已交接的索赔列表按资产拼到新输入容器，跳过空 Lane 输入，不复制索赔记录或重新去重。 */
     public static Map<Long, Long> allocations(SystemFunds ledger, AllocationInputs[] laneClaims) {
         Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> merged = new HashMap<>();
         for (AllocationInputs inputs : laneClaims) if (inputs != null)
@@ -57,7 +52,6 @@ public final class InsuranceAllocationPolicy {
         return result;
     }
 
-    /** 在账本中从 Lane 回执有效前缀收集索赔，按固定顺序计算目标份额。 */
     public static long resolve(RiskScanner.LiquidationOrder[] receipts, int count, long liquidationId,
                                      int assetId, SystemFunds ledger) {
         ArrayList<RiskScanner.LiquidationOrder> claims = new ArrayList<>();
@@ -81,8 +75,7 @@ public final class InsuranceAllocationPolicy {
         BigInteger allocated = BigInteger.ZERO;
         long targetBase = 0;
         for (RiskScanner.LiquidationOrder claim : claims) {
-            BigInteger share = available.multiply(BigInteger.valueOf(claim.deficitUnits()))
-                    .divide(total);
+            BigInteger share = available.multiply(BigInteger.valueOf(claim.deficitUnits())).divide(total);
             allocated = allocated.add(share);
             if (claim.liquidationId() == liquidationId) targetBase = share.longValueExact();
         }
@@ -90,7 +83,6 @@ public final class InsuranceAllocationPolicy {
         return targetBase + (remainder > 0 ? 1 : 0);
     }
 
-    /** 对单资产索赔原地排序，以非负预算和总缺口取小，按大整数比例整除并把剩余单位按排序前缀补一，写入每个强平编号的结果。 */
     private static void allocateAsset(long availableUnits, ArrayList<RiskScanner.LiquidationOrder> claims, Map<Long, Long> result) {
         claims.sort(CLAIM_ORDER);
         BigInteger total = BigInteger.ZERO;
@@ -103,8 +95,7 @@ public final class InsuranceAllocationPolicy {
         long[] base = new long[claims.size()];
         BigInteger allocated = BigInteger.ZERO;
         for (int index = 0; index < claims.size(); index++) {
-            BigInteger share = available.multiply(BigInteger.valueOf(claims.get(index).deficitUnits()))
-                    .divide(total);
+            BigInteger share = available.multiply(BigInteger.valueOf(claims.get(index).deficitUnits())).divide(total);
             base[index] = share.longValueExact();
             allocated = allocated.add(share);
         }
@@ -114,5 +105,4 @@ public final class InsuranceAllocationPolicy {
             result.put(claims.get(index).liquidationId(), coverage);
         }
     }
-
 }

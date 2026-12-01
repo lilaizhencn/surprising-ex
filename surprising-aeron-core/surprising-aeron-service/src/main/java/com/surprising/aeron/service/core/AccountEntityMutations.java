@@ -69,8 +69,7 @@ final class AccountEntityMutations {
             advanceUserRevision(userId, count);
             return;
         }
-        if (lane.user(userId) == null)
-            throw new IllegalArgumentException("runtime user is not registered: " + userId);
+        if (lane.user(userId) == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
         lane.matcherSettlementChanges().addUserRevision(lane.laneId(), userId, count);
     }
 
@@ -256,9 +255,7 @@ final class AccountEntityMutations {
             long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision,
             long commitTimestamp, long commitPosition) {
         lane.assertOwner();
-        if (lane == null) {
-            throw new IllegalStateException("order update must execute in its owning Account Lane");
-        }
+        if (lane == null) throw new IllegalStateException("order update must execute in its owning Account Lane");
         Order order = lane.updateOrderInPlace(orderId, executed, remaining, feeUnits,
                 status, revision, commitTimestamp, commitPosition);
         order.executionValue(executedValueHigh, executedValueLow);
@@ -269,9 +266,7 @@ final class AccountEntityMutations {
     Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision,
             long commitTimestamp, long commitPosition) {
         lane.assertOwner();
-        if (lane == null) {
-            throw new IllegalStateException("order status update must execute in its owning Account Lane");
-        }
+        if (lane == null) throw new IllegalStateException("order status update must execute in its owning Account Lane");
         Order order = lane.updateOrderStatusInPlace(orderId, status, revision, commitTimestamp, commitPosition);
         book.publishOrder(lane, orderId, order);
         return order;
@@ -280,9 +275,7 @@ final class AccountEntityMutations {
     OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed,
             long nextReleased, boolean publish) {
         lane.assertOwner();
-        if (lane == null) {
-            throw new IllegalStateException("reservation update must execute in its owning Account Lane");
-        }
+        if (lane == null) throw new IllegalStateException("reservation update must execute in its owning Account Lane");
         OrderFundsReservation reservation = lane.reservation(orderId);
         if (reservation == null) throw new IllegalArgumentException("runtime reservation is not registered: " + orderId);
         long previousReserved = reservation.reservedUnits();

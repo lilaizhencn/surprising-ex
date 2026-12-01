@@ -8,14 +8,12 @@ import java.util.function.BiConsumer;
 import java.util.function.ToIntFunction;
 
 public final class TradingOrderBatchCodec {
-
     public static final int MAX_BATCH_PAYLOAD_BYTES = 1 * 1024 * 1024;
     public static final int MAX_BATCH_RESPONSE_BYTES = 4 * 1024 * 1024;
     private static final int FRAME_LENGTH_BYTES = Integer.BYTES;
     private static final int RESULT_EXECUTION_LENGTH = Long.BYTES * 6;
 
-    private TradingOrderBatchCodec() {
-    }
+    private TradingOrderBatchCodec() {}
 
     public static byte[] encodePlaceOrderBatch(PlaceOrderBatchCommand command) {
         return encodeCommand(command.orders(), TradingCommandCodec::encodedPlaceOrderLength,
@@ -38,17 +36,11 @@ public final class TradingOrderBatchCodec {
                 TradingCommandCodec::writeAmendOrder);
     }
 
-    public static byte[] encode(PlaceOrderBatchCommand command) {
-        return encodePlaceOrderBatch(command);
-    }
+    public static byte[] encode(PlaceOrderBatchCommand command) { return encodePlaceOrderBatch(command); }
 
-    public static byte[] encode(CancelOrderBatchCommand command) {
-        return encodeCancelOrderBatch(command);
-    }
+    public static byte[] encode(CancelOrderBatchCommand command) { return encodeCancelOrderBatch(command); }
 
-    public static byte[] encode(AmendOrderBatchCommand command) {
-        return encodeAmendOrderBatch(command);
-    }
+    public static byte[] encode(AmendOrderBatchCommand command) { return encodeAmendOrderBatch(command); }
 
     public static PlaceOrderBatchCommand decodePlaceOrderBatch(byte[] encoded) {
         return decodePlaceOrderBatch(encoded, encoded == null ? 0 : encoded.length);
@@ -59,7 +51,6 @@ public final class TradingOrderBatchCodec {
                 TradingCommandCodec::decodePlaceOrder));
     }
 
-    /** Reuse a batch owned by one command window entry, with no frame wrappers or item list. */
     public static PlaceOrderBatchCommand decodePlaceOrderBatchInto(byte[] encoded, PlaceOrderBatchCommand target) {
         return decodePlaceOrderBatchInto(encoded, encoded == null ? 0 : encoded.length, target);
     }
@@ -96,9 +87,7 @@ public final class TradingOrderBatchCodec {
     private static final java.lang.invoke.VarHandle INT_LE =
             java.lang.invoke.MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
 
-    private static int littleInt(byte[] bytes, int offset) {
-        return (int) INT_LE.get(bytes, offset);
-    }
+    private static int littleInt(byte[] bytes, int offset) { return (int) INT_LE.get(bytes, offset); }
 
     public static CancelOrderBatchCommand decodeCancelOrderBatch(byte[] encoded) {
         return decodeCancelOrderBatch(encoded, encoded == null ? 0 : encoded.length);
@@ -109,7 +98,6 @@ public final class TradingOrderBatchCodec {
                 TradingCommandCodec::decodeCancelOrder));
     }
 
-    /** The active command owns every reusable ID slot until its terminal response. */
     public static CancelOrderBatchCommand decodeCancelOrderBatchInto(byte[] encoded, CancelOrderBatchCommand target) {
         return decodeCancelOrderBatchInto(encoded, encoded == null ? 0 : encoded.length, target);
     }
@@ -122,8 +110,7 @@ public final class TradingOrderBatchCodec {
         if (littleInt(encoded, 0) != CancelOrderBatchCommand.WIRE_VERSION)
             throw new ProtocolException("unsupported cancel batch version");
         int count = littleInt(encoded, 4);
-        if (count <= 0 || count > CancelOrderBatchCommand.MAX_ORDERS
-                || payloadLength != 8 + count * 16)
+        if (count <= 0 || count > CancelOrderBatchCommand.MAX_ORDERS || payloadLength != 8 + count * 16)
             throw new ProtocolException("invalid cancel batch count or length");
         target.activeCount(count);
         try {
@@ -149,7 +136,6 @@ public final class TradingOrderBatchCodec {
                 TradingCommandCodec::decodeAmendOrder));
     }
 
-    /** Reuse a batch owned by one command window entry, with no frame wrappers or item list. */
     public static AmendOrderBatchCommand decodeAmendOrderBatchInto(byte[] encoded, AmendOrderBatchCommand target) {
         return decodeAmendOrderBatchInto(encoded, encoded == null ? 0 : encoded.length, target);
     }
@@ -184,13 +170,10 @@ public final class TradingOrderBatchCodec {
     }
 
     public static byte[] encodeResult(CoreOrderBatchResult result) {
-        if (result == null) {
-            throw new IllegalArgumentException("order batch result is required");
-        }
+        if (result == null) throw new IllegalArgumentException("order batch result is required");
         return encodeResultItems(result.items());
     }
 
-    /** Synchronously encodes owner-local items without retaining or copying their container. */
     public static byte[] encodeResultItems(List<CoreOrderBatchResult.Item> items) {
         if (items == null || items.isEmpty() || items.size() > CoreOrderBatchResult.MAX_ITEMS) {
             throw new IllegalArgumentException("invalid order batch result");
@@ -201,12 +184,9 @@ public final class TradingOrderBatchCodec {
             if (item == null || item.index() != index) {
                 throw new IllegalArgumentException("order batch result indexes must be contiguous");
             }
-            length = Math.addExact(length,
-                    Math.addExact(FRAME_LENGTH_BYTES, encodedResultFrameLength(item)));
+            length = Math.addExact(length, Math.addExact(FRAME_LENGTH_BYTES, encodedResultFrameLength(item)));
         }
-        if (length > MAX_BATCH_RESPONSE_BYTES) {
-            throw new IllegalArgumentException("order batch result is too large");
-        }
+        if (length > MAX_BATCH_RESPONSE_BYTES) throw new IllegalArgumentException("order batch result is too large");
         LittleEndianWriter buffer = new LittleEndianWriter(new byte[length]);
         buffer.putInt(PlaceOrderBatchCommand.WIRE_VERSION).putInt(items.size());
         for (int index = 0; index < items.size(); index++) {
@@ -231,7 +211,6 @@ public final class TradingOrderBatchCodec {
         CoreResultCode resultCode(int index);
         CoreOrderStateSource order(int index);
         int executionCount(int index);
-        /** 从 output 当前位置写 executionCount(index) 条记录；不得修改 limit 或已写区域。 */
         void writeExecutions(int index, ByteBuffer output);
     }
 
@@ -242,7 +221,6 @@ public final class TradingOrderBatchCodec {
         return encoded;
     }
 
-    /** Returns the exact wire length without allocating an output buffer. */
     public static int encodedResultSourceLength(ResultSource source) {
         if (source == null || source.size() <= 0 || source.size() > CoreOrderBatchResult.MAX_ITEMS) {
             throw new IllegalArgumentException("invalid order batch result");
@@ -264,7 +242,6 @@ public final class TradingOrderBatchCodec {
         return length;
     }
 
-    /** Encodes directly into caller-owned stable storage and returns the logical length. */
     public static int encodeResultSourceInto(ResultSource source, byte[] destination, int offset) {
         int length = encodedResultSourceLength(source);
         if (destination == null || offset < 0 || offset > destination.length - length) {
@@ -302,7 +279,6 @@ public final class TradingOrderBatchCodec {
         return decodeResult(encoded, encoded == null ? 0 : encoded.length);
     }
 
-    /** Decodes a logical result slice from a fixed-size response ring backing array. */
     public static CoreOrderBatchResult decodeResult(byte[] encoded, int length) {
         if (encoded == null || length > MAX_BATCH_RESPONSE_BYTES || length < Integer.BYTES * 2
                 || length > encoded.length) {
@@ -318,9 +294,7 @@ public final class TradingOrderBatchCodec {
         for (int index = 0; index < count; index++) {
             ByteBuffer frame = readFrame(buffer, "result");
             CoreOrderBatchResult.Item item = decodeResultFrame(frame);
-            if (item.index() != index) {
-                throw new ProtocolException("order batch result indexes must be contiguous");
-            }
+            if (item.index() != index) throw new ProtocolException("order batch result indexes must be contiguous");
             items.add(item);
         }
         requireConsumed(buffer, "order batch result");
@@ -378,17 +352,13 @@ public final class TradingOrderBatchCodec {
 
     private static <T> byte[] encodeCommand(List<T> commands, ToIntFunction<T> size,
                                           BiConsumer<ByteBuffer, T> encoder) {
-        if (commands == null || commands.isEmpty()) {
-            throw new IllegalArgumentException("order batch must not be empty");
-        }
+        if (commands == null || commands.isEmpty()) throw new IllegalArgumentException("order batch must not be empty");
         int length = Integer.BYTES * 2;
         for (T command : commands) {
             if (command == null) throw new IllegalArgumentException("order batch item is required");
             length = Math.addExact(length, Integer.BYTES * 2 + size.applyAsInt(command));
         }
-        if (length > MAX_BATCH_PAYLOAD_BYTES) {
-            throw new IllegalArgumentException("order batch payload is too large");
-        }
+        if (length > MAX_BATCH_PAYLOAD_BYTES) throw new IllegalArgumentException("order batch payload is too large");
         ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
         buffer.putInt(PlaceOrderBatchCommand.WIRE_VERSION).putInt(commands.size());
         for (int index = 0; index < commands.size(); index++) {
@@ -419,9 +389,7 @@ public final class TradingOrderBatchCodec {
         T[] items = (T[]) new Object[count];
         for (int index = 0; index < count; index++) {
             int itemIndex = readInt(buffer, "command item index");
-            if (itemIndex != index) {
-                throw new ProtocolException("order batch indexes must be contiguous");
-            }
+            if (itemIndex != index) throw new ProtocolException("order batch indexes must be contiguous");
             int length = readLength(buffer, "command item length");
             if (length == 0 || length > buffer.remaining()) {
                 throw new ProtocolException("invalid command item length: " + length);
@@ -438,8 +406,7 @@ public final class TradingOrderBatchCodec {
     }
 
     /** 仅持有本次解码产生、从不向外暴露的数组。 */
-    private static final class DecodedItems<T> extends java.util.AbstractList<T>
-            implements java.util.RandomAccess {
+    private static final class DecodedItems<T> extends java.util.AbstractList<T> implements java.util.RandomAccess {
         private final T[] items;
         private DecodedItems(T[] items) { this.items = items; }
         @Override public T get(int index) { return items[java.util.Objects.checkIndex(index, items.length)]; }
@@ -454,10 +421,7 @@ public final class TradingOrderBatchCodec {
 
     private static void writeResultFrame(LittleEndianWriter buffer, CoreOrderBatchResult.Item item) {
         int orderLength = item.order() == null ? 0 : CoreStateQueryCodec.encodedOrderStateLength(item.order());
-        buffer
-                .putInt(item.index())
-                .putLong(item.orderId())
-                .putLong(item.originalOrderId())
+        buffer.putInt(item.index()).putLong(item.orderId()).putLong(item.originalOrderId())
                 .putLong(item.replacementOrderId())
                 .putInt(item.status().wireCode())
                 .putInt(item.resultCode().wireCode())
@@ -468,8 +432,7 @@ public final class TradingOrderBatchCodec {
             CoreStateQueryCodec.writeOrderState(output, item.order());
             buffer.position += orderLength;
         }
-        buffer
-                .putInt(item.executions().size());
+        buffer.putInt(item.executions().size());
         for (CoreExecutionView execution : item.executions()) {
             buffer.putLong(execution.takerOrderId()).putLong(execution.makerOrderId())
                     .putLong(execution.takerUserId()).putLong(execution.makerUserId())
@@ -497,12 +460,10 @@ public final class TradingOrderBatchCodec {
             putInt((int) (value >>> 32));
             return this;
         }
-
     }
 
     private static CoreOrderBatchResult.Item decodeResultFrame(ByteBuffer buffer) {
-        requireRemaining(buffer, Integer.BYTES + Long.BYTES * 3 + Integer.BYTES * 3,
-                "result item");
+        requireRemaining(buffer, Integer.BYTES + Long.BYTES * 3 + Integer.BYTES * 3, "result item");
         int index = buffer.getInt();
         long orderId = buffer.getLong();
         long originalOrderId = buffer.getLong();
@@ -575,9 +536,7 @@ public final class TradingOrderBatchCodec {
     }
 
     private static void requireRemaining(ByteBuffer buffer, int length, String kind) {
-        if (length < 0 || buffer.remaining() < length) {
-            throw new ProtocolException("truncated " + kind);
-        }
+        if (length < 0 || buffer.remaining() < length) throw new ProtocolException("truncated " + kind);
     }
 
     private static void requireConsumed(ByteBuffer buffer, String kind) {

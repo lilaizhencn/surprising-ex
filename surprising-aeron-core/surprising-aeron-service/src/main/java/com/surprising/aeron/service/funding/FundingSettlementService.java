@@ -25,8 +25,6 @@ import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 /** 永续合约资金费的账户与财库处理。账本记录实际收付的反向差额与分页进度，Owner 最后推进修订号。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FundingSettlementService {
-
-    /** 在 Owner 上核对永续产品、币对维护状态、标记价、递增结算编号及分页参数。 */
     public static FundingWork prepare(FundingWork reuse, ApplyFundingCommand command,
             Iterable<Long> indexedUserIds, AccountBook accountBook,
             IdIndex identities) {
@@ -54,9 +52,7 @@ public final class FundingSettlementService {
                 throw new CoreStateRejectedException("MARK_PRICE_NOT_FOUND", "funding requires mark price");
             }
             fundingMark = mark.markPriceTicks();
-        } else {
-            fundingMark = previousProgress.markPriceTicks();
-        }
+        } else fundingMark = previousProgress.markPriceTicks();
 
         int settleAssetId = identities.assetId(instrument.settleAsset());
         long previousSettlement = accountBook.systemFunds().fundingSettlement(symbolId);
@@ -76,8 +72,7 @@ public final class FundingSettlementService {
 
         if (reuse == null || !reuse.reusable()) return new FundingWork(command, accountBook, instrument, symbolId,
                 settleAssetId, fundingMark, indexedUserIds);
-        return reuse.reset(command, accountBook, instrument, symbolId, settleAssetId,
-                fundingMark, indexedUserIds);
+        return reuse.reset(command, accountBook, instrument, symbolId, settleAssetId, fundingMark, indexedUserIds);
     }
 
     /** 命令槽持有的一页资金费工作及回执缓冲。Owner 推进异步阶段，账本选择用户并合并财库，账户 Lane 应用余额。发布回执后才跨线程读取。 */
@@ -93,7 +88,6 @@ public final class FundingSettlementService {
         /** 本页账户与账本交接的位置，代替三个顺序阶段标记的组合。 */
         private enum Phase { DISPATCH_ACCOUNTS, COLLECT_ACCOUNTS }
         private Phase phase;
-        /** 异步完成时由 Owner 保存的本页结果，重置后为空。 */
         private FundingResult result;
         private LaneFundingResult[] laneResults;
         private final ArrayList<CoreFundingPaymentView> payments = new ArrayList<>();
@@ -101,8 +95,7 @@ public final class FundingSettlementService {
         private FundingWork(ApplyFundingCommand command, AccountBook accountBook,
                 CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark,
                 Iterable<Long> indexedUserIds) {
-            reset(command, accountBook, instrument, symbolId, settleAssetId,
-                    fundingMark, indexedUserIds);
+            reset(command, accountBook, instrument, symbolId, settleAssetId, fundingMark, indexedUserIds);
         }
 
         private FundingWork reset(ApplyFundingCommand command,
@@ -138,14 +131,12 @@ public final class FundingSettlementService {
             indexedUserIds = null;
         }
 
-        /** 使用本页固定币对、结算资产和标记价，由当前账户 Lane 结算并写入自己的回执槽，完成位发布后才供 Owner 与账本读取。 */
         private Object applyLane(int laneId) {
             laneResults[laneId] = FundingSettlementService.applyLane(command, usersByLane[laneId], accountBook,
                     instrument, symbolId, settleAssetId, fundingMark);
             return null;
         }
 
-        /** Owner 依次派发并收集账户收付、投递账本记账并等待完成，最后推进元数据并保存本页结果。 */
         public boolean poll() {
             accountBook.assertOwner();
             if (result != null) return true;
@@ -169,13 +160,11 @@ public final class FundingSettlementService {
             return false;
         }
 
-        /** 读取 poll 已保存的页结果，尚未完成时拒绝。 */
         public FundingResult result() {
             if (result == null) throw new IllegalStateException("funding has not completed");
             return result;
         }
 
-        /** 在账本阶段按 Lane 合并实际收付明细和资金费剩余差额，应用原财库后保存完成编号或固定价格的续页进度。 */
         @Override protected void applyLedger(SystemFunds ledger) {
             long fundingResidual = 0;
             boolean balancesChanged = false;
@@ -185,8 +174,7 @@ public final class FundingSettlementService {
                 fundingResidual = Math.addExact(fundingResidual, receipt.fundingResidualUnits());
                 balancesChanged |= !receipt.changedUserIds().isEmpty();
             }
-            if (balancesChanged)
-                ledger.setFundingResidual(settleAssetId,
+            if (balancesChanged) ledger.setFundingResidual(settleAssetId,
                         Math.addExact(ledger.fundingResidual(settleAssetId), fundingResidual));
             if (userPage.complete()) ledger.setFundingSettlement(symbolId, command.settlementId());
             else ledger.setFundingProgress(symbolId, new SystemFunds.FundingProgressRuntime(command.settlementId(),
@@ -194,7 +182,6 @@ public final class FundingSettlementService {
             payments.sort(java.util.Comparator.comparingLong(CoreFundingPaymentView::userId));
         }
 
-        /** 账户与财库完成后由 Owner 推进一次运行时修订号，返回只读明细副本及当前页进度。 */
         private FundingResult finishOwnerResult() {
             boolean complete = userPage.complete();
             accountBook.setMetadata(accountBook.productLine(), Math.incrementExact(accountBook.revision()));
@@ -203,7 +190,6 @@ public final class FundingSettlementService {
         }
     }
 
-    /** 应付不足部分按持仓索引顺序抵减负向明细，财库只记录实际余额变化的反号，未抵完的减免视为内部不一致。 */
     private static LaneFundingResult applyLane(ApplyFundingCommand command, LongArrayList selectedUserIds,
                                                AccountBook accountBook, CoreInstrument instrument,
                                                int symbolId, int settleAssetId, long markPriceTicks) {
@@ -268,8 +254,7 @@ public final class FundingSettlementService {
     }
 
     /** 本页资金费结果：只读明细副本及全局分页进度。 */
-    public record FundingResult(List<CoreFundingPaymentView> payments,
-                                CoreFundingProgressView progress) {
+    public record FundingResult(List<CoreFundingPaymentView> payments, CoreFundingProgressView progress) {
         public FundingResult {
             if (payments == null || progress == null) {
                 throw new IllegalArgumentException("invalid runtime funding result");
@@ -280,7 +265,5 @@ public final class FundingSettlementService {
 
     /** 单个账户 Lane 的收付明细、实际余额变化用户和财库差额。Lane 完成后才交给 Owner 与账本消费。 */
     private record LaneFundingResult(List<CoreFundingPaymentView> payments, ImmutableLongArrayList changedUserIds,
-                                     long fundingResidualUnits) {
-    }
-
+                                     long fundingResidualUnits) {}
 }

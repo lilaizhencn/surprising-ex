@@ -4,16 +4,12 @@ import java.util.List;
 import com.surprising.product.api.ProductLine;
 
 /** 衍生品的保证金、杠杆和持仓限额。现货不创建或保存此配置。 */
-public record CoreInstrumentRiskLimits(
-        long initialMarginRatePpm,
-        long maxLeveragePpm,
-        long maxPositionNotionalUnits,
+public record CoreInstrumentRiskLimits(long initialMarginRatePpm, long maxLeveragePpm, long maxPositionNotionalUnits,
         long userOpenInterestLimitRatePpm,
         long userOpenInterestLimitFloorUnits,
         List<CoreRiskLimitBracket> riskLimitBrackets) {
     public CoreInstrumentRiskLimits {
-        if (initialMarginRatePpm <= 0
-                || maxPositionNotionalUnits <= 0 || userOpenInterestLimitRatePpm < 0
+        if (initialMarginRatePpm <= 0 || maxPositionNotionalUnits <= 0 || userOpenInterestLimitRatePpm < 0
                 || userOpenInterestLimitFloorUnits <= 0 || riskLimitBrackets == null || riskLimitBrackets.isEmpty()) {
             throw new IllegalArgumentException("invalid instrument risk limits");
         }
@@ -30,7 +26,6 @@ public record CoreInstrumentRiskLimits(
         }
     }
 
-    /** 按真实产品校验金融参数，并移除该产品不使用的杠杆或期权因子。 */
     public CoreInstrumentRiskLimits forProduct(ProductLine productLine) {
         java.util.Objects.requireNonNull(productLine, "productLine");
         if (!productLine.isDerivative()) throw new IllegalArgumentException("spot has no derivative risk limits");

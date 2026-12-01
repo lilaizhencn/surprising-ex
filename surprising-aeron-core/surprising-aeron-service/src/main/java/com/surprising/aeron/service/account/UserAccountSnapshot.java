@@ -15,35 +15,24 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 
 /** 物化后的完整用户业务状态，保存余额、订单冻结、持仓及模式。 */
+@Accessors(fluent = true, chain = false)
 public final class UserAccountSnapshot {
-
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final ProductLine productLine;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final long userId;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final long revision;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final Map<String, AssetBalance> balances;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final Map<Long, OrderFundsReservation.Snapshot> reservations;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final Map<String, CorePositionState> positions;
-    @Accessors(fluent = true, chain = false)
     @Getter
     private final CorePositionMode positionMode;
 
-    /** 按给定模式构造完整用户状态，先从全部冻结及持仓重算可解释锁定额，再校验并冻结映射。 */
-    public UserAccountSnapshot(ProductLine productLine,
-                               long userId,
-                               long revision,
-                               Map<String, AssetBalance> balances,
+    public UserAccountSnapshot(ProductLine productLine, long userId, long revision, Map<String, AssetBalance> balances,
                                Map<Long, OrderFundsReservation.Snapshot> reservations,
                                Map<String, CorePositionState> positions,
                                CorePositionMode positionMode) {
@@ -82,7 +71,6 @@ public final class UserAccountSnapshot {
         });
     }
 
-    /** 从已校验的不可变预留和持仓精确汇总锁定额，再核对真实冻结余额。 */
     private static void validateLocks(Map<String, AssetBalance> balances,
                                       Map<Long, OrderFundsReservation.Snapshot> reservations,
                                       Map<String, CorePositionState> positions) {
@@ -104,7 +92,6 @@ public final class UserAccountSnapshot {
         });
     }
 
-    /** 比较产品、用户、版本、三张业务映射和模式。 */
     @Override
     public boolean equals(Object value) {
         if (this == value) return true;
@@ -114,13 +101,11 @@ public final class UserAccountSnapshot {
                 && positions.equals(other.positions) && positionMode == other.positionMode;
     }
 
-    /** 按与 equals 相同的显式业务字段组合哈希值。 */
     @Override
     public int hashCode() {
         return Objects.hash(productLine, userId, revision, balances, reservations, positions, positionMode);
     }
 
-    /** 输出用户、版本、产品及业务映射，供快照差异和测试断言诊断。 */
     @Override
     public String toString() {
         return "UserAccountSnapshot[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision

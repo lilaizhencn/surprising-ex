@@ -18,8 +18,6 @@ import lombok.NoArgsConstructor;
 /** 强平待办工作查询。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class LiquidationQueries {
-
-    /** 把账户 Lane 已捕获的只读动作和补亏回执归并成一页。 */
     public static CoreLiquidationWorkView workPage(ProductLine productLine,
             CoreLiquidationWorkView.Query query, long[] ids, CoreLiquidationActionView[] actionReceipts,
             CoreLiquidationWorkView.Resolution[] resolutionReceipts, CoreRiskScanContinuation continuation,
@@ -46,7 +44,6 @@ public final class LiquidationQueries {
         return new CoreLiquidationWorkView(productLine, cursor, complete, continuation, actions, resolutions);
     }
 
-    /** 在已有分页结果的补亏项上填入账本推荐覆盖额，缺少推荐时为 0。 */
     public static CoreLiquidationWorkView insuranceRecommendations(CoreLiquidationWorkView work,
                                                                   java.util.Map<Long, Long> allocations) {
         ArrayList<CoreLiquidationWorkView.Resolution> resolutions = new ArrayList<>(work.resolutions().size());
@@ -58,17 +55,12 @@ public final class LiquidationQueries {
                 work.riskScanContinuation(), work.actions(), resolutions);
     }
 
-    /** 只在执行用途携带风险续扫信息。 */
-    public static CoreRiskScanContinuation continuation(
-            AccountBook accountBook, IdIndex identities,
+    public static CoreRiskScanContinuation continuation(AccountBook accountBook, IdIndex identities,
             CoreLiquidationWorkView.Purpose purpose) {
         if (purpose != CoreLiquidationWorkView.Purpose.EXECUTION) return null;
-        if (accountBook.riskScanCount() > OperationalQueries.MAX_INDEX_SCAN) {
-            throw new QueryTooLargeException();
-        }
+        if (accountBook.riskScanCount() > OperationalQueries.MAX_INDEX_SCAN) throw new QueryTooLargeException();
         RiskScanner.State selected = accountBook.firstRiskIncompleteScan();
-        return selected == null ? null
-                : new CoreRiskScanContinuation(identities.instrumentId(selected.symbolId()),
+        return selected == null ? null : new CoreRiskScanContinuation(identities.instrumentId(selected.symbolId()),
                         selected.priceSequence(), selected.lastUserId());
     }
 }

@@ -21,16 +21,11 @@ public final class PlaceOrderCommand {
     private boolean postOnly;
     private String clientOrderId;
     private final boolean commandSlot;
-    /** Lazy, bounded wire scratch owned by this decoder slot; never shared with the resulting String. */
     private CharsetDecoder clientNameDecoder;
     private ByteBuffer clientNameBytes;
     private CharBuffer clientNameChars;
 
-    public PlaceOrderCommand(
-        long orderId,
-        String instrumentId,
-        CoreOrderSide side,
-        long limitPriceTicks,
+    public PlaceOrderCommand(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks,
         long quantitySteps,
         boolean reduceOnly,
         CoreMarginMode marginMode,
@@ -52,8 +47,7 @@ public final class PlaceOrderCommand {
         for (int index = offset; index < offset + length; index++) {
             if (payload[index] >= 0) continue;
             if (clientNameDecoder == null) {
-                clientNameDecoder = StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPLACE)
+                clientNameDecoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE)
                         .onUnmappableCharacter(CodingErrorAction.REPLACE);
                 // The command wire format permits at most 64 client-name bytes. Decoding,
                 // including replacement of malformed bytes, cannot exceed 64 UTF-16 units.
@@ -72,11 +66,7 @@ public final class PlaceOrderCommand {
         return new String(payload, offset, length, StandardCharsets.UTF_8);
     }
 
-    void decodeInto(
-        long orderId,
-        String instrumentId,
-        CoreOrderSide side,
-        long limitPriceTicks,
+    void decodeInto(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks,
         long quantitySteps,
         boolean reduceOnly,
         CoreMarginMode marginMode,
@@ -89,11 +79,7 @@ public final class PlaceOrderCommand {
         assign(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId);
     }
 
-    private void assign(
-        long orderId,
-        String instrumentId,
-        CoreOrderSide side,
-        long limitPriceTicks,
+    private void assign(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks,
         long quantitySteps,
         boolean reduceOnly,
         CoreMarginMode marginMode,
@@ -102,8 +88,7 @@ public final class PlaceOrderCommand {
         CoreTimeInForce timeInForce,
         boolean postOnly,
         String clientOrderId) {
-        if (orderId <= 0 || instrumentId == null || instrumentId.isBlank()
-                || side == null || limitPriceTicks < 0
+        if (orderId <= 0 || instrumentId == null || instrumentId.isBlank() || side == null || limitPriceTicks < 0
                 || quantitySteps <= 0 || marginMode == null || positionSide == null
                 || orderType == null || timeInForce == null
                 || clientOrderId == null || clientOrderId.length() > 64
@@ -141,7 +126,6 @@ public final class PlaceOrderCommand {
     public long orderId() { return orderId; }
     public String instrumentId() { return instrumentId; }
     public CoreOrderSide side() { return side; }
-    /** LIMIT price, or an explicit SPOT MARKET protection bound; derivatives MARKET requires zero. */
     public long limitPriceTicks() { return limitPriceTicks; }
     public long quantitySteps() { return quantitySteps; }
     public boolean reduceOnly() { return reduceOnly; }

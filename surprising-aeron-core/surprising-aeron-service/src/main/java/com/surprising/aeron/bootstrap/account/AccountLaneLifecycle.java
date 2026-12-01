@@ -28,7 +28,6 @@ public final class AccountLaneLifecycle implements AutoCloseable {
 
     public boolean started() { return started; }
     public boolean ownerHasAccess() { return ownerHasAccess; }
-    /** 只借出指定 Lane 的工作入口，不暴露可替换的资源数组。 */
     public SettlementLaneWorker worker(int laneId) { return workers[laneId]; }
 
     public void setParkOnIdle(boolean parkOnIdle) {
@@ -54,7 +53,6 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         }
     }
 
-    /** 非阻塞取得所有账户 Lane。 */
     public boolean tryAcquireOwnerAccess() {
         assertOwner.run();
         assertHealthy();
@@ -80,8 +78,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
 
     public void releaseOwnerAccess() {
         assertOwner.run();
-        if (ownerHasAccess && started)
-            for (AccountPartition lane : lanes) lane.releaseOwnerForHandoff();
+        if (ownerHasAccess && started) for (AccountPartition lane : lanes) lane.releaseOwnerForHandoff();
         ownerHasAccess = false;
         if (handoffRequested) {
             for (SettlementLaneWorker worker : workers) worker.resumeHandoff(handoffEpoch);
@@ -96,9 +93,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         if (problem != null) throw new IllegalStateException("account lane failed", problem);
     }
 
-    public void recordFailure(Throwable problem) {
-        failure.compareAndSet(null, problem);
-    }
+    public void recordFailure(Throwable problem) { failure.compareAndSet(null, problem); }
 
     private void closeAfterFailure(Throwable problem) {
         try { close(); }
@@ -106,8 +101,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
     }
 
     public boolean workersStopped() {
-        for (SettlementLaneWorker worker : workers)
-            if (worker != null && worker.thread().isAlive()) return false;
+        for (SettlementLaneWorker worker : workers) if (worker != null && worker.thread().isAlive()) return false;
         return true;
     }
 

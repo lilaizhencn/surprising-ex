@@ -16,12 +16,10 @@ final class CompletedOrderStore {
     private int[] buckets, next;
     private int[] clientBucketBySlot, clientPrevious;
 
-    /** 使用默认八千一百九十二槽建立终态存储。 */
     CompletedOrderStore() {
         this(DEFAULT_INITIAL_CAPACITY);
     }
 
-    /** 从至少一百二十八槽向上取二次幂容量，建立 FIFO 数组与两套索引，空链接用零、未入桶位置用负一。 */
     CompletedOrderStore(int initialCapacity) {
         int capacity = 128;
         while (capacity < initialCapacity) capacity = Math.multiplyExact(capacity, 2);
@@ -41,14 +39,10 @@ final class CompletedOrderStore {
         clientPrevious = new int[capacity];
     }
 
-    /** 读取当前保留的终态实体数，不是已分配槽数。 */
     int size() { return size; }
-    /** 按订单 ID 查精确身份索引，不读取客户号或用户归属。 */
     boolean contains(long id) { return entitySlot(id) >= 0; }
-    /** 按用户及客户号查客户索引链，多个匹配项存在时仍只返回是否命中。 */
     boolean containsClient(long user, String client) { return clientSlot(user, client) >= 0; }
 
-    /** 只追加新订单身份。 */
     boolean putIfAbsent(long id, long user, String client) {
         if (entitySlot(id) >= 0) return false;
         if (id <= 0 || user <= 0 || client == null)
@@ -64,7 +58,6 @@ final class CompletedOrderStore {
         return true;
     }
 
-    /** 调用方提供非负上限，逐个移除最早 FIFO 实体及客户索引并清客户号引用，直到数量满足。 */
     void trim(int maximum) {
         while (size > maximum) {
             unlinkEntity(head);
@@ -77,11 +70,8 @@ final class CompletedOrderStore {
         }
     }
 
-    private int entityBucket(long id) {
-        return org.agrona.collections.Hashing.hash(id, entityBuckets.length - 1);
-    }
+    private int entityBucket(long id) { return org.agrona.collections.Hashing.hash(id, entityBuckets.length - 1); }
 
-    /** 保守上界不要求 ID 按顺序到达。 */
     private int entitySlot(long id) {
         if (id > maximumIndexedId) return -1;
         for (int link = entityBuckets[entityBucket(id)]; link != 0; link = entityNext[link - 1]) {
@@ -149,7 +139,6 @@ final class CompletedOrderStore {
         if (following != 0) clientPrevious[following - 1] = slot + 1;
         buckets[bucket] = slot + 1;
     }
-    /** FIFO 达到历史容量时翻倍，把当前有效项按原 FIFO 顺序放到新数组开头并重建两套索引。 */
     private void grow() {
         int capacity = Math.multiplyExact(ids.length, 2);
         long[] newIds = new long[capacity], newUsers = new long[capacity];
@@ -176,7 +165,6 @@ final class CompletedOrderStore {
         }
     }
 
-    /** 按当前 FIFO 顺序写条数、订单身份、用户和 UTF-8 客户号。 */
     void write(DataOutputStream out) throws IOException {
         out.writeInt(size);
         for (int i = 0; i < size; i++) {

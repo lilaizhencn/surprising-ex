@@ -16,9 +16,7 @@ import java.util.UUID;
 
 @Slf4j
 public final class ClusterFundsReconcileMain {
-
-    private ClusterFundsReconcileMain() {
-    }
+    private ClusterFundsReconcileMain() {}
 
     public static void main(String[] args) {
         ProductLine productLine = ProductLine.requireExternalCode(required("PRODUCT_LINE"));
@@ -32,8 +30,7 @@ public final class ClusterFundsReconcileMain {
         int maxPages = positiveInt("RECONCILE_MAX_LIQUIDATION_PAGES", 100_000, Integer.MAX_VALUE);
         String checkpointValue = value("RECONCILE_CHECKPOINT", "");
         Path checkpoint = checkpointValue.isEmpty() ? null : Path.of(checkpointValue);
-        var config = new FundsReconciliation.Config(productLine, users, makers, ledger,
-                pageSize, maxPages, checkpoint);
+        var config = new FundsReconciliation.Config(productLine, users, makers, ledger, pageSize, maxPages, checkpoint);
         List<String> hosts = Arrays.stream(value("AERON_HOSTNAMES", "localhost,localhost,localhost").split(","))
                 .map(String::trim).filter(host -> !host.isEmpty()).toList();
         if (hosts.isEmpty()) throw new IllegalArgumentException("AERON_HOSTNAMES must contain a host");

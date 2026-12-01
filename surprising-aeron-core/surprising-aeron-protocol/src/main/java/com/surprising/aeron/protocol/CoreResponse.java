@@ -38,8 +38,7 @@ public final class CoreResponse {
 
     CoreResponse prepareCommandSlot(ResponseStatus status, ResponseStatus commandStatus,
             CoreResultCode resultCode, long sequence, byte[] data, int offset, int length) {
-        if (!commandSlot || this.status != null)
-            throw new IllegalStateException("response slot is still leased");
+        if (!commandSlot || this.status != null) throw new IllegalStateException("response slot is still leased");
         initialize(status, commandStatus, resultCode, sequence, sequence, data, offset, length, true);
         return this;
     }
@@ -53,8 +52,7 @@ public final class CoreResponse {
     }
 
     private void initialize(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long committedCoreSequence, long appliedCommandCount, byte[] data, int dataOffset, int dataLength, boolean ownedData) {
-        if (status == null || commandStatus == null || resultCode == null
-                || committedCoreSequence < 0
+        if (status == null || commandStatus == null || resultCode == null || committedCoreSequence < 0
                 || appliedCommandCount < 0 || dataOffset < 0
                 || dataLength < 0 || data == null && (dataOffset != 0 || dataLength != 0)
                 || data != null && dataOffset > data.length - dataLength) {
@@ -97,17 +95,11 @@ public final class CoreResponse {
         this(status, status, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, data);
     }
 
-    public CoreResponse(
-            ResponseStatus status,
-            ResponseStatus commandStatus,
-            long appliedCommandCount) {
+    public CoreResponse(ResponseStatus status, ResponseStatus commandStatus, long appliedCommandCount) {
         this(status, commandStatus, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, EMPTY_DATA);
     }
 
-    public CoreResponse(
-            ResponseStatus status,
-            ResponseStatus commandStatus,
-            CoreResultCode resultCode,
+    public CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode,
             long appliedCommandCount) {
         this(status, commandStatus, resultCode, appliedCommandCount, appliedCommandCount, EMPTY_DATA);
     }
@@ -128,7 +120,6 @@ public final class CoreResponse {
         return new CoreResponse(status, commandStatus, resultCode, appliedCommandCount, appliedCommandCount, data, true);
     }
 
-    /** Transfers a bounded slice of stable storage without copying it. */
     public static CoreResponse owned(ResponseStatus status, ResponseStatus commandStatus,
                                      CoreResultCode resultCode, long appliedCommandCount,
                                      byte[] data, int offset, int length) {
@@ -151,9 +142,7 @@ public final class CoreResponse {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof CoreResponse value)) return false;
-        return status == value.status
-                && commandStatus == value.commandStatus
-                && resultCode == value.resultCode
+        return status == value.status && commandStatus == value.commandStatus && resultCode == value.resultCode
                 && committedCoreSequence == value.committedCoreSequence
                 && appliedCommandCount == value.appliedCommandCount
                 && data == value.data;
@@ -173,22 +162,14 @@ public final class CoreResponse {
 
     @Override
     public String toString() {
-        return "CoreResponse[status=" + status + ", commandStatus=" + commandStatus
-                + ", resultCode=" + resultCode
+        return "CoreResponse[status=" + status + ", commandStatus=" + commandStatus + ", resultCode=" + resultCode
                 + ", committedCoreSequence=" + committedCoreSequence + ", appliedCommandCount=" + appliedCommandCount
                 + ", data=" + data + "]";
     }
 
-    int dataLength() {
-        return dataLength;
-    }
+    int dataLength() { return dataLength; }
 
-    /** Internal no-copy access for the fixed response arena lifecycle. */
-    public byte[] dataUnsafe() {
-        return data;
-    }
+    public byte[] dataUnsafe() { return data; }
 
-    int dataOffsetUnsafe() {
-        return dataOffset;
-    }
+    int dataOffsetUnsafe() { return dataOffset; }
 }

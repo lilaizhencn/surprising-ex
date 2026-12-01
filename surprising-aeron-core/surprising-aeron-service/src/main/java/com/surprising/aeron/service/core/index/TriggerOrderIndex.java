@@ -1,7 +1,5 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.service.position.Position;
-
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.CoreMarginMode;
@@ -25,7 +23,6 @@ import java.util.Set;
 
 /** Owner 持有的触发单派生索引。查询多为借用只读活视图，使用期间须遵守现有 Owner 稳定边界。 */
 public final class TriggerOrderIndex {
-
     // 这些都是 Owner 派生索引，apply 与 remove 跟随已经提交的账户 Lane 状态。
     private final Int2ObjectOpenHashMap<LongSortedSet> idsBySymbol = new Int2ObjectOpenHashMap<>();
     private final Int2ObjectOpenHashMap<Map<CoreTriggerOrderStatus, LongSortedSet>> idsBySymbolStatus = new Int2ObjectOpenHashMap<>();
@@ -36,12 +33,9 @@ public final class TriggerOrderIndex {
     private final Map<TriggerOcoKey, LongSortedSet> idsByOco = new java.util.HashMap<>();
     private final Map<PriceKey, TriggerPriceBuckets> idsByPrice = new java.util.HashMap<>();
     private final Long2ObjectAVLTreeMap<LongSortedSet> idsByExpiry = new Long2ObjectAVLTreeMap<>();
-    /** Owner 已应用的轻量触发路由，反向移除旧桶依赖它。 */
     private final Long2ObjectOpenHashMap<TriggerRoute> valuesById = new Long2ObjectOpenHashMap<>();
 
-    private static LongSortedSet descendingIds() {
-        return new LongAVLTreeSet(LongComparators.OPPOSITE_COMPARATOR);
-    }
+    private static LongSortedSet descendingIds() { return new LongAVLTreeSet(LongComparators.OPPOSITE_COMPARATOR); }
 
     /** 不可变候选路由，保存身份、状态、价格与追踪条件及取消修订可用标志。 */
     public record TriggerRoute(long triggerOrderId, long userId, int instrumentId,
@@ -52,7 +46,6 @@ public final class TriggerOrderIndex {
             com.surprising.aeron.protocol.CoreOrderSide side, long activationPriceTicks,
             long callbackRatePpm, long highestPriceTicks, long lowestPriceTicks, long activatedAtEpochMillis,
             boolean cancelRevisionAvailable) {
-        /** 从完整触发单复制候选定位所需字段，并把修订是否还能加一压成取消可用标志。 */
         public static TriggerRoute from(CoreTriggerOrderState value) {
             return new TriggerRoute(value.triggerOrderId(), value.userId(), value.instrument().instrumentIdValue(),
                     value.ocoGroupId(), value.marginMode(), value.positionSide(),
@@ -63,59 +56,41 @@ public final class TriggerOrderIndex {
         }
     }
 
-    /** 按触发 ID 借出最近已应用的不可变路由，不访问账户 Lane 正文。 */
     public TriggerRoute route(long id) { return valuesById.get(id); }
 
-    /** 从已提交冷状态重建所有派生索引。后续由 Owner 随真实账户提交结果增量维护。 */
-    public TriggerOrderIndex(TradingCoreState state) {
-        state.triggerOrders().values().forEach(this::add);
-    }
+    public TriggerOrderIndex(TradingCoreState state) { state.triggerOrders().values().forEach(this::add); }
 
-    /** 按标的返回 ID 倒序的只读活视图，没有该标的时返回共享空集合。 */
     public Set<Long> ids(String instrumentId) {
         LongSortedSet ids = idsBySymbol.get(InstrumentIds.parse(instrumentId));
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 返回全部已索引触发 ID 的倒序只读活视图，包括非待触发状态。 */
-    public Set<Long> ids() {
-        return LongSortedSets.unmodifiable(allIds);
-    }
+    public Set<Long> ids() { return LongSortedSets.unmodifiable(allIds); }
 
-    /** 返回倒序集合从 before 开始向更小 ID 的只读活视图，包含等于游标的 ID。 */
-    public Set<Long> idsBefore(long before) {
-        return LongSortedSets.unmodifiable(allIds.tailSet(before));
-    }
+    public Set<Long> idsBefore(long before) { return LongSortedSets.unmodifiable(allIds.tailSet(before)); }
 
-    /** 按状态返回倒序 ID 只读活视图，没有该状态时返回共享空集合。 */
     public Set<Long> ids(CoreTriggerOrderStatus status) {
         LongSortedSet ids = idsByStatus.get(status);
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 同时按标的和状态返回倒序 ID 只读活视图。 */
     public Set<Long> ids(String instrumentId, CoreTriggerOrderStatus status) {
-        Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(
-                InstrumentIds.parse(instrumentId));
+        Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(InstrumentIds.parse(instrumentId));
         LongSortedSet ids = byStatus == null ? null : byStatus.get(status);
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 按用户返回倒序 primitive ID 只读活视图，调用期间仍依赖 Owner 的索引稳定边界。 */
     public LongSortedSet ids(long userId) {
         LongSortedSet ids = idsByUser.get(userId);
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 读取该标的 PENDING 桶的第一个倒序 ID，即当前最大待触发身份。 */
     public long maxPendingId(String instrumentId) {
-        Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(
-                InstrumentIds.parse(instrumentId));
+        Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(InstrumentIds.parse(instrumentId));
         LongSortedSet pending = byStatus == null ? null : byStatus.get(CoreTriggerOrderStatus.PENDING);
         return pending == null || pending.isEmpty() ? 0 : pending.firstLong();
     }
 
-    /** 以 MARK 价格来源进入同一套分阶段候选分页。 */
     public TriggerCandidatePage candidatesPage(String instrumentId, long markPriceTicks,
                                                 int phase, long priceCursor, long orderCursor,
                                                 long upperTriggerId, int limit) {
@@ -123,7 +98,6 @@ public final class TriggerOrderIndex {
                 priceCursor, orderCursor, upperTriggerId, limit);
     }
 
-    /** 把规范数字标的文本解析成整数，再按指定价格来源分页。 */
     public TriggerCandidatePage candidatesPage(String instrumentId, CoreTriggerPriceSource source,
                                                 long markPriceTicks, int phase, long priceCursor,
                                                 long orderCursor, long upperTriggerId, int limit) {
@@ -131,13 +105,10 @@ public final class TriggerOrderIndex {
                 priceCursor, orderCursor, upperTriggerId, limit);
     }
 
-    /** 校验页上限一至四千零九十六，按普通大于等于、普通小于等于、两类追踪阈值和无条件追踪阶段遍历候选桶。 */
     public TriggerCandidatePage candidatesPage(int instrumentId, CoreTriggerPriceSource source,
                                                 long markPriceTicks, int phase, long priceCursor,
                                                 long orderCursor, long upperTriggerId, int limit) {
-        if (limit <= 0 || limit > 4_096) {
-            throw new IllegalArgumentException("candidate page limit must be in [1,4096]");
-        }
+        if (limit <= 0 || limit > 4_096) throw new IllegalArgumentException("candidate page limit must be in [1,4096]");
         TriggerPriceBuckets price = idsByPrice.get(new PriceKey(instrumentId, source));
         if (price == null || markPriceTicks <= 0 || upperTriggerId <= 0 || phase >= PHASE_COMPLETE) {
             return TriggerCandidatePage.emptyPage();
@@ -218,7 +189,6 @@ public final class TriggerOrderIndex {
     /** 一页固定 ID 与单来源续步游标。 */
     public record TriggerCandidatePage(List<Long> ids, int nextPhase, long nextPriceCursor,
                                        long nextOrderCursor, boolean complete) {
-        /** 空列表统一为空页内容，primitive 不可变列表直接复用，其他列表做只读复制。 */
         public TriggerCandidatePage {
             ids = ids == null || ids.isEmpty() ? List.of()
                     : ids instanceof ImmutableLongArrayList ? ids : List.copyOf(ids);
@@ -227,19 +197,16 @@ public final class TriggerOrderIndex {
             }
         }
 
-        /** 优先从 primitive 列表直接读 long，其他列表按原下标访问，供热路径避免额外装箱。 */
         public long idAt(int index) {
             if (ids instanceof ImmutableLongArrayList primitive) return primitive.valueAt(index);
             return ids.get(index);
         }
 
-        /** 创建已完成的空候选页，阶段为完成、两个游标为零。 */
         public static TriggerCandidatePage emptyPage() {
             return new TriggerCandidatePage(List.of(), PHASE_COMPLETE, 0, 0, true);
         }
     }
 
-    /** 按到期时间从早到晚选至给定时间为止的待触发 ID，最多 limit 个。输出集合按 ID 自然升序，选中顺序和输出顺序不是同一排序。 */
     public Set<Long> expired(long epochMillis, int limit) {
         if (epochMillis <= 0 || limit <= 0) return Set.of();
         LongSortedSet result = new LongAVLTreeSet();
@@ -254,14 +221,12 @@ public final class TriggerOrderIndex {
         return LongSortedSets.unmodifiable(result);
     }
 
-    /** 按用户、标的、保证金模式和持仓方向返回自然升序 ID 的只读活视图。 */
     public Set<Long> ids(long userId, String instrumentId, CoreMarginMode marginMode, CorePositionSide positionSide) {
         LongSortedSet ids = idsByPosition.get(new TriggerPositionKey(userId,
                 InstrumentIds.parse(instrumentId), marginMode, positionSide));
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 从完整触发单提取同用户、标的、保证金模式、持仓方向和 OCO 组，返回待触发兄弟的倒序只读活视图，包含主单自身。 */
     public LongSortedSet ocoSiblingsDescending(CoreTriggerOrderState order) {
         if (order.ocoGroupId().isEmpty()) return LongSortedSets.EMPTY_SET;
         LongSortedSet ids = idsByOco.get(new TriggerOcoKey(order.userId(),
@@ -270,7 +235,6 @@ public final class TriggerOrderIndex {
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 从轻量路由提取相同 OCO 分组键，不读取账户正文。 */
     public LongSortedSet ocoSiblingsDescending(TriggerRoute order) {
         if (order.ocoGroupId().isEmpty()) return LongSortedSets.EMPTY_SET;
         LongSortedSet ids = idsByOco.get(new TriggerOcoKey(order.userId(),
@@ -279,15 +243,10 @@ public final class TriggerOrderIndex {
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
 
-    /** 先撤下旧路由的全部候选键，再按非空当前值加入新路由。调用方必须保证 id 与当前触发单自身身份一致，本方法不另校验两者。 */
     public void apply(long id, CoreTriggerOrderState current) {
         TriggerRoute previous = valuesById.remove(id);
-        if (previous != null) {
-            remove(previous, id);
-        }
-        if (current != null) {
-            add(current);
-        }
+        if (previous != null) remove(previous, id);
+        if (current != null) add(current);
     }
 
     private void add(CoreTriggerOrderState order) { add(TriggerRoute.from(order)); }
@@ -321,9 +280,7 @@ public final class TriggerOrderIndex {
             } else if (order.triggerPriceTicks() > 0) {
                 if (order.triggerCondition() == com.surprising.aeron.protocol.CoreTriggerCondition.GREATER_OR_EQUAL) {
                     price.greaterOrEqual.computeIfAbsent(order.triggerPriceTicks(), ignored -> descendingIds()).add(id);
-                } else {
-                    price.lessOrEqual.computeIfAbsent(order.triggerPriceTicks(), ignored -> descendingIds()).add(id);
-                }
+                } else price.lessOrEqual.computeIfAbsent(order.triggerPriceTicks(), ignored -> descendingIds()).add(id);
             }
         }
     }
@@ -343,8 +300,7 @@ public final class TriggerOrderIndex {
             if (ids.isEmpty()) idsBySymbol.remove(instrumentId);
         }
 
-        Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(
-                instrumentId);
+        Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(instrumentId);
         if (byStatus != null) {
             LongSortedSet statusIds = byStatus.get(order.status());
             if (statusIds != null) {
@@ -412,7 +368,6 @@ public final class TriggerOrderIndex {
         private final LongSortedSet trailingAlways = descendingIds();
     }
 
-    /** 否则有激活价按买卖方向放入激活范围桶，没有激活价则每轮作为候选。 */
     private static void indexTrailing(TriggerPriceBuckets price, TriggerRoute order) {
         boolean sell = order.side() == com.surprising.aeron.protocol.CoreOrderSide.SELL;
         if (order.activatedAtEpochMillis() > 0) {
@@ -465,15 +420,12 @@ public final class TriggerOrderIndex {
 
     /** 精确定位用户同标的、保证金模式及持仓方向的触发集合键。 */
     private record TriggerPositionKey(long userId, int instrumentId, CoreMarginMode marginMode,
-                                      CorePositionSide positionSide) {
-    }
+                                      CorePositionSide positionSide) {}
 
     /** OCO 分组键，同组只在相同用户、标的及持仓腿内联动。 */
     private record TriggerOcoKey(long userId, int instrumentId, CoreMarginMode marginMode,
-                                 CorePositionSide positionSide, String groupId) {
-    }
+                                 CorePositionSide positionSide, String groupId) {}
 
     /** 标的整数身份与行情来源组合，防止不同价格来源共用候选树。 */
-    private record PriceKey(int instrumentId, CoreTriggerPriceSource source) {
-    }
+    private record PriceKey(int instrumentId, CoreTriggerPriceSource source) {}
 }
