@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,7 +17,7 @@ class CandleQueryPostgresTest {
     void coldQueryRebuildsTheCurrentRollupFromClosedMinutes() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
             var now = Instant.now();
@@ -44,7 +44,7 @@ class CandleQueryPostgresTest {
     void lateTradeReplacesMinuteAndRollupWhileDuplicateAndOlderVersionsCannotUndoIt() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
             var open = Instant.parse("2026-01-02T00:00:00Z");
@@ -69,7 +69,7 @@ class CandleQueryPostgresTest {
     void earlierEventTimeTradeRaisesRevisionWithoutChangingTheLastTradeSequence() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
             var open = Instant.parse("2026-01-02T00:00:00Z");
@@ -102,7 +102,7 @@ class CandleQueryPostgresTest {
     void readsMinuteAndRollupByPermanentIdWithoutMixingOtherMarkets() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(tx -> {
             tx.setRollbackOnly();
             jdbc.update("""

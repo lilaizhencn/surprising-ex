@@ -9,7 +9,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -26,9 +26,9 @@ public class SupportTicketRepository {
             new AdminCursorPage.SortSpec("createdAt", "created_at", "ticket_id", true),
             new AdminCursorPage.SortSpec("createdAt", "created_at", "ticket_id", false));
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public SupportTicketRepository(JdbcTemplate jdbcTemplate) {
+    public SupportTicketRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

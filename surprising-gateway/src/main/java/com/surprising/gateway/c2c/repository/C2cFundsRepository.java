@@ -7,7 +7,7 @@ import com.surprising.gateway.provider.support.Sha256Digests;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 持久资金意图是重试时唯一的参数来源，不能根据广告或收款账号的新值重新组装。 */
@@ -17,8 +17,8 @@ public class C2cFundsRepository {
                          long sourceUserId, long targetUserId, String asset, long amountUnits, String status) {
         public boolean terminal() { return status.equals("APPLIED") || status.equals("REJECTED"); }
     }
-    private final JdbcTemplate jdbc;
-    public C2cFundsRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public C2cFundsRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<FundIntent> adminPage(String status, UUID ownerId, int count, int offset) {
         return jdbc.query("""

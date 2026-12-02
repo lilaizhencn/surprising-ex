@@ -6,13 +6,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AssetNetworkRepository {
-    private final JdbcTemplate jdbc;
-    public AssetNetworkRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public AssetNetworkRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<Network> enabled() {
         return jdbc.query("SELECT * FROM asset_networks WHERE enabled AND (deposit_enabled OR withdrawal_enabled) ORDER BY is_default DESC, network_id ASC", this::map);

@@ -14,15 +14,15 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class OrderFeeRepositoryTest {
 
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
     void loadsAllSchedulesForStartupSnapshotOnly() throws Exception {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         OrderFeeRepository repository = new OrderFeeRepository(jdbcTemplate);
         when(jdbcTemplate.query(contains("FROM trading_fee_schedules"), any(RowMapper.class),
                 eq(ProductLine.LINEAR_PERPETUAL.name()))).thenAnswer(invocation -> {

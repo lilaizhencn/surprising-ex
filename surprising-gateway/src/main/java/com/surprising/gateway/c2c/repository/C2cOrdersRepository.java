@@ -8,7 +8,7 @@ import com.surprising.gateway.c2c.model.C2cOrderStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只写 c2c_orders；报价、事件和资金意图由订单Service在同一事务聚合。 */
@@ -16,8 +16,8 @@ import org.springframework.stereotype.Repository;
 public class C2cOrdersRepository {
 
 
-    private final JdbcTemplate jdbc;
-    public C2cOrdersRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    private final JpaSqlOperations jdbc;
+    public C2cOrdersRepository(JpaSqlOperations jdbc) {this.jdbc=jdbc;}
 
     public List<C2cOrder> mine(long userId, C2cUserOrderFilter filter) {
         String status=switch(filter.scope()) {

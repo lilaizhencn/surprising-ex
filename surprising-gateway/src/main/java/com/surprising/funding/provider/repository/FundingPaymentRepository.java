@@ -9,16 +9,16 @@ import com.surprising.trading.api.model.PositionSide;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class FundingPaymentRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 
-    public FundingPaymentRepository(JdbcTemplate jdbcTemplate, FundingProperties properties) {
+    public FundingPaymentRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }

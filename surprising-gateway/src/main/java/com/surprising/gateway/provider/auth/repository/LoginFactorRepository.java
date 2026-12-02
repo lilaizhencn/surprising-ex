@@ -5,14 +5,14 @@ import com.surprising.gateway.provider.auth.model.LoginVerificationRows.Factor;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问gateway_login_factors；联系方式更新属于用户表Repository。 */
 @Repository
 public class LoginFactorRepository {
-    private final JdbcTemplate jdbc;
-    public LoginFactorRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
+    private final JpaSqlOperations jdbc;
+    public LoginFactorRepository(JpaSqlOperations jdbc) { this.jdbc=jdbc; }
     public List<Factor> factors(long userId) {
         return jdbc.query(
                 "SELECT method,destination,enabled,verified_at,updated_at FROM"

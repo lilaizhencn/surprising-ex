@@ -6,17 +6,17 @@ import com.surprising.funding.api.model.FundingRateHistoryResponse;
 import com.surprising.funding.provider.config.FundingProperties;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** Final rate history is the product-isolated committed settlement projection. Prediction
  * ticks are not proof that a rate was actually used to settle an interval. */
 @Repository
 public class FundingRateRepository {
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 
-    public FundingRateRepository(JdbcTemplate jdbcTemplate, FundingProperties properties) {
+    public FundingRateRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }

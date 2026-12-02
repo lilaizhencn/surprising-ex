@@ -10,7 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.ObjectMapper;
 
@@ -18,8 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class KycProviderDatabaseTest {
-    private JdbcTemplate admin;
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations admin;
+    private JpaSqlOperations jdbc;
     private String schema;
     private ComplianceKycRepository repository;
 
@@ -28,10 +28,10 @@ class KycProviderDatabaseTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "kyc_provider_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.execute("""

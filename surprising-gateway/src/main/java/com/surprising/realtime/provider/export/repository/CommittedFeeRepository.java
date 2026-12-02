@@ -5,7 +5,7 @@ import com.surprising.aeron.protocol.CoreTradeFeeObservation;
 import com.surprising.product.api.ProductLine;
 import java.sql.Timestamp;
 import java.time.Instant;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** Persist exact differences of committed order fees; never recompute a fee from notional or rate. */
@@ -18,9 +18,9 @@ import org.springframework.stereotype.Repository;
 )
 public class CommittedFeeRepository {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jdbc;
 
-  public CommittedFeeRepository(JdbcTemplate jdbc) {
+  public CommittedFeeRepository(JpaSqlOperations jdbc) {
     this.jdbc = jdbc;
   }
 

@@ -25,12 +25,12 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class InstrumentRepositoryTest {
 
-    private final JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+    private final JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
     private final InstrumentRepository repository = new InstrumentRepository(jdbcTemplate);
 
     @SuppressWarnings({"unchecked", "rawtypes"})

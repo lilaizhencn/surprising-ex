@@ -8,7 +8,7 @@ import com.surprising.trading.api.model.MarginMode;
 import com.surprising.trading.api.model.PositionSide;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.dao.DataAccessException;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import org.springframework.stereotype.Repository;
@@ -16,10 +16,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CoreRiskLiquidationProjectionRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final ProductLine productLine;
 
-    public CoreRiskLiquidationProjectionRepository(JdbcTemplate jdbcTemplate, RiskProperties properties) {
+    public CoreRiskLiquidationProjectionRepository(JpaSqlOperations jdbcTemplate, RiskProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.productLine = properties.getProductLine();
     }

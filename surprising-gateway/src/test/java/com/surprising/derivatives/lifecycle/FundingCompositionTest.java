@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +35,7 @@ class FundingCompositionTest {
                         "surprising.funding.kafka.product-line=" + line)
                 .withBean(RiskProperties.class, () -> risk)
                 .withBean(AeronClientPool.class, () -> mock(AeronClientPool.class))
-                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
                 .withBean(LifecycleBusinessSettingsService.class.getName(), LifecycleBusinessSettingsService.class, () -> {
                     var settings = mock(LifecycleBusinessSettingsService.class);
                     org.mockito.Mockito.when(settings.current()).thenReturn(new LifecycleSettingsSnapshot(

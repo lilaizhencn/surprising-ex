@@ -2,7 +2,7 @@ package com.surprising.gateway.provider.repository;
 
 import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 必要关联只读例外：core_execution_projection提供实际现货成交，instruments与assets提供tick和报价单位，
@@ -10,9 +10,9 @@ import org.springframework.stereotype.Repository;
  * 产品、时窗和前缀约束在一次SQL中完成；Service传入价格时窗并在同一数据库快照内聚合，不查询在线Core。 */
 @Repository
 public class PortfolioIncomeSpotPriceRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public PortfolioIncomeSpotPriceRepository(JdbcTemplate jdbc) {
+    public PortfolioIncomeSpotPriceRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

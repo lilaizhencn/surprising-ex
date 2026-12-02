@@ -7,22 +7,19 @@ import com.surprising.gateway.provider.auth.model.TelegramLoginRows.Result;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** Shared database state makes callbacks and redemption work across gateway instances. */
 @Repository
 public class TelegramLoginFlowRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public TelegramLoginFlowRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public TelegramLoginFlowRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     /** 同设备新建流水需在调用方事务中串行，避免COUNT后并发INSERT突破五个未完成尝试的限制。 */
     public void lockDevice(String deviceId) {
-        jdbc.execute(connection->{
-            var statement=connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))");
-            statement.setString(1,"telegram-login-device:"+deviceId);return statement;
-        },(org.springframework.jdbc.core.PreparedStatementCallback<Void>)statement->{statement.execute();return null;});
+        jdbc.advisoryLock("telegram-login-device:" + deviceId);
     }
     public void removeExpired() { jdbc.update("DELETE FROM gateway_telegram_login_flows WHERE expires_at < now()"); }
     public int activeCount(String deviceId) {

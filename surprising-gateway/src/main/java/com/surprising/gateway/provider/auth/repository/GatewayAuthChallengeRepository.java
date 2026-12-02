@@ -5,15 +5,15 @@ import com.surprising.gateway.provider.auth.model.AuthChallenge;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class GatewayAuthChallengeRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public GatewayAuthChallengeRepository(JdbcTemplate jdbcTemplate) {
+    public GatewayAuthChallengeRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -15,9 +15,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class GatewayPermissionRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public GatewayPermissionRepository(JdbcTemplate jdbcTemplate) {
+    public GatewayPermissionRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

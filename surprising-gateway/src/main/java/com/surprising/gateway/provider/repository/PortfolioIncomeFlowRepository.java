@@ -4,15 +4,15 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
 import java.math.BigInteger;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_portfolio_cash_flow；保留用户范围、期初之后的流水及本人跨产品划转的前缀对账记录。 */
 @Repository
 public class PortfolioIncomeFlowRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public PortfolioIncomeFlowRepository(JdbcTemplate jdbc) {
+    public PortfolioIncomeFlowRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

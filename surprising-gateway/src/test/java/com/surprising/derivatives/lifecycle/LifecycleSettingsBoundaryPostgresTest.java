@@ -20,7 +20,7 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -33,8 +33,8 @@ class LifecycleSettingsBoundaryPostgresTest {
     private final JsonMapper json=JsonMapper.builder().findAndAddModules().build();
     private record Instance(LifecycleBusinessSettingsService service,LifecycleBusinessSettingsRepository repository,
                             LiquidationProperties liquidation,FundingProperties funding) { }
-    private JdbcTemplate jdbc() { return new JdbcTemplate(new DriverManagerDataSource(System.getenv("LIFECYCLE_TEST_JDBC_URL"),"sixline_qa","qa")); }
-    private Instance instance(JdbcTemplate jdbc,ProductLine line,ApplicationEventPublisher events) {
+    private JpaSqlOperations jdbc() { return JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("LIFECYCLE_TEST_JDBC_URL"),"sixline_qa","qa")); }
+    private Instance instance(JpaSqlOperations jdbc,ProductLine line,ApplicationEventPublisher events) {
         var risk=new RiskProperties();risk.setProductLine(line);
         var funding=new FundingProperties();funding.getCoordination().setNodeId("funding-node");
         var liquidation=new LiquidationProperties();var repository=new LifecycleBusinessSettingsRepository(jdbc,json);

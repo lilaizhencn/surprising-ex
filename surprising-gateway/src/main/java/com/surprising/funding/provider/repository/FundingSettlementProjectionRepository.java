@@ -4,16 +4,16 @@ import com.surprising.funding.api.model.FundingSettlementResponse;
 import com.surprising.funding.provider.config.FundingProperties;
 import java.time.Instant;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只读core_funding_settlement_projection；仅确定性提交回放能发布结算完成历史。 */
 @Repository
 public class FundingSettlementProjectionRepository {
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 
-    public FundingSettlementProjectionRepository(JdbcTemplate jdbcTemplate, FundingProperties properties) {
+    public FundingSettlementProjectionRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }

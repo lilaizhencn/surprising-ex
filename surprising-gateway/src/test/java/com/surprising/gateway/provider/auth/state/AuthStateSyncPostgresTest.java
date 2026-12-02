@@ -10,14 +10,14 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /** Postgres 持久配置（用户、角色、封禁、API Key、Telegram）同步到 Valkey；不恢复登录会话。 */
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class AuthStateSyncPostgresTest {
 
-    JdbcTemplate jdbc;
+    JpaSqlOperations jdbc;
     AuthStateFixture fixture;
     AuthStateSync sync;
     GatewayUserRepository users;
@@ -30,7 +30,7 @@ class AuthStateSyncPostgresTest {
 
     @BeforeEach
     void setUp() {
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         jdbc.execute("TRUNCATE gateway_users CASCADE");
         fixture = new AuthStateFixture();

@@ -6,13 +6,13 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.sql.PreparedStatement;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AffiliateLedgerRepository {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jdbc;
   private final AffiliateDeferredFeeRepository deferredFees;
   private final AffiliatePayoutRepository payouts;
 

@@ -2,16 +2,16 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.FundingCursor;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_funding_page_projection；在原资金费结算身份锁内记录页并校验重放身份。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPageRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedFundingPageRepository(JdbcTemplate jdbc) {
+    public CommittedFundingPageRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

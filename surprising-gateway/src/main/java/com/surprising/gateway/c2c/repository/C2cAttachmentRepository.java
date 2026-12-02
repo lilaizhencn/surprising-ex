@@ -7,15 +7,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_attachments；对象存储IO和授权由Service负责。 */
 @Repository
 public class C2cAttachmentRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cAttachmentRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cAttachmentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public boolean readyProof(UUID attachmentId, long owner, UUID orderId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""

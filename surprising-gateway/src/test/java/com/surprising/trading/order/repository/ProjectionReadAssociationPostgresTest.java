@@ -1,5 +1,7 @@
 package com.surprising.trading.order.repository;
 
+
+import com.surprising.jpa.JpaSqlOperations;
 import static org.assertj.core.api.Assertions.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
@@ -19,7 +21,7 @@ class ProjectionReadAssociationPostgresTest {
     @BeforeEach void prepare() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL"),user=System.getenv("INSTRUMENT_TEST_DB_USER"),password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
         schema="projection_association_"+UUID.randomUUID().toString().replace("-","");
-        new JdbcTemplate(new DriverManagerDataSource(url,user,password)).execute("CREATE SCHEMA "+schema);
+        JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password)).execute("CREATE SCHEMA "+schema);
         jdbc=new CountingJdbc(new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password));
         for(String table:List.of("trading_algo_orders","trading_trades",
                 "trading_trigger_orders"))
@@ -58,7 +60,7 @@ class ProjectionReadAssociationPostgresTest {
         jdbc.update("INSERT INTO core_execution_projection_initialization(product_line,snapshot_log_position) VALUES (?,32)",line.name());
         jdbc.update("INSERT INTO core_trigger_projection_initialization(product_line,snapshot_log_position,initial_export_sequence) VALUES (?,32,2)",line.name());
     }
-    private static class CountingJdbc extends JdbcTemplate {
+    private static class CountingJdbc extends JpaSqlOperations {
         int reads; String lastSql;
         CountingJdbc(javax.sql.DataSource source) {super(source);}
         @Override public <T> List<T> query(String sql,RowMapper<T> mapper,Object...values) {

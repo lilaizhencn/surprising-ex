@@ -39,7 +39,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -53,8 +53,8 @@ class UserAccessPostgresTest {
 
     private static final String CURRENT_DEVICE = "153a20c8-d24f-4952-b378-5409de885ab5";
     private static final String OTHER_DEVICE = "fe7b9fee-479b-4986-a1da-4fa0db57aa8b";
-    private JdbcTemplate admin;
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations admin;
+    private JpaSqlOperations jdbc;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private UserAccessService service;
@@ -67,12 +67,12 @@ class UserAccessPostgresTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "user_access_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source = new CountingDataSource(new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
-        jdbc = new JdbcTemplate(source);
+        jdbc = JpaSqlOperations.forDataSource(source);
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.update("INSERT INTO gateway_users VALUES (42),(99)");
         jdbc.execute("""

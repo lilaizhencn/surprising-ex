@@ -7,7 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -19,9 +19,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AccountLedgerRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public AccountLedgerRepository(JdbcTemplate jdbcTemplate) {
+    public AccountLedgerRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

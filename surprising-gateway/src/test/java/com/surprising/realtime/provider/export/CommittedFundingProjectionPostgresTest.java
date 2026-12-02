@@ -10,26 +10,26 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.assertj.core.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedFundingProjectionPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private DriverManagerDataSource source;
     private CommittedOrderProjectionService repository;
     private String schema;
     @BeforeEach void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url,
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         schema = "funding_projection_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = new JdbcTemplate(source);
+        jdbc = JpaSqlOperations.forDataSource(source);
         for (String table : List.of("funding_settlement_pages", "funding_payments", "funding_settlements"))
             jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
         repository = ProjectionTestFixtures.orders(jdbc, new DataSourceTransactionManager(source));

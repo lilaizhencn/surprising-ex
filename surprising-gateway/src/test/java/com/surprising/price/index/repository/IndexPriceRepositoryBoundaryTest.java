@@ -20,22 +20,22 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 
 class IndexPriceRepositoryBoundaryTest {
 
     @Test
     void savesAuditEventsInBatches() throws Exception {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchPreparedStatementSetter.class)))
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
+        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
                 .thenReturn(new int[] {1});
         IndexPriceTickRepository repository = new IndexPriceTickRepository(jdbcTemplate);
 
         repository.saveBatch(List.of(event()));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<BatchPreparedStatementSetter> setter = ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
+        ArgumentCaptor<BatchSetter> setter = ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), setter.capture());
         assertThat(sql.getValue()).contains("price_index_ticks").contains("ON CONFLICT");
         PreparedStatement statement = mock(PreparedStatement.class);
@@ -64,15 +64,15 @@ class IndexPriceRepositoryBoundaryTest {
 
     @Test
     void tickDeletionOnlyTouchesTickTable() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchPreparedStatementSetter.class)))
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
+        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
                 .thenReturn(new int[] {1});
         IndexPriceTickRepository repository = new IndexPriceTickRepository(jdbcTemplate);
 
         repository.deleteByKeys(List.of(new TickKey("1", 7L)));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate).batchUpdate(sql.capture(), any(BatchPreparedStatementSetter.class));
+        verify(jdbcTemplate).batchUpdate(sql.capture(), any(BatchSetter.class));
         assertThat(sql.getValue())
                 .contains("DELETE FROM price_index_ticks")
                 .doesNotContain("price_index_components");
@@ -80,15 +80,15 @@ class IndexPriceRepositoryBoundaryTest {
 
     @Test
     void componentDeletionOnlyTouchesComponentTable() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchPreparedStatementSetter.class)))
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
+        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
                 .thenReturn(new int[] {1});
         IndexPriceComponentRepository repository = new IndexPriceComponentRepository(jdbcTemplate);
 
         repository.deleteByKeys(List.of(new TickKey("1", 7L)));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate).batchUpdate(sql.capture(), any(BatchPreparedStatementSetter.class));
+        verify(jdbcTemplate).batchUpdate(sql.capture(), any(BatchSetter.class));
         assertThat(sql.getValue())
                 .contains("DELETE FROM price_index_components")
                 .doesNotContain("price_index_ticks");
@@ -96,10 +96,10 @@ class IndexPriceRepositoryBoundaryTest {
 
     @Test
     void largeDeletionUsesOneBoundedPreparedStatementBatch() throws Exception {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         int[] results = new int[1_000];
         java.util.Arrays.fill(results, 1);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchPreparedStatementSetter.class)))
+        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
                 .thenReturn(results);
         IndexPriceComponentRepository repository = new IndexPriceComponentRepository(jdbcTemplate);
         List<TickKey> keys = java.util.stream.LongStream.range(0, 1_000)
@@ -109,7 +109,7 @@ class IndexPriceRepositoryBoundaryTest {
         assertThat(repository.deleteByKeys(keys)).isEqualTo(1_000);
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<BatchPreparedStatementSetter> setter = ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
+        ArgumentCaptor<BatchSetter> setter = ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate, times(1)).batchUpdate(sql.capture(), setter.capture());
         assertThat(sql.getValue()).doesNotContain(" IN (").contains("instrument_id = ?").contains("sequence = ?");
         assertThat(setter.getValue().getBatchSize()).isEqualTo(1_000);

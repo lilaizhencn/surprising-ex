@@ -2,16 +2,16 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.product.api.ProductLine;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_projection_watermark；Service在同一事务的最后一步推进可见前缀。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProjectionWatermarkRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public ProjectionWatermarkRepository(JdbcTemplate jdbc) {
+    public ProjectionWatermarkRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

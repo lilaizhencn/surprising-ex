@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.core.RowCallbackHandler;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -124,10 +124,10 @@ class AuthStateSyncPublishLockTest {
             locks.clear();
         }
 
-        JdbcTemplate jdbc() {
-            return new JdbcTemplate() {
+        JpaSqlOperations jdbc() {
+            return new JpaSqlOperations() {
                 @Override
-                public void query(String sql, RowCallbackHandler rch, @org.springframework.lang.Nullable Object... args) {
+                public void query(String sql, JpaSqlOperations.RowCallbackHandler rch, Object... args) {
                     if (sql.contains("FOR UPDATE") && sql.contains("gateway_users")) {
                         if (sql.contains("IN (")) {
                             for (Object arg : args) lockUser((Long) arg);
@@ -138,7 +138,7 @@ class AuthStateSyncPublishLockTest {
                 }
 
                 @Override
-                public <T> List<T> query(String sql, RowMapper<T> rowMapper, @org.springframework.lang.Nullable Object... args) {
+                public <T> List<T> query(String sql, JpaSqlOperations.RowMapper<T> rowMapper, Object... args) {
                     try {
                         if (sql.contains("gateway_sub_account_relations")) {
                             long userId = (Long) args[0];
@@ -163,12 +163,12 @@ class AuthStateSyncPublishLockTest {
                 }
 
                 @Override
-                public <T> List<T> queryForList(String sql, Class<T> elementType, @org.springframework.lang.Nullable Object... args) {
+                public <T> List<T> queryForList(String sql, Class<T> elementType, Object... args) {
                     return List.of();
                 }
 
                 @Override
-                public <T> T queryForObject(String sql, Class<T> requiredType, @org.springframework.lang.Nullable Object... args) {
+                public <T> T queryForObject(String sql, Class<T> requiredType, Object... args) {
                     if (requiredType == Boolean.class) return requiredType.cast(Boolean.FALSE);
                     return null;
                 }

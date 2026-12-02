@@ -4,7 +4,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -25,7 +25,7 @@ public class FundCheckService {
 
     private static final Logger log = LoggerFactory.getLogger(FundCheckService.class);
 
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private final EmergencyAlertNotifier alertNotifier;
 
@@ -34,7 +34,7 @@ public class FundCheckService {
     private final AtomicInteger negativeAccountsGauge = new AtomicInteger(0);
     private final AtomicReference<BigDecimal> discrepancyGauge = new AtomicReference<>(BigDecimal.ZERO);
 
-    public FundCheckService(JdbcTemplate jdbc,
+    public FundCheckService(JpaSqlOperations jdbc,
                             EmergencyWithdrawalCircuitBreaker circuitBreaker,
                             EmergencyAlertNotifier alertNotifier,
                             MeterRegistry meterRegistry) {

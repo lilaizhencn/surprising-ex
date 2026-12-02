@@ -1,16 +1,16 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.FundingTotals;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_funding_settlement_projection；Service确认游标链完整后发布结算汇总。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingSettlementRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedFundingSettlementRepository(JdbcTemplate jdbc) {
+    public CommittedFundingSettlementRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

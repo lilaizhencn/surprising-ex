@@ -6,18 +6,18 @@ import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.web.server.ResponseStatusException;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".+")
 class AlgoOrderProjectionPostgresTest {
-    private JdbcTemplate jdbc;private AlgoOrderProjectionRepository projection;
+    private JpaSqlOperations jdbc;private AlgoOrderProjectionRepository projection;
     @BeforeEach void prepare() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL");
-        var admin=new JdbcTemplate(new DriverManagerDataSource(url,System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
+        var admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         admin.execute("DROP SCHEMA IF EXISTS algo_query_it CASCADE");admin.execute("CREATE SCHEMA algo_query_it");
-        jdbc=new JdbcTemplate(new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema=algo_query_it",System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
+        jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema=algo_query_it",System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         for(String table:List.of("trading_algo_orders","trading_command_results"))jdbc.execute("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING ALL)");
         projection=new AlgoOrderProjectionRepository(jdbc);
     }

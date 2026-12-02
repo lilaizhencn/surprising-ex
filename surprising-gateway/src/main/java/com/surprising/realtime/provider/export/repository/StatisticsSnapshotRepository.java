@@ -2,17 +2,17 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.product.api.ProductLine;
 import java.util.Map;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_trading_statistics_snapshot；同一事务发布四窗口的同一提交前缀。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class StatisticsSnapshotRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
 
-    public StatisticsSnapshotRepository(JdbcTemplate jdbc) {
+    public StatisticsSnapshotRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

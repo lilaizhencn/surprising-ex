@@ -10,21 +10,21 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class InstrumentLifecycleDrainPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private String schema;
     private InstrumentLifecycleDrainRepository repository;
     @BeforeEach void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         assertThat(url).startsWith("jdbc:postgresql://127.0.0.1:");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url, System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         schema = "lifecycle_core_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         jdbc.execute("CREATE TABLE instrument_lifecycle_drain_acks (LIKE public.instrument_lifecycle_drain_acks INCLUDING ALL)");
         repository = new InstrumentLifecycleDrainRepository(jdbc);

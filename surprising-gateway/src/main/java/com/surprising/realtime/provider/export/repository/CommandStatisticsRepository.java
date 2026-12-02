@@ -3,7 +3,7 @@ package com.surprising.realtime.provider.export.repository;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import com.surprising.realtime.provider.export.model.CommandStatisticsBucket;
 
@@ -11,9 +11,9 @@ import com.surprising.realtime.provider.export.model.CommandStatisticsBucket;
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommandStatisticsRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommandStatisticsRepository(JdbcTemplate jdbc) {
+    public CommandStatisticsRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

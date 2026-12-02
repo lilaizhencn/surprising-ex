@@ -14,7 +14,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,13 +31,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AssetInputBoundaryPostgresTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
     AnnotationConfigApplicationContext context;
-    JdbcTemplate jdbc;
+    JpaSqlOperations jdbc;
     MockMvc mvc;
     WalletFundingService funding;
     final ObjectMapper json=new ObjectMapper();
     String code;
     @BeforeEach void setup() {
-        var source=new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));jdbc=new JdbcTemplate(source);
+        var source=new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));jdbc=JpaSqlOperations.forDataSource(source);
         context=new AnnotationConfigApplicationContext();context.register(Transactions.class);
         context.registerBean(DataSourceTransactionManager.class,()->new DataSourceTransactionManager(source));
         context.registerBean(AssetConfigurationService.class,()->new AssetConfigurationService(new AssetRepository(jdbc),new AssetNetworkRepository(jdbc),new AssetConfigurationChangeRepository(jdbc),json));context.refresh();

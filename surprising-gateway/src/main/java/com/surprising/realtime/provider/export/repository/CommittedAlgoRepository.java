@@ -2,7 +2,7 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.product.api.ProductLine;
 import java.util.Collection;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import com.surprising.aeron.protocol.CoreAlgoOrderView;
 import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
@@ -11,9 +11,9 @@ import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedAlgoRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedAlgoRepository(JdbcTemplate jdbc) {
+    public CommittedAlgoRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

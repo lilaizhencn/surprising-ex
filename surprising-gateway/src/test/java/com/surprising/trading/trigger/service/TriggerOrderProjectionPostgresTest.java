@@ -9,19 +9,19 @@ import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.web.server.ResponseStatusException;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL", matches=".+")
 class TriggerOrderProjectionPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private TriggerOrderProjectionRepository repository;
     @BeforeEach void prepare() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL"), user=System.getenv("INSTRUMENT_TEST_DB_USER"), password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin=new JdbcTemplate(new DriverManagerDataSource(url,user,password));
+        var admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password));
         admin.execute("CREATE SCHEMA trigger_query_it");
-        jdbc=new JdbcTemplate(new DriverManagerDataSource(url+"?currentSchema=trigger_query_it",user,password));
+        jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url+"?currentSchema=trigger_query_it",user,password));
         jdbc.execute("CREATE TABLE trading_trigger_orders (LIKE public.trading_trigger_orders INCLUDING ALL)");
         jdbc.execute("CREATE TABLE core_trigger_projection_initialization (LIKE public.core_trigger_projection_initialization INCLUDING ALL)");
         repository=new TriggerOrderProjectionRepository(jdbc);

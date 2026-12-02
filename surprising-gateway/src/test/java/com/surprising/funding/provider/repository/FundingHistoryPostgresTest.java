@@ -10,21 +10,21 @@ import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL", matches=".+")
 class FundingHistoryPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private String schema;
     private final FundingProperties properties = new FundingProperties();
     @BeforeEach void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "funding_history_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?")?"&":"?") + "currentSchema="+schema,user,password));
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url + (url.contains("?")?"&":"?") + "currentSchema="+schema,user,password));
         for (String table : List.of("funding_settlement_rates", "funding_settlements", "funding_payments"))
             jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
         properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);

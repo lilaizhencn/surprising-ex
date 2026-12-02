@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -26,9 +26,9 @@ public class GatewayUserRepository {
             CREATED_AT_DESC,
             new AdminCursorPage.SortSpec("createdAt", "created_at", "user_id", false));
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public GatewayUserRepository(JdbcTemplate jdbcTemplate) {
+    public GatewayUserRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

@@ -11,7 +11,7 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.kafka.config.AbstractKafkaListenerContainerFactory;
 import org.springframework.kafka.config.StreamsBuilderFactoryBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -103,7 +103,7 @@ class MarketApplicationContextTest {
                         "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
                 .withBean("symbolRegistryService", SymbolRegistryService.class, () -> mock(SymbolRegistryService.class))
                 .withBean(InstrumentSnapshotCache.class, InstrumentSnapshotCache::new)
-                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
                 .withBean(org.springframework.transaction.PlatformTransactionManager.class,
                         () -> mock(org.springframework.transaction.PlatformTransactionManager.class))
                 .withBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class))

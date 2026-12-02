@@ -42,7 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -54,8 +54,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 class MfaRecoveryDatabaseTest {
     private static final long USER_ID = 701L;
     private static final long ADMIN_ID = 702L;
-    private JdbcTemplate admin;
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations admin;
+    private JpaSqlOperations jdbc;
     private String schema;
     private MfaRecoveryService service;
     private GatewayUserMfaRepository mfa;
@@ -72,12 +72,12 @@ class MfaRecoveryDatabaseTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "mfa_recovery_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         dataSource = new DriverManagerDataSource(
                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
-        jdbc = new JdbcTemplate(dataSource);
+        jdbc = JpaSqlOperations.forDataSource(dataSource);
         jdbc.execute("""
                 CREATE TABLE gateway_users (
                     user_id BIGINT PRIMARY KEY, username TEXT, email TEXT, phone TEXT,

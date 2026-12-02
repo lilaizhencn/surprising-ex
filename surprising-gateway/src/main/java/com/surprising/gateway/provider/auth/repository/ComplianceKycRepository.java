@@ -7,7 +7,7 @@ import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
 import com.surprising.gateway.provider.auth.model.KycUpdateRequest;
 import java.sql.Timestamp;
 import java.time.Instant;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -16,9 +16,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ComplianceKycRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public ComplianceKycRepository(JdbcTemplate jdbcTemplate) {
+    public ComplianceKycRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

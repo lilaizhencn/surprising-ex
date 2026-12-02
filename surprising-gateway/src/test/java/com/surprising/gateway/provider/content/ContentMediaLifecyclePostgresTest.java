@@ -16,7 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".*surprising_content_qa_.*")
 class ContentMediaLifecyclePostgresTest {
     private String schema;
-    private JdbcTemplate base;
+    private JpaSqlOperations base;
     private ContentMediaRepository media;
     private ContentMediaReferenceRepository references;
     private ContentR2Storage storage;
@@ -34,11 +34,11 @@ class ContentMediaLifecyclePostgresTest {
     @BeforeEach void setup() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user=System.getenv("INSTRUMENT_TEST_DB_USER"),password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        base=new JdbcTemplate(new DriverManagerDataSource(url,user,password));
+        base=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password));
         schema="content_lifecycle_"+UUID.randomUUID().toString().replace("-","");
         base.execute("CREATE SCHEMA "+schema);
         var source=new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password);
-        var jdbc=new JdbcTemplate(source);
+        var jdbc=JpaSqlOperations.forDataSource(source);
         jdbc.execute("CREATE TABLE gateway_content_media(media_id UUID PRIMARY KEY,object_key TEXT NOT NULL,content_type TEXT NOT NULL,size_bytes BIGINT NOT NULL,uploaded_by BIGINT NOT NULL,created_at TIMESTAMPTZ NOT NULL)");
         jdbc.execute("CREATE TABLE gateway_content_media_references(owner_type TEXT NOT NULL,owner_id BIGINT NOT NULL,media_id UUID NOT NULL REFERENCES gateway_content_media(media_id),PRIMARY KEY(owner_type,owner_id,media_id))");
         media=new ContentMediaRepository(jdbc);references=new ContentMediaReferenceRepository(jdbc);storage=mock(ContentR2Storage.class);

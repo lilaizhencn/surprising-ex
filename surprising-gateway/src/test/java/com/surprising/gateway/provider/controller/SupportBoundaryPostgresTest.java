@@ -19,7 +19,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,7 +34,7 @@ class SupportBoundaryPostgresTest {
     }
     private static final long FIRST = 9007199254740993L;
     private static final Instant TIME = Instant.parse("2026-10-22T07:00:00.123456Z");
-    private JdbcTemplate admin, jdbc;
+    private JpaSqlOperations admin, jdbc;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private SupportTicketRepository tickets;
@@ -45,11 +45,11 @@ class SupportBoundaryPostgresTest {
 
     @BeforeEach void setup() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"), user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "support_page_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
-        jdbc = new JdbcTemplate(source);
+        jdbc = JpaSqlOperations.forDataSource(source);
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.execute("INSERT INTO gateway_users VALUES(7),(8),(9)");
         String init = Files.readString(Path.of("../init.sql"));

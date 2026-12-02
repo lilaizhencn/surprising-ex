@@ -8,7 +8,7 @@ import com.surprising.gateway.provider.auth.model.AuthPageQuery;
 import com.surprising.gateway.provider.auth.model.ComplianceUserSummary;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -27,9 +27,9 @@ public class ComplianceUserProjectionRepository {
             UPDATED_DESC,
             new AdminCursorPage.SortSpec("updatedAt", "updated_at", "user_id", false));
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public ComplianceUserProjectionRepository(JdbcTemplate jdbcTemplate) {
+    public ComplianceUserProjectionRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

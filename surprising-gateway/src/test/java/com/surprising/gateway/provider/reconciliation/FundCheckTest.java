@@ -5,8 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 import java.util.List;
 
@@ -16,14 +16,14 @@ import static org.mockito.Mockito.*;
 
 class FundCheckTest {
 
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private EmergencyAlertNotifier alertNotifier;
     private FundCheckService service;
 
     @BeforeEach
     void setUp() {
-        jdbc = mock(JdbcTemplate.class);
+        jdbc = mock(JpaSqlOperations.class);
         circuitBreaker = new EmergencyWithdrawalCircuitBreaker(null);
         alertNotifier = mock(EmergencyAlertNotifier.class);
         service = new FundCheckService(jdbc, circuitBreaker, alertNotifier, new SimpleMeterRegistry());

@@ -3,14 +3,14 @@ package com.surprising.gateway.provider.auth.repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class MfaRecoveryRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public MfaRecoveryRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public MfaRecoveryRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public RecoveryRequest create(long userId, String reason, Instant now) {
         return jdbc.queryForObject("""

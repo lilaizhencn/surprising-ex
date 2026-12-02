@@ -8,8 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code price_mark_ticks} 表。 */
@@ -27,9 +27,9 @@ public class MarkPriceTickRepository {
             ON CONFLICT DO NOTHING
             """;
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public MarkPriceTickRepository(JdbcTemplate jdbcTemplate) {
+    public MarkPriceTickRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -37,7 +37,7 @@ public class MarkPriceTickRepository {
         if (records == null || records.isEmpty()) {
             return;
         }
-        jdbcTemplate.batchUpdate(INSERT_SQL, new BatchPreparedStatementSetter() {
+        jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
             @Override
             public void setValues(PreparedStatement statement, int index) throws java.sql.SQLException {
                 MarkPriceAuditRecord record = records.get(index);

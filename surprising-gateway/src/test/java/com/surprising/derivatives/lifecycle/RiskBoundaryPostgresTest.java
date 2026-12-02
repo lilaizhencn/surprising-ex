@@ -24,7 +24,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -36,7 +36,7 @@ class RiskBoundaryPostgresTest {
     private static final long FIRST = 9007199254740993L;
     private static final long NOW = Instant.parse("2026-10-22T07:00:00.123Z").toEpochMilli();
     private final ObjectMapper json = new ObjectMapper();
-    private JdbcTemplate admin, jdbc;
+    private JpaSqlOperations admin, jdbc;
     private String schema;
     private RiskAeronGateway core;
     private CoreRiskLiquidationProjectionRepository projections;
@@ -44,9 +44,9 @@ class RiskBoundaryPostgresTest {
 
     @BeforeEach void setup() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"), user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "risk_boundary_" + UUID.randomUUID().toString().replace("-", ""); admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         String init = Files.readString(Path.of("../..", "init.sql")); int start = init.indexOf("CREATE TABLE IF NOT EXISTS trading_liquidations (");
         jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
         start = init.indexOf("CREATE TABLE IF NOT EXISTS core_liquidation_projection_initialization (");

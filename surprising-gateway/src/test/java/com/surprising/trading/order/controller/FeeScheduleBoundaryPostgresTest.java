@@ -29,7 +29,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.http.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -40,7 +40,7 @@ class FeeScheduleBoundaryPostgresTest {
     private static final long FIRST = 9007199254740993L;
     private static final Instant TIME = Instant.parse("2026-10-22T07:00:00.123456Z");
     private final ObjectMapper json = new ObjectMapper();
-    private JdbcTemplate admin, jdbc;
+    private JpaSqlOperations admin, jdbc;
     private String schema;
     private OrderFeeRepository repository;
     private FeeScheduleEventPublisher publisher;
@@ -52,10 +52,10 @@ class FeeScheduleBoundaryPostgresTest {
     @BeforeEach void setup() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "fee_boundary_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?")
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?")
                 + "currentSchema=" + schema, user, password));
         String init = Files.readString(Path.of("../init.sql"));
         int start = init.indexOf("CREATE TABLE IF NOT EXISTS trading_fee_schedules (");

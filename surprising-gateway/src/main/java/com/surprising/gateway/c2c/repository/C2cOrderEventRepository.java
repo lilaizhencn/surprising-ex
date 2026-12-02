@@ -4,17 +4,17 @@ import com.surprising.gateway.c2c.model.C2cOrderEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /** 只访问 c2c_order_events；由订单Service在状态变更的同一事务中追加时间线。 */
 @Repository
 public class C2cOrderEventRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
 
-    public C2cOrderEventRepository(JdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
+    public C2cOrderEventRepository(JpaSqlOperations jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
 
     public List<C2cOrderEvent> forOrder(UUID orderId) {
         return jdbc.query("SELECT * FROM c2c_order_events WHERE order_id=? ORDER BY event_id LIMIT 200",

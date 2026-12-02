@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import tools.jackson.databind.ObjectMapper;
 import com.surprising.gateway.provider.auth.model.KycDocument;
 import com.surprising.gateway.provider.config.GatewayProperties;
@@ -30,13 +30,13 @@ class KycEvidenceReferenceTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"DRIVING_LICENSE", "RESIDENCE_PERMIT"})
     void persistsAdditionalIdentityEvidence(String type) {
-        var repository = new ComplianceKycRepository(mock(JdbcTemplate.class));
+        var repository = new ComplianceKycRepository(mock(JpaSqlOperations.class));
         var request = new KycSubmissionRequest("INDIVIDUAL", "BASIC", "SG", type, "SELF", null, null, "NOT_REQUIRED", List.of(1L, 2L));
         assertThatCode(() -> repository.submit(42, request,
             "[{\"type\":\"" + type + "_FRONT\",\"reference\":\"document:1\"},{\"type\":\"" + type + "_BACK\",\"reference\":\"document:2\"}]", Instant.now())).doesNotThrowAnyException();
     }
     @Test void persistsSeparatedIdentityCardEvidenceWithDates() {
-        var jdbc = mock(JdbcTemplate.class);
+        var jdbc = mock(JpaSqlOperations.class);
         var repository = new ComplianceKycRepository(jdbc);
         var request = new KycSubmissionRequest("INDIVIDUAL", "STANDARD", "SG", "ID_CARD", "SELF", null, null, "NOT_REQUIRED", List.of(1L, 2L, 3L, 4L));
         String references = """

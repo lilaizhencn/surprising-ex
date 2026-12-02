@@ -25,7 +25,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -35,7 +35,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".+")
 class AccountHistoryPagePostgresTest {
     final long first=9007199254740993L;
-    JdbcTemplate admin,jdbc;String schema;
+    JpaSqlOperations admin,jdbc;String schema;
     AccountLedgerRepository basic;ProductLedgerRepository product;ProductTransferRepository transfers;
     BalanceAdjustmentRepository adjustments;
     final AccountService live=mock(AccountService.class);
@@ -44,8 +44,8 @@ class AccountHistoryPagePostgresTest {
 
     @BeforeEach void setup() throws Exception {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL"),user=System.getenv("INSTRUMENT_TEST_DB_USER"),password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin=new JdbcTemplate(new DriverManagerDataSource(url,user,password));schema="account_page_"+UUID.randomUUID().toString().replace("-","");
-        admin.execute("CREATE SCHEMA "+schema);jdbc=new JdbcTemplate(new DriverManagerDataSource(
+        admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password));schema="account_page_"+UUID.randomUUID().toString().replace("-","");
+        admin.execute("CREATE SCHEMA "+schema);jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(
                 url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password));
         String init=Files.readString(Path.of("../init.sql"));
         for(String table:List.of("account_ledger_entries","account_product_ledger_entries","account_product_transfers","account_balance_adjustments")) {

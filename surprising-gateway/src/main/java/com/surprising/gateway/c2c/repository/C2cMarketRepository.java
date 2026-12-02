@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -18,9 +18,9 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class C2cMarketRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cMarketRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cMarketRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<C2cMarket> list(boolean activeOnly) {
         return jdbc.query("""

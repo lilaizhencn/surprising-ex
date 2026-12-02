@@ -9,8 +9,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code price_index_components} 表。 */
@@ -30,9 +30,9 @@ public class IndexPriceComponentRepository {
                AND sequence = ?
             """;
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public IndexPriceComponentRepository(JdbcTemplate jdbcTemplate) {
+    public IndexPriceComponentRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -41,7 +41,7 @@ public class IndexPriceComponentRepository {
         if (rows.isEmpty()) {
             return;
         }
-        jdbcTemplate.batchUpdate(INSERT_SQL, new BatchPreparedStatementSetter() {
+        jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
             @Override
             public void setValues(PreparedStatement statement, int index) throws java.sql.SQLException {
                 IndexComponentRow row = rows.get(index);
@@ -150,7 +150,7 @@ public class IndexPriceComponentRepository {
         return affected;
     }
 
-    private record TickKeyBatchSetter(List<TickKey> keys) implements BatchPreparedStatementSetter {
+    private record TickKeyBatchSetter(List<TickKey> keys) implements BatchSetter {
         @Override
         public void setValues(PreparedStatement statement, int index) throws java.sql.SQLException {
             TickKey key = keys.get(index);

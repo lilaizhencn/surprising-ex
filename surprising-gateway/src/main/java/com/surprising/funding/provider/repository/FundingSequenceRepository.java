@@ -1,6 +1,6 @@
 package com.surprising.funding.provider.repository;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -11,9 +11,9 @@ public class FundingSequenceRepository {
 
     private static final String RATE_MODULE = "funding-rate";
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public FundingSequenceRepository(JdbcTemplate jdbcTemplate) {
+    public FundingSequenceRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

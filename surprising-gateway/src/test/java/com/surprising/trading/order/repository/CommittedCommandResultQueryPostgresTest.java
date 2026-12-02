@@ -7,23 +7,23 @@ import java.util.UUID;
 import java.util.List;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedCommandResultQueryPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private AeronOrderProjectionRepository repository;
     private final UUID id = StableOrderIdentity.commandId(ProductLine.SPOT, 7, "lost-reply");
 
     @BeforeEach void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url,
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         admin.execute("CREATE SCHEMA receipt_query_it");
         var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=receipt_query_it",
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = new JdbcTemplate(source);
+        jdbc = JpaSqlOperations.forDataSource(source);
         jdbc.execute("CREATE TABLE trading_command_results (LIKE public.trading_command_results INCLUDING ALL)");
         repository = new AeronOrderProjectionRepository(jdbc);
         jdbc.update("""

@@ -1,22 +1,20 @@
 package com.surprising.gateway.provider.announcement.repository;
 
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
+import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 
 /** 仅写gateway_announcements；必要关联读取各方法说明分页与可见性用途。 */
 @Repository
 public class AnnouncementRepository {
-    private final JdbcTemplate jdbc;
-    public AnnouncementRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
-    private static final org.springframework.jdbc.core.RowMapper<BaseRow> BASE_ROW = (rs,n) -> baseRow(rs);
+    private final JpaSqlOperations jdbc;
+    public AnnouncementRepository(JpaSqlOperations jdbc) { this.jdbc=jdbc; }
+    private static final JpaSqlOperations.RowMapper<BaseRow> BASE_ROW = (rs,n) -> baseRow(rs);
 
     /** 关联翻译仅用于多语言关键词筛选；主表分页后由Service批量加载翻译/目标，EXISTS避免一对多放大页。 */
     public AdminRows listAdmin(String status, String query, int offset, int limit) {
@@ -44,28 +42,18 @@ public class AnnouncementRepository {
     }
 
     public long create(Content request, long actorId, Instant now) {
-        KeyHolder key = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            var statement = connection.prepareStatement("""
-                    INSERT INTO gateway_announcements
-                        (category, status, priority, starts_at, expires_at, version,
-                         created_by, updated_by, created_at, updated_at)
-                    VALUES (?, 'DRAFT', ?, ?, ?, 1, ?, ?, ?, ?)
-                    """, new String[] {"announcement_id"});
-            statement.setString(1, request.category());
-            statement.setInt(2, request.priority());
-            statement.setTimestamp(3, Timestamp.from(request.startsAt()));
-            statement.setTimestamp(4, request.expiresAt() == null ? null : Timestamp.from(request.expiresAt()));
-            statement.setLong(5, actorId);
-            statement.setLong(6, actorId);
-            statement.setTimestamp(7, Timestamp.from(now));
-            statement.setTimestamp(8, Timestamp.from(now));
-            return statement;
-        }, key);
-        Number idValue = key.getKey();
+        Long idValue = jdbc.queryForObject("""
+                INSERT INTO gateway_announcements
+                    (category, status, priority, starts_at, expires_at, version,
+                     created_by, updated_by, created_at, updated_at)
+                VALUES (?, 'DRAFT', ?, ?, ?, 1, ?, ?, ?, ?)
+                RETURNING announcement_id
+                """, Long.class,
+                request.category(), request.priority(), Timestamp.from(request.startsAt()),
+                request.expiresAt() == null ? null : Timestamp.from(request.expiresAt()),
+                actorId, actorId, Timestamp.from(now), Timestamp.from(now));
         if (idValue == null) throw new IllegalStateException("announcement ID was not generated");
-        long id = idValue.longValue();
-        return id;
+        return idValue;
     }
     public boolean update(long id, Content request, long expectedVersion, long actorId, Instant now) {
         int updated = jdbc.update("""

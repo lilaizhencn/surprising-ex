@@ -2,7 +2,7 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.product.api.ProductLine;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.DeliveryLedgerEntry;
 
@@ -10,9 +10,9 @@ import com.surprising.realtime.provider.export.model.CommittedProjectionRows.Del
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedDeliveryLedgerRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedDeliveryLedgerRepository(JdbcTemplate jdbc) {
+    public CommittedDeliveryLedgerRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

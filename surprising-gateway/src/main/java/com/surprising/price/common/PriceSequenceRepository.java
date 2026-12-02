@@ -1,7 +1,7 @@
 package com.surprising.price.common;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -9,11 +9,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PriceSequenceRepository {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final ObjectProvider<EntityManager> entityManagerProvider;
+
+    public PriceSequenceRepository(ObjectProvider<EntityManager> entityManagerProvider) {
+        this.entityManagerProvider = entityManagerProvider;
+    }
 
     @Transactional
     public long next(String module, String instrumentId) {
+        EntityManager entityManager = entityManagerProvider.getObject();
         Object result = entityManager.createNativeQuery("""
                 INSERT INTO price_symbol_sequences (module, instrument_id, sequence, updated_at)
                 VALUES (:module, :instrumentId, 1, now())

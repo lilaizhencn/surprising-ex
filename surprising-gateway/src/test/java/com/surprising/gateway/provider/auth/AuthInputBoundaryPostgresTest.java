@@ -15,7 +15,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,7 +34,7 @@ class AuthInputBoundaryPostgresTest {
     com.surprising.gateway.provider.auth.state.ValkeySessionFixture fixture;
     @Configuration @EnableTransactionManagement static class Transactions { }
     AnnotationConfigApplicationContext context;
-    JdbcTemplate jdbc;
+    JpaSqlOperations jdbc;
     GatewayProperties properties;
     AuthPersistenceService users;
     GatewayUserRepository userRows;
@@ -51,7 +51,7 @@ class AuthInputBoundaryPostgresTest {
     @BeforeEach void setup() {
         fixture=new com.surprising.gateway.provider.auth.state.ValkeySessionFixture();
         var source=new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc=new JdbcTemplate(source);jdbc.execute("TRUNCATE gateway_users CASCADE");
+        jdbc=JpaSqlOperations.forDataSource(source);jdbc.execute("TRUNCATE gateway_users CASCADE");
         properties=new GatewayProperties();properties.getSecurity().setRequireEmailVerification(false);
         sync=new AuthStateSync(jdbc,fixture.state,properties,new org.springframework.jdbc.datasource.DataSourceTransactionManager(source));userRows=new GatewayUserRepository(jdbc);passwords=new PasswordHasher(new com.surprising.gateway.provider.config.GatewayLimitProperties());
         context=new AnnotationConfigApplicationContext();context.register(Transactions.class);

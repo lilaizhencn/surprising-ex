@@ -18,7 +18,7 @@ import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,7 +33,7 @@ class AffiliatePostgresTest {
   @EnableTransactionManagement
   static class Transactions {}
 
-  JdbcTemplate admin, jdbc;
+  JpaSqlOperations admin, jdbc;
   String schema;
   AnnotationConfigApplicationContext context;
   AffiliateService service;
@@ -47,7 +47,7 @@ class AffiliatePostgresTest {
     String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
       user = System.getenv("INSTRUMENT_TEST_DB_USER"),
       password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-    admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+    admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
     schema = "affiliate_" + UUID.randomUUID().toString().replace("-", "");
     admin.execute("CREATE SCHEMA " + schema);
     var source = instrument(
@@ -57,7 +57,7 @@ class AffiliatePostgresTest {
         password
       )
     );
-    jdbc = new JdbcTemplate(source);
+    jdbc = JpaSqlOperations.forDataSource(source);
     manager = new DataSourceTransactionManager(source);
     jdbc.execute(
       "CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'NORMAL')"
@@ -98,7 +98,7 @@ class AffiliatePostgresTest {
       id
     );
     context = new AnnotationConfigApplicationContext();
-    context.registerBean(JdbcTemplate.class, () -> jdbc);
+    context.registerBean(JpaSqlOperations.class, () -> jdbc);
     context.registerBean(DataSourceTransactionManager.class, () -> manager);
     context.register(
       Transactions.class,

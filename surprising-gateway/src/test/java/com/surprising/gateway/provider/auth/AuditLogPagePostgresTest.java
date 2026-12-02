@@ -22,7 +22,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -34,15 +34,15 @@ import tools.jackson.databind.ObjectMapper;
 class AuditLogPagePostgresTest {
     final com.surprising.gateway.provider.auth.state.AuthStateFixture fixture = new com.surprising.gateway.provider.auth.state.AuthStateFixture();
     final long first=9007199254740993L;
-    JdbcTemplate admin,jdbc;String schema;
+    JpaSqlOperations admin,jdbc;String schema;
     GatewayLoginLogRepository logins;AdminAuditRepository audits;
     MockMvc mvc;ObjectMapper json=new ObjectMapper();
 
     @BeforeEach void setup() throws Exception {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL"),user=System.getenv("INSTRUMENT_TEST_DB_USER"),password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin=new JdbcTemplate(new DriverManagerDataSource(url,user,password));
+        admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password));
         schema="audit_page_"+UUID.randomUUID().toString().replace("-","");admin.execute("CREATE SCHEMA "+schema);
-        jdbc=new JdbcTemplate(new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password));
+        jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password));
         jdbc.execute("CREATE TABLE gateway_users(user_id bigint PRIMARY KEY)");jdbc.execute("INSERT INTO gateway_users VALUES(7),(8),(99)");
         String init=Files.readString(Path.of("../init.sql"));
         for(String table:List.of("gateway_login_logs","gateway_admin_operation_logs")) {

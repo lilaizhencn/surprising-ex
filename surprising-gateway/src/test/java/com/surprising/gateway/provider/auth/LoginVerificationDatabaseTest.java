@@ -23,7 +23,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
@@ -36,7 +36,7 @@ import java.util.concurrent.*;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class LoginVerificationDatabaseTest {
-    JdbcTemplate jdbc, admin;
+    JpaSqlOperations jdbc, admin;
     String schema;
     LoginVerificationService service;
     TotpService totp;
@@ -49,7 +49,7 @@ class LoginVerificationDatabaseTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL"),
                 user = System.getenv("LOGIN_TEST_DB_USER"),
                 password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "login_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var ds =
@@ -57,7 +57,7 @@ class LoginVerificationDatabaseTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = new JdbcTemplate(ds);
+        jdbc = JpaSqlOperations.forDataSource(ds);
         jdbc.execute(
                 "CREATE TABLE gateway_users(user_id bigint PRIMARY KEY,email text,phone"
                     + " text,updated_at timestamptz,email_verified_at timestamptz)");

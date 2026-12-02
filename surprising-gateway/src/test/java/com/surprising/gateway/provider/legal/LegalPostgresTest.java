@@ -21,7 +21,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 class LegalPostgresTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
     private AnnotationConfigApplicationContext context;
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private LegalCmsService cms;
     private LegalDocumentService documents;
     private LegalConsentService consents;
@@ -39,14 +39,14 @@ class LegalPostgresTest {
     private final AdminRequestMetadata metadata=new AdminRequestMetadata(null,"POST","/api/v1/admin/legal/revisions/publish",null);
     @BeforeEach void setup() {
         var source=new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc=new JdbcTemplate(source);jdbc.execute("TRUNCATE gateway_legal_revisions CASCADE");
+        jdbc=JpaSqlOperations.forDataSource(source);jdbc.execute("TRUNCATE gateway_legal_revisions CASCADE");
         for(long id:List.of(9L,42L))jdbc.update("INSERT INTO gateway_users(user_id,username,password_hash) VALUES (?,?,?) ON CONFLICT(user_id) DO NOTHING",id,"legal_qa_"+id,"test-only");
         var actor=new JwtPrincipal(9,"admin","NORMAL",List.of("ADMIN"),Instant.now().plusSeconds(600));
         var auth=mock(AuthService.class);when(auth.requireAdminPermission(eq("admin"),anyString())).thenReturn(actor);
         var approvals=mock(AdminApprovalService.class);when(approvals.requireWrite(eq("admin"),eq("admin.legal.publish"),eq("gateway-admin"),eq(metadata),same(raw))).thenReturn(actor);
         context=new AnnotationConfigApplicationContext();context.register(Transactions.class);
         context.registerBean(DataSourceTransactionManager.class,()->new DataSourceTransactionManager(source));
-        context.registerBean(JdbcTemplate.class,()->jdbc);
+        context.registerBean(JpaSqlOperations.class,()->jdbc);
         context.registerBean(tools.jackson.databind.ObjectMapper.class,()->JsonMapper.builder().findAndAddModules().build());
         context.registerBean(AuthService.class,()->auth);context.registerBean(AdminApprovalService.class,()->approvals);
         context.registerBean(ContentMediaService.class,()->mock(ContentMediaService.class));

@@ -2,16 +2,16 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot;
 import com.surprising.product.api.ProductLine;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_portfolio_cutoff；截止元数据与权益写入由Service事务聚合，删除保留原外键级联。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class PortfolioCutoffRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public PortfolioCutoffRepository(JdbcTemplate jdbc) {
+    public PortfolioCutoffRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

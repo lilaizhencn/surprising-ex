@@ -2,16 +2,16 @@ package com.surprising.funding.provider.repository;
 
 import com.surprising.funding.api.model.FundingRateResponse;
 import com.surprising.funding.provider.config.FundingProperties;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问funding_settlement_rates，冻结首次选中的结算费率，后续预测不得替换。 */
 @Repository
 public class FundingSettlementRateRepository {
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 
-    public FundingSettlementRateRepository(JdbcTemplate jdbcTemplate, FundingProperties properties) {
+    public FundingSettlementRateRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }

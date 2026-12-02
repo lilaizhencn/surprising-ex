@@ -34,7 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -44,7 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class AuthTableBoundariesPostgresTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
     private AnnotationConfigApplicationContext context;
-    private JdbcTemplate jdbc,admin;
+    private JpaSqlOperations jdbc,admin;
     private DriverManagerDataSource adminSource;
     private GatewayUserRepository userRows;
     private GatewayUserMfaRepository mfaRows;
@@ -59,7 +59,7 @@ class AuthTableBoundariesPostgresTest {
         return new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"ApplicationName="+name,System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
     }
     @BeforeEach @SuppressWarnings("unchecked") void setup() {
-        var source=source("mvc_auth_target");adminSource=source("mvc_auth_admin");admin=new JdbcTemplate(adminSource);jdbc=new JdbcTemplate(source);
+        var source=source("mvc_auth_target");adminSource=source("mvc_auth_admin");admin=JpaSqlOperations.forDataSource(adminSource);jdbc=JpaSqlOperations.forDataSource(source);
         admin.execute("TRUNCATE gateway_users CASCADE");
         now=Instant.now();userRows=new GatewayUserRepository(jdbc);mfaRows=new GatewayUserMfaRepository(jdbc);
         userId=userRows.create("mvc_auth_user","before@example.test","hash",now).userId();
@@ -130,7 +130,7 @@ class AuthTableBoundariesPostgresTest {
                     default -> throw new IllegalArgumentException(action);
                 }});
                 assertThat(waitForLock("mvc_auth_target","gateway_user_mfa",mfa)).as("MFA write reached its table with user lock held").isTrue();
-                editor=executor.submit(()->new JdbcTemplate(source("mvc_auth_editor")).update("UPDATE gateway_users SET updated_at=now() WHERE user_id=?",userId));
+                editor=executor.submit(()->JpaSqlOperations.forDataSource(source("mvc_auth_editor")).update("UPDATE gateway_users SET updated_at=now() WHERE user_id=?",userId));
                 assertThat(waitForLock("mvc_auth_editor","gateway_users",editor)).as("user changes wait for complete MFA operation").isTrue();
             } finally { release.countDown();holder.get(5,TimeUnit.SECONDS); }
             mfa.get(5,TimeUnit.SECONDS);editor.get(5,TimeUnit.SECONDS);

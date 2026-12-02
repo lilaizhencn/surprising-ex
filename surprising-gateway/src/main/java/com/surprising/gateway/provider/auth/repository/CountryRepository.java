@@ -2,13 +2,13 @@ package com.surprising.gateway.provider.auth.repository;
 
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class CountryRepository {
-    private final JdbcTemplate jdbc;
-    public CountryRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public CountryRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public List<Country> enabled() {
         return jdbc.query("SELECT code, flag, names->>'en' AS en, names->>'zh' AS zh FROM gateway_countries WHERE enabled ORDER BY names->>'en'",
                 (rs, row) -> new Country(rs.getString("code"), rs.getString("flag"), Map.of("en",rs.getString("en"),"zh",rs.getString("zh"))));

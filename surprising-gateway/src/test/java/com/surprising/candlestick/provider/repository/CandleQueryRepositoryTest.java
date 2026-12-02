@@ -11,14 +11,14 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class CandleQueryRepositoryTest {
     @Test
     @SuppressWarnings("unchecked")
     void higherPeriodRangeUsesBoundedClosedM1SqlAggregation() {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
         when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
         CandleQueryRepository repository = new CandleQueryRepository(jdbc);
 

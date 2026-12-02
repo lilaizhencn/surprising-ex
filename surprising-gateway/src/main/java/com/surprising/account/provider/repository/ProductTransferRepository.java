@@ -6,15 +6,15 @@ import com.surprising.account.provider.model.AccountHistoryPageQuery;
 import com.surprising.account.api.model.ProductTransferRecordResponse;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class ProductTransferRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public ProductTransferRepository(JdbcTemplate jdbcTemplate) {
+    public ProductTransferRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

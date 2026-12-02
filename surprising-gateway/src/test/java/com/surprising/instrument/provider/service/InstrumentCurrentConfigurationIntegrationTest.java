@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,7 +22,7 @@ class InstrumentCurrentConfigurationIntegrationTest {
     @Test
     void allSixLinesKeepOneCurrentRowAndAtomicBeforeAfterAudit() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"), System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         var json = JsonMapper.builder().findAndAddModules().build();
         var repository = new InstrumentRepository(jdbc);

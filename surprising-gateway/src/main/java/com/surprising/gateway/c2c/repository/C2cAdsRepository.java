@@ -8,14 +8,14 @@ import com.surprising.gateway.c2c.model.C2cOfferFilter;
 import com.surprising.gateway.c2c.model.C2cMarket;
 import java.math.BigDecimal;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class C2cAdsRepository {
 
-    private final JdbcTemplate jdbc;
-    public C2cAdsRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    private final JpaSqlOperations jdbc;
+    public C2cAdsRepository(JpaSqlOperations jdbc) {this.jdbc=jdbc;}
 
     /**
      * 广告为稳定分页根。共用资格视图决定基础资格；档案/商家提供显示字段，订单LATERAL聚合提供统计筛选。

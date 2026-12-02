@@ -4,15 +4,15 @@ import com.surprising.gateway.c2c.model.C2cAdminRows.Report;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_reports。 */
 @Repository
 public class C2cReportRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cReportRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cReportRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public Optional<Report> find(UUID id, boolean lock) {
         return jdbc.query("SELECT * FROM c2c_reports WHERE report_id=?" + (lock ? " FOR UPDATE" : ""),

@@ -17,7 +17,7 @@ import org.apache.catalina.startup.Tomcat;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.web.bind.annotation.*;
@@ -56,7 +56,7 @@ class KycClosureBrowserQaTest {
     @RestController static class Controls {
         @PostMapping("/__qa/reset") void reset(@RequestHeader("Authorization") String token) {
             auth.requireAdminPermission(token,"admin.compliance.write");
-            var jdbc=new JdbcTemplate(source);
+            var jdbc=JpaSqlOperations.forDataSource(source);
             jdbc.execute("DELETE FROM gateway_user_kyc_profiles");
             jdbc.execute("DELETE FROM gateway_user_kyc_documents");
         }
@@ -70,11 +70,11 @@ class KycClosureBrowserQaTest {
         Path output=Path.of(System.getenv("KYC_QA_DIR")).toRealPath();
         if(!output.getFileName().toString().startsWith("kyc-closure.")) throw new IllegalArgumentException("owned QA directory required");
         String url=System.getenv("LOGIN_TEST_JDBC_URL"),user=System.getenv("LOGIN_TEST_DB_USER");
-        var admin=new JdbcTemplate(new DriverManagerDataSource(url,user,""));
+        var admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,""));
         String schema="kyc_closure_"+UUID.randomUUID().toString().replace("-","");
         admin.execute("CREATE SCHEMA "+schema);
         source=new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,"");
-        var jdbc=new JdbcTemplate(source);var json=new ObjectMapper();
+        var jdbc=JpaSqlOperations.forDataSource(source);var json=new ObjectMapper();
         var tomcat=new Tomcat();var web=new AnnotationConfigWebApplicationContext();
         try {
             jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY,username TEXT,status TEXT,updated_at TIMESTAMPTZ)");

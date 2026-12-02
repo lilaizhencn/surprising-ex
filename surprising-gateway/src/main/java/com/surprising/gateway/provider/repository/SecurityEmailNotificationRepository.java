@@ -5,15 +5,15 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 gateway_security_email_notifications；意图随业务提交，任务按可过期租约续办。 */
 @Repository
 public class SecurityEmailNotificationRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public SecurityEmailNotificationRepository(JdbcTemplate jdbc) {
+    public SecurityEmailNotificationRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

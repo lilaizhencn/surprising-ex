@@ -10,7 +10,7 @@ import com.surprising.product.api.ProductLine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,9 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 /** 只访问 account_balance_adjustments；请求先持久化，原始事后余额和时间由已提交回放补齐。 */
 @Repository
 public class BalanceAdjustmentRepository {
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public BalanceAdjustmentRepository(JdbcTemplate jdbcTemplate) {
+    public BalanceAdjustmentRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

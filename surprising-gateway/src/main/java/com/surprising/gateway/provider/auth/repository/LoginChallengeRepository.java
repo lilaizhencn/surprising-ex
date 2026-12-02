@@ -3,7 +3,7 @@ package com.surprising.gateway.provider.auth.repository;
 import com.surprising.gateway.provider.auth.model.LoginVerificationRows;
 import com.surprising.gateway.provider.auth.model.LoginVerificationRows.Challenge;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
@@ -14,9 +14,9 @@ import java.util.Optional;
 /** 只访问gateway_login_challenges；用户行锁和跨表业务由Service聚合。 */
 @Repository
 public class LoginChallengeRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public LoginChallengeRepository(JdbcTemplate jdbc) {
+    public LoginChallengeRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

@@ -27,7 +27,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -40,7 +40,7 @@ class LifecycleHistoryBoundaryPostgresTest {
     private static final long FIRST = 9007199254740993L;
     private static final Instant TIME = Instant.parse("2026-10-22T07:00:00.123456Z");
     private final ObjectMapper json = new ObjectMapper();
-    private JdbcTemplate admin, jdbc;
+    private JpaSqlOperations admin, jdbc;
     private String schema;
     private MockMvc mvc;
     private AdlAeronGateway adlCore;
@@ -49,10 +49,10 @@ class LifecycleHistoryBoundaryPostgresTest {
     @BeforeEach void setup() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "lifecycle_history_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         String init = Files.readString(Path.of("../..", "init.sql"));
         for (String table : List.of("adl_events", "insurance_deficit_coverages", "insurance_fund_ledger")) {
             int start = init.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");

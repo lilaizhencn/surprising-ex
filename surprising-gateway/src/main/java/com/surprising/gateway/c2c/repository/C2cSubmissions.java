@@ -3,7 +3,7 @@ package com.surprising.gateway.c2c.repository;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,8 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class C2cSubmissions {
     public record Submission(long userId,String key,String kind,String hash,String status,UUID resultId,String errorCode,String errorMessage) { }
-    private final JdbcTemplate jdbc;
-    public C2cSubmissions(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    private final JpaSqlOperations jdbc;
+    public C2cSubmissions(JpaSqlOperations jdbc) {this.jdbc=jdbc;}
 
     @Transactional
     public Submission admit(long userId,String key,String kind,String hash) {

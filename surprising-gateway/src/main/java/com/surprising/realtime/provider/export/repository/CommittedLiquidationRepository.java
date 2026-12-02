@@ -5,16 +5,16 @@ import com.surprising.aeron.protocol.export.LiquidationOrder;
 import com.surprising.product.api.ProductLine;
 import java.util.LinkedHashMap;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问 trading_liquidations；按 cluster_position 单句幂等更新强平投影。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedLiquidationRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedLiquidationRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public CommittedLiquidationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void persist(ProductLine product, List<LiquidationChange> changes) {
         if (changes.isEmpty()) return;

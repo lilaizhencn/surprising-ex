@@ -9,7 +9,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class BalanceAdjustmentJournalPostgresTest {
-    JdbcTemplate admin, jdbc;
+    JpaSqlOperations admin, jdbc;
     String schema;
     AnnotationConfigApplicationContext context;
     BalanceAdjustmentRepository journal;
@@ -32,16 +32,16 @@ class BalanceAdjustmentJournalPostgresTest {
     @BeforeEach void setup() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"), user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "balance_journal_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
-        jdbc = new JdbcTemplate(source); manager = new DataSourceTransactionManager(source);
+        jdbc = JpaSqlOperations.forDataSource(source); manager = new DataSourceTransactionManager(source);
         String init = Files.readString(Path.of("../init.sql"));
         int start = init.indexOf("CREATE TABLE IF NOT EXISTS account_balance_adjustments (");
         jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
         context = new AnnotationConfigApplicationContext();
-        context.registerBean(JdbcTemplate.class, () -> jdbc);
+        context.registerBean(JpaSqlOperations.class, () -> jdbc);
         context.registerBean("transactionManager", PlatformTransactionManager.class, () -> manager);
         context.register(Transactions.class, BalanceAdjustmentRepository.class);
         context.refresh(); journal = context.getBean(BalanceAdjustmentRepository.class);

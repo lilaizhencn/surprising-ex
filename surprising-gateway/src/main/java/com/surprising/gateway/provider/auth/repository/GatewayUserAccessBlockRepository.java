@@ -6,16 +6,16 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 gateway_user_access_blocks，保存账号所有者的设备/IP 访问限制。 */
 @Repository
 public class GatewayUserAccessBlockRepository {
 
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public GatewayUserAccessBlockRepository(JdbcTemplate jdbc) {
+    public GatewayUserAccessBlockRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

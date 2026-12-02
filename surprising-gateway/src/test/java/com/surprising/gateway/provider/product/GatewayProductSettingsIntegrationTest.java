@@ -16,7 +16,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnabledIfEnvironmentVariable(named="GATEWAY_PRODUCTS_TEST_JDBC_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/gateway_product_settings_qa")
 class GatewayProductSettingsIntegrationTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
-    private final JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(
+    private final JpaSqlOperations jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(
             System.getenv("GATEWAY_PRODUCTS_TEST_JDBC_URL"), "sixline_qa", "qa"));
     private final JwtPrincipal admin = new JwtPrincipal(42,"qa-admin","ACTIVE",List.of("ADMIN"),Instant.now().plusSeconds(60));
 
@@ -52,7 +52,7 @@ class GatewayProductSettingsIntegrationTest {
 
     private AnnotationConfigApplicationContext context(AdminAuditRepository audit) {
         var context=new AnnotationConfigApplicationContext();
-        context.registerBean(JdbcTemplate.class,()->jdbc);
+        context.registerBean(JpaSqlOperations.class,()->jdbc);
         context.registerBean(AdminAuditRepository.class,()->audit);
         context.registerBean(DataSourceTransactionManager.class,()->new DataSourceTransactionManager(jdbc.getDataSource()));
         context.register(Transactions.class,GatewayProductLineRepository.class,GatewayProductSettings.class);

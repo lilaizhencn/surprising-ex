@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +21,7 @@ public class ProofOfReservesService {
 
     private final Map<String, PorSnapshotSummary> snapshots = new ConcurrentHashMap<>();
     private final Map<Long, UserPorProofResponse> userProofs = new ConcurrentHashMap<>();
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final ReentrantLock snapshotLock = new ReentrantLock();
     private final AtomicLong snapshotSequence = new AtomicLong(0);
     private volatile String latestSnapshotId;
@@ -31,7 +31,7 @@ public class ProofOfReservesService {
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public ProofOfReservesService(@org.springframework.beans.factory.annotation.Autowired(required = false) @Nullable JdbcTemplate jdbcTemplate) {
+    public ProofOfReservesService(@org.springframework.beans.factory.annotation.Autowired(required = false) @Nullable JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
         recordEmptySnapshot();
     }
@@ -141,9 +141,9 @@ public class ProofOfReservesService {
     }
 
     /**
-     * 基于指定 JdbcTemplate 的资金投影触发 PoR 默克尔树快照。
+     * 基于指定 JpaSqlOperations 的资金投影触发 PoR 默克尔树快照。
      */
-    public PorSnapshotSummary triggerSnapshotFromDatabase(@Nullable JdbcTemplate jdbc) {
+    public PorSnapshotSummary triggerSnapshotFromDatabase(@Nullable JpaSqlOperations jdbc) {
         snapshotLock.lock();
         try {
             Map<Long, Long> userBalancesUsd = new LinkedHashMap<>();

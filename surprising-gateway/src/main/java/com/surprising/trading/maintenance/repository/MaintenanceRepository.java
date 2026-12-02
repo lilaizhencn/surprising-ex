@@ -7,14 +7,14 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问trading_maintenance_task；动作持久化与任务推进由Service聚合。 */
 @Repository
 public class MaintenanceRepository {
-    private final JdbcTemplate jdbc;
-    public MaintenanceRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public MaintenanceRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public MaintenanceTask create(ProductLine line, String admin, MaintenanceCommand request) {
         jdbc.update("""

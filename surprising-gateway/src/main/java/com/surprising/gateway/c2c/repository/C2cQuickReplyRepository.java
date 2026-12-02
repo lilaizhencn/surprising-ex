@@ -4,14 +4,14 @@ import com.surprising.gateway.c2c.model.C2cProfileRows.QuickReply;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问c2c_quick_replies；用户串行锁与配额由Service持有。 */
 @Repository
 public class C2cQuickReplyRepository {
-    private final JdbcTemplate jdbc;
-    public C2cQuickReplyRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    private final JpaSqlOperations jdbc;
+    public C2cQuickReplyRepository(JpaSqlOperations jdbc) {this.jdbc=jdbc;}
     public List<QuickReply> byUser(long userId) {
         return jdbc.query("SELECT * FROM c2c_quick_replies WHERE user_id=? ORDER BY created_at,reply_id",
                 (r,n)->new QuickReply(r.getObject("reply_id",UUID.class),r.getLong("user_id"),r.getString("text")),userId);

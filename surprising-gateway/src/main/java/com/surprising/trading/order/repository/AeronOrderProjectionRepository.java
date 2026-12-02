@@ -20,8 +20,8 @@ import com.surprising.trading.api.model.OrderCommandReceipt;
 import com.surprising.trading.api.model.OrderSubmissionResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -32,14 +32,14 @@ public class AeronOrderProjectionRepository {
     public static final int MAX_ENCODED_RESPONSE_BYTES = 4 * 1_048_576;
     private static final String CURSOR_PREFIX = "order:v1:";
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final ProjectionWatermarkWaiter watermarkWaiter;
     private final ObjectMapper objectMapper;
     private final int maxEncodedResponseBytes;
 
     @Autowired
     public AeronOrderProjectionRepository(
-            JdbcTemplate jdbcTemplate,
+            JpaSqlOperations jdbcTemplate,
             ProjectionWatermarkWaiter watermarkWaiter,
             ObjectMapper objectMapper,
             @Value("${surprising.trading.order.projection.max-encoded-bytes:1048576}")
@@ -50,23 +50,23 @@ public class AeronOrderProjectionRepository {
         this.maxEncodedResponseBytes = validateMaxEncodedResponseBytes(maxEncodedResponseBytes);
     }
 
-    public AeronOrderProjectionRepository(JdbcTemplate jdbcTemplate) {
+    public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate) {
         this(jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate),
                 com.surprising.gateway.provider.support.JsonMappers.DEFAULT, DEFAULT_MAX_ENCODED_RESPONSE_BYTES);
     }
 
-    public AeronOrderProjectionRepository(JdbcTemplate jdbcTemplate, int maxEncodedResponseBytes) {
+    public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate, int maxEncodedResponseBytes) {
         this(jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate),
                 com.surprising.gateway.provider.support.JsonMappers.DEFAULT, maxEncodedResponseBytes);
     }
 
-    public AeronOrderProjectionRepository(JdbcTemplate jdbcTemplate,
+    public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate,
                                           ProjectionWatermarkWaiter watermarkWaiter) {
         this(jdbcTemplate, watermarkWaiter, com.surprising.gateway.provider.support.JsonMappers.DEFAULT,
                 DEFAULT_MAX_ENCODED_RESPONSE_BYTES);
     }
 
-    public AeronOrderProjectionRepository(JdbcTemplate jdbcTemplate,
+    public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate,
                                           ProjectionWatermarkWaiter watermarkWaiter,
                                           int maxEncodedResponseBytes) {
         this(jdbcTemplate, watermarkWaiter, com.surprising.gateway.provider.support.JsonMappers.DEFAULT,

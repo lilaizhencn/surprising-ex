@@ -30,7 +30,7 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.aop.framework.ProxyFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -39,7 +39,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 @EnabledIfEnvironmentVariable(named = "TELEGRAM_TEST_JDBC_URL", matches = ".+")
 class TelegramLoginDatabaseTest {
-    JdbcTemplate admin, jdbc;
+    JpaSqlOperations admin, jdbc;
     String schema;
     TelegramLoginFlowRepository repository;
     TelegramLoginService login;
@@ -54,11 +54,11 @@ class TelegramLoginDatabaseTest {
         String url = System.getenv("TELEGRAM_TEST_JDBC_URL");
         String user = System.getenv("TELEGRAM_TEST_DB_USER");
         String password = System.getenv("TELEGRAM_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "telegram_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var ds = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
-        jdbc = new JdbcTemplate(ds);
+        jdbc = JpaSqlOperations.forDataSource(ds);
         jdbc.execute("""
                 CREATE TABLE gateway_users (
                     user_id bigserial PRIMARY KEY, username text UNIQUE, email text, phone text,

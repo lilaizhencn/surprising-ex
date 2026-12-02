@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code instrument_index_sources} 表。 */
@@ -27,9 +27,9 @@ public class InstrumentIndexSourceRepository {
         jdbcTemplate.update("DELETE FROM instrument_index_sources WHERE product_line=? AND instrument_id=?",line.name(),instrumentId);
     }
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public InstrumentIndexSourceRepository(JdbcTemplate jdbcTemplate) {
+    public InstrumentIndexSourceRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -37,7 +37,7 @@ public class InstrumentIndexSourceRepository {
         if (sources == null || sources.isEmpty()) {
             return;
         }
-        jdbcTemplate.batchUpdate(INSERT_SQL, new BatchPreparedStatementSetter() {
+        jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
             @Override
             public void setValues(PreparedStatement ps, int index) throws java.sql.SQLException {
                 IndexSourceConfig source = sources.get(index);

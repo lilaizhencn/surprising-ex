@@ -24,7 +24,7 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
@@ -32,17 +32,17 @@ class PortfolioIncomeServicePostgresTest {
     private static final long NOW = Instant.parse("2026-10-20T04:00:30Z").toEpochMilli();
     private static final long OPEN = PortfolioIncomePeriod.dayStart(NOW);
     private static final long CURRENT = PortfolioIncomePeriod.minuteStart(NOW);
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private PortfolioIncomeService service;
     private String schema;
 
     @BeforeEach void prepare() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "portfolio_reader_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
         Path root = Path.of("").toAbsolutePath();
         while (root != null && !Files.exists(root.resolve("deployment/migrations/20261020-portfolio-income.sql"))) root = root.getParent();
         assertNotNull(root);

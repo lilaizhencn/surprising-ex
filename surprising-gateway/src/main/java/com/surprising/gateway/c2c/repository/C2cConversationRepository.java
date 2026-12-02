@@ -8,14 +8,14 @@ import com.surprising.gateway.c2c.model.C2cOrderStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只写c2c_conversations；本人收件箱/通知信号的必要只读关联见各方法，不维护第二份消息状态。 */
 @Repository
 public class C2cConversationRepository {
-    private final JdbcTemplate jdbc;
-    public C2cConversationRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    private final JpaSqlOperations jdbc;
+    public C2cConversationRepository(JpaSqlOperations jdbc) {this.jdbc=jdbc;}
 
     public UUID ensure(UUID id,long low,long high,UUID order) {
         jdbc.update("INSERT INTO c2c_conversations(conversation_id,low_user_id,high_user_id,order_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",id,low,high,order);

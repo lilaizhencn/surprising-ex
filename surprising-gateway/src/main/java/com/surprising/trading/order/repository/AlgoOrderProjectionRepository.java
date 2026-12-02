@@ -5,15 +5,15 @@ import com.surprising.aeron.protocol.CoreAlgoOrderView;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 
 /** User algo reads use only the latest state produced by realtime committed Archive replay. */
 @Repository
 public class AlgoOrderProjectionRepository {
-    private final JdbcTemplate jdbc;
-    public AlgoOrderProjectionRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public AlgoOrderProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<CoreAlgoOrderView> openOrders(ProductLine product, long userId, String instrumentId, int limit) {
         var args = new ArrayList<Object>(List.of(product.name(), userId));
@@ -66,7 +66,7 @@ public class AlgoOrderProjectionRepository {
     }
 
     private <T> List<T> readAssociated(ProductLine product, String sql, String orderBy,
-            org.springframework.jdbc.core.RowMapper<T> mapper, Object... values) {
+            com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper, Object... values) {
         return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);
     }
 }

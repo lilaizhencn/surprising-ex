@@ -11,11 +11,11 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 
 class InstrumentSingleTableRepositoryTest {
 
-    private final JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+    private final JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
 
     @Test
     void auditSequenceDoesNotReadCurrentConfiguration() {

@@ -6,15 +6,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问 gateway_product_lines；版本比较与更新由同一条 SQL 完成。 */
 @Repository
 public class GatewayProductLineRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public GatewayProductLineRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public GatewayProductLineRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<GatewayProductSetting> list() {
         return jdbc.query("SELECT * FROM gateway_product_lines ORDER BY product_line", (rs, n) -> decode(rs));

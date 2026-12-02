@@ -29,7 +29,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -38,7 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="LOGIN_TEST_JDBC_URL",matches=".+")
 class KycProviderConcurrencyPostgresTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
-    private JdbcTemplate admin,jdbc,independent;
+    private JpaSqlOperations admin,jdbc,independent;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private ComplianceService service;
@@ -54,9 +54,9 @@ class KycProviderConcurrencyPostgresTest {
     }
     @BeforeEach void setup() throws Exception {
         String url=System.getenv("LOGIN_TEST_JDBC_URL");
-        admin=new JdbcTemplate(new DriverManagerDataSource(url,System.getenv("LOGIN_TEST_DB_USER"),System.getenv("LOGIN_TEST_DB_PASSWORD")));
+        admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,System.getenv("LOGIN_TEST_DB_USER"),System.getenv("LOGIN_TEST_DB_PASSWORD")));
         schema="mvc_kyc_"+UUID.randomUUID().toString().replace("-","");admin.execute("CREATE SCHEMA "+schema);
-        var source=source("mvc_kyc_callback");jdbc=new JdbcTemplate(source);independent=new JdbcTemplate(source("mvc_kyc_resubmitter"));
+        var source=source("mvc_kyc_callback");jdbc=JpaSqlOperations.forDataSource(source);independent=JpaSqlOperations.forDataSource(source("mvc_kyc_resubmitter"));
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");jdbc.execute("INSERT INTO gateway_users VALUES(42)");
         String init=Files.readString(Path.of("../init.sql"));
         for(String table:List.of("gateway_user_kyc_profiles","gateway_kyc_provider_events")) {

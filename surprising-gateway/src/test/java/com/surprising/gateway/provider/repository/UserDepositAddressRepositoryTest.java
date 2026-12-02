@@ -10,14 +10,14 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class UserDepositAddressRepositoryTest {
 
     @Test
     void findExecutesExpectedSqlWithUserIdNetworkAndVersion() throws SQLException {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
         UserDepositAddressRepository repository = new UserDepositAddressRepository(jdbc);
 
         ResultSet rs = mock(ResultSet.class);
@@ -45,7 +45,7 @@ class UserDepositAddressRepositoryTest {
 
     @Test
     void saveExecutesUpsertWithReturning() throws SQLException {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
         UserDepositAddressRepository repository = new UserDepositAddressRepository(jdbc);
 
         ResultSet rs = mock(ResultSet.class);

@@ -13,13 +13,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 
 class ProjectionWatermarkWaiterTest {
 
     @Test
     void exactWatermarkSucceedsWithoutWaiting() {
-        JdbcTemplate jdbcTemplate = org.mockito.Mockito.mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = org.mockito.Mockito.mock(JpaSqlOperations.class);
         when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(7L);
         ProjectionWatermarkWaiter waiter = new ProjectionWatermarkWaiter(jdbcTemplate,
@@ -35,7 +35,7 @@ class ProjectionWatermarkWaiterTest {
 
     @Test
     void lagExpiresAtFakeClockDeadlineWithObservedAndRequiredValues() {
-        JdbcTemplate jdbcTemplate = org.mockito.Mockito.mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = org.mockito.Mockito.mock(JpaSqlOperations.class);
         AtomicLong now = new AtomicLong();
         when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(3L);
@@ -52,7 +52,7 @@ class ProjectionWatermarkWaiterTest {
 
     @Test
     void waitBoundIsLimitedToTwoSeconds() {
-        JdbcTemplate jdbcTemplate = org.mockito.Mockito.mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = org.mockito.Mockito.mock(JpaSqlOperations.class);
         ProjectionWatermarkWaiter waiter = new ProjectionWatermarkWaiter(jdbcTemplate);
 
         assertThatThrownBy(() -> waiter.await(ProductLine.SPOT, 1L, 2001))
@@ -60,7 +60,7 @@ class ProjectionWatermarkWaiterTest {
     }
 
     @Test void usesBoundedBackoffAgainstCommittedPgWatermark() {
-        JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = org.mockito.Mockito.mock(JpaSqlOperations.class);
         when(jdbc.queryForObject(any(String.class), eq(Long.class), eq("SPOT"))).thenReturn(3L);
         AtomicLong now = new AtomicLong();
         var waits = new java.util.ArrayList<Long>();
@@ -73,7 +73,7 @@ class ProjectionWatermarkWaiterTest {
     }
 
     @Test void backoffStillReturnsAsSoonAsCommittedWatermarkCatchesUp() {
-        JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = org.mockito.Mockito.mock(JpaSqlOperations.class);
         when(jdbc.queryForObject(any(String.class), eq(Long.class), eq("SPOT"))).thenReturn(3L, 9L);
         AtomicLong now = new AtomicLong();
         var waiter = new ProjectionWatermarkWaiter(jdbc, new MutableClock(now), now::addAndGet);

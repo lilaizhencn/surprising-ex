@@ -4,14 +4,14 @@ import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅写gateway_announcement_reads。 */
 @Repository
 public class AnnouncementReadRepository {
-    private final JdbcTemplate jdbc;
-    public AnnouncementReadRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
+    private final JpaSqlOperations jdbc;
+    public AnnouncementReadRepository(JpaSqlOperations jdbc) { this.jdbc=jdbc; }
     public void insert(long id,long userId,Instant now) {
         jdbc.update("INSERT INTO gateway_announcement_reads(announcement_id,user_id,read_at) VALUES (?,?,?) ON CONFLICT (announcement_id,user_id) DO NOTHING",id,userId,Timestamp.from(now));
     }

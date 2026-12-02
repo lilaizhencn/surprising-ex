@@ -4,16 +4,16 @@ import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /** Only reads/writes gateway_legal_audit; mandatory audit failure rolls back the business transaction. */
 @Repository
 public class LegalAuditRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-    public LegalAuditRepository(JdbcTemplate jdbc,ObjectMapper json) { this.jdbc=jdbc;this.json=json; }
+    public LegalAuditRepository(JpaSqlOperations jdbc,ObjectMapper json) { this.jdbc=jdbc;this.json=json; }
     public void append(Revision revision,String action,long actor,String reason,Instant now) {
         jdbc.update("INSERT INTO gateway_legal_audit(revision_id,action,admin_user_id,reason,snapshot,created_at) VALUES (?,?,?,?,?::jsonb,?)",
                 revision.revisionId(),action,actor,reason,json.writeValueAsString(revision),Timestamp.from(now));

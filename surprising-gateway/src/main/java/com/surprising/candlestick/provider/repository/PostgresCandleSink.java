@@ -6,8 +6,8 @@ import com.surprising.candlestick.provider.model.CandleSnapshot;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.util.List;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -38,9 +38,9 @@ public class PostgresCandleSink {
             WHERE EXCLUDED.trade_count > market_candles.trade_count
             """;
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public PostgresCandleSink(JdbcTemplate jdbcTemplate) {
+    public PostgresCandleSink(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -58,7 +58,7 @@ public class PostgresCandleSink {
         if (closedCandles.isEmpty()) {
             return;
         }
-        jdbcTemplate.batchUpdate(UPSERT_SQL, new BatchPreparedStatementSetter() {
+        jdbcTemplate.batchUpdate(UPSERT_SQL, new BatchSetter() {
             public void setValues(PreparedStatement ps, int i) throws java.sql.SQLException {
                 CandleSnapshot candle = closedCandles.get(i);
                 ps.setString(1, candle.getInstrumentId());

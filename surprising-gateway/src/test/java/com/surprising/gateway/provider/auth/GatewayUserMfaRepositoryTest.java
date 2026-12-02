@@ -8,12 +8,12 @@ import static org.mockito.Mockito.*;
 import java.sql.Timestamp;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 
 class GatewayUserMfaRepositoryTest {
     @Test
     void disablingClearsVerifiedStateSoNextEnrollmentMustRotateTheSecret() {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
         GatewayUserMfaRepository repository = new GatewayUserMfaRepository(jdbc);
         Instant now = Instant.parse("2026-10-06T12:00:00Z");
 

@@ -6,23 +6,23 @@ import java.util.Set;
 import java.util.HashSet;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 必要关联读取例外：合并策略表market_maker_strategies及设置表market_maker_business_settings中的做市账号。包含停用策略以避免历史普通用户成交被重分类；本批一次读取，无写入。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MarketMakerProjectionAccountsRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final Set<Long> configuredMakerAccounts;
 
-    public MarketMakerProjectionAccountsRepository(JdbcTemplate jdbc) {
+    public MarketMakerProjectionAccountsRepository(JpaSqlOperations jdbc) {
         this(jdbc, "");
     }
 
     @Autowired
     public MarketMakerProjectionAccountsRepository(
-            JdbcTemplate jdbc,
+            JpaSqlOperations jdbc,
             @Value("${surprising.trade-export.internal-maker-accounts:}") String configuredAccounts) {
         this.jdbc = jdbc;
         if (configuredAccounts == null || configuredAccounts.isBlank()) {

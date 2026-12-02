@@ -8,15 +8,15 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_quotes；有效时长由业务指定，过期时间仍以数据库时钟计算。 */
 @Repository
 public class C2cQuoteRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cQuoteRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cQuoteRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     /** 关联订单仅为保留所有已引用报价及审计事实；只删除本表中过期超过一天且未引用的有界批次。 */
     public int deleteExpiredUnreferenced(int limit) {

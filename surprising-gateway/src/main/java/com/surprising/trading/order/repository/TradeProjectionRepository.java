@@ -7,15 +7,15 @@ import com.surprising.trading.order.utils.TradeReadCursors;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 
 /** User fills and admin history read the realtime-owned committed execution table only. */
 @Repository
 public class TradeProjectionRepository {
-    private final JdbcTemplate jdbc;
-    public TradeProjectionRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public TradeProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public TradeFillQueryResponse ownFills(ProductLine product, long userId, String instrumentId,
             Long orderId, Long startTime, Long endTime, int limit, TradeReadCursor.Fill after) {
@@ -141,7 +141,7 @@ public class TradeProjectionRepository {
     }
 
     private <T> List<T> readAssociated(ProductLine product, String sql, String orderBy,
-            org.springframework.jdbc.core.RowMapper<T> mapper, Object... values) {
+            com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper, Object... values) {
         return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);
     }
 }

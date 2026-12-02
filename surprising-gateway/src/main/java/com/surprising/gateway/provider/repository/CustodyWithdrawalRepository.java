@@ -10,15 +10,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问gateway_wallet_withdrawals；状态规则、动作审计和事件原子提交由StateService聚合。 */
 @Repository
 public class CustodyWithdrawalRepository {
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public CustodyWithdrawalRepository(JdbcTemplate jdbcTemplate) {
+    public CustodyWithdrawalRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -255,14 +255,7 @@ public class CustodyWithdrawalRepository {
     }
     /** 用户日额度锁；必须由Service事务持有到意图与事件一并提交。 */
     public void lockUserQuota(long userId) {
-        jdbcTemplate.execute(connection -> {
-            var statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(?)");
-            statement.setLong(1, userId);
-            return statement;
-        }, (org.springframework.jdbc.core.PreparedStatementCallback<Void>) statement -> {
-            statement.execute();
-            return null;
-        });
+        jdbcTemplate.advisoryLock(userId);
     }
 
     private WithdrawalRecord toRecord(ResultSet rs, int rowNum) throws SQLException {

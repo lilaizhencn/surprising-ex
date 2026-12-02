@@ -9,7 +9,7 @@ import java.math.BigInteger;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -17,12 +17,12 @@ import static org.assertj.core.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".+")
 class CommittedTradingStatisticsPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private CommittedTradingStatisticsService statistics;
     @BeforeEach void prepare() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL"),user=System.getenv("INSTRUMENT_TEST_DB_USER"),password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin=new JdbcTemplate(new DriverManagerDataSource(url,user,password));admin.execute("CREATE SCHEMA statistics_it");
-        var source=new DriverManagerDataSource(url+"?currentSchema=statistics_it",user,password);jdbc=new JdbcTemplate(source);
+        var admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password));admin.execute("CREATE SCHEMA statistics_it");
+        var source=new DriverManagerDataSource(url+"?currentSchema=statistics_it",user,password);jdbc=JpaSqlOperations.forDataSource(source);
         for(var name:List.of("trading_command_stats","trading_stats_cursors","trading_stats_snapshots","trading_trades"))
             jdbc.execute("CREATE TABLE "+name+" (LIKE public."+name+" INCLUDING ALL)");
         statistics=ProjectionTestFixtures.statistics(jdbc,new TransactionTemplate(new DataSourceTransactionManager(source)));

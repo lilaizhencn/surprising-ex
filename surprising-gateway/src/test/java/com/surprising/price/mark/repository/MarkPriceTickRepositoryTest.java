@@ -21,14 +21,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 
 @ExtendWith(MockitoExtension.class)
 class MarkPriceTickRepositoryTest {
 
     @Mock
-    private JdbcTemplate jdbcTemplate;
+    private JpaSqlOperations jdbcTemplate;
 
     @Test
     void optionAuditDoesNotInventFundingTime() throws Exception {
@@ -40,7 +40,7 @@ class MarkPriceTickRepositoryTest {
                 PriceStatus.HEALTHY, reference.eventTime(), reference.publishedAt());
         var audit = new MarkPricePublishedEvent(option, null, null, null, null, BigDecimal.ZERO, 0, option.eventTime());
         new MarkPriceTickRepository(jdbcTemplate).saveBatch(List.of(new MarkPriceAuditRecord(audit, "{}")));
-        var setter = ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
+        var setter = ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate).batchUpdate(any(String.class), setter.capture());
         var statement = mock(PreparedStatement.class);
         setter.getValue().setValues(statement, 0);
@@ -50,14 +50,14 @@ class MarkPriceTickRepositoryTest {
     @Test
     void saveBatchPersistsFixedPointResultAndCompleteAuditJson() throws Exception {
         MarkPriceTickRepository repository = new MarkPriceTickRepository(jdbcTemplate);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchPreparedStatementSetter.class)))
+        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
                 .thenReturn(new int[] {1});
 
         repository.saveBatch(List.of(new MarkPriceAuditRecord(auditEvent(), "{\"result\":{}}")));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<BatchPreparedStatementSetter> setter =
-                ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
+        ArgumentCaptor<BatchSetter> setter =
+                ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), setter.capture());
         assertThat(sql.getValue())
                 .contains("mark_price_units")

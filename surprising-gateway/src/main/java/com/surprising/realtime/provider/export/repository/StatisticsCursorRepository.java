@@ -2,16 +2,16 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.product.api.ProductLine;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_trading_statistics_cursor；Service在相同事务中合并分钟计数并推进提交前缀。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class StatisticsCursorRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public StatisticsCursorRepository(JdbcTemplate jdbc) {
+    public StatisticsCursorRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

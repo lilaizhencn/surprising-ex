@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedPortfolioHistoryPostgresTest {
     private static final long NOW = 1_792_454_400_000L;
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private TransactionTemplate transaction;
     private CommittedPortfolioHistoryService history;
     private String schema;
@@ -30,11 +30,11 @@ class CommittedPortfolioHistoryPostgresTest {
     @BeforeEach void prepare() throws Exception {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"), password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "portfolio_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
-        jdbc = new JdbcTemplate(source);
+        jdbc = JpaSqlOperations.forDataSource(source);
         Path root = Path.of("").toAbsolutePath();
         while (root != null && !Files.exists(root.resolve("deployment/migrations/20261020-portfolio-income.sql"))) root = root.getParent();
         assertNotNull(root);

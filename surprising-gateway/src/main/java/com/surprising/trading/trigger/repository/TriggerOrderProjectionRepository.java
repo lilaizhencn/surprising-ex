@@ -8,15 +8,15 @@ import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 
 /** Reads realtime committed trigger facts with their documented initialization association. */
 @Repository
 public class TriggerOrderProjectionRepository {
-    private final JdbcTemplate jdbc;
-    public TriggerOrderProjectionRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public TriggerOrderProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public Optional<CoreTriggerOrderStateView> get(ProductLine product, Long userId, long triggerId) {
         if (product == null || triggerId <= 0 || userId != null && userId <= 0)
@@ -79,7 +79,7 @@ public class TriggerOrderProjectionRepository {
     }
 
     private <T> List<T> readAssociated(ProductLine product, String sql, String orderBy,
-            org.springframework.jdbc.core.RowMapper<T> mapper, Object... values) {
+            com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper, Object... values) {
         return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);
     }
 }

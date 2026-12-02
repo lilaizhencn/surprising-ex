@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -28,7 +28,7 @@ class WithdrawalQuotePostgresTest {
         if(!url.matches("jdbc:postgresql://127\\.0\\.0\\.1:5432/surprising_exchange_test_[a-zA-Z0-9_]+"))throw new IllegalArgumentException("isolated local test database required");
         var ds=new DriverManagerDataSource(url,System.getenv().getOrDefault("SURPRISING_ASSET_IT_DATABASE_USER","atomex"),"");
         context=new AnnotationConfigApplicationContext();context.register(Transactions.class);
-        context.registerBean(JdbcTemplate.class,()->new JdbcTemplate(ds));
+        context.registerBean(JpaSqlOperations.class,()->JpaSqlOperations.forDataSource(ds));
         context.registerBean(PlatformTransactionManager.class,()->new DataSourceTransactionManager(ds));
         context.registerBean(tools.jackson.databind.ObjectMapper.class,()->new tools.jackson.databind.ObjectMapper());
         context.registerBean(AssetRepository.class);context.registerBean(AssetNetworkRepository.class);context.registerBean(AssetConfigurationChangeRepository.class);context.registerBean(AssetConfigurationService.class);context.refresh();

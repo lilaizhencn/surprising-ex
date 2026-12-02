@@ -6,7 +6,7 @@ import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只补齐 account_balance_adjustments；调用方与订单/回执/水位使用同一投影事务。 */
@@ -14,9 +14,9 @@ import org.springframework.stereotype.Repository;
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
         prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedBalanceAdjustmentRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedBalanceAdjustmentRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public CommittedBalanceAdjustmentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void persist(List<CommittedBalanceFlow> flows) {
         for (var flow : flows) {

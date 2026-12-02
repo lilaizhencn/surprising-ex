@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -33,7 +33,7 @@ class AdminProductLinesLiveTest {
         assertThat(send("GET","/api/v1/admin/product-lines",actor.path("accessToken").asString(),null).statusCode()).isEqualTo(403);
         String db=Objects.requireNonNull(System.getenv("PRODUCT_ACCESS_IT_DB_URL"));
         assertThat(db).matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/sixline_qa");
-        var jdbc=new JdbcTemplate(new DriverManagerDataSource(db,"sixline_qa","qa"));
+        var jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(db,"sixline_qa","qa"));
         jdbc.update("INSERT INTO gateway_user_roles(user_id,role_id) SELECT ?,role_id FROM gateway_roles WHERE role_code='ADMIN'",admin.path("user").path("userId").asLong());
         String token=login(ADMIN);
         assertThat(ok(send("GET","/api/v1/admin/product-lines",token,null)).size()).isEqualTo(6);

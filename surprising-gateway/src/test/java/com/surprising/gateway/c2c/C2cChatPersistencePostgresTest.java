@@ -18,8 +18,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".+")
 class C2cChatPersistencePostgresTest {
@@ -110,7 +110,7 @@ class C2cChatPersistencePostgresTest {
     private UUID direct(long target) throws Exception {
         return UUID.fromString((String)fixture.call(HttpMethod.POST,"/api/v1/c2c/conversations",12,new C2cChatController.Start(null,target),200).get("conversationId"));
     }
-    private static final class CountingJdbc extends JdbcTemplate {
+    private static final class CountingJdbc extends JpaSqlOperations {
         private int selects;
         CountingJdbc(DataSource source) {super(source);}
         @Override public <T> List<T> query(String sql,RowMapper<T> mapper,Object... args) {selects++;return super.query(sql,mapper,args);}

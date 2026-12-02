@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -22,7 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Postgres → Valkey 的低频同步：登录、管理员改状态/角色/权限、封禁 IP/设备、API Key 增删改时，
  * 从 Postgres 读出最新持久配置写入 Valkey。普通身份校验不会调用这里；不存储或恢复登录会话。
- * 只用 JdbcTemplate 直接查询，避免和各个仓储互相依赖。
+ * 只用 JpaSqlOperations 直接查询，避免和各个仓储互相依赖。
  * 发布用户状态时在独立可写事务里先锁 gateway_users 行，再读最新已提交配置并写入 Valkey，避免并发旧读覆盖新状态。
  */
 @Component
@@ -30,7 +30,7 @@ public class AuthStateSync {
 
     private static final Logger log = LoggerFactory.getLogger(AuthStateSync.class);
 
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final AuthState state;
     private final GatewayProperties properties;
     private final TransactionTemplate write;
@@ -60,7 +60,7 @@ public class AuthStateSync {
     }
 
     @Autowired
-    public AuthStateSync(JdbcTemplate jdbc, AuthState state, GatewayProperties properties,
+    public AuthStateSync(JpaSqlOperations jdbc, AuthState state, GatewayProperties properties,
                          PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.state = state;

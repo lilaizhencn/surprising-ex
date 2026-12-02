@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -28,7 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 class PriceSettingsBoundaryPostgresTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
     private final JsonMapper json=JsonMapper.builder().findAndAddModules().build();
-    private JdbcTemplate jdbc() { return new JdbcTemplate(new DriverManagerDataSource(System.getenv("PRICE_TEST_JDBC_URL"),"sixline_qa","qa")); }
+    private JpaSqlOperations jdbc() { return JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("PRICE_TEST_JDBC_URL"),"sixline_qa","qa")); }
 
     @ParameterizedTest @EnumSource(ProductLine.class)
     void malformedPersistedRulesNeverInstallOrPublishAndOtherLinesStayUntouched(ProductLine line) {

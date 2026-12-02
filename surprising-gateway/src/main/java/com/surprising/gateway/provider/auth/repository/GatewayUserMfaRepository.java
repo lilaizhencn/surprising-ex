@@ -3,7 +3,7 @@ package com.surprising.gateway.provider.auth.repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -12,9 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class GatewayUserMfaRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public GatewayUserMfaRepository(JdbcTemplate jdbcTemplate) {
+    public GatewayUserMfaRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

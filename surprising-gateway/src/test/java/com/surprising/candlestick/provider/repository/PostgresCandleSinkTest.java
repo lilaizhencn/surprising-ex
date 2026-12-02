@@ -11,23 +11,23 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jpa.JpaSqlOperations;
 
 class PostgresCandleSinkTest {
     @Test
     void persistsOnlyClosedOneMinuteCandles() {
-        JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
+        JpaSqlOperations jdbc = org.mockito.Mockito.mock(JpaSqlOperations.class);
         PostgresCandleSink sink = new PostgresCandleSink(jdbc);
 
         sink.upsertBatch(List.of(snapshot("5m", CandleStatus.CLOSED), snapshot("1m", CandleStatus.PARTIAL)));
         verify(jdbc, never()).batchUpdate(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.any(BatchPreparedStatementSetter.class));
+                org.mockito.ArgumentMatchers.any(BatchSetter.class));
 
         sink.upsertBatch(List.of(snapshot("1m", CandleStatus.CLOSED)));
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(jdbc).batchUpdate(sql.capture(),
-                org.mockito.ArgumentMatchers.any(BatchPreparedStatementSetter.class));
+                org.mockito.ArgumentMatchers.any(BatchSetter.class));
         assertThat(sql.getValue()).contains("ON CONFLICT (instrument_id, period, open_time) DO UPDATE",
                 "EXCLUDED.trade_count > market_candles.trade_count");
     }

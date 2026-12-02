@@ -10,14 +10,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
 import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class SingleTableRepositoryBoundaryTest {
 
     @Test
     void accountLedgerRepositoryOnlyQueriesAccountLedgerTable() {
-        JdbcTemplate jdbcTemplate = emptyQueryJdbcTemplate();
+        JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         AccountLedgerRepository repository = new AccountLedgerRepository(jdbcTemplate);
 
         repository.page(null, null, null, new AccountHistoryPageQuery(100,null,true));
@@ -30,7 +30,7 @@ class SingleTableRepositoryBoundaryTest {
 
     @Test
     void productLedgerRepositoryOnlyQueriesProductLedgerTable() {
-        JdbcTemplate jdbcTemplate = emptyQueryJdbcTemplate();
+        JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         ProductLedgerRepository repository = new ProductLedgerRepository(jdbcTemplate);
 
         repository.page(null, null, null, null, new AccountHistoryPageQuery(100,null,true));
@@ -43,7 +43,7 @@ class SingleTableRepositoryBoundaryTest {
 
     @Test
     void adminBalanceAdjustmentRepositoryOnlyQueriesAdjustmentTable() {
-        JdbcTemplate jdbcTemplate = emptyQueryJdbcTemplate();
+        JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         BalanceAdjustmentRepository repository = new BalanceAdjustmentRepository(jdbcTemplate);
 
         repository.page(com.surprising.product.api.ProductLine.SPOT, null, null, null, null, null, null, new AccountHistoryPageQuery(100,null,true));
@@ -56,7 +56,7 @@ class SingleTableRepositoryBoundaryTest {
 
     @Test
     void productTransferRepositoryOnlyQueriesProductTransferTable() {
-        JdbcTemplate jdbcTemplate = emptyQueryJdbcTemplate();
+        JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         ProductTransferRepository repository = new ProductTransferRepository(jdbcTemplate);
 
         repository.page(null, null, null, new AccountHistoryPageQuery(100,null,true));
@@ -68,15 +68,15 @@ class SingleTableRepositoryBoundaryTest {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static JdbcTemplate emptyQueryJdbcTemplate() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+    private static JpaSqlOperations emptyQueryJdbcTemplate() {
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of());
         return jdbcTemplate;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static String capturedQuery(JdbcTemplate jdbcTemplate) {
+    private static String capturedQuery(JpaSqlOperations jdbcTemplate) {
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), any(Object[].class));
         return sql.getValue();

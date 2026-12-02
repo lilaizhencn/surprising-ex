@@ -3,13 +3,13 @@ package com.surprising.gateway.provider.auth.repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class GoogleLoginRepository {
-    private final JdbcTemplate jdbc;
-    public GoogleLoginRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public GoogleLoginRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void createChallenge(String nonceHash, String device, Instant expires) {
         lock("google-device:" + device);
@@ -41,10 +41,6 @@ public class GoogleLoginRepository {
     }
 
     private void lock(String key) {
-        jdbc.execute(connection -> {
-            var statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))");
-            statement.setString(1, key);
-            return statement;
-        }, (org.springframework.jdbc.core.PreparedStatementCallback<Void>) statement -> { statement.execute(); return null; });
+        jdbc.advisoryLock(key);
     }
 }

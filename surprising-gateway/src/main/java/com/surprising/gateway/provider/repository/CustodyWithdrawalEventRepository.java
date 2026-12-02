@@ -1,15 +1,15 @@
 package com.surprising.gateway.provider.repository;
 
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只追加gateway_wallet_withdrawal_events，业务状态和事务由Service负责。 */
 @Repository
 public class CustodyWithdrawalEventRepository {
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public CustodyWithdrawalEventRepository(JdbcTemplate jdbcTemplate) {
+    public CustodyWithdrawalEventRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

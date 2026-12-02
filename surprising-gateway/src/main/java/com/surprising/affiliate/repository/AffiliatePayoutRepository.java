@@ -3,7 +3,7 @@ package com.surprising.affiliate.repository;
 import com.surprising.affiliate.config.AffiliateDatabase;
 import java.sql.PreparedStatement;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AffiliatePayoutRepository {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jdbc;
 
   public AffiliatePayoutRepository(AffiliateDatabase database) {
     this.jdbc = database.jdbc();

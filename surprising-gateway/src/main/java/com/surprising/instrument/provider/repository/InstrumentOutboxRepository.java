@@ -4,16 +4,16 @@ import com.surprising.instrument.provider.model.InstrumentOutboxRecord;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code instrument_outbox_events} 表。 */
 @Repository
 public class InstrumentOutboxRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public InstrumentOutboxRepository(JdbcTemplate jdbcTemplate) {
+    public InstrumentOutboxRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

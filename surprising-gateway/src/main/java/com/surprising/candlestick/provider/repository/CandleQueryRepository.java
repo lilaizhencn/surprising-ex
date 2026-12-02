@@ -8,8 +8,8 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -28,9 +28,9 @@ public class CandleQueryRepository {
 
     private static final RowMapper<CandleResponse> CANDLE_ROW_MAPPER = new CandleRowMapper();
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public CandleQueryRepository(JdbcTemplate jdbcTemplate) {
+    public CandleQueryRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

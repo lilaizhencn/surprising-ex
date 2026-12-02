@@ -25,7 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -37,7 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AnnouncementPostgresTest {
     @Configuration @EnableTransactionManagement static class Transactions { }
     private AnnotationConfigApplicationContext context;
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private CountingSource source;
     private DataSourceTransactionManager manager;
     private AnnouncementService service;
@@ -46,7 +46,7 @@ class AnnouncementPostgresTest {
     private final AdminRequestMetadata metadata=new AdminRequestMetadata(com.surprising.gateway.provider.auth.controller.AdminApprovalRequestBinding.reference("approval-1"),"POST","/api/v1/admin/announcements/publish",null);
     @BeforeEach void setup() {
         var rawSource=new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        source=new CountingSource(rawSource);jdbc=new JdbcTemplate(source);manager=new DataSourceTransactionManager(source);
+        source=new CountingSource(rawSource);jdbc=JpaSqlOperations.forDataSource(source);manager=new DataSourceTransactionManager(source);
         jdbc.execute("TRUNCATE gateway_announcements CASCADE");
         for(long id:List.of(9L,42L,43L))jdbc.update("INSERT INTO gateway_users(user_id,username,password_hash) VALUES (?,?,?) ON CONFLICT(user_id) DO NOTHING",id,"mvc_announcement_"+id,"test-only");
         var auth=mock(AuthService.class);

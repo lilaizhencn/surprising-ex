@@ -3,14 +3,14 @@ package com.surprising.gateway.provider.auth.repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 gateway_telegram_identities。读取是普通查询，不持有行锁或咨询锁。 */
 @Repository
 public class TelegramIdentityRepository {
-    private final JdbcTemplate jdbc;
-    public TelegramIdentityRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
+    private final JpaSqlOperations jdbc;
+    public TelegramIdentityRepository(JpaSqlOperations jdbc) { this.jdbc=jdbc; }
     public Optional<Long> find(String subject) {
         return jdbc.query("SELECT user_id FROM gateway_telegram_identities WHERE subject = ? AND revoked_at IS NULL",
                 (rs, row) -> rs.getLong(1), subject).stream().findFirst();

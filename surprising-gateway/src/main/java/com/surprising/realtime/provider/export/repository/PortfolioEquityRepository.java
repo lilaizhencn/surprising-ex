@@ -1,17 +1,17 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_portfolio_equity；同一截止时刻的所有用户权益由Service事务统一发布。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class PortfolioEquityRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
 
-    public PortfolioEquityRepository(JdbcTemplate jdbc) {
+    public PortfolioEquityRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

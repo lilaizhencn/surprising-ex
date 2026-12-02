@@ -1,26 +1,22 @@
 package com.surprising.affiliate.config;
 
-import java.util.Objects;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Component;
 
-/** Same DataSource/transaction as registration; query timeout applies only to Affiliate SQL. */
+/** Same JPA EntityManager/transaction as registration; query timeout applies only to Affiliate SQL. */
 @Component
 public final class AffiliateDatabase {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jpa;
 
   public AffiliateDatabase(
-    JdbcTemplate applicationJdbc,
+    JpaSqlOperations applicationJpa,
     AffiliateProperties properties
   ) {
-    jdbc = new JdbcTemplate(
-      Objects.requireNonNull(applicationJdbc.getDataSource())
-    );
-    jdbc.setQueryTimeout(properties.getQueryTimeoutSeconds());
+    this.jpa = applicationJpa.withQueryTimeout(properties.getQueryTimeoutSeconds());
   }
 
-  public JdbcTemplate jdbc() {
-    return jdbc;
+  public JpaSqlOperations jdbc() {
+    return jpa;
   }
 }

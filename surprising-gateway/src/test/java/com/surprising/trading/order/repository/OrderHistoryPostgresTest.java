@@ -7,17 +7,17 @@ import com.surprising.trading.api.model.OrderStatus;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL", matches=".+")
 class OrderHistoryPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private AeronOrderProjectionRepository repository;
     @BeforeEach void prepare() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL"), user=System.getenv("INSTRUMENT_TEST_DB_USER"), password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        new JdbcTemplate(new DriverManagerDataSource(url,user,password)).execute("CREATE SCHEMA order_history_it");
-        jdbc=new JdbcTemplate(new DriverManagerDataSource(url+"?currentSchema=order_history_it",user,password));
+        JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password)).execute("CREATE SCHEMA order_history_it");
+        jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url+"?currentSchema=order_history_it",user,password));
         jdbc.execute("CREATE TABLE trading_orders (LIKE public.trading_orders INCLUDING ALL)");
         repository=new AeronOrderProjectionRepository(jdbc);
     }

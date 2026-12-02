@@ -3,15 +3,15 @@ package com.surprising.trading.maintenance.repository;
 import com.surprising.trading.maintenance.model.MaintenanceAction;
 import com.surprising.trading.maintenance.model.MaintenanceTask;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问trading_maintenance_action；不改变父任务的状态或调度顺序。 */
 @Repository
 public class MaintenanceActionRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public MaintenanceActionRepository(JdbcTemplate jdbc) {
+    public MaintenanceActionRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

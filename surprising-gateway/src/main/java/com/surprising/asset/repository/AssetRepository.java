@@ -6,15 +6,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** assets 是币种身份、账务精度和上线状态的唯一来源。 */
 @Repository
 public class AssetRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public AssetRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public AssetRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<Asset> list(boolean listedOnly) {
         return jdbc.query("SELECT * FROM assets" + (listedOnly ? " WHERE listed AND trading_enabled" : "")

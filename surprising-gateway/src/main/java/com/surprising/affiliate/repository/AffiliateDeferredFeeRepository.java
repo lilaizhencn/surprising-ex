@@ -5,7 +5,7 @@ import com.surprising.affiliate.model.AffiliateModels.Fee;
 import com.surprising.affiliate.model.AffiliateModels.SourceCursor;
 import java.sql.Timestamp;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AffiliateDeferredFeeRepository {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jdbc;
 
   public AffiliateDeferredFeeRepository(AffiliateDatabase database) {
     this.jdbc = database.jdbc();

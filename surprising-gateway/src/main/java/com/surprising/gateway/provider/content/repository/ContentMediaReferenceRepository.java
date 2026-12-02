@@ -2,13 +2,13 @@ package com.surprising.gateway.provider.content.repository;
 
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class ContentMediaReferenceRepository {
-    private final JdbcTemplate jdbc;
-    public ContentMediaReferenceRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public ContentMediaReferenceRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public boolean exists(UUID mediaId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gateway_content_media_references WHERE media_id=?)", Boolean.class, mediaId));
     }

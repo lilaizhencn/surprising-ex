@@ -6,15 +6,15 @@ import com.surprising.gateway.c2c.model.C2cPriceAlertTrigger;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只写c2c_price_alerts；基础广告资格由共用只读视图提供。 */
 @Repository
 public class C2cPriceAlertRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cPriceAlertRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cPriceAlertRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     /**
      * 预警为分页/锁定根；关联市场只取通知字段，EXISTS共用资格视图及查看者屏蔽关系。

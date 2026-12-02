@@ -1,11 +1,11 @@
 package com.surprising.instrument.provider.repository;
 
 import com.surprising.instrument.provider.model.MarketSummaryRows.Sample;
+import com.surprising.jpa.JpaSqlOperations;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import java.util.Map;
 import org.springframework.stereotype.Repository;
 
 /** 必要关联只读例外：candlestick_candles提供已关闭1m样本；instruments仅认证instrumentId唯一产品归属。
@@ -13,19 +13,19 @@ import org.springframework.stereotype.Repository;
  * 不逐合约补读；Service定义24小时时窗并计算涨跌幅、成交量及趋势。 */
 @Repository
 public class MarketSummaryRepository {
-    private final NamedParameterJdbcTemplate jdbc;
+    private final JpaSqlOperations jpa;
 
-    public MarketSummaryRepository(NamedParameterJdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public MarketSummaryRepository(JpaSqlOperations jpa) {
+        this.jpa = jpa;
     }
 
     public List<Sample> samples(List<Integer> instrumentIds, Instant since, Instant until) {
         if (instrumentIds.isEmpty()) return List.of();
-        var arguments = new MapSqlParameterSource()
-                .addValue("ids", instrumentIds.stream().map(String::valueOf).toList())
-                .addValue("since", Timestamp.from(since))
-                .addValue("until", Timestamp.from(until));
-        return jdbc.query("""
+        Map<String, Object> arguments = Map.of(
+                "ids", instrumentIds.stream().map(String::valueOf).toList(),
+                "since", Timestamp.from(since),
+                "until", Timestamp.from(until));
+        return jpa.query("""
                 WITH eligible AS (
                     SELECT i.instrument_id::text AS instrument_id
                       FROM instruments i WHERE i.instrument_id::text IN (:ids)

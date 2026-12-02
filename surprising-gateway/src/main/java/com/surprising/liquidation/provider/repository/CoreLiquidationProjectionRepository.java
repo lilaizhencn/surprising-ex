@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.dao.DataAccessException;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import org.springframework.stereotype.Repository;
@@ -16,9 +16,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CoreLiquidationProjectionRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public CoreLiquidationProjectionRepository(JdbcTemplate jdbcTemplate) {
+    public CoreLiquidationProjectionRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -91,7 +91,7 @@ public class CoreLiquidationProjectionRepository {
 
     /** 直接查询强平读表。 */
     private List<CoreLiquidationProjection> readAssociated(String product, String sql, String orderBy,
-            org.springframework.jdbc.core.RowMapper<CoreLiquidationProjection> mapper, Object... values) {
+            com.surprising.jpa.JpaSqlOperations.RowMapper<CoreLiquidationProjection> mapper, Object... values) {
         try {
             return jdbcTemplate.query(sql + " ORDER BY " + orderBy, mapper, values);
         } catch (DataAccessException failure) {

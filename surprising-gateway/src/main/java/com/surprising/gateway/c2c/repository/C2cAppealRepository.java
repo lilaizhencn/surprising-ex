@@ -5,15 +5,15 @@ import com.surprising.gateway.c2c.model.C2cAppealTimeline;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_appeals。 */
 @Repository
 public class C2cAppealRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cAppealRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cAppealRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<C2cAppealTimeline> timeline(UUID orderId) {
         return jdbc.query("""

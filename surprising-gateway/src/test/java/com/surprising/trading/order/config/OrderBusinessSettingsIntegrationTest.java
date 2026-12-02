@@ -10,7 +10,7 @@ import com.surprising.trading.order.controller.OrderBusinessSettingsController;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OrderBusinessSettingsIntegrationTest {
     @ParameterizedTest @EnumSource(ProductLine.class)
     void databaseIsAuthorityAndUpdatesReloadWithoutAllowingStaleOrMalformedWrites(ProductLine line) {
-        var jdbc=new JdbcTemplate(new DriverManagerDataSource(System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"),"sixline_qa","qa"));
+        var jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"),"sixline_qa","qa"));
         jdbc.update("DELETE FROM order_business_settings WHERE product_line=?",line.name());
         var env=new MockEnvironment().withProperty("surprising.trading.order.kafka.product-line",line.name())
                 .withProperty("surprising.trading.order.risk.market-max-slippage-ppm","900000")
@@ -70,7 +70,7 @@ class OrderBusinessSettingsIntegrationTest {
 
     @ParameterizedTest @EnumSource(ProductLine.class)
     void savedDatabaseVersionAndInstalledRulesSurviveCallerRollback(ProductLine line) {
-        var jdbc=new JdbcTemplate(new DriverManagerDataSource(System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"),"sixline_qa","qa"));
+        var jdbc=JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"),"sixline_qa","qa"));
         jdbc.update("DELETE FROM order_business_settings WHERE product_line=?",line.name());
         var properties=new TradingOrderProperties();
         properties.getKafka().setProductLine(line);

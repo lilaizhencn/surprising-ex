@@ -5,15 +5,15 @@ import com.surprising.gateway.c2c.model.C2cMerchant;
 import com.surprising.gateway.c2c.model.C2cMerchantStats;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_merchants，后台关联读取只返回审核需要的脱敏投影。 */
 @Repository
 public class C2cMerchantRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cMerchantRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cMerchantRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     /** 单个商家为根，关联唯一档案和订单统计只用于公开资料展示；聚合不扩大商家行数，不读取付款或KYC原件。 */
     public Optional<C2cMerchantStats> stats(long userId) {

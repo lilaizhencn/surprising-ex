@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -26,8 +26,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class OrderFeeRepository {
 
-    private final JdbcTemplate jdbcTemplate;
-    public OrderFeeRepository(JdbcTemplate jdbcTemplate) {
+    private final JpaSqlOperations jdbcTemplate;
+    public OrderFeeRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

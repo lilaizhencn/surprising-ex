@@ -6,22 +6,22 @@ import com.surprising.realtime.provider.export.service.CommittedAlgoProjectionSe
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".+")
 class CommittedAlgoProjectionPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private TransactionTemplate transaction;
     private CommittedAlgoProjectionService projection;
     @BeforeEach void prepare() {
         String url=System.getenv("INSTRUMENT_TEST_JDBC_URL");
-        var admin=new JdbcTemplate(new DriverManagerDataSource(url,System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
+        var admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         admin.execute("DROP SCHEMA IF EXISTS algo_export_it CASCADE");admin.execute("CREATE SCHEMA algo_export_it");
         var source=new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema=algo_export_it",System.getenv("INSTRUMENT_TEST_DB_USER"),System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc=new JdbcTemplate(source);transaction=new TransactionTemplate(new DataSourceTransactionManager(source));
+        jdbc=JpaSqlOperations.forDataSource(source);transaction=new TransactionTemplate(new DataSourceTransactionManager(source));
         for(String table:List.of("trading_algo_orders"))jdbc.execute("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING ALL)");
         projection=ProjectionTestFixtures.algos(jdbc,transaction);
     }

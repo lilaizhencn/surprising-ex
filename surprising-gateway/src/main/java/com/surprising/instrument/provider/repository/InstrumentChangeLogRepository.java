@@ -4,14 +4,14 @@ import com.surprising.instrument.api.model.InstrumentChangeEntry;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** Append-only operational evidence, never a source of executable historical configurations. */
 @Repository
 public class InstrumentChangeLogRepository {
-    private final JdbcTemplate jdbc;
-    public InstrumentChangeLogRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public InstrumentChangeLogRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public long nextId() {
         return jdbc.queryForObject("SELECT nextval('instrument_change_log_sequence')",Long.class);

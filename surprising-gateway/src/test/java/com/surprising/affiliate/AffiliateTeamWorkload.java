@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.*;
 import java.util.concurrent.locks.LockSupport;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 /** Shared PostgreSQL, four independent business containers, six real deterministic Core replicas.
@@ -74,7 +74,7 @@ public final class AffiliateTeamWorkload {
     Node(DataSource source, Funds funds, int index) {
       pool = pool(source, "affiliate-node-" + index, 6);
       context = new AnnotationConfigApplicationContext();
-      context.registerBean(JdbcTemplate.class, () -> new JdbcTemplate(pool));
+      context.registerBean(JpaSqlOperations.class, () -> JpaSqlOperations.forDataSource(pool));
       context.registerBean(DataSourceTransactionManager.class, () ->
         new DataSourceTransactionManager(pool)
       );

@@ -4,16 +4,16 @@ import com.surprising.instrument.api.model.InstrumentLifecycleDrainEvent;
 import com.surprising.product.api.ProductLine;
 import java.sql.Timestamp;
 import java.time.Instant;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code instrument_lifecycle_drain_acks} 表。 */
 @Repository
 public class InstrumentLifecycleDrainRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public InstrumentLifecycleDrainRepository(JdbcTemplate jdbcTemplate) {
+    public InstrumentLifecycleDrainRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

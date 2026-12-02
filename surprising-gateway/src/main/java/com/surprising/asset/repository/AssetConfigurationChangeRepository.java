@@ -1,12 +1,12 @@
 package com.surprising.asset.repository;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AssetConfigurationChangeRepository {
-    private final JdbcTemplate jdbc;
-    public AssetConfigurationChangeRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final JpaSqlOperations jdbc;
+    public AssetConfigurationChangeRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void append(int assetId, Integer networkId, long operatorId, String reason, String before, String after) {
         jdbc.update("""

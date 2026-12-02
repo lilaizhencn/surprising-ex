@@ -6,26 +6,26 @@ import com.surprising.realtime.provider.export.service.CommittedOrderProjectionS
 import java.util.List;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.assertj.core.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedOrderProjectionPostgresTest {
-    private JdbcTemplate jdbc;
+    private JpaSqlOperations jdbc;
     private DriverManagerDataSource source;
     private CommittedOrderProjectionService repository;
 
     @BeforeEach void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url,
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         admin.execute("DROP SCHEMA IF EXISTS order_projection_it CASCADE");
         admin.execute("CREATE SCHEMA order_projection_it");
         source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=order_projection_it&reWriteBatchedInserts=true",
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = new JdbcTemplate(source);
+        jdbc = JpaSqlOperations.forDataSource(source);
         jdbc.execute("CREATE TABLE trading_orders (LIKE public.trading_orders INCLUDING ALL)");
         jdbc.execute("CREATE TABLE projection_watermarks (LIKE public.projection_watermarks INCLUDING ALL)");
         jdbc.execute("CREATE TABLE trading_command_results (LIKE public.trading_command_results INCLUDING ALL)");

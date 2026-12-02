@@ -11,7 +11,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -28,9 +28,9 @@ public class ComplianceRiskTagRepository {
             new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", true),
             new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", false));
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public ComplianceRiskTagRepository(JdbcTemplate jdbcTemplate) {
+    public ComplianceRiskTagRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

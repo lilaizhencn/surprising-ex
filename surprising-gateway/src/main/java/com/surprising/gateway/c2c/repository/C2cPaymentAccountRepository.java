@@ -8,15 +8,15 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_payment_accounts；常规审核列表明确排除付款密文和完整账号。 */
 @Repository
 public class C2cPaymentAccountRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cPaymentAccountRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cPaymentAccountRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     /** 当前广告明确列出的本人账号为根，关联付款方式仅判断启用及法币；只选脱敏三字段，不选择密文。 */
     public List<C2cPaymentOption> approvedOptions(long userId, List<UUID> accountIds) {

@@ -4,7 +4,7 @@ import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
@@ -14,9 +14,9 @@ import tools.jackson.databind.ObjectMapper;
 /** 只访问gateway_announcement_audit；快照由Service聚合，本类负责JSON持久化。 */
 @Repository
 public class AnnouncementAuditRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-    public AnnouncementAuditRepository(JdbcTemplate jdbc,ObjectMapper json) { this.jdbc=jdbc;this.json=json; }
+    public AnnouncementAuditRepository(JpaSqlOperations jdbc,ObjectMapper json) { this.jdbc=jdbc;this.json=json; }
     public List<AuditEntry> list(long id) {
         return jdbc.query("""
                 SELECT audit_id, announcement_id, action, admin_user_id, admin_username,

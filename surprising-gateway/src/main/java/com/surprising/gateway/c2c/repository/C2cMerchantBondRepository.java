@@ -5,15 +5,15 @@ import com.surprising.gateway.c2c.model.C2cBondConfirmation;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_merchant_bonds；此处不读取或修改 Core 账户余额。 */
 @Repository
 public class C2cMerchantBondRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cMerchantBondRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cMerchantBondRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public boolean matches(UUID bondId, String asset, long amount, long owner) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""

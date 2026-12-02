@@ -5,7 +5,7 @@ import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
 import java.math.BigInteger;
 import java.util.*;
 import java.util.regex.Pattern;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 必要关联只读例外：core_portfolio_cutoff认证整个用户集的提交前缀，LEFT JOIN同产品/截止时刻的
@@ -13,9 +13,9 @@ import org.springframework.stereotype.Repository;
  * 由Service的同一REPEATABLE_READ事务读取，禁止拆成逐用户补读。 */
 @Repository
 public class PortfolioIncomeCutoffRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public PortfolioIncomeCutoffRepository(JdbcTemplate jdbc) {
+    public PortfolioIncomeCutoffRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

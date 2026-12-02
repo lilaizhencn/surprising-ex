@@ -4,17 +4,17 @@ import com.surprising.aeron.protocol.export.CommittedCommandResult;
 import com.surprising.product.api.ProductLine;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_command_result_projection，按 (product_line, command_id) 幂等写入命令回执。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedCommandResultRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
 
-    public CommittedCommandResultRepository(JdbcTemplate jdbc) {
+    public CommittedCommandResultRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

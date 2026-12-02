@@ -7,7 +7,7 @@ import com.surprising.asset.service.AssetConfigurationService;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,7 +19,7 @@ class AssetConfigurationIntegrationTest {
     void networksShareOneAssetAndConfigurationIsAuditedAndGuarded() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         var service = new AssetConfigurationService(new AssetRepository(jdbc), new AssetNetworkRepository(jdbc),
                 new AssetConfigurationChangeRepository(jdbc), JsonMapper.builder().findAndAddModules().build());
@@ -65,7 +65,7 @@ class AssetConfigurationIntegrationTest {
     void databaseRejectsIdentityChangesAndUnknownAssetReferences() {
         var source = new DriverManagerDataSource(System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 System.getenv("INSTRUMENT_TEST_DB_USER"), System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = new JdbcTemplate(source);
+        var jdbc = JpaSqlOperations.forDataSource(source);
         assertThatThrownBy(() -> jdbc.update("UPDATE assets SET scale_units=1 WHERE asset='BTC'"))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE assets SET asset_id=2147483647 WHERE asset='BTC'"))

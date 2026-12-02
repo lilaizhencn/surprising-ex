@@ -1,16 +1,16 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.FundingTotals;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_funding_payment_projection；按提交页写明细，并以NUMERIC精度汇总同一结算。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPaymentRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public CommittedFundingPaymentRepository(JdbcTemplate jdbc) {
+    public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -20,7 +20,7 @@ public class CommittedFundingPaymentRepository {
                   settlement_id,user_id,instrument_id,margin_mode,position_side,asset,signed_quantity_steps,
                   notional_units,funding_rate_ppm,amount_units,occurred_at_epoch_ms)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """, new org.springframework.jdbc.core.BatchPreparedStatementSetter() {
+                """, new com.surprising.jpa.JpaSqlOperations.BatchSetter() {
             @Override public int getBatchSize() { return page.payments().size(); }
             @Override public void setValues(java.sql.PreparedStatement s, int index) throws java.sql.SQLException {
                 var payment = page.payments().get(index);

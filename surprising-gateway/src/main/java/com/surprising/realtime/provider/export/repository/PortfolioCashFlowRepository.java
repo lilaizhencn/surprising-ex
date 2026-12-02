@@ -4,16 +4,16 @@ import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.util.Collection;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_portfolio_cash_flow；保留精确金额、不可变命令事实和划转前缀对账记录。 */
 @Repository
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class PortfolioCashFlowRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public PortfolioCashFlowRepository(JdbcTemplate jdbc) {
+    public PortfolioCashFlowRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

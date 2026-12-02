@@ -14,14 +14,14 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.aop.framework.ProxyFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 @EnabledIfEnvironmentVariable(named = "GOOGLE_TEST_JDBC_URL", matches = ".+")
 class GoogleLoginDatabaseTest {
-    JdbcTemplate admin, jdbc;
+    JpaSqlOperations admin, jdbc;
     String schema;
     GoogleLoginService login;
     GoogleLoginRepository identities;
@@ -30,11 +30,11 @@ class GoogleLoginDatabaseTest {
 
     @BeforeEach void setup() throws Exception {
         String url = System.getenv("GOOGLE_TEST_JDBC_URL"), user = System.getenv("GOOGLE_TEST_DB_USER"), password = System.getenv("GOOGLE_TEST_DB_PASSWORD");
-        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "google_qa_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var ds = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
-        jdbc = new JdbcTemplate(ds);
+        jdbc = JpaSqlOperations.forDataSource(ds);
         jdbc.execute("CREATE TABLE gateway_users(user_id bigserial PRIMARY KEY, username text, email text, phone text, password_hash text NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)");
         String migration = Files.readString(Path.of("../deployment/migrations/20261029-google-login.sql"));
         jdbc.execute(migration); jdbc.execute(migration);

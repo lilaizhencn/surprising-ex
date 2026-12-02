@@ -5,14 +5,14 @@ import com.surprising.gateway.c2c.model.C2cChatRows.Activity;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问c2c_messages；发送权限、配额阈值及原请求匹配由Service聚合。 */
 @Repository
 public class C2cMessageRepository {
-    private final JdbcTemplate jdbc;
-    public C2cMessageRepository(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    private final JpaSqlOperations jdbc;
+    public C2cMessageRepository(JpaSqlOperations jdbc) {this.jdbc=jdbc;}
     public Optional<C2cMessage> byRequest(UUID conversation,UUID request) {
         return jdbc.query("SELECT * FROM c2c_messages WHERE conversation_id=? AND request_id=?",this::read,conversation,request).stream().findFirst();
     }

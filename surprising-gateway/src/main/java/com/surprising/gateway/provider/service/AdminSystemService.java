@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,7 +29,7 @@ public class AdminSystemService {
     private final AuthService authService;
     private final GatewayProperties properties;
     private final SystemHealthClient healthClient;
-    private JdbcTemplate jdbcTemplate;
+    private JpaSqlOperations jdbcTemplate;
 
     public AdminSystemService(AuthService authService,
                               GatewayProperties properties,
@@ -40,7 +40,7 @@ public class AdminSystemService {
     }
 
     @Autowired(required = false)
-    public void setJdbcTemplate(JdbcTemplate jdbcTemplate) {
+    public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

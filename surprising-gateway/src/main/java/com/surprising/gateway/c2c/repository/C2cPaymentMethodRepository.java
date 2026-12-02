@@ -6,15 +6,15 @@ import java.util.List;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_payment_methods。 */
 @Repository
 public class C2cPaymentMethodRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cPaymentMethodRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cPaymentMethodRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<C2cPaymentMethod> list(boolean enabledOnly) {
         return jdbc.query("SELECT * FROM c2c_payment_methods WHERE NOT ? OR enabled ORDER BY code", this::read, enabledOnly);

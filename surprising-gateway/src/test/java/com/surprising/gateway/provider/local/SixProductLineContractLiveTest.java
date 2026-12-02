@@ -19,7 +19,7 @@ import com.surprising.aeron.client.SurprisingAeronClient;
 import com.surprising.aeron.protocol.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import com.surprising.gateway.provider.auth.service.PasswordHasher;
 import tools.jackson.databind.JsonNode;
@@ -48,7 +48,7 @@ class SixProductLineContractLiveTest {
     void createListEditAndPauseThroughAdminRequestsWithoutRestart() throws Exception {
         String jdbcUrl = System.getenv("SIX_LINE_LIVE_JDBC_URL");
         assertThat(jdbcUrl).matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/(sixline_live|surprising_spot_[0-9_]+|surprising_delivery_[0-9_]+|surprising_inverse_delivery_[0-9_]+|surprising_option_[0-9_]+)");
-        var jdbc = new JdbcTemplate(new DriverManagerDataSource(jdbcUrl,
+        var jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(jdbcUrl,
                 System.getenv().getOrDefault("SIX_LINE_LIVE_JDBC_USER", "sixline_qa"),
                 System.getenv().getOrDefault("SIX_LINE_LIVE_JDBC_PASSWORD", "qa")));
         admin = adminFixture(jdbc, "requester");
@@ -309,7 +309,7 @@ class SixProductLineContractLiveTest {
     }
 
     /** A separate contract enters SETTLING once; both clients close one of two contracts without reopening it. */
-    private void exerciseDeliveryClients(JdbcTemplate jdbc, JsonNode template) throws Exception {
+    private void exerciseDeliveryClients(JpaSqlOperations jdbc, JsonNode template) throws Exception {
         var draft = ((ObjectNode) template).deepCopy();
         draft.remove(List.of("changeId", "lastChangeId", "createdAt", "updatedAt", "baseAsset", "quoteAsset", "settleAsset", "contractValueAsset"));
         draft.putNull("instrumentId"); draft.put("symbol", "QA-DELIVERY-CLOSE-" + run.toUpperCase(Locale.ROOT));
@@ -438,7 +438,7 @@ class SixProductLineContractLiveTest {
     }
 
     /** 真实时钟到期，排空普通订单，再经管理入口确认结算价；资金及流水均不能靠 UI 猜测。 */
-    private void exerciseDeliveryExpiry(JdbcTemplate jdbc, JsonNode template) throws Exception {
+    private void exerciseDeliveryExpiry(JpaSqlOperations jdbc, JsonNode template) throws Exception {
         var draft = ((ObjectNode) template).deepCopy();
         draft.remove(List.of("changeId", "lastChangeId", "createdAt", "updatedAt", "baseAsset", "quoteAsset", "settleAsset", "contractValueAsset"));
         draft.putNull("instrumentId"); draft.put("symbol", "QA-DELIVERY-EXPIRY-" + run.toUpperCase(Locale.ROOT));
@@ -558,7 +558,7 @@ class SixProductLineContractLiveTest {
 
     private record OptionExpiryCase(int id, Participant buyer, Participant maker, String type, String money, long cash) {}
 
-    private void exerciseOptionExpiryMatrix(JdbcTemplate jdbc, JsonNode template) throws Exception {
+    private void exerciseOptionExpiryMatrix(JpaSqlOperations jdbc, JsonNode template) throws Exception {
         var cases = new ArrayList<OptionExpiryCase>();
         var strategies = new ArrayList<String>();
         var expiry = Instant.now().plusSeconds(120);
@@ -691,7 +691,7 @@ class SixProductLineContractLiveTest {
         return userState(core, user).balances().stream().filter(b -> b.asset().equals("USDT")).mapToLong(b -> Math.addExact(b.availableUnits(), b.lockedUnits())).sum();
     }
 
-    private String adminFixture(JdbcTemplate jdbc, String role) throws Exception {
+    private String adminFixture(JpaSqlOperations jdbc, String role) throws Exception {
         return participantFixture(jdbc, role, true).token;
     }
 
@@ -730,7 +730,7 @@ class SixProductLineContractLiveTest {
         System.out.printf("SIX_LINE_SETTINGS_PASS productLine=%s price=true lifecycle=%s%n", line, line != ProductLine.SPOT);
     }
 
-    private Participant participantFixture(JdbcTemplate jdbc, String role, boolean administrator) throws Exception {
+    private Participant participantFixture(JpaSqlOperations jdbc, String role, boolean administrator) throws Exception {
         String email = "qa-" + role + "-" + run + "@surprising.test";
         String password = "SixLine-QA-" + run + "!";
         Long id = jdbc.queryForObject("INSERT INTO gateway_users(email,password_hash,email_verified_at) VALUES (?,?,now()) RETURNING user_id", Long.class,
@@ -744,7 +744,7 @@ class SixProductLineContractLiveTest {
         return new Participant(id, auth);
     }
 
-    private void exerciseSpotAlgoReads(JdbcTemplate jdbc, SurprisingAeronClient core, Participant user,
+    private void exerciseSpotAlgoReads(JpaSqlOperations jdbc, SurprisingAeronClient core, Participant user,
                                        Participant maker, int instrumentId, long bid) throws Exception {
         assertThat(line).isEqualTo(ProductLine.SPOT);
         var before = combinedFunds(core,user.id,maker.id);
@@ -802,7 +802,7 @@ class SixProductLineContractLiveTest {
         return request("POST","/api/v1/gateway/trading/algo",json.writeValueAsString(body),user.token,null,200).path("algoOrderId").asLong();
     }
 
-    private CoreAlgoOrderView awaitAlgo(JdbcTemplate jdbc,long id,int status,long executed,long active) throws Exception {
+    private CoreAlgoOrderView awaitAlgo(JpaSqlOperations jdbc,long id,int status,long executed,long active) throws Exception {
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(40);
         CoreAlgoOrderView last=null;
         do {
@@ -816,7 +816,7 @@ class SixProductLineContractLiveTest {
         throw new AssertionError("algo did not reach expected committed state id="+id+" status="+status+" last="+last);
     }
 
-    private void exerciseTrading(JdbcTemplate jdbc, int instrumentId, JsonNode instrument) throws Exception {
+    private void exerciseTrading(JpaSqlOperations jdbc, int instrumentId, JsonNode instrument) throws Exception {
         Participant user = participantFixture(jdbc, "trader", false);
         Participant maker = participantFixture(jdbc, "maker", false);
         String settlement = line == ProductLine.INVERSE_PERPETUAL || line == ProductLine.INVERSE_DELIVERY ? "BTC" : "USDT";

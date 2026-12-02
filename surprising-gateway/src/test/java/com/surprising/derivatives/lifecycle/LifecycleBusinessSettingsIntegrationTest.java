@@ -18,7 +18,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 class LifecycleBusinessSettingsIntegrationTest {
     private record Instance(LifecycleBusinessSettingsService service, FundingProperties funding,
             LiquidationProperties liquidation, InsuranceProperties insurance, AdlProperties adl) {}
-    private Instance instance(JdbcTemplate jdbc, ProductLine line) {
+    private Instance instance(JpaSqlOperations jdbc, ProductLine line) {
         var risk = new RiskProperties(); risk.setProductLine(line);
         var env = new MockEnvironment().withProperty("surprising.liquidation.execution.enabled", "false")
                 .withProperty("surprising.insurance.coverage.batch-size", "9999")
@@ -47,7 +47,7 @@ class LifecycleBusinessSettingsIntegrationTest {
 
     @ParameterizedTest @EnumSource(value = ProductLine.class, names = "SPOT", mode = EnumSource.Mode.EXCLUDE)
     void settingsSurviveRestartReloadAndRejectPartialOrStaleWrites(ProductLine line) {
-        var jdbc = new JdbcTemplate(new DriverManagerDataSource(System.getenv("LIFECYCLE_TEST_JDBC_URL"), "sixline_qa", "qa"));
+        var jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("LIFECYCLE_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM lifecycle_business_settings WHERE product_line=?", line.name());
         var first = instance(jdbc, line);
         assertThat(first.service.current().settings()).isEqualTo(LifecycleBusinessSettings.initial());

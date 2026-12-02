@@ -2,15 +2,15 @@ package com.surprising.gateway.c2c.repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_security_grants；凭据绑定用户与原登录令牌摘要，不保存令牌或验证码。 */
 @Repository
 public class C2cSecurityGrantRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cSecurityGrantRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cSecurityGrantRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public int deleteExpired(int limit) {
         return jdbc.update("""

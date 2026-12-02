@@ -6,7 +6,7 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.locks.LockSupport;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -26,22 +26,22 @@ public class ProjectionWatermarkWaiter {
         void await(long millis);
     }
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
     private final Clock clock;
     private final WaitStrategy waitStrategy;
     private final int maxAttempts;
 
     @Autowired
-    ProjectionWatermarkWaiter(JdbcTemplate jdbcTemplate) {
+    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) {
         this(jdbcTemplate, Clock.systemUTC(), millis ->
                 LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()), DEFAULT_MAX_ATTEMPTS);
     }
 
-    ProjectionWatermarkWaiter(JdbcTemplate jdbcTemplate, Clock clock, WaitStrategy waitStrategy) {
+    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) {
         this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS);
     }
 
-    ProjectionWatermarkWaiter(JdbcTemplate jdbcTemplate, Clock clock,
+    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock,
                                      WaitStrategy waitStrategy, int maxAttempts) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.clock = Objects.requireNonNull(clock, "clock");

@@ -10,14 +10,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** Affiliate aggregate persistence; no trading balance writes or online Core reads. */
 @Repository
 public class AffiliateRepository {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jdbc;
   private final AffiliateTeamRepository team;
 
   public AffiliateRepository(AffiliateDatabase database) {

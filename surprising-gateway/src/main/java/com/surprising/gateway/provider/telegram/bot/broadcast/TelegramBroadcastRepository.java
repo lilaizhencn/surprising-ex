@@ -5,14 +5,14 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class TelegramBroadcastRepository {
 
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final java.util.function.LongSupplier nanoTime;
     private final java.util.concurrent.ConcurrentHashMap<String, RememberedChat> rememberedChats =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -21,11 +21,11 @@ public class TelegramBroadcastRepository {
     private record RememberedChat(long chatId, long checkedAt) {}
 
     @org.springframework.beans.factory.annotation.Autowired
-    public TelegramBroadcastRepository(JdbcTemplate jdbc) {
+    public TelegramBroadcastRepository(JpaSqlOperations jdbc) {
         this(jdbc, System::nanoTime);
     }
 
-    TelegramBroadcastRepository(JdbcTemplate jdbc, java.util.function.LongSupplier nanoTime) {
+    TelegramBroadcastRepository(JpaSqlOperations jdbc, java.util.function.LongSupplier nanoTime) {
         this.jdbc = jdbc;
         this.nanoTime = nanoTime;
     }

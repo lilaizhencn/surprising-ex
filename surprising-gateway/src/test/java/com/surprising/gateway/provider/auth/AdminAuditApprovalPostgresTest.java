@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,12 +38,12 @@ class AdminAuditApprovalPostgresTest {
         String user = System.getenv("INSTRUMENT_TEST_DB_USER");
         String password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
         String schema = "admin_audit_it_" + UUID.randomUUID().toString().replace("-", "");
-        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        var admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA " + schema);
         try {
             var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?")
                     + "currentSchema=" + schema, user, password);
-            var jdbc = new JdbcTemplate(source);
+            var jdbc = JpaSqlOperations.forDataSource(source);
             var transactions = new TransactionTemplate(new DataSourceTransactionManager(source));
             jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
             jdbc.update("INSERT INTO gateway_users VALUES (101), (102)");

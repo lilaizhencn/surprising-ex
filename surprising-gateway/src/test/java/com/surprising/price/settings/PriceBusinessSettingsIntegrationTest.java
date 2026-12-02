@@ -12,7 +12,7 @@ import com.surprising.price.mark.config.MarkPriceProperties;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfEnvironmentVariable(named = "PRICE_TEST_JDBC_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/sixline_qa")
 class PriceBusinessSettingsIntegrationTest {
     private record Instance(PriceBusinessSettingsService service, IndexPriceProperties index, MarkPriceProperties mark) {}
-    private Instance instance(JdbcTemplate jdbc, ProductLine line) {
+    private Instance instance(JpaSqlOperations jdbc, ProductLine line) {
         var env = new MockEnvironment().withProperty("surprising.price.index.kafka.product-line", line.name())
                 .withProperty("surprising.price.mark.kafka.product-line", line.name())
                 .withProperty("surprising.price.index.calculation.poll-delay-ms", "50")
@@ -35,7 +35,7 @@ class PriceBusinessSettingsIntegrationTest {
     }
     @ParameterizedTest @EnumSource(ProductLine.class)
     void persistsReloadsAndRejectsInvalidSettingsWithoutChangingRuntime(ProductLine line) {
-        var jdbc = new JdbcTemplate(new DriverManagerDataSource(System.getenv("PRICE_TEST_JDBC_URL"), "sixline_qa", "qa"));
+        var jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(System.getenv("PRICE_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM price_business_settings WHERE product_line=?", line.name());
         var first = instance(jdbc, line); var second = instance(jdbc, line);
         assertThat(first.index.getCalculation().getPollDelayMs()).isEqualTo(1000);

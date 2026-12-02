@@ -21,8 +21,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 @EnabledIfEnvironmentVariable(named="INSTRUMENT_TEST_JDBC_URL",matches=".+")
 class C2cQueryPostgresTest {
@@ -97,7 +97,7 @@ class C2cQueryPostgresTest {
     private static C2cUserOrderFilter filter(int limit,int offset) {
         return new C2cUserOrderFilter(C2cUserOrderFilter.Scope.ALL,null,C2cUserOrderFilter.Side.ALL,null,limit,offset);
     }
-    private static final class CountingJdbc extends JdbcTemplate {
+    private static final class CountingJdbc extends JpaSqlOperations {
         private int selects;
         CountingJdbc(DataSource source) {super(source);}
         @Override public <T> List<T> query(String sql,RowMapper<T> mapper,Object... args) {

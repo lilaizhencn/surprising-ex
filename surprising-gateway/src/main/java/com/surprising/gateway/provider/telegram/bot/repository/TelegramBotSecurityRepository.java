@@ -2,7 +2,7 @@ package com.surprising.gateway.provider.telegram.bot.repository;
 
 import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramSecuritySettings;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
@@ -14,9 +14,9 @@ import java.util.Optional;
 @Repository
 public class TelegramBotSecurityRepository {
 
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public TelegramBotSecurityRepository(JdbcTemplate jdbc) {
+    public TelegramBotSecurityRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
 

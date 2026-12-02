@@ -6,16 +6,16 @@ import com.surprising.trading.order.model.OrderSettingsSnapshot;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /** 仅访问 order_business_settings；所有查询与 CAS 更新均限定产品线。 */
 @Repository
 public class OrderBusinessSettingsRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-    public OrderBusinessSettingsRepository(JdbcTemplate jdbc, ObjectMapper json) {
+    public OrderBusinessSettingsRepository(JpaSqlOperations jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
     }

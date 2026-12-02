@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.kafka.config.AbstractKafkaListenerContainerFactory;
 import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,7 +65,7 @@ class LifecycleApplicationContextTest {
                         () -> mock(com.surprising.funding.provider.task.FundingMaintenanceTask.class)) : runner)
                 .withBean("gatewaySharedJsonProducerFactory", org.springframework.kafka.core.ProducerFactory.class,
                         () -> mock(org.springframework.kafka.core.ProducerFactory.class))
-                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
                 .withBean(org.springframework.transaction.PlatformTransactionManager.class,
                         () -> mock(org.springframework.transaction.PlatformTransactionManager.class))
                 .withBean(LifecycleBusinessSettingsService.class.getName(), LifecycleBusinessSettingsService.class, () -> {

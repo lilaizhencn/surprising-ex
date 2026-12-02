@@ -38,7 +38,7 @@ import org.mockito.Mockito;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -51,7 +51,7 @@ class CustodyWithdrawalReconciliationPostgresTest {
 
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private AnnotationConfigApplicationContext applicationContext;
-    private JdbcTemplate jdbcTemplate;
+    private JpaSqlOperations jdbcTemplate;
     private TransactionTemplate transactionTemplate;
     private CustodyWithdrawalRepository repository;
     private CustodyWithdrawalStateService states;
@@ -64,7 +64,7 @@ class CustodyWithdrawalReconciliationPostgresTest {
     @BeforeEach
     void setUp() {
         DataSource dataSource = dataSource();
-        jdbcTemplate = new JdbcTemplate(dataSource);
+        jdbcTemplate = JpaSqlOperations.forDataSource(dataSource);
         walletClient = Mockito.mock(CustodyWalletClient.class);
         spotAccountClient = Mockito.mock(AccountCommandGateway.class);
         createSchema();
@@ -73,7 +73,7 @@ class CustodyWithdrawalReconciliationPostgresTest {
         applicationContext.registerBean(DataSource.class, () -> dataSource);
         applicationContext.registerBean(PlatformTransactionManager.class,
                 () -> new DataSourceTransactionManager(dataSource));
-        applicationContext.registerBean(JdbcTemplate.class, () -> jdbcTemplate);
+        applicationContext.registerBean(JpaSqlOperations.class, () -> jdbcTemplate);
         applicationContext.registerBean(CustodyWalletClient.class, () -> walletClient);
         var products = Mockito.mock(GatewayProductServices.class);
         Mockito.when(products.service(ProductLine.SPOT, AccountCommandGateway.class)).thenReturn(spotAccountClient);

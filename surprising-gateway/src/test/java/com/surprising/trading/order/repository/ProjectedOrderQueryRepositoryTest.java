@@ -17,14 +17,14 @@ import java.sql.ResultSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void boundsLagCursorAndEncodedBytesWithoutCoreFallback() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(12L);
         AtomicReference<String> sql = new AtomicReference<>();
@@ -56,7 +56,7 @@ class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void ordinaryProjectionReadDoesNotWaitWithoutMinimumExportSequence() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         doAnswer(invocation -> List.of())
                 .when(jdbcTemplate).query(any(String.class), any(RowMapper.class), any(Object[].class));
 
@@ -69,7 +69,7 @@ class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void projectionLagIsTypedAndStopsBeforeSelectingRows() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(3L);
 
@@ -84,7 +84,7 @@ class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void stopsBeforeEncodedByteOverflowWithForwardCursor() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(12L);
         doAnswer(invocation -> {
@@ -111,7 +111,7 @@ class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void firstOversizedRowReturnsItsContinuationCursor() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(12L);
         doAnswer(invocation -> {
@@ -150,7 +150,7 @@ class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void configuredEncodedBytesAreCappedAtFourMiB() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
 
         assertThatThrownBy(() -> new AeronOrderProjectionRepository(jdbcTemplate, 4 * 1024 * 1024 + 1))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("4MiB");

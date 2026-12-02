@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 
 class TelegramBroadcastRepositoryTest {
     @Test void remembersOnlySuccessfulWritesAndRechecksAfterThirtySeconds() {
-        var jdbc = mock(JdbcTemplate.class);
+        var jdbc = mock(JpaSqlOperations.class);
         var now = new AtomicLong();
         var repository = new TelegramBroadcastRepository(jdbc, now::get);
         repository.rememberChat("88", 88);
@@ -21,7 +21,7 @@ class TelegramBroadcastRepositoryTest {
         verify(jdbc, times(2)).update(anyString(), eq("88"), eq(99L));
     }
     @Test void failedWriteAndTransactionalWriteCannotPoisonMemo() {
-        var jdbc = mock(JdbcTemplate.class);
+        var jdbc = mock(JpaSqlOperations.class);
         var repository = new TelegramBroadcastRepository(jdbc, () -> 0L);
         when(jdbc.update(anyString(), eq("88"), eq(88L))).thenThrow(new IllegalStateException("offline")).thenReturn(1);
         assertThatThrownBy(() -> repository.rememberChat("88", 88)).isInstanceOf(IllegalStateException.class);
@@ -36,7 +36,7 @@ class TelegramBroadcastRepositoryTest {
         verify(jdbc, times(2)).update(anyString(), eq("99"), eq(99L));
     }
     @Test void memoIsBoundedAndIndependentAcrossNodes() {
-        var jdbc = mock(JdbcTemplate.class);
+        var jdbc = mock(JpaSqlOperations.class);
         var first = new TelegramBroadcastRepository(jdbc, () -> 0L);
         var second = new TelegramBroadcastRepository(jdbc, () -> 0L);
         for (int i = 0; i <= 4096; i++) first.rememberChat("u" + i, i);
@@ -45,7 +45,7 @@ class TelegramBroadcastRepositoryTest {
         verify(jdbc, times(3)).update(anyString(), eq("u0"), eq(0L));
     }
     @Test void refreshLocksParentBeforeSingleAggregateAndDoesNotRecountFixedTotal() {
-        var jdbc = mock(JdbcTemplate.class);
+        var jdbc = mock(JpaSqlOperations.class);
         new TelegramBroadcastRepository(jdbc).refresh(7);
         var order = inOrder(jdbc);
         order.verify(jdbc).queryForObject(contains("FOR UPDATE"), eq(Long.class), eq(7L));

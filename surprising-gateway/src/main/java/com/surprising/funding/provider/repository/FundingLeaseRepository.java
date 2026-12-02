@@ -3,7 +3,7 @@ package com.surprising.funding.provider.repository;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -14,9 +14,9 @@ public class FundingLeaseRepository {
 
     private static final String RATE_MODULE = "funding-rate";
 
-    private final JdbcTemplate jdbcTemplate;
+    private final JpaSqlOperations jdbcTemplate;
 
-    public FundingLeaseRepository(JdbcTemplate jdbcTemplate) {
+    public FundingLeaseRepository(JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

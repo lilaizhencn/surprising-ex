@@ -1,9 +1,9 @@
 package com.surprising.realtime.provider.export.config;
 
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import com.surprising.realtime.provider.export.repository.CommittedOrderRepository;
@@ -22,7 +22,7 @@ public class CommittedProjectionConfiguration {
         var context = new AnnotationConfigApplicationContext();
         context.getEnvironment().getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource(
                 "committed-projection-cli", java.util.Map.of("surprising.trade-export.enabled", "true")));
-        context.registerBean(JdbcTemplate.class, () -> new JdbcTemplate(source));
+        context.registerBean(JpaSqlOperations.class, () -> JpaSqlOperations.forDataSource(source));
         context.registerBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source));
         context.register(CommittedProjectionConfiguration.class);
         try {

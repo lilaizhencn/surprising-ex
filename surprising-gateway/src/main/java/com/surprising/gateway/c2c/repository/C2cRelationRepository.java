@@ -2,15 +2,15 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cProfileRows.Relation;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只写c2c_relations；本人列表的只读关联用途见对应方法。 */
 @Repository
 public class C2cRelationRepository {
-    private final JdbcTemplate jdbc;
+    private final JpaSqlOperations jdbc;
 
-    public C2cRelationRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public C2cRelationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public boolean blockedEitherDirection(long userId, long otherUserId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""

@@ -6,7 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AffiliateTeamRepository {
 
-  private final JdbcTemplate jdbc;
+  private final JpaSqlOperations jdbc;
 
   public AffiliateTeamRepository(AffiliateDatabase database) {
     this.jdbc = database.jdbc();
