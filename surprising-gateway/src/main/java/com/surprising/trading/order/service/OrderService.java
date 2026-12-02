@@ -92,7 +92,6 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 public class OrderService {
 
-    private static final int MAX_CANCEL_BATCH_SIZE = 50;
 
     private final TradingOrderProperties properties;
     private final OrderValidator orderValidator;

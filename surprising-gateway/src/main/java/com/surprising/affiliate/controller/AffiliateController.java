@@ -42,7 +42,7 @@ public class AffiliateController {
     @CurrentUser long user,
     @RequestParam(defaultValue = "") String productLine
   ) {
-    service.register(user, null);
+    service.ensureRegistered(user);
     return service.overview(user, productLine);
   }
 
@@ -70,7 +70,7 @@ public class AffiliateController {
     @RequestParam(required = false) String parentId,
     @RequestParam(defaultValue = "0") String cursor
   ) {
-    service.register(user, null);
+    service.ensureRegistered(user);
     return service.members(
       user,
       parentId == null ? user : AffiliateService.positive(parentId),

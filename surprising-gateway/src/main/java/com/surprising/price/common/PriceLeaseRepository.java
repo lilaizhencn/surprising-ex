@@ -1,28 +1,28 @@
-package com.surprising.price.mark.repository;
+package com.surprising.price.common;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-/** 只负责 {@code price_symbol_leases} 表。 */
+/** 共享 {@code price_symbol_leases} 表租约仓储（基于 JPA EntityManager，指数价与标记价共用）。 */
 @Repository
-public class MarkPriceLeaseRepository {
+public class PriceLeaseRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    @PersistenceContext
+    private EntityManager entityManager;
 
-    public MarkPriceLeaseRepository(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
-
+    @Transactional
     public boolean acquire(String module, String instrumentId, String ownerId, Duration leaseDuration) {
         Instant now = Instant.now();
         Instant leaseUntil = now.plus(leaseDuration);
-        List<Boolean> rows = jdbcTemplate.query("""
+        List<?> rows = entityManager.createNativeQuery("""
                 INSERT INTO price_symbol_leases (module, instrument_id, owner_id, lease_until, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (:module, :instrumentId, :ownerId, :leaseUntil, :now)
                 ON CONFLICT (module, instrument_id) DO UPDATE SET
                     owner_id = EXCLUDED.owner_id,
                     lease_until = EXCLUDED.lease_until,
@@ -30,8 +30,13 @@ public class MarkPriceLeaseRepository {
                 WHERE price_symbol_leases.owner_id = EXCLUDED.owner_id
                    OR price_symbol_leases.lease_until <= EXCLUDED.updated_at
                 RETURNING TRUE
-                """, (rs, rowNum) -> rs.getBoolean(1),
-                module, instrumentId, ownerId, Timestamp.from(leaseUntil), Timestamp.from(now));
+                """)
+                .setParameter("module", module)
+                .setParameter("instrumentId", instrumentId)
+                .setParameter("ownerId", ownerId)
+                .setParameter("leaseUntil", Timestamp.from(leaseUntil))
+                .setParameter("now", Timestamp.from(now))
+                .getResultList();
         return !rows.isEmpty() && Boolean.TRUE.equals(rows.get(0));
     }
 }

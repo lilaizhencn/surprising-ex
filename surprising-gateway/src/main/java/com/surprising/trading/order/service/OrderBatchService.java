@@ -205,14 +205,20 @@ final class OrderBatchService {
                 } catch (RuntimeException exception) {
                     response = failedCancelBatch(chunkRequests, exception.getMessage());
                 }
+                OrderBatchItemResponse[] byIndex = new OrderBatchItemResponse[chunk.size()];
+                for (OrderBatchItemResponse value : response.results()) {
+                    if (value != null && value.index() >= 0 && value.index() < byIndex.length
+                            && byIndex[value.index()] == null) {
+                        byIndex[value.index()] = value;
+                    }
+                }
                 for (int localIndex = 0; localIndex < chunk.size(); localIndex++) {
-                    int resultIndex = localIndex;
                     IndexedCancelRequest indexed = chunk.get(localIndex);
-                    OrderBatchItemResponse item = response.results().stream()
-                            .filter(value -> value != null && value.index() == resultIndex)
-                            .findFirst()
-                            .orElseGet(() -> new OrderBatchItemResponse(resultIndex, false,
-                                    "batch cancellation result is missing", null));
+                    OrderBatchItemResponse item = byIndex[localIndex];
+                    if (item == null) {
+                        item = new OrderBatchItemResponse(localIndex, false,
+                                "batch cancellation result is missing", null);
+                    }
                     results.add(new OrderBatchItemResponse(indexed.index(), item.success(), item.message(),
                             item.order()));
                 }

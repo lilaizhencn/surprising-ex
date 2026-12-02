@@ -1,40 +1,17 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.adminMetadata;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.readBody;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+
+import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AdminAuthService;
-import com.surprising.gateway.provider.auth.service.AuthService;
-
-import com.surprising.gateway.provider.auth.model.AdminApprovalCreateRequest;
-import com.surprising.gateway.provider.auth.model.AdminApprovalDecisionRequest;
-import com.surprising.gateway.provider.auth.model.AdminApprovalQueryResponse;
-import com.surprising.gateway.provider.auth.model.AdminApprovalResponse;
-import com.surprising.gateway.provider.auth.model.AdminPermissionQueryResponse;
-import com.surprising.gateway.provider.auth.model.AdminSessionQueryResponse;
-import com.surprising.gateway.provider.auth.model.AdminRolePermissionsRequest;
-import com.surprising.gateway.provider.auth.model.AdminRolePermissionsResponse;
-import com.surprising.gateway.provider.auth.model.AdminRoleQueryResponse;
-import com.surprising.gateway.provider.auth.model.AdminSessionRevokeResponse;
-import com.surprising.gateway.provider.auth.model.AdminUserQueryResponse;
-import com.surprising.gateway.provider.auth.model.AdminUserRolesRequest;
-import com.surprising.gateway.provider.auth.model.AdminUserStatusRequest;
-import com.surprising.gateway.provider.auth.model.AdminOperationLogQueryResponse;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.LoginLogQueryResponse;
+import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.core.JacksonException;
+import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
@@ -60,65 +37,43 @@ public class AdminAuthController {
                                         @RequestParam(value = "limit", defaultValue = "100") int limit,
                                         @RequestParam(value = "cursor", required = false) String cursor,
                                         @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            return adminAuthService.adminUsers(authorization, AuthPageRequestBinding.userFilter(query, status),
-                    AuthPageRequestBinding.created(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminAuthService.adminUsers(authorization, AuthPageRequestBinding.userFilter(query, status),
+                AuthPageRequestBinding.created(limit, cursor, sort)));
     }
 
     @GetMapping("/users/{userId}")
     public AuthenticatedUser user(@RequestHeader("Authorization") String authorization,
                                   @PathVariable("userId") long userId) {
-        try {
-            return adminAuthService.adminUser(authorization, userId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.NOT_FOUND, HttpStatus.FORBIDDEN, () -> adminAuthService.adminUser(authorization, userId));
     }
 
     @GetMapping("/sessions")
-    public AdminSessionQueryResponse sessions(
-            @RequestHeader("Authorization") String authorization,
-            @RequestParam(value = "userId", required = false) Long userId,
-            @RequestParam(value = "active", required = false) Boolean active,
-            @RequestParam(value = "limit", defaultValue = "100") int limit,
-            @RequestParam(value = "cursor", required = false) String cursor,
-            @RequestParam(value = "sort", required = false) String sort) {
-        try {
+    public AdminSessionQueryResponse sessions(@RequestHeader("Authorization") String authorization,
+                                              @RequestParam(value = "userId", required = false) Long userId,
+                                              @RequestParam(value = "active", required = false) Boolean active,
+                                              @RequestParam(value = "limit", defaultValue = "100") int limit,
+                                              @RequestParam(value = "cursor", required = false) String cursor,
+                                              @RequestParam(value = "sort", required = false) String sort) {
+        return run(() -> {
             AuthPageRequestBinding.sessionUser(userId);
             return adminAuthService.adminSessions(authorization, userId, active,
                     AuthPageRequestBinding.created(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @GetMapping("/users/{userId}/sessions")
-    public AdminSessionQueryResponse userSessions(
-            @RequestHeader("Authorization") String authorization,
-            @PathVariable("userId") long userId,
-            @RequestParam(value = "active", required = false) Boolean active,
-            @RequestParam(value = "limit", defaultValue = "100") int limit,
-            @RequestParam(value = "cursor", required = false) String cursor,
-            @RequestParam(value = "sort", required = false) String sort) {
-        try {
+    public AdminSessionQueryResponse userSessions(@RequestHeader("Authorization") String authorization,
+                                                  @PathVariable("userId") long userId,
+                                                  @RequestParam(value = "active", required = false) Boolean active,
+                                                  @RequestParam(value = "limit", defaultValue = "100") int limit,
+                                                  @RequestParam(value = "cursor", required = false) String cursor,
+                                                  @RequestParam(value = "sort", required = false) String sort) {
+        return run(() -> {
             adminAuthService.adminUser(authorization, userId);
             AuthPageRequestBinding.sessionUser(userId);
             return adminAuthService.adminSessions(authorization, userId, active,
                     AuthPageRequestBinding.created(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/sessions/{sessionId}/revoke")
@@ -126,14 +81,10 @@ public class AdminAuthController {
                                                     @PathVariable("sessionId") long sessionId,
                                                     @RequestBody(required = false) byte[] body,
                                                     HttpServletRequest httpRequest) {
-        try {
+        return run(() -> {
             requireLocalAdminApproval(authorization, httpRequest, body);
             return adminAuthService.revokeSession(authorization, sessionId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/users/{userId}/sessions/revoke")
@@ -141,14 +92,10 @@ public class AdminAuthController {
                                                          @PathVariable("userId") long userId,
                                                          @RequestBody(required = false) byte[] body,
                                                          HttpServletRequest httpRequest) {
-        try {
+        return run(() -> {
             requireLocalAdminApproval(authorization, httpRequest, body);
             return adminAuthService.revokeUserSessions(authorization, userId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/users/{userId}/status")
@@ -156,16 +103,12 @@ public class AdminAuthController {
                                           @PathVariable("userId") long userId,
                                           @RequestBody byte[] body,
                                           HttpServletRequest httpRequest) {
-        try {
-            AdminUserStatusRequest request = readBody(body, AdminUserStatusRequest.class);
+        return run(() -> {
+            AdminUserStatusRequest request = readBody(objectMapper, body, AdminUserStatusRequest.class);
             requireLocalAdminApproval(authorization, httpRequest, body);
             return adminAuthService.updateUserStatus(authorization, userId, request.status(),
                     request.reason(), request.frozenUntil());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/users/{userId}/roles")
@@ -173,16 +116,12 @@ public class AdminAuthController {
                                           @PathVariable("userId") long userId,
                                           @RequestBody byte[] body,
                                           HttpServletRequest httpRequest) {
-        try {
-            AdminUserRolesRequest request = readBody(body, AdminUserRolesRequest.class);
+        return run(() -> {
+            AdminUserRolesRequest request = readBody(objectMapper, body, AdminUserRolesRequest.class);
             var roles = AuthRequestBinding.roles(request.roles());
             requireLocalAdminApproval(authorization, httpRequest, body);
             return adminAuthService.replaceUserRoles(authorization, userId, roles);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @GetMapping("/audit/login-logs")
@@ -192,14 +131,8 @@ public class AdminAuthController {
                                            @RequestParam(value = "limit", defaultValue = "100") int limit,
                                            @RequestParam(value = "cursor", required = false) String cursor,
                                            @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            return adminAuthService.loginLogs(authorization, userId, AuditLogRequestBinding.result(result),
-                    AuditLogRequestBinding.page(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminAuthService.loginLogs(authorization, userId, AuditLogRequestBinding.result(result),
+                AuditLogRequestBinding.page(limit, cursor, sort)));
     }
 
     @GetMapping("/audit/operations")
@@ -211,51 +144,29 @@ public class AdminAuthController {
                                                         @RequestParam(value = "limit", defaultValue = "100") int limit,
                                                         @RequestParam(value = "cursor", required = false) String cursor,
                                                         @RequestParam(value = "sort", required = false) String sort) {
-        try {
+        return run(() -> {
             var page = adminApprovalService.operationLogs(
                     authorization, adminUserId, AuditLogRequestBinding.service(service),
                     AuditLogRequestBinding.method(method), success, AuditLogRequestBinding.page(limit, cursor, sort));
             return new AdminOperationLogQueryResponse(page.items().size(), page.items(),
                     page.nextCursor(), page.hasMore(), page.sort(), page.limit());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @GetMapping("/roles")
     public AdminRoleQueryResponse roles(@RequestHeader("Authorization") String authorization) {
-        try {
-            return adminAuthService.adminRoles(authorization);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminAuthService.adminRoles(authorization));
     }
 
     @GetMapping("/permissions")
     public AdminPermissionQueryResponse permissions(@RequestHeader("Authorization") String authorization) {
-        try {
-            return adminAuthService.adminPermissions(authorization);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminAuthService.adminPermissions(authorization));
     }
 
     @GetMapping("/roles/{roleCode}/permissions")
     public AdminRolePermissionsResponse rolePermissions(@RequestHeader("Authorization") String authorization,
                                                         @PathVariable("roleCode") String roleCode) {
-        try {
-            return adminAuthService.adminRolePermissions(authorization, com.surprising.gateway.provider.auth.utils.AuthCodeFormats.role(roleCode));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminAuthService.adminRolePermissions(authorization, AuthCodeFormats.role(roleCode)));
     }
 
     @PostMapping("/roles/{roleCode}/permissions")
@@ -263,28 +174,19 @@ public class AdminAuthController {
                                                                @PathVariable("roleCode") String roleCode,
                                                                @RequestBody byte[] body,
                                                                HttpServletRequest httpRequest) {
-        try {
-            AdminRolePermissionsRequest request = AuthRequestBinding.permissions(readBody(body, AdminRolePermissionsRequest.class));
-            String normalizedRole = com.surprising.gateway.provider.auth.utils.AuthCodeFormats.role(roleCode);
+        return run(() -> {
+            AdminRolePermissionsRequest request = AuthRequestBinding.permissions(
+                    readBody(objectMapper, body, AdminRolePermissionsRequest.class));
+            String normalizedRole = AuthCodeFormats.role(roleCode);
             requireLocalAdminApproval(authorization, httpRequest, body);
             return adminAuthService.replaceRolePermissions(authorization, normalizedRole, request);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/approvals")
     public AdminApprovalResponse createApproval(@RequestHeader("Authorization") String authorization,
                                                 @Valid @RequestBody AdminApprovalCreateRequest request) {
-        try {
-            return adminApprovalService.create(authorization, AdminApprovalRequestBinding.create(request));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminApprovalService.create(authorization, AdminApprovalRequestBinding.create(request)));
     }
 
     @GetMapping("/approvals")
@@ -296,73 +198,36 @@ public class AdminAuthController {
                                                 @RequestParam(value = "limit", defaultValue = "100") int limit,
                                                 @RequestParam(value = "cursor", required = false) String cursor,
                                                 @RequestParam(value = "sort", required = false) String sort) {
-        try {
+        return run(() -> {
             var page = adminApprovalService.approvals(
                     authorization, AuthPageRequestBinding.approvalStatus(status), requesterUserId, approverUserId,
                     AuthPageRequestBinding.approvalService(service), AuthPageRequestBinding.requested(limit, cursor, sort));
             return new AdminApprovalQueryResponse(page.items().size(), page.items(),
                     page.nextCursor(), page.hasMore(), page.sort(), page.limit());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/approvals/{approvalId}/approve")
     public AdminApprovalResponse approve(@RequestHeader("Authorization") String authorization,
                                          @PathVariable("approvalId") long approvalId,
                                          @Valid @RequestBody(required = false) AdminApprovalDecisionRequest request) {
-        try {
-            return adminApprovalService.approve(
-                    authorization, approvalId, AdminApprovalRequestBinding.decisionReason(request == null ? null : request.reason()));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> adminApprovalService.approve(
+                authorization, approvalId, AdminApprovalRequestBinding.decisionReason(request == null ? null : request.reason())));
     }
 
     @PostMapping("/approvals/{approvalId}/reject")
     public AdminApprovalResponse reject(@RequestHeader("Authorization") String authorization,
                                         @PathVariable("approvalId") long approvalId,
                                         @Valid @RequestBody(required = false) AdminApprovalDecisionRequest request) {
-        try {
-            return adminApprovalService.reject(
-                    authorization, approvalId, AdminApprovalRequestBinding.decisionReason(request == null ? null : request.reason()));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
-    }
-
-    private <T> T readBody(byte[] body, Class<T> type) {
-        try {
-            return objectMapper.readValue(body == null ? new byte[0] : body, type);
-        } catch (JacksonException ex) {
-            throw new IllegalArgumentException("invalid request body", ex);
-        }
+        return run(() -> adminApprovalService.reject(
+                authorization, approvalId, AdminApprovalRequestBinding.decisionReason(request == null ? null : request.reason())));
     }
 
     private void requireLocalAdminApproval(String authorization, HttpServletRequest request, byte[] body) {
-        try {
-            adminApprovalService.consumeLocalApproval(
-                    authorization,
-                    "gateway-admin",
-                    requestMetadata(request),
-                    body);
-        } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
-        }
+        adminApprovalService.consumeLocalApproval(
+                authorization,
+                "gateway-admin",
+                adminMetadata(request, adminApprovalService.approvalHeaderName()),
+                body);
     }
-
-    private AdminRequestMetadata requestMetadata(HttpServletRequest request) {
-        return new AdminRequestMetadata(
-                AdminApprovalRequestBinding.reference(request.getHeader(adminApprovalService.approvalHeaderName())),
-                request.getMethod(),
-                request.getRequestURI(),
-                request.getQueryString());
-    }
-
 }

@@ -5,7 +5,11 @@ import com.surprising.candlestick.api.model.CandleStatus;
 import com.surprising.candlestick.api.model.CandleUpdatedEvent;
 import java.math.BigDecimal;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 
+@Getter
+@Setter
 public class CandleRollupAccumulator {
     private String instrumentId;
     private String period;
@@ -89,45 +93,4 @@ public class CandleRollupAccumulator {
                 baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence,
                 complete ? CandleStatus.CLOSED : CandleStatus.PARTIAL, updatedAt, emittedAt, null, null);
     }
-
-    public String getInstrumentId() { return instrumentId; }
-    public void setInstrumentId(String instrumentId) { this.instrumentId = instrumentId; }
-    public String getPeriod() { return period; }
-    public void setPeriod(String period) { this.period = period; }
-    public Instant getOpenTime() { return openTime; }
-    public void setOpenTime(Instant openTime) { this.openTime = openTime; }
-    public Instant getCloseTime() { return closeTime; }
-    public void setCloseTime(Instant closeTime) { this.closeTime = closeTime; }
-    public BigDecimal getOpenPrice() { return openPrice; }
-    public void setOpenPrice(BigDecimal openPrice) { this.openPrice = openPrice; }
-    public BigDecimal getHighPrice() { return highPrice; }
-    public void setHighPrice(BigDecimal highPrice) { this.highPrice = highPrice; }
-    public BigDecimal getLowPrice() { return lowPrice; }
-    public void setLowPrice(BigDecimal lowPrice) { this.lowPrice = lowPrice; }
-    public BigDecimal getClosePrice() { return closePrice; }
-    public void setClosePrice(BigDecimal closePrice) { this.closePrice = closePrice; }
-    public BigDecimal getBaseVolume() { return baseVolume; }
-    public void setBaseVolume(BigDecimal baseVolume) { this.baseVolume = baseVolume; }
-    public BigDecimal getQuoteVolume() { return quoteVolume; }
-    public void setQuoteVolume(BigDecimal quoteVolume) { this.quoteVolume = quoteVolume; }
-    public long getTradeCount() { return tradeCount; }
-    public void setTradeCount(long tradeCount) { this.tradeCount = tradeCount; }
-    public String getFirstTradeId() { return firstTradeId; }
-    public void setFirstTradeId(String firstTradeId) { this.firstTradeId = firstTradeId; }
-    public String getLastTradeId() { return lastTradeId; }
-    public void setLastTradeId(String lastTradeId) { this.lastTradeId = lastTradeId; }
-    public Long getFirstSequence() { return firstSequence; }
-    public void setFirstSequence(Long firstSequence) { this.firstSequence = firstSequence; }
-    public Long getLastSequence() { return lastSequence; }
-    public void setLastSequence(Long lastSequence) { this.lastSequence = lastSequence; }
-    public Instant getFirstMinute() { return firstMinute; }
-    public void setFirstMinute(Instant firstMinute) { this.firstMinute = firstMinute; }
-    public Instant getLastMinute() { return lastMinute; }
-    public void setLastMinute(Instant lastMinute) { this.lastMinute = lastMinute; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
-    public boolean isComplete() { return complete; }
-    public void setComplete(boolean complete) { this.complete = complete; }
-    public CandleUpdatedEvent getActiveMinute() { return activeMinute; }
-    public void setActiveMinute(CandleUpdatedEvent activeMinute) { this.activeMinute = activeMinute; }
 }

@@ -10,8 +10,8 @@ import com.surprising.price.api.model.SourceStatus;
 import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
-import com.surprising.price.index.repository.IndexPriceLeaseRepository;
-import com.surprising.price.index.repository.IndexPriceSequenceRepository;
+import com.surprising.price.common.PriceLeaseRepository;
+import com.surprising.price.common.PriceSequenceRepository;
 import com.surprising.price.mark.service.MarkPriceService;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,8 +35,8 @@ public class IndexPriceService {
     private final ExternalSpotPriceClient externalSpotPriceClient;
     private final LatestSourceQuoteStore latestSourceQuoteStore;
     private final IndexPriceCalculator indexPriceCalculator;
-    private final IndexPriceLeaseRepository leaseRepository;
-    private final IndexPriceSequenceRepository sequenceRepository;
+    private final PriceLeaseRepository leaseRepository;
+    private final PriceSequenceRepository sequenceRepository;
     private final LatestIndexPriceCache latestIndexPriceCache;
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final MarkPriceService markPriceService;
@@ -48,8 +48,8 @@ public class IndexPriceService {
                              ExternalSpotPriceClient externalSpotPriceClient,
                              LatestSourceQuoteStore latestSourceQuoteStore,
                              IndexPriceCalculator indexPriceCalculator,
-                             IndexPriceLeaseRepository leaseRepository,
-                             IndexPriceSequenceRepository sequenceRepository,
+                             PriceLeaseRepository leaseRepository,
+                             PriceSequenceRepository sequenceRepository,
                              LatestIndexPriceCache latestIndexPriceCache,
                              @Qualifier("indexKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
                              MarkPriceService markPriceService,

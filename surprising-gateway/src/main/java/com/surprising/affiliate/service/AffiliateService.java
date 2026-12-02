@@ -32,6 +32,15 @@ public class AffiliateService {
     this.reads = new Semaphore(properties.getConcurrentReads());
   }
 
+  /** Read-side fast path: avoids opening a write transaction when profile already exists with a short code. */
+  public Profile ensureRegistered(long userId) {
+    var existing = repository.findProfile(userId);
+    if (existing.isPresent() && existing.get().inviteCode().length() <= 12) {
+      return existing.get();
+    }
+    return register(userId, null);
+  }
+
   @Transactional
   public Profile register(long userId, String code) {
     if (code == null || code.isBlank()) {
@@ -46,8 +55,9 @@ public class AffiliateService {
       }
     }
     repository.lock();
-    repository.ensureProfile(userId, nextShortCode());
-    repository.shortenInviteCodeIfLong(userId, nextShortCode());
+    String shortCode = nextShortCode();
+    repository.ensureProfile(userId, shortCode);
+    repository.shortenInviteCodeIfLong(userId, shortCode);
     if (code != null && !code.isBlank()) accept(userId, code);
     return repository.profile(userId);
   }

@@ -1,20 +1,12 @@
 package com.surprising.liquidation.provider.service;
 
+import static com.surprising.derivatives.lifecycle.support.AeronGatewaySupport.*;
+
 import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.protocol.ContinueRiskScanCommand;
-import com.surprising.aeron.protocol.CoreLiquidationBatchResultCodec;
-import com.surprising.aeron.protocol.CoreLiquidationBatchResultView;
-import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreRiskScanControlCodec;
-import com.surprising.aeron.protocol.CoreRiskScanControlView;
-import com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.TradingCommandCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
-import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -30,13 +22,9 @@ public class LiquidationAeronGateway {
     }
 
     public CoreLiquidationWorkView work(long afterLiquidationId, int limit, int maxBytes) {
-        var response = clients.query(CoreMessageType.LIQUIDATION_WORK_QUERY, UUID.randomUUID(), 0,
-                CoreLiquidationWorkCodec.encodeQuery(properties.getProductLine(),
-                        CoreLiquidationWorkView.Purpose.EXECUTION, afterLiquidationId, limit, maxBytes));
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron liquidation work query failed");
-        }
-        return CoreLiquidationWorkCodec.decodeWork(response.data());
+        return queryLiquidationWork(clients, properties.getProductLine(),
+                CoreLiquidationWorkView.Purpose.EXECUTION, afterLiquidationId, limit, maxBytes,
+                false, "Aeron liquidation work query failed");
     }
 
     public CoreLiquidationBatchResultView executeBatch(CoreLiquidationWorkView work,
@@ -47,28 +35,21 @@ public class LiquidationAeronGateway {
         // A risk page can advance within the same lastUserId (lane/position cursor).
         // Each new scheduling attempt is a new command; transport retries retain this id.
         UUID commandId = command.riskScanContinuation() == null ? stableBatchCommandId(payload) : UUID.randomUUID();
-        var response = clients.command(CoreMessageType.EXECUTE_LIQUIDATION_BATCH, commandId, 0,
-                payload);
-        if (response.commandStatus() != ResponseStatus.APPLIED && response.commandStatus() != ResponseStatus.DUPLICATE) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron liquidation batch rejected");
-        }
+        var response = commandApplied(clients, CoreMessageType.EXECUTE_LIQUIDATION_BATCH, commandId, payload,
+                true, "Aeron liquidation batch rejected");
         return CoreLiquidationBatchResultCodec.decode(response.data());
     }
 
     public CoreRiskScanControlView riskScanControl() {
-        var response = clients.query(CoreMessageType.RISK_SCAN_CONTROL_QUERY, UUID.randomUUID(), 0, new byte[0]);
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron risk scan control query failed");
-        }
+        var response = queryOk(clients, CoreMessageType.RISK_SCAN_CONTROL_QUERY, new byte[0],
+                "Aeron risk scan control query failed");
         return CoreRiskScanControlCodec.decodeView(response.data());
     }
 
     public void continueRiskScan(int maxUsers) {
-        var response = clients.command(CoreMessageType.CONTINUE_RISK_SCAN, UUID.randomUUID(), 0,
-                TradingCommandCodec.encodeContinueRiskScan(new ContinueRiskScanCommand(maxUsers)));
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron risk scan continuation rejected");
-        }
+        commandApplied(clients, CoreMessageType.CONTINUE_RISK_SCAN, UUID.randomUUID(),
+                TradingCommandCodec.encodeContinueRiskScan(new ContinueRiskScanCommand(maxUsers)),
+                false, "Aeron risk scan continuation rejected");
     }
 
     UUID stableBatchCommandId(byte[] canonicalPayload) {
@@ -77,5 +58,4 @@ public class LiquidationAeronGateway {
                 .putInt(productLine.length).put(productLine).put(canonicalPayload);
         return UUID.nameUUIDFromBytes(identity.array());
     }
-
 }

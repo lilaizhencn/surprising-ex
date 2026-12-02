@@ -61,6 +61,10 @@ public record InstrumentResponse(
 
     public InstrumentResponse {
         if (instrumentId <= 0) throw new IllegalArgumentException("instrumentId must be positive");
+        supportedOrderTypes = supportedOrderTypes == null ? List.of() : List.copyOf(supportedOrderTypes);
+        supportedTimeInForce = supportedTimeInForce == null ? List.of() : List.copyOf(supportedTimeInForce);
+        riskLimitBrackets = riskLimitBrackets == null ? List.of() : List.copyOf(riskLimitBrackets);
+        indexSources = indexSources == null ? List.of() : List.copyOf(indexSources);
     }
 
     public InstrumentResponse(
@@ -121,31 +125,12 @@ public record InstrumentResponse(
     }
 
     /**
-     * 创建不可变的完整合约快照，避免下游缓存保留可变集合引用。
+     * 校验非空并返回不可变合约快照（所有集合已在紧凑构造器中不可变复制，零拷贝复用）。
      */
     public static InstrumentResponse immutableCopy(InstrumentResponse value) {
         if (value == null) {
             throw new IllegalArgumentException("instrument snapshot is required");
         }
-        return new InstrumentResponse(
-                value.instrumentId(), value.baseAssetId(), value.quoteAssetId(), value.settleAssetId(), value.contractValueAssetId(), value.symbol(), value.changeId(), value.instrumentType(), value.contractType(),
-                value.baseAsset(), value.quoteAsset(), value.settleAsset(), value.contractMultiplierPpm(),
-                value.contractValueAsset(), value.priceTickUnits(), value.quantityStepUnits(),
-                value.minQuantitySteps(), value.maxQuantitySteps(), value.minNotionalUnits(),
-                value.maxNotionalUnits(), value.notionalMultiplierUnits(), value.pricePrecision(),
-                value.quantityPrecision(),
-                value.supportedOrderTypes() == null ? List.of() : List.copyOf(value.supportedOrderTypes()),
-                value.supportedTimeInForce() == null ? List.of() : List.copyOf(value.supportedTimeInForce()),
-                value.postOnlyEnabled(), value.reduceOnlyEnabled(), value.marketOrderEnabled(),
-                value.maxLeveragePpm(), value.initialMarginRatePpm(), value.maintenanceMarginRatePpm(),
-                value.makerFeeRatePpm(), value.takerFeeRatePpm(), value.maxPositionNotionalUnits(),
-                value.userOpenInterestLimitRatePpm(), value.userOpenInterestLimitFloorUnits(),
-                value.fundingIntervalHours(), value.interestRatePpm(), value.fundingRateCapPpm(),
-                value.fundingRateFloorPpm(), value.impactNotionalUnits(), value.minValidIndexSources(),
-                value.expiryTime(), value.deliveryTime(), value.underlyingInstrumentId(), value.underlyingProductLine(), value.strikePriceUnits(),
-                value.optionType(), value.optionExerciseStyle(), value.settlementMethod(), value.status(),
-                value.effectiveTime(), value.createdAt(), value.updatedAt(),
-                value.riskLimitBrackets() == null ? List.of() : List.copyOf(value.riskLimitBrackets()),
-                value.indexSources() == null ? List.of() : List.copyOf(value.indexSources()), value.lastChangeId());
+        return value;
     }
 }

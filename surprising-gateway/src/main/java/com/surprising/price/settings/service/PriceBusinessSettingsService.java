@@ -1,5 +1,6 @@
 package com.surprising.price.settings.service;
 
+import com.surprising.price.common.PriceCoordinationProperties;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.settings.model.PriceBusinessSettings;
@@ -78,8 +79,8 @@ public class PriceBusinessSettingsService {
         var webSocket = json.convertValue(index.getWebSocket(), IndexPriceProperties.WebSocket.class);
         var fiat = new IndexPriceProperties.Fiat();
         var stable = new IndexPriceProperties.StableCoin();
-        var indexCoordination = new IndexPriceProperties.Coordination();
-        var markCoordination = new MarkPriceProperties.Coordination();
+        var indexCoordination = new PriceCoordinationProperties();
+        var markCoordination = new PriceCoordinationProperties();
         indexCoordination.setNodeId(index.getCoordination().getNodeId());
         markCoordination.setNodeId(mark.getCoordination().getNodeId());
         indexCalculation.setPollDelayMs(values.indexPollDelayMs());

@@ -108,14 +108,7 @@ public final class TradingControllerSupport {
     }
 
     public static String activeInstrument(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            return null;
-        }
-        String value = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!InstrumentIds.valid(value)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
-        return value;
+        return normalizeOptionalSymbol(instrumentId);
     }
 
     public static <T> T call(Supplier<T> action) {

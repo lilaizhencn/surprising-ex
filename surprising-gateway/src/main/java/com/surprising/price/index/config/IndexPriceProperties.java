@@ -3,6 +3,8 @@ package com.surprising.price.index.config;
 import lombok.Getter;
 import lombok.Setter;
 
+import com.surprising.price.common.PriceAuditProperties;
+import com.surprising.price.common.PriceCoordinationProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import java.math.BigDecimal;
@@ -31,9 +33,9 @@ public class IndexPriceProperties {
     @Setter
     private volatile Fiat fiat = new Fiat();
     @Setter
-    private volatile Coordination coordination = new Coordination();
+    private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
     @Setter
-    private Audit audit = new Audit();
+    private PriceAuditProperties audit = new PriceAuditProperties();
     private List<String> requiredInstrumentIds = List.of();
 
     public ProductLine getProductLine() {
@@ -158,25 +160,6 @@ public class IndexPriceProperties {
         private String path = "/products/USDT-USD/ticker";
         private String parser = "COINBASE_TICKER";
         private BigDecimal fallbackRate = BigDecimal.ONE;
-
-    }
-
-    @Getter
-    @Setter
-    public static class Coordination {
-        private boolean enabled = true;
-        private String nodeId;
-        private Duration leaseDuration = Duration.ofSeconds(15);
-
-    }
-
-    @Getter
-    @Setter
-    public static class Audit {
-        private Duration retention = Duration.ofDays(3);
-        private long cleanupDelayMs = Duration.ofMinutes(1).toMillis();
-        private int cleanupBatchSize = 10_000;
-        private int maxBatchesPerRun = 10;
 
     }
 

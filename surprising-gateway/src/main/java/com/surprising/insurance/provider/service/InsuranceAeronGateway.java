@@ -1,13 +1,11 @@
 package com.surprising.insurance.provider.service;
 
+import static com.surprising.derivatives.lifecycle.support.AeronGatewaySupport.*;
+
 import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
 import com.surprising.aeron.protocol.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreMessageType;
+import com.surprising.aeron.protocol.CoreStateQueryCodec;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
@@ -20,25 +18,18 @@ public class InsuranceAeronGateway {
     private final ProductLine productLine;
 
     public InsuranceAeronGateway(InsuranceProperties properties, AeronClientPool clients) {
-        productLine = properties.getProductLine();
+        this.productLine = properties.getProductLine();
         this.clients = clients;
     }
 
     public CoreLiquidationWorkView resolutionWork(CoreLiquidationWorkView.Purpose purpose,
-                                                   long afterLiquidationId, int limit, int maxBytes) {
-        CoreResponse response = clients.query(CoreMessageType.LIQUIDATION_WORK_QUERY, UUID.randomUUID(), 0,
-                CoreLiquidationWorkCodec.encodeQuery(productLine, purpose, afterLiquidationId, limit, maxBytes));
-        if (response.status() != ResponseStatus.OK || response.resultCode() != CoreResultCode.NONE) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron insurance work query failed");
-        }
-        return CoreLiquidationWorkCodec.decodeWork(response.data());
+                                                  long afterLiquidationId, int limit, int maxBytes) {
+        return queryLiquidationWork(clients, productLine, purpose, afterLiquidationId, limit, maxBytes,
+                true, "Aeron insurance work query failed");
     }
 
     public void command(CoreMessageType type, UUID commandId, byte[] payload) {
-        CoreResponse response = clients.command(type, commandId, 0, payload);
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron insurance command rejected");
-        }
+        commandApplied(clients, type, commandId, payload, false, "Aeron insurance command rejected");
     }
 
     public long balance(String asset) {
@@ -48,11 +39,7 @@ public class InsuranceAeronGateway {
     }
 
     public byte[] systemFunds() {
-        CoreResponse response = clients.query(CoreMessageType.TREASURY_STATE_QUERY, UUID.randomUUID(), 0, new byte[0]);
-        if (response.status() != ResponseStatus.OK || response.resultCode() != CoreResultCode.NONE) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron treasury query failed");
-        }
-        return response.data();
+        return queryOk(clients, CoreMessageType.TREASURY_STATE_QUERY, new byte[0], true,
+                "Aeron treasury query failed").data();
     }
-
 }

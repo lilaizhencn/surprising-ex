@@ -2,9 +2,7 @@ package com.surprising.price.index.task;
 
 import com.surprising.price.index.service.ExchangeRateService;
 import com.surprising.price.index.service.ExternalSpotConnectionService;
-import com.surprising.price.index.service.IndexPriceAuditRetentionService;
 import com.surprising.price.index.service.IndexPriceService;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.context.annotation.DependsOn;
 
@@ -15,19 +13,15 @@ import org.springframework.context.annotation.DependsOn;
 @DependsOn("priceBusinessSettingsService")
 public class IndexPriceMaintenanceTask {
 
-
     private final ExternalSpotConnectionService externalSpotConnectionService;
     private final ExchangeRateService exchangeRateService;
-    private final IndexPriceAuditRetentionService auditRetentionService;
     private final IndexPriceService indexPriceService;
 
     public IndexPriceMaintenanceTask(ExternalSpotConnectionService externalSpotConnectionService,
                                      ExchangeRateService exchangeRateService,
-                                     IndexPriceAuditRetentionService auditRetentionService,
                                      IndexPriceService indexPriceService) {
         this.externalSpotConnectionService = externalSpotConnectionService;
         this.exchangeRateService = exchangeRateService;
-        this.auditRetentionService = auditRetentionService;
         this.indexPriceService = indexPriceService;
     }
 

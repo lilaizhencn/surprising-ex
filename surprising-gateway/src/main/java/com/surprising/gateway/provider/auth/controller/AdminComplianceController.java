@@ -1,49 +1,32 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.adminMetadata;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.readBody;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.runVoid;
+
+import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
 import com.surprising.gateway.provider.compliance.por.model.PorModels.PorSnapshotSummary;
 import com.surprising.gateway.provider.compliance.por.service.ProofOfReservesService;
-
-import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
-
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.AmlCase;
-import com.surprising.gateway.provider.auth.model.AmlCaseCreateRequest;
-import com.surprising.gateway.provider.auth.model.AmlCaseStatusUpdateRequest;
-import com.surprising.gateway.provider.auth.model.ComplianceUserSummary;
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.KycUpdateRequest;
-import com.surprising.gateway.provider.auth.model.RiskTag;
-import com.surprising.gateway.provider.auth.model.RiskTagCreateRequest;
 import com.surprising.gateway.provider.exception.KycDocumentNotFoundException;
 import com.surprising.gateway.provider.exception.KycDocumentStorageException;
+import com.surprising.trading.api.utils.AdminCursorPage;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
@@ -56,8 +39,7 @@ public class AdminComplianceController {
     private final AuthService authService;
     private final AdminApprovalService approvalService;
 
-    public AdminComplianceController(ComplianceService complianceService,
-                                     ObjectMapper objectMapper) {
+    public AdminComplianceController(ComplianceService complianceService, ObjectMapper objectMapper) {
         this(complianceService, objectMapper, null, null, null);
     }
 
@@ -82,37 +64,23 @@ public class AdminComplianceController {
                                              @RequestParam(value = "limit", defaultValue = "100") int limit,
                                              @RequestParam(value = "cursor", required = false) String cursor,
                                              @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            AdminCursorPage.CursorPage<ComplianceUserSummary> page =
-                    complianceService.adminUsersPage(
-                            authorization, userId, ComplianceValidation.nullableUpper(kycStatus),
-                            ComplianceValidation.nullableTag(tagCode),
-                            AuthPageRequestBinding.complianceUsers(limit, cursor, sort));
+        return run(() -> {
+            AdminCursorPage.CursorPage<ComplianceUserSummary> page = complianceService.adminUsersPage(
+                    authorization, userId, ComplianceValidation.nullableUpper(kycStatus),
+                    ComplianceValidation.nullableTag(tagCode), AuthPageRequestBinding.complianceUsers(limit, cursor, sort));
             return new ComplianceUserQueryResponse(page.items().size(), page.items(), page.nextCursor(),
                     page.hasMore(), page.sort(), page.limit());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @GetMapping("/users/{userId}")
     public ComplianceUserDetailResponse user(@RequestHeader("Authorization") String authorization,
                                              @PathVariable("userId") long userId) {
-        try {
+        return run(() -> {
             ComplianceService.AdminComplianceUserDetail detail = complianceService.adminUser(authorization, userId);
             return new ComplianceUserDetailResponse(
-                    detail.user(),
-                    detail.kyc(),
-                    detail.kycDocuments(),
-                    detail.riskTags(),
-                    detail.amlCases());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+                    detail.user(), detail.kyc(), detail.kycDocuments(), detail.riskTags(), detail.amlCases());
+        });
     }
 
     @GetMapping("/risk-tags")
@@ -122,18 +90,13 @@ public class AdminComplianceController {
                                          @RequestParam(value = "limit", defaultValue = "100") int limit,
                                          @RequestParam(value = "cursor", required = false) String cursor,
                                          @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            AdminCursorPage.CursorPage<RiskTag> page =
-                    complianceService.adminRiskTagsPage(
-                            authorization, userId, ComplianceValidation.nullableUpper(status),
-                            AuthPageRequestBinding.riskTags(limit, cursor, sort));
+        return run(() -> {
+            AdminCursorPage.CursorPage<RiskTag> page = complianceService.adminRiskTagsPage(
+                    authorization, userId, ComplianceValidation.nullableUpper(status),
+                    AuthPageRequestBinding.riskTags(limit, cursor, sort));
             return new RiskTagQueryResponse(page.items().size(), page.items(), page.nextCursor(),
                     page.hasMore(), page.sort(), page.limit());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @GetMapping("/aml-cases")
@@ -143,18 +106,13 @@ public class AdminComplianceController {
                                          @RequestParam(value = "limit", defaultValue = "100") int limit,
                                          @RequestParam(value = "cursor", required = false) String cursor,
                                          @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            AdminCursorPage.CursorPage<AmlCase> page =
-                    complianceService.adminAmlCasesPage(
-                            authorization, userId, ComplianceValidation.nullableUpper(status),
-                            AuthPageRequestBinding.amlCases(limit, cursor, sort));
+        return run(() -> {
+            AdminCursorPage.CursorPage<AmlCase> page = complianceService.adminAmlCasesPage(
+                    authorization, userId, ComplianceValidation.nullableUpper(status),
+                    AuthPageRequestBinding.amlCases(limit, cursor, sort));
             return new AmlCaseQueryResponse(page.items().size(), page.items(), page.nextCursor(),
                     page.hasMore(), page.sort(), page.limit());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/users/{userId}/kyc")
@@ -162,54 +120,41 @@ public class AdminComplianceController {
                                 @PathVariable("userId") long userId,
                                 @RequestBody byte[] body,
                                 HttpServletRequest httpRequest) {
-        try {
-            KycUpdateRequest request = ComplianceRequestBinding.review(readBody(body, KycUpdateRequest.class));
-            return withApproval(() -> complianceService.adminUpsertKyc(
-                    authorization, userId, request, requestMetadata(httpRequest), body));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> {
+            KycUpdateRequest request = ComplianceRequestBinding.review(readBody(objectMapper, body, KycUpdateRequest.class));
+            return complianceService.adminUpsertKyc(authorization, userId, request,
+                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
+        });
     }
 
     @GetMapping("/users/{userId}/kyc/documents")
     public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String authorization,
                                           @PathVariable long userId) {
-        try {
-            return complianceService.adminKycDocuments(authorization, userId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> complianceService.adminKycDocuments(authorization, userId));
     }
 
     @GetMapping("/users/{userId}/kyc/documents/{documentId}")
     public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String authorization,
                                               @PathVariable long userId,
                                               @PathVariable long documentId) {
-        try {
-            ComplianceService.KycDocumentContent content = complianceService.adminKycDocument(
-                    authorization, userId, documentId);
-            MediaType mediaType = MediaType.parseMediaType(content.document().contentType());
-            String extension = MediaType.APPLICATION_PDF.includes(mediaType)
-                    ? ".pdf" : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
-            return ResponseEntity.ok()
-                    .contentType(mediaType)
-                    .contentLength(content.content().length)
-                    .header(HttpHeaders.CONTENT_DISPOSITION,
-                            "inline; filename=\"kyc-document-" + documentId + extension + "\"")
-                    .body(content.content());
-        } catch (KycDocumentNotFoundException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        } catch (KycDocumentStorageException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> {
+            try {
+                ComplianceService.KycDocumentContent content = complianceService.adminKycDocument(authorization, userId, documentId);
+                MediaType mediaType = MediaType.parseMediaType(content.document().contentType());
+                String extension = MediaType.APPLICATION_PDF.includes(mediaType)
+                        ? ".pdf" : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
+                return ResponseEntity.ok()
+                        .contentType(mediaType)
+                        .contentLength(content.content().length)
+                        .header(HttpHeaders.CONTENT_DISPOSITION,
+                                "inline; filename=\"kyc-document-" + documentId + extension + "\"")
+                        .body(content.content());
+            } catch (KycDocumentNotFoundException ex) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+            } catch (KycDocumentStorageException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
+            }
+        });
     }
 
     @PostMapping("/users/{userId}/risk-tags")
@@ -217,15 +162,11 @@ public class AdminComplianceController {
                                  @PathVariable("userId") long userId,
                                  @RequestBody byte[] body,
                                  HttpServletRequest httpRequest) {
-        try {
-            RiskTagCreateRequest request = ComplianceRequestBinding.riskTag(readBody(body, RiskTagCreateRequest.class));
-            return withApproval(() -> complianceService.adminCreateRiskTag(
-                    authorization, userId, request, requestMetadata(httpRequest), body));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> {
+            RiskTagCreateRequest request = ComplianceRequestBinding.riskTag(readBody(objectMapper, body, RiskTagCreateRequest.class));
+            return complianceService.adminCreateRiskTag(authorization, userId, request,
+                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
+        });
     }
 
     @PostMapping("/risk-tags/{tagId}/resolve")
@@ -233,14 +174,8 @@ public class AdminComplianceController {
                                   @PathVariable("tagId") long tagId,
                                   @RequestBody(required = false) byte[] body,
                                   HttpServletRequest httpRequest) {
-        try {
-            return withApproval(() -> complianceService.adminResolveRiskTag(
-                    authorization, tagId, requestMetadata(httpRequest), body));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> complianceService.adminResolveRiskTag(
+                authorization, tagId, adminMetadata(httpRequest, complianceService.approvalHeaderName()), body));
     }
 
     @PostMapping("/users/{userId}/aml-cases")
@@ -248,15 +183,11 @@ public class AdminComplianceController {
                                  @PathVariable("userId") long userId,
                                  @RequestBody byte[] body,
                                  HttpServletRequest httpRequest) {
-        try {
-            AmlCaseCreateRequest request = ComplianceRequestBinding.amlCase(readBody(body, AmlCaseCreateRequest.class));
-            return withApproval(() -> complianceService.adminCreateAmlCase(
-                    authorization, userId, request, requestMetadata(httpRequest), body));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> {
+            AmlCaseCreateRequest request = ComplianceRequestBinding.amlCase(readBody(objectMapper, body, AmlCaseCreateRequest.class));
+            return complianceService.adminCreateAmlCase(authorization, userId, request,
+                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
+        });
     }
 
     @PostMapping("/aml-cases/{caseId}/status")
@@ -264,15 +195,12 @@ public class AdminComplianceController {
                                        @PathVariable("caseId") long caseId,
                                        @RequestBody byte[] body,
                                        HttpServletRequest httpRequest) {
-        try {
-            AmlCaseStatusUpdateRequest request = ComplianceRequestBinding.amlStatus(readBody(body, AmlCaseStatusUpdateRequest.class));
-            return withApproval(() -> complianceService.adminUpdateAmlCaseStatus(
-                    authorization, caseId, request, requestMetadata(httpRequest), body));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> {
+            AmlCaseStatusUpdateRequest request = ComplianceRequestBinding.amlStatus(
+                    readBody(objectMapper, body, AmlCaseStatusUpdateRequest.class));
+            return complianceService.adminUpdateAmlCaseStatus(authorization, caseId, request,
+                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
+        });
     }
 
     @GetMapping("/por/latest")
@@ -288,9 +216,7 @@ public class AdminComplianceController {
     @GetMapping("/por/history")
     public List<Map<String, Object>> porHistory(@RequestHeader("Authorization") String authorization) {
         requirePorRead(authorization);
-        return porService.listSnapshots().stream()
-                .map(AdminComplianceController::mapPorSummary)
-                .toList();
+        return porService.listSnapshots().stream().map(AdminComplianceController::mapPorSummary).toList();
     }
 
     @PostMapping("/por/snapshot/trigger")
@@ -300,11 +226,11 @@ public class AdminComplianceController {
         if (porService == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
         }
-        try {
+        return run(() -> {
             if (approvalService != null) {
-                withApproval(() -> approvalService.requireWrite(
+                approvalService.requireWrite(
                         authorization, "admin.compliance.write", "gateway-admin",
-                        requestMetadata(httpRequest), body == null ? new byte[0] : body));
+                        adminMetadata(httpRequest, complianceService.approvalHeaderName()), body == null ? new byte[0] : body);
             } else if (authService != null) {
                 authService.requireAdminPermission(authorization, "admin.compliance.write");
             }
@@ -312,25 +238,15 @@ public class AdminComplianceController {
             Map<String, Object> res = new LinkedHashMap<>(mapPorSummary(created));
             res.put("ok", true);
             return res;
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        });
     }
 
     private void requirePorRead(String authorization) {
         if (porService == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
         }
-        try {
-            if (authService != null) {
-                authService.requireAdminPermission(authorization, "admin.compliance.read");
-            }
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
+        if (authService != null) {
+            runVoid(() -> authService.requireAdminPermission(authorization, "admin.compliance.read"));
         }
     }
 
@@ -347,67 +263,26 @@ public class AdminComplianceController {
         return row;
     }
 
-    private <T> T withApproval(Supplier<T> action) {
-        try {
-            return action.get();
-        } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
-        }
-    }
-
-    private AdminRequestMetadata requestMetadata(HttpServletRequest request) {
-        return new AdminRequestMetadata(
-                AdminApprovalRequestBinding.reference(request.getHeader(complianceService.approvalHeaderName())),
-                request.getMethod(),
-                request.getRequestURI(),
-                request.getQueryString());
-    }
-
-    private <T> T readBody(byte[] body, Class<T> type) {
-        try {
-            return objectMapper.readValue(body == null ? new byte[0] : body, type);
-        } catch (JacksonException ex) {
-            throw new IllegalArgumentException("invalid request body", ex);
-        }
-    }
-
-    public record ComplianceUserQueryResponse(int count,
-                                              List<ComplianceUserSummary> users,
-                                              String nextCursor,
-                                              boolean hasMore,
-                                              String sort,
-                                              int limit) {
-
+    public record ComplianceUserQueryResponse(int count, List<ComplianceUserSummary> users,
+                                              String nextCursor, boolean hasMore, String sort, int limit) {
         public ComplianceUserQueryResponse(int count, List<ComplianceUserSummary> users) {
             this(count, users, null, false, null, count);
         }
     }
 
-    public record ComplianceUserDetailResponse(
-            AuthenticatedUser user,
-            KycProfile kyc,
-            List<KycDocument> kycDocuments,
-            List<RiskTag> riskTags,
-            List<AmlCase> amlCases) {
+    public record ComplianceUserDetailResponse(AuthenticatedUser user, KycProfile kyc,
+                                               List<KycDocument> kycDocuments, List<RiskTag> riskTags, List<AmlCase> amlCases) {
     }
 
-    public record RiskTagQueryResponse(int count,
-                                       List<RiskTag> tags,
-                                       String nextCursor,
-                                       boolean hasMore,
-                                       String sort,
-                                       int limit) {
+    public record RiskTagQueryResponse(int count, List<RiskTag> tags,
+                                       String nextCursor, boolean hasMore, String sort, int limit) {
         public RiskTagQueryResponse(int count, List<RiskTag> tags) {
             this(count, tags, null, false, "createdAt.desc", count);
         }
     }
 
-    public record AmlCaseQueryResponse(int count,
-                                       List<AmlCase> cases,
-                                       String nextCursor,
-                                       boolean hasMore,
-                                       String sort,
-                                       int limit) {
+    public record AmlCaseQueryResponse(int count, List<AmlCase> cases,
+                                       String nextCursor, boolean hasMore, String sort, int limit) {
         public AmlCaseQueryResponse(int count, List<AmlCase> cases) {
             this(count, cases, null, false, "updatedAt.desc", count);
         }

@@ -49,6 +49,10 @@ spring:
       maximum-pool-size: 30
       minimum-idle: 4
       connection-timeout: 3000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
 management:
   endpoint:
     health:

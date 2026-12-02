@@ -49,176 +49,83 @@ public final class CoreQueryService {
     }
 
     public CoreResponse routeQuery(CoreMessage message, long clusterTimestamp) {
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && accountQuery(message.header().messageType())) {
-            try { return beginAccountQuery(message); }
-            catch (QueryTooLargeException tooLarge) {
-                return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-            } catch (IllegalArgumentException invalid) { return owner.rejected(CoreResultCode.INVALID_COMMAND); }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && (message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.STATE_HASH_QUERY
-                || message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.BUSINESS_STATE_HASH_QUERY)) {
-            return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.OK, owner.appliedCommandCount(),
-                    com.surprising.aeron.protocol.CoreStateQueryCodec.encodeStateHash(owner.stateHash()));
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.LANE_METRICS_QUERY) {
-            if (message.payloadLength() != 0) return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.OK, owner.appliedCommandCount(), owner.encodeLaneMetrics());
-        }
-        if (message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY) {
+        CoreMessageType type = message.header().messageType();
+        if (type == CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY) {
             try {
-                var query = com.surprising.aeron.protocol.CoreMaintenanceCodec.decodeQuery(message.payloadUnsafe());
+                var query = CoreMaintenanceCodec.decodeQuery(message.payloadUnsafe());
                 var instrument = owner.accountBook().instrument(query.instrumentId());
                 if (instrument == null) return owner.rejected(CoreResultCode.ENTITY_NOT_FOUND);
-                return queryLedger(message.header().messageType(), query, instrument.maintenance());
+                return queryLedger(type, query, instrument.maintenance());
             } catch (IllegalArgumentException | java.nio.BufferUnderflowException exception) {
                 return owner.rejected(CoreResultCode.INVALID_COMMAND);
             }
         }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.COMMAND_RESULT_QUERY) {
-            try {
-                java.util.UUID commandId = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeCommandResultQuery(message.payloadUnsafe());
-                CommandResultLog.StoredResult result = owner.commandResultLog().get(commandId);
-                if (result == null) {
-                    return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.REJECTED, com.surprising.aeron.protocol.ResponseStatus.REJECTED,
-                            CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION, owner.appliedCommandCount(),
-                            TradingCore.EMPTY_RESPONSE_DATA);
+        if (message.header().kind() != WireMessageKind.QUERY) return null;
+        try {
+            return switch (type) {
+                case USER_STATE_QUERY, USER_STATE_HASH_QUERY, ORDER_STATE_QUERY, ORDER_STATE_HASH_QUERY,
+                        CLIENT_ORDER_STATE_QUERY, USER_OPEN_ORDERS_QUERY, ALGO_ORDER_QUERY -> beginAccountQuery(message);
+                case STATE_HASH_QUERY, BUSINESS_STATE_HASH_QUERY ->
+                        new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(), CoreStateQueryCodec.encodeStateHash(owner.stateHash()));
+                case LANE_METRICS_QUERY -> message.payloadLength() != 0 ? owner.rejected(CoreResultCode.INVALID_COMMAND)
+                        : new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(), owner.encodeLaneMetrics());
+                case COMMAND_RESULT_QUERY -> {
+                    UUID commandId = CoreStateQueryCodec.decodeCommandResultQuery(message.payloadUnsafe());
+                    CommandResultLog.StoredResult result = owner.commandResultLog().get(commandId);
+                    if (result == null) {
+                        yield new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
+                                CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION, owner.appliedCommandCount(),
+                                TradingCore.EMPTY_RESPONSE_DATA);
+                    }
+                    owner.responseSlotPool().retain(result.responseDataUnsafe());
+                    yield CoreResponse.owned(ResponseStatus.OK, result.status(), result.resultCode(),
+                            result.appliedCommandCount(), result.responseDataUnsafe(),
+                            result.responseDataOffsetUnsafe(), result.responseDataLength());
                 }
-                owner.responseSlotPool().retain(result.responseDataUnsafe());
-                return CoreResponse.owned(com.surprising.aeron.protocol.ResponseStatus.OK, result.status(), result.resultCode(),
-                        result.appliedCommandCount(),
-                        result.responseDataUnsafe(), result.responseDataOffsetUnsafe(), result.responseDataLength());
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && (message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.TRIGGER_ORDER_QUERY
-                || message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.USER_OPEN_TRIGGER_ORDERS_QUERY)) {
-            try { return beginTriggerQuery(message);
-            } catch (QueryTooLargeException exception) {
-                return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.BOOK_STATE_QUERY) {
-            try {
-                return beginBookQuery(message);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.ORDER_BOOK_BOOTSTRAP_QUERY) {
-            try {
-                return beginBookBootstrapQuery(message);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.TREASURY_STATE_QUERY) {
-            try {
-                return queryLedger(CoreMessageType.TREASURY_STATE_QUERY, null, null);
-            } catch (QueryTooLargeException exception) {
-                return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.FUNDING_PROGRESS_QUERY) {
-            try {
-                String instrumentId = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeFundingProgressQuery(message.payloadUnsafe());
-                var view = OperationalQueries.fundingProgress(owner.accountBook(), owner.identities(), instrumentId);
-                return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.OK, owner.appliedCommandCount(),
-                        com.surprising.aeron.protocol.CoreFundingProgressCodec.encode(view));
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.SETTLEMENT_PROGRESS_QUERY) {
-            try {
-                String instrumentId = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeSettlementProgressQuery(message.payloadUnsafe());
-                var view = OperationalQueries.settlementProgress(owner.accountBook(), owner.identities(), instrumentId);
-                return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.OK, owner.appliedCommandCount(),
-                        com.surprising.aeron.protocol.CoreSettlementProgressCodec.encode(view));
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && riskAccountQuery(message.header().messageType())) {
-            try { return beginRiskAccountQuery(message); }
-            catch (QueryTooLargeException failure) {
-                return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-            } catch (IllegalArgumentException failure) { return owner.rejected(CoreResultCode.INVALID_COMMAND); }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.RISK_SCAN_CONTROL_QUERY) {
-            if (message.payloadLength() != 0) return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.OK, owner.appliedCommandCount(),
-                    com.surprising.aeron.protocol.CoreRiskScanControlCodec.encodeView(owner.accountBook().riskScanControl()));
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.OPEN_INTEREST_QUERY) {
-            return queryLedger(message.header().messageType(), null, null);
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.CANCEL_ALL_AFTER_QUERY) {
-            try {
-                var query = com.surprising.aeron.protocol.CoreCancelAllAfterCodec.decodeQuery(message.payloadUnsafe());
-                var keys = owner.bizIndex().timers().query(query.userId(), query.symbolScope(), query.dueAtEpochMillis(),
-                        query.limit(), owner.accountBook()::cancelAllAfterTimer);
-                var values = OperationalQueries.cancelAllAfter(owner.accountBook(), keys);
-                return new CoreResponse(com.surprising.aeron.protocol.ResponseStatus.OK, owner.appliedCommandCount(),
-                        com.surprising.aeron.protocol.CoreCancelAllAfterCodec.encodeList(values));
-            } catch (QueryTooLargeException exception) {
-                return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.LIQUIDATION_WORK_QUERY) {
-            try {
-                var query = com.surprising.aeron.protocol.CoreLiquidationWorkCodec.decodeQuery(message.payloadUnsafe());
-                if (query.productLine() != owner.productLine()) {
-                    return owner.rejected(CoreResultCode.PRODUCT_LINE_MISMATCH);
+                case TRIGGER_ORDER_QUERY, USER_OPEN_TRIGGER_ORDERS_QUERY -> beginTriggerQuery(message);
+                case BOOK_STATE_QUERY -> beginBookQuery(message);
+                case ORDER_BOOK_BOOTSTRAP_QUERY -> beginBookBootstrapQuery(message);
+                case TREASURY_STATE_QUERY -> queryLedger(CoreMessageType.TREASURY_STATE_QUERY, null, null);
+                case FUNDING_PROGRESS_QUERY -> {
+                    String instrumentId = CoreStateQueryCodec.decodeFundingProgressQuery(message.payloadUnsafe());
+                    var view = OperationalQueries.fundingProgress(owner.accountBook(), owner.identities(), instrumentId);
+                    yield new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(), CoreFundingProgressCodec.encode(view));
                 }
-                return beginLiquidationWorkQuery(message, query);
-            } catch (QueryTooLargeException exception) {
-                return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
+                case SETTLEMENT_PROGRESS_QUERY -> {
+                    String instrumentId = CoreStateQueryCodec.decodeSettlementProgressQuery(message.payloadUnsafe());
+                    var view = OperationalQueries.settlementProgress(owner.accountBook(), owner.identities(), instrumentId);
+                    yield new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(), CoreSettlementProgressCodec.encode(view));
+                }
+                case RISK_STATE_QUERY, ADL_CANDIDATE_QUERY -> beginRiskAccountQuery(message);
+                case RISK_SCAN_CONTROL_QUERY -> message.payloadLength() != 0 ? owner.rejected(CoreResultCode.INVALID_COMMAND)
+                        : new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(),
+                        CoreRiskScanControlCodec.encodeView(owner.accountBook().riskScanControl()));
+                case OPEN_INTEREST_QUERY -> queryLedger(type, null, null);
+                case CANCEL_ALL_AFTER_QUERY -> {
+                    var query = CoreCancelAllAfterCodec.decodeQuery(message.payloadUnsafe());
+                    var keys = owner.bizIndex().timers().query(query.userId(), query.symbolScope(), query.dueAtEpochMillis(),
+                            query.limit(), owner.accountBook()::cancelAllAfterTimer);
+                    var values = OperationalQueries.cancelAllAfter(owner.accountBook(), keys);
+                    yield new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(), CoreCancelAllAfterCodec.encodeList(values));
+                }
+                case LIQUIDATION_WORK_QUERY -> {
+                    var query = CoreLiquidationWorkCodec.decodeQuery(message.payloadUnsafe());
+                    if (query.productLine() != owner.productLine()) yield owner.rejected(CoreResultCode.PRODUCT_LINE_MISMATCH);
+                    yield beginLiquidationWorkQuery(message, query);
+                }
+                case ORDER_PREFLIGHT_QUERY -> beginPreflightQuery(message, clusterTimestamp);
+                case PENDING_TRANSFER_QUERY -> beginPendingTransferQuery(message, CorePendingTransferCodec.decodeQuery(message.payloadUnsafe()));
+                default -> null;
+            };
+        } catch (com.surprising.aeron.exception.CoreStateRejectedException exception) {
+            return owner.rejected(CoreResultCode.fromRejectionCode(exception.code()));
+        } catch (ArithmeticException exception) {
+            return owner.rejected(CoreResultCode.ARITHMETIC_OVERFLOW);
+        } catch (QueryTooLargeException exception) {
+            return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
+        } catch (IllegalArgumentException exception) {
+            return owner.rejected(CoreResultCode.INVALID_COMMAND);
         }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.ORDER_PREFLIGHT_QUERY) {
-            try {
-                return beginPreflightQuery(message, clusterTimestamp);
-            } catch (com.surprising.aeron.exception.CoreStateRejectedException exception) {
-                return owner.rejected(CoreResultCode.fromRejectionCode(exception.code()));
-            } catch (ArithmeticException exception) {
-                return owner.rejected(CoreResultCode.ARITHMETIC_OVERFLOW);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        if (message.header().kind() == com.surprising.aeron.protocol.WireMessageKind.QUERY
-                && message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.PENDING_TRANSFER_QUERY) {
-            try {
-                int limit = com.surprising.aeron.protocol.CorePendingTransferCodec.decodeQuery(message.payloadUnsafe());
-                return beginPendingTransferQuery(message, limit);
-            } catch (IllegalArgumentException exception) {
-                return owner.rejected(CoreResultCode.INVALID_COMMAND);
-            }
-        }
-        return null;
     }
 
     public CoreResponse beginPendingTransferQuery(CoreMessage message, int limit) {

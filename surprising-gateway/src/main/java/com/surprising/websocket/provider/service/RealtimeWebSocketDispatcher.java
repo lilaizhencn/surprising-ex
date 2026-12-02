@@ -114,40 +114,7 @@ public final class RealtimeWebSocketDispatcher
             if (marketList != null) marketList.arm(topic);
             return;
         }
-        if (closed || continuityLost.get() || !receiver.ready())
-            throw new IllegalStateException("realtime receiver unavailable");
-        RealtimeRoute route = route(topic);
-        boolean[] firstSubscriber = {false};
-        memberships.compute(route, (ignored, priorCount) -> {
-            firstSubscriber[0] = priorCount == null || priorCount == 0;
-            return (priorCount == null ? 0 : priorCount) + 1;
-        });
-        if (!firstSubscriber[0]) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        try {
-            if (nextHeartbeatNanos == 0) {
-                directory.heartbeat(node, endpoint, Duration.ofSeconds(15));
-            }
-            directory.register(route, node, now + 15000);
-            renewSnapshot(route, now);
-        } catch (RuntimeException failure) {
-            boolean[] shouldUnregister = {false};
-            memberships.computeIfPresent(route, (ignored, current) -> {
-                if (current <= 1) {
-                    shouldUnregister[0] = true;
-                    return null;
-                }
-                return current - 1;
-            });
-            // A write can reach Redis before its response fails; clear an orphaned first lease.
-            if (shouldUnregister[0]) {
-                try { directory.unregister(route, node); }
-                catch (RuntimeException cleanup) { if (cleanup != failure) failure.addSuppressed(cleanup); }
-            }
-            throw failure;
-        }
+        lease(route(topic));
     }
 
     private void lease(RealtimeRoute route) {
@@ -165,9 +132,19 @@ public final class RealtimeWebSocketDispatcher
             directory.register(route, node, now + 15000);
             renewSnapshot(route, now);
         } catch (RuntimeException failure) {
-            memberships.computeIfPresent(route, (ignored, current) -> current <= 1 ? null : current - 1);
-            try { directory.unregister(route, node); }
-            catch (RuntimeException cleanup) { if (cleanup != failure) failure.addSuppressed(cleanup); }
+            boolean[] shouldUnregister = {false};
+            memberships.computeIfPresent(route, (ignored, current) -> {
+                if (current <= 1) {
+                    shouldUnregister[0] = true;
+                    return null;
+                }
+                return current - 1;
+            });
+            // A write can reach Redis before its response fails; clear an orphaned first lease.
+            if (shouldUnregister[0]) {
+                try { directory.unregister(route, node); }
+                catch (RuntimeException cleanup) { if (cleanup != failure) failure.addSuppressed(cleanup); }
+            }
             throw failure;
         }
     }
@@ -214,22 +191,7 @@ public final class RealtimeWebSocketDispatcher
             if (registry.subscriberCount(topic) == 0) release(new RealtimeRoute(topic.productLine(), 0, "TRADE", "*"));
             return;
         }
-        RealtimeRoute route = route(topic);
-        boolean[] lastSubscriber = {false};
-        memberships.computeIfPresent(route, (ignored, count) -> {
-            if (count <= 1) {
-                lastSubscriber[0] = true;
-                return null;
-            }
-            return count - 1;
-        });
-        if (lastSubscriber[0]) {
-            try {
-                directory.unregister(route, node);
-            } catch (RuntimeException failure) {
-                logCleanupFailure("route", failure);
-            }
-        }
+        release(route(topic));
     }
 
     public void heartbeat() {

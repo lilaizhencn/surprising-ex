@@ -292,12 +292,15 @@ final class MarketMakerQuoteReconciler {
                 throw new IllegalStateException(MakerQuoteMatchingSupport.receiptMessage(receipt));
             }
             List<OrderResponse> confirmedOrders = new ArrayList<>(batchRequests.size());
+            var resultsByIndex = new com.surprising.trading.api.model.OrderBatchItemResponse[batchRequests.size()];
+            for (var result : batch.results()) {
+                if (result != null && result.index() >= 0 && result.index() < resultsByIndex.length
+                        && resultsByIndex[result.index()] == null) {
+                    resultsByIndex[result.index()] = result;
+                }
+            }
             for (int i = 0; i < batchRequests.size(); i++) {
-                int resultIndex = i;
-                var item = batch.results().stream()
-                        .filter(result -> result.index() == resultIndex)
-                        .findFirst()
-                        .orElse(null);
+                var item = resultsByIndex[i];
                 OrderResponse response = item == null ? null : item.order();
                 if (item == null || item.success() && response == null) {
                     throw new IllegalStateException("quote batch outcome is unknown; reconcile live orders before retry");

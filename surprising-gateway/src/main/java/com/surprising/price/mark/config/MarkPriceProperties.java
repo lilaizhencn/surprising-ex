@@ -3,6 +3,8 @@ package com.surprising.price.mark.config;
 import lombok.Getter;
 import lombok.Setter;
 
+import com.surprising.price.common.PriceAuditProperties;
+import com.surprising.price.common.PriceCoordinationProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import jakarta.validation.constraints.Max;
@@ -21,9 +23,9 @@ public class MarkPriceProperties {
     @Setter
     private volatile Calculation calculation = new Calculation();
     @Setter
-    private volatile Coordination coordination = new Coordination();
+    private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
     @Setter
-    private Audit audit = new Audit();
+    private PriceAuditProperties audit = new PriceAuditProperties();
     private Aeron aeron = new Aeron();
 
     public void setAeron(Aeron aeron) {
@@ -125,25 +127,6 @@ public class MarkPriceProperties {
         private BigDecimal clampRatio = new BigDecimal("0.03");
         private int defaultFundingIntervalHours = 8;
         private int scale = 18;
-
-    }
-
-    @Getter
-    @Setter
-    public static class Coordination {
-        private boolean enabled = true;
-        private String nodeId;
-        private Duration leaseDuration = Duration.ofSeconds(15);
-
-    }
-
-    @Getter
-    @Setter
-    public static class Audit {
-        private Duration retention = Duration.ofDays(3);
-        private long cleanupDelayMs = Duration.ofMinutes(1).toMillis();
-        private int cleanupBatchSize = 10_000;
-        private int maxBatchesPerRun = 10;
 
     }
 }

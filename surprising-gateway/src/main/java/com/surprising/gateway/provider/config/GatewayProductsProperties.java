@@ -5,43 +5,46 @@ import java.time.Duration;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Core 连接部署参数；产品线启用状态只从数据库读取。 */
+@Getter
 @ConfigurationProperties("surprising.gateway.products")
 public class GatewayProductsProperties {
+    @Setter
     private Core defaultCore;
     private Map<ProductLine, Core> cores = new EnumMap<>(ProductLine.class);
 
-    public Core getDefaultCore() { return defaultCore; }
-    public void setDefaultCore(Core defaultCore) { this.defaultCore = defaultCore; }
-    public Map<ProductLine, Core> getCores() { return cores; }
     public void setCores(Map<ProductLine, Core> cores) {
         this.cores = new EnumMap<>(ProductLine.class);
         if (cores != null) this.cores.putAll(cores);
     }
+
     public Core coreFor(ProductLine product) {
         Core core = cores.get(product);
         return core != null ? core : defaultCore;
     }
+
     public void validate(ProductLine product) {
         Core core = coreFor(product);
         if (core == null) throw new IllegalArgumentException("missing Gateway Core connection: " + product);
         core.validate();
     }
+
+    @Getter
+    @Setter
     public static class Core {
         private List<String> hostnames = List.of("localhost");
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 4;
-        public List<String> getHostnames() { return hostnames; }
-        public void setHostnames(List<String> hostnames) { this.hostnames = hostnames == null ? List.of() : List.copyOf(hostnames); }
-        public String getEgressHostname() { return egressHostname; }
-        public void setEgressHostname(String value) { egressHostname = value; }
-        public Duration getResponseTimeout() { return responseTimeout; }
-        public void setResponseTimeout(Duration value) { responseTimeout = value; }
-        public int getClientConnections() { return clientConnections; }
-        public void setClientConnections(int value) { clientConnections = value; }
+
+        public void setHostnames(List<String> hostnames) {
+            this.hostnames = hostnames == null ? List.of() : List.copyOf(hostnames);
+        }
+
         void validate() {
             if ((hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(String::isBlank)
                     || egressHostname == null || egressHostname.isBlank() || responseTimeout == null
