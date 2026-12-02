@@ -198,25 +198,36 @@ public class OrderService {
     }
 
     CommandExecution submitPlaceCommand(PlaceOrderRequest request) {
-        String clientOrderId = requireClientKey(request.clientOrderId(), "clientOrderId");
-        ProductLine productLine = configuredProductLine();
-        long orderId = StableOrderIdentity.orderId(productLine, request.userId(), clientOrderId);
-        PlaceOrderCommand command = buildPlaceCommand(orderId, request);
-        UUID commandId = StableOrderIdentity.commandId(productLine, request.userId(), clientOrderId);
-        CoreCommandOutcome outcome = requireAeron().commandOutcome(CoreMessageType.PLACE_ORDER, commandId, request.userId(),
-                TradingCommandCodec.encodePlaceOrder(command));
-        return new CommandExecution(commandId, List.of(orderId), outcome, CommandKind.PLACE);
+        return submit(preparePlace(request));
     }
 
     CompletionStage<CommandExecution> submitPlaceCommandAsync(PlaceOrderRequest request) {
+        return submitAsync(preparePlace(request));
+    }
+
+    private PreparedCommand preparePlace(PlaceOrderRequest request) {
         String clientOrderId = requireClientKey(request.clientOrderId(), "clientOrderId");
         ProductLine productLine = configuredProductLine();
         long orderId = StableOrderIdentity.orderId(productLine, request.userId(), clientOrderId);
-        PlaceOrderCommand command = buildPlaceCommand(orderId, request);
-        UUID commandId = StableOrderIdentity.commandId(productLine, request.userId(), clientOrderId);
-        return requireAeron().commandOutcomeAsync(CoreMessageType.PLACE_ORDER, commandId, request.userId(),
-                        TradingCommandCodec.encodePlaceOrder(command))
-                .thenApply(outcome -> new CommandExecution(commandId, List.of(orderId), outcome, CommandKind.PLACE));
+        return new PreparedCommand(
+                CoreMessageType.PLACE_ORDER,
+                StableOrderIdentity.commandId(productLine, request.userId(), clientOrderId),
+                request.userId(),
+                TradingCommandCodec.encodePlaceOrder(buildPlaceCommand(orderId, request)),
+                List.of(orderId),
+                CommandKind.PLACE);
+    }
+
+    CommandExecution submit(PreparedCommand command) {
+        CoreCommandOutcome outcome = requireAeron().commandOutcome(
+                command.type(), command.commandId(), command.userId(), command.payload());
+        return new CommandExecution(command.commandId(), command.orderIds(), outcome, command.kind());
+    }
+
+    CompletionStage<CommandExecution> submitAsync(PreparedCommand command) {
+        return requireAeron().commandOutcomeAsync(
+                        command.type(), command.commandId(), command.userId(), command.payload())
+                .thenApply(outcome -> new CommandExecution(command.commandId(), command.orderIds(), outcome, command.kind()));
     }
 
     PlaceOrderRequest prepareOrder(PlaceOrderRequest request) {
@@ -282,60 +293,52 @@ public class OrderService {
         UUID commandId = StableOrderIdentity.replacementCommandId(productLine, replacement.userId(), clientOrderId);
         var response = requireAeron().commandOutcome(CoreMessageType.REPLACE_ORDER, commandId, replacement.userId(),
                 TradingCommandCodec.encodeReplaceOrder(new ReplaceOrderCommand(original.orderId(), replacementCommand)));
-        CoreResponse responseValue = terminalResponse(new CommandExecution(commandId,
-                List.of(original.orderId(), replacementOrderId), response, CommandKind.REPLACE));
-        CoreCommandResultView result = requireCommandResult(responseValue);
-        CoreOrderStateView canceledView = result.orders().stream()
-                .filter(value -> value.orderId() == original.orderId()).findFirst().orElse(null);
-        CoreOrderStateView placedView = result.orders().stream()
-                .filter(value -> value.orderId() == replacementOrderId).findFirst().orElse(null);
-        return new AmendOrderResponse(
-                requireOrder(canceledView, "replaced original order missing"),
-                requireOrder(placedView, "replacement order missing"), true,
-                placedView.status().equals("REJECTED") ? "replacement rejected" : "order replaced");
+        return toAmendResponse(terminalResponse(new CommandExecution(commandId,
+                        List.of(original.orderId(), replacementOrderId), response, CommandKind.REPLACE)),
+                original.orderId(), replacementOrderId, "replaced original order missing", "replacement order missing", "order replaced");
     }
 
     public AmendOrderResponse amend(AmendOrderRequest request) {
         requireAeron();
-        AmendOrderRequest normalized = normalizeAmend(request);
+        AmendOrderRequest normalized = OrderRequestNormalizer.normalizeAmend(request);
         CommandExecution execution = submitReplaceCommand(normalized);
-        CoreCommandResultView result = requireCommandResult(terminalResponse(execution));
+        return toAmendResponse(terminalResponse(execution),
+                normalized.orderId(), execution.prospectiveOrderIds().getLast(),
+                "amended original order missing", "amended replacement order missing", "order amended");
+    }
+
+    private AmendOrderResponse toAmendResponse(CoreResponse responseValue, long originalId, long replacementId,
+                                               String missingOriginal, String missingReplacement, String okMessage) {
+        CoreCommandResultView result = requireCommandResult(responseValue);
         CoreOrderStateView canceledView = result.orders().stream()
-                .filter(value -> value.orderId() == normalized.orderId()).findFirst().orElse(null);
+                .filter(value -> value.orderId() == originalId).findFirst().orElse(null);
         CoreOrderStateView placedView = result.orders().stream()
-                .filter(value -> value.orderId() == execution.prospectiveOrderIds().getLast()).findFirst().orElse(null);
+                .filter(value -> value.orderId() == replacementId).findFirst().orElse(null);
         return new AmendOrderResponse(
-                requireOrder(canceledView, "amended original order missing"),
-                requireOrder(placedView, "amended replacement order missing"), true,
-                placedView.status().equals("REJECTED") ? "replacement rejected" : "order amended");
+                requireOrder(canceledView, missingOriginal),
+                requireOrder(placedView, missingReplacement), true,
+                placedView.status().equals("REJECTED") ? "replacement rejected" : okMessage);
     }
 
     public OrderCommandReceipt amendCommand(AmendOrderRequest request) {
         requireAeron();
-        return receipt(submitReplaceCommand(normalizeAmend(request)));
+        return receipt(submitReplaceCommand(OrderRequestNormalizer.normalizeAmend(request)));
     }
 
     public CompletionStage<OrderCommandReceipt> amendCommandAsync(AmendOrderRequest request) {
         requireAeron();
-        return submitReplaceCommandAsync(normalizeAmend(request)).thenApply(this::receipt);
+        return submitReplaceCommandAsync(OrderRequestNormalizer.normalizeAmend(request)).thenApply(this::receipt);
     }
 
     CommandExecution submitReplaceCommand(AmendOrderRequest request) {
-        String clientOrderId = requireClientKey(request.newClientOrderId(), "newClientOrderId");
-        String clientRequestId = requireClientKey(request.clientRequestId(), "clientRequestId");
-        ProductLine productLine = configuredProductLine();
-        long replacementOrderId = StableOrderIdentity.replacementOrderId(productLine, request.userId(), clientOrderId);
-        AmendOrderCommand command = new AmendOrderCommand(request.orderId(), replacementOrderId,
-                clientOrderId, request.priceTicks(), request.quantitySteps(),
-                request.timeInForce() == null ? null : timeInForce(request.timeInForce()), request.postOnly());
-        UUID commandId = StableOrderIdentity.replacementCommandId(productLine, request.userId(), clientRequestId);
-        CoreCommandOutcome outcome = requireAeron().commandOutcome(CoreMessageType.AMEND_ORDER, commandId, request.userId(),
-                TradingCommandCodec.encodeAmendOrder(command));
-        return new CommandExecution(commandId, List.of(request.orderId(), replacementOrderId), outcome,
-                CommandKind.AMEND);
+        return submit(prepareAmend(request));
     }
 
     CompletionStage<CommandExecution> submitReplaceCommandAsync(AmendOrderRequest request) {
+        return submitAsync(prepareAmend(request));
+    }
+
+    private PreparedCommand prepareAmend(AmendOrderRequest request) {
         String clientOrderId = requireClientKey(request.newClientOrderId(), "newClientOrderId");
         String clientRequestId = requireClientKey(request.clientRequestId(), "clientRequestId");
         ProductLine productLine = configuredProductLine();
@@ -343,11 +346,13 @@ public class OrderService {
         AmendOrderCommand command = new AmendOrderCommand(request.orderId(), replacementOrderId,
                 clientOrderId, request.priceTicks(), request.quantitySteps(),
                 request.timeInForce() == null ? null : timeInForce(request.timeInForce()), request.postOnly());
-        UUID commandId = StableOrderIdentity.replacementCommandId(productLine, request.userId(), clientRequestId);
-        List<Long> orderIds = List.of(request.orderId(), replacementOrderId);
-        return requireAeron().commandOutcomeAsync(CoreMessageType.AMEND_ORDER, commandId, request.userId(),
-                        TradingCommandCodec.encodeAmendOrder(command))
-                .thenApply(outcome -> new CommandExecution(commandId, orderIds, outcome, CommandKind.AMEND));
+        return new PreparedCommand(
+                CoreMessageType.AMEND_ORDER,
+                StableOrderIdentity.replacementCommandId(productLine, request.userId(), clientRequestId),
+                request.userId(),
+                TradingCommandCodec.encodeAmendOrder(command),
+                List.of(request.orderId(), replacementOrderId),
+                CommandKind.AMEND);
     }
 
     public AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) {
@@ -468,18 +473,21 @@ public class OrderService {
     }
 
     CommandExecution submitCancelCommand(long userId, long orderId) {
-        UUID commandId = StableOrderIdentity.commandId(configuredProductLine(), userId, "cancel:" + orderId);
-        CoreCommandOutcome outcome = requireAeron().commandOutcome(CoreMessageType.CANCEL_ORDER, commandId, userId,
-                TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(orderId)));
-        return new CommandExecution(commandId, List.of(orderId), outcome, CommandKind.CANCEL);
+        return submit(prepareCancel(userId, orderId));
     }
 
     CompletionStage<CommandExecution> submitCancelCommandAsync(long userId, long orderId) {
-        UUID commandId = StableOrderIdentity.commandId(configuredProductLine(), userId, "cancel:" + orderId);
-        return requireAeron().commandOutcomeAsync(CoreMessageType.CANCEL_ORDER, commandId, userId,
-                        TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(orderId)))
-                .thenApply(outcome -> new CommandExecution(
-                        commandId, List.of(orderId), outcome, CommandKind.CANCEL));
+        return submitAsync(prepareCancel(userId, orderId));
+    }
+
+    private PreparedCommand prepareCancel(long userId, long orderId) {
+        return new PreparedCommand(
+                CoreMessageType.CANCEL_ORDER,
+                StableOrderIdentity.commandId(configuredProductLine(), userId, "cancel:" + orderId),
+                userId,
+                TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(orderId)),
+                List.of(orderId),
+                CommandKind.CANCEL);
     }
 
     public OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) {
@@ -697,28 +705,12 @@ public class OrderService {
                 stage, null, null, 0L);
     }
 
-    void requireBatchSize(int size, int max, String field) {
-        OrderRequestNormalizer.requireBatchSize(size, max, field);
-    }
-
     List<OrderBatchItemResponse> cancelOrderChunks(List<CancelOrderRequest> requests) {
         return batchOps.cancelOrderChunks(requests);
     }
 
-    <T> T terminalBatchResult(OrderCommandReceipt receipt, Class<T> type) {
-        return OrderRequestNormalizer.terminalBatchResult(receipt, type);
-    }
-
-    void validateCancelRequest(CancelOrderRequest request) {
-        OrderRequestNormalizer.validateCancelRequest(request);
-    }
-
     private PlaceOrderRequest normalize(PlaceOrderRequest request) {
         return OrderRequestNormalizer.normalize(request, currentProductLine(), bboOrderBook);
-    }
-
-    AmendOrderRequest normalizeAmend(AmendOrderRequest request) {
-        return OrderRequestNormalizer.normalizeAmend(request);
     }
 
     static String normalizeInstrumentId(String instrumentId) {
@@ -735,6 +727,10 @@ public class OrderService {
 
     public ProductLine currentProductLine() {
         return properties.getProductLine();
+    }
+
+    record PreparedCommand(CoreMessageType type, UUID commandId, long userId,
+                           byte[] payload, List<Long> orderIds, CommandKind kind) {
     }
 
     public enum CommandKind {

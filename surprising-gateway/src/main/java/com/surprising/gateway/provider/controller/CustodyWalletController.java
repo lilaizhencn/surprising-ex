@@ -1,5 +1,7 @@
 package com.surprising.gateway.provider.controller;
 
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+
 import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.model.KycProfile;
@@ -57,51 +59,30 @@ public class CustodyWalletController {
     public List<WalletFundingService.FundingAsset> assets(@RequestHeader("Authorization") String authorization,
                                                           @RequestParam(defaultValue = "deposit") String operation) {
         principal(authorization);
-        try {
-            return fundingService.catalog(operation);
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> fundingService.catalog(operation));
     }
 
     @PostMapping("/deposit-address")
     public WalletFundingService.DepositAddress depositAddress(@RequestHeader("Authorization") String authorization,
                                                               @Valid @RequestBody DepositAddressRequest request) {
         JwtPrincipal principal = principal(authorization);
-        try {
-            return fundingService.depositAddress(principal.userId(), request.asset(), request.network());
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
+                () -> fundingService.depositAddress(principal.userId(), request.asset(), request.network()));
     }
 
     @PostMapping("/addresses")
     public Map<String, Object> createAddress(@RequestHeader("Authorization") String authorization,
                                              @Valid @RequestBody CreateAddressRequest request) {
-        try {
-            JwtPrincipal principal = principal(authorization);
-            return fundingService.createChainAddress(principal.userId(), request.chain(), request.addressVersion());
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
+                () -> fundingService.createChainAddress(principal(authorization).userId(), request.chain(), request.addressVersion()));
     }
 
     @GetMapping("/chains")
     public List<Map<String, Object>> chains(@RequestHeader("Authorization") String authorization) {
-        try {
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> {
             principal(authorization);
             return walletClient.chains();
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        });
     }
 
     @GetMapping("/deposits")
@@ -109,13 +90,8 @@ public class CustodyWalletController {
                                               @RequestParam(required = false) String chain,
                                               @RequestParam(required = false) String asset,
                                               @RequestParam(defaultValue = "50") int limit) {
-        try {
-            return walletClient.deposits(principal(authorization).userId(), chain, asset, limit);
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
+                () -> walletClient.deposits(principal(authorization).userId(), chain, asset, limit));
     }
 
     @GetMapping("/withdrawals")
@@ -123,22 +99,19 @@ public class CustodyWalletController {
                                                  @RequestParam(required = false) String chain,
                                                  @RequestParam(required = false) String asset,
                                                  @RequestParam(defaultValue = "50") int limit) {
-        try {
-            return withdrawalService.history(principal(authorization).userId(), chain, asset, limit);
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
+                () -> withdrawalService.history(principal(authorization).userId(), chain, asset, limit));
     }
 
     @GetMapping("/withdrawals/submission")
-    public Map<String,Object> submission(@RequestHeader("Authorization") String authorization, @RequestParam String reference) {
-        try {
-            var response = withdrawalService.submission(principal(authorization).userId(),reference);
-            if (response == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"withdrawal intent is not currently recorded; retry only the original reference");
+    public Map<String, Object> submission(@RequestHeader("Authorization") String authorization, @RequestParam String reference) {
+        return run(HttpStatus.BAD_REQUEST, null, () -> {
+            var response = withdrawalService.submission(principal(authorization).userId(), reference);
+            if (response == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "withdrawal intent is not currently recorded; retry only the original reference");
+            }
             return withdrawalReceipt(response);
-        } catch (IllegalArgumentException ex) { throw badRequest(ex); }
+        });
     }
 
     @PostMapping("/withdrawals/quote")
@@ -146,9 +119,7 @@ public class CustodyWalletController {
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody WithdrawalQuoteRequest request) {
         principal(authorization);
-        try {
-            return withdrawalService.quote(request.assetSymbol(),request.chain(),request.amount());
-        } catch (IllegalArgumentException ex) { throw badRequest(ex); }
+        return run(HttpStatus.BAD_REQUEST, null, () -> withdrawalService.quote(request.assetSymbol(), request.chain(), request.amount()));
     }
 
     @PostMapping("/withdrawals")

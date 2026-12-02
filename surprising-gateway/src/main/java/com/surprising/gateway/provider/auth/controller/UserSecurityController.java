@@ -1,6 +1,8 @@
 package com.surprising.gateway.provider.auth.controller;
 
 
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+
 import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
 
@@ -91,42 +93,44 @@ public class UserSecurityController {
     public LoginVerificationModels.BindingResponse beginMfaEnrollment(
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody MfaChangeStartRequest request) {
-        var principal = principal(authorization);
-        return loginVerification.beginBinding(principal.userId(), "TOTP",
-                new LoginVerificationModels.SettingRequest(request.currentPassword(), null, true), Instant.now(),
-                authService.primaryAuthenticatedAt(principal));
+        return beginMfaChange(authorization, request, true);
     }
 
     @PostMapping("/mfa/confirm")
     public UserSecurityService.UserMfaStatus confirmMfaEnrollment(
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody MfaChangeConfirmation request) {
-        var principal = principal(authorization);
-        long userId = principal.userId();
-        loginVerification.confirmBinding(userId, "TOTP", new LoginVerificationModels.SettingConfirmation(
-                request.currentPassword(), request.codes()), Instant.now(), authService.primaryAuthenticatedAt(principal));
-        return securityService.status(userId);
+        return confirmMfaChange(authorization, request);
     }
 
     @PostMapping("/mfa/disable")
     public LoginVerificationModels.BindingResponse beginMfaDisable(
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody MfaChangeStartRequest request) {
-        var principal = principal(authorization);
-        return loginVerification.beginBinding(principal.userId(), "TOTP",
-                new LoginVerificationModels.SettingRequest(request.currentPassword(), null, false), Instant.now(),
-                authService.primaryAuthenticatedAt(principal));
+        return beginMfaChange(authorization, request, false);
     }
 
     @PostMapping("/mfa/disable/confirm")
     public UserSecurityService.UserMfaStatus confirmMfaDisable(
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody MfaChangeConfirmation request) {
+        return confirmMfaChange(authorization, request);
+    }
+
+    private LoginVerificationModels.BindingResponse beginMfaChange(
+            String authorization, MfaChangeStartRequest request, boolean enabled) {
         var principal = principal(authorization);
-        long userId = principal.userId();
-        loginVerification.confirmBinding(userId, "TOTP", new LoginVerificationModels.SettingConfirmation(
-                request.currentPassword(), request.codes()), Instant.now(), authService.primaryAuthenticatedAt(principal));
-        return securityService.status(userId);
+        return loginVerification.beginBinding(principal.userId(), "TOTP",
+                new LoginVerificationModels.SettingRequest(request.currentPassword(), null, enabled),
+                Instant.now(), authService.primaryAuthenticatedAt(principal));
+    }
+
+    private UserSecurityService.UserMfaStatus confirmMfaChange(String authorization, MfaChangeConfirmation request) {
+        var principal = principal(authorization);
+        loginVerification.confirmBinding(principal.userId(), "TOTP",
+                new LoginVerificationModels.SettingConfirmation(request.currentPassword(), request.codes()),
+                Instant.now(), authService.primaryAuthenticatedAt(principal));
+        return securityService.status(principal.userId());
     }
 
     @PostMapping("/password")
@@ -165,12 +169,7 @@ public class UserSecurityController {
             @RequestParam(value = "limit", defaultValue = "100") int limit,
             @RequestParam(value = "cursor", required = false) String cursor,
             @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            long userId = principal(authorization).userId();
-            return pageSessions(userId, active, limit, cursor, sort);
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, null, () -> pageSessions(principal(authorization).userId(), active, limit, cursor, sort));
     }
 
     @GetMapping("/devices")
@@ -234,29 +233,19 @@ public class UserSecurityController {
     public AdminSessionRevokeResponse revokeSession(
             @RequestHeader("Authorization") String authorization,
             @org.springframework.web.bind.annotation.PathVariable long sessionId) {
-        try {
-            long userId = principal(authorization).userId();
-            java.time.Instant revokedAt = java.time.Instant.now();
-            int revoked = persistence.revokeSessionForUser(userId, sessionId, revokedAt);
+        return run(HttpStatus.BAD_REQUEST, null, () -> {
+            Instant revokedAt = Instant.now();
+            int revoked = persistence.revokeSessionForUser(principal(authorization).userId(), sessionId, revokedAt);
             if (revoked == 0) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "session not found");
             }
             return new AdminSessionRevokeResponse(revoked, revokedAt);
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        }
+        });
     }
 
     @PostMapping("/sessions/revoke-all")
-    public AdminSessionRevokeResponse revokeAllSessions(
-            @RequestHeader("Authorization") String authorization) {
-        try {
-            return authService.revokeOtherSessions(authorization);
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        }
+    public AdminSessionRevokeResponse revokeAllSessions(@RequestHeader("Authorization") String authorization) {
+        return run(HttpStatus.BAD_REQUEST, null, () -> authService.revokeOtherSessions(authorization));
     }
 
     @GetMapping("/login-history")
@@ -266,15 +255,12 @@ public class UserSecurityController {
             @RequestParam(value = "limit", defaultValue = "100") int limit,
             @RequestParam(value = "cursor", required = false) String cursor,
             @RequestParam(value = "sort", required = false) String sort) {
-        try {
-            long userId = principal(authorization).userId();
-            var page = persistence.loginLogPage(userId, AuditLogRequestBinding.result(result),
+        return run(HttpStatus.BAD_REQUEST, null, () -> {
+            var page = persistence.loginLogPage(principal(authorization).userId(), AuditLogRequestBinding.result(result),
                     AuditLogRequestBinding.page(limit, cursor, sort));
             return new LoginLogQueryResponse(page.items().size(), page.items(), page.nextCursor(),
                     page.hasMore(), page.sort(), page.limit());
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        }
+        });
     }
 
     private AdminSessionQueryResponse pageSessions(long userId,
@@ -293,26 +279,16 @@ public class UserSecurityController {
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody SensitiveChallengeRequest request,
             jakarta.servlet.http.HttpServletRequest httpRequest) {
-        try {
-            return verificationService.issue(principal(authorization).userId(), request.sceneCode(),
-                    httpRequest.getRemoteAddr(), java.time.Instant.now());
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> verificationService.issue(
+                principal(authorization).userId(), request.sceneCode(), httpRequest.getRemoteAddr(), Instant.now()));
     }
 
     @PostMapping("/verification/verify")
     public boolean verifyChallenge(
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody SensitiveChallengeVerificationRequest request) {
-        try {
-            return verificationService.verify(principal(authorization).userId(), request.sceneCode(),
-                    request.emailCode(), request.totpCode(), java.time.Instant.now());
-        } catch (IllegalArgumentException ex) {
-            throw badRequest(ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, null, () -> verificationService.verify(
+                principal(authorization).userId(), request.sceneCode(), request.emailCode(), request.totpCode(), Instant.now()));
     }
 
     private JwtPrincipal principal(String authorization) {

@@ -82,11 +82,7 @@ public class TelegramAssetHandler {
                 )
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, sb.toString(), markup);
-        } else {
-            botClient.sendMessage(chatId, sb.toString(), markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, sb.toString(), markup);
     }
 
     private List<BalanceResponse> loadLineBalances(long userId, ProductLine line) {

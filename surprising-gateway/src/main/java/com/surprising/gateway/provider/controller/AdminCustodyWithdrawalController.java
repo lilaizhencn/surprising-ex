@@ -60,21 +60,7 @@ public class AdminCustodyWithdrawalController {
             @RequestHeader("Authorization") String authorization,
             @PathVariable UUID withdrawalId,
             @RequestBody(required = false) ActionRequest request) {
-        JwtPrincipal principal = authService.requireAdminPermission(authorization, "admin.wallet.write");
-        String reason = request == null || request.reason() == null ? "" : request.reason().trim();
-        if (reason.isBlank() || reason.length() > 500) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "a non-blank reason up to 500 characters is required");
-        }
-        try {
-            return withdrawalService.retry(withdrawalId, principal.userId(), principal.username(), reason);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (CustodyWithdrawalService.WithdrawalUnknownException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        return execute(authorization, withdrawalId, request, Action.RETRY);
     }
 
     private CustodyWithdrawalService.WithdrawalResponse execute(String authorization, UUID withdrawalId,
@@ -85,22 +71,22 @@ public class AdminCustodyWithdrawalController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a non-blank reason up to 500 characters is required");
         }
         try {
-            return action == Action.APPROVE
-                    ? withdrawalService.approve(withdrawalId, principal.userId(), principal.username(), reason)
-                    : withdrawalService.reject(withdrawalId, principal.userId(), principal.username(), reason);
-        } catch (CustodyWithdrawalService.WithdrawalRejectedException ex) {
+            return switch (action) {
+                case APPROVE -> withdrawalService.approve(withdrawalId, principal.userId(), principal.username(), reason);
+                case REJECT -> withdrawalService.reject(withdrawalId, principal.userId(), principal.username(), reason);
+                case RETRY -> withdrawalService.retry(withdrawalId, principal.userId(), principal.username(), reason);
+            };
+        } catch (CustodyWithdrawalService.WithdrawalRejectedException | IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (CustodyWithdrawalService.WithdrawalUnknownException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
 
     private enum Action {
-        APPROVE, REJECT
+        APPROVE, REJECT, RETRY
     }
 
     public record ActionRequest(String reason) {

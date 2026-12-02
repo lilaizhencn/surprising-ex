@@ -132,11 +132,7 @@ public class TelegramMarketHandler {
     }
 
     private void sendOrEdit(long chatId, Long messageId, String text, TelegramInlineKeyboardMarkup markup) {
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     private static String formatUsd(DecimalFormat priceFmt, BigDecimal value) {

@@ -48,7 +48,7 @@ public class GatewayUserRepository {
             return jdbcTemplate.queryForObject("""
                     INSERT INTO gateway_users (username, email, phone, password_hash, status, created_at, updated_at)
                     VALUES (?, ?, ?, ?, 'NORMAL', ?, ?)
-                    RETURNING user_id, username, email, phone, status, created_at, display_name
+                    RETURNING user_id, username, email, phone, status, created_at, display_name, status_reason, frozen_until
                     """, (rs, rowNum) -> toUserRecord(rs),
                     username, email, phone, passwordHash, Timestamp.from(now), Timestamp.from(now));
         } catch (DuplicateKeyException ex) {

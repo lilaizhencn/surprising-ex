@@ -13,12 +13,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "com.surprising.gateway.provider", "com.surprising.gateway.c2c",
         "com.surprising.websocket.provider",
         "com.surprising.instrument.provider",
-        "com.surprising.asset", "com.surprising.affiliate"
+        "com.surprising.asset", "com.surprising.affiliate", "com.surprising.jpa"
 })
 @org.springframework.context.annotation.ComponentScan(basePackages = {
         "com.surprising.gateway.provider", "com.surprising.gateway.c2c", "com.surprising.websocket.provider",
         "com.surprising.instrument.provider",
-        "com.surprising.asset", "com.surprising.affiliate"
+        "com.surprising.asset", "com.surprising.affiliate", "com.surprising.jpa"
 })
 @EnableConfigurationProperties({GatewayProperties.class, WebSocketProperties.class,
         com.surprising.gateway.provider.config.GatewayProductsProperties.class,

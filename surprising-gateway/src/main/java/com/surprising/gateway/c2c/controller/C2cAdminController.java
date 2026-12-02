@@ -21,7 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.core.JacksonException;
@@ -52,8 +52,7 @@ public class C2cAdminController {
     @PostMapping("/initialization")
     public Map<String,Object> initialize(@RequestHeader(value="Authorization",required=false) String authorization,
                                          @RequestBody(required=false) byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->{
+        return audited(authorization,http,body,request->{
             if(body!=null && body.length>0) throw new IllegalArgumentException("账户初始化不接受金额、账户或其他请求正文");
             return initialization.initialize(authorization,request,body);
         });
@@ -66,8 +65,7 @@ public class C2cAdminController {
     @PutMapping("/configuration")
     public Map<String,Object> configure(@RequestHeader(value="Authorization",required=false) String authorization,
                                        @RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->{
+        return audited(authorization,http,body,request->{
             var input=read(body,ConfigurationInput.class);reason(input.reason());
             if(input.maxActiveAds()<1 || input.maxActiveAds()>100) throw new IllegalArgumentException("广告限额应为 1 至 100");
             return markets.configure(authorization,request,body,new C2cConfigurationChange(version(input.revision(),false),input.enabled(),input.maxActiveAds()));
@@ -76,8 +74,7 @@ public class C2cAdminController {
     @PostMapping("/markets")
     public Map<String,Object> market(@RequestHeader(value="Authorization",required=false) String authorization,
                                     @RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->{
+        return audited(authorization,http,body,request->{
             var input=read(body,MarketInput.class);reason(input.reason());
             if(input.asset()==null || !input.asset().matches("[A-Z0-9]{2,20}") || input.fiat()==null || !input.fiat().matches("[A-Z]{3,8}")
                     || input.fiatDecimals()<0 || input.fiatDecimals()>8 || input.buyerFeePpm()<0 || input.buyerFeePpm()>=1000000
@@ -97,8 +94,7 @@ public class C2cAdminController {
     @PostMapping("/payment-methods")
     public Map<String,Object> method(@RequestHeader(value="Authorization",required=false) String authorization,
                                     @RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->{
+        return audited(authorization,http,body,request->{
             var input=read(body,MethodInput.class);reason(input.reason());
             if(input.code()==null || !input.code().matches("[A-Z][A-Z0-9_]{0,31}") || input.label()==null || input.label().isBlank()
                     || input.label().length()>80 || input.currencies()==null || input.currencies().size()>50
@@ -124,14 +120,12 @@ public class C2cAdminController {
     @PostMapping("/merchants/{id}/review")
     public Map<String,Object> merchantReview(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable long id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.merchant(authorization,request,body,id,merchantDecision(body)));
+        return audited(authorization,http,body,request->review.merchant(authorization,request,body,id,merchantDecision(body)));
     }
     @PostMapping("/merchants/{id}/attributes")
     public Map<String,Object> merchantAttributes(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable long id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.merchantAttributes(authorization,request,body,id,merchantAttributesDecision(body)));
+        return audited(authorization,http,body,request->review.merchantAttributes(authorization,request,body,id,merchantAttributesDecision(body)));
     }
     @GetMapping("/payment-accounts")
     public C2cPage<C2cAdminViews.PaymentAccount> accounts(@RequestHeader(value="Authorization",required=false) String authorization,
@@ -144,14 +138,12 @@ public class C2cAdminController {
     @GetMapping("/payment-accounts/{id}")
     public Map<String,Object> account(@RequestHeader(value="Authorization",required=false) String authorization,
                                      @PathVariable UUID id,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,null,()->review.paymentDetails(authorization,request,id));
+        return audited(authorization,http,null,request->review.paymentDetails(authorization,request,id));
     }
     @PostMapping("/payment-accounts/{id}/review")
     public Map<String,Object> accountReview(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable UUID id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.payment(authorization,request,body,id,paymentDecision(body)));
+        return audited(authorization,http,body,request->review.payment(authorization,request,body,id,paymentDecision(body)));
     }
     @GetMapping("/ads")
     public C2cPage<Map<String,Object>> ads(@RequestHeader(value="Authorization",required=false) String authorization,
@@ -164,14 +156,12 @@ public class C2cAdminController {
     @PostMapping("/ads/{id}/status")
     public Map<String,Object> ad(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable UUID id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.ad(authorization,request,body,id,adDecision(body)));
+        return audited(authorization,http,body,request->review.ad(authorization,request,body,id,adDecision(body)));
     }
     @PostMapping("/ads/{id}/close")
     public Map<String,Object> closeAd(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable UUID id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.closeAd(authorization,request,body,id,adDecision(body)));
+        return audited(authorization,http,body,request->review.closeAd(authorization,request,body,id,adDecision(body)));
     }
     @GetMapping("/orders")
     public C2cPage<Map<String,Object>> orders(@RequestHeader(value="Authorization",required=false) String authorization,
@@ -188,8 +178,7 @@ public class C2cAdminController {
     @GetMapping("/orders/{id}/payment")
     public Map<String,Object> payment(@RequestHeader(value="Authorization",required=false) String authorization,
                                      @PathVariable UUID id,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,null,()->review.orderPayment(authorization,request,id));
+        return audited(authorization,http,null,request->review.orderPayment(authorization,request,id));
     }
     @GetMapping("/fund-intents")
     public C2cPage<C2cAdminViews.FundIntent> funds(@RequestHeader(value="Authorization",required=false) String authorization,
@@ -210,8 +199,7 @@ public class C2cAdminController {
     @PostMapping("/appeals/{id}/decision")
     public Map<String,Object> appeal(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable UUID id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.appeal(authorization,request,body,id,appealDecision(body)));
+        return audited(authorization,http,body,request->review.appeal(authorization,request,body,id,appealDecision(body)));
     }
     @GetMapping("/reports")
     public C2cPage<C2cAdminViews.Report> reports(@RequestHeader(value="Authorization",required=false) String authorization,
@@ -224,8 +212,7 @@ public class C2cAdminController {
     @PostMapping("/reports/{id}/review")
     public Map<String,Object> report(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable UUID id,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.report(authorization,request,body,id,reportDecision(body)));
+        return audited(authorization,http,body,request->review.report(authorization,request,body,id,reportDecision(body)));
     }
     @GetMapping("/blacklist-appeals")
     public C2cPage<Map<String,Object>> blacklistAppeals(@RequestHeader(value="Authorization",required=false) String authorization,
@@ -238,8 +225,7 @@ public class C2cAdminController {
     @PostMapping("/blacklist-appeals/{userId}/review")
     public Map<String,Object> reviewBlacklistAppeal(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable long userId,@RequestBody byte[] body,HttpServletRequest http) {
-        var request=requestBinding.bind(http);
-        return audited(authorization,request,body,()->review.reviewBlacklistAppeal(authorization,request,body,userId,reportDecision(body)));
+        return audited(authorization,http,body,request->review.reviewBlacklistAppeal(authorization,request,body,userId,reportDecision(body)));
     }
     private C2cAdminReviewModels.MerchantDecision merchantDecision(byte[] body) {
         var input=read(body,C2cAdminReviewModels.MerchantRequest.class);reason(input.reason());
@@ -291,8 +277,9 @@ public class C2cAdminController {
         if (userId != null && userId <= 0) throw new IllegalArgumentException("用户编号无效");
     }
 
-    private <T> T audited(String authorization,C2cAdminRequest request,byte[] body,Supplier<T> action) {
-        try {return action.get();}
+    private <T> T audited(String authorization,HttpServletRequest http,byte[] body,Function<C2cAdminRequest,T> action) {
+        var request=requestBinding.bind(http);
+        try {return action.apply(request);}
         catch(RuntimeException failure) {access.failure(authorization,request,body,com.surprising.gateway.c2c.controller.advice.C2cHttpErrors.status(failure).value(),failure.getClass().getSimpleName());throw failure;}
     }
     private <T> T read(byte[] body,Class<T> type) {

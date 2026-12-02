@@ -64,11 +64,7 @@ public class TelegramWithdrawHandler {
             TelegramInlineKeyboardMarkup markup = TelegramInlineKeyboardMarkup.builder()
                     .addRow(TelegramInlineKeyboardButton.callback("⬅️ 返回主菜单", "menu:main"))
                     .build();
-            if (messageId != null) {
-                botClient.editMessageText(chatId, messageId, text, markup);
-            } else {
-                botClient.sendMessage(chatId, text, markup);
-            }
+            TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
             return;
         }
         String text = "💸 <b>发起提币申请</b>\n" +
@@ -92,11 +88,7 @@ public class TelegramWithdrawHandler {
                 )
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void startWithdrawAddressStep(long chatId, Long messageId, TelegramUser tgUser, String chain, String asset) {
@@ -117,11 +109,7 @@ public class TelegramWithdrawHandler {
                 .addRow(TelegramInlineKeyboardButton.callback("❌ 取消提币", "menu:withdraw"))
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void handleAddressInput(long chatId, TelegramUser tgUser, String addressText, TelegramSessionState state) {
@@ -288,10 +276,6 @@ public class TelegramWithdrawHandler {
     }
 
     private void sendOrEdit(long chatId, Long messageId, String text, TelegramInlineKeyboardMarkup markup) {
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 }

@@ -89,11 +89,7 @@ public class TelegramAuthHandler {
 
         TelegramInlineKeyboardMarkup inlineMarkup = buildInlineKeyboard(locale);
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, inlineMarkup);
-        } else {
-            botClient.sendMessage(chatId, text, inlineMarkup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, inlineMarkup);
     }
 
     public TelegramReplyKeyboardMarkup buildReplyKeyboard(Locale locale) {

@@ -55,16 +55,24 @@ public final class TradingOrderBatchCodec {
         return decodePlaceOrderBatchInto(encoded, encoded == null ? 0 : encoded.length, target);
     }
 
-    public static PlaceOrderBatchCommand decodePlaceOrderBatchInto(byte[] encoded, int payloadLength, PlaceOrderBatchCommand target) {
+    @FunctionalInterface
+    private interface BatchSlotDecoder<B> {
+        void decode(byte[] encoded, int offset, int length, B target, int index);
+    }
+
+    private static <B> B decodeVariableBatchInto(byte[] encoded, int payloadLength, B target,
+                                                 int wireVersion, int maxOrders,
+                                                 Runnable clearTarget, java.util.function.IntConsumer setCount,
+                                                 BatchSlotDecoder<B> itemDecoder) {
         if (target == null) throw new IllegalArgumentException("decoder batch slot is required");
-        target.clearCommandSlot();
+        clearTarget.run();
         if (encoded == null || payloadLength > encoded.length || payloadLength < 8 || payloadLength > MAX_BATCH_PAYLOAD_BYTES)
             throw new ProtocolException("invalid order batch payload");
-        if (littleInt(encoded, 0) != PlaceOrderBatchCommand.WIRE_VERSION)
+        if (littleInt(encoded, 0) != wireVersion)
             throw new ProtocolException("unsupported order batch version");
         int count = littleInt(encoded, 4);
-        if (count <= 0 || count > PlaceOrderBatchCommand.MAX_ORDERS) throw new ProtocolException("invalid order batch count");
-        target.activeCount(count);
+        if (count <= 0 || count > maxOrders) throw new ProtocolException("invalid order batch count");
+        setCount.accept(count);
         int offset = 8;
         try {
             for (int index = 0; index < count; index++) {
@@ -73,15 +81,22 @@ public final class TradingOrderBatchCodec {
                 int length = littleInt(encoded, offset + 4);
                 offset += 8;
                 if (length <= 0 || length > payloadLength - offset) throw new ProtocolException("invalid command item length");
-                TradingCommandCodec.decodePlaceOrderInto(encoded, offset, length, target.orderSlot(index));
+                itemDecoder.decode(encoded, offset, length, target, index);
                 offset += length;
             }
             if (offset != payloadLength) throw new ProtocolException("trailing order batch bytes");
             return target;
         } catch (IllegalArgumentException invalid) {
-            target.clearCommandSlot();
+            clearTarget.run();
             throw invalid instanceof ProtocolException ? invalid : new ProtocolException("invalid order batch item: " + invalid.getMessage());
         }
+    }
+
+    public static PlaceOrderBatchCommand decodePlaceOrderBatchInto(byte[] encoded, int payloadLength, PlaceOrderBatchCommand target) {
+        if (target == null) throw new IllegalArgumentException("decoder batch slot is required");
+        return decodeVariableBatchInto(encoded, payloadLength, target, PlaceOrderBatchCommand.WIRE_VERSION,
+                PlaceOrderBatchCommand.MAX_ORDERS, target::clearCommandSlot, target::activeCount,
+                (buf, off, len, dst, idx) -> TradingCommandCodec.decodePlaceOrderInto(buf, off, len, dst.orderSlot(idx)));
     }
 
     private static final java.lang.invoke.VarHandle INT_LE =
@@ -142,31 +157,9 @@ public final class TradingOrderBatchCodec {
 
     public static AmendOrderBatchCommand decodeAmendOrderBatchInto(byte[] encoded, int payloadLength, AmendOrderBatchCommand target) {
         if (target == null) throw new IllegalArgumentException("decoder batch slot is required");
-        target.clearCommandSlot();
-        if (encoded == null || payloadLength > encoded.length || payloadLength < 8 || payloadLength > MAX_BATCH_PAYLOAD_BYTES)
-            throw new ProtocolException("invalid order batch payload");
-        if (littleInt(encoded, 0) != AmendOrderBatchCommand.WIRE_VERSION)
-            throw new ProtocolException("unsupported order batch version");
-        int count = littleInt(encoded, 4);
-        if (count <= 0 || count > AmendOrderBatchCommand.MAX_ORDERS) throw new ProtocolException("invalid order batch count");
-        target.activeCount(count);
-        int offset = 8;
-        try {
-            for (int index = 0; index < count; index++) {
-                if (offset > payloadLength - 8) throw new ProtocolException("truncated command item");
-                if (littleInt(encoded, offset) != index) throw new ProtocolException("order batch indexes must be contiguous");
-                int length = littleInt(encoded, offset + 4);
-                offset += 8;
-                if (length <= 0 || length > payloadLength - offset) throw new ProtocolException("invalid command item length");
-                TradingCommandCodec.decodeAmendOrderInto(encoded, offset, length, target.orderSlot(index));
-                offset += length;
-            }
-            if (offset != payloadLength) throw new ProtocolException("trailing order batch bytes");
-            return target;
-        } catch (IllegalArgumentException invalid) {
-            target.clearCommandSlot();
-            throw invalid instanceof ProtocolException ? invalid : new ProtocolException("invalid order batch item: " + invalid.getMessage());
-        }
+        return decodeVariableBatchInto(encoded, payloadLength, target, AmendOrderBatchCommand.WIRE_VERSION,
+                AmendOrderBatchCommand.MAX_ORDERS, target::clearCommandSlot, target::activeCount,
+                (buf, off, len, dst, idx) -> TradingCommandCodec.decodeAmendOrderInto(buf, off, len, dst.orderSlot(idx)));
     }
 
     public static byte[] encodeResult(CoreOrderBatchResult result) {

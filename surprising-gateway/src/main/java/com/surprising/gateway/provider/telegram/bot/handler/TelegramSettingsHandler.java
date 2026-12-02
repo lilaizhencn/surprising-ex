@@ -77,11 +77,7 @@ public class TelegramSettingsHandler {
                         TelegramInlineKeyboardButton.callback(i18n.t("menu.btn.back", locale), "menu:main")
                 );
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup.build());
-        } else {
-            botClient.sendMessage(chatId, text, markup.build());
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup.build());
     }
 
     public void renderLanguageSettings(long chatId, Long messageId, TelegramUser tgUser) {
@@ -99,11 +95,7 @@ public class TelegramSettingsHandler {
         }
         markup.addRow(TelegramInlineKeyboardButton.callback(i18n.t("menu.btn.back", current), "menu:settings"));
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup.build());
-        } else {
-            botClient.sendMessage(chatId, text, markup.build());
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup.build());
     }
 
     public void handleLanguageChange(long chatId, Long messageId, TelegramUser tgUser, String langTag) {
@@ -153,11 +145,7 @@ public class TelegramSettingsHandler {
                 .addRow(TelegramInlineKeyboardButton.callback(i18n.t("common.btn.cancel", locale), "menu:settings"))
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void handlePinInput(long chatId, TelegramUser tgUser, String pinText) {

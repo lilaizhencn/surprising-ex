@@ -180,49 +180,29 @@ public class MarketMakerProperties {
 
     }
 
+    @Getter
+    @Setter
     public static class Trade {
         /** Normal core batch size for simulated users; not a per-cycle operation quota. */
-        @Getter
-        @Setter
-        @Min(1)
-        @Max(20)
+        @Min(1) @Max(20)
         private int ordersPerBatch = 1;
-
-        @Getter
-        @Setter
         private boolean enabled;
         @Size(max = 50)
         private List<@Positive Long> accountIds = new ArrayList<>();
-        @Getter
-        @Setter
         @Positive
         private long minQuantitySteps = 1L;
-        @Getter
-        @Setter
         @Positive
         private long maxQuantitySteps = 10L;
-        @Getter
-        @Setter
         @PositiveOrZero
         private long slippageTicks = 5L;
-        @Getter
-        @Setter
-        @Min(1)
-        @Max(20)
+        @Min(1) @Max(20)
         private int maxSweepLevels = 1;
-        @Getter
-        @Setter
         @PositiveOrZero
         private long inventoryThresholdSteps = 5_000L;
-
-        public List<Long> getAccountIds() {
-            return accountIds;
-        }
 
         public void setAccountIds(List<Long> accountIds) {
             this.accountIds = accountIds == null ? new ArrayList<>() : new ArrayList<>(accountIds);
         }
-
     }
 
     @Getter
@@ -312,74 +292,39 @@ public class MarketMakerProperties {
         }
     }
 
+    @Getter
+    @Setter
     public static class Strategy {
-        @Getter
-        @Setter
-        @NotBlank
-        @Size(max = 64)
+        @NotBlank @Size(max = 64)
         private String strategyId;
-        @Getter
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-        @Getter
-        @Setter
         private boolean enabled;
         @Size(min = 1)
         private List<@Positive Long> accountIds = new ArrayList<>();
         @Size(min = 1)
         private List<@NotBlank @Size(max = 64) String> instrumentIds = new ArrayList<>();
-        @Getter
-        @Setter
         @Positive
         private long baseQuantitySteps = 1L;
         /**
          * 没有盘口、外部参考行情时使用的显式启动锚点。默认关闭，生产环境必须依赖实时行情；
          * 仅测试或刚上架且已由运营确认价格的策略可以显式配置。
          */
-        @Getter
-        @Setter
         @PositiveOrZero
         private long initialAnchorPriceTicks;
         private MarginMode marginMode = MarginMode.CROSS;
-        @Getter
-        @Setter
         @PositiveOrZero
         private long spreadTicks;
-        @Getter
-        @Setter
         @PositiveOrZero
         private long levelSpacingTicks;
-        @Getter
-        @Setter
         @PositiveOrZero
         private Long maxInventorySteps;
-        @Getter
-        @Setter
         @PositiveOrZero
         private Long maxInventorySkewPpm;
-        @Getter
-        @Setter
-        @Min(0)
-        @Max(50)
+        @Min(0) @Max(50)
         private Integer orderLevels;
 
         public void setProductLine(ProductLine productLine) {
             this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
-
-        public List<Long> getAccountIds() {
-            return accountIds;
-        }
-
-        public void setAccountIds(List<Long> accountIds) {
-            this.accountIds = accountIds;
-        }
-
-        public List<String> getInstrumentIds() {
-            return instrumentIds;
-        }
-
-        public void setInstrumentIds(List<String> instrumentIds) {
-            this.instrumentIds = instrumentIds;
         }
 
         public MarginMode getMarginMode() {
@@ -389,6 +334,5 @@ public class MarketMakerProperties {
         public void setMarginMode(MarginMode marginMode) {
             this.marginMode = MarginMode.defaultIfNull(marginMode);
         }
-
     }
 }

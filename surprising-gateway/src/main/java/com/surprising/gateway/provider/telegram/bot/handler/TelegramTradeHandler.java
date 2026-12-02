@@ -90,11 +90,7 @@ public class TelegramTradeHandler {
                 )
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void startFastTradeQtyStep(long chatId, Long messageId, TelegramUser tgUser, String symbol, String side) {
@@ -118,11 +114,7 @@ public class TelegramTradeHandler {
                 .addRow(TelegramInlineKeyboardButton.callback("❌ 取消下单", "menu:trade"))
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void handleQuantityInput(long chatId, TelegramUser tgUser, String qtyText, TelegramSessionState state) {
@@ -252,11 +244,7 @@ public class TelegramTradeHandler {
                     )
                     .build();
 
-            if (messageId != null) {
-                botClient.editMessageText(chatId, messageId, text, markup);
-            } else {
-                botClient.sendMessage(chatId, text, markup);
-            }
+            TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
         } else {
             String text = "❌ <b>下单未成功:</b> " + (errorMsg != null ? errorMsg : "保证金不足或核心服务暂不可用") + "\n\n" +
                     "请检查账户保证金余额后重试。";
@@ -266,11 +254,7 @@ public class TelegramTradeHandler {
                     .addRow(TelegramInlineKeyboardButton.callback("⬅️ 返回主菜单", "menu:main"))
                     .build();
 
-            if (messageId != null) {
-                botClient.editMessageText(chatId, messageId, text, markup);
-            } else {
-                botClient.sendMessage(chatId, text, markup);
-            }
+            TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
         }
     }
 }

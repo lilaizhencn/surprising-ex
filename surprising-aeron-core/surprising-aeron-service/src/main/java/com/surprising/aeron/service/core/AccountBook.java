@@ -654,10 +654,6 @@ public final class AccountBook implements AutoCloseable {
                 responseUserId, target, identities);
     }
 
-    void clearLaneUserScratch() { laneCoordinator.clearLaneUserScratch(); }
-
-    void addLaneUser(long userId) { laneCoordinator.addLaneUser(userId); }
-
     public boolean laneCommitComplete(AccountPartitionCommit event) { return laneCoordinator.laneCommitComplete(event); }
 
     public void releaseLaneCommit(AccountPartitionCommit event) { laneCoordinator.releaseLaneCommit(event); }
@@ -967,8 +963,6 @@ public final class AccountBook implements AutoCloseable {
     public long nextRiskPositionKey(long userId, String cursor, IdIndex identities) {
         return entityQueries.nextRiskPositionKey(userId, cursor, identities);
     }
-
-    AccountPartition riskCursorLane(long userId) { return entityQueries.riskCursorLane(userId); }
 
     public boolean hasOpenAccountExposure(long userId) { return entityQueries.hasOpenAccountExposure(userId); }
 
@@ -1604,10 +1598,6 @@ public final class AccountBook implements AutoCloseable {
 
     public void clearCommittedChanges(IdIndex identities) { stateChanges.clearCommittedChanges(identities); }
 
-    void releaseRetiredPositionIdentity(IdIndex identities, long positionKey) {
-        stateChanges.releaseRetiredPositionIdentity(identities, positionKey);
-    }
-
     public void retainDirectPositionIdentity(AccountPartition lane, IdIndex identities,
                                       CoreInstrument instrument, Order order) {
         stateChanges.retainDirectPositionIdentity(lane, identities, instrument, order);
@@ -1680,10 +1670,6 @@ public final class AccountBook implements AutoCloseable {
             long userId, ResolvedPlaceOrder command, java.util.UUID commandId, int symbolId,
             long timestamp, long position) {
         return AccountOrderOperations.preparedOrder(productLine, userId, command, commandId, symbolId, timestamp, position);
-    }
-
-    public Order prepareControlOrder(long userId, ResolvedPlaceOrder command, java.util.UUID commandId, int symbolId) {
-        return orderOps.prepareControlOrder(userId, command, commandId, symbolId);
     }
 
     public void placeOrderInLane(AccountPartition lane, long userId, ResolvedPlaceOrder command,

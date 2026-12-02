@@ -65,11 +65,7 @@ public class TelegramTransferHandler {
                 )
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void startTransferAmountStep(long chatId, Long messageId, TelegramUser tgUser,
@@ -94,11 +90,7 @@ public class TelegramTransferHandler {
                 .addRow(TelegramInlineKeyboardButton.callback("❌ 取消划转", "menu:transfer"))
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void handleAmountInput(long chatId, TelegramUser tgUser, String amountText, TelegramSessionState state) {

@@ -2,6 +2,7 @@ package com.surprising.gateway.provider.auth.controller;
 
 import com.surprising.gateway.provider.auth.model.KycProviderSession;
 
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 import static com.surprising.gateway.provider.utils.KycDocumentFormats.*;
 
 import com.surprising.gateway.provider.auth.service.AuthService;
@@ -59,74 +60,57 @@ public class UserComplianceController {
 
     @GetMapping("/countries")
     public List<CountryRepository.Country> countries(@RequestHeader("Authorization") String authorization) {
-        try { return complianceService.countries(authorization); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.countries(authorization));
     }
 
     @org.springframework.web.bind.annotation.DeleteMapping("/kyc/documents/{documentId}")
     public ResponseEntity<Void> deleteDraft(@RequestHeader("Authorization") String authorization, @PathVariable long documentId) {
-        try { complianceService.deleteKycDraft(authorization, documentId); return ResponseEntity.noContent().build(); }
-        catch (KycDocumentNotFoundException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
+        try {
+            return run(HttpStatus.UNAUTHORIZED, HttpStatus.CONFLICT, () -> {
+                complianceService.deleteKycDraft(authorization, documentId);
+                return ResponseEntity.noContent().build();
+            });
+        } catch (KycDocumentNotFoundException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
 
     @GetMapping("/kyc")
     public KycProfile kyc(@RequestHeader("Authorization") String authorization) {
-        try {
-            return complianceService.userKyc(authorization);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKyc(authorization));
     }
 
     @GetMapping("/kyc/provider")
     public KycProviderInfo kycProvider(@RequestHeader("Authorization") String authorization) {
-        try { return complianceService.userKycProviderInfo(authorization); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex); }
+        return run(HttpStatus.UNAUTHORIZED, null, () -> complianceService.userKycProviderInfo(authorization));
     }
 
     @PostMapping("/kyc")
     public KycSubmissionResponse submitKyc(@RequestHeader("Authorization") String authorization,
                                 @Valid @RequestBody KycSubmissionRequest request) {
-        try {
-            return complianceService.submitUserKyc(authorization, ComplianceRequestBinding.submission(request));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(() -> complianceService.submitUserKyc(authorization, ComplianceRequestBinding.submission(request)));
     }
 
     @PostMapping("/kyc/simulation/complete")
     public KycProfile completeKycSimulation(@RequestHeader("Authorization") String authorization,
                                              @Valid @RequestBody KycSimulationRequest request) {
-        try { return complianceService.completeKycSimulation(authorization, request.decision().trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        return run(() -> complianceService.completeKycSimulation(authorization, request.decision().trim().toUpperCase(java.util.Locale.ROOT)));
     }
 
     @PostMapping("/kyc/session/refresh")
     public KycProviderSession refreshKycSession(@RequestHeader("Authorization") String authorization) {
-        try { return complianceService.refreshUserKycSession(authorization); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.refreshUserKycSession(authorization));
     }
 
     @PostMapping(value = "/kyc/webhooks/{provider}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> providerWebhook(@PathVariable String provider,
             @RequestHeader HttpHeaders headers, @RequestBody byte[] body) {
-        try {
-            complianceService.applyProviderCallback(com.surprising.gateway.provider.auth.utils.ComplianceValidation.provider(provider), headers.toSingleValueMap(), body);
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.SERVICE_UNAVAILABLE, () -> {
+            complianceService.applyProviderCallback(
+                    com.surprising.gateway.provider.auth.utils.ComplianceValidation.provider(provider),
+                    headers.toSingleValueMap(), body);
             return ResponseEntity.ok().build();
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping(value = "/kyc/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -165,29 +149,19 @@ public class UserComplianceController {
 
     @GetMapping("/kyc/documents")
     public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String authorization) {
-        try {
-            return complianceService.userKycDocuments(authorization);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKycDocuments(authorization));
     }
 
     @GetMapping("/kyc/documents/{documentId}")
     public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String authorization,
                                               @PathVariable long documentId) {
         try {
-            ComplianceService.KycDocumentContent content = complianceService.userKycDocument(authorization, documentId);
-            return documentResponse(content);
+            return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN,
+                    () -> documentResponse(complianceService.userKycDocument(authorization, documentId)));
         } catch (KycDocumentNotFoundException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         } catch (KycDocumentStorageException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
 

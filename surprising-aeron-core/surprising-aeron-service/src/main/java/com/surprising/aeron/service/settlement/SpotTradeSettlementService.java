@@ -32,51 +32,6 @@ public final class SpotTradeSettlementService {
             throw new IllegalArgumentException("invalid spot matcher settlement plan");
         }
         Order localTaker = lane.order(takerOrderId);
-        if (plan.tradeCount() <= 1) {
-            applyLaneDirect(takerOrderId, plan, lane, laneId, accountBook, instrument, baseAssetId,
-                    quoteAssetId, systemFundsChange, commitTimestamp, commitPosition, localTaker);
-        } else {
-            applyLaneAccumulated(takerOrderId, plan, lane, laneId, accountBook, instrument, baseAssetId,
-                    quoteAssetId, systemFundsChange, commitTimestamp, commitPosition, localTaker);
-        }
-        if (TradeSettlement.cancelImmediateTakerIfNeeded(accountBook, lane, takerOrderId, commitTimestamp, commitPosition) != null) {
-            releaseTerminalReservation(accountBook, lane, takerOrderId);
-        }
-    }
-
-    private static void applyLaneDirect(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
-                                        AccountBook accountBook, CoreInstrument instrument,
-                                        int baseAssetId, int quoteAssetId,
-                                        SystemFundsChange systemFundsChange,
-                                        long commitTimestamp, long commitPosition,
-                                        Order localTaker) {
-        for (int index = plan.firstMatcherEvent(laneId); index >= 0;
-                index = plan.nextMatcherEvent(index, laneId)) {
-            MatcherEvent match = plan.matcherEvent(index);
-            if (match.eventType() != MatcherEventType.TRADE
-                    || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
-            if (localTaker != null) {
-                localTaker = TradeSettlement.requireOpen(lane, takerOrderId);
-                localTaker = applyFill(accountBook, lane, instrument, localTaker, match.price(), match.size(), true,
-                        baseAssetId, quoteAssetId, systemFundsChange, commitTimestamp, commitPosition);
-            }
-            Order maker = lane.order(match.matchedOrderId());
-            if (maker != null) {
-                maker = TradeSettlement.requireOpen(maker, maker.orderId());
-                boolean makerTerminal = match.size() == maker.remainingQuantitySteps();
-                maker = applyFill(accountBook, lane, instrument, maker, match.price(), match.size(),
-                        false, baseAssetId, quoteAssetId, systemFundsChange, commitTimestamp, commitPosition);
-                if (makerTerminal) releaseTerminalReservation(accountBook, lane, maker.orderId());
-            }
-        }
-    }
-
-    private static void applyLaneAccumulated(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
-                                             AccountBook accountBook, CoreInstrument instrument,
-                                             int baseAssetId, int quoteAssetId,
-                                             SystemFundsChange systemFundsChange,
-                                             long commitTimestamp, long commitPosition,
-                                             Order localTaker) {
         SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
         accumulator.reset(accountBook, lane, instrument, baseAssetId, quoteAssetId, commitTimestamp, commitPosition);
         try {
@@ -97,65 +52,24 @@ public final class SpotTradeSettlementService {
         } finally {
             accumulator.clear();
         }
+        if (TradeSettlement.cancelImmediateTakerIfNeeded(accountBook, lane, takerOrderId, commitTimestamp, commitPosition) != null) {
+            releaseTerminalReservation(accountBook, lane, takerOrderId);
+        }
     }
 
     static Order applyFill(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument, Order order,
-                                  long fillPriceTicks, long fillQuantitySteps, boolean taker,
-                                  int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
-                                       long commitTimestamp, long commitPosition) {
-        OrderFundsReservation reservation = lane.reservation(order.orderId());
-        if (reservation == null || reservation.userId() != order.userId()) {
-            throw new IllegalStateException("runtime spot reservation is missing");
+                           long fillPriceTicks, long fillQuantitySteps, boolean taker,
+                           int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
+                           long commitTimestamp, long commitPosition) {
+        SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
+        accumulator.reset(accountBook, lane, instrument, baseAssetId, quoteAssetId, commitTimestamp, commitPosition);
+        try {
+            accumulator.apply(order.orderId(), taker, fillPriceTicks, fillQuantitySteps, systemFundsChange);
+            accumulator.publish();
+        } finally {
+            accumulator.clear();
         }
-        long quoteUnits = CoreContractMath.spotQuoteUnits(instrument, fillPriceTicks, fillQuantitySteps);
-        long baseUnits = CoreContractMath.spotBaseUnits(instrument, fillQuantitySteps);
-        long feeRate = taker ? order.takerFeeRatePpm() : order.makerFeeRatePpm();
-        long feeDelta = CoreContractMath.feeDeltaUnits(instrument, fillPriceTicks, fillQuantitySteps, feeRate);
-        int debitAssetId = order.side() == CoreOrderSide.BUY ? quoteAssetId : baseAssetId;
-        if (reservation.assetId() != debitAssetId) {
-            throw new IllegalStateException("spot fill debit asset does not match reservation");
-        }
-        AccountBalance debit = accountBook.balance(lane, order.userId(), debitAssetId);
-        if (debit == null) throw new IllegalStateException("runtime spot debit balance is missing");
-        AccountBalance base = accountBook.balance(lane, order.userId(), baseAssetId);
-        AccountBalance quote = accountBook.balance(lane, order.userId(), quoteAssetId);
-        long nextBaseAvailable = base == null ? 0 : base.availableUnits();
-        long nextBaseLocked = base == null ? 0 : base.lockedUnits();
-        long nextQuoteAvailable = quote == null ? 0 : quote.availableUnits();
-        long nextQuoteLocked = quote == null ? 0 : quote.lockedUnits();
-        long reservationDebit;
-        if (order.side() == CoreOrderSide.BUY) {
-            reservationDebit = Math.addExact(quoteUnits, Math.max(0, Math.negateExact(feeDelta)));
-            nextQuoteLocked = Math.subtractExact(nextQuoteLocked, quoteUnits);
-            if (feeDelta < 0) nextQuoteLocked = Math.subtractExact(nextQuoteLocked, Math.negateExact(feeDelta));
-            else if (feeDelta > 0) nextQuoteAvailable = creditAvailable(
-                    nextQuoteAvailable, nextQuoteLocked, feeDelta, quoteAssetId, systemFundsChange);
-            nextBaseAvailable = creditAvailable(
-                    nextBaseAvailable, nextBaseLocked, baseUnits, baseAssetId, systemFundsChange);
-        } else {
-            reservationDebit = baseUnits;
-            nextBaseLocked = Math.subtractExact(nextBaseLocked, baseUnits);
-            nextQuoteAvailable = applyQuoteProceeds(
-                    nextQuoteAvailable, nextQuoteLocked, quoteUnits, feeDelta, quoteAssetId, systemFundsChange);
-        }
-        if (nextBaseAvailable < 0 || nextBaseLocked < 0 || nextQuoteAvailable < 0 || nextQuoteLocked < 0) {
-            throw new IllegalStateException("runtime spot fill balance would become negative");
-        }
-        long nextExecuted = Math.addExact(order.executedQuantitySteps(), fillQuantitySteps);
-        long nextRemaining = Math.subtractExact(order.remainingQuantitySteps(), fillQuantitySteps);
-        CoreOrderStatus nextStatus = nextRemaining == 0 ? CoreOrderStatus.FILLED : CoreOrderStatus.OPEN;
-        long nextRevision = Math.incrementExact(order.revision());
-        replaceBalance(accountBook, lane, order.userId(), baseAssetId, base, nextBaseAvailable, nextBaseLocked);
-        replaceBalance(accountBook, lane, order.userId(), quoteAssetId, quote, nextQuoteAvailable, nextQuoteLocked);
-        long valueHigh = com.surprising.aeron.protocol.OrderExecutionValue.addHigh(order.executedValueHigh(), order.executedValueLow(), fillPriceTicks, fillQuantitySteps);
-        long valueLow = com.surprising.aeron.protocol.OrderExecutionValue.addLow(order.executedValueLow(), fillPriceTicks, fillQuantitySteps);
-        accountBook.updateReservationInLane(lane, order.orderId(),
-                Math.addExact(reservation.consumedUnits(), reservationDebit), reservation.releasedUnits(), nextRemaining != 0);
-        Order nextOrder = accountBook.updateOrderInLane(lane, order.orderId(), nextExecuted, nextRemaining,
-                Math.negateExact(feeDelta), valueHigh, valueLow, nextStatus, nextRevision, commitTimestamp, commitPosition);
-        systemFundsChange.addFee(quoteAssetId, Math.negateExact(feeDelta));
-        accountBook.advanceUserRevision(lane, order.userId());
-        return nextOrder;
+        return lane.order(order.orderId());
     }
 
     /** 本 Lane 独占的多笔现货成交累加器。财务费用仍逐笔生成，最后先写余额再写订单和预留，清理不代替外层回滚。 */
@@ -380,12 +294,6 @@ public final class SpotTradeSettlementService {
         long overflow = creditUnits - credited;
         if (overflow > 0) systemFundsChange.addClearing(assetId, overflow);
         return available + credited;
-    }
-
-    private static void replaceBalance(AccountBook accountBook, AccountPartition lane, long userId, int assetId,
-                                       AccountBalance current, long available, long locked) {
-        if (current == null) accountBook.putBalance(lane, new AccountBalance(userId, assetId, available, locked));
-        else accountBook.replaceBalance(lane, userId, assetId, available, locked);
     }
 
     static void releaseTerminalReservation(AccountBook accountBook, AccountPartition lane, long orderId) {

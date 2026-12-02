@@ -52,30 +52,29 @@ public class AccountCommandGateway {
     }
 
     public BalanceResponse adjustBalance(BalanceAdjustmentRequest request, String adminUserId, String adminUsername) {
-        UUID commandId = commandId("balance-adjust", request.userId(), request.referenceId());
-        String asset = adjustmentAsset(request.asset());
-        adjustments.prepare(properties.getProductLine(), commandId, "BASIC",
-                adminId(adminUserId), adminUsername, request.userId(), asset, request.amountUnits(),
-                request.referenceId().trim(), request.reason());
-        aeron.command(CoreMessageType.ADJUST_BALANCE, commandId, request.userId(),
-                TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(asset, request.amountUnits())));
-        CoreUserStateView state = requireUserState(request.userId());
-        return balance(state, request.asset());
+        return executeAdjustment("balance-adjust", "BASIC", request.userId(), request.asset(),
+                request.amountUnits(), request.referenceId(), request.reason(), adminUserId, adminUsername);
     }
 
     public ProductBalanceResponse adjustProductBalance(ProductBalanceAdjustmentRequest request,
                                                         String adminUserId, String adminUsername) {
         requireProductAccount(request.accountType(), "产品余额调整");
-        UUID commandId = commandId("product-balance-adjust", request.userId(), request.referenceId());
-        String asset = adjustmentAsset(request.asset());
-        adjustments.prepare(properties.getProductLine(), commandId, "PRODUCT",
-                adminId(adminUserId), adminUsername, request.userId(), asset, request.amountUnits(),
-                request.referenceId().trim(), request.reason());
-        aeron.command(CoreMessageType.ADJUST_BALANCE, commandId, request.userId(),
-                TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(asset, request.amountUnits())));
-        BalanceResponse balance = balance(requireUserState(request.userId()), request.asset());
+        BalanceResponse balance = executeAdjustment("product-balance-adjust", "PRODUCT", request.userId(), request.asset(),
+                request.amountUnits(), request.referenceId(), request.reason(), adminUserId, adminUsername);
         return new ProductBalanceResponse(request.userId(), request.accountType(), balance.asset(),
                 balance.availableUnits(), balance.lockedUnits(), balance.equityUnits(), balance.updatedAt());
+    }
+
+    private BalanceResponse executeAdjustment(String operation, String scope, long userId, String rawAsset,
+                                              long amountUnits, String referenceId, String reason,
+                                              String adminUserId, String adminUsername) {
+        UUID commandId = commandId(operation, userId, referenceId);
+        String asset = adjustmentAsset(rawAsset);
+        adjustments.prepare(properties.getProductLine(), commandId, scope,
+                adminId(adminUserId), adminUsername, userId, asset, amountUnits, referenceId.trim(), reason);
+        aeron.command(CoreMessageType.ADJUST_BALANCE, commandId, userId,
+                TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(asset, amountUnits)));
+        return balance(requireUserState(userId), rawAsset);
     }
 
     public ProductTransferResponse transfer(ProductTransferRequest request) {

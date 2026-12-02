@@ -68,11 +68,7 @@ public class TelegramDepositHandler {
                 )
                 .build();
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, text, markup);
-        } else {
-            botClient.sendMessage(chatId, text, markup);
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, text, markup);
     }
 
     public void handleGetAddress(long chatId, Long messageId, TelegramUser tgUser, String chain) {
@@ -99,11 +95,7 @@ public class TelegramDepositHandler {
                     .addRow(TelegramInlineKeyboardButton.callback(t("deposit.btn.change_network", locale), "menu:deposit"))
                     .addRow(TelegramInlineKeyboardButton.callback(t("menu.btn.back", locale), "menu:main"))
                     .build();
-            if (messageId != null) {
-                botClient.editMessageText(chatId, messageId, errorText, errorMarkup);
-            } else {
-                botClient.sendMessage(chatId, errorText, errorMarkup);
-            }
+            TelegramMenuSupport.render(botClient, chatId, messageId, errorText, errorMarkup);
             return;
         }
 

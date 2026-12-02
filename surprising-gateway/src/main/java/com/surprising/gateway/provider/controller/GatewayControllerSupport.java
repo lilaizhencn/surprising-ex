@@ -28,6 +28,9 @@ public final class GatewayControllerSupport {
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(badArgStatus, ex.getMessage(), ex);
         } catch (IllegalStateException ex) {
+            if (illegalStateStatus == null) {
+                throw ex;
+            }
             throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex);
         }
     }

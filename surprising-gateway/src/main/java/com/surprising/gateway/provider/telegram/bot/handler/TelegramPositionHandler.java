@@ -107,11 +107,7 @@ public class TelegramPositionHandler {
         sb.append("⏱ <i>更新时间: ").append(LocalTime.now().toString().substring(0, 8)).append(" (UTC+8)</i>");
         markupBuilder.addRow(TelegramInlineKeyboardButton.callback("⬅️ 返回主菜单", "menu:main"));
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, sb.toString(), markupBuilder.build());
-        } else {
-            botClient.sendMessage(chatId, sb.toString(), markupBuilder.build());
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, sb.toString(), markupBuilder.build());
     }
 
     public void renderConfirmClose(long chatId, long messageId, TelegramUser tgUser, String instrumentId, String marginModeStr, String percent) {

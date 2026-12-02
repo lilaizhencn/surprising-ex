@@ -2,6 +2,8 @@ package com.surprising.gateway.provider.auth.controller;
 
 
 
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+
 import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import com.surprising.gateway.provider.auth.model.LoginResult;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
@@ -47,65 +49,37 @@ public class AuthController {
 
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
-        try {
-            return authService.register(AuthRequestBinding.register(request), clients.bind(httpRequest));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
+                () -> authService.register(AuthRequestBinding.register(request), clients.bind(httpRequest)));
     }
 
     @PostMapping("/verify-email")
     public boolean verifyEmail(@RequestHeader("Authorization") String authorization,
                                @Valid @RequestBody EmailVerificationRequest request) {
-        try {
-            return authService.verifyEmail(authorization, request);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, () -> authService.verifyEmail(authorization, request));
     }
 
     @PostMapping("/resend-email-verification")
     public EmailVerificationService.IssuedChallenge resendEmailVerification(
             @RequestHeader("Authorization") String authorization) {
-        try {
-            return authService.resendEmailVerification(authorization);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, () -> authService.resendEmailVerification(authorization));
     }
 
     @PostMapping("/forgot-password")
     public PasswordResetResponse forgotPassword(@Valid @RequestBody PasswordResetStartRequest request,
                                                 HttpServletRequest httpRequest) {
-        try {
-            var result = passwordResetService.requestPasswordReset(
-                    request.identifier(), httpRequest.getRemoteAddr(), java.time.Instant.now());
-            return new PasswordResetResponse(result.accepted());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> new PasswordResetResponse(
+                passwordResetService.requestPasswordReset(request.identifier(), httpRequest.getRemoteAddr(), java.time.Instant.now()).accepted()));
     }
 
     @PostMapping("/reset-password")
     public PasswordResetResponse resetPassword(@Valid @RequestBody PasswordResetRequest request) {
-        try {
-            var result = passwordResetService.resetPassword(
-                    request.identifier(), request.code(), request.newPassword(), java.time.Instant.now());
-            if (!result.accepted()) {
+        return run(HttpStatus.BAD_REQUEST, null, () -> {
+            if (!passwordResetService.resetPassword(request.identifier(), request.code(), request.newPassword(), java.time.Instant.now()).accepted()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid or expired reset code");
             }
             return new PasswordResetResponse(true);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        });
     }
 
     @PostMapping("/login")

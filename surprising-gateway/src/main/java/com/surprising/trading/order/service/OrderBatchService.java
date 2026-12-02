@@ -54,7 +54,7 @@ final class OrderBatchService {
     }
 
     OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) {
-        return orders.terminalBatchResult(placeBatchCommand(request), OrderBatchResponse.class);
+        return OrderRequestNormalizer.terminalBatchResult(placeBatchCommand(request), OrderBatchResponse.class);
     }
 
     OrderCommandReceipt placeBatchCommand(BatchPlaceOrderRequest request) {
@@ -70,24 +70,16 @@ final class OrderBatchService {
     }
 
     OrderService.CommandExecution submitPlaceBatchCommand(String batchKey, List<PlaceOrderRequest> requests) {
-        PreparedBatch prepared = preparePlaceBatch(batchKey, requests);
-        CoreCommandOutcome outcome = orders.requireAeron().commandOutcome(
-                CoreMessageType.PLACE_ORDER_BATCH, prepared.commandId(), prepared.userId(), prepared.payload());
-        return new OrderService.CommandExecution(
-                prepared.commandId(), prepared.prospectiveIds(), outcome, OrderService.CommandKind.PLACE_BATCH);
+        return submitBatch(preparePlaceBatch(batchKey, requests), CoreMessageType.PLACE_ORDER_BATCH, OrderService.CommandKind.PLACE_BATCH);
     }
 
     CompletionStage<OrderService.CommandExecution> submitPlaceBatchCommandAsync(
             String batchKey, List<PlaceOrderRequest> requests) {
-        PreparedBatch prepared = preparePlaceBatch(batchKey, requests);
-        return orders.requireAeron().commandOutcomeAsync(
-                        CoreMessageType.PLACE_ORDER_BATCH, prepared.commandId(), prepared.userId(), prepared.payload())
-                .thenApply(outcome -> new OrderService.CommandExecution(
-                        prepared.commandId(), prepared.prospectiveIds(), outcome, OrderService.CommandKind.PLACE_BATCH));
+        return submitBatchAsync(preparePlaceBatch(batchKey, requests), CoreMessageType.PLACE_ORDER_BATCH, OrderService.CommandKind.PLACE_BATCH);
     }
 
     AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) {
-        return orders.terminalBatchResult(amendBatchCommand(request), AmendOrderBatchResponse.class);
+        return OrderRequestNormalizer.terminalBatchResult(amendBatchCommand(request), AmendOrderBatchResponse.class);
     }
 
     OrderCommandReceipt amendBatchCommand(BatchAmendOrdersRequest request) {
@@ -103,24 +95,16 @@ final class OrderBatchService {
     }
 
     OrderService.CommandExecution submitAmendBatchCommand(String batchKey, List<AmendOrderRequest> requests) {
-        PreparedBatch prepared = prepareAmendBatch(batchKey, requests);
-        CoreCommandOutcome outcome = orders.requireAeron().commandOutcome(
-                CoreMessageType.AMEND_ORDER_BATCH, prepared.commandId(), prepared.userId(), prepared.payload());
-        return new OrderService.CommandExecution(
-                prepared.commandId(), prepared.prospectiveIds(), outcome, OrderService.CommandKind.AMEND_BATCH);
+        return submitBatch(prepareAmendBatch(batchKey, requests), CoreMessageType.AMEND_ORDER_BATCH, OrderService.CommandKind.AMEND_BATCH);
     }
 
     CompletionStage<OrderService.CommandExecution> submitAmendBatchCommandAsync(
             String batchKey, List<AmendOrderRequest> requests) {
-        PreparedBatch prepared = prepareAmendBatch(batchKey, requests);
-        return orders.requireAeron().commandOutcomeAsync(
-                        CoreMessageType.AMEND_ORDER_BATCH, prepared.commandId(), prepared.userId(), prepared.payload())
-                .thenApply(outcome -> new OrderService.CommandExecution(
-                        prepared.commandId(), prepared.prospectiveIds(), outcome, OrderService.CommandKind.AMEND_BATCH));
+        return submitBatchAsync(prepareAmendBatch(batchKey, requests), CoreMessageType.AMEND_ORDER_BATCH, OrderService.CommandKind.AMEND_BATCH);
     }
 
     OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) {
-        return orders.terminalBatchResult(cancelBatchCommand(request), OrderBatchResponse.class);
+        return OrderRequestNormalizer.terminalBatchResult(cancelBatchCommand(request), OrderBatchResponse.class);
     }
 
     OrderCommandReceipt cancelBatchCommand(BatchCancelOrdersRequest request) {
@@ -134,20 +118,23 @@ final class OrderBatchService {
     }
 
     OrderService.CommandExecution submitCancelBatchCommand(String batchKey, List<CancelOrderRequest> requests) {
-        PreparedBatch prepared = prepareCancelBatch(batchKey, requests);
-        CoreCommandOutcome outcome = orders.requireAeron().commandOutcome(
-                CoreMessageType.CANCEL_ORDER_BATCH, prepared.commandId(), prepared.userId(), prepared.payload());
-        return new OrderService.CommandExecution(
-                prepared.commandId(), prepared.prospectiveIds(), outcome, OrderService.CommandKind.CANCEL_BATCH);
+        return submitBatch(prepareCancelBatch(batchKey, requests), CoreMessageType.CANCEL_ORDER_BATCH, OrderService.CommandKind.CANCEL_BATCH);
     }
 
     CompletionStage<OrderService.CommandExecution> submitCancelBatchCommandAsync(
             String batchKey, List<CancelOrderRequest> requests) {
-        PreparedBatch prepared = prepareCancelBatch(batchKey, requests);
-        return orders.requireAeron().commandOutcomeAsync(
-                        CoreMessageType.CANCEL_ORDER_BATCH, prepared.commandId(), prepared.userId(), prepared.payload())
-                .thenApply(outcome -> new OrderService.CommandExecution(
-                        prepared.commandId(), prepared.prospectiveIds(), outcome, OrderService.CommandKind.CANCEL_BATCH));
+        return submitBatchAsync(prepareCancelBatch(batchKey, requests), CoreMessageType.CANCEL_ORDER_BATCH, OrderService.CommandKind.CANCEL_BATCH);
+    }
+
+    private OrderService.CommandExecution submitBatch(PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
+        return orders.submit(new OrderService.PreparedCommand(
+                type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
+    }
+
+    private CompletionStage<OrderService.CommandExecution> submitBatchAsync(
+            PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
+        return orders.submitAsync(new OrderService.PreparedCommand(
+                type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
     }
 
     OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
@@ -186,7 +173,7 @@ final class OrderBatchService {
         Map<Long, List<IndexedCancelRequest>> requestsByUser = new LinkedHashMap<>();
         for (int index = 0; index < requests.size(); index++) {
             CancelOrderRequest request = requests.get(index);
-            orders.validateCancelRequest(request);
+            OrderRequestNormalizer.validateCancelRequest(request);
             requestsByUser.computeIfAbsent(request.userId(), ignored -> new ArrayList<>())
                     .add(new IndexedCancelRequest(index, request));
         }
@@ -232,7 +219,7 @@ final class OrderBatchService {
         if (request == null) {
             throw new IllegalArgumentException("place batch request is required");
         }
-        orders.requireBatchSize(request.orders().size(), 20, "orders");
+        OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
         List<PlaceOrderRequest> prepared = new ArrayList<>(request.orders().size());
         for (PlaceOrderRequest order : request.orders()) {
             prepared.add(orders.prepareOrder(order));
@@ -244,16 +231,16 @@ final class OrderBatchService {
         if (request == null) {
             throw new IllegalArgumentException("amend batch request is required");
         }
-        orders.requireBatchSize(request.orders().size(), 20, "orders");
-        return request.orders().stream().map(orders::normalizeAmend).toList();
+        OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
+        return request.orders().stream().map(OrderRequestNormalizer::normalizeAmend).toList();
     }
 
     private void validateCancelBatch(BatchCancelOrdersRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("cancel batch request is required");
         }
-        orders.requireBatchSize(request.orders().size(), 50, "orders");
-        request.orders().forEach(orders::validateCancelRequest);
+        OrderRequestNormalizer.requireBatchSize(request.orders().size(), 50, "orders");
+        request.orders().forEach(OrderRequestNormalizer::validateCancelRequest);
         orders.requireAeron();
     }
 

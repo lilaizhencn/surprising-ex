@@ -99,11 +99,7 @@ public class TelegramOrderHandler {
 
         markup.addRow(TelegramInlineKeyboardButton.callback("⬅️ 返回主菜单", "menu:main"));
 
-        if (messageId != null) {
-            botClient.editMessageText(chatId, messageId, sb.toString(), markup.build());
-        } else {
-            botClient.sendMessage(chatId, sb.toString(), markup.build());
-        }
+        TelegramMenuSupport.render(botClient, chatId, messageId, sb.toString(), markup.build());
     }
 
     public void executeCancelOrder(long chatId, long messageId, TelegramUser tgUser, long orderId, String instrumentId) {
