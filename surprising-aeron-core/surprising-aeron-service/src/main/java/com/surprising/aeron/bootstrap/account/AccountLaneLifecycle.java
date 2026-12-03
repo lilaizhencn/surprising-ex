@@ -18,30 +18,25 @@ public final class AccountLaneLifecycle implements AutoCloseable {
     private volatile long handoffEpoch;
     private boolean handoffRequested;
     private long handoffDeadline;
-
     public AccountLaneLifecycle(AccountPartition[] lanes, LaneTopology topology, Runnable assertOwner) {
         this.lanes = lanes;
         this.topology = topology;
         this.assertOwner = assertOwner;
         workers = new SettlementLaneWorker[lanes.length];
     }
-
     public boolean started() { return started; }
     public boolean ownerHasAccess() { return ownerHasAccess; }
     public SettlementLaneWorker worker(int laneId) { return workers[laneId]; }
-
     public void setParkOnIdle(boolean parkOnIdle) {
         for (SettlementLaneWorker worker : workers) { if (worker != null) worker.setParkOnIdle(parkOnIdle); }
     }
-
     public void start(TradingCpuAffinity affinity) {
         assertOwner.run();
         CoreGuards.rejectStateIf(started, "account lanes are already started");
         try {
             for (int laneId = 0; laneId < lanes.length; laneId++) {
                 workers[laneId] = new SettlementLaneWorker("account", lanes[laneId],
-                        topology.accountLaneQueueCapacity(), this::recordFailure,
-                        topology.matchingEngineCount(), affinity);
+                        topology.accountLaneQueueCapacity(), this::recordFailure, topology.matchingEngineCount(), affinity);
             }
             started = true;
             ownerHasAccess = false;
@@ -50,7 +45,6 @@ public final class AccountLaneLifecycle implements AutoCloseable {
             throw problem;
         }
     }
-
     public boolean tryAcquireOwnerAccess() {
         assertOwner.run();
         assertHealthy();
@@ -72,7 +66,6 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         ownerHasAccess = true;
         return true;
     }
-
     public void releaseOwnerAccess() {
         assertOwner.run();
         if (ownerHasAccess && started) for (AccountPartition lane : lanes) lane.releaseOwnerForHandoff();
@@ -82,26 +75,21 @@ public final class AccountLaneLifecycle implements AutoCloseable {
             handoffRequested = false;
         }
     }
-
     public void assertHealthy() {
         Throwable problem = failure.get();
         if (problem instanceof RuntimeException runtime) throw runtime;
         if (problem instanceof Error error) throw error;
         if (problem != null) throw new IllegalStateException("account lane failed", problem);
     }
-
     public void recordFailure(Throwable problem) { failure.compareAndSet(null, problem); }
-
     private void closeAfterFailure(Throwable problem) {
         try { close(); }
         catch (RuntimeException | Error cleanup) { if (cleanup != problem) problem.addSuppressed(cleanup); }
     }
-
     public boolean workersStopped() {
         for (SettlementLaneWorker worker : workers) if (worker != null && worker.thread().isAlive()) return false;
         return true;
     }
-
     @Override
     public void close() {
         Throwable problem = null;

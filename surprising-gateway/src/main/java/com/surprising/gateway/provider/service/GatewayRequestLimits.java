@@ -82,7 +82,6 @@ public final class GatewayRequestLimits {
         public String group() { return group; }
         public long retryAfterSeconds() { return Math.max(1, (retryAfterMillis + 999) / 1000); }
     }
-
     private record Charge(String key, Rule rule, int cost, boolean fixedWindow) {
         Charge(String key, Rule rule, int cost) { this(key, rule, cost, false); }
     }
@@ -95,7 +94,6 @@ public final class GatewayRequestLimits {
     private final Semaphore sockets;
     private final Semaphore uploads;
     private final String instanceId = UUID.randomUUID().toString();
-
     public GatewayRequestLimits(StringRedisTemplate redis, GatewayLimitProperties properties, MeterRegistry metrics) {
         this.redis = redis; this.properties = properties; this.metrics = metrics;
         requests = new Semaphore(properties.getConcurrentRequests());
@@ -104,7 +102,6 @@ public final class GatewayRequestLimits {
         sockets = new Semaphore(properties.getSocketsPerGateway());
         uploads = new Semaphore(properties.getConcurrentUploads());
     }
-
     public void checkIp(String ip, int cost, boolean login) {
         String actor = properties.getNamespace() + ":{ip:" + ip + "}:";
         Charge requestCharge = new Charge(actor + "requests", properties.getIp(), cost);
@@ -114,13 +111,11 @@ public final class GatewayRequestLimits {
         }
         consume(List.of(requestCharge, new Charge(actor + "login", properties.getLoginIp(), 1)), "IP");
     }
-
     public void checkLoginAccount(String identifier) {
         if (!properties.isEnabled()) return;
         String digest = digest(identifier.strip().toLowerCase(Locale.ROOT));
         consume(List.of(new Charge(properties.getNamespace() + ":{login:" + digest + "}", properties.getLoginAccount(), 1)), "LOGIN");
     }
-
     public void checkPublicRequest(String ip, String path, boolean write, Group group) {
         String reserve = switch (group) { case CANCEL, CANCEL_ALL -> "cancel"; case RECEIPT -> "receipt"; default -> "requests"; };
         Rule global = reserve.equals("requests") ? properties.getPublicRequests() : properties.getReservedRequests();
@@ -145,7 +140,6 @@ public final class GatewayRequestLimits {
                 new Charge(actor + "provider", properties.getEmailGlobal(), 1),
                 new Charge(actor + "provider:day", properties.getEmailGlobal(), 1, true)), "EMAIL");
     }
-
     public void checkUpload(long user, long bytes) {
         int kibibytes = Math.toIntExact(Math.max(1, (bytes + 1023) / 1024));
         String actor = properties.getNamespace() + ":{uploads}:";
@@ -153,17 +147,14 @@ public final class GatewayRequestLimits {
                 new Charge(actor + user + ":kib", properties.getUploadKibibytes(), kibibytes, true),
                 new Charge(actor + "global-kib", properties.getUploadGlobalKibibytes(), kibibytes, true)), "UPLOAD");
     }
-
     public void checkUploadVerification(long user) {
         String actor = properties.getNamespace() + ":{uploads}:";
         consume(List.of(new Charge(actor + user + ":verify", properties.getUploadVerification(), 1),
                 new Charge(actor + "global-verify", properties.getUploadGlobalVerification(), 1)), "UPLOAD_VERIFY");
     }
-
     private static String digest(String value) {
         return com.surprising.gateway.provider.support.Sha256Digests.hex(value);
     }
-
     public void checkUser(long user, String apiKey, Group group, ProductLine product, int cost) {
         String actor = properties.getNamespace() + ":{user:" + user + "}:";
         var charges = new ArrayList<Charge>();
@@ -173,15 +164,12 @@ public final class GatewayRequestLimits {
             charges.add(new Charge(actor + group + ":product:" + product, properties.getProduct().get(group), cost));
         consume(charges, group.name());
     }
-
     private static final AutoCloseable NOOP_PERMIT = () -> {};
-
     private static final class SemaphorePermit extends AtomicBoolean implements AutoCloseable {
         private final Semaphore semaphore;
         SemaphorePermit(Semaphore semaphore) { this.semaphore = semaphore; }
         @Override public void close() { if (compareAndSet(false, true)) semaphore.release(); }
     }
-
     private void consume(List<Charge> charges, String group) {
         if (!properties.isEnabled()) return;
         List<String> keys;
@@ -193,11 +181,8 @@ public final class GatewayRequestLimits {
             long periodMillis = charge.rule().period().toMillis();
             keys = List.of(charge.key() + (charge.fixedWindow() ? ":w" : ":p") + periodMillis);
             args = new Object[] {
-                    Integer.toString(charge.rule().rate()),
-                    Integer.toString(charge.rule().burst()),
-                    Integer.toString(charge.cost()),
-                    Long.toString(periodMillis),
-                    charge.fixedWindow() ? "1" : "0"
+                    Integer.toString(charge.rule().rate()), Integer.toString(charge.rule().burst()), Integer.toString(charge.cost()),
+                    Long.toString(periodMillis), charge.fixedWindow() ? "1" : "0"
             };
         } else {
             keys = new ArrayList<>(charges.size());
@@ -224,7 +209,6 @@ public final class GatewayRequestLimits {
             }
         } catch (DataAccessException failure) { throw unavailable(group); }
     }
-
     public AutoCloseable admit(Group group) {
         if (!properties.isEnabled()) return NOOP_PERMIT;
         Semaphore permits = switch (group) {
@@ -236,22 +220,18 @@ public final class GatewayRequestLimits {
         if (!permits.tryAcquire()) throw new Rejection(Reason.GATEWAY_BUSY, group.name(), 1000);
         return new SemaphorePermit(permits);
     }
-
     public AutoCloseable admitSocket() {
         if (!properties.isEnabled()) return NOOP_PERMIT;
         if (!sockets.tryAcquire()) throw new Rejection(Reason.GATEWAY_BUSY, "WEBSOCKET", 1000);
         return new SemaphorePermit(sockets);
     }
-
     public void checkNewSocket(String ip) {
         consume(List.of(new Charge(properties.getNamespace() + ":{ip:" + ip + "}:socket-opens", properties.getNewWebSocket(), 1)), "WEBSOCKET");
     }
-
     public void checkSocketAuthentication(String ip) {
         consume(List.of(new Charge(properties.getNamespace() + ":{ip:" + ip + "}:socket-auth",
                 properties.getSocketAuthentication(), 1)), "WEBSOCKET_AUTH");
     }
-
     public void checkSocketMessage(com.surprising.websocket.provider.session.ClientConnection connection) {
         if (!properties.isEnabled()) return;
         var rule = properties.getSocketMessages();
@@ -270,11 +250,9 @@ public final class GatewayRequestLimits {
             }
         }
     }
-
     private static long refillMillis(Rule rule) {
         return ((long) rule.burst() * rule.period().toMillis() + rule.rate() - 1) / rule.rate();
     }
-
     public long renewSocket(String ip, Long user, String connectionId) {
         long started = System.nanoTime();
         if (!properties.isEnabled()) return Long.MAX_VALUE;
@@ -282,7 +260,6 @@ public final class GatewayRequestLimits {
         if (user != null) socket(properties.getNamespace() + ":{user:" + user + "}:sockets", connectionId, properties.getSocketsPerUser());
         return started + properties.getSocketLeaseSeconds() * 1_000_000_000L;
     }
-
     private void socket(String key, String id, int capacity) {
         try {
             Long wait = redis.execute(SOCKET, List.of(key), instanceId + ":" + id, Integer.toString(capacity),
@@ -291,7 +268,6 @@ public final class GatewayRequestLimits {
             if (wait > 0) throw new Rejection(Reason.WEBSOCKET_CONNECTION_LIMIT, "WEBSOCKET", wait);
         } catch (DataAccessException failure) { throw unavailable("WEBSOCKET"); }
     }
-
     public void releaseSocket(String ip, Long user, String connectionId) {
         if (!properties.isEnabled()) return;
         try {
@@ -302,7 +278,6 @@ public final class GatewayRequestLimits {
             metrics.counter("gateway.limits.unavailable", "group", "WEBSOCKET_CLEANUP").increment();
         }
     }
-
     private Rejection unavailable(String group) {
         metrics.counter("gateway.limits.unavailable", "group", group).increment();
         return new Rejection(Reason.RATE_LIMIT_STORAGE_UNAVAILABLE, group, 1000);

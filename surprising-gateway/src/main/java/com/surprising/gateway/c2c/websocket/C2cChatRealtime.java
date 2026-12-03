@@ -41,7 +41,6 @@ public class C2cChatRealtime {
         Guards.rejectIf(capacity<1 || capacity>10000, "C2C 连接容量无效");
         this.json=json;this.access=access;this.conversations=conversations;this.messages=messages;this.capacity=capacity;
     }
-
     public void handle(ClientConnection connection,Command command) {
         long user=requireUser(connection);
         Guards.rejectIf(command.id()!=null && command.id().length()>80, "聊天请求号无效");
@@ -73,7 +72,6 @@ public class C2cChatRealtime {
             }
         } finally {subscription.lock.unlock();}
     }
-
     public void poll() {
         for(var entry:subscriptions.entrySet()) {
             var subscription=entry.getValue();if(!subscription.lock.tryLock())continue;

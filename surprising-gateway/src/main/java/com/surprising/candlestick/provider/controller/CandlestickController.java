@@ -8,10 +8,7 @@ import java.time.Instant;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @Validated
@@ -20,15 +17,12 @@ public class CandlestickController {
     private final CandleQueryService candleQueryService;
     private final RecentTradeQueryService recentTradeQueryService;
     private final com.surprising.candlestick.provider.config.CandlestickProperties properties;
-
-    public CandlestickController(CandleQueryService candleQueryService,
-                                 RecentTradeQueryService recentTradeQueryService,
+    public CandlestickController(CandleQueryService candleQueryService, RecentTradeQueryService recentTradeQueryService,
                                  com.surprising.candlestick.provider.config.CandlestickProperties properties) {
         this.candleQueryService = candleQueryService;
         this.recentTradeQueryService = recentTradeQueryService;
         this.properties = properties;
     }
-
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/trades/recent")
     public java.util.Map<String, ?> recentTrades(@RequestParam("instrumentId") String instrumentId,
                                                    @RequestParam(value = "limit", defaultValue = "20") int limit,
@@ -41,7 +35,6 @@ public class CandlestickController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/candles")
     public CandleQueryResponse queryCandles(@RequestParam("instrumentId") String instrumentId,
                                             @RequestParam("period") String period,
@@ -58,7 +51,6 @@ public class CandlestickController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/candles/latest")
     public CandleResponse latestCandle(@RequestParam("instrumentId") String instrumentId, @RequestParam("period") String period) {
         try {

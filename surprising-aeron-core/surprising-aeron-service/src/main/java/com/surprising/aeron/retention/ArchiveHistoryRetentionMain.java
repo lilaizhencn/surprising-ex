@@ -15,7 +15,6 @@ import java.util.Set;
 /** Purges command-log segments older than the retained history on one running node. */
 public final class ArchiveHistoryRetentionMain {
     private ArchiveHistoryRetentionMain() {}
-
     public static void main(String[] args) throws Exception {
         Path clusterDir = null;
         Path aeronDir = null;
@@ -69,7 +68,6 @@ public final class ArchiveHistoryRetentionMain {
         }
         System.out.printf("RETENTION=PURGED position=%d segments=%d%n", purgePosition, deleted);
     }
-
     private static long purge(AeronArchive archive, long recordingId, long purgePosition) {
         long[] start = {-1};
         int[] termLength = {0};
@@ -92,7 +90,6 @@ public final class ArchiveHistoryRetentionMain {
             return 0;
         }
     }
-
     private static String required(String[] args, int index, String name) {
         CoreGuards.rejectIf(index >= args.length || args[index].isBlank(), name + " requires a value");
         return args[index];

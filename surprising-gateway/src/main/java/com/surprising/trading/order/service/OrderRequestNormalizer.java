@@ -16,32 +16,25 @@ import java.util.Comparator;
 final class OrderRequestNormalizer {
     private OrderRequestNormalizer() {
     }
-
     static void requireBatchSize(int size, int max, String field) {
         Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]");
     }
-
     static <T> T terminalBatchResult(OrderCommandReceipt receipt, Class<T> type) {
         if (type.isInstance(receipt.result())) { return type.cast(receipt.result()); }
         if ("RESULT_UNKNOWN".equals(receipt.code())) {
             throw new com.surprising.aeron.client.ResultUnknownException(receipt.commandId(), receipt.message());
         }
         if ("NOT_ACCEPTED".equals(receipt.outcome())) {
-            throw new CoreCommandOutcome.NotAcceptedException(
-                    new CoreCommandOutcome.NotAccepted(
+            throw new CoreCommandOutcome.NotAcceptedException(new CoreCommandOutcome.NotAccepted(
                             CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
                             receipt.rawOfferResult() == null ? 0L : receipt.rawOfferResult()));
         }
         throw new IllegalStateException(receipt.code() + ": batch result is unavailable");
     }
-
     static void validateCancelRequest(CancelOrderRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0L || request.orderId() <= 0L, "userId and orderId must be positive");
     }
-
-    static PlaceOrderRequest normalize(PlaceOrderRequest request,
-                                       ProductLine currentProductLine,
-                                       MatchingMarketDataService bboOrderBook) {
+    static PlaceOrderRequest normalize(PlaceOrderRequest request, ProductLine currentProductLine, MatchingMarketDataService bboOrderBook) {
         Guards.requireNonNull(request, "order request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         if (request.side() == null || request.orderType() == null || request.timeInForce() == null) {
@@ -62,29 +55,11 @@ final class OrderRequestNormalizer {
                 && reduceOnly == request.reduceOnly()) {
             return request;
         }
-        return new PlaceOrderRequest(
-                request.userId(),
-                clientOrderId,
-                instrumentId,
-                request.side(),
-                request.orderType(),
-                request.timeInForce(),
-                priceTicks,
-                request.quantitySteps(),
-                marginMode,
-                positionSide,
-                reduceOnly,
-                request.postOnly(),
-                null,
-                request.takeProfitPriceTicks(),
-                request.stopLossPriceTicks(),
-                request.tpSlPriceSource(),
-                request.stpMode());
+        return new PlaceOrderRequest(request.userId(), clientOrderId, instrumentId, request.side(), request.orderType(),
+                request.timeInForce(), priceTicks, request.quantitySteps(), marginMode, positionSide, reduceOnly, request.postOnly(), null,
+                request.takeProfitPriceTicks(), request.stopLossPriceTicks(), request.tpSlPriceSource(), request.stpMode());
     }
-
-    private static long resolveLimitPrice(PlaceOrderRequest request,
-                                        String instrumentId,
-                                        MatchingMarketDataService bboOrderBook) {
+    private static long resolveLimitPrice(PlaceOrderRequest request, String instrumentId, MatchingMarketDataService bboOrderBook) {
         var mode = request.bboPriceMode();
         if (mode == null) { return request.priceTicks(); }
         Guards.rejectIf(request.orderType() != OrderType.LIMIT || request.priceTicks() != 0, "BBO requires a LIMIT order with priceTicks=0");
@@ -102,7 +77,6 @@ final class OrderRequestNormalizer {
         }
         return prices.get(mode.depth() - 1);
     }
-
     static AmendOrderRequest normalizeAmend(AmendOrderRequest request) {
         Guards.requireNonNull(request, "amend order request is required");
         Guards.rejectIf(request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
@@ -115,25 +89,20 @@ final class OrderRequestNormalizer {
         }
         Guards.rejectIf(request.timeInForce() == TimeInForce.IOC || request.timeInForce() == TimeInForce.FOK, "amended resting order requires GTC or GTX");
         return new AmendOrderRequest(request.userId(), request.orderId(), newClientOrderId,
-                request.priceTicks(), request.quantitySteps(), request.timeInForce(), request.postOnly(),
-                request.clientRequestId());
+                request.priceTicks(), request.quantitySteps(), request.timeInForce(), request.postOnly(), request.clientRequestId());
     }
-
     static String normalizeInstrumentId(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();
         Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
-
     static String normalizeClientOrderId(String clientOrderId) {
         String normalized = emptyToNull(clientOrderId);
         Guards.requireNonNull(normalized, "clientOrderId is required");
         Guards.rejectIf(normalized.length() > 64, "clientOrderId length must be <= 64");
         return normalized;
     }
-
     static void requireOrderId(long orderId) { Guards.rejectIf(orderId <= 0, "orderId must be positive"); }
-
     private static String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
 }

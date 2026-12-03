@@ -6,12 +6,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -26,26 +22,20 @@ public class OpenApiController {
             "/sapi/v1/capital/withdraw/history", "/sapi/v1/capital/withdraw/apply", "/sapi/v1/capital/withdraw/quote");
     private static final List<String> COMPATIBLE_PREFIXES = List.of("/api/v3", "/fapi/v1", "/dapi/v1", "/eapi/v1");
     private static final Set<String> ORDER_METHODS = Set.of("GET", "POST", "DELETE");
-
     private final GatewayProperties properties;
     private final OpenApiSupport support;
     private final OpenMarketApiService marketApi;
     private final OpenTradingApiService tradingApi;
     private final OpenCapitalApiService capitalApi;
-
     @Autowired
-    public OpenApiController(GatewayProperties properties,
-                             OpenApiSupport support,
-                             OpenMarketApiService marketApi,
-                             OpenTradingApiService tradingApi,
-                             OpenCapitalApiService capitalApi) {
+    public OpenApiController(GatewayProperties properties, OpenApiSupport support, OpenMarketApiService marketApi,
+                             OpenTradingApiService tradingApi, OpenCapitalApiService capitalApi) {
         this.properties = properties;
         this.support = support;
         this.marketApi = marketApi;
         this.tradingApi = tradingApi;
         this.capitalApi = capitalApi;
     }
-
     @RequestMapping(path = {"/api/v3/**", "/sapi/v1/**", "/fapi/v1/**", "/dapi/v1/**", "/eapi/v1/**"}, method = {
             RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE, RequestMethod.PUT})
     public ResponseEntity<byte[]> handle(HttpServletRequest request,

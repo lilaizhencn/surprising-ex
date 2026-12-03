@@ -8,8 +8,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,13 +18,11 @@ public class TelegramBotWebhookController {
     private final TelegramBotProperties properties;
     private final TelegramBotClient botClient;
     private final TelegramUpdateDispatcher dispatcher;
-
     public TelegramBotWebhookController(TelegramBotProperties properties, TelegramBotClient botClient, TelegramUpdateDispatcher dispatcher) {
         this.properties = properties;
         this.botClient = botClient;
         this.dispatcher = dispatcher;
     }
-
     @PostMapping("/webhook")
     public ResponseEntity<String> onWebhookUpdate(
             @RequestHeader(value = "X-Telegram-Bot-Api-Secret-Token", required = false) String secretToken,
@@ -39,7 +36,6 @@ public class TelegramBotWebhookController {
         catch (Exception ex) { log.error("Unhandled error processing Telegram webhook update: {}", ex.getMessage(), ex); }
         return ResponseEntity.ok("OK");
     }
-
     @PostMapping("/setup-webhook")
     public ResponseEntity<?> setupWebhook(@RequestParam(required = false) String webhookUrl) {
         String url = (Guards.hasText(webhookUrl)) ? webhookUrl : properties.getWebhookUrl();

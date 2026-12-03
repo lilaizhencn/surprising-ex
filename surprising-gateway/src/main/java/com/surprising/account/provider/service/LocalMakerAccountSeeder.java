@@ -16,25 +16,19 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
     private static final Logger log = LoggerFactory.getLogger(LocalMakerAccountSeeder.class);
-
     private static final long USDT_TARGET_UNITS = 1_000_000_000_000_000L; // 10,000,000 USDT (1e8)
     private static final long USDT_MIN_THRESHOLD = 100_000_000_000_000L; // 1,000,000 USDT
-
     private record SeedTarget(long userId, String asset, long targetUnits, long minThreshold) {}
-
     private static final long TESTUSER_USDT_TARGET_UNITS = 10_000_000_000_000L; // 100,000 USDT (1e8)
     private static final long TESTUSER_USDT_MIN_THRESHOLD = 1_000_000_000_000L; // 10,000 USDT
-
     private static final List<SeedTarget> PERP_TARGETS = List.of(
             new SeedTarget(7L, "USDT", TESTUSER_USDT_TARGET_UNITS, TESTUSER_USDT_MIN_THRESHOLD),
             new SeedTarget(101L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD),
             new SeedTarget(102L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD),
             new SeedTarget(103L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD)
     );
-
     private static final long ETH_TARGET_UNITS = 8_000_000_000_000_000_000L; // 8 ETH (1e18, within Long.MAX_VALUE)
     private static final long ETH_MIN_THRESHOLD = 1_000_000_000_000_000_000L; // 1 ETH
-
     private static final List<SeedTarget> SPOT_TARGETS = List.of(
             new SeedTarget(7L, "USDT", TESTUSER_USDT_TARGET_UNITS, TESTUSER_USDT_MIN_THRESHOLD),
             new SeedTarget(7L, "BTC", 100_000_000L, 10_000_000L), // 1 BTC (1e8)
@@ -47,20 +41,14 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
             new SeedTarget(203L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD),
             new SeedTarget(203L, "SOL", 1_000_000_000_000L, 100_000_000_000L) // 10,000 SOL (1e8)
     );
-
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
     private final AccountCommandGateway commandGateway;
-
-    public LocalMakerAccountSeeder(
-            AccountProperties properties,
-            AccountAeronGateway aeron,
-            AccountCommandGateway commandGateway) {
+    public LocalMakerAccountSeeder(AccountProperties properties, AccountAeronGateway aeron, AccountCommandGateway commandGateway) {
         this.properties = properties;
         this.aeron = aeron;
         this.commandGateway = commandGateway;
     }
-
     @Override
     public void afterSingletonsInstantiated() {
         ProductLine product = properties.getProductLine();
@@ -72,7 +60,6 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
         if (targets.isEmpty()) { return; }
         Thread.ofVirtual().name("local-maker-seeder-" + product.name().toLowerCase()).start(() -> seedWithRetry(product, targets));
     }
-
     private void seedWithRetry(ProductLine product, List<SeedTarget> targets) {
         for (int attempt = 1; attempt <= 60; attempt++) {
             try {
@@ -103,7 +90,6 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
         }
         log.warn("Local maker seeder did not complete within 60 attempts for {}", product);
     }
-
     private long availableUnits(long userId, String asset) {
         CoreUserStateView state = aeron.userState(userId);
         if (state == null || state.balances() == null) { return 0L; }

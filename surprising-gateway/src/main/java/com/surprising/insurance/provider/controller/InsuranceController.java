@@ -9,13 +9,7 @@ import jakarta.validation.Valid;
 import java.time.DateTimeException;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -23,51 +17,42 @@ import org.springframework.web.server.ResponseStatusException;
 public class InsuranceController {
     private final InsuranceService insuranceService;
     private final InsuranceRuntimeConfigService runtimeConfigService;
-
-    public InsuranceController(InsuranceService insuranceService,
-                               InsuranceRuntimeConfigService runtimeConfigService) {
+    public InsuranceController(InsuranceService insuranceService, InsuranceRuntimeConfigService runtimeConfigService) {
         this.insuranceService = insuranceService;
         this.runtimeConfigService = runtimeConfigService;
     }
-
     @PostMapping("/admin/fund-adjustments")
     public InsuranceFundBalanceResponse adjustFund(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @Valid @RequestBody InsuranceFundAdjustmentRequest request) {
         return insuranceService.adjustFund(request);
     }
-
     @PostMapping("/admin/run-cycle")
     public InsuranceService.CoverageCycle runCycle(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
         requireAdmin(adminUserId);
         return insuranceService.coverDeficits();
     }
-
     @GetMapping("/balances")
     public InsuranceFundBalanceQueryResponse balances(@RequestParam(required = false) String asset) {
         return insuranceService.balances(asset);
     }
-
     @GetMapping("/admin/balances")
     public InsuranceFundBalanceQueryResponse adminBalances(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
             @RequestParam(required = false) String asset) {
         return insuranceService.balances(asset);
     }
-
     @GetMapping("/ledger")
     public InsuranceLedgerQueryResponse ledger(@RequestParam(required = false) String asset,
                                                @RequestParam(defaultValue = "100") int limit) {
         return insuranceService.ledger(optionalAsset(asset), historyPage(limit, null, null));
     }
-
     @GetMapping("/coverages")
     public InsuranceCoverageQueryResponse coverages(@RequestParam(required = false) Long userId,
                                                     @RequestParam(required = false) String asset,
                                                     @RequestParam(defaultValue = "100") int limit) {
         return insuranceService.coverages(positiveUser(userId), optionalAsset(asset), historyPage(limit, null, null));
     }
-
     @GetMapping("/admin/ledger")
     public InsuranceLedgerQueryResponse adminLedger(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -81,7 +66,6 @@ public class InsuranceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/admin/coverages")
     public InsuranceCoverageQueryResponse adminCoverages(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -96,12 +80,10 @@ public class InsuranceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/admin/runtime-config")
     public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
         return runtimeConfigService.current();
     }
-
     @PostMapping("/admin/runtime-config")
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @RequestBody RuntimeConfigUpdate request) {
@@ -117,13 +99,8 @@ public class InsuranceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
-    public record RuntimeConfigUpdate(
-            Boolean coverageEnabled,
-            Long scanDelayMs,
-            Integer batchSize, Long expectedVersion, String reason) {
+    public record RuntimeConfigUpdate(Boolean coverageEnabled, Long scanDelayMs, Integer batchSize, Long expectedVersion, String reason) {
     }
-
     private void requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
@@ -139,9 +116,7 @@ public class InsuranceController {
                     after == null ? 0L : after.id(), order.equals("createdAt.desc"));
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
-
     private String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
-
     private String normalizeAsset(String asset) {
         Guards.requireNonBlank(asset, "asset is required");
         String normalized = asset.trim().toUpperCase();
@@ -150,7 +125,6 @@ public class InsuranceController {
         }
         return normalized;
     }
-
     private Long positiveUser(Long value) {
         Guards.rejectIf(value != null && value <= 0, "userId must be positive");
         return value;

@@ -10,16 +10,13 @@ public final class CoreCancelAllAfterCodec {
     private static final int VERSION = 3;
     private static final int COMMAND_VERSION = 5;
     private static final int MAX_TEXT_BYTES = 64;
-
     private CoreCancelAllAfterCodec() {}
-
     public static byte[] encodeCommand(CoreCancelAllAfterCommand command) {
         Writer w = new Writer(64).intValue(COMMAND_VERSION).intValue(command.action().wireCode())
                 .text(command.symbolScope(), MAX_TEXT_BYTES, true).longValue(command.updatedAtEpochMillis());
         w.longValue(command.action() == CoreCancelAllAfterAction.SET ? command.countdownMillis() : command.expectedRevision());
         return w.toByteArray();
     }
-
     public static CoreCancelAllAfterCommand decodeCommand(byte[] payload) {
         Reader reader = new Reader(payload);
         reader.version(COMMAND_VERSION);
@@ -35,13 +32,11 @@ public final class CoreCancelAllAfterCodec {
         reader.requireConsumed();
         return command;
     }
-
     public static byte[] encodeQuery(long userId, String symbolScope, long dueAtEpochMillis, int limit) {
         return new Writer(64).intValue(VERSION).longValue(userId)
                 .text(Objects.requireNonNullElse(symbolScope, ""), MAX_TEXT_BYTES, true)
                 .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
-
     public static Query decodeQuery(byte[] payload) {
         Reader reader = new Reader(payload);
         reader.version(VERSION);
@@ -49,7 +44,6 @@ public final class CoreCancelAllAfterCodec {
         reader.requireConsumed();
         return query;
     }
-
     public static byte[] encodeList(List<CoreCancelAllAfterView> values) {
         Writer w = new Writer(8 + values.size() * 48).intValue(VERSION).intValue(values.size());
         for (CoreCancelAllAfterView v : values) {
@@ -59,7 +53,6 @@ public final class CoreCancelAllAfterCodec {
         }
         return w.toByteArray();
     }
-
     public static List<CoreCancelAllAfterView> decodeList(byte[] payload) {
         Reader reader = new Reader(payload);
         reader.version(VERSION);
@@ -67,13 +60,11 @@ public final class CoreCancelAllAfterCodec {
         List<CoreCancelAllAfterView> values = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             values.add(new CoreCancelAllAfterView(reader.longValue(), reader.text(MAX_TEXT_BYTES, true),
-                    CoreCancelAllAfterStatus.fromWireCode(reader.intValue()),
-                    reader.longValue(), reader.longValue(), reader.longValue()));
+                    CoreCancelAllAfterStatus.fromWireCode(reader.intValue()), reader.longValue(), reader.longValue(), reader.longValue()));
         }
         reader.requireConsumed();
         return List.copyOf(values);
     }
-
     public record Query(long userId, String symbolScope, long dueAtEpochMillis, int limit) {
         public Query {
             CoreGuards.rejectIf(userId < 0 || symbolScope == null || dueAtEpochMillis < 0 || limit < 1 || limit > 1000, "invalid cancel-all-after query");

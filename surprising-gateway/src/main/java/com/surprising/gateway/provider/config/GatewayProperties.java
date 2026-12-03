@@ -33,9 +33,7 @@ public class GatewayProperties implements EnvironmentAware {
     @Getter @Setter private HttpClient httpClient = new HttpClient();
     @Getter @Setter private Map<String, BackendRoute> routes = defaultRoutes();
     @Getter @Setter private Map<String, BackendRoute> adminRoutes = defaultAdminRoutes();
-
     @PostConstruct void validateConfiguration() { validateProductionSecurityConfiguration(); }
-
     void validateProductionSecurityConfiguration() {
         boolean springProd = environment.acceptsProfiles(Profiles.of("production"));
         boolean configProd = "production".equalsIgnoreCase(deploymentProfile);
@@ -111,35 +109,29 @@ public class GatewayProperties implements EnvironmentAware {
         if (!f.isEmpty())
             throw new IllegalStateException("production gateway security configuration is invalid: " + String.join("; ", f));
     }
-
     private static void check(List<String> f, boolean ok, String msg) { if (!ok) f.add(msg); }
     private static boolean isPositive(BigDecimal v) { return v != null && v.signum() > 0; }
     private static boolean isPositive(Duration v) { return v != null && !v.isNegative() && !v.isZero(); }
     private static void requireNonBlank(List<String> f, String name, String v) { check(f, Guards.hasText(v), name + " must be configured"); }
-
     private static void requireSecret(List<String> f, String name, String v, int minLen, String forbidden) {
         check(f, Guards.hasText(v) && v.length() >= minLen && !v.equals(forbidden),
                 name + " must be a non-default secret of at least " + minLen + " characters");
     }
-
     private static void validateIpAllowlist(List<String> f, String name, List<String> rules) {
         if (Guards.isEmpty(rules)) { f.add(name + " must not be empty"); return; }
         check(f, rules.stream().noneMatch(r -> Guards.isBlank(r)), name + " must not contain blank rules");
         check(f, rules.stream().noneMatch(r -> r != null && ("0.0.0.0/0".equals(r.trim()) || "::/0".equals(r.trim()))),
                 name + " must not allow all addresses");
     }
-
     private static void requireHttpsUrl(List<String> f, String name, String v) {
         try {
             URI uri = URI.create(v);
             check(f, "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null, name + " must be an HTTPS URL with a host");
         } catch (IllegalArgumentException ex) { f.add(name + " must be an HTTPS URL with a host"); }
     }
-
     private static void requireTokenTtl(List<String> f, String name, Duration ttl, Duration max) {
         check(f, isPositive(ttl) && ttl.compareTo(max) <= 0, name + " must be positive and no longer than " + max);
     }
-
     @Override public void setEnvironment(Environment env) { this.environment = orNew(env, StandardEnvironment::new); }
     public void setDeploymentProfile(String v) { this.deploymentProfile = nonBlankTrim(v, "local"); }
     public void setBinanceApi(BinanceApi v) { this.binanceApi = orNew(v, BinanceApi::new); }
@@ -148,7 +140,6 @@ public class GatewayProperties implements EnvironmentAware {
     public void setProductTransfer(ProductTransfer v) { this.productTransfer = orNew(v, ProductTransfer::new); }
     public void setKycDocuments(KycDocuments v) { this.kycDocuments = orNew(v, KycDocuments::new); }
     public void setKyc(Kyc v) { this.kyc = orNew(v, Kyc::new); }
-
     private static Map<String, BackendRoute> defaultRoutes() {
         Map<String, BackendRoute> r = new LinkedHashMap<>();
         r.put("instrument", new BackendRoute("local:", "/api/v1/instruments", false));
@@ -161,7 +152,6 @@ public class GatewayProperties implements EnvironmentAware {
         r.put("market-maker", new BackendRoute("http://localhost:9096", "/api/v1/market-maker", true));
         return r;
     }
-
     private static Map<String, BackendRoute> defaultAdminRoutes() {
         Map<String, BackendRoute> r = new LinkedHashMap<>();
         r.put("instrument", new BackendRoute("local:", "/api/v1/instruments", true));
@@ -177,7 +167,6 @@ public class GatewayProperties implements EnvironmentAware {
         r.put("market-maker", new BackendRoute("http://localhost:9096", "/api/v1/admin/market-maker", true));
         return r;
     }
-
     public static class Security extends GatewaySecurityProperties {}
     public static class CustodyWallet extends GatewayCustodyProperties.CustodyWallet {}
     public static class Withdrawal extends GatewayCustodyProperties.Withdrawal {}
@@ -188,13 +177,11 @@ public class GatewayProperties implements EnvironmentAware {
     public static class Sumsub extends GatewayKycProperties.Sumsub {}
     public static class Veriff extends GatewayKycProperties.Veriff {}
     public static class SymbolScale extends GatewayOpenApiProperties.SymbolScale {}
-
     @Getter @Setter
     public static class HttpClient {
         private Duration connectTimeout = Duration.ofSeconds(1);
         private Duration readTimeout = Duration.ofSeconds(5);
     }
-
     @Getter
     public static class BackendRoute {
         @Setter private String baseUrl;
@@ -226,7 +213,6 @@ public class GatewayProperties implements EnvironmentAware {
             return r;
         }
     }
-
     @Getter @Setter
     public static class ProductRoute {
         private String baseUrl, targetPrefix, basicAuthUsername, basicAuthPassword;

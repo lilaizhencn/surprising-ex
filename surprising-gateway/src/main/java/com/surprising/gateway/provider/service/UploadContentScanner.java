@@ -19,7 +19,6 @@ public class UploadContentScanner implements AutoCloseable {
         this.properties = properties; scans = new Semaphore(properties.getConcurrentScans());
         deadlines.setRemoveOnCancelPolicy(true);
     }
-
     public void scan(byte[] bytes) {
         if (!properties.isScanEnabled()) return;
         if (!scans.tryAcquire()) throw new GatewayRequestLimits.Rejection(GatewayRequestLimits.Reason.GATEWAY_BUSY, "UPLOAD_SCAN", 1000);

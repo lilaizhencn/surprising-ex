@@ -5,14 +5,9 @@ import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /** 浏览器登录：CSRF 令牌下发与登出。登录令牌只在 HttpOnly Cookie 里，不经过 JavaScript。 */
 @RestController
@@ -20,12 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class BrowserSessionController {
     private final AuthService auth;
     private final GatewayProperties properties;
-
     public BrowserSessionController(AuthService auth, GatewayProperties properties) {
         this.auth = auth;
         this.properties = properties;
     }
-
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken token) { return Map.of("token", token.getToken()); }
 
@@ -47,8 +40,7 @@ public class BrowserSessionController {
         var response = ResponseEntity.noContent();
         String client = BrowserSessionCookies.client(request);
         if (client != null) {
-            response.header(HttpHeaders.SET_COOKIE,
-                    BrowserSessionCookies.clearedSessionCookie(properties, client).toString());
+            response.header(HttpHeaders.SET_COOKIE, BrowserSessionCookies.clearedSessionCookie(properties, client).toString());
         }
         return response.build();
     }

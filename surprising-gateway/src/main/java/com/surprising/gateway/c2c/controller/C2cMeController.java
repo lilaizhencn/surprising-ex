@@ -30,15 +30,11 @@ public class C2cMeController {
             Map.of("title","付款超时怎么办？","text","付款窗口结束后不要继续转账。已付款但出现争议时，保留凭证并发起订单申诉或联系客服。"),
             Map.of("title","何时可以取消？","text","买方可取消尚未确认付款的订单。已付款订单不自动退款，需双方核对或由申诉流程处理。"),
             Map.of("title","如何保护验证信息？","text","验证码只填写在平台安全验证表单，不在聊天中提供给交易对手。放币前以实际账户到账为准。"));
-
     private final C2cAccessService access;
     private final C2cProfileService profiles;
-
     public C2cMeController(C2cAccessService access,C2cProfileService profiles) { this.access=access;this.profiles=profiles; }
-
     @GetMapping("/me")
     public Map<String,Object> me(@RequestHeader(value="Authorization",required=false) String auth) { return profiles.me(access.user(auth)); }
-
     @PutMapping("/me")
     public Map<String,Object> update(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody Settings req) {
         var user=access.user(auth);var nickname=text(req.nickname(),2,40,"昵称");
@@ -46,65 +42,53 @@ public class C2cMeController {
         require(Set.of(0,5,15,30).contains(req.verificationMinutes()),"请选择始终、5、15 或 30 分钟验证");
         return profiles.update(user,ver(req.revision()),nickname,req.receiveStrangers(),req.verificationMinutes(),req.verification());
     }
-
     @PostMapping("/me/merchant-application")
     public Map<String,Object> apply(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody MerchantApplication req) {
         return profiles.applyMerchant(access.user(auth),ver(req.revision()),text(req.application(),10,2000,"商家申请资料"),req.targetFiat(),req.targetAsset());
     }
-
     @PostMapping("/me/unblock-appeal")
     public Map<String,Object> unblockAppeal(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody UnblockAppeal req) {
         return profiles.submitUnblockAppeal(access.user(auth),text(req.reason(),5,1000,"申请解除原因"));
     }
-
     @GetMapping("/me/quick-replies")
     public Map<String,Object> quickReplies(@RequestHeader(value="Authorization",required=false) String auth) {
         return Map.of("items",profiles.quickReplies(access.user(auth).userId()));
     }
-
     @PostMapping("/me/quick-replies")
     public Map<String,Object> quickReply(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody QuickReply req) {
         return profiles.saveReply(access.user(auth).userId(),req.replyId(),text(req.text(),1,1000,"快捷回复"));
     }
-
     @DeleteMapping("/me/quick-replies/{id}")
     public Map<String,Object> deleteReply(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
         profiles.deleteReply(access.user(auth).userId(),id);return Map.of("deleted",true);
     }
-
     @GetMapping("/me/relations")
     public Map<String,Object> relations(@RequestHeader(value="Authorization",required=false) String auth,
             @RequestParam String kind,@RequestParam(defaultValue="50") int limit,@RequestParam(defaultValue="0") int offset) {
         var user=access.user(auth);requireRelation(kind);requirePage(limit,offset,100,"分页参数无效");
         return profiles.relations(user.userId(),kind,limit,offset);
     }
-
     @PutMapping("/me/relations/{kind}/{userId}")
     public Map<String,Object> relation(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable String kind,@PathVariable long userId) {
         return setRelation(auth,kind,userId,true);
     }
-
     @DeleteMapping("/me/relations/{kind}/{userId}")
     public Map<String,Object> removeRelation(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable String kind,@PathVariable long userId) {
         return setRelation(auth,kind,userId,false);
     }
-
     @PostMapping("/me/reports")
     public Map<String,Object> report(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody Report req) {
         var user=access.user(auth);long target=ver(req.targetUserId());require(target>0,"用户编号无效");
         return Map.of("reportId",profiles.report(user.userId(),req.reportId(),target,req.orderId(),text(req.reason(),5,2000,"举报原因")).toString());
     }
-
     @GetMapping("/me/reports")
     public Map<String,Object> reports(@RequestHeader(value="Authorization",required=false) String auth,@RequestParam(defaultValue="50") int limit,@RequestParam(defaultValue="0") int offset) {
         var user=access.user(auth);requirePage(limit,offset,100,"分页参数无效");return profiles.reports(user.userId(),limit,offset);
     }
-
     @GetMapping("/me/price-alerts")
     public Map<String,Object> alerts(@RequestHeader(value="Authorization",required=false) String auth) {
         return Map.of("items",profiles.alerts(access.user(auth).userId()));
     }
-
     @PostMapping("/me/price-alerts")
     public Map<String,Object> alert(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody Alert req) {
         var user=access.user(auth);require(req.marketId()!=null,"请选择预警市场");
@@ -112,26 +96,21 @@ public class C2cMeController {
         var target=C2cMoney.decimal(req.targetPrice());require(target.scale()<=18,"预警价格精度无效");
         return Map.of("alertId",profiles.saveAlert(user.userId(),req.alertId(),ver(req.revision()),req.marketId(),side,target,req.enabled()).toString());
     }
-
     @DeleteMapping("/me/price-alerts/{id}")
     public Map<String,Object> deleteAlert(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
         profiles.deleteAlert(access.user(auth).userId(),id);return Map.of("deleted",true);
     }
-
     @GetMapping("/me/notifications")
     public Map<String,Object> notifications(@RequestHeader(value="Authorization",required=false) String auth,@RequestParam(required=false) String beforeId,@RequestParam(defaultValue="30") int limit) {
         var user=access.user(auth);requirePage(limit,0,100,"分页参数无效");
         return profiles.notifications(user.userId(),beforeId==null?null:ver(beforeId),limit);
     }
-
     @PostMapping("/me/notifications/read")
     public Map<String,Object> read(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody ReadNotifications req) {
         profiles.readNotifications(access.user(auth).userId(),ver(req.throughId()));return Map.of("read",true);
     }
-
     @GetMapping("/help")
     public Map<String,Object> help() { return Map.of("items",HELP_ITEMS); }
-
     private Map<String,Object> setRelation(String auth,String kind,long userId,boolean enabled) {
         var user=access.user(auth);requireRelation(kind);require(userId>0,"用户编号无效");
         profiles.relation(user.userId(),userId,kind,enabled);return Map.of("enabled",enabled);

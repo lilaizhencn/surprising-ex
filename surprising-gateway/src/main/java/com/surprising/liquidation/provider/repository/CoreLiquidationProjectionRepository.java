@@ -20,11 +20,8 @@ public class CoreLiquidationProjectionRepository {
             rs.getLong("signed_quantity_steps"), rs.getLong("close_quantity_steps"), rs.getLong("execution_price_ticks"),
             rs.getLong("liquidation_fee_rate_ppm"), rs.getLong("liquidation_fee_units"), rs.getString("status"),
             Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms")));
-
     private final JpaSqlOperations jdbcTemplate;
-
     public CoreLiquidationProjectionRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public ProjectionPage page(String productLine, Long userId, int limit, String cursor, String sort) {
         boolean desc = normalizeSort(sort);
         Cursor decoded = decodeCursor(cursor);
@@ -44,24 +41,20 @@ public class CoreLiquidationProjectionRepository {
         String nextCursor = hasMore ? Base64.getUrlEncoder().withoutPadding().encodeToString((items.getLast().updatedAt().toEpochMilli() + ":" + items.getLast().liquidationId()).getBytes(StandardCharsets.UTF_8)) : null;
         return new ProjectionPage(items, nextCursor, hasMore, desc ? "createdAt.desc" : "createdAt.asc");
     }
-
     public List<CoreLiquidationProjection> byLiquidationId(String productLine, long liquidationId) {
         Guards.rejectIf(liquidationId <= 0, "candidateId must be positive");
         return readAssociated(SELECT_SQL + " AND liquidation_id = ?", "liquidation_id", productLine, liquidationId);
     }
-
     private List<CoreLiquidationProjection> readAssociated(String sql, String orderBy, Object... values) {
         try { return jdbcTemplate.query(sql + " ORDER BY " + orderBy, ROW_MAPPER, values); }
         catch (DataAccessException failure) { throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_UNAVAILABLE", failure); }
         catch (IllegalArgumentException invalid) { throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_INVALID", invalid); }
     }
-
     private static boolean normalizeSort(String sort) {
         if (Guards.isBlank(sort) || "createdAt.desc".equals(sort.trim())) return true;
         if ("createdAt.asc".equals(sort.trim())) return false;
         throw new IllegalArgumentException("unsupported sort: " + sort);
     }
-
     private static Cursor decodeCursor(String cursor) {
         if (Guards.isBlank(cursor)) return null;
         try {
@@ -70,7 +63,6 @@ public class CoreLiquidationProjectionRepository {
             return new Cursor(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
         } catch (RuntimeException ex) { throw new IllegalArgumentException("invalid cursor", ex); }
     }
-
     public record ProjectionPage(List<CoreLiquidationProjection> items, String nextCursor, boolean hasMore, String sort) {}
     private record Cursor(long updatedAtEpochMillis, long liquidationId) {}
 }

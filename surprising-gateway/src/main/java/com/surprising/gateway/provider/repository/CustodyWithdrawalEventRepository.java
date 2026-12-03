@@ -15,7 +15,6 @@ public class CustodyWithdrawalEventRepository {
         jdbcTemplate.update(
                 "INSERT INTO gateway_wallet_withdrawal_events (event_id, withdrawal_id, event_type, source, from_status, to_status, wallet_withdrawal_id, provider_event_id, payload, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)",
                 UUID.randomUUID(), id, eventType, source, fromStatus, toStatus, walletWithdrawalId, providerEventId,
-                Guards.isBlank(payload) ? "{}" : payload,
-                reason == null ? null : reason.substring(0, Math.min(reason.length(), 2000)));
+                Guards.isBlank(payload) ? "{}" : payload, reason == null ? null : reason.substring(0, Math.min(reason.length(), 2000)));
     }
 }

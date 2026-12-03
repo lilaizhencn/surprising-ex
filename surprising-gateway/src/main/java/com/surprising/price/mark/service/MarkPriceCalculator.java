@@ -6,8 +6,7 @@ import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -15,17 +14,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class MarkPriceCalculator {
     private final MarkPriceProperties properties;
-
     public MarkPriceCalculator(MarkPriceProperties properties) { this.properties = properties; }
-
-    public MarkPriceEvent calculate(String instrumentId,
-                                    long sequence,
-                                    IndexPriceEvent index,
-                                    PerpBookTickerEvent book,
-                                    PerpTradeEvent trade,
-                                    PerpFundingRateEvent funding,
-                                    BigDecimal basisAverage,
-                                    MarkPriceEncoding encoding,
+    public MarkPriceEvent calculate(String instrumentId, long sequence, IndexPriceEvent index, PerpBookTickerEvent book,
+                                    PerpTradeEvent trade, PerpFundingRateEvent funding, BigDecimal basisAverage, MarkPriceEncoding encoding,
                                     Instant now) {
         if (properties.getProductLine() == com.surprising.product.api.ProductLine.OPTION)
             return calculateOption(instrumentId, sequence, index, encoding, now);
@@ -61,21 +52,16 @@ public class MarkPriceCalculator {
         long markPriceUnits = markPrice.multiply(BigDecimal.valueOf(encoding.quoteScaleUnits()))
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact();
-        long markPriceTicks = Math.floorDiv(
-                Math.addExact(markPriceUnits, encoding.priceTickUnits() / 2), encoding.priceTickUnits());
+        long markPriceTicks = Math.floorDiv(Math.addExact(markPriceUnits, encoding.priceTickUnits() / 2), encoding.priceTickUnits());
         return new MarkPriceEvent(properties.getProductLine(), instrumentId, encoding.instrumentChangeId(),
                 markPriceUnits, markPriceTicks, markPrice, indexPrice, null, price1, price2, lastTradePrice,
                 book == null ? null : book.bestBidPrice(), book == null ? null : book.bestAskPrice(), fundingRate, nextFundingTime, timeUntilFundingSeconds,
-                basisAverage, properties.getCalculation().getBasisWindow().toSeconds(), clampLow, clampHigh,
-                sequence, status, now, now);
+                basisAverage, properties.getCalculation().getBasisWindow().toSeconds(), clampLow, clampHigh, sequence, status, now, now);
     }
-
     private MarkPriceEvent calculateOption(String instrumentId, long sequence, IndexPriceEvent index,
                                            MarkPriceEncoding encoding, Instant now) {
         var reference = index.optionReference();
-        if (reference == null || encoding.expiryTime() == null
-                || encoding.expiryTime().toEpochMilli() != reference.expiryTime().toEpochMilli() || !encoding.expiryTime().isAfter(now))
-            throw new IllegalArgumentException("option reference must match the configured contract expiry");
+        Guards.rejectIf(reference == null || encoding.expiryTime() == null || encoding.expiryTime().toEpochMilli() != reference.expiryTime().toEpochMilli() || !encoding.expiryTime().isAfter(now), "option reference must match the configured contract expiry");
         BigDecimal premium = reference.premiumPrice();
         long units = premium.multiply(BigDecimal.valueOf(encoding.quoteScaleUnits()))
                 .setScale(0, RoundingMode.HALF_UP).longValueExact();
@@ -83,16 +69,13 @@ public class MarkPriceCalculator {
         Guards.rejectIf(ticks <= 0, "option premium is below its price tick");
         return new MarkPriceEvent(properties.getProductLine(), instrumentId, encoding.instrumentChangeId(),
                 units, ticks, premium, index.indexPrice(), reference.sameExpiryForwardPrice(), premium, null, null,
-                null, null, BigDecimal.ZERO, null, 0, BigDecimal.ZERO, 0, premium, premium,
-                sequence, index.status(), now, now);
+                null, null, BigDecimal.ZERO, null, 0, BigDecimal.ZERO, 0, premium, premium, sequence, index.status(), now, now);
     }
-
     public BigDecimal basis(IndexPriceEvent index, PerpBookTickerEvent book) {
         BigDecimal mid = book.bestBidPrice().add(book.bestAskPrice())
                 .divide(BigDecimal.valueOf(2), properties.getCalculation().getScale(), RoundingMode.HALF_UP);
         return mid.subtract(index.indexPrice());
     }
-
     private BigDecimal median(List<BigDecimal> prices) {
         return prices.stream()
                 .sorted()
@@ -100,7 +83,6 @@ public class MarkPriceCalculator {
                 .findFirst()
                 .orElseThrow();
     }
-
     private Instant nextFundingBoundary(Instant now, int intervalHours) {
         long intervalSeconds = Math.multiplyExact(intervalHours, 3600L);
         long epochSeconds = now.truncatedTo(ChronoUnit.SECONDS).getEpochSecond();

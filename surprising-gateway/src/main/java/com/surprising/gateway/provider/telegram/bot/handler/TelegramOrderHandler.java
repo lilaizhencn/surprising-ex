@@ -20,17 +20,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramOrderHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramOrderHandler.class);
-
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;
-
     public TelegramOrderHandler(GatewayProductServices products, TelegramAuthHandler authHandler, TelegramBotClient botClient) {
         this.products = products;
         this.authHandler = authHandler;
         this.botClient = botClient;
     }
-
     public void renderOpenOrders(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);
         List<OrderResponse> openOrders = new ArrayList<>();
@@ -70,7 +67,6 @@ public class TelegramOrderHandler {
         markup.addRow(backMain());
         render(botClient, chatId, messageId, sb.toString(), markup.build());
     }
-
     public void executeCancelOrder(long chatId, long messageId, TelegramUser tgUser, long orderId, String instrumentId) {
         CancelOrderRequest req = new CancelOrderRequest(authHandler.resolveUserId(tgUser), orderId);
         boolean cancelled = false;
@@ -86,7 +82,6 @@ public class TelegramOrderHandler {
         botClient.answerCallbackQuery(null, cancelled ? "撤单指令已提交！" : "撤单失败或订单已完成", !cancelled);
         renderOpenOrders(chatId, messageId, tgUser);
     }
-
     public void executeCancelAll(long chatId, long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);
         for (ProductLine line : enabledLines(products, ALL_LINES)) {

@@ -5,8 +5,7 @@ import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import com.surprising.trading.api.utils.*;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -22,28 +21,18 @@ public class AdminApprovalService {
     private final AdminAuditRepository auditRepository;
     private final AdminApprovalRepository approvalRepository;
     private final GatewayProperties properties;
-
-    public AdminApprovalService(AuthService authService,
-                                AdminAuditRepository auditRepository,
-                                AdminApprovalRepository approvalRepository,
+    public AdminApprovalService(AuthService authService, AdminAuditRepository auditRepository, AdminApprovalRepository approvalRepository,
                                 GatewayProperties properties) {
         this.authService = authService;
         this.auditRepository = auditRepository;
         this.approvalRepository = approvalRepository;
         this.properties = properties;
     }
-
-    public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogs(
-            String authorization,
-            Long adminUserId,
-            String service,
-            String method,
-            Boolean success,
-            CreatedAtPageQuery query) {
+    public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogs(String authorization, Long adminUserId, String service,
+            String method, Boolean success, CreatedAtPageQuery query) {
         authService.authenticateAdminBearer(authorization);
         return auditRepository.operationLogPage(adminUserId, service, method, success, query);
     }
-
     public AdminApprovalResponse create(String authorization, AdminApprovalCommand command) {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorization);
         Instant now = Instant.now();
@@ -52,33 +41,22 @@ public class AdminApprovalService {
                 ? Duration.ofMinutes(30) : ttl);
         return approvalRepository.insert(principal.userId(), principal.username(), command, now, expiresAt);
     }
-
-    public AdminCursorPage.CursorPage<AdminApprovalResponse> approvals(
-            String authorization,
-            String status,
-            Long requesterUserId,
-            Long approverUserId,
-            String service,
-            AuthPageQuery pageQuery) {
+    public AdminCursorPage.CursorPage<AdminApprovalResponse> approvals(String authorization, String status, Long requesterUserId,
+            Long approverUserId, String service, AuthPageQuery pageQuery) {
         authService.authenticateAdminBearer(authorization);
-        return approvalRepository.approvalPage(
-                status, requesterUserId, approverUserId, service, pageQuery);
+        return approvalRepository.approvalPage(status, requesterUserId, approverUserId, service, pageQuery);
     }
-
     @Transactional
     public AdminApprovalResponse approve(String authorization, long approvalId, String reason) {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorization);
         return decide(approvalId, principal, "APPROVED", reason, Instant.now());
     }
-
     @Transactional
     public AdminApprovalResponse reject(String authorization, long approvalId, String reason) {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorization);
         return decide(approvalId, principal, "REJECTED", reason, Instant.now());
     }
-
-    private AdminApprovalResponse decide(long approvalId, JwtPrincipal approver,
-                                          String status, String reason, Instant now) {
+    private AdminApprovalResponse decide(long approvalId, JwtPrincipal approver, String status, String reason, Instant now) {
         AdminApprovalResponse current = requireForUpdate(approvalId);
         requirePending(current, now);
         Guards.rejectStateIf(current.requesterUserId() == approver.userId(), "approval requires a different administrator");
@@ -87,8 +65,7 @@ public class AdminApprovalService {
 
     /** 单次消费在同一事务内锁定、校验完整请求并推进状态；C2C 裁决也复用此业务入口。 */
     @Transactional
-    public AdminApprovalResponse consumeApproved(long approvalId, long requesterUserId,
-                                                 String service, String method, String requestPath,
+    public AdminApprovalResponse consumeApproved(long approvalId, long requesterUserId, String service, String method, String requestPath,
                                                  String queryString, String bodyHash, Instant now) {
         AdminApprovalResponse current = requireForUpdate(approvalId);
         Guards.rejectStateIf(!"APPROVED".equals(current.status()), "approval is not approved");
@@ -104,19 +81,15 @@ public class AdminApprovalService {
         }
         return approvalRepository.markConsumed(approvalId, now);
     }
-
     private AdminApprovalResponse requireForUpdate(long approvalId) {
         return approvalRepository.findForUpdate(approvalId)
                 .orElseThrow(() -> new IllegalArgumentException("approval not found"));
     }
-
     private void requirePending(AdminApprovalResponse current, Instant now) {
         Guards.rejectStateIf(!"PENDING".equals(current.status()), "approval is not pending");
         Guards.rejectStateIf(current.expiresAt().isBefore(now), "approval has expired");
     }
-
     private String blankToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
-
     public boolean requiresGatewayApproval(String service, String method, String requestPath, boolean adminRequest) {
         if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return false; }
         if (!adminRequest || method == null || java.util.Set.of("GET","HEAD","OPTIONS").contains(method)) return false;
@@ -145,7 +118,6 @@ public class AdminApprovalService {
             default -> false;
         };
     }
-
     @Transactional
     public void consumeGatewayApproval(long approvalId, long adminUserId, String service, String method,
             String requestPath, String query, String bodyHash, Instant now) {
@@ -156,37 +128,23 @@ public class AdminApprovalService {
             throw new AdminApprovalRequiredException(invalid.getMessage(),invalid);
         }
     }
-
     public void recordGatewayOperation(com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord record) {
         if (auditRepository != null) auditRepository.record(record);
     }
-
     public String approvalHeaderName() { return properties.getSecurity().getAdminApprovalHeader(); }
-
     @Transactional
-    public JwtPrincipal requireWrite(String authorization,
-                                     String permission,
-                                     String approvalService,
-                                     AdminRequestMetadata request,
+    public JwtPrincipal requireWrite(String authorization, String permission, String approvalService, AdminRequestMetadata request,
                                      byte[] body) {
         JwtPrincipal principal = authService.requireAdminPermission(authorization, permission);
         consumeLocalApproval(principal, approvalService, request, body);
         return principal;
     }
-
     @Transactional
-    public void consumeLocalApproval(String authorization,
-                                     String approvalService,
-                                     AdminRequestMetadata request,
-                                     byte[] body) {
+    public void consumeLocalApproval(String authorization, String approvalService, AdminRequestMetadata request, byte[] body) {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorization);
         consumeLocalApproval(principal, approvalService, request, body);
     }
-
-    private void consumeLocalApproval(JwtPrincipal principal,
-                                      String approvalService,
-                                      AdminRequestMetadata request,
-                                      byte[] body) {
+    private void consumeLocalApproval(JwtPrincipal principal, String approvalService, AdminRequestMetadata request, byte[] body) {
         if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return; }
         AdminApprovalReference approval = request == null ? null : request.approval();
         if (approval == null || !approval.supplied()) {
@@ -195,20 +153,12 @@ public class AdminApprovalService {
         if (approval.value() == null) { throw new AdminApprovalRequiredException("invalid admin approval id"); }
         long approvalId = approval.value();
         try {
-            consumeApproved(
-                    approvalId,
-                    principal.userId(),
-                    approvalService,
-                    request.method(),
-                    request.requestUri(),
-                    request.queryString(),
-                    bodySha256(body),
-                    Instant.now());
+            consumeApproved(approvalId, principal.userId(), approvalService, request.method(), request.requestUri(), request.queryString(),
+                    bodySha256(body), Instant.now());
         } catch (IllegalArgumentException | IllegalStateException ex) {
             throw new AdminApprovalRequiredException(ex.getMessage(), ex);
         }
     }
-
     private String bodySha256(byte[] body) {
         if (body == null || body.length == 0) { return null; }
         return com.surprising.gateway.provider.support.Sha256Digests.hex(body);

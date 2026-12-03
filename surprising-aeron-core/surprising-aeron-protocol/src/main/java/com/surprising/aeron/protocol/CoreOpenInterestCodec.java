@@ -8,14 +8,11 @@ import java.util.List;
 
 public final class CoreOpenInterestCodec {
     private CoreOpenInterestCodec() {}
-
     public static byte[] encode(List<CoreOpenInterestView> values) {
         CoreGuards.rejectIf(values == null, "open interest values are required");
         int size = Integer.BYTES;
         for (CoreOpenInterestView value : values) {
-            size = Math.addExact(size, Math.addExact(
-                    Integer.BYTES + CoreStateQueryCodec.utf8Length(value.instrumentId()),
-                    Long.BYTES * 2));
+            size = Math.addExact(size, Math.addExact(Integer.BYTES + CoreStateQueryCodec.utf8Length(value.instrumentId()), Long.BYTES * 2));
         }
         ByteBuffer buffer = ByteBuffer.allocate(size);
         buffer.putInt(values.size());
@@ -26,7 +23,6 @@ public final class CoreOpenInterestCodec {
         }
         return buffer.array();
     }
-
     public static List<CoreOpenInterestView> decode(byte[] payload) {
         try {
             byte[] source = payload == null ? new byte[0] : payload;

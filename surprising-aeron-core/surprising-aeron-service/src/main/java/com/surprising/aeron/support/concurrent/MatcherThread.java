@@ -7,7 +7,6 @@ public final class MatcherThread extends Thread {
     @Accessors(fluent = true, chain = false)
     @Getter
     private final int shardId;
-
     public MatcherThread(Runnable target, String name, int shardId) {
         super(null, target, name, 0);
         this.shardId = shardId;

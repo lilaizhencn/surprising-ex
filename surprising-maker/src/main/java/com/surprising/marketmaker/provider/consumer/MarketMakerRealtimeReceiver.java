@@ -8,8 +8,7 @@ import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import io.aeron.driver.MediaDriver;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -34,21 +33,13 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
     private final String channel;
     private final AeronRealtimeReceiver receiver;
     private volatile boolean ready;
-
-    public MarketMakerRealtimeReceiver(MarketMakerProperties properties,
-                                      MarketMakerMarkPriceCache markPriceCache,
-                                      MakerQuoteWakeups wakeups,
-                                      ObjectMapper mapper,
-                                      Environment env) {
+    public MarketMakerRealtimeReceiver(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache,
+                                      MakerQuoteWakeups wakeups, ObjectMapper mapper, Environment env) {
         this(properties, markPriceCache, wakeups, mapper, env, null);
     }
-
     @Autowired
-    public MarketMakerRealtimeReceiver(MarketMakerProperties properties,
-                                      MarketMakerMarkPriceCache markPriceCache,
-                                      MakerQuoteWakeups wakeups,
-                                      ObjectMapper mapper,
-                                      Environment env,
+    public MarketMakerRealtimeReceiver(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache,
+                                      MakerQuoteWakeups wakeups, ObjectMapper mapper, Environment env,
                                       @Autowired(required = false) @Qualifier("makerMediaDriver") MediaDriver mediaDriver) {
         this.properties = properties;
         this.markPriceCache = markPriceCache;
@@ -71,7 +62,6 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
         }
         this.receiver = activeReceiver;
     }
-
     void receive(RealtimeFrame frame) {
         if (frame.productLine() == null) return;
         switch (frame.kind()) {
@@ -81,7 +71,6 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
             default -> {}
         }
     }
-
     private void handleMarkPrice(RealtimeFrame frame) {
         try {
             MarkPriceEvent event = mapper.readValue(frame.payload(), MarkPriceEvent.class);
@@ -93,11 +82,8 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
             log.warn("做市商 UDP MARK 帧解码跳过: instrumentId={} error={}", frame.instrumentId(), ex.getMessage());
         }
     }
-
     public boolean isReady() { return ready; }
-
     public String getChannel() { return channel; }
-
     @Override
     @PreDestroy
     public void close() {

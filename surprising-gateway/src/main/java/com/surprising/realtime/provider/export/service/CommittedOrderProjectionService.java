@@ -43,20 +43,13 @@ public class CommittedOrderProjectionService {
     private final CommittedTradingStatisticsService statistics;
     private final CommittedPortfolioHistoryService portfolio;
     private final CommittedAlgoProjectionService algos;
-
     public CommittedOrderProjectionService(
             @org.springframework.beans.factory.annotation.Qualifier("committedProjectionTransactions") TransactionTemplate transaction,
-            CommittedOrderRepository orderRows,
-            CommittedExecutionRepository executionRows,
-            CommittedTriggerRepository triggerRows,
-            CommittedLiquidationRepository liquidationRows,
-            CommittedCommandResultRepository receiptRows,
-            ProjectionWatermarkRepository watermarks,
-            MarketMakerProjectionAccountsRepository makerAccounts,
-            CommittedDeliveryLedgerRepository deliveryLedger,
-            CommittedFundingPageRepository fundingPages,
-            CommittedFundingPaymentRepository fundingPayments,
-            CommittedFundingSettlementRepository fundingSettlements,
+            CommittedOrderRepository orderRows, CommittedExecutionRepository executionRows, CommittedTriggerRepository triggerRows,
+            CommittedLiquidationRepository liquidationRows, CommittedCommandResultRepository receiptRows,
+            ProjectionWatermarkRepository watermarks, MarketMakerProjectionAccountsRepository makerAccounts,
+            CommittedDeliveryLedgerRepository deliveryLedger, CommittedFundingPageRepository fundingPages,
+            CommittedFundingPaymentRepository fundingPayments, CommittedFundingSettlementRepository fundingSettlements,
             CommittedTradingStatisticsService statistics, CommittedPortfolioHistoryService portfolio, CommittedAlgoProjectionService algos, CommittedFeeRepository fees) {
         this.fees = fees;
         this.transaction = transaction;
@@ -89,15 +82,12 @@ public class CommittedOrderProjectionService {
             }
         });
     }
-
     public CommittedAlgoProjectionService algos() { return algos; }
 
     /** Use a method so Spring proxies delegate to the initialized target instance. */
     public CommittedTradingStatisticsService statistics() { return statistics; }
     public CommittedPortfolioHistoryService portfolio() { return portfolio; }
-
     private static final Set<Long> DEFAULT_INTERNAL_MAKER_IDS = Set.of(2L, 3L);
-
     private boolean isInternalMakerSelfTrade(long takerUserId, long makerUserId, Set<Long> makerAccounts) {
         boolean takerIsMaker = DEFAULT_INTERNAL_MAKER_IDS.contains(takerUserId)
                 || (makerAccounts != null && makerAccounts.contains(takerUserId));
@@ -105,7 +95,6 @@ public class CommittedOrderProjectionService {
                 || (makerAccounts != null && makerAccounts.contains(makerUserId));
         return takerIsMaker && makerIsMaker;
     }
-
     private List<ExecutionWrite> committedExecutions(ProductLine product, List<RealtimeFrame> frames, Set<Long> makerAccounts) {
         if (frames.stream().noneMatch(f -> f.kind() == RealtimeFrame.Kind.TRADE)) return List.of();
         var writes = new ArrayList<ExecutionWrite>();
@@ -124,9 +113,7 @@ public class CommittedOrderProjectionService {
                 Guards.rejectIf(frame.productLine() != product, "cross-product execution frame");
                 if (frame.kind() == RealtimeFrame.Kind.ORDER) {
                     var order = CoreStateQueryCodec.decodeOrderState(frame.payload());
-                    if (order.productLine() != product || order.userId() != frame.userId()
-                            || !order.instrumentId().equals(frame.instrumentId()) || !Long.toString(order.orderId()).equals(frame.entityId()))
-                        throw new IllegalArgumentException("execution order identity mismatch");
+                    Guards.rejectIf(order.productLine() != product || order.userId() != frame.userId() || !order.instrumentId().equals(frame.instrumentId()) || !Long.toString(order.orderId()).equals(frame.entityId()), "execution order identity mismatch");
                     var prior = states.get(order.orderId());
                     if (prior == null || prior.revision() < order.revision()) states.put(order.orderId(), order);
                 } else if (frame.kind() == RealtimeFrame.Kind.EXECUTION) {
@@ -140,9 +127,7 @@ public class CommittedOrderProjectionService {
             int index = 0;
             for (var trade : trades) {
                 var pair = legs.remove(trade.entityId());
-                if (trade.payloadLength() != 25 || pair == null || pair[0] == null || pair[1] == null || position <= 0
-                        || trade.timestamp() <= 0 || !trade.entityId().startsWith(product.name() + ":"))
-                    throw new IllegalArgumentException("incomplete committed trade");
+                Guards.rejectIf(trade.payloadLength() != 25 || pair == null || pair[0] == null || pair[1] == null || position <= 0 || trade.timestamp() <= 0 || !trade.entityId().startsWith(product.name() + ":"), "incomplete committed trade");
                 var data = ByteBuffer.wrap(trade.payload()).order(ByteOrder.LITTLE_ENDIAN);
                 long price = data.getLong(), quantity = data.getLong(); data.getLong(); int side = data.get();
                 Guards.rejectIf(price <= 0 || quantity <= 0 || side < 0 || side > 1, "invalid committed trade value");
@@ -159,7 +144,6 @@ public class CommittedOrderProjectionService {
         }
         return writes;
     }
-
     private CoreOrderStateView executionOrder(RealtimeFrame frame, Map<Long, CoreOrderStateView> states,
             RealtimeFrame trade, long price, long quantity, int side) {
         var data = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
@@ -185,9 +169,7 @@ public class CommittedOrderProjectionService {
             long expectedCursor = 0;
             for (int index = 0; index < cursors.size(); index++) {
                 var cursor = cursors.get(index);
-                if (cursor.current() != expectedCursor || cursor.rate() != command.fundingRatePpm()
-                        || cursor.complete() != (index == cursors.size() - 1))
-                    throw new IllegalStateException("committed funding history has an incomplete cursor chain");
+                Guards.rejectStateIf(cursor.current() != expectedCursor || cursor.rate() != command.fundingRatePpm() || cursor.complete() != (index == cursors.size() - 1), "committed funding history has an incomplete cursor chain");
                 expectedCursor = cursor.next();
             }
             fundingSettlements.persist(page, fundingPayments.totals(page));
@@ -195,30 +177,21 @@ public class CommittedOrderProjectionService {
     }
 
     /** All orders and their visibility watermark commit together, before the export checkpoint. */
-    public void persist(ProductLine product, List<RealtimeFrame> orders,
-                 List<CommittedCommandResult> commandResults, long exportSequence) {
+    public void persist(ProductLine product, List<RealtimeFrame> orders, List<CommittedCommandResult> commandResults, long exportSequence) {
         persist(product, orders, commandResults, exportSequence, List.of(), List.of(), List.of());
     }
-
-    public void persist(ProductLine product, List<RealtimeFrame> orders,
-                 List<CommittedCommandResult> commandResults, long exportSequence,
+    public void persist(ProductLine product, List<RealtimeFrame> orders, List<CommittedCommandResult> commandResults, long exportSequence,
                  List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges) {
         persist(product, orders, commandResults, exportSequence, algoChanges, List.of(), List.of());
     }
-
-    public void persist(ProductLine product, List<RealtimeFrame> orders,
-                 List<CommittedCommandResult> commandResults, long exportSequence,
+    public void persist(ProductLine product, List<RealtimeFrame> orders, List<CommittedCommandResult> commandResults, long exportSequence,
                  List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges,
-                 List<LiquidationChange> liquidationChanges,
-                 List<CommittedBalanceFlow> balanceFlows) {
+                 List<LiquidationChange> liquidationChanges, List<CommittedBalanceFlow> balanceFlows) {
         persist(product, orders, commandResults, exportSequence, algoChanges, liquidationChanges, balanceFlows, List.of());
     }
-
-    public void persist(ProductLine product, List<RealtimeFrame> orders,
-                 List<CommittedCommandResult> commandResults, long exportSequence,
+    public void persist(ProductLine product, List<RealtimeFrame> orders, List<CommittedCommandResult> commandResults, long exportSequence,
                  List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges,
-                 List<LiquidationChange> liquidationChanges,
-                 List<CommittedBalanceFlow> balanceFlows,
+                 List<LiquidationChange> liquidationChanges, List<CommittedBalanceFlow> balanceFlows,
                  List<com.surprising.aeron.protocol.CoreProtocolModels.CoreTradeFeeObservation> feeObservations) {
         Guards.rejectIf(product == null || exportSequence < 0, "invalid order projection batch");
         for (var flow : balanceFlows)
@@ -251,9 +224,7 @@ public class CommittedOrderProjectionService {
                 var decoded = CoreTriggerOrderCodec.decodeList(frame.payload());
                 Guards.rejectIf(decoded.size() != 1, "trigger frame must contain one entity");
                 var value = decoded.getFirst();
-                if (value.productLine() != product || value.userId() != frame.userId()
-                        || !value.instrumentId().equals(frame.instrumentId()) || !Long.toString(value.triggerOrderId()).equals(frame.entityId()))
-                    throw new IllegalArgumentException("trigger projection identity mismatch");
+                Guards.rejectIf(value.productLine() != product || value.userId() != frame.userId() || !value.instrumentId().equals(frame.instrumentId()) || !Long.toString(value.triggerOrderId()).equals(frame.entityId()), "trigger projection identity mismatch");
                 var prior = triggers.get(value.triggerOrderId());
                 if (prior != null && (prior.state().userId() != value.userId()
                         || !prior.state().instrumentId().equals(value.instrumentId())
@@ -271,9 +242,7 @@ public class CommittedOrderProjectionService {
                 if (other == null) executions.put(frame.entityId(), frame);
                 else {
                     byte[] left = other.payload(), right = frame.payload();
-                    if (!other.instrumentId().equals(frame.instrumentId()) || left[25] == right[25]
-                            || !Arrays.equals(left, 8, 24, right, 8, 24))
-                        throw new IllegalArgumentException("execution sides disagree");
+                    Guards.rejectIf(!other.instrumentId().equals(frame.instrumentId()) || left[25] == right[25] || !Arrays.equals(left, 8, 24, right, 8, 24), "execution sides disagree");
                     if (!marketMakerAccounts.contains(frame.userId())
                             || !marketMakerAccounts.contains(other.userId())) {
                         userTradedOrders.add(ByteBuffer.wrap(left).order(ByteOrder.LITTLE_ENDIAN).getLong());
@@ -285,9 +254,7 @@ public class CommittedOrderProjectionService {
             Guards.rejectIf(frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.ORDER, "cross-product or non-order projection frame");
             byte[] raw = frame.payload();
             var order = CoreStateQueryCodec.decodeOrderState(raw);
-            if (order.productLine() != product || order.userId() != frame.userId()
-                    || !order.instrumentId().equals(frame.instrumentId()))
-                throw new IllegalArgumentException("order projection identity mismatch");
+            Guards.rejectIf(order.productLine() != product || order.userId() != frame.userId() || !order.instrumentId().equals(frame.instrumentId()), "order projection identity mismatch");
             var prior = latest.get(order.orderId());
             if (prior == null || prior.order().revision() < order.revision())
                 latest.put(order.orderId(), new OrderWrite(order, raw));
@@ -324,7 +291,6 @@ public class CommittedOrderProjectionService {
             watermarks.advanceWatermark(product, exportSequence);
         });
     }
-
     private static Map<UUID, CommittedCommandResult> retailCommandResults(ProductLine product,
             List<CommittedCommandResult> results, Set<Long> marketMakerAccounts) {
         var receipts = new LinkedHashMap<UUID, CommittedCommandResult>();

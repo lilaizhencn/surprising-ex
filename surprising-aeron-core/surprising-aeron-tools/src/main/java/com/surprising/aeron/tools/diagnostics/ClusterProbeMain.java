@@ -13,10 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class ClusterProbeMain {
     private ClusterProbeMain() {}
-
     public static void main(String[] args) {
-        ProductLine productLine = ProductLine.requireExternalCode(
-                System.getProperty("surprising.aeron.product-line", "SPOT"));
+        ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "SPOT"));
         List<String> hostnames = Arrays.stream(System.getProperty(
                 "surprising.aeron.hostnames", "localhost,localhost,localhost").split(","))
                 .map(String::trim)
@@ -30,8 +28,7 @@ public final class ClusterProbeMain {
         long now = System.currentTimeMillis();
         UUID commandId = UUID.randomUUID();
         CoreMessageHeader header = CoreMessageHeader.query(metricsOnly ? CoreMessageType.LANE_METRICS_QUERY
-                        : CoreMessageType.STATE_HASH_QUERY, commandId, productLine,
-                CommandSource.OPERATIONS, sourceId, now, 0, now, now);
+                        : CoreMessageType.STATE_HASH_QUERY, commandId, productLine, CommandSource.OPERATIONS, sourceId, now, 0, now, now);
         CoreMessage message = new CoreMessage(header, CoreMessage.EMPTY_PAYLOAD);
         try (SurprisingAeronClient client = SurprisingAeronClient.connect(
                 productLine, hostnames, egressHostname, Duration.ofSeconds(10))) {

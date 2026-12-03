@@ -28,17 +28,14 @@ public class MaintenanceService {
     private final MaintenanceAeronGateway core;
     private final ObjectMapper json;
     private final TransactionTemplate transactions;
-
     public MaintenanceService(TradingOrderProperties properties, MaintenanceRepository repository,
-            MaintenanceActionRepository actionRepository,
-            MaintenanceAeronGateway core, ObjectMapper json,
+            MaintenanceActionRepository actionRepository, MaintenanceAeronGateway core, ObjectMapper json,
             org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.line = properties.getProductLine(); this.repository = repository; this.core = core;
         this.actionRepository = actionRepository;
         this.json = json;
         this.transactions = new TransactionTemplate(transactionManager);
     }
-
     public ProductLine productLine() { return line; }
     public MaintenanceTask create(String admin, MaintenanceCommand request) {
         request.validate(line);
@@ -58,7 +55,6 @@ public class MaintenanceService {
     }
     public List<MaintenanceTask> list(long before) { return repository.list(line,before); }
     public List<MaintenanceAction> actions(long id, String after) { return actionRepository.actions(get(id),after); }
-
     public MaintenanceTask retry(long id) {
         return transactions.execute(status -> {
             var task = requireTask(id, true);
@@ -70,7 +66,6 @@ public class MaintenanceService {
             return get(id);
         });
     }
-
     public MaintenanceTask release(long id) {
         return transactions.execute(status -> {
             var task = requireTask(id, true);
@@ -87,13 +82,11 @@ public class MaintenanceService {
             return get(id);
         });
     }
-
     public record Position(String userId, String instrumentId, String marginMode, String positionSide,
                            String signedQuantitySteps, String entryPriceTicks, String positionMarginUnits) { }
     public record Preview(ProductLine productLine, String instrumentId, String gateMode, String gateTaskId,
                           List<Position> positions, List<String> orderIds,
-                          List<String> triggerOrderIds, boolean moreUsers, String nextUserId,
-                          boolean moreOrders, boolean moreTriggers) { }
+                          List<String> triggerOrderIds, boolean moreUsers, String nextUserId, boolean moreOrders, boolean moreTriggers) { }
     public Preview preview(String instrumentId, long userId, long afterUserId) {
         var page = core.maintenance(instrumentId,afterUserId,8);
         var positions = new ArrayList<Position>();
@@ -120,7 +113,6 @@ public class MaintenanceService {
             }
         });
     }
-
     private void step(MaintenanceTask task) {
         var pending = actionRepository.pendingAction(task);
         if (pending != null) { execute(task,pending); return; }
@@ -166,7 +158,6 @@ public class MaintenanceService {
             default -> throw new IllegalStateException("unknown maintenance phase: "+task.phase());
         }
     }
-
     private void planNextUser(MaintenanceTask task) {
         long owner;
         if (task.userId() != 0) {
@@ -188,7 +179,6 @@ public class MaintenanceService {
         }
         repository.update(task,"RUNNING","CLOSE",owner,task.roundNo(),null);
     }
-
     private void execute(MaintenanceTask task, MaintenanceAction stored) {
         var action = json.readValue(stored.requestJson(),MaintenanceActionPlan.class);
         Object result;
@@ -234,12 +224,10 @@ public class MaintenanceService {
         }
         completeAction(task, stored, json.writeValueAsString(result));
     }
-
     private void completeAction(MaintenanceTask task, MaintenanceAction action, String result) {
         actionRepository.completeAction(task, action, result);
         repository.touch(task);
     }
-
     private void verify(MaintenanceTask task) {
         var state = preview(task.request().instrumentId(),task.userId(),0);
         if (!state.orderIds().isEmpty() || !state.triggerOrderIds().isEmpty()) {

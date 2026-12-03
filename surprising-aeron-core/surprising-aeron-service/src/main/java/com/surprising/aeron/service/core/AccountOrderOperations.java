@@ -14,9 +14,7 @@ import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 /** 订单预留、下单、撤单与终态释放协作器。 */
 final class AccountOrderOperations {
     private final AccountBook book;
-
     AccountOrderOperations(AccountBook book) { this.book = book; }
-
     void cancelOrder(long orderId, long userId, long releaseUnits) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(userId);
@@ -34,7 +32,6 @@ final class AccountOrderOperations {
         }
         book.advanceUserRevision(userId);
     }
-
     private Order cancelOrderInOwnerLane(AccountPartition lane, long orderId, long userId, long releaseUnits) {
         CoreGuards.rejectStateIf(lane.laneId() != book.topology.accountLaneId(userId), "terminal order release crossed its owner Lane");
         Order order = lane.order(orderId);
@@ -67,29 +64,23 @@ final class AccountOrderOperations {
         book.publishReservation(orderId, released);
         return terminalOrder;
     }
-
     void cancelOrderInLane(AccountPartition lane, long userId, long orderId) {
         cancelOrderInLane(lane, userId, orderId, -1, -1);
     }
-
     void cancelOrderInLane(AccountPartition lane, long userId, Order order, long timestamp, long position) {
         releaseOrderToTerminalInLane(lane, userId, order, null, timestamp, position, CoreOrderStatus.CANCELED);
     }
-
     void cancelOrderInLane(AccountPartition lane, long userId, long orderId, long timestamp, long position) {
         releaseOrderToTerminalInLane(lane, userId, orderId, timestamp, position, CoreOrderStatus.CANCELED);
     }
-
     void rejectOrderInLane(AccountPartition lane, long userId, long orderId, long timestamp, long position) {
         releaseOrderToTerminalInLane(lane, userId, orderId, timestamp, position, CoreOrderStatus.REJECTED);
     }
-
     private void releaseOrderToTerminalInLane(AccountPartition lane, long userId, long orderId,
             long timestamp, long position, CoreOrderStatus status) {
         Order order = lane.order(orderId);
         releaseOrderToTerminalInLane(lane, userId, order, null, timestamp, position, status);
     }
-
     private void releaseOrderToTerminalInLane(AccountPartition lane, long userId, Order order,
             OrderFundsReservation preparedReservation, long timestamp, long position, CoreOrderStatus status) {
         book.requireLaneAccess(lane, userId);
@@ -111,17 +102,13 @@ final class AccountOrderOperations {
         book.accountRollback.captureBalanceAfter(lane, userId, reservation.assetId());
         book.advanceUserRevision(lane, userId);
     }
-
     long releaseTerminalReservationInLane(AccountPartition lane, long orderId) {
         return releaseTerminalReservationInLane(lane, orderId, null, null);
     }
-
-    long releaseTerminalReservationInLane(AccountPartition lane, Order preparedOrder,
-            OrderFundsReservation preparedReservation) {
+    long releaseTerminalReservationInLane(AccountPartition lane, Order preparedOrder, OrderFundsReservation preparedReservation) {
         return releaseTerminalReservationInLane(lane, preparedOrder == null ? 0 : preparedOrder.orderId(),
                 preparedOrder, preparedReservation);
     }
-
     long releaseTerminalReservationInLane(AccountPartition lane, long orderId,
             Order preparedOrder, OrderFundsReservation preparedReservation) {
         lane.assertOwner();
@@ -144,7 +131,6 @@ final class AccountOrderOperations {
         book.accountRollback.captureBalanceAfter(lane, order.userId(), reservation.assetId());
         return releaseUnits;
     }
-
     void reserveOrder(Order order, OrderFundsReservation reservation, long clientKey) {
         if (order == null || reservation == null || order.orderId() != reservation.orderId()
                 || order.userId() != reservation.userId() || order.symbolId() != reservation.symbolId()
@@ -153,7 +139,6 @@ final class AccountOrderOperations {
         }
         reserveOrder(order, reservation, clientKey, reservation.reservedUnits());
     }
-
     void reserveOrder(Order order, OrderFundsReservation reservation, long clientKey, long reservedUnits) {
         book.assertOwner();
         long orderId = order.orderId();
@@ -181,7 +166,6 @@ final class AccountOrderOperations {
             book.publishReservation(orderId, reservation);
         }
     }
-
     private void reserveOrderInLane(AccountPartition lane, Order order, OrderFundsReservation reservation,
             long clientKey, long reservedUnits) {
         lane.assertOwner();
@@ -201,7 +185,6 @@ final class AccountOrderOperations {
         if (clientKey != 0) AccountBook.putClientOrderIndex(lane, userId, clientKey, orderId);
         book.accountRollback.captureBalanceAfter(lane, userId, assetId);
     }
-
     static Order preparedOrder(ProductLine productLine, long userId, ResolvedPlaceOrder command,
             UUID commandId, int symbolId, long timestamp, long position) {
         return new Order(command.orderId(), productLine, userId, symbolId,
@@ -211,7 +194,6 @@ final class AccountOrderOperations {
                 command.clientOrderId(), commandId, command.makerFeeRatePpm(), command.takerFeeRatePpm(),
                 0, timestamp, timestamp, position, CoreOrderStatus.OPEN, 1);
     }
-
     Order prepareControlOrder(long userId, ResolvedPlaceOrder command, UUID commandId, int symbolId) {
         if (!book.accountLanesStarted())
             return preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0);
@@ -219,7 +201,6 @@ final class AccountOrderOperations {
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "active order creation requires its Account Lane");
         return lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0, book.retiredOwnerSequence);
     }
-
     void placeOrderInLane(AccountPartition lane, long userId, ResolvedPlaceOrder command,
             UUID commandId, long requiredReservation, long clientKey,
             int symbolId, int assetId, long coreSequence, Order prepared, long timestamp, long position) {
@@ -244,8 +225,7 @@ final class AccountOrderOperations {
         Order order = prepared != null && !prepared.commandSlotValue() ? prepared : book.accountLanesStarted()
                 ? lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position, book.retiredOwnerSequence)
                 : preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position);
-        OrderFundsReservation reservation = order.prepareReservation(
-                command.reservationKind(), assetId, requiredReservation);
+        OrderFundsReservation reservation = order.prepareReservation(command.reservationKind(), assetId, requiredReservation);
         long nextUserRevision = Math.incrementExact(user.revision());
         balance.reserve(requiredReservation);
         lane.putOrder(order);
@@ -256,13 +236,9 @@ final class AccountOrderOperations {
                 .withState(nextUserRevision, user.positionMode()));
         if (prepared == null) lane.markPendingReservation(order.orderId(), coreSequence);
     }
-
     void placePreparedOrder(long userId, ResolvedPlaceOrder command, UUID commandId,
             long requiredReservation, long clientKey, int symbolId, int assetId) {
-        if (command == null || commandId == null || userId <= 0
-                || requiredReservation <= 0 || clientKey < 0 || symbolId < 0 || assetId < 0) {
-            throw new IllegalArgumentException("invalid prepared runtime place order");
-        }
+        CoreGuards.rejectIf(command == null || commandId == null || userId <= 0 || requiredReservation <= 0 || clientKey < 0 || symbolId < 0 || assetId < 0, "invalid prepared runtime place order");
         book.assertOwner();
         if (book.order(command.orderId()) != null) {
             throw new CoreStateRejectedException("DUPLICATE_ORDER_ID", "orderId already exists");
@@ -280,7 +256,6 @@ final class AccountOrderOperations {
         book.setUserState(userId, userRevision, user.positionMode());
         book.incrementCommandRevision();
     }
-
     private static void requireAvailableReservation(UserAccount user, AccountBalance balance, long requiredReservation) {
         if (user == null) throw new CoreStateRejectedException("USER_NOT_FOUND", "user does not exist");
         if (balance == null) throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
@@ -288,14 +263,12 @@ final class AccountOrderOperations {
             throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient");
         }
     }
-
     Order placeTriggerChildInLane(long userId, ResolvedPlaceOrder command, UUID commandId,
             long coreSequence, long openInterestSteps, IdIndex identities,
             long clientKey, int assetId, boolean lifecycleSettled, boolean fundingInProgress) {
         AccountPartition lane = book.currentLaneCommandScope();
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "trigger child requires its Account Lane");
-        long positionKey = identities.findPositionKeyValueInLane(lane, userId,
-                command.instrument(), command.positionSide());
+        long positionKey = identities.findPositionKeyValueInLane(lane, userId, command.instrument(), command.positionSide());
         long required = OrderCheckService.requiredReservationPrepared(book, lane, userId, command,
                 openInterestSteps, clientKey, positionKey, lifecycleSettled, fundingInProgress);
         placePreparedOrder(userId, command, commandId, required, clientKey, command.symbolId(), assetId);

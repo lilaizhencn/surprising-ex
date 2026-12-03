@@ -17,11 +17,8 @@ import java.util.List;
 final class MakerMetricsSupport {
     private MakerMetricsSupport() {
     }
-
-    static MarketMakerLiquidityMetric linearLiquidity(MarketMakerProperties properties,
-                                                      InstrumentResponse instrument,
-                                                      OrderBookSnapshotResponse book,
-                                                      Instant now) {
+    static MarketMakerLiquidityMetric linearLiquidity(MarketMakerProperties properties, InstrumentResponse instrument,
+                                                      OrderBookSnapshotResponse book, Instant now) {
         if (instrument.contractType() != ContractType.LINEAR_PERPETUAL
                 && instrument.contractType() != ContractType.LINEAR_DELIVERY) {
             return null;
@@ -36,7 +33,6 @@ final class MakerMetricsSupport {
                 bandNotional(book.asks(), OrderSide.BUY, ppm, instrument.notionalMultiplierUnits()),
                 book.sequence(), book.eventTime(), fresh);
     }
-
     static long bandNotional(List<OrderBookLevel> levels, OrderSide takingSide, long ppm, long multiplier) {
         if (Guards.isEmpty(levels)) return 0;
         levels = levels.stream().sorted(takingSide == OrderSide.SELL
@@ -49,11 +45,7 @@ final class MakerMetricsSupport {
         long previous = best;
         for (OrderBookLevel level : levels) {
             long price = level.priceTicks();
-            if (price <= 0 || level.quantitySteps() < 0
-                    || takingSide == OrderSide.BUY && price < previous
-                    || takingSide == OrderSide.SELL && price > previous) {
-                throw new IllegalStateException("invalid liquidity book ordering or amount");
-            }
+            Guards.rejectStateIf(price <= 0 || level.quantitySteps() < 0 || takingSide == OrderSide.BUY && price < previous || takingSide == OrderSide.SELL && price > previous, "invalid liquidity book ordering or amount");
             previous = price;
             var distance = BigInteger.valueOf(takingSide == OrderSide.BUY ? price - best : best - price)
                     .multiply(BigInteger.valueOf(1_000_000L));
@@ -64,44 +56,29 @@ final class MakerMetricsSupport {
         }
         return notional.longValueExact();
     }
-
-    static MarketMakerMetricsTotals totals(List<MarketMakerStrategyResponse> strategies,
-                                           List<MarketMakerStrategyMetric> rows,
+    static MarketMakerMetricsTotals totals(List<MarketMakerStrategyResponse> strategies, List<MarketMakerStrategyMetric> rows,
                                            List<MarketMakerAnomaly> anomalies) {
-        return new MarketMakerMetricsTotals(
-                strategies.size(),
+        return new MarketMakerMetricsTotals(strategies.size(),
                 strategies.stream().filter(MarketMakerStrategyResponse::configuredEnabled).count(),
                 strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.RUNNING).count(),
                 strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.DEGRADED).count(),
                 strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.PAUSED).count(),
-                strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.DISABLED).count(),
-                rows.size(),
+                strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.DISABLED).count(), rows.size(),
                 strategies.stream().mapToLong(MarketMakerStrategyResponse::submittedOrders).sum(),
                 strategies.stream().mapToLong(MarketMakerStrategyResponse::canceledOrders).sum(),
                 strategies.stream().mapToLong(MarketMakerStrategyResponse::rejectedOrders).sum(),
-                strategies.stream().mapToLong(MarketMakerStrategyResponse::skippedCycles).sum(),
-                anomalies.size(),
+                strategies.stream().mapToLong(MarketMakerStrategyResponse::skippedCycles).sum(), anomalies.size(),
                 anomalies.stream().filter(item -> "CRITICAL".equals(item.severity())).count(),
                 anomalies.stream().filter(item -> "WARN".equals(item.severity())).count());
     }
-
     static String qualityStatus(List<MarketMakerAnomaly> anomalies) {
         if (anomalies.stream().anyMatch(item -> "CRITICAL".equals(item.severity()))) return "CRITICAL";
         if (anomalies.stream().anyMatch(item -> "WARN".equals(item.severity()))) return "WARN";
         if (anomalies.stream().anyMatch(item -> "INFO".equals(item.severity()))) return "INFO";
         return "OK";
     }
-
-    static MarketMakerAnomaly anomaly(String severity,
-                                      String type,
-                                      String strategyId,
-                                      ProductLine productLine,
-                                      String instrumentId,
-                                      long accountId,
-                                      long metricValue,
-                                      long threshold,
-                                      String summary) {
-        return new MarketMakerAnomaly(severity, type, strategyId, productLine, instrumentId,
-                accountId, metricValue, threshold, summary);
+    static MarketMakerAnomaly anomaly(String severity, String type, String strategyId, ProductLine productLine, String instrumentId,
+                                      long accountId, long metricValue, long threshold, String summary) {
+        return new MarketMakerAnomaly(severity, type, strategyId, productLine, instrumentId, accountId, metricValue, threshold, summary);
     }
 }

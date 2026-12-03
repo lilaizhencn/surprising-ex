@@ -17,16 +17,12 @@ public class CustodyWithdrawalRefundService {
     private final CustodyWithdrawalStateService states;
     private final GatewayProductServices products;
     private final ObjectMapper mapper;
-
-    public CustodyWithdrawalRefundService(CustodyWithdrawalStateService states, GatewayProductServices products,
-                                          ObjectMapper mapper) {
+    public CustodyWithdrawalRefundService(CustodyWithdrawalStateService states, GatewayProductServices products, ObjectMapper mapper) {
         this.states=states; this.products=products; this.mapper=mapper;
     }
-
     public void refund(CustodyWithdrawalModels.WithdrawalRecord record,String spotReason,String stateReason) {
         refund(record,spotReason,stateReason,null);
     }
-
     public void refund(CustodyWithdrawalModels.WithdrawalRecord record,String spotReason,String stateReason,String walletResponse) {
         if (Set.of("REFUNDED","COMPLETED","REJECTED").contains(record.status())) return;
         String evidence=walletResponse==null ? record.walletResponse() : walletResponse;
@@ -37,7 +33,6 @@ public class CustodyWithdrawalRefundService {
                 pending.spotDebitReference()+":refund",spotReason);
         states.markRefunded(pending.withdrawalId(),pending.walletResponse(),stateReason);
     }
-
     private boolean authorized(CustodyWithdrawalModels.WithdrawalRecord record,String json) {
         if (json==null) return false;
         try {

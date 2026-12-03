@@ -17,28 +17,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class VipTierService {
     private static final Logger log = LoggerFactory.getLogger(VipTierService.class);
-
-    public record AdminUserVipStatus(
-            long userId,
-            int currentLevel,
-            String tierName,
-            long volume30d,
-            long makerFeeRatePpm,
-            long takerFeeRatePpm,
-            long makerFeeDiscountPpm,
-            long takerFeeDiscountPpm,
-            boolean manualOverride,
-            Instant updatedAt
+    public record AdminUserVipStatus(long userId, int currentLevel, String tierName, long volume30d, long makerFeeRatePpm,
+            long takerFeeRatePpm, long makerFeeDiscountPpm, long takerFeeDiscountPpm, boolean manualOverride, Instant updatedAt
     ) {}
-
     private final TradeProjectionRepository tradeProjectionRepository;
     private final TradingFeeService tradingFeeService;
-
     public VipTierService(TradeProjectionRepository tradeProjectionRepository, TradingFeeService tradingFeeService) {
         this.tradeProjectionRepository = tradeProjectionRepository;
         this.tradingFeeService = tradingFeeService;
     }
-
     public List<VipTierDefinition> getVipTiers() { return VipTierModels.VIP_TIERS; }
 
     /**
@@ -53,18 +40,10 @@ public class VipTierService {
                 : null;
         long nextTierVolume = nextTier != null ? nextTier.min30DayVolumeUsd() : currentTier.min30DayVolumeUsd();
         long needed = nextTier != null ? Math.max(0, nextTier.min30DayVolumeUsd() - volume30d) : 0L;
-        return new UserVipStatusResponse(
-                userId,
-                currentTier.tierLevel(),
-                currentTier.tierCode(),
-                currentTier.makerFeeRatePpm(),
-                currentTier.takerFeeRatePpm(),
-                volume30d,
-                nextTierVolume,
-                needed
+        return new UserVipStatusResponse(userId, currentTier.tierLevel(), currentTier.tierCode(), currentTier.makerFeeRatePpm(),
+                currentTier.takerFeeRatePpm(), volume30d, nextTierVolume, needed
         );
     }
-
     public AdminUserVipStatus getAdminUserVipStatus(long userId, ProductLine productLine) {
         UserVipStatusResponse base = getUserVipStatus(userId);
         ProductLine targetProduct = productLine != null ? productLine : ProductLine.LINEAR_PERPETUAL;
@@ -79,41 +58,18 @@ public class VipTierService {
             boolean manualOverride = !"VIP_AUTO_EVALUATION".equals(activeVip.reason());
             long makerRate = activeVip.makerFeeRatePpm();
             long takerRate = activeVip.takerFeeRatePpm();
-            return new AdminUserVipStatus(
-                    userId,
-                    level,
-                    tierName,
-                    base.rolling30DayVolumeUsd(),
-                    makerRate,
-                    takerRate,
-                    Math.max(0L, vip0.makerFeeRatePpm() - makerRate),
-                    Math.max(0L, vip0.takerFeeRatePpm() - takerRate),
-                    manualOverride,
+            return new AdminUserVipStatus(userId, level, tierName, base.rolling30DayVolumeUsd(), makerRate, takerRate,
+                    Math.max(0L, vip0.makerFeeRatePpm() - makerRate), Math.max(0L, vip0.takerFeeRatePpm() - takerRate), manualOverride,
                     activeVip.updatedAt() != null ? activeVip.updatedAt() : Instant.now()
             );
         }
-        return new AdminUserVipStatus(
-                userId,
-                base.currentTierLevel(),
-                base.currentTierCode(),
-                base.rolling30DayVolumeUsd(),
-                base.makerFeeRatePpm(),
-                base.takerFeeRatePpm(),
-                Math.max(0L, vip0.makerFeeRatePpm() - base.makerFeeRatePpm()),
-                Math.max(0L, vip0.takerFeeRatePpm() - base.takerFeeRatePpm()),
-                false,
-                Instant.now()
+        return new AdminUserVipStatus(userId, base.currentTierLevel(), base.currentTierCode(), base.rolling30DayVolumeUsd(),
+                base.makerFeeRatePpm(), base.takerFeeRatePpm(), Math.max(0L, vip0.makerFeeRatePpm() - base.makerFeeRatePpm()),
+                Math.max(0L, vip0.takerFeeRatePpm() - base.takerFeeRatePpm()), false, Instant.now()
         );
     }
-
-    public AdminUserVipStatus overrideUserVip(long userId,
-                                              int vipLevel,
-                                              Long makerFeeRatePpm,
-                                              Long takerFeeRatePpm,
-                                              Long makerFeeDiscountPpm,
-                                              Long takerFeeDiscountPpm,
-                                              String reason,
-                                              ProductLine productLine) {
+    public AdminUserVipStatus overrideUserVip(long userId, int vipLevel, Long makerFeeRatePpm, Long takerFeeRatePpm,
+                                              Long makerFeeDiscountPpm, Long takerFeeDiscountPpm, String reason, ProductLine productLine) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         VipTierDefinition tier = VipTierModels.VIP_TIERS.stream()
                 .filter(t -> t.tierLevel() == vipLevel)
@@ -130,10 +86,7 @@ public class VipTierService {
                 : (takerFeeDiscountPpm != null && takerFeeDiscountPpm > 0
                         ? vip0.takerFeeRatePpm() - takerFeeDiscountPpm
                         : tier.takerFeeRatePpm());
-        if (targetMaker < -1_000_000L || targetMaker > 1_000_000L
-                || targetTaker < -1_000_000L || targetTaker > 1_000_000L) {
-            throw new IllegalArgumentException("fee rate must be within +/- 100%");
-        }
+        Guards.rejectIf(targetMaker < -1_000_000L || targetMaker > 1_000_000L || targetTaker < -1_000_000L || targetTaker > 1_000_000L, "fee rate must be within +/- 100%");
         Guards.rejectIf(targetMaker > targetTaker, "makerFeeRatePpm cannot exceed takerFeeRatePpm");
         String normalizedReason = Guards.isBlank(reason)
                 ? "Admin manual VIP override to " + tier.tierCode()
@@ -142,8 +95,7 @@ public class VipTierService {
         long scheduleId = userId * 1000L + 900L + vipLevel;
         // Disable prior active VIP overrides on this product line so only one VIP tier applies.
         try {
-            FeeScheduleQueryResponse existing = tradingFeeService.querySchedules(
-                    targetProduct, userId, null, FeeScheduleStatus.ACTIVE,
+            FeeScheduleQueryResponse existing = tradingFeeService.querySchedules(targetProduct, userId, null, FeeScheduleStatus.ACTIVE,
                     new FeeSchedulePageQuery(50, null, FeeSchedulePageQuery.Order.UPDATED_DESC));
             if (existing != null && existing.schedules() != null) {
                 for (FeeScheduleResponse item : existing.schedules()) {
@@ -156,39 +108,18 @@ public class VipTierService {
             log.debug("Prior VIP schedule cleanup skipped for userId={}: {}", userId, ex.getMessage());
         }
         Instant now = Instant.now();
-        FeeScheduleResponse saved = tradingFeeService.upsertSchedule(new FeeScheduleUpsertRequest(
-                scheduleId,
-                targetProduct,
-                userId,
-                null,
-                targetMaker,
-                targetTaker,
-                FeeScheduleSourceType.VIP,
-                tier.tierCode(),
-                normalizedReason,
-                FeeScheduleStatus.ACTIVE,
-                now,
-                null
+        FeeScheduleResponse saved = tradingFeeService.upsertSchedule(new FeeScheduleUpsertRequest(scheduleId, targetProduct, userId, null,
+                targetMaker, targetTaker, FeeScheduleSourceType.VIP, tier.tierCode(), normalizedReason, FeeScheduleStatus.ACTIVE, now, null
         ));
         long volume30d = query30DayVolumeUsd(userId);
-        return new AdminUserVipStatus(
-                userId,
-                tier.tierLevel(),
-                tier.tierCode(),
-                volume30d,
-                saved.makerFeeRatePpm(),
-                saved.takerFeeRatePpm(),
-                Math.max(0L, vip0.makerFeeRatePpm() - saved.makerFeeRatePpm()),
-                Math.max(0L, vip0.takerFeeRatePpm() - saved.takerFeeRatePpm()),
-                true,
-                saved.updatedAt() != null ? saved.updatedAt() : now
+        return new AdminUserVipStatus(userId, tier.tierLevel(), tier.tierCode(), volume30d, saved.makerFeeRatePpm(),
+                saved.takerFeeRatePpm(), Math.max(0L, vip0.makerFeeRatePpm() - saved.makerFeeRatePpm()),
+                Math.max(0L, vip0.takerFeeRatePpm() - saved.takerFeeRatePpm()), true, saved.updatedAt() != null ? saved.updatedAt() : now
         );
     }
-
     private FeeScheduleResponse findActiveVipSchedule(long userId, ProductLine productLine) {
         try {
-            FeeScheduleQueryResponse query = tradingFeeService.querySchedules(
-                    productLine, userId, null, FeeScheduleStatus.ACTIVE,
+            FeeScheduleQueryResponse query = tradingFeeService.querySchedules(productLine, userId, null, FeeScheduleStatus.ACTIVE,
                     new FeeSchedulePageQuery(20, null, FeeSchedulePageQuery.Order.UPDATED_DESC));
             if (query == null || query.schedules() == null) { return null; }
             Instant now = Instant.now();
@@ -211,19 +142,9 @@ public class VipTierService {
         ProductLine targetProduct = productLine != null ? productLine : ProductLine.LINEAR_PERPETUAL;
         try {
             long scheduleId = userId * 1000 + status.currentTierLevel();
-            FeeScheduleUpsertRequest request = new FeeScheduleUpsertRequest(
-                    scheduleId,
-                    targetProduct,
-                    userId,
-                    null,
-                    status.makerFeeRatePpm(),
-                    status.takerFeeRatePpm(),
-                    FeeScheduleSourceType.VIP,
-                    status.currentTierCode(),
-                    "VIP_AUTO_EVALUATION",
-                    FeeScheduleStatus.ACTIVE,
-                    Instant.now(),
-                    null
+            FeeScheduleUpsertRequest request = new FeeScheduleUpsertRequest(scheduleId, targetProduct, userId, null,
+                    status.makerFeeRatePpm(), status.takerFeeRatePpm(), FeeScheduleSourceType.VIP, status.currentTierCode(),
+                    "VIP_AUTO_EVALUATION", FeeScheduleStatus.ACTIVE, Instant.now(), null
             );
             tradingFeeService.upsertSchedule(request);
             log.info("VIP fee applied: userId={}, tier={}, maker={}, taker={}",
@@ -233,7 +154,6 @@ public class VipTierService {
         }
         return status;
     }
-
     VipTierDefinition resolveTier(long volumeUsd) {
         VipTierDefinition best = VipTierModels.VIP_TIERS.getFirst();
         for (VipTierDefinition tier : VipTierModels.VIP_TIERS) {
@@ -241,7 +161,6 @@ public class VipTierService {
         }
         return best;
     }
-
     private long query30DayVolumeUsd(long userId) {
         try {
             long sinceEpochMs = System.currentTimeMillis() - 30L * 24 * 3600 * 1000;

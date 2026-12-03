@@ -33,7 +33,6 @@ public final class OrderBookSnapshotCodec {
     private static final int HARD_MAX_SNAPSHOT_BYTES = SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES;
     private static final int MAX_REGISTRY_ENTRIES = 1_000_000;
     private static final int MAX_MODULE_BYTES = HARD_MAX_SNAPSHOT_BYTES - 128;
-
     public static byte[] encode(OrderBookSnapshot snapshot, int maximumSnapshotBytes) {
         CoreGuards.rejectIf(maximumSnapshotBytes <= Long.BYTES || maximumSnapshotBytes > HARD_MAX_SNAPSHOT_BYTES, "invalid matcher snapshot byte limit");
         try {
@@ -86,7 +85,6 @@ public final class OrderBookSnapshotCodec {
             throw new IllegalStateException("unable to encode matcher snapshot", exception);
         }
     }
-
     public static OrderBookSnapshot decode(byte[] encoded, LaneTopology deploymentTopology) {
         if (encoded != null && encoded.length > HARD_MAX_SNAPSHOT_BYTES) {
             throw new ProtocolException("matcher snapshot exceeds maximum size");
@@ -97,8 +95,7 @@ public final class OrderBookSnapshotCodec {
         if (storedChecksum != Integer.toUnsignedLong(actualChecksum)) {
             throw new ProtocolException("matcher snapshot checksum mismatch");
         }
-        try (DataInputStream input = new DataInputStream(
-                new ByteArrayInputStream(encoded, 0, encoded.length - Long.BYTES))) {
+        try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(encoded, 0, encoded.length - Long.BYTES))) {
             if (input.readInt() != MAGIC) throw new ProtocolException("invalid matcher snapshot magic");
             int version = input.readInt();
             if (version != VERSION) throw new ProtocolException("unsupported matcher snapshot version: " + version);
@@ -170,20 +167,17 @@ public final class OrderBookSnapshotCodec {
             throw new ProtocolException("invalid matcher snapshot: " + exception.getMessage());
         }
     }
-
     private static int readCount(DataInputStream input, String field) throws IOException {
         int count = input.readInt();
         if (count < 0 || count > MAX_REGISTRY_ENTRIES) throw new ProtocolException("invalid " + field + " count");
         return count;
     }
-
     private static void writeText(DataOutputStream output, String value) throws IOException {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         CoreGuards.rejectIf(bytes.length == 0 || bytes.length > 256, "invalid matcher text");
         output.writeInt(bytes.length);
         output.write(bytes);
     }
-
     private static String readText(DataInputStream input) throws IOException {
         int length = input.readInt();
         if (length <= 0 || length > 256 || length > input.available()) {
@@ -191,15 +185,12 @@ public final class OrderBookSnapshotCodec {
         }
         return new String(input.readNBytes(length), StandardCharsets.UTF_8);
     }
-
     private static int checksum(byte[] data) { return checksum(data, 0, data.length); }
-
     private static int checksum(byte[] data, int offset, int length) {
         CRC32C checksum = new CRC32C();
         checksum.update(data, offset, length);
         return (int) checksum.getValue();
     }
-
     private static final class BoundedByteArrayOutputStream extends ByteArrayOutputStream {
         private final int maximumBytes;
         private BoundedByteArrayOutputStream(int maximumBytes) {

@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.*;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,22 +24,15 @@ import org.springframework.web.server.ResponseStatusException;
 public final class GatewayAccessSupport {
     private static final Pattern ADMIN_SERVICE_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
     private static final byte[] EMPTY_BYTES = new byte[0];
-
     public record GatewayIdentity(String userId, String username, String status, List<String> roles, boolean admin) {
         public static GatewayIdentity user(String userId) {
             return userId == null ? null : new GatewayIdentity(userId, null, null, List.of(), false);
         }
     }
-
     private GatewayAccessSupport() {
     }
-
-    public static GatewayIdentity authenticateApiKey(
-            GatewayApiKeyService apiKeys,
-            ApiKeyRequestBinding apiKeyRequests,
-            HttpServletRequest request,
-            byte[] body,
-            String requiredScope) {
+    public static GatewayIdentity authenticateApiKey(GatewayApiKeyService apiKeys, ApiKeyRequestBinding apiKeyRequests,
+            HttpServletRequest request, byte[] body, String requiredScope) {
         try {
             long user = apiKeys.authenticate(apiKeyRequests.bindNative(request, body), requiredScope);
             return GatewayIdentity.user(Long.toString(user));
@@ -51,7 +42,6 @@ public final class GatewayAccessSupport {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, invalid.getMessage(), invalid);
         }
     }
-
     public static JwtPrincipal authenticateBearerPrincipal(AuthService authService, String authorization) {
         if (authService == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user auth service is not configured");
@@ -64,17 +54,12 @@ public final class GatewayAccessSupport {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
     public static GatewayIdentity authenticateBearerUser(AuthService authService, String authorization) {
         JwtPrincipal principal = authenticateBearerPrincipal(authService, authorization);
         return new GatewayIdentity(Long.toString(principal.operatingUserId()), principal.username(),
                 principal.status(), principal.roles(), false);
     }
-
-    public static GatewayIdentity authenticateAdmin(
-            AuthService authService,
-            GatewayProperties properties,
-            HttpServletRequest request,
+    public static GatewayIdentity authenticateAdmin(AuthService authService, GatewayProperties properties, HttpServletRequest request,
             String missingAuthMessage) {
         if (authService == null) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, missingAuthMessage); }
         try {
@@ -92,7 +77,6 @@ public final class GatewayAccessSupport {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
     private static JwtPrincipal resolveBearerPrincipal(AuthService authService, String authorization) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof JwtPrincipal principal
@@ -101,12 +85,7 @@ public final class GatewayAccessSupport {
         }
         return authService.authenticateBearer(authorization);
     }
-
-    public static void enforceAdminPermission(
-            AuthService authService,
-            String service,
-            boolean readMethod,
-            GatewayIdentity identity) {
+    public static void enforceAdminPermission(AuthService authService, String service, boolean readMethod, GatewayIdentity identity) {
         if (identity == null || !identity.admin()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity required");
         }
@@ -123,15 +102,8 @@ public final class GatewayAccessSupport {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
-    public static void consumeAdminApproval(
-            AdminApprovalService adminOperations,
-            GatewayProperties properties,
-            String service,
-            String method,
-            HttpServletRequest request,
-            String bodyHash,
-            GatewayIdentity identity) {
+    public static void consumeAdminApproval(AdminApprovalService adminOperations, GatewayProperties properties, String service,
+            String method, HttpServletRequest request, String bodyHash, GatewayIdentity identity) {
         if (identity == null || !identity.admin()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity required");
         }
@@ -149,73 +121,37 @@ public final class GatewayAccessSupport {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "invalid admin approval id", ex);
         }
         try {
-            adminOperations.consumeGatewayApproval(
-                    approvalId,
-                    Long.parseLong(identity.userId()),
-                    service,
-                    Objects.requireNonNullElse(method, "GET"),
-                    request.getRequestURI(),
-                    request.getQueryString(),
-                    bodyHash,
-                    Instant.now());
+            adminOperations.consumeGatewayApproval(approvalId, Long.parseLong(identity.userId()), service,
+                    Objects.requireNonNullElse(method, "GET"), request.getRequestURI(), request.getQueryString(), bodyHash, Instant.now());
         } catch (AdminApprovalRequiredException ex) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
         }
     }
-
-    public static void recordAdminOperation(
-            AdminApprovalService adminOperations,
-            GatewayIdentity identity,
-            String service,
-            String method,
-            HttpServletRequest request,
-            String target,
-            String bodyHash,
-            Integer responseStatus,
-            Long durationMs,
-            boolean success,
-            String errorMessage,
-            String clientIp) {
+    public static void recordAdminOperation(AdminApprovalService adminOperations, GatewayIdentity identity, String service, String method,
+            HttpServletRequest request, String target, String bodyHash, Integer responseStatus, Long durationMs, boolean success,
+            String errorMessage, String clientIp) {
         if (adminOperations == null || identity == null || !identity.admin()) { return; }
-        adminOperations.recordGatewayOperation(new AdminOperationRecord(
-                parseLong(identity.userId()),
-                identity.username(),
-                identity.roles(),
-                Objects.requireNonNullElse(service, "unknown"),
-                Objects.requireNonNullElse(method, "GET"),
-                request.getRequestURI(),
-                request.getQueryString(),
-                target,
-                bodyHash,
-                responseStatus,
-                durationMs,
-                success,
-                errorMessage,
-                request.getHeader(HttpHeaders.USER_AGENT),
-                clientIp,
-                Instant.now()));
+        adminOperations.recordGatewayOperation(new AdminOperationRecord(parseLong(identity.userId()), identity.username(), identity.roles(),
+                Objects.requireNonNullElse(service, "unknown"), Objects.requireNonNullElse(method, "GET"), request.getRequestURI(),
+                request.getQueryString(), target, bodyHash, responseStatus, durationMs, success, errorMessage,
+                request.getHeader(HttpHeaders.USER_AGENT), clientIp, Instant.now()));
     }
-
     public static boolean isReadMethod(HttpMethod method) {
         return HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method) || HttpMethod.OPTIONS.equals(method);
     }
-
     public static boolean isReadMethod(String method) {
         return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method) || HttpMethod.OPTIONS.matches(method);
     }
-
     public static String bodySha256(byte[] body, boolean hashEmptyWhenNull) {
         if ((body == null || body.length == 0) && !hashEmptyWhenNull) { return null; }
         return com.surprising.gateway.provider.support.Sha256Digests.hex(Objects.requireNonNullElse(body, EMPTY_BYTES));
     }
-
     public static Long parseLong(String value) {
         if (Guards.isBlank(value)) { return null; }
         try {
             return Long.parseLong(value);
         } catch (NumberFormatException ex) { return null; }
     }
-
     public static boolean containsAscii(byte[] haystack, byte[] needle) {
         if (haystack == null || needle == null || needle.length == 0 || haystack.length < needle.length) return false;
         byte first = needle[0];

@@ -17,12 +17,10 @@ public class EmergencyWithdrawalCircuitBreaker {
     private static final Logger log = LoggerFactory.getLogger(EmergencyWithdrawalCircuitBreaker.class);
     private static final String REDIS_CIRCUIT_BREAKER_KEY = "system:withdraw:emergency_stopped";
     private static final String REDIS_STOP_REASON_KEY = "system:withdraw:stop_reason";
-
     private final StringRedisTemplate redis;
     private final AtomicBoolean emergencyStopped = new AtomicBoolean(false);
     private volatile String stopReason = "";
     private volatile Instant stoppedAt = null;
-
     public EmergencyWithdrawalCircuitBreaker(StringRedisTemplate redis) {
         this.redis = redis;
         // 初始化时从 Redis 恢复状态
@@ -86,13 +84,9 @@ public class EmergencyWithdrawalCircuitBreaker {
             log.error("Failed to clear emergency stop flag in Redis: {}", ex.getMessage());
         }
     }
-
     public boolean isStopped() { return !isWithdrawalAllowed(); }
-
     public String getStopReason() { return stopReason; }
-
     public Instant getStoppedAt() { return stoppedAt; }
-
     private void syncFromRedisQuietly() {
         try {
             if (redis != null) {

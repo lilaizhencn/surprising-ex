@@ -21,18 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PushDispatcher {
     private static final Logger log = LoggerFactory.getLogger(PushDispatcher.class);
-
     private final UserNotificationRepository inAppRepository;
     private final NotificationPreferenceService preferenceService;
     private final DeviceRegistrationService deviceService;
     private final PushOutboxRepository outboxRepository;
     private final PushSender pushSender;
-
-    public PushDispatcher(UserNotificationRepository inAppRepository,
-                          NotificationPreferenceService preferenceService,
-                          DeviceRegistrationService deviceService,
-                          PushOutboxRepository outboxRepository,
-                          PushSender pushSender) {
+    public PushDispatcher(UserNotificationRepository inAppRepository, NotificationPreferenceService preferenceService,
+                          DeviceRegistrationService deviceService, PushOutboxRepository outboxRepository, PushSender pushSender) {
         this.inAppRepository = inAppRepository;
         this.preferenceService = preferenceService;
         this.deviceService = deviceService;
@@ -44,8 +39,7 @@ public class PushDispatcher {
      * 业务统一入口：发送一条带有深度链接路由的系统通知
      */
     @Transactional
-    public void publish(long userId, String category, String title, String body,
-                        String route, String routeParams, String idempotencyKey) {
+    public void publish(long userId, String category, String title, String body, String route, String routeParams, String idempotencyKey) {
         Instant now = Instant.now();
         // 1. 偏好校验与站内信写入
         var preference = preferenceService.getPreference(userId);
@@ -70,18 +64,8 @@ public class PushDispatcher {
             String deviceKey = (Guards.hasText(idempotencyKey))
                     ? idempotencyKey + ":" + device.tokenId()
                     : UUID.randomUUID().toString();
-            outboxRepository.enqueue(
-                    UUID.randomUUID(),
-                    userId,
-                    device.deviceToken(),
-                    device.platform(),
-                    category,
-                    title,
-                    body,
-                    route,
-                    routeParams,
-                    deviceKey,
-                    now
+            outboxRepository.enqueue(UUID.randomUUID(), userId, device.deviceToken(), device.platform(), category, title, body, route,
+                    routeParams, deviceKey, now
             );
         }
     }

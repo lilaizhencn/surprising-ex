@@ -25,19 +25,15 @@ public final class CommandResultBuilder {
     private byte[] responseStorage = EMPTY_RESULT;
     private int responseOffset;
     private int responseLength;
-
     public CommandResultBuilder(TradingCore owner) {
         this.owner = owner;
         this.responseSlotPool = owner == null ? new ResponseSlotPool(1, ResponseSlotPool.DEFAULT_SLOT_BYTES)
                 : owner.responseSlotPool();
     }
-
     private Order commandSingleOrder;
     private final OrderSource commandSingleOrderSource = new OrderSource();
     private final OrderSourceList commandOrderSources = new OrderSourceList(2);
-
     public void clearOrderViews() { commandSingleOrder = null; commandOrderSources.clear(); }
-
     public void beginCommand() {
         discardResponseStorage();
         clearOrderViews();
@@ -52,56 +48,37 @@ public final class CommandResultBuilder {
         commandTriggerOrderViews = null;
         resetChangeAccumulators();
     }
-
     public List<Long> commandChangedUserIds;
-
     public List<Long> commandChangedOrderIds;
-
     @Getter @Setter
     PrimitiveLongChangeSet changedUserIds = new PrimitiveLongChangeSet();
-
     @Getter @Setter
     PrimitiveLongChangeSet changedOrderIds = new PrimitiveLongChangeSet();
     private boolean laneCommitIdsSeeded;
-
     private final MutableLongListView directChangedUsers = new MutableLongListView();
     private final MutableLongListView directChangedOrders = new MutableLongListView();
-
     @Getter @Setter
     long commandTradeCount;
-
     public CoreFundingProgressView commandFundingProgress;
-
     public CoreLiquidationProgressView commandLiquidationProgress;
-
     public CoreLiquidationBatchResultView commandLiquidationBatchResult;
-
     public CoreSettlementProgressView commandSettlementProgress;
-
     public CoreRiskScanControlView commandRiskScanControl;
-
     public java.util.List<com.surprising.aeron.protocol.CoreTriggerOrderStateView> commandTriggerOrderViews;
-
     public void markUserChanged(long userId) { owner.seedChangeAccumulators(); changedUserIds.add(userId); }
-
     public void markOrderChanged(long orderId) { owner.seedChangeAccumulators(); changedOrderIds.add(orderId); }
-
     public void setSingleChangedUser(long userId) {
         owner.seedChangeAccumulators();
         changedUserIds.add(userId);
         commandChangedUserIds = List.of();
     }
-
     public void setSingleChangedOrder(long orderId) {
         owner.seedChangeAccumulators();
         changedOrderIds.add(orderId);
         commandChangedOrderIds = List.of();
     }
-
     public void beginChangedUsers() { owner.seedChangeAccumulators(); commandChangedUserIds = List.of(); }
-
     public void addChangedUser(long userId) { changedUserIds.add(userId); }
-
     public void addLifecycleChanges(Iterable<CancellationOrder> orders) {
         owner.seedChangeAccumulators();
         commandChangedOrderIds = List.of();
@@ -111,7 +88,6 @@ public final class CommandResultBuilder {
             changedUserIds.add(order.userId());
         }
     }
-
     public void addChangedUsersFromFundingPayments(
             Iterable<? extends com.surprising.aeron.protocol.CoreProtocolModels.CoreFundingPaymentView> payments) {
         owner.seedChangeAccumulators();
@@ -119,15 +95,12 @@ public final class CommandResultBuilder {
         if (payments == null) return;
         for (var payment : payments) if (payment != null) changedUserIds.add(payment.userId());
     }
-
     public void resetChangeAccumulators() {
         changedUserIds.clear();
         changedOrderIds.clear();
         laneCommitIdsSeeded = false;
     }
-
     public void markLaneCommitIdsSeeded() { laneCommitIdsSeeded = true; }
-
     public void materializeChangeAccumulators() {
         owner.seedChangeAccumulators();
         // Lane 结算若已交出当前命令的准确用户键，就不再重复收集 Owner 的整体变化索引。
@@ -138,7 +111,6 @@ public final class CommandResultBuilder {
         commandChangedUserIds = directChangedUsers;
         commandChangedOrderIds = directChangedOrders;
     }
-
     public void materializeDirectChangeAccumulators() {
         owner.seedChangeAccumulators();
         owner.accountBook().acceptChangedUserIds(changedUserIds::add);
@@ -147,7 +119,6 @@ public final class CommandResultBuilder {
         commandChangedUserIds = directChangedUsers;
         commandChangedOrderIds = directChangedOrders;
     }
-
     public void materializeCommandOrderViews(OrderCommand pending) {
         if (pending.laneResultPrepared()) {
             clearOrderViews();
@@ -181,33 +152,27 @@ public final class CommandResultBuilder {
             if (order != null) commandOrderSources.add(order, owner.identities().instrumentId(order.symbolId()));
         }
     }
-
     private static long primitiveOrderId(List<Long> orderIds, int index) {
         if (orderIds instanceof PrimitiveLongView primitive) return primitive.primitiveValueAt(index);
         return orderIds.get(index);
     }
-
     void materializeResponseOrder(long orderId) {
         commandOrderSources.clear();
         Order order = owner.runtimeOrder(orderId);
         commandSingleOrder = order;
     }
-
     private Order responseOrder(OrderCommand pending, long orderId) {
         if (pending != null && pending.laneResultPrepared()) return pending.laneResultOrder(orderId);
         return owner.runtimeOrder(orderId);
     }
-
     private String responseOrderSymbol(OrderCommand pending, long orderId, Order order) {
         if (pending != null && pending.laneResultPrepared()) return pending.laneResultSymbol(orderId);
         return owner.identities().instrumentId(order.symbolId());
     }
-
     private void materializeResponseOrder(OrderCommand pending, long orderId) {
         commandOrderSources.clear();
         commandSingleOrder = responseOrder(pending, orderId);
     }
-
     private void materializeResponseOrders(OrderCommand pending, long firstOrderId, long secondOrderId) {
         commandOrderSources.clear();
         Order first = responseOrder(pending, firstOrderId);
@@ -224,9 +189,7 @@ public final class CommandResultBuilder {
             commandOrderSources.add(second, responseOrderSymbol(pending, secondOrderId, second));
         }
     }
-
     public byte[] commandResultData() { return commandResultData(null, null); }
-
     public byte[] commandResultData(OrderCommand pending, OrderMatchingResult matchingResult) {
         if (commandRiskScanControl != null) {
             return setResponse(CoreRiskScanControlCodec.encodeView(commandRiskScanControl));
@@ -258,21 +221,18 @@ public final class CommandResultBuilder {
                 commandSingleOrderSource.set(commandSingleOrder, owner.identities().instrumentId(commandSingleOrder.symbolId()));
                 int length = CoreCommandResultCodec.encodedSingleOrderLength(commandSingleOrderSource);
                 byte[] destination = prepareResponseStorage(length);
-                responseLength = CoreCommandResultCodec.encodeSingleOrderInto(
-                        commandSingleOrderSource, destination, responseOffset);
+                responseLength = CoreCommandResultCodec.encodeSingleOrderInto(commandSingleOrderSource, destination, responseOffset);
                 return destination;
             }
             if (!commandOrderSources.isEmpty()) {
                 int length = CoreCommandResultCodec.encodedLength(commandOrderSources, List.of());
                 byte[] destination = prepareResponseStorage(length);
-                responseLength = CoreCommandResultCodec.encodeInto(
-                        commandOrderSources, List.of(), destination, responseOffset);
+                responseLength = CoreCommandResultCodec.encodeInto(commandOrderSources, List.of(), destination, responseOffset);
                 return destination;
             }
             return setResponse(EMPTY_RESULT);
         } catch (IllegalArgumentException exception) { return setResponse(EMPTY_RESULT); }
     }
-
     private byte[] setResponse(byte[] response) {
         discardResponseStorage();
         responseStorage = Objects.requireNonNullElse(response, EMPTY_RESULT);
@@ -280,7 +240,6 @@ public final class CommandResultBuilder {
         responseLength = responseStorage.length;
         return responseStorage;
     }
-
     private byte[] setResponse(byte[] response, int offset, int length) {
         discardResponseStorage();
         if (response == null || length == 0) return setResponse(EMPTY_RESULT);
@@ -290,7 +249,6 @@ public final class CommandResultBuilder {
         responseLength = length;
         return responseStorage;
     }
-
     private byte[] prepareResponseStorage(int length) {
         discardResponseStorage();
         responseOffset = 0;
@@ -298,20 +256,17 @@ public final class CommandResultBuilder {
         responseStorage = responseSlotPool.acquire(length);
         return responseStorage;
     }
-
     private void discardResponseStorage() {
         if (responseStorage != EMPTY_RESULT) responseSlotPool.release(responseStorage);
         responseStorage = EMPTY_RESULT;
         responseOffset = 0;
         responseLength = 0;
     }
-
     public void transferResponseOwnership() {
         responseStorage = EMPTY_RESULT;
         responseOffset = 0;
         responseLength = 0;
     }
-
     public int responseDataOffset() { return responseOffset; }
     public int responseDataLength() { return responseLength; }
 

@@ -16,8 +16,7 @@ public class SupportTicketNoteRepository {
     private final JpaSqlOperations jdbcTemplate;
     public SupportTicketNoteRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public CursorPage<SupportTicketNote> notesPage(long ticketId, AuthPageQuery pageQuery) {
-        var page = AuthCursorQueries.query(jdbcTemplate,
-                "SELECT * FROM gateway_support_ticket_notes WHERE ticket_id = ?",
+        var page = AuthCursorQueries.query(jdbcTemplate, "SELECT * FROM gateway_support_ticket_notes WHERE ticket_id = ?",
                 AuthCursorQueries.resolveSort(NOTE_SORTS, pageQuery), pageQuery.after(), pageQuery.limit(),
                 SupportTicketNote.class, SupportTicketNote::createdAt, SupportTicketNote::noteId, ticketId);
         return new CursorPage<>(page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());

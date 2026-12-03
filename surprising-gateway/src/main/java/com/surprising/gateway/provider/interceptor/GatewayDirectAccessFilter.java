@@ -7,19 +7,15 @@ import com.surprising.gateway.provider.interceptor.GatewayAccessSupport.GatewayI
 import com.surprising.gateway.provider.product.GatewayProductSelection;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletRequestWrapper;
-import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.*;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -29,9 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     private static final String MATCHED_ROUTE_ATTR = GatewayDirectAccessFilter.class.getName() + ".route";
-
     private record DirectRoute(String service, boolean privateRoute, boolean admin, boolean shared) {}
-
     private static final DirectRoute ROUTE_PRICE_INDEX_PUBLIC = new DirectRoute("price-index", false, false, false);
     private static final DirectRoute ROUTE_PRICE_INDEX_ADMIN = new DirectRoute("price-index", true, true, false);
     private static final DirectRoute ROUTE_PRICE_FX_PUBLIC = new DirectRoute("price-fx", false, false, true);
@@ -66,17 +60,13 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     private static final DirectRoute ROUTE_INSTRUMENT_ADMIN_PRODUCT = new DirectRoute("instrument-admin", true, true, false);
     private static final DirectRoute ROUTE_INSTRUMENT_ADMIN_SHARED = new DirectRoute("instrument-admin", true, true, true);
     private static final DirectRoute ROUTE_INSTRUMENT_PUBLIC = new DirectRoute("instrument", false, false, true);
-
     private final GatewayProperties properties;
     private final AuthService authService;
     private final GatewayApiKeyService apiKeys;
     private final ApiKeyRequestBinding apiKeyRequests;
     private final AdminApprovalService adminOperations;
     private final GatewayProductSelection productSelection;
-
-    public GatewayDirectAccessFilter(GatewayProperties properties,
-                                     AuthService authService,
-                                     ObjectProvider<GatewayApiKeyService> apiKeys,
+    public GatewayDirectAccessFilter(GatewayProperties properties, AuthService authService, ObjectProvider<GatewayApiKeyService> apiKeys,
                                      ObjectProvider<AdminApprovalService> adminOperations,
                                      ObjectProvider<GatewayProductSelection> productSelection) {
         this.properties = properties;
@@ -86,7 +76,6 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         this.adminOperations = adminOperations.getIfAvailable();
         this.productSelection = productSelection.getIfAvailable();
     }
-
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         DirectRoute route = matchRoute(request.getRequestURI());
@@ -94,7 +83,6 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         request.setAttribute(MATCHED_ROUTE_ATTR, route);
         return false;
     }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -143,7 +131,6 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             }
         }
     }
-
     private DirectRoute matchRoute(String uri) {
         if (uri == null || !uri.startsWith("/api/v1/")) return null;
         boolean hasAdminSegment = uri.contains("/admin/");
@@ -188,7 +175,6 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         if (uri.startsWith("/api/v1/instruments/")) { return ROUTE_INSTRUMENT_PUBLIC; }
         return null;
     }
-
     private GatewayIdentity enforceIdentity(DirectRoute route, HttpServletRequest request, byte[] body) {
         if (!route.privateRoute() || !properties.getSecurity().isRequireIdentityForPrivateRoutes()) { return null; }
         String internalToken = request.getHeader("X-Internal-Service-Token");
@@ -197,8 +183,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                 && !route.admin()
                 && Guards.hasText(internalToken)
                 && Guards.hasText(expectedSecret)
-                && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                        internalToken, expectedSecret)) {
+                && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(internalToken, expectedSecret)) {
             return null;
         }
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
@@ -224,9 +209,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         }
         throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "private route requires bearer token");
     }
-
-    private void enforceAdminApprovalIfRequired(String service, HttpServletRequest request,
-                                                String bodyHash, GatewayIdentity identity) {
+    private void enforceAdminApprovalIfRequired(String service, HttpServletRequest request, String bodyHash, GatewayIdentity identity) {
         if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return; }
         if (adminOperations == null) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available");
@@ -234,10 +217,8 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         if (!adminOperations.requiresGatewayApproval(service, request.getMethod(), request.getRequestURI(), true)) {
             return;
         }
-        GatewayAccessSupport.consumeAdminApproval(adminOperations, properties, service,
-                request.getMethod(), request, bodyHash, identity);
+        GatewayAccessSupport.consumeAdminApproval(adminOperations, properties, service, request.getMethod(), request, bodyHash, identity);
     }
-
     private static void enforceQueryUserIdOwnership(HttpServletRequest request, GatewayIdentity identity) {
         String query = request.getQueryString();
         if (query == null || !query.contains("userId")) { return; }
@@ -246,7 +227,6 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user");
         }
     }
-
     private HttpServletRequest wrapHeaders(HttpServletRequest request, ProductLine product, GatewayIdentity identity) {
         String userIdHeader = properties.getSecurity().getUserIdHeader();
         String productLine = product != null ? product.name() : null;
@@ -263,15 +243,12 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                 userId = identity.userId();
             }
         }
-        return new InjectedHeadersRequestWrapper(
-                request, userIdHeader, userId, adminUserId, adminUsername, adminRoles, productLine);
+        return new InjectedHeadersRequestWrapper(request, userIdHeader, userId, adminUserId, adminUsername, adminRoles, productLine);
     }
-
     private static byte[] cachedBody(HttpServletRequest request) {
         Object attr = request.getAttribute(ProductRequestBodyFilter.BODY);
         return attr instanceof byte[] bytes ? bytes : null;
     }
-
     private void enforceSubAccountWrite(DirectRoute route, HttpServletRequest request, GatewayIdentity identity) {
         if (identity == null || authService == null || GatewayAccessSupport.isReadMethod(request.getMethod())) return;
         if (!supportsTradeApiKey(route.service())) return;
@@ -283,14 +260,12 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
         }
     }
-
     private static boolean supportsTradeApiKey(String service) {
         return switch (service) {
             case "trading", "trading-orders", "trading-trigger", "trading-leverage", "account" -> true;
             default -> false;
         };
     }
-
     private static final class InjectedHeadersRequestWrapper extends HttpServletRequestWrapper {
         private static final String UNMATCHED = "\u0000UNMATCHED";
         private final String userIdHeader;
@@ -299,14 +274,8 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         private final String adminUsername;
         private final String adminRoles;
         private final String productLine;
-        InjectedHeadersRequestWrapper(
-                HttpServletRequest request,
-                String userIdHeader,
-                String userId,
-                String adminUserId,
-                String adminUsername,
-                String adminRoles,
-                String productLine) {
+        InjectedHeadersRequestWrapper(HttpServletRequest request, String userIdHeader, String userId, String adminUserId,
+                String adminUsername, String adminRoles, String productLine) {
             super(request);
             this.userIdHeader = userIdHeader;
             this.userId = userId;

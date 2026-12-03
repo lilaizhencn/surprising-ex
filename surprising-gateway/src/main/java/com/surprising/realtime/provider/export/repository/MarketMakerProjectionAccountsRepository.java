@@ -7,8 +7,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
@@ -18,9 +17,7 @@ import org.springframework.stereotype.Repository;
 public class MarketMakerProjectionAccountsRepository {
     private final JpaSqlOperations jdbc;
     private final Set<Long> configuredMakerAccounts;
-
     public MarketMakerProjectionAccountsRepository(JpaSqlOperations jdbc) { this(jdbc, ""); }
-
     @Autowired
     public MarketMakerProjectionAccountsRepository(JpaSqlOperations jdbc,
             @Value("${surprising.trade-export.internal-maker-accounts:}") String configuredAccounts) {
@@ -29,13 +26,11 @@ public class MarketMakerProjectionAccountsRepository {
                 : Arrays.stream(configuredAccounts.split(",")).map(String::trim).filter(s -> !s.isEmpty())
                         .map(Long::parseLong).collect(Collectors.toUnmodifiableSet());
     }
-
     public Set<Long> marketMakerAccounts(ProductLine product) {
         Set<Long> accounts = new HashSet<>(jdbc.queryForList("""
                 SELECT unnest(account_ids) FROM market_maker_strategies WHERE product_line=?
                 UNION SELECT value::bigint FROM market_maker_business_settings,
-                    jsonb_array_elements_text(settings->'trade'->'accountIds') WHERE product_line=?""",
-                Long.class, product, product));
+                    jsonb_array_elements_text(settings->'trade'->'accountIds') WHERE product_line=?""", Long.class, product, product));
         accounts.addAll(configuredMakerAccounts);
         return accounts;
     }

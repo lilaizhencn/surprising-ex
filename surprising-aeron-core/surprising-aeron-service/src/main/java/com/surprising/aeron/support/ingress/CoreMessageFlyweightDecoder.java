@@ -22,9 +22,7 @@ public final class CoreMessageFlyweightDecoder {
     private final int[] lengths;
     private int replacementCursor;
     private final DirectMessageReader messageReader = new DirectMessageReader();
-
     public CoreMessageFlyweightDecoder() { this(DEFAULT_CACHE_SLOTS); }
-
     public CoreMessageFlyweightDecoder(int cacheSlots) {
         CoreGuards.rejectIf(cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0, "cacheSlots must be a power of two: " + cacheSlots);
         this.cacheSlots = cacheSlots;
@@ -35,18 +33,15 @@ public final class CoreMessageFlyweightDecoder {
         this.lengths = new int[cacheSlots];
         reset();
     }
-
     public void reset() {
         java.util.Arrays.fill(commandSlots, null);
         java.util.Arrays.fill(lengthHeads, -1);
         java.util.Arrays.fill(lengths, -1);
         replacementCursor = 0;
     }
-
     public DirectMessageReader reader(DirectBuffer buffer, int offset, int length) {
         return messageReader.wrap(buffer, offset, length);
     }
-
     public CoreMessage decodeBorrowed(DirectBuffer buffer, int offset, int length) {
         DirectMessageReader reader = reader(buffer, offset, length);
         int capacity = payloadCapacity(reader.messageType(), reader.payloadLength());
@@ -55,17 +50,14 @@ public final class CoreMessageFlyweightDecoder {
         try { return decodeInto(buffer, reader, slot); }
         catch (RuntimeException invalid) { slot.releaseDecoderSlot(); throw invalid; }
     }
-
     private static int payloadCapacity(CoreMessageType type, int length) {
         return switch (type) {
-            case PLACE_ORDER, PLACE_ORDER_BATCH, CANCEL_ORDER, CANCEL_ORDER_BATCH,
-                    AMEND_ORDER, AMEND_ORDER_BATCH, REPLACE_ORDER ->
+            case PLACE_ORDER, PLACE_ORDER_BATCH, CANCEL_ORDER, CANCEL_ORDER_BATCH, AMEND_ORDER, AMEND_ORDER_BATCH, REPLACE_ORDER ->
                     length == 0 || length > MAX_CACHED_FRAME_BYTES ? length
                             : Math.max(8, Integer.highestOneBit(length - 1) << 1);
             default -> length;
         };
     }
-
     private CoreMessage acquire(int payloadLength) {
         int head = lengthHeads[payloadLength];
         if (head >= 0) {
@@ -100,7 +92,6 @@ public final class CoreMessageFlyweightDecoder {
         }
         return null;
     }
-
     private void unlink(int index) {
         int oldLength = lengths[index];
         if (oldLength < 0) return;
@@ -111,11 +102,9 @@ public final class CoreMessageFlyweightDecoder {
             if (lengthHeads[oldLength] == index) lengthHeads[oldLength] = next[index];
         }
     }
-
     public CoreMessage decode(DirectBuffer buffer, int offset, int length) {
         return decodeInto(buffer, reader(buffer, offset, length), null);
     }
-
     private CoreMessage decodeInto(DirectBuffer buffer, DirectMessageReader reader, CoreMessage slot) {
         long commandIdMsb = reader.commandIdMsb();
         long commandIdLsb = reader.commandIdLsb();
@@ -131,7 +120,6 @@ public final class CoreMessageFlyweightDecoder {
                 reader.correlationId());
         return slot;
     }
-
     @NoArgsConstructor
     public static final class DirectMessageReader {
         @Getter
@@ -180,8 +168,7 @@ public final class CoreMessageFlyweightDecoder {
             cursor += Short.BYTES;
             this.productLine = ProductLineWireCode.decode(buffer.getByte(cursor));
             cursor += Byte.BYTES;
-            this.messageType = CoreMessageType.fromWireCode(
-                    Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN)));
+            this.messageType = CoreMessageType.fromWireCode(Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN)));
             cursor += Short.BYTES;
             this.source = CommandSource.fromWireCode(buffer.getByte(cursor));
             cursor += Byte.BYTES;

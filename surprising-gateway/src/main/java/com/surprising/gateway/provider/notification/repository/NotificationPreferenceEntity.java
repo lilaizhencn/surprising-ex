@@ -25,7 +25,6 @@ public class NotificationPreferenceEntity {
     @Column(name = "c2c_order_in_app") private boolean c2cOrderInApp;
     @Column(name = "created_at") private Instant createdAt;
     @Column(name = "updated_at") private Instant updatedAt;
-
     NotificationPreference toModel() {
         return new NotificationPreference(userId, marketVolatilityPush, marketVolatilityInApp, marketVolatilityThresholdPct,
                 securityLoginPush, securityLoginEmail, tradingFillPush, tradingFillInApp, liquidationRiskPush, liquidationRiskInApp,

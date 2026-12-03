@@ -22,18 +22,15 @@ public class TelegramBroadcastService {
     private final AtomicBoolean draining = new AtomicBoolean(false);
     private long nextUnconfiguredCheck;
     private boolean unconfiguredChecked;
-
     @Autowired
     public TelegramBroadcastService(TelegramBroadcastRepository broadcasts, TelegramBotClient bot) {
         this(broadcasts, bot, System::nanoTime);
     }
-
     TelegramBroadcastService(TelegramBroadcastRepository broadcasts, TelegramBotClient bot, LongSupplier nanoTime) {
         this.broadcasts = broadcasts;
         this.bot = bot;
         this.nanoTime = nanoTime;
     }
-
     @Transactional
     public BroadcastView create(long adminUserId, String html) {
         String body = TelegramHtml.toTelegram(html);
@@ -43,9 +40,7 @@ public class TelegramBroadcastService {
         broadcasts.seedCounts(id, broadcasts.copyRecipients(id));
         return view(broadcasts.require(id));
     }
-
     public List<BroadcastView> list() { return broadcasts.list().stream().map(TelegramBroadcastService::view).toList(); }
-
     public void drain() {
         if (!draining.compareAndSet(false, true)) return;
         try {
@@ -74,12 +69,10 @@ public class TelegramBroadcastService {
             draining.set(false);
         }
     }
-
     private static BroadcastView view(BroadcastRow r) {
         return new BroadcastView(r.broadcastId(), r.status(), r.recipientCount(), r.sentCount(),
                 r.failedCount(), TelegramHtml.preview(r.bodyHtml()), r.createdAt(), r.finishedAt(), r.error());
     }
-
     public record BroadcastView(long broadcastId, String status, int recipientCount, int sentCount, int failedCount,
                                 String preview, Instant createdAt, Instant finishedAt, String error) {}
 }

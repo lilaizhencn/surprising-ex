@@ -17,23 +17,19 @@ public class GatewayProductsProperties {
     @Setter
     private Core defaultCore;
     private Map<ProductLine, Core> cores = new EnumMap<>(ProductLine.class);
-
     public void setCores(Map<ProductLine, Core> cores) {
         this.cores = new EnumMap<>(ProductLine.class);
         if (cores != null) this.cores.putAll(cores);
     }
-
     public Core coreFor(ProductLine product) {
         Core core = cores.get(product);
         return core != null ? core : defaultCore;
     }
-
     public void validate(ProductLine product) {
         Core core = coreFor(product);
         Guards.requireNonNull(core, "missing Gateway Core connection: " + product);
         core.validate();
     }
-
     @Getter
     @Setter
     public static class Core {

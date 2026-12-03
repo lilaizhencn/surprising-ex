@@ -14,9 +14,7 @@ public interface AuthStateBackend {
 
     /** 整体覆盖一个 hash 并设置过期时间（同一次原子操作）。 */
     void hashPut(String key, Map<String, String> fields, Duration ttl);
-
     boolean exists(String key);
-
     void delete(String... keys);
 
     /**
@@ -24,12 +22,9 @@ public interface AuthStateBackend {
      * 返回会话是否还在。
      */
     boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis);
-
     default boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis, Duration interval) {
         return renewSession(sessionKey, userKey, ttl, nowMillis);
     }
-
     void publish(String channel, String message);
-
     void subscribe(String channel, Consumer<String> listener);
 }

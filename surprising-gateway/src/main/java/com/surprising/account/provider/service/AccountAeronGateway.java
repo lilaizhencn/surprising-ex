@@ -15,10 +15,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AccountAeronGateway {
     private final AeronClientPool clients;
-
     @Autowired
     public AccountAeronGateway(AeronClientPool clients) { this.clients = Objects.requireNonNull(clients, "clients"); }
-
     public CoreResponse command(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         try {
             return requireApplied(clients.command(type, commandId, userId, payload));
@@ -26,7 +24,6 @@ public class AccountAeronGateway {
             return requireApplied(awaitCommandResult(commandId, userId, type));
         }
     }
-
     private CoreResponse awaitCommandResult(UUID commandId, long userId, CoreMessageType commandType) {
         RuntimeException last = null;
         for (int attempt = 1; attempt <= 40; attempt++) {
@@ -37,16 +34,13 @@ public class AccountAeronGateway {
             } catch (ResultUnknownException | CompletionException exception) { last = exception; }
             LockSupport.parkNanos(100_000_000L);
         }
-        ResultUnknownException failure = new ResultUnknownException(
-                commandId, commandType + " result remains unknown");
+        ResultUnknownException failure = new ResultUnknownException(commandId, commandType + " result remains unknown");
         if (last != null) { failure.addSuppressed(last); }
         throw failure;
     }
-
     public CoreResponse query(CoreMessageType type, UUID queryId, byte[] payload) {
         return clients.query(type, queryId, 0, payload);
     }
-
     public CoreUserStateView userState(long userId) {
         CoreResponse response = clients.query(CoreMessageType.USER_STATE_QUERY, UUID.randomUUID(), userId, new byte[0]);
         if (response.status() == ResponseStatus.REJECTED
@@ -58,7 +52,6 @@ public class AccountAeronGateway {
         }
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
-
     public OpenInterestState openInterest() {
         CoreResponse response = clients.query(CoreMessageType.OPEN_INTEREST_QUERY, UUID.randomUUID(), 0L, new byte[0]);
         if (response.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK) {
@@ -66,17 +59,14 @@ public class AccountAeronGateway {
         }
         return new OpenInterestState(response.appliedCommandCount(), CoreOpenInterestCodec.decode(response.data()));
     }
-
     public record OpenInterestState(long revision, List<CoreOpenInterestView> values) {
         public OpenInterestState {
             values = List.copyOf(values);
         }
     }
-
     private static CoreResponse requireApplied(CoreResponse response) {
         if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new AccountCommandRejectedException(response.resultCode().name(),
-                    "Aeron command rejected: " + response.resultCode());
+            throw new AccountCommandRejectedException(response.resultCode().name(), "Aeron command rejected: " + response.resultCode());
         }
         return response;
     }

@@ -6,8 +6,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -160,8 +159,7 @@ public class CustodyWithdrawalRepository {
     private static int clamp(int limit) { return Math.max(1, Math.min(limit, 200)); }
     private static String jsonOrEmpty(String json) { return Objects.requireNonNullElse(json, "{}"); }
     private WithdrawalRecord toRecord(ResultSet rs, int rowNum) throws SQLException {
-        return new WithdrawalRecord(
-                rs.getObject("withdrawal_id", UUID.class), rs.getLong("user_id"), rs.getString("idempotency_key"),
+        return new WithdrawalRecord(rs.getObject("withdrawal_id", UUID.class), rs.getLong("user_id"), rs.getString("idempotency_key"),
                 rs.getString("request_sha256"), rs.getString("chain"), rs.getString("asset_symbol"),
                 rs.getObject("custody_address_id", UUID.class), rs.getString("to_address"), rs.getString("amount"),
                 rs.getLong("amount_units"), rs.getBigDecimal("usdt_value"), rs.getString("external_reference"),

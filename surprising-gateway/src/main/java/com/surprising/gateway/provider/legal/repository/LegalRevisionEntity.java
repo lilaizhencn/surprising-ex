@@ -19,7 +19,6 @@ public class LegalRevisionEntity {
     @Column(name = "created_at") private Instant createdAt;
     @Column(name = "updated_at") private Instant updatedAt;
     @Column(name = "published_at") private Instant publishedAt;
-
     RevisionRow toRow() {
         return new RevisionRow(revisionId, documentType, revisionLabel, status, version, createdBy, updatedBy, createdAt, updatedAt, publishedAt);
     }

@@ -32,9 +32,7 @@ public final class OrderCommandQueue {
     private int size;
     @Getter
     private long dispatchRevision;
-
     public void progressChanged() { dispatchRevision++; }
-
     public OrderCommandQueue(int requestedCapacity, int matcherShardCount) {
         CoreGuards.rejectIf(requestedCapacity <= 0 || requestedCapacity > 1 << 30, "pending matching capacity must be positive");
         CoreGuards.rejectIf(matcherShardCount <= 0, "matcher shard count must be positive");
@@ -59,7 +57,6 @@ public final class OrderCommandQueue {
         entriesByCommandId = new CommandIdIndex(capacity);
         pendingByUser = new LongIntHashMap(capacity);
     }
-
     void put(OrderCommand pending) {
         CoreGuards.rejectIf(pending == null, "pending matching is required");
         int index = slot(pending.sequence());
@@ -88,10 +85,8 @@ public final class OrderCommandQueue {
         size++;
         progressChanged();
     }
-
     OrderCommand acquire(long sequence, OrderCommand.Operation operation, CoreMessage command,
-                        com.surprising.aeron.protocol.CommandFingerprint fingerprint,
-                        java.util.List<Long> preMatchingCancellationOrderIds,
+                        com.surprising.aeron.protocol.CommandFingerprint fingerprint, java.util.List<Long> preMatchingCancellationOrderIds,
                         DecodedOrderCommand decodedCommand, ReplaceOrderCheck orderCheck) {
         OrderCommand context = contexts.claim(sequence);
         OrderCommand pending = context.initialize(sequence, operation, command, fingerprint,
@@ -99,22 +94,18 @@ public final class OrderCommandQueue {
         CoreGuards.rejectStateIf(context != pending, "command must use its claimed slot");
         return pending;
     }
-
     public OrderCommand get(long sequence) {
         int index = slot(sequence);
         if (!linked(index)) return null;
         OrderCommand pending = pendingAt(index);
         return pending != null && pending.sequence() == sequence ? pending : null;
     }
-
     void discardPrepared(long sequence) {
         int index = slot(sequence);
         CoreGuards.rejectStateIf(linked(index), "cannot discard linked pending matching");
         if (contexts.claimed(sequence)) contexts.discard(sequence);
     }
-
     public boolean contains(long sequence) { return get(sequence) != null; }
-
     OrderCommand remove(long sequence) {
         int entryIndex = indexOf(sequence);
         if (entryIndex < 0) return null;
@@ -140,18 +131,13 @@ public final class OrderCommandQueue {
         }
         return removed;
     }
-
     public long firstSequence() { return head == -1 ? 0 : pendingAt(head).sequence(); }
-
     public OrderCommand head() { return head < 0 ? null : pendingAt(head); }
-
     public OrderCommand ledgerDispatchHead() { return ledgerDispatchHead < 0 ? null : pendingAt(ledgerDispatchHead); }
-
     public void completeLedgerDispatch(long sequence) {
         CoreGuards.rejectStateIf(ledgerDispatchHead < 0 || pendingAt(ledgerDispatchHead).sequence() != sequence, "Ledger settlement dispatch is out of order");
         ledgerDispatchHead = nextSlots[ledgerDispatchHead];
     }
-
     void registerSubmission(long sequence, int matcherShard) {
         CoreGuards.rejectIf(matcherShard < 0 || matcherShard >= submissionHeads.length, "invalid matcher shard");
         int index = indexOf(sequence);
@@ -168,22 +154,18 @@ public final class OrderCommandQueue {
         submissionTails[matcherShard] = index;
         progressChanged();
     }
-
     boolean isSubmissionHead(long sequence, int matcherShard) {
         int index = indexOf(sequence);
         return index >= 0 && submissionHeads[matcherShard] == index;
     }
-
     int submissionShard(long sequence) {
         int index = indexOf(sequence);
         return index < 0 ? -1 : submissionShards[index];
     }
-
     OrderCommand submissionHead(int matcherShard) {
         int index = submissionHeads[matcherShard];
         return index < 0 ? null : pendingAt(index);
     }
-
     OrderCommand firstDeferred() {
         for (int index = head; index >= 0; index = nextSlots[index]) {
             OrderCommand pending = pendingAt(index);
@@ -191,9 +173,7 @@ public final class OrderCommandQueue {
         }
         return null;
     }
-
     public boolean hasDeferred() { return firstDeferred() != null; }
-
     int deferredCount() {
         int count = 0;
         for (int index = head; index >= 0; index = nextSlots[index]) {
@@ -202,20 +182,15 @@ public final class OrderCommandQueue {
         }
         return count;
     }
-
     void completeSubmission(long sequence) {
         int index = indexOf(sequence);
         if (index >= 0) removeFromSubmissionOrder(index);
     }
-
     public OrderCommand findByCommandId(long msb, long lsb) { return entriesByCommandId.get(msb, lsb); }
-
     public OrderCommand findByCommandId(UUID commandId) {
         return commandId == null ? null : entriesByCommandId.get(commandId);
     }
-
     public boolean hasUser(long userId) { return userId > 0 && pendingByUser.get(userId) > 0; }
-
     boolean hasEarlierUser(long sequence, long userId) {
         if (sequence <= 0 || userId <= 0 || pendingByUser.get(userId) <= 1) return false;
         for (int slot = head; slot != -1; slot = nextSlots[slot]) {
@@ -225,23 +200,19 @@ public final class OrderCommandQueue {
         }
         return false;
     }
-
     void forEach(Consumer<OrderCommand> consumer) {
         for (int slot = head; slot != -1; slot = nextSlots[slot]) {
             OrderCommand pending = pendingAt(slot);
             if (pending != null) consumer.accept(pending);
         }
     }
-
     public void clear() { while (size != 0) remove(firstSequence()); }
-
     private void addIndexes(OrderCommand pending) {
         var header = pending.command().header();
         entriesByCommandId.put(header.commandIdMsb(), header.commandIdLsb(), pending);
         long userId = header.userId();
         if (userId > 0) pendingByUser.addToValue(userId, 1);
     }
-
     private void removeIndexes(OrderCommand pending) {
         var header = pending.command().header();
         entriesByCommandId.remove(header.commandIdMsb(), header.commandIdLsb(), pending);
@@ -251,7 +222,6 @@ public final class OrderCommandQueue {
         if (remaining == 0) pendingByUser.removeKey(userId);
         else if (remaining < 0) throw new IllegalStateException("pending matching user count underflow");
     }
-
     private void removeFromSubmissionOrder(int index) {
         int shard = submissionShards[index];
         if (shard < 0) return;
@@ -265,37 +235,29 @@ public final class OrderCommandQueue {
         previousSubmissionSlots[index] = -1;
         nextSubmissionSlots[index] = -1;
     }
-
     private void requireAvailableCommandId(OrderCommand pending, OrderCommand replaced) {
         var header = pending.command().header();
         OrderCommand duplicate = entriesByCommandId.get(header.commandIdMsb(), header.commandIdLsb());
         CoreGuards.rejectStateIf(duplicate != null && duplicate != replaced, "duplicate pending matching commandId");
     }
-
     private int indexOf(long sequence) {
         int index = slot(sequence);
         if (!linked(index)) return -1;
         OrderCommand pending = pendingAt(index);
         return pending != null && pending.sequence() == sequence ? index : -1;
     }
-
     private int slot(long sequence) { return (int) sequence & mask; }
-
     private boolean linked(int index) { return head == index || previousSlots[index] != -1 || nextSlots[index] != -1; }
-
     private OrderCommand pendingAt(int index) {
         OrderCommand context = contexts.contextAt(index);
         return context.coreSequence() == 0 || context.command() == null ? null : context;
     }
-
     public boolean isEmpty() { return size == 0; }
     public int capacity() { return contexts.capacity(); }
-
     public OrderCommand required(long sequence) { return contexts.required(sequence); }
     public boolean claimed(long sequence) { return contexts.claimed(sequence); }
     public int inFlight() { return contexts.inFlight(); }
     public int highWaterMark() { return contexts.highWaterMark(); }
-
 public static final class Pool {
     private final OrderCommand[] contexts;
     private final int mask;
@@ -303,14 +265,12 @@ public static final class Pool {
     private int inFlight;
     @Getter(value = AccessLevel.PACKAGE)
     private int highWaterMark;
-
     public Pool(int capacity) {
         CoreGuards.rejectIf(capacity <= 0 || (capacity & (capacity - 1)) != 0, "lane command context capacity must be a power of two");
         contexts = new OrderCommand[capacity];
         for (int index = 0; index < capacity; index++) contexts[index] = new OrderCommand();
         mask = capacity - 1;
     }
-
     OrderCommand claim(long coreSequence) {
         CoreGuards.rejectIf(coreSequence <= 0, "coreSequence must be positive");
         OrderCommand context = contexts[(int) coreSequence & mask];
@@ -321,7 +281,6 @@ public static final class Pool {
         highWaterMark = Math.max(highWaterMark, inFlight);
         return context;
     }
-
     public OrderCommand required(long coreSequence) {
         int slot = (int) coreSequence & mask;
         OrderCommand context = contexts[slot];
@@ -332,9 +291,7 @@ public static final class Pool {
         }
         return context;
     }
-
     OrderCommand contextAt(int slot) { return contexts[slot]; }
-
     void release(long coreSequence) {
         OrderCommand context = required(coreSequence);
         if (!context.complete() || context.submittedMatcherShard() != -1)
@@ -346,28 +303,23 @@ public static final class Pool {
         context.clear();
         inFlight--;
     }
-
     public boolean claimed(long coreSequence) {
         OrderCommand slot = contexts[(int) coreSequence & mask];
         return slot.claimed && slot.coreSequence == coreSequence;
     }
-
     void discard(long coreSequence) {
         OrderCommand context = required(coreSequence);
         context.clear();
         inFlight--;
     }
-
     int capacity() { return contexts.length; }
 }
-
 static final class CommandIdIndex {
     private final long[] mostSignificantBits;
     private final long[] leastSignificantBits;
     private final OrderCommand[] values;
     private final int mask;
     private int size;
-
     CommandIdIndex(int expectedEntries) {
         CoreGuards.rejectIf(expectedEntries <= 0, "expected entries must be positive");
         int capacity = 1;
@@ -377,7 +329,6 @@ static final class CommandIdIndex {
         values = new OrderCommand[capacity];
         mask = capacity - 1;
     }
-
     OrderCommand get(long most, long least) {
         int index = index(most, least);
         while (values[index] != null) {
@@ -386,12 +337,10 @@ static final class CommandIdIndex {
         }
         return null;
     }
-
     OrderCommand get(UUID commandId) {
         if (commandId == null) return null;
         return get(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits());
     }
-
     void put(long most, long least, OrderCommand value) {
         CoreGuards.rejectIf(value == null, "command value is required");
         int index = index(most, least);
@@ -408,7 +357,6 @@ static final class CommandIdIndex {
         size++;
         CoreGuards.rejectStateIf(size * 2 > values.length, "pending command-id index is full");
     }
-
     void remove(long most, long least, OrderCommand expected) {
         int index = index(most, least);
         while (values[index] != null) {
@@ -420,7 +368,6 @@ static final class CommandIdIndex {
             index = (index + 1) & mask;
         }
     }
-
     private void removeAt(int removed) {
         values[removed] = null;
         mostSignificantBits[removed] = 0;
@@ -439,7 +386,6 @@ static final class CommandIdIndex {
             index = (index + 1) & mask;
         }
     }
-
     private void insert(long most, long least, OrderCommand value) {
         int index = index(most, least);
         while (values[index] != null) index = (index + 1) & mask;
@@ -448,7 +394,6 @@ static final class CommandIdIndex {
         values[index] = value;
         size++;
     }
-
     private int index(long most, long least) {
         long hash = most ^ Long.rotateLeft(least, 23);
         hash ^= hash >>> 33;
@@ -457,12 +402,9 @@ static final class CommandIdIndex {
         return (int) hash & mask;
     }
 }
-
 public static final class IngressWindow {
     public static final int DEFAULT_CAPACITY = 256;
-    private static final int MAX_TRACKED_ORDER_IDS = Math.max(
-            PlaceOrderBatchCommand.MAX_ORDERS, CancelOrderBatchCommand.MAX_ORDERS);
-
+    private static final int MAX_TRACKED_ORDER_IDS = Math.max(PlaceOrderBatchCommand.MAX_ORDERS, CancelOrderBatchCommand.MAX_ORDERS);
     private final Entry[] entries;
     private final int indexMask;
     private int head;
@@ -473,14 +415,12 @@ public static final class IngressWindow {
     @Getter
     private long lastMatchingSequence;
     private long lastMatchingAbsSeq;
-
     private final org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap userLastAbsSeq;
     private org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap activeOrderLastAbsSeq;
     private org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap previousOrderLastAbsSeq;
     private final int orderIndexRotationThreshold;
     private long previousOrderMaxAbsSeq;
     private int activeOrderInserts;
-
     private long candidateUser;
     private long candidateUserLaneBit;
     private int candidateMatcherShard = -1;
@@ -489,11 +429,9 @@ public static final class IngressWindow {
     private CoreMessage decodedSource;
     private DecodedOrderCommand decoded;
     private DecodedOrderCommand candidateDecoder = DecodedOrderCommand.commandSlot();
-
     public IngressWindow() {
         this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().ownerCommandWindow());
     }
-
     public IngressWindow(int capacity) {
         CoreGuards.rejectIf(capacity < 64 || capacity > 4096 || Integer.bitCount(capacity) != 1, "owner command window must be a power of two in [64,4096]");
         entries = new Entry[capacity];
@@ -506,7 +444,6 @@ public static final class IngressWindow {
         orderIndexRotationThreshold = orderMapCapacity;
         for (int i = 0; i < entries.length; i++) entries[i] = new Entry();
     }
-
     public void resetCandidate(long userId) {
         candidateUser = userId;
         candidateUserLaneBit = 0;
@@ -514,7 +451,6 @@ public static final class IngressWindow {
         candidateRouted = false;
         routedSource = null;
     }
-
     public void route(int matcherShard, long userLaneBit) {
         CoreGuards.rejectIf(candidateUser <= 0 || matcherShard < 0 || userLaneBit == 0, "invalid ingress route");
         routedSource = decodedSource;
@@ -522,10 +458,8 @@ public static final class IngressWindow {
         candidateUserLaneBit = userLaneBit;
         candidateRouted = true;
     }
-
     public int routeMatcherShard() { return candidateRouted ? candidateMatcherShard : -1; }
     public long routeUserLaneBit() { return candidateRouted ? candidateUserLaneBit : 0; }
-
     public int conflictingPrefixSize() {
         if (size == 0) return 0;
         int exactPrefix = exactOrderPrefix(0);
@@ -539,7 +473,6 @@ public static final class IngressWindow {
         }
         return exactPrefix;
     }
-
     private int exactOrderPrefix(int prefix) {
         if (routedSource == null || routedSource != decodedSource || decoded == null || size == 0) return prefix;
         CoreMessageType type = decodedSource.header().messageType();
@@ -553,7 +486,6 @@ public static final class IngressWindow {
         }
         return prefix;
     }
-
     private int maxOrderPrefix(int prefix, long orderId) {
         if (orderId <= 0) return prefix;
         long orderAbsSeq = activeOrderLastAbsSeq.get(orderId);
@@ -563,7 +495,6 @@ public static final class IngressWindow {
         if (orderAbsSeq >= headAbsSeq) return Math.max(prefix, (int) (orderAbsSeq - headAbsSeq + 1L));
         return prefix;
     }
-
     public DecodedOrderCommand decoded(CoreMessage request) {
         if (decodedSource != request) {
             decodedSource = request;
@@ -575,22 +506,18 @@ public static final class IngressWindow {
         }
         return decoded;
     }
-
     public DecodedOrderCommand decodedIfPresent(CoreMessage request) {
         return decodedSource == request ? decoded : null;
     }
-
     public void releaseDecoded() {
         if (decoded == candidateDecoder) candidateDecoder.clearCommandSlot();
         if (routedSource == decodedSource) routedSource = null;
         decodedSource = null;
         decoded = null;
     }
-
     public void retainDecoded(CoreMessage pendingHead) {
         if (pendingHead == null || decodedSource != pendingHead) releaseDecoded();
     }
-
     public Entry add(long sessionId, CoreMessage request, long timestamp, long position) {
         CoreGuards.rejectStateIf(size == entries.length, "cluster command window is full");
         CoreGuards.rejectStateIf(!candidateRouted, "ingress route is missing");
@@ -612,7 +539,6 @@ public static final class IngressWindow {
         entry.physicalSlot = physical;
         return entry;
     }
-
     private void indexTrackedOrderIds(long absSeq) {
         if (routedSource == null || routedSource != decodedSource || decoded == null) return;
         if (activeOrderInserts >= orderIndexRotationThreshold && headAbsSeq > previousOrderMaxAbsSeq) {
@@ -642,7 +568,6 @@ public static final class IngressWindow {
             default -> { }
         }
     }
-
     private int trackOrderId(long absSeq, int count, long orderId) {
         if (orderId <= 0) return count;
         CoreGuards.rejectIf(count >= MAX_TRACKED_ORDER_IDS, "too many tracked order IDs");
@@ -650,7 +575,6 @@ public static final class IngressWindow {
         activeOrderInserts++;
         return count + 1;
     }
-
     public void bindSequence(Entry entry, long sequence) {
         CoreGuards.rejectIf(entry == null || entry.physicalSlot < 0 || sequence < 0, "invalid command window sequence binding");
         entry.sequence = sequence;
@@ -658,16 +582,13 @@ public static final class IngressWindow {
         lastMatchingSequence = sequence;
         lastMatchingAbsSeq = entry.absSeq;
     }
-
     public int capacity() { return entries.length; }
     public Entry get(int index) { return entries[(head + index) & indexMask]; }
-
     public void clear() {
         removePrefix(size);
         resetCandidate(0);
         releaseDecoded();
     }
-
     public void removePrefix(int count) {
         CoreGuards.rejectIf(count < 0 || count > size, "invalid window prefix");
         for (int i = 0; i < count; i++) {
@@ -702,18 +623,14 @@ public static final class IngressWindow {
         public int physicalSlot = -1;
     }
 }
-
 public static final class PipelineState {
     public static final int COMPLETION_BATCH_SIZE = 64;
     static final long COMMAND_TIMEOUT_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
-
     @Getter
     private final OrderCommandQueue.IngressWindow commandWindow;
-
     public PipelineState() {
         this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().ownerCommandWindow());
     }
-
     public PipelineState(int commandWindowCapacity) {
         commandWindow = new OrderCommandQueue.IngressWindow(commandWindowCapacity);
     }
@@ -724,21 +641,16 @@ public static final class PipelineState {
     private long matchingResponseSequence;
     @Getter
     private CoreResponse matchingResponse;
-
     @Getter
     private OrderCommandQueue.IngressWindow.Entry committingHead;
     @Getter
     private long progressDeadline;
-
     private CoreMessage blockedIngress;
     private OrderCommandQueue.IngressWindow.Entry blockedThrough;
-
     @Getter
     private long commandProgress;
-
     @Getter
     private int commandWindowHighWaterMark;
-
     public void reset() {
         commandWindow.clear();
         activeControl = null;
@@ -752,7 +664,6 @@ public static final class PipelineState {
         commandProgress = 0;
         commandWindowHighWaterMark = 0;
     }
-
     public void clearCommandContainers() {
         commandWindow.clear();
         activeControl = null;
@@ -764,54 +675,41 @@ public static final class PipelineState {
         blockedIngress = null;
         blockedThrough = null;
     }
-
     public boolean hasActiveControl() { return activeControl != null; }
-
     public void beginControl(OwnerIngressRing.Entry entry) {
         activeControl = entry;
         controlResponse = null;
         matchingResponseSequence = 0;
         matchingResponse = null;
     }
-
     public void rememberMatchingResponseSequence(long sequence) {
         matchingResponseSequence = sequence;
         matchingResponse = null;
     }
-
     public boolean hasMatchingResponseSequence() { return matchingResponseSequence != 0; }
-
     public void finishControl() {
         activeControl = null;
         controlResponse = null;
         matchingResponseSequence = 0;
         matchingResponse = null;
     }
-
     public void rememberBlockedIngress(CoreMessage request, int prefixSize) {
         CoreGuards.rejectIf(prefixSize <= 0 || prefixSize > commandWindow.size(), "invalid ingress dependency prefix");
         blockedIngress = request;
         blockedThrough = commandWindow.get(prefixSize - 1);
     }
-
     public void clearBlockedIngress() { blockedIngress = null; blockedThrough = null; }
-
     public boolean isIngressBlocked(CoreMessage request) { return request == blockedIngress && blockedThrough != null; }
-
     public void retainPendingPreparation(CoreMessage pending) {
         commandWindow.retainDecoded(pending);
         if (pending != blockedIngress || pending == null) clearBlockedIngress();
     }
-
     public void beginHeadCommit() {
         CoreGuards.rejectStateIf(commandWindow.size() == 0 || committingHead != null, "invalid command drain boundary");
         committingHead = commandWindow.get(0);
     }
-
     public boolean hasCommittingHead() { return committingHead != null; }
-
     public void startProgressDeadline() { progressDeadline = System.nanoTime() + COMMAND_TIMEOUT_NANOS; }
-
     public void finishHeadCommit() {
         CoreGuards.rejectStateIf(committingHead == null, "no command commit boundary");
         if (committingHead == blockedThrough) clearBlockedIngress();
@@ -819,21 +717,17 @@ public static final class PipelineState {
         committingHead = null;
         commandProgress++;
     }
-
     public void completeControlMatching(long sequence, CoreResponse response) {
         CoreGuards.rejectStateIf(commandWindow.size() != 0 || response == null, "control completion requires an empty trading window and a response");
         if (sequence != matchingResponseSequence) return;
         CoreGuards.rejectStateIf(matchingResponse != null, "duplicate control matching completion");
         matchingResponse = response;
     }
-
     public void recordOrderCheck() {
         commandProgress++;
         commandWindowHighWaterMark = Math.max(commandWindowHighWaterMark, commandWindow.size());
     }
-
     public void recordControlProgress() { commandProgress++; }
-
     public String terminationSummary() {
         return "highWaterMark=" + commandWindowHighWaterMark + " pending=" + commandWindow.size();
     }

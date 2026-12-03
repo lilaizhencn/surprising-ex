@@ -15,9 +15,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedBalanceAdjustmentRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedBalanceAdjustmentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persist(List<CommittedBalanceFlow> flows) {
         for (var flow : flows) {
             Guards.requireNonNull(flow.product(), "cross-product balance adjustment");

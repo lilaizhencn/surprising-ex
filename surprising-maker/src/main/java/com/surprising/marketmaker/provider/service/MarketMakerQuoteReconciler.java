@@ -24,26 +24,20 @@ import lombok.extern.slf4j.Slf4j;
 final class MarketMakerQuoteReconciler {
     private static final int MAX_BATCH_PLACE_ORDERS = 20;
     private static final int MAX_BATCH_CANCEL_ORDERS = 50;
-
     private final MarketMakerService service;
     private final MarketMakerProperties properties;
     private final MakerAeronTradingGateway aeronGateway;
     private final MarketMakerMarketFeed marketFeed;
     private final String orderNonce;
     private final AtomicLong quoteRequestSequence = new AtomicLong();
-
-    MarketMakerQuoteReconciler(MarketMakerService service,
-                               MarketMakerProperties properties,
-                               MakerAeronTradingGateway aeronGateway,
-                               MarketMakerMarketFeed marketFeed,
-                               String orderNonce) {
+    MarketMakerQuoteReconciler(MarketMakerService service, MarketMakerProperties properties, MakerAeronTradingGateway aeronGateway,
+                               MarketMakerMarketFeed marketFeed, String orderNonce) {
         this.service = service;
         this.properties = properties;
         this.aeronGateway = aeronGateway;
         this.marketFeed = marketFeed;
         this.orderNonce = orderNonce;
     }
-
     ReconcileResult reconcile(MarketMakerProperties.Strategy strategy, long accountId, String instrumentId,
                               QuotePlan plan, List<OrderResponse> openOrders, long cycleSequence) {
         String accountPrefix = service.accountPrefix(strategy, instrumentId, accountId);
@@ -95,8 +89,7 @@ final class MarketMakerQuoteReconciler {
         long submitted = 0L;
         long rejected = 0L;
         String rejectionReason = null;
-        ReconcileResult refill = placeMissingQuotes(strategy, accountId, instrumentId, plan,
-                kept, accountPrefix, cycleSequence);
+        ReconcileResult refill = placeMissingQuotes(strategy, accountId, instrumentId, plan, kept, accountPrefix, cycleSequence);
         submitted += refill.submitted();
         rejected += refill.rejected();
         rejectionReason = refill.rejectionReason();
@@ -104,8 +97,7 @@ final class MarketMakerQuoteReconciler {
         var keptById = new HashMap<Long, OrderResponse>(kept.size() * 2);
         for (OrderResponse order : kept) { keptById.put(order.orderId(), order); }
         for (int start = 0; start < Math.max(1, cancelRequests.size()); start += replacementBatchSize) {
-            List<CancelOrderRequest> batch = cancelRequests.subList(start,
-                    Math.min(start + replacementBatchSize, cancelRequests.size()));
+            List<CancelOrderRequest> batch = cancelRequests.subList(start, Math.min(start + replacementBatchSize, cancelRequests.size()));
             List<CancelOrderRequest> cancellations = new ArrayList<>();
             Map<Long, DesiredQuote> amendments = new LinkedHashMap<>();
             for (CancelOrderRequest request : batch) {
@@ -129,8 +121,7 @@ final class MarketMakerQuoteReconciler {
             updated.stream().filter(MakerQuoteMatchingSupport::isLive).forEach(kept::add);
             canceled += amendments.size();
             submitted += amendments.size();
-            ReconcileResult replacement = placeMissingQuotes(strategy, accountId, instrumentId, plan,
-                    kept, accountPrefix, cycleSequence);
+            ReconcileResult replacement = placeMissingQuotes(strategy, accountId, instrumentId, plan, kept, accountPrefix, cycleSequence);
             submitted += replacement.submitted();
             rejected += replacement.rejected();
             if (replacement.rejectionReason() != null) rejectionReason = replacement.rejectionReason();
@@ -138,7 +129,6 @@ final class MarketMakerQuoteReconciler {
         }
         return new ReconcileResult(submitted, canceled, rejected, rejectionReason);
     }
-
     private DesiredQuote quoteReplacement(MarketMakerProperties.Strategy strategy, QuotePlan plan,
             OrderResponse old, String prefix, long bid, long ask, MarketMakerProperties.Quoting quoting) {
         if (old == null) return null;
@@ -156,7 +146,6 @@ final class MarketMakerQuoteReconciler {
         }
         return null;
     }
-
     private List<OrderResponse> amendQuotes(MarketMakerProperties.Strategy strategy, long accountId,
             String instrumentId, Map<Long, DesiredQuote> amendments, long cycleSequence) {
         if (amendments.isEmpty()) return List.of();
@@ -179,15 +168,10 @@ final class MarketMakerQuoteReconciler {
                 boolean[] confirmed = new boolean[batch.size()];
                 List<OrderResponse> replacements = new ArrayList<>(batch.size());
                 for (var item : result.results()) {
-                    if (!item.success() || item.index() < 0 || item.index() >= batch.size()
-                            || confirmed[item.index()] || item.amend() == null
-                            || item.amend().replacementOrder() == null)
-                        throw new IllegalStateException("invalid quote amendment result");
+                    Guards.rejectStateIf(!item.success() || item.index() < 0 || item.index() >= batch.size() || confirmed[item.index()] || item.amend() == null || item.amend().replacementOrder() == null, "invalid quote amendment result");
                     var replacement = item.amend().replacementOrder();
                     var request = batch.get(item.index());
-                    if (replacement.status() == OrderStatus.REJECTED
-                            || !request.newClientOrderId().equals(replacement.clientOrderId()))
-                        throw new IllegalStateException("quote amendment identity or status mismatch");
+                    Guards.rejectStateIf(replacement.status() == OrderStatus.REJECTED || !request.newClientOrderId().equals(replacement.clientOrderId()), "quote amendment identity or status mismatch");
                     confirmed[item.index()] = true;
                     replacements.add(replacement);
                 }
@@ -204,7 +188,6 @@ final class MarketMakerQuoteReconciler {
             throw new IllegalStateException("quote amendment outcome requires an actual order query: " + ex.getMessage(), ex);
         }
     }
-
     private ReconcileResult placeMissingQuotes(MarketMakerProperties.Strategy strategy, long accountId,
                                                String instrumentId, QuotePlan plan, List<OrderResponse> kept,
                                                String accountPrefix, long cycleSequence) {
@@ -242,8 +225,7 @@ final class MarketMakerQuoteReconciler {
                     .map(quote -> quoteRequest(strategy, accountId, instrumentId, quote, cycleSequence))
                     .toList();
             for (int start = 0; start < requests.size(); start += MAX_BATCH_PLACE_ORDERS) {
-                List<PlaceOrderRequest> batchRequests = requests.subList(start,
-                        Math.min(start + MAX_BATCH_PLACE_ORDERS, requests.size()));
+                List<PlaceOrderRequest> batchRequests = requests.subList(start, Math.min(start + MAX_BATCH_PLACE_ORDERS, requests.size()));
                 ReconcileResult batchOutcome = placeQuoteBatch(strategy, accountId, instrumentId, batchRequests, kept);
                 submitted += batchOutcome.submitted();
                 rejected += batchOutcome.rejected();
@@ -253,12 +235,8 @@ final class MarketMakerQuoteReconciler {
         kept.removeIf(Objects::isNull);
         return new ReconcileResult(submitted, 0L, rejected, rejectionReason);
     }
-
-    private ReconcileResult placeQuoteBatch(MarketMakerProperties.Strategy strategy,
-                                            long accountId,
-                                            String instrumentId,
-                                            List<PlaceOrderRequest> batchRequests,
-                                            List<OrderResponse> kept) {
+    private ReconcileResult placeQuoteBatch(MarketMakerProperties.Strategy strategy, long accountId, String instrumentId,
+                                            List<PlaceOrderRequest> batchRequests, List<OrderResponse> kept) {
         long submitted = 0L;
         long rejected = 0L;
         String rejectionReason = null;
@@ -283,8 +261,7 @@ final class MarketMakerQuoteReconciler {
                 if (!item.success() || response.status() == OrderStatus.REJECTED) {
                     rejected++;
                     rejectionReason = MakerQuoteMatchingSupport.firstReason(rejectionReason,
-                            MakerQuoteMatchingSupport.firstReason(item.message(),
-                                    response == null ? null : response.rejectReason()));
+                            MakerQuoteMatchingSupport.firstReason(item.message(), response == null ? null : response.rejectReason()));
                     continue;
                 }
                 confirmedOrders.add(response);
@@ -303,15 +280,12 @@ final class MarketMakerQuoteReconciler {
             throw new IllegalStateException("quote replenishment outcome is unknown", ex);
         }
     }
-
-    CancelResult cancelOrders(ProductLine productLine, long accountId, String instrumentId,
-                              List<CancelOrderRequest> requests) {
+    CancelResult cancelOrders(ProductLine productLine, long accountId, String instrumentId, List<CancelOrderRequest> requests) {
         if (requests.isEmpty()) { return new CancelResult(0L, List.of()); }
         long canceled = 0L;
         List<CancelOrderRequest> failed = new ArrayList<>();
         for (int start = 0; start < requests.size(); start += MAX_BATCH_CANCEL_ORDERS) {
-            List<CancelOrderRequest> batchRequests = requests.subList(start,
-                    Math.min(start + MAX_BATCH_CANCEL_ORDERS, requests.size()));
+            List<CancelOrderRequest> batchRequests = requests.subList(start, Math.min(start + MAX_BATCH_CANCEL_ORDERS, requests.size()));
             try {
                 OrderCommandReceipt receipt = aeronGateway.cancelBatch(productLine, new BatchCancelOrdersRequest(batchRequests));
                 OrderBatchResponse response = MakerQuoteMatchingSupport.receiptResult(receipt, OrderBatchResponse.class);
@@ -342,7 +316,6 @@ final class MarketMakerQuoteReconciler {
         }
         return new CancelResult(canceled, List.copyOf(failed));
     }
-
     private PlaceOrderRequest quoteRequest(MarketMakerProperties.Strategy strategy, long accountId,
                                            String instrumentId, DesiredQuote quote, long cycleSequence) {
         String accountPrefix = service.accountPrefix(strategy, instrumentId, accountId);
@@ -352,15 +325,12 @@ final class MarketMakerQuoteReconciler {
                 OrderType.LIMIT, TimeInForce.GTX, quote.priceTicks(), quote.quantitySteps(),
                 strategy.getMarginMode(), PositionSide.NET, false, true);
     }
-
     static final class PartialAmendException extends IllegalStateException {
         PartialAmendException(String message) { super(message); }
         PartialAmendException(String message, Throwable cause) { super(message, cause); }
     }
-
     record ReconcileResult(long submitted, long canceled, long rejected, String rejectionReason) {
     }
-
     record CancelResult(long completed, List<CancelOrderRequest> failed) {
     }
 }

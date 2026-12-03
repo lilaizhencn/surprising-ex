@@ -18,9 +18,7 @@ public final class TelegramHtml {
             Map.entry("u", "u"), Map.entry("ins", "u"), Map.entry("s", "s"), Map.entry("strike", "s"),
             Map.entry("del", "s"), Map.entry("code", "code"), Map.entry("pre", "pre"),
             Map.entry("blockquote", "blockquote"), Map.entry("a", "a"));
-
     private TelegramHtml() {}
-
     public static String toTelegram(String html) {
         if (Guards.isBlank(html)) return "";
         StringBuilder out = new StringBuilder();
@@ -67,14 +65,11 @@ public final class TelegramHtml {
         while (!open.isEmpty()) out.append("</").append(open.pop()).append('>');
         return out.toString().replace("\r\n", "\n").replace('\r', '\n').replaceAll("\n{3,}", "\n\n").trim();
     }
-
     public static String preview(String telegramHtml) {
         String text = decode(telegramHtml == null ? "" : telegramHtml.replaceAll("<[^>]+>", "")).replaceAll("\\s+", " ").trim();
         return text.length() <= 80 ? text : text.substring(0, 80) + "…";
     }
-
     private static boolean isTagStart(char c) { return Character.isLetter(c) || c == '/' || c == '!' || c == '?'; }
-
     private static void closeThrough(StringBuilder out, ArrayDeque<String> open, String name) {
         if (!open.contains(name)) return;
         while (!open.isEmpty()) {
@@ -83,13 +78,11 @@ public final class TelegramHtml {
             if (cur.equals(name)) return;
         }
     }
-
     private static int skipUntilClose(String html, int from, String name) {
         int found = html.toLowerCase(Locale.ROOT).indexOf("</" + name, from);
         int gt = found < 0 ? -1 : html.indexOf('>', found);
         return gt < 0 ? html.length() : gt + 1;
     }
-
     private static String safeHref(String attrs) {
         String href = attribute(attrs, "href");
         if (href == null) return null;
@@ -98,7 +91,6 @@ public final class TelegramHtml {
                 && val.indexOf('"') < 0 && val.indexOf('<') < 0 && val.indexOf('>') < 0;
         return ok ? val : null;
     }
-
     private static String attribute(String attrs, String name) {
         String key = name + "=";
         int at = attrs.toLowerCase(Locale.ROOT).indexOf(key);
@@ -112,16 +104,13 @@ public final class TelegramHtml {
         int end = indexOfWhitespace(attrs.substring(valAt));
         return end < 0 ? attrs.substring(valAt) : attrs.substring(valAt, valAt + end);
     }
-
     private static int indexOfWhitespace(String v) {
         for (int i = 0; i < v.length(); i++) if (Character.isWhitespace(v.charAt(i))) return i;
         return -1;
     }
-
     private static String decode(String r) {
         return r.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
     }
-
     private static String escape(String r) { return r.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 }

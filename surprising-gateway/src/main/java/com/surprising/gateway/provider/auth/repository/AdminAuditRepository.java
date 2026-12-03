@@ -36,8 +36,7 @@ public class AdminAuditRepository {
     public void recordRequired(AdminOperationRecord record) {
         jdbcTemplate.update(
                 "INSERT INTO gateway_admin_operation_logs (admin_user_id, admin_username, admin_roles, service, http_method, request_path, query_string, target_uri, request_body_sha256, response_status, duration_ms, success, error_message, user_agent, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                record.adminUserId(), record.adminUsername(),
-                record.adminRoles() == null ? null : String.join(",", record.adminRoles()),
+                record.adminUserId(), record.adminUsername(), record.adminRoles() == null ? null : String.join(",", record.adminRoles()),
                 normalizeService(record.service()), normalizeMethod(record.httpMethod()),
                 truncate(record.requestPath(), 2048), truncate(record.queryString(), 2048),
                 truncate(record.targetUri(), 4096), record.requestBodySha256(), record.responseStatus(),
@@ -54,8 +53,7 @@ public class AdminAuditRepository {
                 adminUserId, adminUserId, service, service, method, method, success, success);
     }
     private AdminOperationLogResponse toResponse(ResultSet rs, int rowNum) throws SQLException {
-        return new AdminOperationLogResponse(
-                rs.getLong("operation_id"), JpaSqlOperations.getNullableLong(rs, "admin_user_id"),
+        return new AdminOperationLogResponse(rs.getLong("operation_id"), JpaSqlOperations.getNullableLong(rs, "admin_user_id"),
                 rs.getString("admin_username"), splitRoles(rs.getString("admin_roles")),
                 rs.getString("service"), rs.getString("http_method"), rs.getString("request_path"),
                 rs.getString("query_string"), rs.getString("target_uri"), rs.getString("request_body_sha256"),

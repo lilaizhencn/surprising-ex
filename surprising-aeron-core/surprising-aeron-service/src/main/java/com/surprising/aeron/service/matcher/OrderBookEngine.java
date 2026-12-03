@@ -9,18 +9,9 @@ import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.SynchronousMatchingEngine;
-import exchange.core2.core.common.CoreSymbolSpecification;
-import exchange.core2.core.common.CoreWaitStrategy;
-import exchange.core2.core.common.L2MarketData;
-import exchange.core2.core.common.OrderAction;
-import exchange.core2.core.common.OrderType;
-import exchange.core2.core.common.SymbolType;
+import exchange.core2.core.common.*;
 import exchange.core2.core.common.cmd.CommandResultCode;
-import exchange.core2.core.common.config.ExchangeConfiguration;
-import exchange.core2.core.common.config.InitialStateConfiguration;
-import exchange.core2.core.common.config.OrdersProcessingConfiguration;
-import exchange.core2.core.common.config.PerformanceConfiguration;
-import exchange.core2.core.common.config.SerializationConfiguration;
+import exchange.core2.core.common.config.*;
 import exchange.core2.core.processors.journaling.InMemorySerializationProcessor;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
@@ -45,7 +35,6 @@ public final class OrderBookEngine implements AutoCloseable {
         public int matcherShard, symbolId;
         public String nativeResultCode;
     }
-
     private final CoreRuntimeConfiguration startupConfiguration;
     SynchronousMatchingEngine[] engines;
     final InMemorySerializationProcessor serializationProcessor = new InMemorySerializationProcessor();
@@ -73,18 +62,15 @@ public final class OrderBookEngine implements AutoCloseable {
                 new org.eclipse.collections.impl.set.mutable.primitive.IntHashSet();
         final exchange.core2.core.common.MatcherResult prefixResult = exchange.core2.core.common.MatcherResult.commandSlot();
     }
-
     private MatcherCommandScope[] shardCommandScopes;
     private Thread[] shardThreads;
     private final Thread standaloneThread = Thread.currentThread();
     private final MatcherCommandScope standaloneCommandScope = new MatcherCommandScope();
-
     private void initializeCommandScopes() {
         shardCommandScopes = new MatcherCommandScope[topology.matchingEngineCount()];
         shardThreads = new Thread[shardCommandScopes.length];
         for (int i = 0; i < shardCommandScopes.length; i++) shardCommandScopes[i] = new MatcherCommandScope();
     }
-
     private MatcherCommandScope currentCommandScope() {
         Thread current = Thread.currentThread();
         if (current instanceof com.surprising.aeron.support.concurrent.MatcherThread mt) {
@@ -100,26 +86,20 @@ public final class OrderBookEngine implements AutoCloseable {
         }
         throw new IllegalStateException("matcher command must run on its owning shard thread");
     }
-
     private void recordUser(long userId) { currentCommandScope().users.add(userId); }
-
     Set<Long> snapshotUsers() {
         Set<Long> snapshot = new java.util.TreeSet<>();
         standaloneCommandScope.users.forEach((long userId) -> snapshot.add(userId));
         for (MatcherCommandScope scope : shardCommandScopes) scope.users.forEach((long userId) -> snapshot.add(userId));
         return snapshot;
     }
-
     public OrderBookEngine() { this(true); }
-
     public OrderBookEngine(boolean startImmediately) {
         this(CoreConfiguration.standaloneLaneTopology(), startImmediately);
     }
-
     public OrderBookEngine(LaneTopology topology, boolean startImmediately) {
         this(topology, startImmediately, CoreRuntimeConfiguration.standalone());
     }
-
     public OrderBookEngine(LaneTopology topology, boolean startImmediately, CoreRuntimeConfiguration configuration) {
         this.startupConfiguration = java.util.Objects.requireNonNull(configuration);
         this.topology = java.util.Objects.requireNonNull(topology, "topology");
@@ -130,27 +110,18 @@ public final class OrderBookEngine implements AutoCloseable {
             activationComplete = true;
         }
     }
-
-    public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders, long coreSequence,
-            OrderBookSnapshot snapshot) {
+    public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders, long coreSequence, OrderBookSnapshot snapshot) {
         this(state, activeOrders, coreSequence, snapshot, true);
     }
-
-    public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders, long coreSequence,
-            OrderBookSnapshot snapshot,
+    public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders, long coreSequence, OrderBookSnapshot snapshot,
             boolean startImmediately) {
-        this(state, activeOrders, coreSequence, snapshot, startImmediately,
-                state == null ? 0 : state.businessStateHash());
+        this(state, activeOrders, coreSequence, snapshot, startImmediately, state == null ? 0 : state.businessStateHash());
     }
-
-    public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders, long coreSequence,
-            OrderBookSnapshot snapshot,
-            boolean startImmediately,
-            long expectedCoreBusinessStateHash) {
+    public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders, long coreSequence, OrderBookSnapshot snapshot,
+            boolean startImmediately, long expectedCoreBusinessStateHash) {
         this(state, activeOrders, coreSequence, snapshot, startImmediately,
                 expectedCoreBusinessStateHash, CoreRuntimeConfiguration.standalone());
     }
-
     public OrderBookEngine(TradingCoreState state, Iterable<CoreOrderState> activeOrders,
             long coreSequence, OrderBookSnapshot snapshot, boolean startImmediately,
             long expectedCoreBusinessStateHash, CoreRuntimeConfiguration configuration) {
@@ -187,7 +158,6 @@ public final class OrderBookEngine implements AutoCloseable {
                     snapshot.snapshotId(), "native snapshot validation failed", cause);
         }
     }
-
     public synchronized void activate() {
         if (activationComplete) return;
         try {
@@ -202,9 +172,7 @@ public final class OrderBookEngine implements AutoCloseable {
             throw exception;
         }
     }
-
     public boolean activated() { return activationComplete; }
-
     public void activateShard(int shardId) {
         CoreGuards.rejectIf(shardId < 0 || shardId >= topology.matchingEngineCount(), "matcher shard is outside configured topology");
         shardThreads[shardId] = Thread.currentThread();
@@ -245,9 +213,7 @@ public final class OrderBookEngine implements AutoCloseable {
             }
         }
     }
-
-    private void activateRestoredMatcher(Iterable<CoreOrderState> activeOrders,
-                                         long coreSequence, OrderBookSnapshot snapshot) {
+    private void activateRestoredMatcher(Iterable<CoreOrderState> activeOrders, long coreSequence, OrderBookSnapshot snapshot) {
         start(snapshot);
         snapshotSupport.reconcileOpenOrders(activeOrders, coreSequence, snapshot.snapshotId(), "matcher restore");
         int restoredHash = snapshotSupport.currentEngineStateHash();
@@ -258,7 +224,6 @@ public final class OrderBookEngine implements AutoCloseable {
                             + ", actualEngine=" + restoredHash + ')');
         }
     }
-
     private exchange.core2.core.common.MatcherResult placeNative(long userId, com.surprising.aeron.service.order.ResolvedPlaceOrder command, exchange.core2.core.common.MatcherResult target) {
         int symbolId = ensureSymbol(command.instrument().instrumentIdValue());
         recordUser(userId);
@@ -269,7 +234,6 @@ public final class OrderBookEngine implements AutoCloseable {
                 command.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
                 orderType(command.orderType(), command.timeInForce()), symbolId, userId);
     }
-
     private exchange.core2.core.common.MatcherResult placeNativeAdmitted(long userId,
             com.surprising.aeron.service.order.Order command, exchange.core2.core.common.MatcherResult target) {
         int symbolId = ensureSymbol(command.instrument().instrumentIdValue());
@@ -281,11 +245,9 @@ public final class OrderBookEngine implements AutoCloseable {
                 command.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
                 orderType(command.orderType(), command.timeInForce()), symbolId, userId);
     }
-
     public exchange.core2.core.common.MatcherResult placeAdmittedDirect(
             int shardId, long coreSequence, long commandIdMsb, long commandIdLsb, long aeronTimestamp,
-            long userId, com.surprising.aeron.service.order.Order command,
-            com.surprising.aeron.service.settlement.TradeSettlement target) {
+            long userId, com.surprising.aeron.service.order.Order command, com.surprising.aeron.service.settlement.TradeSettlement target) {
         CoreGuards.rejectIf(shardId < 0 || shardId >= topology.matchingEngineCount() || command == null || target == null, "invalid direct matcher command");
         command.requireFrozenMatcherInput(userId);
         validateCommandEvidence(coreSequence, commandIdMsb != 0 || commandIdLsb != 0, command.orderId(), aeronTimestamp);
@@ -298,7 +260,6 @@ public final class OrderBookEngine implements AutoCloseable {
             endSynchronousCommand(scope);
         }
     }
-
     public exchange.core2.core.common.MatcherResult placeDirect(
             int shardId, long coreSequence, long commandIdMsb, long commandIdLsb, long aeronTimestamp,
             long userId, com.surprising.aeron.service.order.ResolvedPlaceOrder command,
@@ -314,11 +275,9 @@ public final class OrderBookEngine implements AutoCloseable {
             endSynchronousCommand(scope);
         }
     }
-
     public exchange.core2.core.common.MatcherResult cancelDirect(
             int shardId, long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
-            long aeronTimestamp, long userId, int symbolId,
-            com.surprising.aeron.service.settlement.TradeSettlement target) {
+            long aeronTimestamp, long userId, int symbolId, com.surprising.aeron.service.settlement.TradeSettlement target) {
         CoreGuards.rejectIf(shardId < 0 || shardId >= topology.matchingEngineCount() || symbolId <= 0 || target == null, "invalid direct matcher cancellation");
         validateCommandEvidence(coreSequence, commandIdMsb != 0 || commandIdLsb != 0, orderId, aeronTimestamp);
         MatcherCommandScope scope = beginSynchronousCommand(aeronTimestamp);
@@ -330,16 +289,12 @@ public final class OrderBookEngine implements AutoCloseable {
             endSynchronousCommand(scope);
         }
     }
-
     public exchange.core2.core.common.MatcherResult replaceDirect(
             int shardId, long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long aeronTimestamp, long userId, long originalOrderId, int symbolId,
             com.surprising.aeron.service.order.ResolvedPlaceOrder replacement,
             com.surprising.aeron.service.settlement.TradeSettlement target) {
-        if (shardId < 0 || shardId >= topology.matchingEngineCount()
-                || symbolId <= 0 || replacement == null || target == null
-                || replacement.instrument().instrumentIdValue() != symbolId)
-            throw new IllegalArgumentException("invalid direct matcher replacement");
+        CoreGuards.rejectIf(shardId < 0 || shardId >= topology.matchingEngineCount() || symbolId <= 0 || replacement == null || target == null || replacement.instrument().instrumentIdValue() != symbolId, "invalid direct matcher replacement");
         validateCommandEvidence(coreSequence, commandIdMsb != 0 || commandIdLsb != 0, orderId, aeronTimestamp);
         MatcherCommandScope scope = beginSynchronousCommand(aeronTimestamp);
         try {
@@ -351,15 +306,13 @@ public final class OrderBookEngine implements AutoCloseable {
             int nativeShard = result.symbol() <= 0 ? shardId : topology.matcherShardId(result.symbol());
             CoreGuards.rejectStateIf(nativeShard != shardId, "native matcher replacement crossed its evidence partition");
             return matcherEvidence.publishReplacement(coreSequence, commandIdMsb, commandIdLsb, orderId,
-                    matcherEvidence.nextSequence(shardId), shardId, nativeShard,
-                    cancellation, result, target);
+                    matcherEvidence.nextSequence(shardId), shardId, nativeShard, cancellation, result, target);
         } catch (RuntimeException exception) {
             throw poison(exception);
         } finally {
             endSynchronousCommand(scope);
         }
     }
-
     public exchange.core2.core.common.MatcherResult placeDirectBatchItem(
             int shardId, int index, long coreSequence, java.util.UUID commandId, long aeronTimestamp,
             long userId, com.surprising.aeron.service.order.ResolvedPlaceOrder command,
@@ -379,14 +332,10 @@ public final class OrderBookEngine implements AutoCloseable {
             endSynchronousCommand(scope);
         }
     }
-
     public exchange.core2.core.common.MatcherResult cancelDirectBatchItem(
             int shardId, int index, long coreSequence, java.util.UUID commandId, long orderId,
-            long aeronTimestamp, long userId, String instrumentId,
-            com.surprising.aeron.service.settlement.TradeSettlement target) {
-        if (shardId < 0 || shardId >= topology.matchingEngineCount() || index < 0
-                || CoreGuards.isBlank(instrumentId) || target == null)
-            throw new IllegalArgumentException("invalid direct matcher cancellation item");
+            long aeronTimestamp, long userId, String instrumentId, com.surprising.aeron.service.settlement.TradeSettlement target) {
+        CoreGuards.rejectIf(shardId < 0 || shardId >= topology.matchingEngineCount() || index < 0 || CoreGuards.isBlank(instrumentId) || target == null, "invalid direct matcher cancellation item");
         validateCommandEvidence(coreSequence, commandId != null, orderId, aeronTimestamp);
         MatcherCommandScope scope = beginSynchronousCommand(aeronTimestamp);
         try {
@@ -401,11 +350,9 @@ public final class OrderBookEngine implements AutoCloseable {
             endSynchronousCommand(scope);
         }
     }
-
     private static boolean nativeAccepted(exchange.core2.core.common.MatcherResult result) {
         return result.resultCode() == CommandResultCode.SUCCESS || result.resultCode() == CommandResultCode.ACCEPTED;
     }
-
     private exchange.core2.core.common.MatcherResult publishNativeMatcherResult(
             int shardId, long coreSequence, long commandIdMsb, long commandIdLsb, long orderId, exchange.core2.core.common.MatcherResult result,
             com.surprising.aeron.service.settlement.TradeSettlement target) {
@@ -417,9 +364,7 @@ public final class OrderBookEngine implements AutoCloseable {
         return matcherEvidence.publishNative(coreSequence, commandIdMsb, commandIdLsb, orderId,
                 matcherEvidence.nextSequence(shardId), shardId, nativeShard, result, target);
     }
-
-    public exchange.core2.core.common.MatcherResult cancelDirectPrefix(
-            long aeronTimestamp, long userId, long orderId, int symbolId) {
+    public exchange.core2.core.common.MatcherResult cancelDirectPrefix(long aeronTimestamp, long userId, long orderId, int symbolId) {
         CoreGuards.rejectIf(symbolId <= 0, "invalid direct matcher cancellation prefix");
         MatcherCommandScope scope = beginSynchronousCommand(aeronTimestamp);
         try {
@@ -428,7 +373,6 @@ public final class OrderBookEngine implements AutoCloseable {
             endSynchronousCommand(scope);
         }
     }
-
     public exchange.core2.core.common.MatcherResult publishDirectPrefixFailure(
             int shardId, long coreSequence, java.util.UUID commandId, long logicalOrderId, exchange.core2.core.common.MatcherResult result,
             com.surprising.aeron.service.settlement.TradeSettlement target) {
@@ -451,13 +395,9 @@ public final class OrderBookEngine implements AutoCloseable {
         return publishNativeMatcherResult(shardId, coreSequence, commandId.getMostSignificantBits(),
                 commandId.getLeastSignificantBits(), logicalOrderId, retained, target);
     }
-
     public void rejectedPlaceDirect(int shardId, long coreSequence, java.util.UUID commandId, long orderId,
-            long aeronTimestamp, String resultCode,
-            com.surprising.aeron.service.settlement.TradeSettlement target) {
-        if (shardId < 0 || shardId >= topology.matchingEngineCount()
-                || CoreGuards.isBlank(resultCode) || target == null)
-            throw new IllegalArgumentException("invalid rejected direct matcher command");
+            long aeronTimestamp, String resultCode, com.surprising.aeron.service.settlement.TradeSettlement target) {
+        CoreGuards.rejectIf(shardId < 0 || shardId >= topology.matchingEngineCount() || CoreGuards.isBlank(resultCode) || target == null, "invalid rejected direct matcher command");
         validateCommandEvidence(coreSequence, commandId != null, orderId, aeronTimestamp);
         Throwable poison = matcherFailure.get();
         if (poison != null)
@@ -465,7 +405,6 @@ public final class OrderBookEngine implements AutoCloseable {
         matcherEvidence.publishRejection(coreSequence, commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(), orderId,
                 matcherEvidence.nextSequence(shardId), shardId, resultCode, target);
     }
-
     public void prepareOrderRoutes(long userId, Iterable<String> symbols) {
         CoreGuards.rejectIf(userId <= 0 || symbols == null, "invalid matcher route preparation");
         for (String instrumentId : symbols) {
@@ -474,12 +413,9 @@ public final class OrderBookEngine implements AutoCloseable {
         }
         recordUser(userId);
     }
-
-    private static void validateCommandEvidence(long coreSequence, boolean commandIdPresent,
-            long orderId, long aeronTimestamp) {
+    private static void validateCommandEvidence(long coreSequence, boolean commandIdPresent, long orderId, long aeronTimestamp) {
         CoreGuards.rejectIf(coreSequence <= 0 || !commandIdPresent || orderId < 0 || aeronTimestamp < 0, "invalid matcher command evidence");
     }
-
     private MatcherCommandScope beginSynchronousCommand(long aeronTimestamp) {
         Throwable failure = matcherFailure.get();
         if (failure != null) throw new IllegalStateException("matcher is poisoned by an earlier command", failure);
@@ -489,17 +425,14 @@ public final class OrderBookEngine implements AutoCloseable {
         scope.aeronTimestamp = aeronTimestamp;
         return scope;
     }
-
     private static void endSynchronousCommand(MatcherCommandScope scope) {
         scope.aeronTimestamp = 0;
         scope.active = false;
     }
-
     private RuntimeException poison(RuntimeException failure) {
         matcherFailure.compareAndSet(null, failure);
         return failure;
     }
-
     private OrderMatchingResult.Control bindControlEvidence(long coreSequence, java.util.UUID commandId,
                                                    long sequence, OrderMatchingResult.Control result) {
         CoreGuards.rejectStateIf(result == null, "matcher command returned no result");
@@ -511,19 +444,15 @@ public final class OrderBookEngine implements AutoCloseable {
         poisonIfFatal(bound);
         return bound;
     }
-
     private void poisonIfFatal(OrderMatchingResult.Control result) {
         if (result.outcome() == OrderMatchingResult.Outcome.FATAL_DIVERGENCE) {
-            matcherFailure.compareAndSet(null,
-                    new IllegalStateException("fatal matcher result: " + result.resultCode()));
+            matcherFailure.compareAndSet(null, new IllegalStateException("fatal matcher result: " + result.resultCode()));
         }
     }
-
     public void poisonFromOwner(String detail) {
         CoreGuards.rejectIf(CoreGuards.isBlank(detail), "matcher poison detail is required");
         matcherFailure.compareAndSet(null, new IllegalStateException(detail));
     }
-
     private long protectedMarketPrice(int symbolId, CoreOrderSide side,
             com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType type, long originalBound, long slippagePpm) {
         if (type != com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET || slippagePpm == 0) return originalBound;
@@ -531,16 +460,13 @@ public final class OrderBookEngine implements AutoCloseable {
         L2MarketData top = engine(symbolId).orderBook(symbolId, 1);
         if (buy ? top.askSize == 0 : top.bidSize == 0) return originalBound;
         long best = buy ? top.askPrices[0] : top.bidPrices[0];
-        long distance = Math.addExact(Math.multiplyExact(best / 1_000_000L, slippagePpm),
-                (best % 1_000_000L) * slippagePpm / 1_000_000L);
+        long distance = Math.addExact(Math.multiplyExact(best / 1_000_000L, slippagePpm), (best % 1_000_000L) * slippagePpm / 1_000_000L);
         return buy ? Math.min(originalBound, Math.addExact(best, distance))
                 : Math.max(originalBound, Math.subtractExact(best, distance));
     }
-
     private static long slippagePpm(ProductLine product) {
         return product == ProductLine.LINEAR_PERPETUAL || product == ProductLine.LINEAR_DELIVERY ? 100 : 0;
     }
-
     private static OrderType orderType(com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType,
                                        com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce) {
         if (orderType == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET) {
@@ -553,7 +479,6 @@ public final class OrderBookEngine implements AutoCloseable {
             case GTX -> OrderType.GTX;
         };
     }
-
     private OrderMatchingResult.Control cancelRoutedBatch(List<CancellationOrder> orders) {
         int size = orders.size();
         if (size > 1_024) return new OrderMatchingResult.Control(false, "LIFECYCLE_BATCH_TOO_LARGE");
@@ -577,10 +502,8 @@ public final class OrderBookEngine implements AutoCloseable {
             } catch (RuntimeException failure) { throw poison(failure); }
         }
         return new OrderMatchingResult.Control(failureCode == null, Objects.requireNonNullElse(failureCode, "SUCCESS"),
-                cancellations, failureCode != null && successfulPrefix != 0,
-                java.util.Collections.unmodifiableList(events));
+                cancellations, failureCode != null && successfulPrefix != 0, java.util.Collections.unmodifiableList(events));
     }
-
     private OrderMatchingResult.Control aggregateRoutedCancellationResults(
             List<CancellationOrder> requested, List<OrderMatchingResult.Control> results) {
         CoreGuards.rejectIf(requested == null || results == null || requested.size() != results.size(), "cancellation aggregation size mismatch");
@@ -597,44 +520,37 @@ public final class OrderBookEngine implements AutoCloseable {
         return new OrderMatchingResult.Control(accepted, accepted ? "SUCCESS" : failure.resultCode(), cancellations,
                 !accepted && successfulPrefix != 0, OrderMatchingResult.Control.concatenateEvents(results));
     }
-
     private OrderMatchingResult.Control cancelControlNative(long userId, long orderId, int symbolId) {
         var result = cancelNative(userId, orderId, symbolId);
         matcherEvidence.recordControlNative(topology.matcherShardId(result.symbol()), result.sequence());
         return OrderMatchingResult.Control.fromNative(result);
     }
-
     private exchange.core2.core.common.MatcherResult cancelNative(long userId, long orderId, int symbolId) {
         symbolId = ensureSymbol(symbolId);
         recordUser(userId);
         return engine(symbolId).cancel(currentCommandScope().aeronTimestamp, orderId, symbolId, userId);
     }
-
     private exchange.core2.core.common.MatcherResult cancelNative(long userId, long orderId, String instrumentId,
             exchange.core2.core.common.MatcherResult target) {
         return cancelNative(userId, orderId, permanentInstrumentId(instrumentId), target);
     }
-
     private exchange.core2.core.common.MatcherResult cancelNative(long userId, long orderId, int symbolId,
             exchange.core2.core.common.MatcherResult target) {
         symbolId = ensureSymbol(symbolId);
         recordUser(userId);
         return engine(symbolId).cancelInto(target, currentCommandScope().aeronTimestamp, orderId, symbolId, userId);
     }
-
     public OrderMatchingResult.Control cancelControlOrders(long coreSequence, java.util.UUID commandId,
             long timestamp, List<CancellationOrder> orders) {
         validateCommandEvidence(coreSequence, commandId != null, 0, timestamp);
         java.util.Objects.requireNonNull(orders, "control cancellations");
         MatcherCommandScope scope = beginSynchronousCommand(timestamp);
         try {
-            return bindControlEvidence(coreSequence, commandId,
-                    matcherEvidence.nextSequence(-1), cancelRoutedBatch(orders));
+            return bindControlEvidence(coreSequence, commandId, matcherEvidence.nextSequence(-1), cancelRoutedBatch(orders));
         } catch (RuntimeException failure) {
             throw poison(failure);
         } finally { endSynchronousCommand(scope); }
     }
-
     public OrderMatchingResult.Control cancelControlOrder(long timestamp, long userId, long orderId, int symbolId) {
         CoreGuards.rejectIf(timestamp < 0 || userId <= 0 || orderId <= 0, "invalid control cancellation");
         MatcherCommandScope scope = beginSynchronousCommand(timestamp);
@@ -644,47 +560,36 @@ public final class OrderBookEngine implements AutoCloseable {
             throw poison(failure);
         } finally { endSynchronousCommand(scope); }
     }
-
     public OrderMatchingResult.Control completeControlCancellations(long coreSequence, java.util.UUID commandId,
             long timestamp, List<CancellationOrder> orders, List<OrderMatchingResult.Control> results) {
         validateCommandEvidence(coreSequence, commandId != null, 0, timestamp);
         return bindControlEvidence(coreSequence, commandId,
                 matcherEvidence.nextSequence(-1), aggregateRoutedCancellationResults(orders, results));
     }
-
     public MatcherShardSnapshot captureShardSnapshot(
             int shardId, long snapshotId, long coreSequence, Iterable<CoreOrderState> activeOrders) {
         return snapshotSupport.captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders);
     }
-
-    public OrderBookSnapshot finishShardedSnapshot(
-            long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state,
+    public OrderBookSnapshot finishShardedSnapshot(long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state,
             List<MatcherShardSnapshot> shardSnapshots) {
         return snapshotSupport.finishShardedSnapshot(snapshotId, coreSequence, businessStateHash, state, shardSnapshots);
     }
-
     public void discardSnapshot(long snapshotId) { serializationProcessor.removeSnapshot(snapshotId); }
-
     public List<CoreBookLevelView> orderBookLevels(String requestedSymbol, int depth) {
         return snapshotSupport.orderBookLevels(requestedSymbol, depth);
     }
-
     public OrderBookDepthSnapshot orderBookBootstrapShard(int shardId, int depth) {
         return snapshotSupport.orderBookBootstrapShard(shardId, depth);
     }
-
     public OrderBookDepthSnapshot mergeBookBootstrapShards(List<OrderBookDepthSnapshot> shards) {
         return snapshotSupport.mergeBookBootstrapShards(shards);
     }
-
     private void start() { start(null); }
-
     private void start(OrderBookSnapshot snapshot) {
         engines = new SynchronousMatchingEngine[topology.matchingEngineCount()];
         for (int shardId = 0; shardId < engines.length; shardId++) startShard(shardId, snapshot);
         activatedShardCount.set(engines.length);
     }
-
     private void startShard(int shardId, OrderBookSnapshot snapshot) {
         shardThreads[shardId] = Thread.currentThread();
         InitialStateConfiguration initialState = snapshot == null
@@ -709,13 +614,11 @@ public final class OrderBookEngine implements AutoCloseable {
                 .build();
         engines[shardId] = new SynchronousMatchingEngine(configuration);
     }
-
     public int matcherShardId(String instrumentId) {
         CoreGuards.rejectIf(CoreGuards.isBlank(instrumentId), "matcher instrumentId is required");
         return topology.matcherShardId(reserveSymbolId(instrumentId));
     }
     private int ensureSymbol(String instrumentId) { return ensureSymbol(permanentInstrumentId(instrumentId)); }
-
     private int ensureSymbol(int symbolId) {
         CoreGuards.rejectIf(symbolId <= 0, "positive instrumentId is required");
         var registeredSymbols = currentCommandScope().registeredSymbols;
@@ -731,16 +634,13 @@ public final class OrderBookEngine implements AutoCloseable {
         registeredSymbols.add(symbolId);
         return symbolId;
     }
-
     private int permanentInstrumentId(String instrumentId) {
         return com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
     }
-
     private int reserveSymbolId(String instrumentId) {
         Integer existing = symbols.get(instrumentId);
         return existing != null ? existing : registerSymbolId(instrumentId);
     }
-
     private int registerSymbolId(String instrumentId) {
         Integer existing = symbols.get(instrumentId);
         if (existing != null) return existing;
@@ -750,12 +650,10 @@ public final class OrderBookEngine implements AutoCloseable {
         symbols.putIfAbsent(instrumentId, symbolId);
         return symbolId;
     }
-
     SynchronousMatchingEngine engine(int symbolId) {
         CoreGuards.rejectStateIf(engines == null, "matcher engines are not active");
         return engines[topology.matcherShardId(symbolId)];
     }
-
     private static int stableId(String value) {
         int hash = 0x811c9dc5;
         for (int index = 0; index < value.length(); index++) {
@@ -771,7 +669,6 @@ public final class OrderBookEngine implements AutoCloseable {
             CoreGuards.rejectIf(shardId < 0, "matcher shard id must be non-negative");
         }
     }
-
     private void stop() {
         if (engines != null) {
             RuntimeException failure = null;
@@ -788,7 +685,6 @@ public final class OrderBookEngine implements AutoCloseable {
             if (failure != null) throw failure;
         }
     }
-
     public void closeShard(int shardId) {
         SynchronousMatchingEngine[] active = engines;
         if (active == null) return;
@@ -799,10 +695,8 @@ public final class OrderBookEngine implements AutoCloseable {
         matcher.close();
         active[shardId] = null;
     }
-
     @Override
     public void close() { stop(); }
-
     private static Throwable unwrap(Throwable failure) {
         return failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null
                 ? failure.getCause() : failure;

@@ -17,13 +17,10 @@ import org.springframework.stereotype.Service;
 public class InstrumentSnapshotSync {
     private final InstrumentService instrumentService;
     private final InstrumentSnapshotCache snapshotCache;
-
-    public InstrumentSnapshotSync(InstrumentService instrumentService,
-                                           InstrumentSnapshotCache snapshotCache) {
+    public InstrumentSnapshotSync(InstrumentService instrumentService, InstrumentSnapshotCache snapshotCache) {
         this.instrumentService = instrumentService;
         this.snapshotCache = snapshotCache;
     }
-
     @PostConstruct
     public void initialize() {
         for (ProductLine productLine : ProductLine.values()) {
@@ -32,12 +29,10 @@ public class InstrumentSnapshotSync {
             snapshotCache.replace(productLine, snapshot.instruments(), snapshot.assetScales());
         }
     }
-
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {
         if (event != null) {
-            InstrumentSnapshotSupport.apply(snapshotCache, InstrumentEventKeys.key(event), event,
-                    event.productLine(), "Gateway");
+            InstrumentSnapshotSupport.apply(snapshotCache, InstrumentEventKeys.key(event), event, event.productLine(), "Gateway");
         }
     }
 }

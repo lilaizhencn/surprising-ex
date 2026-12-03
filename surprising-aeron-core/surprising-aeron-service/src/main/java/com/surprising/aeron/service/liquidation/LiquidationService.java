@@ -24,12 +24,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class LiquidationService {
     public static ExecutionWork beginExecution(ExecutionWork reuse, ExecuteLiquidationCommand command,
-            Collection<CancellationOrder> canceledOrders, long nextCursorOrderId,
-            AccountBook accountBook, IdIndex identities) {
-        if (command == null || accountBook == null || identities == null || nextCursorOrderId < 0
-                || !accountBook.productLine().isDerivative()) {
-            throw new IllegalArgumentException("invalid liquidation account stage");
-        }
+            Collection<CancellationOrder> canceledOrders, long nextCursorOrderId, AccountBook accountBook, IdIndex identities) {
+        CoreGuards.rejectIf(command == null || accountBook == null || identities == null || nextCursorOrderId < 0 || !accountBook.productLine().isDerivative(), "invalid liquidation account stage");
         accountBook.assertOwner();
         ExecutionWork work = reuse == null || !reuse.reusable() ? new ExecutionWork() : reuse;
         long laneMask = work.prepare(command, canceledOrders, nextCursorOrderId, accountBook, identities);
@@ -159,9 +155,7 @@ public final class LiquidationService {
             CoreGuards.rejectIf(action == null || nextCursorOrderId < 0, "invalid liquidation batch request");
         }
     }
-
-    public static java.util.function.BooleanSupplier beginExecutionBatch(
-            List<ExecutionRequest> requests, long liquidationFeeRatePpm,
+    public static java.util.function.BooleanSupplier beginExecutionBatch(List<ExecutionRequest> requests, long liquidationFeeRatePpm,
             AccountBook accountBook, IdIndex identities) {
         CoreGuards.rejectIf(requests == null || requests.isEmpty() || accountBook == null || identities == null, "invalid liquidation execution batch");
         accountBook.assertOwner();
@@ -228,11 +222,8 @@ public final class LiquidationService {
         private boolean liquidated;
         private long insuranceDelta, deficitUnits;
         private void execute(long liquidationId, long triggerPriceSequence, long executionPriceTicks,
-                             long liquidationFeeRatePpm, long cursorOrderId,
-                             Collection<CancellationOrder> canceledOrders,
-                             long nextCursorOrderId,
-                             AccountBook accountBook,
-                             IdIndex identities) {
+                             long liquidationFeeRatePpm, long cursorOrderId, Collection<CancellationOrder> canceledOrders,
+                             long nextCursorOrderId, AccountBook accountBook, IdIndex identities) {
             liquidated = false;
             CoreGuards.rejectIf(!accountBook.productLine().isDerivative(), "liquidation requires derivative product");
             RiskScanner.LiquidationOrder liquidation = accountBook.liquidation(liquidationId);
@@ -276,10 +267,7 @@ public final class LiquidationService {
             if (canceledOrdersApplied) for (var canceledOrder : canceledOrders) {
                 long orderId = canceledOrder.orderId();
                 Order order = accountBook.order(orderId);
-                if (order == null || order.userId() != liquidation.userId() || order.canceled()
-                        || order.remainingQuantitySteps() == 0) {
-                    throw new IllegalArgumentException("runtime liquidation cancellation requires open orders");
-                }
+                CoreGuards.rejectIf(order == null || order.userId() != liquidation.userId() || order.canceled() || order.remainingQuantitySteps() == 0, "runtime liquidation cancellation requires open orders");
                 OrderFundsReservation reservation = accountBook.reservation(orderId);
                 CoreGuards.rejectStateIf(reservation == null, "runtime liquidation reservation is missing: " + orderId);
                 accountBook.cancelOrder(orderId, liquidation.userId(), reservation.reservedUnits());
@@ -313,10 +301,8 @@ public final class LiquidationService {
             long signedCloseQuantity = position.signedQuantitySteps() > 0
                     ? closeQuantity : Math.negateExact(closeQuantity);
             long pnl = instrument.contractType().isOption()
-                    ? OptionContractMath.optionMarketValueUnits(instrument, signedCloseQuantity,
-                    executionPriceTicks)
-                    : CoreContractMath.pnlUnits(instrument, signedCloseQuantity,
-                    position.entryPriceTicks(), executionPriceTicks);
+                    ? OptionContractMath.optionMarketValueUnits(instrument, signedCloseQuantity, executionPriceTicks)
+                    : CoreContractMath.pnlUnits(instrument, signedCloseQuantity, position.entryPriceTicks(), executionPriceTicks);
             long feeDue = Math.negateExact(CoreContractMath.feeDeltaUnits(instrument,
                     executionPriceTicks, closeQuantity, liquidationFeeRatePpm));
             long available = balance.availableUnits();
@@ -353,8 +339,7 @@ public final class LiquidationService {
                 available = Math.subtractExact(available, collectedFee);
             }
             AccountBalance nextBalance = new AccountBalance(balance.userId(), balance.assetId(), available, locked);
-            long uncovered = pnl < 0 ? Math.subtractExact(Math.negateExact(pnl),
-                    Math.negateExact(Math.min(0, appliedPnl))) : 0;
+            long uncovered = pnl < 0 ? Math.subtractExact(Math.negateExact(pnl), Math.negateExact(Math.min(0, appliedPnl))) : 0;
             long nextQuantity = remainingAbs == 0 ? 0
                     : position.signedQuantitySteps() > 0 ? remainingAbs : Math.negateExact(remainingAbs);
             long nextEntryValue = remainingAbs == 0 ? 0
@@ -434,7 +419,6 @@ public final class LiquidationService {
             done = false;
         }
     }
-
     private static boolean executable(AccountBook accountBook, RiskScanner.LiquidationOrder liquidation,
                                       CoreInstrument instrument, long positionKey) {
         if (instrument == null || !RiskMarginCalculator.canLiquidate(
@@ -448,7 +432,6 @@ public final class LiquidationService {
                 && risk != null && risk.priceSequence() == liquidation.triggerPriceSequence()
                 && risk.status() == CoreRiskStatus.LIQUIDATION;
     }
-
     private static void validatePrice(AccountBook accountBook, RiskScanner.LiquidationOrder liquidation,
                                       long triggerPriceSequence, long executionPriceTicks) {
         MarkPrice mark = accountBook.markPrice(liquidation.symbolId());
@@ -458,7 +441,6 @@ public final class LiquidationService {
             throw new CoreStateRejectedException("STALE_MARK_PRICE", "liquidation mark price changed");
         }
     }
-
     private static RiskScanner.LiquidationOrder copy(RiskScanner.LiquidationOrder current, long deficit, long priceTicks,
                                            long feeRatePpm, CoreLiquidationState.Status status, long feeUnits) {
         return new RiskScanner.LiquidationOrder(current.liquidationId(), current.userId(), current.symbolId(),
@@ -466,7 +448,6 @@ public final class LiquidationService {
                 current.triggerPriceSequence(), current.signedQuantitySteps(), current.closeQuantitySteps(),
                 deficit, priceTicks, feeRatePpm, feeUnits, status, 0);
     }
-
     public static ResolutionWork beginResolution(ResolutionWork reuse, ResolveLiquidationCommand command,
             AccountBook accountBook, IdIndex identities, Iterable<Long> candidateIds) {
         CoreGuards.rejectIf(command == null || accountBook == null || identities == null || !accountBook.productLine().isDerivative(), "invalid liquidation resolution apply");
@@ -546,8 +527,7 @@ public final class LiquidationService {
                     nextDeficit = Math.subtractExact(nextDeficit, command.coveredUnits());
                     nextStatus = nextDeficit == 0 ? CoreLiquidationState.Status.COMPLETED : CoreLiquidationState.Status.ADL_REQUIRED;
                     if (command.coveredUnits() != 0) {
-                        ledger.setInsurance(assetId,
-                                Math.subtractExact(ledger.insurance(assetId), command.coveredUnits()),
+                        ledger.setInsurance(assetId, Math.subtractExact(ledger.insurance(assetId), command.coveredUnits()),
                                 Math.subtractExact(ledger.insuranceDeficit(assetId), command.coveredUnits()));
                     }
                 }

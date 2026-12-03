@@ -36,14 +36,11 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
     public static final String COMPRESSION_TYPE_CONFIG = "surprising.candlestick.rocksdb.compression.type";
     public static final String BLOOM_FILTER_ENABLED_CONFIG = "surprising.candlestick.rocksdb.bloom.filter.enabled";
     public static final String BLOOM_FILTER_BITS_PER_KEY_CONFIG = "surprising.candlestick.rocksdb.bloom.filter.bits.per.key";
-
     private static final Object SHARED_RESOURCE_LOCK = new Object();
     private static Cache sharedBlockCache;
     private static WriteBufferManager sharedWriteBufferManager;
     private static int openStores;
-
     private final Map<String, List<RocksObject>> storeResources = new ConcurrentHashMap<>();
-
     @Override
     public void setConfig(String storeName, Options options, Map<String, Object> configs) {
         List<RocksObject> resources = new ArrayList<>();
@@ -71,13 +68,11 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
                 .setLevelCompactionDynamicLevelBytes(true);
         storeResources.put(storeName, resources);
     }
-
     private BlockBasedTableConfig blockBasedTableConfig(Options options) {
         TableFormatConfig existing = options.tableFormatConfig();
         if (existing instanceof BlockBasedTableConfig blockBasedTableConfig) { return blockBasedTableConfig; }
         return new BlockBasedTableConfig();
     }
-
     @Override
     public void close(String storeName, Options options) {
         List<RocksObject> resources = storeResources.remove(storeName);
@@ -86,7 +81,6 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
             releaseSharedResources();
         }
     }
-
     private Cache sharedBlockCache(Map<String, Object> configs) {
         synchronized (SHARED_RESOURCE_LOCK) {
             if (sharedBlockCache == null) {
@@ -96,7 +90,6 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
             return sharedBlockCache;
         }
     }
-
     private WriteBufferManager sharedWriteBufferManager(Map<String, Object> configs, Cache cache) {
         synchronized (SHARED_RESOURCE_LOCK) {
             if (sharedWriteBufferManager == null) {
@@ -106,7 +99,6 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
             return sharedWriteBufferManager;
         }
     }
-
     private void releaseSharedResources() {
         synchronized (SHARED_RESOURCE_LOCK) {
             openStores = Math.max(0, openStores - 1);
@@ -122,30 +114,25 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
             }
         }
     }
-
     private CompressionType compressionType(Map<String, Object> configs) {
         String configured = String.valueOf(configs.getOrDefault(COMPRESSION_TYPE_CONFIG, "LZ4_COMPRESSION"));
         return CompressionType.valueOf(configured.trim().toUpperCase(Locale.ROOT));
     }
-
     private long getLong(Map<String, Object> configs, String key, long defaultValue) {
         Object value = configs.get(key);
         if (value instanceof Number number) { return number.longValue(); }
         return value == null ? defaultValue : Long.parseLong(value.toString());
     }
-
     private int getInt(Map<String, Object> configs, String key, int defaultValue) {
         Object value = configs.get(key);
         if (value instanceof Number number) { return number.intValue(); }
         return value == null ? defaultValue : Integer.parseInt(value.toString());
     }
-
     private double getDouble(Map<String, Object> configs, String key, double defaultValue) {
         Object value = configs.get(key);
         if (value instanceof Number number) { return number.doubleValue(); }
         return value == null ? defaultValue : Double.parseDouble(value.toString());
     }
-
     private boolean getBoolean(Map<String, Object> configs, String key, boolean defaultValue) {
         Object value = configs.get(key);
         if (value instanceof Boolean bool) { return bool; }

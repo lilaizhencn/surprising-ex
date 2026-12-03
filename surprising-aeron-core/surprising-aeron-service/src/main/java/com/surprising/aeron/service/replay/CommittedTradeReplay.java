@@ -33,13 +33,10 @@ public final class CommittedTradeReplay implements AutoCloseable {
     @Getter
     private List<CoreAlgoOrderView> algoChanges = List.of();
     private final ArrayList<LiquidationChange> liquidationChanges = new ArrayList<>();
-
     public List<LiquidationChange> liquidationChanges() { return List.copyOf(liquidationChanges); }
-
     public CommittedTradeReplay(ProductLine product, byte[] snapshot) {
         this(product, snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().selfTradeAllowedUsers());
     }
-
     public CommittedTradeReplay(ProductLine product, byte[] snapshot, Set<Long> selfTradeAllowedUsers) {
         var config = com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()
                 .withSelfTradeAllowedUsers(selfTradeAllowedUsers);
@@ -53,7 +50,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         state.observeReplayFundingPayments(result -> fundingResult = result);
         forEachRetainedAlgo(ignored -> {});
     }
-
     public List<RealtimeFrame> apply(byte[] bytes, long timestamp, long logPosition) {
         algoChanges = List.of();
         liquidationChanges.clear();
@@ -86,8 +82,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
             while (state.pendingMatching().firstSequence() != 0) {
                 if (Thread.currentThread().isInterrupted())
                     throw new IllegalStateException("committed replay interrupted; checkpoint must not advance");
-                if (state.commits.commitReadyMatching(
-                                64, timestamp, logPosition, false, (sequence, matchingResponse) -> {}) == 0) {
+                if (state.commits.commitReadyMatching(64, timestamp, logPosition, false, (sequence, matchingResponse) -> {}) == 0) {
                     java.util.concurrent.locks.LockSupport.parkNanos(idleNanos);
                     idleNanos = Math.min(idleNanos * 2, 100_000L);
                 } else idleNanos = 1_000L;
@@ -184,9 +179,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
             capture.abort();
         }
     }
-
     public long clusterTimestamp() { return state.currentClusterTimestamp(); }
-
     public List<CoreTradeFeeObservation> retainedTradeFeeBaselines() {
         var accountBook = state.accountBook();
         boolean acquired = false;
@@ -210,7 +203,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
             if (acquired) accountBook.releaseOwnerLaneAccess();
         }
     }
-
     public List<CoreTradeFeeObservation> tradeFeeObservations(List<RealtimeFrame> changes) {
         var latest = new LinkedHashMap<Long, CoreOrderStateView>();
         for (var frame : changes) {
@@ -240,14 +232,12 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
                 && response.resultCode() != CoreResultCode.MATCHING_PENDING;
     }
-
     private BalanceFlowTarget balanceFlowTarget(CoreMessage command) {
         long user = command.header().userId();
         if (user <= 0) return null;
         try {
             return switch (command.header().messageType()) {
-                case ADJUST_BALANCE -> new BalanceFlowTarget(user,
-                        com.surprising.aeron.model.CoreStateModels.AssetBalance.normalizeAsset(
+                case ADJUST_BALANCE -> new BalanceFlowTarget(user, com.surprising.aeron.model.CoreStateModels.AssetBalance.normalizeAsset(
                                 TradingCommandCodec.decodeBalanceAdjustment(command.payloadUnsafe()).asset()), null);
                 case TRANSFER_OUT, TRANSFER_IN -> {
                     var transfer = TradingCommandCodec.decodeTransferFunds(command.payloadUnsafe());
@@ -259,7 +249,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
             };
         } catch (IllegalArgumentException malformed) { return null; }
     }
-
     private java.math.BigInteger balanceUnits(long user, String asset) {
         Integer id = state.identities().findAssetId(asset);
         if (id == null) return java.math.BigInteger.ZERO;
@@ -286,7 +275,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
 
     /** 本次余额或转账命令要比较的用户、资产与可空转账元数据，由辅助解析构造，不另存账户状态。 */
     private record BalanceFlowTarget(long userId, String asset, TransferFundsCommand transfer) {}
-
     public com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot portfolioSnapshot(long asOf, long maximumMarkAgeMillis) {
         var pendingUsers = new HashSet<Long>();
         state.pendingTransfers().values().forEach(transfer -> {
@@ -296,7 +284,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         return CommittedPortfolioSnapshotCapture.capture(state.tradingState(), state.currentClusterTimestamp(),
                 asOf, maximumMarkAgeMillis, pendingUsers);
     }
-
     public void forEachRetainedAlgo(java.util.function.Consumer<CoreAlgoOrderView> consumer) {
         state.algoOrderIndex().forEachRoute(route -> {
             var value = readAlgo(route.userId(), route.algoOrderId());
@@ -305,21 +292,18 @@ public final class CommittedTradeReplay implements AutoCloseable {
             consumer.accept(value);
         });
     }
-
     private CoreAlgoOrderView readAlgo(long userId, long algoId) {
         var response = replayQuery(CoreMessageType.ALGO_ORDER_QUERY, userId,
                 CoreAlgoOrderCodec.encodeQuery(userId, algoId, "", 0, 1), state.currentClusterTimestamp(), 1);
         CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "committed algo query failed");
         return CoreAlgoOrderCodec.decodeList(response.data()).stream().findFirst().orElse(null);
     }
-
     private void routeAlgoChildren(CoreAlgoOrderView value) {
         for (long child : value.childOrderIds()) {
             if (value.statusCode() <= 2) algoByChild.put(child, value.algoOrderId());
             else algoByChild.remove(child);
         }
     }
-
     private void collectAlgoChanges(CoreMessage command, List<RealtimeFrame> changes) {
         var dirty = new LinkedHashMap<Long, Long>();
         if (command.header().messageType() == CoreMessageType.UPSERT_ALGO_ORDER
@@ -358,20 +342,17 @@ public final class CommittedTradeReplay implements AutoCloseable {
         });
         algoChanges = List.copyOf(values);
     }
-
     public List<CoreTriggerOrderStateView> retainedTriggersBefore(long before, int limit) {
         CoreGuards.rejectIf(before < 0 || limit < 1 || limit > 512, "invalid retained trigger page");
         long now = System.currentTimeMillis();
         return CoreTriggerOrderCodec.decodeList(replayQuery(CoreMessageType.TRIGGER_ORDER_QUERY, 0,
                 CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(0, "", before, limit)), now, 1).data());
     }
-
     private SettleInstrumentCommand deliveryCommand(CoreMessage message) {
         if (!state.productLine().isDeliveryProduct() || message.header().messageType() != CoreMessageType.SETTLE_INSTRUMENT) return null;
         try { return TradingCommandCodec.decodeSettleInstrument(message.payloadUnsafe()); }
         catch (RuntimeException malformed) { return null; }
     }
-
     private List<BeforeDeliveryBalance> deliveryBalances(SettleInstrumentCommand command, long timestamp, long position) {
         var accountBook = state.accountBook();
         var instrument = accountBook.instrument(command.instrumentId());
@@ -392,7 +373,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
         }
         return List.copyOf(balances);
     }
-
     private long deliveryBalance(long user, String asset) {
         var accountBook = state.accountBook();
         Integer assetId = state.identities().findAssetId(asset);
@@ -415,7 +395,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
             if (acquired) accountBook.releaseOwnerLaneAccess();
         }
     }
-
     private CoreResponse replayQuery(CoreMessageType type, long user, byte[] payload, long timestamp, long position) {
         var request = new CoreMessage(CoreMessageHeader.query(type, UUID.randomUUID(), state.productLine(),
                 CommandSource.OPERATIONS, 0, timestamp, user, timestamp, timestamp), payload);
@@ -436,18 +415,13 @@ public final class CommittedTradeReplay implements AutoCloseable {
 
     /** 本页交割执行前保存的用户、结算资产与总额三个标量，供同页完成后计算差额。 */
     private record BeforeDeliveryBalance(long userId, String asset, long totalUnits) {}
-
     public long exportSequence() { return state.realtimeExportSequence(); }
-
     public CommittedTradingActivity currentTradingActivity(long now) {
         state.assertClusterCallbackComplete();
         return com.surprising.aeron.service.query.CommittedTradingActivityCapture.capture(state.accountBook(), state.identities(), now);
     }
-
     public byte[] snapshot() { state.assertClusterCallbackComplete(); return state.snapshot(); }
-
     public long businessHash() { return state.stateHash(); }
-
     @Override
     public void close() { state.close(); }
 }

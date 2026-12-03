@@ -13,8 +13,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.JacksonException;
@@ -28,12 +27,10 @@ public class AeronOrderProjectionRepository {
     private static final Set<OrderStatus> TERMINAL_STATUSES = Set.of(OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED);
     private static final RowMapper<ProjectionRow> ROW_MAPPER = (rs, rowNum) ->
             new ProjectionRow(map(rs.getBytes("raw_order_state")), new Cursor(rs.getLong("updated_at_epoch_ms"), rs.getLong("order_id")));
-
     private final JpaSqlOperations jdbcTemplate;
     private final ProjectionWatermarkWaiter watermarkWaiter;
     private final ObjectMapper objectMapper;
     private final int maxEncodedResponseBytes;
-
     @Autowired
     public AeronOrderProjectionRepository(
             JpaSqlOperations jdbcTemplate, ProjectionWatermarkWaiter watermarkWaiter, ObjectMapper objectMapper,
@@ -44,41 +41,33 @@ public class AeronOrderProjectionRepository {
         Guards.rejectIf(maxEncodedResponseBytes < 1 || maxEncodedResponseBytes > MAX_ENCODED_RESPONSE_BYTES, "maxEncodedResponseBytes must be in [1,4MiB]");
         this.maxEncodedResponseBytes = maxEncodedResponseBytes;
     }
-
     public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate) { this(jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), JsonMappers.DEFAULT, DEFAULT_MAX_ENCODED_RESPONSE_BYTES); }
     public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate, int maxEncodedResponseBytes) { this(jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), JsonMappers.DEFAULT, maxEncodedResponseBytes); }
     public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate, ProjectionWatermarkWaiter watermarkWaiter) { this(jdbcTemplate, watermarkWaiter, JsonMappers.DEFAULT, DEFAULT_MAX_ENCODED_RESPONSE_BYTES); }
     public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate, ProjectionWatermarkWaiter watermarkWaiter, int maxEncodedResponseBytes) { this(jdbcTemplate, watermarkWaiter, JsonMappers.DEFAULT, maxEncodedResponseBytes); }
-
     public ProjectionReadResult byOrder(ProductLine productLine, Long userId, long orderId, Long minExportSequence) {
         if (userId != null) requirePositive(userId, "userId");
         requirePositive(orderId, "orderId");
         return execute(productLine, minExportSequence, Query.byOrder(userId, orderId));
     }
-
     public OrderCommandReceipt commandResult(ProductLine product, long userId, UUID commandId) {
         return commandReceipt(product, commandId, submittedCommand(product, userId, commandId), List.of());
     }
-
     public OrderCommandReceipt algoSubmission(ProductLine product, long userId, UUID commandId) {
         return typedReceipt(product, userId, commandId, "UPSERT_ALGO_ORDER", "algo creation command type mismatch", List.of());
     }
-
     public OrderCommandReceipt cancellation(ProductLine product, long userId, long orderId, UUID commandId) {
         requirePositive(orderId, "orderId");
         return typedReceipt(product, userId, commandId, "CANCEL_ORDER", "cancellation command identity does not match", List.of(orderId));
     }
-
     public OrderCommandReceipt amendment(ProductLine product, long userId, UUID commandId) {
         return typedReceipt(product, userId, commandId, "AMEND_ORDER", "amendment command identity does not match", List.of());
     }
-
     private OrderCommandReceipt typedReceipt(ProductLine product, long userId, UUID commandId, String expectedType, String errorMsg, List<Long> orderIds) {
         var result = submittedCommand(product, userId, commandId);
         Guards.rejectStateIf(result != null && !expectedType.equals(result.commandType()), errorMsg);
         return commandReceipt(product, commandId, result, orderIds);
     }
-
     public OrderCommandReceipt cancellationBatch(ProductLine product, long userId, UUID commandId) {
         var result = submittedCommand(product, userId, commandId);
         if (result == null) return commandReceipt(product, commandId, null, List.of());
@@ -110,25 +99,20 @@ public class AeronOrderProjectionRepository {
             throw new DataRetrievalFailureException("invalid cancellation batch projection", ex);
         }
     }
-
     private record CancelBatchFact(int index, long orderId, boolean success, String code) {}
     private record SubmittedCommand(String commandType, String clientOrderId, String instrumentId, String code) {}
-
     private OrderCommandReceipt commandReceipt(ProductLine product, UUID commandId, SubmittedCommand result, List<Long> orderIds) {
         return new OrderCommandReceipt(commandId, result == null ? "RESULT_UNKNOWN" : "TERMINAL",
                 result == null ? "RESULT_UNKNOWN" : result.code(),
                 result == null ? "committed command result is not available yet" : "committed command result",
                 OrderCommandReceipt.commandResultUrl(commandId) + "?productLine=" + product.name(), orderIds, null, null);
     }
-
     public OrderSubmissionResponse submission(ProductLine product, long userId, String clientOrderId, UUID commandId) {
         var result = submittedCommand(product, userId, commandId);
         Guards.rejectStateIf(result != null && (!"PLACE_ORDER".equals(result.commandType()) || !Objects.equals(clientOrderId, result.clientOrderId())), "submitted command identity does not match");
-        return new OrderSubmissionResponse(userId, product, clientOrderId,
-                result == null ? null : result.instrumentId(), commandId,
+        return new OrderSubmissionResponse(userId, product, clientOrderId, result == null ? null : result.instrumentId(), commandId,
                 result == null ? "RESULT_UNKNOWN" : "TERMINAL", result == null ? "RESULT_UNKNOWN" : result.code());
     }
-
     private SubmittedCommand submittedCommand(ProductLine product, long userId, UUID commandId) {
         Guards.requireNonNull(product, "productLine is required");
         requirePositive(userId, "userId");
@@ -146,19 +130,16 @@ public class AeronOrderProjectionRepository {
                     }
                 }, product, userId, commandId).orElse(null);
     }
-
     public ProjectionReadResult byClientOrderId(ProductLine productLine, long userId, String clientOrderId, Long minExportSequence) {
         requirePositive(userId, "userId");
         Guards.requireNonBlank(clientOrderId, "clientOrderId is required");
         return execute(productLine, minExportSequence, Query.byClient(userId, clientOrderId.trim()));
     }
-
     public ProjectionReadResult openOrders(ProductLine productLine, Long userId, String instrumentId, String cursor, int limit, Long minExportSequence) {
         if (userId != null) requirePositive(userId, "userId");
         requireLimit(limit);
         return execute(productLine, minExportSequence, Query.open(userId, instrumentId, decodeCursor(cursor), limit));
     }
-
     public ProjectionReadResult historyOrders(ProductLine productLine, long userId, String instrumentId, int limit,
                                               Long minimumOrderId, Long startTimeMillis, Long endTimeMillis,
                                               String cursor, Long minExportSequence, OrderStatus status) {
@@ -172,7 +153,6 @@ public class AeronOrderProjectionRepository {
         return execute(productLine, minExportSequence,
                 Query.history(userId, instrumentId, minimumOrderId, startTimeMillis, endTimeMillis, decodeCursor(cursor), limit, status));
     }
-
     public ProjectionReadResult search(ProductLine productLine, Long userId, String instrumentId, OrderStatus status,
                                        Long orderId, String cursor, boolean ascending, int limit, Long minExportSequence) {
         if (userId != null) requirePositive(userId, "userId");
@@ -180,7 +160,6 @@ public class AeronOrderProjectionRepository {
         requireLimit(limit);
         return execute(productLine, minExportSequence, Query.search(userId, instrumentId, status, orderId, decodeCursor(cursor), ascending, limit));
     }
-
     private ProjectionReadResult execute(ProductLine productLine, Long minExportSequence, Query query) {
         Guards.requireNonNull(productLine, "productLine is required");
         long required = minExportSequence == null ? 0L : minExportSequence;
@@ -212,18 +191,15 @@ public class AeronOrderProjectionRepository {
         String nextCursor = hasMore && lastCursor != null ? encodeCursor(lastCursor.updatedAtEpochMillis(), lastCursor.orderId()) : null;
         return ProjectionReadResult.ok(orders, nextCursor, hasMore, readiness.observedExportSequence(), required, encodedBytes);
     }
-
     private int encodedBytes(OrderResponse order) {
         try { return objectMapper.writeValueAsBytes(order).length; }
         catch (Exception ex) { throw new IllegalStateException("failed to encode projected order response", ex); }
     }
-
     public static String encodeCursor(long updatedAtEpochMillis, long orderId) {
         Guards.rejectIf(updatedAtEpochMillis < 0L || orderId <= 0L, "invalid order cursor");
         return Base64.getUrlEncoder().withoutPadding()
                 .encodeToString((CURSOR_PREFIX + updatedAtEpochMillis + ':' + orderId).getBytes(StandardCharsets.UTF_8));
     }
-
     public static Cursor decodeCursor(String cursor) {
         if (Guards.isBlank(cursor)) return null;
         try {
@@ -234,7 +210,6 @@ public class AeronOrderProjectionRepository {
             return new Cursor(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
         } catch (RuntimeException ex) { throw new IllegalArgumentException("invalid order cursor", ex); }
     }
-
     private static OrderResponse map(byte[] raw) {
         var view = CoreStateQueryCodec.decodeOrderState(raw);
         OrderStatus status = "OPEN".equals(view.status())
@@ -250,16 +225,12 @@ public class AeronOrderProjectionRepository {
                 Instant.ofEpochMilli(view.createdAtEpochMillis()), Instant.ofEpochMilli(view.updatedAtEpochMillis()),
                 view.cumulativeFeeUnits(), view.getExecutedValueTicks(), view.getAveragePriceTicks());
     }
-
     private static void requirePositive(long value, String field) { Guards.rejectIf(value <= 0L, field + " must be positive"); }
     private static void requireLimit(int limit) { Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]"); }
-
     public record Cursor(long updatedAtEpochMillis, long orderId) {
         public Cursor { Guards.rejectIf(updatedAtEpochMillis < 0L || orderId <= 0L, "invalid order cursor"); }
     }
-
     private record ProjectionRow(OrderResponse order, Cursor cursor) {}
-
     private record Query(String sql, List<Object> arguments, int limit) {
         private static Query byOrder(Long userId, long orderId) { return new Query(base(userId) + " AND order_id = ? LIMIT 1", args(userId, orderId), 1); }
         private static Query byClient(Long userId, String clientOrderId) { return new Query(base(userId) + " AND client_order_id = ? LIMIT 1", args(userId, clientOrderId), 1); }

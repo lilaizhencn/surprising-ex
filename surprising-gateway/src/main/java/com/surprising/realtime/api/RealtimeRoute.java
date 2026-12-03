@@ -12,13 +12,11 @@ public record RealtimeRoute(ProductLine productLine, long userId, String channel
             instrumentId = "";
         }
     }
-
     public String key() {
         return productLine.name()
                 + ":"
                 + (userId > 0 ? "user:" + userId : "public:" + channel + ":" + instrumentId);
     }
-
     public static RealtimeRoute of(RealtimeFrame f) {
         return new RealtimeRoute(f.productLine(), f.userId(), f.kind().name(), f.instrumentId());
     }

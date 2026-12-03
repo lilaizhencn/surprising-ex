@@ -19,13 +19,11 @@ public class AdminProductLinesController {
     private final AuthService auth;
     private final GatewayProductSettings settings;
     private final GatewayProductServices products;
-
     public AdminProductLinesController(AuthService auth, GatewayProductSettings settings, GatewayProductServices products) {
         this.auth = auth;
         this.settings = settings;
         this.products = products;
     }
-
     @GetMapping
     public List<Status> list(@RequestHeader("Authorization") String authorization) {
         admin(authorization, "read");
@@ -36,7 +34,6 @@ public class AdminProductLinesController {
                         : errors.containsKey(setting.productLine()) ? "FAILED" : "INITIALIZING",
                 errors.get(setting.productLine()))).toList();
     }
-
     @PostMapping("/{productLine}/enable")
     public GatewayProductSetting enable(@RequestHeader("Authorization") String authorization,
             @PathVariable ProductLine productLine, @RequestBody tools.jackson.databind.JsonNode request) {
@@ -55,7 +52,6 @@ public class AdminProductLinesController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
-
     private JwtPrincipal admin(String authorization, String action) {
         try { return auth.requireAdminPermission(authorization, "admin.gateway.instrument-admin." + action); }
         catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage()); }

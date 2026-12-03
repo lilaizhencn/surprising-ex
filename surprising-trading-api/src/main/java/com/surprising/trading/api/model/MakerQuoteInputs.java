@@ -8,7 +8,6 @@ import java.util.List;
 /** A single quote cycle's inventory and authoritative effective fees; never a cross-cycle cache. */
 public final class MakerQuoteInputs {
     private MakerQuoteInputs() {}
-
     public record Request(ProductLine productLine, String instrumentId, long instrumentChangeId,
                           MarginMode marginMode, List<Long> accountIds) {
         public Request {
@@ -23,8 +22,7 @@ public final class MakerQuoteInputs {
         }
     }
     public record Account(long userId, long signedInventorySteps, long makerFeeRatePpm) {}
-    public record Response(ProductLine productLine, String instrumentId, long instrumentChangeId,
-                           List<Account> accounts) {
+    public record Response(ProductLine productLine, String instrumentId, long instrumentChangeId, List<Account> accounts) {
         public Response { accounts = List.copyOf(accounts); }
     }
 }

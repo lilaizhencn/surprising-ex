@@ -17,10 +17,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class BracketOrderDispatcher {
     private static final Logger log = LoggerFactory.getLogger(BracketOrderDispatcher.class);
-
     private final TriggerOrderService triggerOrderService;
     private final Map<Long, PlaceOrderRequest> pendingBrackets = new ConcurrentHashMap<>();
-
     public BracketOrderDispatcher(TriggerOrderService triggerOrderService) {
         this.triggerOrderService = triggerOrderService;
     }
@@ -51,7 +49,6 @@ public class BracketOrderDispatcher {
      * 当主订单终态（完成或撤销）时注销。
      */
     public void onOrderTerminal(long orderId) { pendingBrackets.remove(orderId); }
-
     private void deployBracketTriggers(PlaceOrderRequest request, long quantitySteps) {
         OrderSide closeSide = request.side() == OrderSide.BUY ? OrderSide.SELL : OrderSide.BUY;
         String ocoGroupId = boundedId("oco-", request.clientOrderId(), System.currentTimeMillis());
@@ -59,23 +56,9 @@ public class BracketOrderDispatcher {
         if (request.takeProfitPriceTicks() > 0) {
             try {
                 String tpClientId = boundedId("tp-", request.clientOrderId(), Math.floorMod(System.nanoTime(), 1_000_000L));
-                PlaceTriggerOrderRequest tpRequest = new PlaceTriggerOrderRequest(
-                        request.userId(),
-                        tpClientId,
-                        ocoGroupId,
-                        request.instrumentId(),
-                        closeSide,
-                        TriggerOrderType.TAKE_PROFIT,
-                        request.takeProfitPriceTicks(),
-                        null,
-                        null,
-                        OrderType.MARKET,
-                        TimeInForce.IOC,
-                        0L,
-                        quantitySteps,
-                        request.marginMode(),
-                        request.positionSide(),
-                        null,
+                PlaceTriggerOrderRequest tpRequest = new PlaceTriggerOrderRequest(request.userId(), tpClientId, ocoGroupId,
+                        request.instrumentId(), closeSide, TriggerOrderType.TAKE_PROFIT, request.takeProfitPriceTicks(), null, null,
+                        OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null,
                         request.tpSlPriceSource()
                 );
                 triggerOrderService.place(tpRequest);
@@ -89,23 +72,9 @@ public class BracketOrderDispatcher {
         if (request.stopLossPriceTicks() > 0) {
             try {
                 String slClientId = boundedId("sl-", request.clientOrderId(), Math.floorMod(System.nanoTime(), 1_000_000L));
-                PlaceTriggerOrderRequest slRequest = new PlaceTriggerOrderRequest(
-                        request.userId(),
-                        slClientId,
-                        ocoGroupId,
-                        request.instrumentId(),
-                        closeSide,
-                        TriggerOrderType.STOP_LOSS,
-                        request.stopLossPriceTicks(),
-                        null,
-                        null,
-                        OrderType.MARKET,
-                        TimeInForce.IOC,
-                        0L,
-                        quantitySteps,
-                        request.marginMode(),
-                        request.positionSide(),
-                        null,
+                PlaceTriggerOrderRequest slRequest = new PlaceTriggerOrderRequest(request.userId(), slClientId, ocoGroupId,
+                        request.instrumentId(), closeSide, TriggerOrderType.STOP_LOSS, request.stopLossPriceTicks(), null, null,
+                        OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null,
                         request.tpSlPriceSource()
                 );
                 triggerOrderService.place(slRequest);
@@ -116,7 +85,6 @@ public class BracketOrderDispatcher {
             }
         }
     }
-
     private static String boundedId(String prefix, String clientOrderId, long suffix) {
         String base = Objects.requireNonNullElse(clientOrderId, "");
         String tail = "-" + suffix;

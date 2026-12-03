@@ -18,11 +18,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 final class ReferenceLiveBook {
     private static final int MAX_QUEUED_PRINTS = 64;
     private static final int MAX_SEEN_TRADE_IDS = 4096;
-
     private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
     private final NavigableMap<Long, Long> bids = new TreeMap<>(Comparator.reverseOrder());
     private final NavigableMap<Long, Long> asks = new TreeMap<>();
-
     boolean isEmpty() {
         rwLock.readLock().lock();
         try {
@@ -31,9 +29,7 @@ final class ReferenceLiveBook {
             rwLock.readLock().unlock();
         }
     }
-
-    void replace(List<ReferenceOrderBookLevel> bidLevels,
-                 List<ReferenceOrderBookLevel> askLevels) {
+    void replace(List<ReferenceOrderBookLevel> bidLevels, List<ReferenceOrderBookLevel> askLevels) {
         rwLock.writeLock().lock();
         try {
             bids.clear();
@@ -44,9 +40,7 @@ final class ReferenceLiveBook {
             rwLock.writeLock().unlock();
         }
     }
-
-    void applyDeltas(List<ReferenceOrderBookLevel> bidLevels,
-                     List<ReferenceOrderBookLevel> askLevels) {
+    void applyDeltas(List<ReferenceOrderBookLevel> bidLevels, List<ReferenceOrderBookLevel> askLevels) {
         rwLock.writeLock().lock();
         try {
             applyDelta(bids, bidLevels);
@@ -55,11 +49,7 @@ final class ReferenceLiveBook {
             rwLock.writeLock().unlock();
         }
     }
-
-    ReferenceOrderBookSnapshot snapshot(String source,
-                                        String instrumentId,
-                                        Instant receivedAt,
-                                        int depthLevels) {
+    ReferenceOrderBookSnapshot snapshot(String source, String instrumentId, Instant receivedAt, int depthLevels) {
         rwLock.readLock().lock();
         try {
             List<ReferenceOrderBookLevel> bidLevels = topLevels(bids, depthLevels);
@@ -70,7 +60,6 @@ final class ReferenceLiveBook {
             rwLock.readLock().unlock();
         }
     }
-
     private void putAll(NavigableMap<Long, Long> side, List<ReferenceOrderBookLevel> levels) {
         for (ReferenceOrderBookLevel level : levels) {
             if (level.priceTicks() > 0 && level.quantitySteps() > 0) {
@@ -78,7 +67,6 @@ final class ReferenceLiveBook {
             }
         }
     }
-
     private void applyDelta(NavigableMap<Long, Long> side, List<ReferenceOrderBookLevel> levels) {
         for (ReferenceOrderBookLevel level : levels) {
             if (level.priceTicks() <= 0) { continue; }
@@ -89,7 +77,6 @@ final class ReferenceLiveBook {
             }
         }
     }
-
     private List<ReferenceOrderBookLevel> topLevels(NavigableMap<Long, Long> side, int depthLevels) {
         List<ReferenceOrderBookLevel> levels = new ArrayList<>();
         for (Map.Entry<Long, Long> entry : side.entrySet()) {
@@ -98,17 +85,13 @@ final class ReferenceLiveBook {
         }
         return levels;
     }
-
     record ParsedBook(List<ParsedLevel> bids, List<ParsedLevel> asks) {
     }
-
     record ParsedBookUpdate(List<ParsedLevel> bids, List<ParsedLevel> asks, boolean delta) {
         boolean empty() { return bids.isEmpty() && asks.isEmpty(); }
     }
-
     record ParsedLevel(BigDecimal price, BigDecimal quantity) {
     }
-
     static final class TradeTape {
         private final ArrayDeque<ExternalTrade> trades = new ArrayDeque<>();
         private final ArrayDeque<String> seenOrder = new ArrayDeque<>();

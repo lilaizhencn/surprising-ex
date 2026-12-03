@@ -13,8 +13,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -36,7 +35,6 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
     private final ValkeyRouteDirectory directory;
     private final ValkeySnapshotRequests requests;
     private final AeronRealtimeReceiver receiver;
-
     @Autowired
     public MarkPriceMarketSubscription(MarkPriceProperties properties, MarkPriceService prices,
                                       MarkPriceEncodingService encodings, StringRedisTemplate redis, Environment env) {
@@ -50,9 +48,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
                 endpoint, env.getProperty("surprising.realtime.ws.stream", Integer.class, 2103), this::receive,
                 failure -> prices.marketContinuityLost());
     }
-
-    MarkPriceMarketSubscription(MarkPriceProperties properties, MarkPriceService prices,
-                               MarkPriceEncodingService encodings) {
+    MarkPriceMarketSubscription(MarkPriceProperties properties, MarkPriceService prices, MarkPriceEncodingService encodings) {
         this.properties = properties;
         this.prices = prices;
         this.encodings = encodings;
@@ -61,7 +57,6 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
         requests = null;
         receiver = null;
     }
-
     public void renewSubscriptions() {
         if (receiver.recoveryRequired()) {
             long version = receiver.recoveryVersion();
@@ -81,7 +76,6 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
         directory.register(new RealtimeRoute(product, 0, "BOOK", "*"), node, now + 15000);
         for (String instrumentId : prices.indexSymbols()) requests.renewBook(product, instrumentId, now + 15000);
     }
-
     void receive(RealtimeFrame frame) {
         if (frame.productLine() != properties.getProductLine() || frame.userId() != 0
                 || (frame.kind() != RealtimeFrame.Kind.BOOK && frame.kind() != RealtimeFrame.Kind.TRADE)) return;
@@ -96,8 +90,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
                 else ask = Math.min(ask, level.priceTicks());
             }
             // 单边/空盘口也覆盖旧输入；不能继续用旧买卖价计算。
-            prices.acceptBookTicker(new PerpBookTickerEvent(frame.instrumentId(),
-                    bid == 0 ? null : price(bid, encoding),
+            prices.acceptBookTicker(new PerpBookTickerEvent(frame.instrumentId(), bid == 0 ? null : price(bid, encoding),
                     ask == Long.MAX_VALUE ? null : price(ask, encoding), frame.sequence(), time));
         } else {
             Guards.rejectIf(frame.payloadLength() != 25, "invalid market trade payload");
@@ -108,16 +101,13 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
             Guards.rejectIf(ticks <= 0 || quantity <= 0 || side >= ORDER_SIDES.length, "invalid market trade");
             prices.acceptTrade(new PerpTradeEvent(frame.instrumentId(), frame.entityId(), frame.sequence(), time,
                     price(ticks, encoding), BigDecimal.valueOf(quantity).multiply(BigDecimal.valueOf(encoding.quantityStepUnits()))
-                    .divide(BigDecimal.valueOf(encoding.baseScaleUnits()), 18, RoundingMode.HALF_UP),
-                    ORDER_SIDES[side].name()));
+                    .divide(BigDecimal.valueOf(encoding.baseScaleUnits()), 18, RoundingMode.HALF_UP), ORDER_SIDES[side].name()));
         }
     }
-
     private BigDecimal price(long ticks, MarkPriceEncoding encoding) {
         return BigDecimal.valueOf(ticks).multiply(BigDecimal.valueOf(encoding.priceTickUnits()))
                 .divide(BigDecimal.valueOf(encoding.quoteScaleUnits()), 18, RoundingMode.HALF_UP);
     }
-
     @Override
     @PreDestroy
     public void close() {

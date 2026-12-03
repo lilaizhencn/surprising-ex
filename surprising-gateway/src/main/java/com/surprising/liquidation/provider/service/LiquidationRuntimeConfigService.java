@@ -27,16 +27,14 @@ public class LiquidationRuntimeConfigService {
         coordinator.put("riskScanEnabled", scan.enabled());
         coordinator.put("riskScanDelayMs", scan.scanDelayMs());
         coordinator.put("riskScanBatchSize", scan.scanBatchSize());
-        return saved.responseEnvelope(Map.of(
-                "execution", Map.of("enabled", value.enabled(), "liquidationFeeRatePpm", value.feeRatePpm()),
+        return saved.responseEnvelope(Map.of("execution", Map.of("enabled", value.enabled(), "liquidationFeeRatePpm", value.feeRatePpm()),
                 "coordinator", coordinator));
     }
     public Map<String, Object> update(String admin, long expectedVersion, Boolean enabled, Long feeRatePpm,
             Long delayMs, Integer workBatchSize, Integer maxPagesPerRun, Integer maxWorkBytes, String reason) {
         var all = settings.current().settings();
         var old = all.liquidation();
-        var next = new LifecycleBusinessSettings.Liquidation(
-                LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
+        var next = new LifecycleBusinessSettings.Liquidation(LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
                 LifecycleSettingsSnapshot.coalesce(feeRatePpm, old.feeRatePpm()),
                 LifecycleSettingsSnapshot.coalesce(delayMs, old.delayMs()),
                 LifecycleSettingsSnapshot.coalesce(workBatchSize, old.workBatchSize()),

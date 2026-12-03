@@ -13,8 +13,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 @Service
 @RequiredArgsConstructor
@@ -22,14 +21,12 @@ public class CustodyWalletWebhookService {
     private static final long MAX_CLOCK_SKEW_SECONDS = 300L;
     private static final String DEPOSIT_CONFIRMED = "DEPOSIT.CONFIRMED";
     private static final String DEPOSIT_REORGED = "DEPOSIT.REORGED";
-
     private final GatewayProperties properties;
     private final CustodyWalletWebhookRepository repository;
     private final CustodyWithdrawalService withdrawalService;
     private final GatewayProductServices products;
     private final ObjectMapper objectMapper;
     private final AssetConfigurationService assets;
-
     public void handle(String eventId, String eventType, String timestamp, String signature, byte[] body) {
         var webhook = validateWebhook(eventId, eventType, timestamp, signature, body, false);
         var claim = repository.claim(webhook.eventId(), webhook.eventType(), Sha256Digests.hex(webhook.rawBody()), Instant.now());
@@ -46,38 +43,28 @@ public class CustodyWalletWebhookService {
             throw ex;
         }
     }
-
     public Map<String, String> verificationChallenge(String eventId, String eventType, String timestamp, String signature, byte[] body) {
         var webhook = validateWebhook(eventId, eventType, timestamp, signature, body, true);
         Map<String, Object> data = mapValue(webhook.event().get("data"), "wallet webhook data");
         return Map.of("challenge", stringValue(data.get("challenge"), "wallet webhook challenge"));
     }
-
     private ValidatedWebhook validateWebhook(String eventId, String eventType, String timestamp, String signature,
                                              byte[] body, boolean verificationOnly) {
         var wallet = properties.getCustodyWallet();
         Guards.rejectStateIf(!wallet.isEnabled() || Guards.isBlank(wallet.getWebhookSecret()), "custody wallet webhook is not configured");
         Guards.rejectIf(isBlank(eventId) || isBlank(eventType) || isBlank(timestamp) || isBlank(signature), "wallet webhook headers are required");String normId = eventId.trim();
         String normType = eventType.trim().toUpperCase(Locale.ROOT);
-        if (!eventId.equals(normId) || !eventType.equals(normType)
-                || (verificationOnly && !"WEBHOOK.VERIFICATION".equals(normType)))
-            throw new IllegalArgumentException(verificationOnly
-                    ? "wallet webhook verification identity is invalid" : "wallet webhook identity headers must be normalized");
+        Guards.rejectIf(!eventId.equals(normId) || !eventType.equals(normType) || (verificationOnly && !"WEBHOOK.VERIFICATION".equals(normType)), verificationOnly ? "wallet webhook verification identity is invalid" : "wallet webhook identity headers must be normalized");
         long eventTs = parseTimestamp(timestamp);
         Guards.rejectIf(Math.abs(Instant.now().getEpochSecond() - eventTs) > MAX_CLOCK_SKEW_SECONDS, "wallet webhook timestamp is outside the allowed window");
         byte[] rawBody = body == null ? new byte[0] : body;
         String expected = signature(wallet.getWebhookSecret(), normId, normType, eventTs, rawBody);
         Guards.rejectIf(!Sha256Digests.constantTimeEquals(expected, signature), "wallet webhook signature is invalid");
         Map<String, Object> event = readEvent(rawBody);
-        if (!normId.equals(identityValue(event.get("id"), "wallet webhook id")))
-            throw new IllegalArgumentException(verificationOnly ? "wallet webhook identity does not match its payload"
-                    : "wallet webhook event id does not match its payload");
-        if (!normType.equals(identityValue(event.get("type"), "wallet webhook event type")))
-            throw new IllegalArgumentException(verificationOnly ? "wallet webhook identity does not match its payload"
-                    : "wallet webhook event type does not match its payload");
+        Guards.rejectIf(!normId.equals(identityValue(event.get("id"), "wallet webhook id")), verificationOnly ? "wallet webhook identity does not match its payload" : "wallet webhook event id does not match its payload");
+        Guards.rejectIf(!normType.equals(identityValue(event.get("type"), "wallet webhook event type")), verificationOnly ? "wallet webhook identity does not match its payload" : "wallet webhook event type does not match its payload");
         return new ValidatedWebhook(normId, normType, rawBody, event);
     }
-
     String signature(String secret, String eventId, String eventType, long timestamp, byte[] body) {
         byte[] prefix = (timestamp + "." + eventId + "." + eventType + ".").getBytes(StandardCharsets.UTF_8);
         byte[] message = new byte[prefix.length + body.length];
@@ -85,7 +72,6 @@ public class CustodyWalletWebhookService {
         System.arraycopy(body, 0, message, prefix.length, body.length);
         return "v1=" + Sha256Digests.hmacSha256Base64Url(secret.getBytes(StandardCharsets.UTF_8), message);
     }
-
     private void postSpotAdjustment(String eventId, String eventType, Map<String, Object> event) {
         Map<String, Object> data = mapValue(event.get("data"), "wallet webhook data");
         long userId = userId(stringValue(data.get("subject"), "wallet webhook subject"));
@@ -97,7 +83,6 @@ public class CustodyWalletWebhookService {
         CustodyWithdrawalService.adjustSpotBalance(products, userId, asset, units,
                 "custody-wallet:" + eventId + ":" + eventType.toLowerCase(Locale.ROOT), "custody wallet " + eventType);
     }
-
     private Map<String, Object> readEvent(byte[] body) {
         try {
             Map<String, Object> event = objectMapper.readerFor(Map.class)
@@ -106,24 +91,20 @@ public class CustodyWalletWebhookService {
             return event;
         } catch (JacksonException ex) { throw new IllegalArgumentException("wallet webhook body is invalid JSON", ex); }
     }
-
     @SuppressWarnings("unchecked")
     private static Map<String, Object> mapValue(Object value, String field) {
         if (!(value instanceof Map<?, ?> map)) throw new IllegalArgumentException(field + " is required");
         return (Map<String, Object>) map;
     }
-
     private static String stringValue(Object value, String field) {
         String r = value == null ? "" : String.valueOf(value).trim();
         Guards.rejectIf(r.isBlank() && !field.isBlank(), field + " is required");
         return r;
     }
-
     private static String identityValue(Object value, String field) {
         if (!(value instanceof String r) || r.isBlank()) throw new IllegalArgumentException(field + " is required");
         return r;
     }
-
     private static long userId(String subject) {
         Guards.rejectIf(!subject.startsWith("user:"), "wallet webhook subject is invalid");
         try {
@@ -132,13 +113,10 @@ public class CustodyWalletWebhookService {
             return id;
         } catch (NumberFormatException ex) { throw new IllegalArgumentException("wallet webhook subject is invalid", ex); }
     }
-
     private static long parseTimestamp(String value) {
         try { return Long.parseLong(value); }
         catch (NumberFormatException ex) { throw new IllegalArgumentException("wallet webhook timestamp is invalid", ex); }
     }
-
     private static boolean isBlank(String v) { return Guards.isBlank(v); }
-
     private record ValidatedWebhook(String eventId, String eventType, byte[] rawBody, Map<String, Object> event) {}
 }

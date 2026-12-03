@@ -23,7 +23,6 @@ public class AssetConfigurationController {
     private final AdminApprovalService approvals;
     private final ObjectMapper json;
     private final com.surprising.gateway.provider.service.WalletFundingService funding;
-
     public AssetConfigurationController(AuthService auth, AssetConfigurationService service, AdminApprovalService approvals, ObjectMapper json, com.surprising.gateway.provider.service.WalletFundingService funding) {
         this.funding = funding;
         this.auth = auth;
@@ -31,32 +30,27 @@ public class AssetConfigurationController {
         this.json = json;
         this.service = service;
     }
-
     @GetMapping
     public List<Asset> list(@RequestHeader("Authorization") String authorization,
                            @RequestParam(defaultValue = "false") boolean listedOnly) {
         auth.requireAdminPermission(authorization, "admin.wallet.read");
         return service.list(listedOnly);
     }
-
     @GetMapping("/custody-chains")
     public List<java.util.Map<String, Object>> custodyChains(@RequestHeader("Authorization") String authorization) {
         auth.requireAdminPermission(authorization, "admin.wallet.read");
         return execute(funding::custodyChains);
     }
-
     @PostMapping
     public Asset save(@RequestHeader("Authorization") String authorization, @RequestBody byte[] body, HttpServletRequest request) {
         long operatorId = requireWrite(authorization, request, body);
         return execute(() -> service.save(validateAsset(json.readValue(body, AssetRequest.class)), operatorId));
     }
-
     @GetMapping("/{assetId}/networks")
     public List<Network> networks(@RequestHeader("Authorization") String authorization, @PathVariable int assetId) {
         auth.requireAdminPermission(authorization, "admin.wallet.read");
         return execute(() -> service.networks(assetId));
     }
-
     @PostMapping("/{assetId}/networks")
     public Network saveNetwork(@RequestHeader("Authorization") String authorization, @PathVariable int assetId,
                                @RequestBody byte[] body, HttpServletRequest request) {
@@ -67,7 +61,6 @@ public class AssetConfigurationController {
             return service.saveNetwork(assetId, config, operatorId);
         });
     }
-
     private long requireWrite(String authorization, HttpServletRequest request, byte[] body) {
         try {
             return approvals.requireWrite(authorization, "admin.wallet.write", "gateway-admin",
@@ -77,7 +70,6 @@ public class AssetConfigurationController {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
         }
     }
-
     private <T> T execute(java.util.function.Supplier<T> action) {
         try {
             return action.get();
@@ -91,7 +83,6 @@ public class AssetConfigurationController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "asset or network already exists, or configuration violates constraints", ex);
         }
     }
-
     private static AssetRequest validateAsset(AssetRequest request) {
         Guards.requireNonNull(request, "configuration is required");
         requireText(request.reason(), "reason", 500);
@@ -114,7 +105,6 @@ public class AssetConfigurationController {
         }
         return request;
     }
-
     private static NetworkRequest validateNetwork(NetworkRequest request) {
         Guards.requireNonNull(request, "configuration is required");
         requireText(request.reason(), "reason", 500);
@@ -134,7 +124,6 @@ public class AssetConfigurationController {
         Guards.rejectIf(request.specialTips() != null && request.specialTips().length() > 500, "specialTips length must not exceed 500");
         return request;
     }
-
     private static void requireText(String value, String field, int max) {
         Guards.rejectIf(Guards.isBlank(value) || value.length() > max || !value.equals(value.trim()), "invalid " + field);
     }

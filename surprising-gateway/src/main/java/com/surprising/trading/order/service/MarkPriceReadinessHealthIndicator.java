@@ -12,13 +12,10 @@ import org.springframework.stereotype.Component;
 public class MarkPriceReadinessHealthIndicator implements HealthIndicator {
     private final LatestMarkPriceCache cache;
     private final MarkPriceConsumerProperties properties;
-
-    public MarkPriceReadinessHealthIndicator(LatestMarkPriceCache cache,
-                                             MarkPriceConsumerProperties properties) {
+    public MarkPriceReadinessHealthIndicator(LatestMarkPriceCache cache, MarkPriceConsumerProperties properties) {
         this.cache = cache;
         this.properties = properties;
     }
-
     @Override
     public Health health() {
         List<String> requiredSymbols = properties.getRequiredInstrumentIds();

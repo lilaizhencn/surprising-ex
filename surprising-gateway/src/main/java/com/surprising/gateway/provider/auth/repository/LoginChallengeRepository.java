@@ -28,8 +28,7 @@ public class LoginChallengeRepository {
                   window_start=CASE WHEN gateway_login_challenges.window_start<=? THEN EXCLUDED.window_start ELSE gateway_login_challenges.window_start END
                 WHERE gateway_login_challenges.issued_at<=?
                   AND (gateway_login_challenges.window_start<=? OR (gateway_login_challenges.attempts<5 AND gateway_login_challenges.issued<10))
-                """, userId, purpose, tokenHash, fingerprint, methods, emailHash, phoneHash, destination,
-                now.plusSeconds(300), now, now, targetEnabled,
+                """, userId, purpose, tokenHash, fingerprint, methods, emailHash, phoneHash, destination, now.plusSeconds(300), now, now, targetEnabled,
                 windowCutoff, windowCutoff, windowCutoff, now.minusSeconds(60), windowCutoff) == 1;
     }
     public void failed(String tokenHash) {

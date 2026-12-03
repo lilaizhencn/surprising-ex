@@ -11,8 +11,6 @@ import org.springframework.stereotype.Component;
 @DependsOn("priceBusinessSettingsService")
 public class MarkPriceMaintenanceTask {
     private final MarkPriceService markPriceService;
-
     public MarkPriceMaintenanceTask(MarkPriceService markPriceService) { this.markPriceService = markPriceService; }
-
     public void publishMarkPrices() { markPriceService.publishMarkPrices(); }
 }

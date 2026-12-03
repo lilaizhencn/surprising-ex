@@ -103,8 +103,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                         ResponseStatus.REJECTED, ResponseStatus.REJECTED, failure, commandCount)));
                 return;
             }
-            var result = LiquidationQueries.workPage(owner.productLine(), requested, ids, actions,
-                    receipts, continuation, sourceComplete);
+            var result = LiquidationQueries.workPage(owner.productLine(), requested, ids, actions, receipts, continuation, sourceComplete);
             if (requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE) {
                 var allocations = InsuranceAllocationPolicy.allocations(ledger, claims);
                 result = LiquidationQueries.insuranceRecommendations(result, allocations);
@@ -114,8 +113,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
             response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
                     CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
         } catch (IllegalArgumentException | ArithmeticException invalid) {
-            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.INVALID_COMMAND, commandCount);
+            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.INVALID_COMMAND, commandCount);
         }
         complete(CoreQueryService.QueryResult.encoded(response));
     }

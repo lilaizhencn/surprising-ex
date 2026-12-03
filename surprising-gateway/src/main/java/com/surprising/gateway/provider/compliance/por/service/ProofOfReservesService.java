@@ -19,16 +19,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class ProofOfReservesService {
     private static final Logger log = LoggerFactory.getLogger(ProofOfReservesService.class);
-
     private final Map<String, PorSnapshotSummary> snapshots = new ConcurrentHashMap<>();
     private final Map<Long, UserPorProofResponse> userProofs = new ConcurrentHashMap<>();
     private final JpaSqlOperations jdbcTemplate;
     private final ReentrantLock snapshotLock = new ReentrantLock();
     private final AtomicLong snapshotSequence = new AtomicLong(0);
     private volatile String latestSnapshotId;
-
     public ProofOfReservesService() { this(null); }
-
     @org.springframework.beans.factory.annotation.Autowired
     public ProofOfReservesService(@org.springframework.beans.factory.annotation.Autowired(required = false) @Nullable JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -47,7 +44,6 @@ public class ProofOfReservesService {
             snapshotLock.unlock();
         }
     }
-
     private PorSnapshotSummary generateSnapshotLocked(Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
         String snapshotId = nextSnapshotId();
         Instant now = Instant.now();
@@ -105,9 +101,7 @@ public class ProofOfReservesService {
                 snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm / 10000.0);
         return summary;
     }
-
     public PorSnapshotSummary getLatestSummary() { return snapshots.get(latestSnapshotId); }
-
     public List<PorSnapshotSummary> listSnapshots() {
         return snapshots.values().stream()
                 .sorted(Comparator.comparing(PorSnapshotSummary::snapshotTime).reversed()
@@ -168,23 +162,19 @@ public class ProofOfReservesService {
             snapshotLock.unlock();
         }
     }
-
     private PorSnapshotSummary recordEmptySnapshot() {
         String snapshotId = nextSnapshotId();
         Instant now = Instant.now();
-        PorSnapshotSummary summary = new PorSnapshotSummary(
-                snapshotId, sha256("empty"), 0L, 0L, 0L, 0, now
+        PorSnapshotSummary summary = new PorSnapshotSummary(snapshotId, sha256("empty"), 0L, 0L, 0L, 0, now
         );
         userProofs.clear();
         snapshots.put(snapshotId, summary);
         latestSnapshotId = snapshotId;
         return summary;
     }
-
     private String nextSnapshotId() {
         return "por-" + System.currentTimeMillis() + "-" + snapshotSequence.incrementAndGet();
     }
-
     public UserPorProofResponse getUserProof(long userId) {
         UserPorProofResponse proof = userProofs.get(userId);
         if (proof == null) { throw new NoSuchElementException("PoR proof not found for user: " + userId); }
@@ -209,13 +199,10 @@ public class ProofOfReservesService {
         boolean valid = request.rootHash().equalsIgnoreCase(currentHash);
         return new VerifyPorProofResponse(valid, currentHash, request.rootHash());
     }
-
     public static String hashLeaf(long userId, String nonce, long balanceUsd) {
         return sha256("leaf:" + userId + ":" + nonce + ":" + balanceUsd);
     }
-
     public static String hashPair(String left, String right) { return sha256(left + right); }
-
     private static String sha256(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

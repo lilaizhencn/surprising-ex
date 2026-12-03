@@ -30,15 +30,12 @@ public class OrderService {
     private final BracketOrderDispatcher bracketOrderDispatcher;
     private final OrderQueryService queries;
     private final OrderBatchService batchOps;
-
     public OrderService(TradingOrderProperties properties, OrderValidator orderValidator,
                         OrderAeronGateway aeron, AeronOrderProjectionRepository aeronOrderProjection,
                         MatchingMarketDataService bboOrderBook, TradingMetricsService tradingMetrics,
                         TradeProjectionRepository tradeProjection, ValkeyUserQueries realtimeQueries) {
-        this(properties, orderValidator, aeron, aeronOrderProjection, bboOrderBook,
-                tradingMetrics, tradeProjection, realtimeQueries, null);
+        this(properties, orderValidator, aeron, aeronOrderProjection, bboOrderBook, tradingMetrics, tradeProjection, realtimeQueries, null);
     }
-
     @Autowired
     public OrderService(TradingOrderProperties properties, OrderValidator orderValidator,
                         OrderAeronGateway aeron, AeronOrderProjectionRepository aeronOrderProjection,
@@ -46,13 +43,10 @@ public class OrderService {
                         TradeProjectionRepository tradeProjection, ValkeyUserQueries realtimeQueries,
                         @Autowired(required = false) BracketOrderDispatcher bracketOrderDispatcher) {
         this(properties, orderValidator, aeron, bboOrderBook, bracketOrderDispatcher,
-                new OrderQueryService(properties, aeron, aeronOrderProjection,
-                        tradingMetrics, tradeProjection, realtimeQueries));
+                new OrderQueryService(properties, aeron, aeronOrderProjection, tradingMetrics, tradeProjection, realtimeQueries));
     }
-
     public OrderService(TradingOrderProperties properties, OrderValidator orderValidator,
-                        OrderAeronGateway aeron, MatchingMarketDataService bboOrderBook,
-                        BracketOrderDispatcher bracketOrderDispatcher,
+                        OrderAeronGateway aeron, MatchingMarketDataService bboOrderBook, BracketOrderDispatcher bracketOrderDispatcher,
                         OrderQueryService queries) {
         this.properties = properties;
         this.orderValidator = orderValidator;
@@ -62,25 +56,19 @@ public class OrderService {
         this.queries = queries;
         this.batchOps = new OrderBatchService(this, queries);
     }
-
     OrderQueryService queries() { return queries; }
-
     public ObjectNode tradingMetrics(int window, int limit, ProductLine requestedProduct) {
         return queries.tradingMetrics(window, limit, requestedProduct);
     }
-
     public TradeFillQueryResponse ownFills(long userId, String instrumentId,
             Long orderId, Long startTime, Long endTime, int limit, TradeReadCursor.Fill cursor) {
         return queries.ownFills(userId, instrumentId, orderId, startTime, endTime, limit, cursor);
     }
-
     public AdminTradeQueryResponse adminTrades(Long userId, String instrumentId,
             Long orderId, int limit, TradeReadCursor.Execution cursor, boolean ascending, ProductLine requestedProduct) {
         return queries.adminTrades(userId, instrumentId, orderId, limit, cursor, ascending, requestedProduct);
     }
-
     public OrderPriceProtectionResponse priceProtection() { return queries.priceProtection(); }
-
     public OrderResponse place(PlaceOrderRequest request) {
         requireAeron();
         PlaceOrderRequest prepared = prepareOrder(request);
@@ -90,25 +78,21 @@ public class OrderService {
         }
         return response;
     }
-
     OrderResponse placeAlgoChild(PlaceOrderRequest request) {
         requireAeron();
         return submitPlaceOrder(prepareOrder(request, true));
     }
-
     public OrderCommandReceipt placeCommand(PlaceOrderRequest request) {
         requireAeron();
         PlaceOrderRequest prepared = prepareOrder(request);
         return registerBracket(prepared, receipt(submitPlaceCommand(prepared)));
     }
-
     public CompletionStage<OrderCommandReceipt> placeCommandAsync(PlaceOrderRequest request) {
         requireAeron();
         PlaceOrderRequest prepared = prepareOrder(request);
         return submitPlaceCommandAsync(prepared)
                 .thenApply(execution -> registerBracket(prepared, receipt(execution)));
     }
-
     private OrderCommandReceipt registerBracket(PlaceOrderRequest prepared, OrderCommandReceipt receipt) {
         if (bracketOrderDispatcher != null && prepared.hasBracketOrders() && receipt != null
                 && receipt.result() instanceof OrderResponse order) {
@@ -116,46 +100,32 @@ public class OrderService {
         }
         return receipt;
     }
-
     OrderResponse submitPlaceOrder(PlaceOrderRequest request) {
         CommandExecution execution = submitPlaceCommand(request);
-        return requireOrder(commandOrder(terminalResponse(execution), execution.prospectiveOrderIds().getFirst()),
-                "placed order missing");
+        return requireOrder(commandOrder(terminalResponse(execution), execution.prospectiveOrderIds().getFirst()), "placed order missing");
     }
-
     CommandExecution submitPlaceCommand(PlaceOrderRequest request) { return submit(preparePlace(request)); }
-
     CompletionStage<CommandExecution> submitPlaceCommandAsync(PlaceOrderRequest request) {
         return submitAsync(preparePlace(request));
     }
-
     private PreparedCommand preparePlace(PlaceOrderRequest request) {
         String clientOrderId = requireClientKey(request.clientOrderId(), "clientOrderId");
         ProductLine productLine = configuredProductLine();
         long orderId = StableOrderIdentity.orderId(productLine, request.userId(), clientOrderId);
-        return new PreparedCommand(
-                CoreMessageType.PLACE_ORDER,
-                StableOrderIdentity.commandId(productLine, request.userId(), clientOrderId),
-                request.userId(),
-                TradingCommandCodec.encodePlaceOrder(buildPlaceCommand(orderId, request)),
-                List.of(orderId),
+        return new PreparedCommand(CoreMessageType.PLACE_ORDER, StableOrderIdentity.commandId(productLine, request.userId(), clientOrderId),
+                request.userId(), TradingCommandCodec.encodePlaceOrder(buildPlaceCommand(orderId, request)), List.of(orderId),
                 CommandKind.PLACE);
     }
-
     CommandExecution submit(PreparedCommand command) {
         CoreCommandOutcome outcome = requireAeron().commandOutcome(
                 command.type(), command.commandId(), command.userId(), command.payload());
         return new CommandExecution(command.commandId(), command.orderIds(), outcome, command.kind());
     }
-
     CompletionStage<CommandExecution> submitAsync(PreparedCommand command) {
-        return requireAeron().commandOutcomeAsync(
-                        command.type(), command.commandId(), command.userId(), command.payload())
+        return requireAeron().commandOutcomeAsync(command.type(), command.commandId(), command.userId(), command.payload())
                 .thenApply(outcome -> new CommandExecution(command.commandId(), command.orderIds(), outcome, command.kind()));
     }
-
     PlaceOrderRequest prepareOrder(PlaceOrderRequest request) { return prepareOrder(request, false); }
-
     private PlaceOrderRequest prepareOrder(PlaceOrderRequest request, boolean algoChild) {
         PlaceOrderRequest normalized = normalize(request);
         Guards.rejectIf(normalized.clientOrderId().startsWith("algo-") != algoChild, "clientOrderId uses the reserved algo child namespace");
@@ -168,44 +138,35 @@ public class OrderService {
         }
         return normalized;
     }
-
     public OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) { return batchOps.placeBatch(request); }
-
     public OrderCommandReceipt placeBatchCommand(BatchPlaceOrderRequest request) {
         return batchOps.placeBatchCommand(request);
     }
-
     public CompletionStage<OrderCommandReceipt> placeBatchCommandAsync(BatchPlaceOrderRequest request) {
         return batchOps.placeBatchCommandAsync(request);
     }
-
     CommandExecution submitPlaceBatchCommand(String batchKey, List<PlaceOrderRequest> requests) {
         return batchOps.submitPlaceBatchCommand(batchKey, requests);
     }
-
     CompletionStage<CommandExecution> submitPlaceBatchCommandAsync(String batchKey, List<PlaceOrderRequest> requests) {
         return batchOps.submitPlaceBatchCommandAsync(batchKey, requests);
     }
-
     public TestOrderResponse test(PlaceOrderRequest request) {
         PlaceOrderRequest normalized = normalize(request);
         ValidationResult validation = orderValidator.validate(normalized);
         if (!validation.accepted()) { return testRejected(validation, "ORDER_RULES"); }
         return dryRunOpeningFunds(normalized, validation);
     }
-
     public OrderAeronGateway.PreflightResult preflight(PlaceOrderRequest request) {
         ProductLine productLine = configuredProductLine();
         long orderId = StableOrderIdentity.orderId(productLine, request.userId(),
                 requireClientKey(request.clientOrderId(), "clientOrderId"));
         return requireAeron().preflight(request.userId(), buildPlaceCommand(orderId, request));
     }
-
     public AmendOrderResponse replace(OrderResponse original, PlaceOrderRequest replacement) {
         String clientOrderId = requireClientKey(replacement.clientOrderId(), "clientOrderId");
         ProductLine productLine = configuredProductLine();
-        long replacementOrderId = StableOrderIdentity.replacementOrderId(
-                productLine, replacement.userId(), clientOrderId);
+        long replacementOrderId = StableOrderIdentity.replacementOrderId(productLine, replacement.userId(), clientOrderId);
         PlaceOrderCommand replacementCommand = buildPlaceCommand(replacementOrderId, replacement);
         UUID commandId = StableOrderIdentity.replacementCommandId(productLine, replacement.userId(), clientOrderId);
         var response = requireAeron().commandOutcome(CoreMessageType.REPLACE_ORDER, commandId, replacement.userId(),
@@ -214,16 +175,13 @@ public class OrderService {
                         List.of(original.orderId(), replacementOrderId), response, CommandKind.REPLACE)),
                 original.orderId(), replacementOrderId, "replaced original order missing", "replacement order missing", "order replaced");
     }
-
     public AmendOrderResponse amend(AmendOrderRequest request) {
         requireAeron();
         AmendOrderRequest normalized = OrderRequestNormalizer.normalizeAmend(request);
         CommandExecution execution = submitReplaceCommand(normalized);
-        return toAmendResponse(terminalResponse(execution),
-                normalized.orderId(), execution.prospectiveOrderIds().getLast(),
+        return toAmendResponse(terminalResponse(execution), normalized.orderId(), execution.prospectiveOrderIds().getLast(),
                 "amended original order missing", "amended replacement order missing", "order amended");
     }
-
     private AmendOrderResponse toAmendResponse(CoreResponse responseValue, long originalId, long replacementId,
                                                String missingOriginal, String missingReplacement, String okMessage) {
         CoreCommandResultView result = requireCommandResult(responseValue);
@@ -231,28 +189,21 @@ public class OrderService {
                 .filter(value -> value.orderId() == originalId).findFirst().orElse(null);
         CoreOrderStateView placedView = result.orders().stream()
                 .filter(value -> value.orderId() == replacementId).findFirst().orElse(null);
-        return new AmendOrderResponse(
-                requireOrder(canceledView, missingOriginal),
-                requireOrder(placedView, missingReplacement), true,
+        return new AmendOrderResponse(requireOrder(canceledView, missingOriginal), requireOrder(placedView, missingReplacement), true,
                 placedView.status().equals("REJECTED") ? "replacement rejected" : okMessage);
     }
-
     public OrderCommandReceipt amendCommand(AmendOrderRequest request) {
         requireAeron();
         return receipt(submitReplaceCommand(OrderRequestNormalizer.normalizeAmend(request)));
     }
-
     public CompletionStage<OrderCommandReceipt> amendCommandAsync(AmendOrderRequest request) {
         requireAeron();
         return submitReplaceCommandAsync(OrderRequestNormalizer.normalizeAmend(request)).thenApply(this::receipt);
     }
-
     CommandExecution submitReplaceCommand(AmendOrderRequest request) { return submit(prepareAmend(request)); }
-
     CompletionStage<CommandExecution> submitReplaceCommandAsync(AmendOrderRequest request) {
         return submitAsync(prepareAmend(request));
     }
-
     private PreparedCommand prepareAmend(AmendOrderRequest request) {
         String clientOrderId = requireClientKey(request.newClientOrderId(), "newClientOrderId");
         String clientRequestId = requireClientKey(request.clientRequestId(), "clientRequestId");
@@ -261,33 +212,23 @@ public class OrderService {
         AmendOrderCommand command = new AmendOrderCommand(request.orderId(), replacementOrderId,
                 clientOrderId, request.priceTicks(), request.quantitySteps(),
                 request.timeInForce() == null ? null : timeInForce(request.timeInForce()), request.postOnly());
-        return new PreparedCommand(
-                CoreMessageType.AMEND_ORDER,
-                StableOrderIdentity.replacementCommandId(productLine, request.userId(), clientRequestId),
-                request.userId(),
-                TradingCommandCodec.encodeAmendOrder(command),
-                List.of(request.orderId(), replacementOrderId),
-                CommandKind.AMEND);
+        return new PreparedCommand(CoreMessageType.AMEND_ORDER,
+                StableOrderIdentity.replacementCommandId(productLine, request.userId(), clientRequestId), request.userId(),
+                TradingCommandCodec.encodeAmendOrder(command), List.of(request.orderId(), replacementOrderId), CommandKind.AMEND);
     }
-
     public AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) { return batchOps.amendBatch(request); }
-
     public OrderCommandReceipt amendBatchCommand(BatchAmendOrdersRequest request) {
         return batchOps.amendBatchCommand(request);
     }
-
     public CompletionStage<OrderCommandReceipt> amendBatchCommandAsync(BatchAmendOrdersRequest request) {
         return batchOps.amendBatchCommandAsync(request);
     }
-
     CommandExecution submitAmendBatchCommand(String batchKey, List<AmendOrderRequest> requests) {
         return batchOps.submitAmendBatchCommand(batchKey, requests);
     }
-
     CompletionStage<CommandExecution> submitAmendBatchCommandAsync(String batchKey, List<AmendOrderRequest> requests) {
         return batchOps.submitAmendBatchCommandAsync(batchKey, requests);
     }
-
     public OrderResponse closePosition(ClosePositionRequest request) {
         Guards.requireNonNull(request, "close position request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
@@ -296,37 +237,20 @@ public class OrderService {
         MarginMode marginMode = MarginMode.defaultIfNull(request.marginMode());
         PositionSide positionSide = PositionSide.defaultIfNull(request.positionSide());
         ProductLine productLine = currentProductLine();
-        long quantity = requireClosePosition(
-                productLine, request.userId(), instrumentId, marginMode, positionSide);
+        long quantity = requireClosePosition(productLine, request.userId(), instrumentId, marginMode, positionSide);
         Guards.rejectStateIf(quantity == 0L, "open position not found");
         OrderSide closeSide = quantity > 0L ? OrderSide.SELL : OrderSide.BUY;
-        PlaceOrderRequest closeOrder = new PlaceOrderRequest(
-                request.userId(),
-                clientOrderId,
-                instrumentId,
-                closeSide,
-                OrderType.MARKET,
-                TimeInForce.IOC,
-                0L,
-                Math.absExact(quantity),
-                marginMode,
-                positionSide,
-                true,
-                false);
+        PlaceOrderRequest closeOrder = new PlaceOrderRequest(request.userId(), clientOrderId, instrumentId, closeSide, OrderType.MARKET,
+                TimeInForce.IOC, 0L, Math.absExact(quantity), marginMode, positionSide, true, false);
         return place(closeOrder);
     }
-
-    long requireClosePosition(ProductLine line, long userId, String instrumentId,
-                              MarginMode mode, PositionSide side) {
+    long requireClosePosition(ProductLine line, long userId, String instrumentId, MarginMode mode, PositionSide side) {
         Guards.requireNonNull(line, "product line is required");
         if (line == ProductLine.SPOT) throw new IllegalStateException("open position not found");
         CoreUserStateView state = requireAeron().userState(userId);
         Guards.rejectStateIf(state == null, "Aeron user state not found: " + userId);
         if (state.productLine() != line) throw new IllegalStateException("Aeron user product line mismatch");
-        if (state.positionMode() == com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.HEDGE
-                && !PositionSide.defaultIfNull(side).isHedgeSide()) {
-            throw new IllegalArgumentException("positionSide LONG or SHORT is required in HEDGE position mode");
-        }
+        Guards.rejectIf(state.positionMode() == com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.HEDGE && !PositionSide.defaultIfNull(side).isHedgeSide(), "positionSide LONG or SHORT is required in HEDGE position mode");
         MarginMode normalizedMode = MarginMode.defaultIfNull(mode);
         PositionSide normalizedSide = PositionSide.defaultIfNull(side);
         for (CorePositionView position : state.positions()) {
@@ -337,102 +261,75 @@ public class OrderService {
         }
         throw new IllegalStateException("open position not found");
     }
-
-    private TestOrderResponse dryRunOpeningFunds(PlaceOrderRequest request,
-                                                 ValidationResult validation) {
+    private TestOrderResponse dryRunOpeningFunds(PlaceOrderRequest request, ValidationResult validation) {
         OrderAeronGateway.PreflightResult result = preflight(request);
         if (!result.accepted()) {
             return new TestOrderResponse(false, result.resultCode().name(), validation.instrumentChangeId(),
                     "CORE_PREFLIGHT", currentProductLine().accountTypeCode(), null, 0L);
         }
         return new TestOrderResponse(true, null, validation.instrumentChangeId(), "ACCEPTED",
-                currentProductLine().accountTypeCode(), result.view().reservationAsset(),
-                result.view().reservedUnits());
+                currentProductLine().accountTypeCode(), result.view().reservationAsset(), result.view().reservedUnits());
     }
-
     public OrderResponse cancel(CancelOrderRequest request) {
         Guards.rejectIf(request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
         return cancelById(request.userId(), request.orderId());
     }
-
     OrderResponse cancelById(long userId, long orderId) {
         CommandExecution execution = submitCancelCommand(userId, orderId);
         CoreOrderStateView responseOrder = commandOrder(terminalResponse(execution), orderId);
         return requireOrder(responseOrder, "canceled order missing");
     }
-
     public OrderCommandReceipt cancelCommand(CancelOrderRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
         requireAeron();
         return receipt(submitCancelCommand(request.userId(), request.orderId()));
     }
-
     public CompletionStage<OrderCommandReceipt> cancelCommandAsync(CancelOrderRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
         requireAeron();
         return submitCancelCommandAsync(request.userId(), request.orderId()).thenApply(this::receipt);
     }
-
     CommandExecution submitCancelCommand(long userId, long orderId) { return submit(prepareCancel(userId, orderId)); }
-
     CompletionStage<CommandExecution> submitCancelCommandAsync(long userId, long orderId) {
         return submitAsync(prepareCancel(userId, orderId));
     }
-
     private PreparedCommand prepareCancel(long userId, long orderId) {
-        return new PreparedCommand(
-                CoreMessageType.CANCEL_ORDER,
-                StableOrderIdentity.commandId(configuredProductLine(), userId, "cancel:" + orderId),
-                userId,
-                TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(orderId)),
-                List.of(orderId),
-                CommandKind.CANCEL);
+        return new PreparedCommand(CoreMessageType.CANCEL_ORDER,
+                StableOrderIdentity.commandId(configuredProductLine(), userId, "cancel:" + orderId), userId,
+                TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(orderId)), List.of(orderId), CommandKind.CANCEL);
     }
-
     public OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) { return batchOps.cancelBatch(request); }
-
     public OrderCommandReceipt cancelBatchCommand(BatchCancelOrdersRequest request) {
         return batchOps.cancelBatchCommand(request);
     }
-
     public CompletionStage<OrderCommandReceipt> cancelBatchCommandAsync(BatchCancelOrdersRequest request) {
         return batchOps.cancelBatchCommandAsync(request);
     }
-
     CommandExecution submitCancelBatchCommand(String batchKey, List<CancelOrderRequest> requests) {
         return batchOps.submitCancelBatchCommand(batchKey, requests);
     }
-
     CompletionStage<CommandExecution> submitCancelBatchCommandAsync(String batchKey, List<CancelOrderRequest> requests) {
         return batchOps.submitCancelBatchCommandAsync(batchKey, requests);
     }
-
     public OrderCommandReceipt commandResult(long userId, UUID commandId) {
         return queries.commandResult(userId, commandId);
     }
-
     public OrderCommandReceipt commandResultFromCore(UUID commandId) {
         return queries.commandResultFromCore(commandId);
     }
-
     public OrderSubmissionResponse submission(long userId, String clientOrderId) {
         return queries.submission(userId, clientOrderId);
     }
-
     public CancellationPlanResponse cancellationPlan(long userId, String instrumentId) {
         return queries.cancellationPlan(userId, instrumentId);
     }
-
     public OrderCommandReceipt cancellationBatch(long userId, String batchKey) {
         return queries.cancellationBatch(userId, batchKey);
     }
-
     public OrderCommandReceipt amendment(long userId, String clientRequestId) {
         return queries.amendment(userId, clientRequestId);
     }
-
     public OrderCommandReceipt cancellation(long userId, long orderId) { return queries.cancellation(userId, orderId); }
-
     public OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
         return batchOps.cancelOpenOrders(request);
     }
@@ -441,80 +338,45 @@ public class OrderService {
     OrderBatchResponse cancelTimerOrders(long userId, String instrumentId, int limit) {
         return batchOps.cancelTimerOrders(userId, instrumentId, limit);
     }
-
     public List<OrderResponse> openOrdersFromCore(long userId, String instrumentId, long beforeOrderId, int limit) {
         return queries.openOrdersFromCore(userId, instrumentId, beforeOrderId, limit);
     }
-
     public List<OrderResponse> lifecycleOpenOrders(String instrumentId, int limit) {
         return queries.lifecycleOpenOrders(instrumentId, limit);
     }
-
     public OrderResponse get(long userId, long orderId) { return get(userId, orderId, null); }
-
     public OrderResponse get(long userId, long orderId, Long minExportSequence) {
         return queries.get(userId, orderId, minExportSequence);
     }
-
     public OrderResponse getByClientOrderId(long userId, String clientOrderId) {
         return getByClientOrderId(userId, clientOrderId, null);
     }
-
     public OrderResponse getByClientOrderId(long userId, String clientOrderId, Long minExportSequence) {
         return queries.getByClientOrderId(userId, clientOrderId, minExportSequence);
     }
-
-    public OrderQueryResponse openOrders(long userId, String instrumentId, ActiveOrderPageQuery query,
-                                         Long minExportSequence) {
+    public OrderQueryResponse openOrders(long userId, String instrumentId, ActiveOrderPageQuery query, Long minExportSequence) {
         return queries.openOrders(userId, instrumentId, query, minExportSequence);
     }
-
-    public OrderQueryResponse historyOrders(long userId,
-                                            String instrumentId,
-                                            int limit,
-                                            Long minimumOrderId,
-                                            Long startTimeMillis,
+    public OrderQueryResponse historyOrders(long userId, String instrumentId, int limit, Long minimumOrderId, Long startTimeMillis,
                                             Long endTimeMillis) {
         return historyOrders(userId, instrumentId, limit, minimumOrderId, startTimeMillis, endTimeMillis, null, null, null);
     }
-
-    public OrderQueryResponse historyOrders(long userId,
-                                            String instrumentId,
-                                            int limit,
-                                            Long minimumOrderId,
-                                            Long startTimeMillis,
-                                            Long endTimeMillis,
-                                            String cursor,
-                                            Long minExportSequence, String status) {
+    public OrderQueryResponse historyOrders(long userId, String instrumentId, int limit, Long minimumOrderId, Long startTimeMillis,
+                                            Long endTimeMillis, String cursor, Long minExportSequence, String status) {
         return queries.historyOrders(userId, instrumentId, limit, minimumOrderId,
                 startTimeMillis, endTimeMillis, cursor, minExportSequence, status);
     }
-
     public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId, int limit) {
         return adminOrders(userId, instrumentId, status, orderId, limit, null, null, null);
     }
-
-    public OrderQueryResponse adminOrders(Long userId,
-                                          String instrumentId,
-                                          String status,
-                                          Long orderId,
-                                          int limit,
-                                          String cursor,
+    public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId, int limit, String cursor,
                                           String sort) {
         return adminOrders(userId, instrumentId, status, orderId, limit, cursor, sort, null);
     }
-
-    public OrderQueryResponse adminOrders(Long userId,
-                                          String instrumentId,
-                                          String status,
-                                          Long orderId,
-                                          int limit,
-                                          String cursor,
-                                          String sort,
-                                          ProductLine productLine) {
+    public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId, int limit, String cursor,
+                                          String sort, ProductLine productLine) {
         return queries.adminOrders(userId, instrumentId, status, orderId, limit, cursor, sort, productLine);
     }
-
     PlaceOrderCommand buildPlaceCommand(long orderId, PlaceOrderRequest request) {
         long limitPriceTicks = request.orderType() == OrderType.LIMIT ? request.priceTicks() : 0;
         if (request.orderType() == OrderType.MARKET && configuredProductLine() == ProductLine.SPOT) {
@@ -531,106 +393,72 @@ public class OrderService {
                 orderType(request.orderType()), timeInForce(request.timeInForce()), request.postOnly(),
                 requireClientKey(request.clientOrderId(), "clientOrderId"));
     }
-
     public OrderCommandReceipt receipt(CommandExecution execution) {
         if (execution.outcome() instanceof CoreCommandOutcome.Terminal terminal) {
             CoreResponse response = terminal.response();
             if (response.resultCode() == CoreResultCode.MATCHING_PENDING) {
                 return new OrderCommandReceipt(execution.commandId(), "MATCHING_PENDING",
-                        CoreResultCode.MATCHING_PENDING.name(), "matching pending",
-                        commandResultUrl(execution.commandId()),
+                        CoreResultCode.MATCHING_PENDING.name(), "matching pending", commandResultUrl(execution.commandId()),
                         execution.prospectiveOrderIds(), null, null);
             }
             OrderCommandResult result = decodeResult(execution.kind(), execution.prospectiveOrderIds(), response.data());
             return new OrderCommandReceipt(execution.commandId(), "TERMINAL", response.resultCode().name(),
                     response.resultCode() == CoreResultCode.NONE ? "completed" : response.resultCode().name(),
-                    commandResultUrl(execution.commandId()), execution.prospectiveOrderIds(),
-                    result, null);
+                    commandResultUrl(execution.commandId()), execution.prospectiveOrderIds(), result, null);
         }
         if (execution.outcome() instanceof CoreCommandOutcome.ResultUnknown) {
             return new OrderCommandReceipt(execution.commandId(), "RESULT_UNKNOWN", "RESULT_UNKNOWN",
-                    "command result is unknown", commandResultUrl(execution.commandId()),
-                    execution.prospectiveOrderIds(), null, null);
+                    "command result is unknown", commandResultUrl(execution.commandId()), execution.prospectiveOrderIds(), null, null);
         }
         CoreCommandOutcome.NotAccepted rejection = (CoreCommandOutcome.NotAccepted) execution.outcome();
         return new OrderCommandReceipt(execution.commandId(), "NOT_ACCEPTED", rejection.reason().name(),
-                rejection.reason().name(), null, execution.prospectiveOrderIds(), null,
-                rejection.rawOfferResult());
+                rejection.reason().name(), null, execution.prospectiveOrderIds(), null, rejection.rawOfferResult());
     }
-
     private String commandResultUrl(UUID commandId) { return commandResultUrl(configuredProductLine(), commandId); }
-
     static String commandResultUrl(ProductLine productLine, UUID commandId) {
         return OrderCommandReceipt.commandResultUrl(commandId) + "?productLine=" + productLine.name();
     }
-
     static UUID batchCommandId(ProductLine productLine, long userId, String kind, String batchKey) {
         return StableOrderIdentity.commandId(productLine, userId, "batch:" + kind + ':' + batchKey);
     }
-
     ProductLine configuredProductLine() { return requireProductLine(properties.getProductLine()); }
-
     private static ProductLine requireProductLine(ProductLine productLine) {
         Guards.rejectStateIf(productLine == null, "trading provider product line is required");
         return productLine;
     }
-
     OrderAeronGateway requireAeron() {
         Guards.rejectStateIf(aeron == null, "Aeron order gateway is required");
         return aeron;
     }
-
     ProductLine requireCurrentProductLine(ProductLine productLine) {
         Guards.rejectIf(productLine != currentProductLine(), "product line does not match this order core");
         return productLine;
     }
-
     private TestOrderResponse testRejected(ValidationResult validation, String stage) {
-        return new TestOrderResponse(false, validation.rejectReason(), validation.instrumentChangeId(),
-                stage, null, null, 0L);
+        return new TestOrderResponse(false, validation.rejectReason(), validation.instrumentChangeId(), stage, null, null, 0L);
     }
-
     List<OrderBatchItemResponse> cancelOrderChunks(List<CancelOrderRequest> requests) {
         return batchOps.cancelOrderChunks(requests);
     }
-
     private PlaceOrderRequest normalize(PlaceOrderRequest request) {
         return OrderRequestNormalizer.normalize(request, currentProductLine(), bboOrderBook);
     }
-
     static String normalizeInstrumentId(String instrumentId) {
         return OrderRequestNormalizer.normalizeInstrumentId(instrumentId);
     }
-
     private String normalizeClientOrderId(String clientOrderId) {
         return OrderRequestNormalizer.normalizeClientOrderId(clientOrderId);
     }
-
     static void requireOrderId(long orderId) { OrderRequestNormalizer.requireOrderId(orderId); }
-
     public ProductLine currentProductLine() { return properties.getProductLine(); }
-
-    record PreparedCommand(CoreMessageType type, UUID commandId, long userId,
-                           byte[] payload, List<Long> orderIds, CommandKind kind) {
+    record PreparedCommand(CoreMessageType type, UUID commandId, long userId, byte[] payload, List<Long> orderIds, CommandKind kind) {
     }
-
     public enum CommandKind {
-        PLACE,
-        CANCEL,
-        REPLACE,
-        AMEND,
-        PLACE_BATCH,
-        CANCEL_BATCH,
-        AMEND_BATCH
+        PLACE, CANCEL, REPLACE, AMEND, PLACE_BATCH, CANCEL_BATCH, AMEND_BATCH
     }
-
-    public record CommandExecution(UUID commandId, List<Long> prospectiveOrderIds,
-                                   CoreCommandOutcome outcome, CommandKind kind) {
+    public record CommandExecution(UUID commandId, List<Long> prospectiveOrderIds, CoreCommandOutcome outcome, CommandKind kind) {
         public CommandExecution {
-            if (commandId == null || Guards.isEmpty(prospectiveOrderIds)
-                    || outcome == null || kind == null) {
-                throw new IllegalArgumentException("invalid order command execution");
-            }
+            Guards.rejectIf(commandId == null || Guards.isEmpty(prospectiveOrderIds) || outcome == null || kind == null, "invalid order command execution");
             prospectiveOrderIds = List.copyOf(prospectiveOrderIds);
         }
     }

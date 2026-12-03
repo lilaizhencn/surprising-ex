@@ -32,10 +32,8 @@ public class C2cAdminReviewService {
     private final ComplianceService compliance;
     private final GatewayUserRepository users;
     private C2cProfileRepository profileRows;
-
     @Autowired(required = false)
     void setProfileRows(C2cProfileRepository profileRows) { this.profileRows = profileRows; }
-
     public C2cAdminReviewService(C2cAdminAccessService access,C2cMerchantRepository merchants,C2cAppealRepository appeals,
                           C2cPaymentAccountRepository paymentRows,C2cReportRepository reports,C2cMarketService markets,C2cAdsRepository adRows,C2cAdService ads,
                           C2cOrdersRepository orderRows,C2cOrderService orders,C2cPaymentAccountService payments,C2cQueryService queries,
@@ -43,7 +41,6 @@ public class C2cAdminReviewService {
         this.access=access;this.merchants=merchants;this.appeals=appeals;this.paymentRows=paymentRows;this.reports=reports;this.markets=markets;this.adRows=adRows;this.ads=ads;
         this.orderRows=orderRows;this.orders=orders;this.payments=payments;this.queries=queries;this.compliance=compliance;this.users=users;
     }
-
     @Transactional
     public Map<String,Object> merchant(String authorization,C2cAdminRequest request,byte[] body,long userId,MerchantDecision input) {
         var administrator=access.write(authorization,request,body);
@@ -69,7 +66,6 @@ public class C2cAdminReviewService {
         access.audit(administrator,request,body);
         return Map.of("userId",Long.toString(userId),"status",state,"tier",tier,"revision",Long.toString(current.revision()+1));
     }
-
     @Transactional
     public Map<String,Object> merchantAttributes(String authorization,C2cAdminRequest request,byte[] body,long userId,MerchantAttributesDecision input) {
         var administrator=access.write(authorization,request,body);
@@ -83,7 +79,6 @@ public class C2cAdminReviewService {
                 "freezeCompensation",input.freezeCompensation(),"bdContact",Objects.requireNonNullElse(bd, ""),
                 "revision",Long.toString(current.revision()+1));
     }
-
     @Transactional
     public Map<String,Object> payment(String authorization,C2cAdminRequest request,byte[] body,UUID id,PaymentDecision input) {
         var administrator=access.write(authorization,request,body);
@@ -97,7 +92,6 @@ public class C2cAdminReviewService {
         } else throw new IllegalArgumentException("收款审核操作无效");
         access.audit(administrator,request,body);return C2cViews.paymentAccount(payments.get(account.userId(),id,false));
     }
-
     @Transactional
     public Map<String,Object> paymentDetails(String authorization,C2cAdminRequest request,UUID id) {
         var administrator=access.read(authorization,true);var account=payment(id);
@@ -107,13 +101,11 @@ public class C2cAdminReviewService {
         result.put("kycExpiresAt",kyc==null || kyc.expiresAt()==null?null:kyc.expiresAt().toString());
         access.audit(administrator,request,null);return result;
     }
-
     public Map<String,Object> order(String authorization,UUID id) {access.read(authorization,false);return queries.adminOrder(id,false);}
     @Transactional
     public Map<String,Object> orderPayment(String authorization,C2cAdminRequest request,UUID id) {
         var administrator=access.read(authorization,true);var result=queries.adminOrder(id,true);access.audit(administrator,request,null);return result;
     }
-
     @Transactional
     public Map<String,Object> ad(String authorization,C2cAdminRequest request,byte[] body,UUID id,AdDecision input) {
         var administrator=access.write(authorization,request,body);
@@ -121,7 +113,6 @@ public class C2cAdminReviewService {
         var ad=ads.moderate(id,input.revision(),input.action());
         access.audit(administrator,request,body);return C2cViews.ad(ad,markets.market(ad.marketId(),false),true);
     }
-
     @Transactional
     public Map<String,Object> closeAd(String authorization,C2cAdminRequest request,byte[] body,UUID id,AdDecision input) {
         Guards.rejectIf(!"CLOSE".equals(input.action()), "强制关闭操作无效");
@@ -130,7 +121,6 @@ public class C2cAdminReviewService {
         var ad=ads.closeByAdministrator(id,input.revision());
         access.audit(approved.administrator(),request,body);return C2cViews.ad(ad,markets.market(ad.marketId(),false),true);
     }
-
     @Transactional
     public Map<String,Object> appeal(String authorization,C2cAdminRequest request,byte[] body,UUID id,AppealDecision input) {
         var approved=access.resolve(authorization,request,body);
@@ -140,7 +130,6 @@ public class C2cAdminReviewService {
         orders.resolveAppeal(id,input.decision(),input.reason(),approved.administrator().userId(),approved.approval().approvalId());
         access.audit(approved.administrator(),request,body);return queries.adminOrder(order.id(),false);
     }
-
     @Transactional
     public Map<String,Object> report(String authorization,C2cAdminRequest request,byte[] body,UUID id,ReportDecision input) {
         var administrator=access.write(authorization,request,body);
@@ -152,13 +141,11 @@ public class C2cAdminReviewService {
         reports.decide(id,input.decision(),input.reason(),administrator.userId());
         access.audit(administrator,request,body);return Map.of("reportId",id.toString(),"status",input.decision());
     }
-
     public C2cPage<Map<String,Object>> blacklistAppeals(String status,int limit,int offset) {
         if(profileRows==null) return new C2cPage<>(List.of(),false,offset);
         var rows=profileRows.adminBlacklistAppeals(status,limit+1,offset);
         return new C2cPage<>(rows.stream().limit(limit).toList(),rows.size()>limit,offset);
     }
-
     @Transactional
     public Map<String,Object> reviewBlacklistAppeal(String authorization,C2cAdminRequest request,byte[] body,long userId,ReportDecision input) {
         var administrator=access.write(authorization,request,body);

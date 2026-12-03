@@ -14,16 +14,13 @@ public class ResendEmailMessageSender implements EmailMessageSender {
     private final GatewayProperties properties;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
     private final HttpClient httpClient;
-
     @Autowired
-    public ResendEmailMessageSender(GatewayProperties properties,
-                                    com.surprising.gateway.provider.service.GatewayRequestLimits limits,
+    public ResendEmailMessageSender(GatewayProperties properties, com.surprising.gateway.provider.service.GatewayRequestLimits limits,
                                     HttpClient httpClient) {
         this.properties = properties;
         this.limits = limits;
         this.httpClient = httpClient;
     }
-
     @Override
     public void send(String recipient, String subject, String text) {
         GatewayProperties.Security security = properties.getSecurity();
@@ -48,7 +45,6 @@ public class ResendEmailMessageSender implements EmailMessageSender {
             throw new IllegalStateException("resend email delivery interrupted", ex);
         } catch (java.io.IOException ex) { throw new IllegalStateException("resend email delivery failed", ex); }
     }
-
     private String escape(String value) {
         return value.replace("\\", "\\\\")
                 .replace("\"", "\\\"")

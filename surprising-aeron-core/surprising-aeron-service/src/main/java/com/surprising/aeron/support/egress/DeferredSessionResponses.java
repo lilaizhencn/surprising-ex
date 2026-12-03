@@ -18,11 +18,9 @@ final class DeferredSessionResponses {
     private SessionQueue cursor;
     private int bytes, size;
     private final UnsafeBuffer buffer = new UnsafeBuffer(new byte[0]);
-
     void offer(TransportSession session, DirectBuffer source, int length) {
         offer(session, source, length, System::nanoTime);
     }
-
     void offer(TransportSession session, DirectBuffer source, int length, java.util.function.LongSupplier clock) {
         if (session.isClosing()) {
             if (size != 0) remove(session.id());
@@ -36,9 +34,7 @@ final class DeferredSessionResponses {
         }
         enqueueDeferred(session, queue, source, length, clock.getAsLong());
     }
-
-    private void enqueueDeferred(
-            TransportSession session, SessionQueue queue, DirectBuffer source, int length, long nowNs) {
+    private void enqueueDeferred(TransportSession session, SessionQueue queue, DirectBuffer source, int length, long nowNs) {
         if (length > MAX_BYTES - bytes || size == MAX_RESPONSES) {
             // 这里只处理出口容量和会话，不能回滚已提交资金，也不能生成新的业务拒绝。
             remove(session.id());
@@ -60,7 +56,6 @@ final class DeferredSessionResponses {
         bytes += length;
         size++;
     }
-
     int poll(long nowNs, int budget) {
         int work = 0;
         int attempts = Math.min(budget, sessions.size());
@@ -92,7 +87,6 @@ final class DeferredSessionResponses {
         }
         return work;
     }
-
     void remove(long sessionId) {
         SessionQueue queue = sessions.remove(sessionId);
         if (queue == null) return;
@@ -105,20 +99,16 @@ final class DeferredSessionResponses {
         queue.next = queue.previous = null;
         discard(queue);
     }
-
     void clear() { sessions.clear(); cursor = null; bytes = size = 0; buffer.wrap(EMPTY); }
     int size() { return size; }
-
     private void discard(SessionQueue queue) {
         for (Response response : queue.responses) { bytes -= response.encoded.length; size--; }
         queue.responses.clear();
     }
-
     private static boolean retryable(long result) {
         return result == Publication.BACK_PRESSURED || result == Publication.ADMIN_ACTION
                 || result == Publication.NOT_CONNECTED;
     }
-
     private static final byte[] EMPTY = new byte[0];
     @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
     private static final class SessionQueue {

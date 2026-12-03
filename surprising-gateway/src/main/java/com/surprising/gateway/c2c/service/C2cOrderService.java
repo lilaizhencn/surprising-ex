@@ -36,10 +36,8 @@ public class C2cOrderService {
     private final C2cSubmissions submissions;
     private C2cProfileRepository profiles;
     private C2cNotificationRepository notifications;
-
     @Autowired(required=false) void setProfiles(C2cProfileRepository profiles) { this.profiles=profiles; }
     @Autowired(required=false) void setNotifications(C2cNotificationRepository notifications) { this.notifications=notifications; }
-
     public C2cOrderService(C2cOrdersRepository orders,C2cAdsRepository ads,C2cMarketService markets,C2cPaymentAccountService payments,
                            C2cAccessService access,C2cFundsRepository funds,C2cSubmissions submissions,GatewayUserRepository users,
                            C2cQuoteRepository quotes,C2cOrderEventRepository events,C2cAttachmentRepository attachments,
@@ -48,11 +46,9 @@ public class C2cOrderService {
         this.submissions=submissions;this.users=users;this.quotes=quotes;this.events=events;this.attachments=attachments;
         this.appeals=appeals;this.merchants=merchants;this.relations=relations;
     }
-
     public C2cQuote ownedQuote(long userId,UUID id) {
         var q=quotes.get(id,false);forbidIf(q.userId()!=userId,"只能查看本人报价");return q;
     }
-
     @Transactional
     public C2cQuote quote(JwtPrincipal user,UUID adId,String amountType,String amount,UUID paymentAccountId) {
         conflictIf(!markets.configuration(true).enabled(),"C2C 暂未开放");
@@ -72,7 +68,6 @@ public class C2cOrderService {
         quotes.insert(quoteId,user.userId(),ad,market,qty,C2cMoney.buyerFee(qty,market.buyerFeePpm()),fiat,account,60);
         return quotes.get(quoteId,false);
     }
-
     @Transactional
     public C2cOrder create(JwtPrincipal user,String authorization,String key,UUID quoteId,String email,String totp) {
         require(quoteId!=null,"请选择有效报价");
@@ -115,7 +110,6 @@ public class C2cOrderService {
         submissions.succeed(user.userId(),key,order.id());
         return order;
     }
-
     @Transactional
     public C2cOrder paid(JwtPrincipal user,UUID id,UUID proofId) {
         var order=lockForParticipant(user.userId(),id);
@@ -129,7 +123,6 @@ public class C2cOrderService {
         notifyOrder(order.sellerUserId(),order.id(),"PAID","买方已点击确认付款，请核对收款账户到账后放币");
         return orders.get(id,false);
     }
-
     @Transactional
     public C2cOrder release(JwtPrincipal user,String authorization,UUID id,String email,String totp) {
         var order=lockForParticipant(user.userId(),id);
@@ -141,7 +134,6 @@ public class C2cOrderService {
         prepareRelease(order,market,user.userId(),"SELLER_CONFIRMED_RECEIPT");
         return orders.get(id,false);
     }
-
     @Transactional
     public C2cOrder cancel(JwtPrincipal user,UUID id,String reason) {
         var order=lockForParticipant(user.userId(),id);
@@ -151,7 +143,6 @@ public class C2cOrderService {
         prepareCancellation(order,C2cOrderStatus.CANCELED,requireNonBlank(reason,1000,"请选择或填写取消原因"),user.userId(),false);
         return orders.get(id,false);
     }
-
     @Transactional
     public void expire(UUID id) {
         var initial=orders.get(id,false);ads.get(initial.adId(),true);var order=orders.get(id,true);
@@ -165,7 +156,6 @@ public class C2cOrderService {
         }
         notifyOrder(order.sellerUserId(),order.id(),"EXPIRED","订单已超时自动关闭，托管资产将按规则退回");
     }
-
     @Transactional
     public void finishFunding(UUID id) {
         var initial=orders.get(id,false);var ad=ads.get(initial.adId(),true);var order=orders.get(id,true);
@@ -189,7 +179,6 @@ public class C2cOrderService {
             default -> {}
         }
     }
-
     @Transactional
     public UUID appeal(JwtPrincipal user,UUID id,String reason) {
         var order=lockForParticipant(user.userId(),id);
@@ -201,7 +190,6 @@ public class C2cOrderService {
         changeState(order,C2cOrderStatus.APPEALED,null,null,user.userId(),"APPEAL_OPENED");
         return appeal;
     }
-
     @Transactional
     public void resolveAppeal(UUID appealId,String decision,String reason,long administrator,long approvalId) {
         UUID orderId=appeals.orderId(appealId).orElseThrow(()->new IllegalArgumentException("申诉不存在"));
@@ -217,7 +205,6 @@ public class C2cOrderService {
         }
         appeals.resolve(appealId,decision,trimmed,administrator,approvalId);
     }
-
     private void requireOrderEligibility(long userId) {
         forbidIf(profiles!=null && profiles.isBlacklisted(userId),"您因多次 C2C 订单超时违约已被系统限制下单，仅可查看，可在页面顶部提交解除申请");
         if (!merchants.approved(userId)) {
@@ -225,11 +212,9 @@ public class C2cOrderService {
             conflictIf(active!=null && active>=1,"普通用户一次只能进行一笔 C2C 订单，请先完成或取消当前订单");
         }
     }
-
     private void changeState(C2cOrder order,C2cOrderStatus status,String terminal,String reason,Long actor,String eventType) {
         orders.state(order,status,terminal,reason);events.append(order.id(),actor,eventType,Map.of("status",status.name()));
     }
-
     private void finishOrder(C2cOrder order,C2cOrderStatus status,String reason) {
         orders.terminal(order,status,reason);events.append(order.id(),null,status.name(),Map.of());
         String msg=switch (status) {
@@ -239,27 +224,22 @@ public class C2cOrderService {
         };
         notifyOrder(order.buyerUserId(),order.id(),status.name(),msg);notifyOrder(order.sellerUserId(),order.id(),status.name(),msg);
     }
-
     private void notifyOrder(long userId,UUID orderId,String status,String message) {
         if (notifications!=null && userId>0) notifications.insertOrderEvent(userId,orderId,status,message);
     }
-
     private C2cOrder lockForParticipant(long userId,UUID id) {
         var initial=orders.get(id,false);requireParticipant(userId,initial);ads.get(initial.adId(),true);
         var order=orders.get(id,true);requireParticipant(userId,order);return order;
     }
-
     public static void requireParticipant(long userId,C2cOrder order) {
         forbidIf(userId!=order.buyerUserId() && userId!=order.sellerUserId(),"只能查看和操作本人订单");
     }
-
     private void prepareRelease(C2cOrder order,C2cMarket market,Long actor,String event) {
         var config=markets.configuration();
         funds.createOrGet("ORDER",order.id(),"ORDER_RELEASE",config.escrowUserId(),order.buyerUserId(),market.asset(),order.quantityUnits()-order.feeUnits());
         if (order.feeUnits()>0) funds.createOrGet("ORDER",order.id(),"BUYER_FEE",config.escrowUserId(),config.feeUserId(),market.asset(),order.feeUnits());
         changeState(order,C2cOrderStatus.RELEASE_PENDING,null,null,actor,event);
     }
-
     private void prepareCancellation(C2cOrder order,C2cOrderStatus terminal,String reason,Long actor,boolean adjudicated) {
         var ad=ads.get(order.adId(),false);
         if (!adjudicated && "SELL".equals(ad.side()) && canRestore(ad)) {
@@ -270,17 +250,14 @@ public class C2cOrderService {
             changeState(order,C2cOrderStatus.REFUND_PENDING,terminal.name(),reason,actor,adjudicated?"APPEAL_REFUND_APPROVED":"REFUND_REQUESTED");
         }
     }
-
     private boolean applied(UUID order,String purpose) { var i=funds.find("ORDER",order,purpose);return i!=null && "APPLIED".equals(i.status()); }
     private static boolean canRestore(C2cAd ad) { return Set.of("ACTIVE","PAUSED").contains(ad.status()); }
-
     private C2cPaymentAccount paymentAccount(long userId,C2cAd ad,C2cMarket market,UUID id) {
         var account=payments.get("SELL".equals(ad.side())?ad.makerUserId():userId,id,true);
         require(account.fiat().equals(market.fiat()) && ad.methods().contains(account.method())
                 && (!"SELL".equals(ad.side()) || ad.accounts().contains(account.id())),"收款账号不属于本次报价");
         return account;
     }
-
     private void requireOffer(JwtPrincipal user,C2cAd ad,C2cMarket market) {
         conflictIf(!"ACTIVE".equals(ad.status()) || ad.availableUnits()<=0,"广告暂不可交易");
         require(ad.makerUserId()!=user.userId(),"不能与本人广告成交");
@@ -291,7 +268,6 @@ public class C2cOrderService {
         Long completed=orders.completedCount(user.userId());
         conflictIf(completed!=null && completed<ad.minCompleted(),"尚未满足商家成交笔数要求");
     }
-
     private static void requireAmount(C2cAd ad,C2cMarket market,long units,BigDecimal fiat) {
         require(units>0 && units<=ad.availableUnits() && fiat.compareTo(ad.minFiat())>=0 && fiat.compareTo(ad.maxFiat())<=0
                 && fiat.compareTo(market.minFiat())>=0 && fiat.compareTo(market.maxFiat())<=0,"交易金额或数量不在当前广告限额内");

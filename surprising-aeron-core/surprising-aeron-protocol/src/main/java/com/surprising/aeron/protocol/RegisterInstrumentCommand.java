@@ -3,23 +3,10 @@ package com.surprising.aeron.protocol;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 /** 注册或更新标的；现货不携带衍生品风险配置，具体产品归属来自命令头。 */
 public record RegisterInstrumentCommand(String instrumentId, String baseAsset, String quoteAsset, String settleAsset,
-        long notionalMultiplierUnits,
-        long priceTickUnits,
-        long settleScaleUnits,
-        CoreInstrumentRiskLimits riskLimits,
-        long makerFeeRatePpm,
-        long takerFeeRatePpm,
-        long expiryEpochMillis,
-        int optionTypeCode,
-        long strikePriceTicks,
-        int instrumentStatusCode,
-        boolean marketOrderEnabled,
-        boolean postOnlyEnabled,
-        boolean reduceOnlyEnabled,
-        int supportedOrderTypeMask,
-        int supportedTimeInForceMask,
-        long quantityStepUnits,
-        CoreOrderProtection orderProtection) {
+        long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
+        long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks, int instrumentStatusCode,
+        boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask,
+        int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
     public RegisterInstrumentCommand {
         com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         if (CoreGuards.isBlank(baseAsset) || CoreGuards.isBlank(quoteAsset)
@@ -32,7 +19,6 @@ public record RegisterInstrumentCommand(String instrumentId, String baseAsset, S
             throw new IllegalArgumentException("invalid instrument command");
         }
     }
-
     public RegisterInstrumentCommand(
             String instrumentId, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits,
             long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
@@ -45,7 +31,6 @@ public record RegisterInstrumentCommand(String instrumentId, String baseAsset, S
                 supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits,
                 riskLimits == null ? null : CoreOrderProtection.initial());
     }
-
     public RegisterInstrumentCommand(
             String instrumentId, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits,
             long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
@@ -57,7 +42,6 @@ public record RegisterInstrumentCommand(String instrumentId, String baseAsset, S
                 strikePriceTicks, instrumentStatusCode, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
                 supportedOrderTypeMask, supportedTimeInForceMask, 1L);
     }
-
     public RegisterInstrumentCommand(
             String instrumentId, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits,
             long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,

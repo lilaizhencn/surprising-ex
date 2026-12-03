@@ -19,7 +19,6 @@ public class GoogleLoginService {
     private final AuthPersistenceService users;
     private final AuthService auth;
     private final com.surprising.affiliate.service.AffiliateService affiliates;
-
     public GoogleLoginService(GoogleLoginRepository identities, GoogleIdentityClient google,
                               GatewayUserRepository userRows, AuthPersistenceService users, AuthService auth, com.surprising.affiliate.service.AffiliateService affiliates) {
         this.identities = identities;
@@ -29,7 +28,6 @@ public class GoogleLoginService {
         this.auth = auth;
         this.affiliates = affiliates;
     }
-
     @Transactional
     public Challenge challenge(String device) {
         requireDevice(device);
@@ -40,7 +38,6 @@ public class GoogleLoginService {
         identities.createChallenge(hash(nonce), device, expires);
         return new Challenge(nonce, expires);
     }
-
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public LoginResult login(String credential, String nonce, String platform, String inviteCode, AuthClientMetadata request) {
         requireDevice(request.deviceId());
@@ -60,7 +57,6 @@ public class GoogleLoginService {
         userRows.updateNickname(userId, profile.displayName(), now);
         return auth.loginGoogle(userId, request);
     }
-
     private static String hash(String value) {
         return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value);
     }

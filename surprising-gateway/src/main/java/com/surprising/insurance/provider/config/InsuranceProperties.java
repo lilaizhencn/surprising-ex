@@ -9,13 +9,10 @@ public class InsuranceProperties {
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Setter
     private volatile Coverage coverage = new Coverage();
-
     public void setProductLine(ProductLine productLine) {
         this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
     }
-
     public String getAccountType() { return productLine.accountTypeCode(); }
-
     @Getter
     @Setter
     public static class Coverage {

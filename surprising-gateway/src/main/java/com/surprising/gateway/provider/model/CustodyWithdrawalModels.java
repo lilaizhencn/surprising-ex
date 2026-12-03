@@ -20,20 +20,15 @@ public final class CustodyWithdrawalModels {
         request.put("confirmed", true);
         return request;
     }
-
     public record CreateRequest(long userId, String idempotencyKey, String requestHash, String chain,
                                 String assetSymbol, UUID custodyAddressId, String toAddress, String amount,
                                 long amountUnits, BigDecimal usdtValue, String externalReference,
                                 String spotDebitReference, String requestPayload, boolean requiresApproval,
                                 BigDecimal dailyLimitUsdt, FeeSnapshot fees, String fundingSource) {
     }
-
-    public record FeeSnapshot(String fee, long feeUnits, String receivedAmount, long receivedUnits,
-                              int networkId, long networkRevision) { }
-
+    public record FeeSnapshot(String fee, long feeUnits, String receivedAmount, long receivedUnits, int networkId, long networkRevision) { }
     public record CreateResult(WithdrawalRecord record, boolean created) {
     }
-
     public record WithdrawalRecord(UUID withdrawalId, long userId, String idempotencyKey, String requestHash,
                                    String chain, String assetSymbol, UUID custodyAddressId, String toAddress,
                                    String amount, long amountUnits, BigDecimal usdtValue, String externalReference,

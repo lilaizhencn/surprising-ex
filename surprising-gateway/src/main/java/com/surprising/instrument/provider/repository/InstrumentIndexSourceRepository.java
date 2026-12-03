@@ -23,11 +23,9 @@ public class InstrumentIndexSourceRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public InstrumentIndexSourceRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void delete(ProductLine line, int instrumentId) {
         jdbcTemplate.update("DELETE FROM instrument_index_sources WHERE product_line=? AND instrument_id=?", line, instrumentId);
     }
-
     public void insertBatch(ProductLine productLine, int instrumentId, List<IndexSourceConfig> sources) {
         if (Guards.isEmpty(sources)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, sources.stream().map(s -> new Object[]{
@@ -39,7 +37,6 @@ public class InstrumentIndexSourceRepository {
                 s.websocketEnabled(), s.websocketUrl(), s.websocketSubscribeMessage(), s.websocketParser(), s.weightPpm()
         }).toList());
     }
-
     public Map<InstrumentKey, List<IndexSourceConfig>> findAll(List<InstrumentKey> keys) {
         if (Guards.isEmpty(keys)) return Map.of();
         List<Object> args = new ArrayList<>(keys.size() * 2);
@@ -56,7 +53,6 @@ public class InstrumentIndexSourceRepository {
                 }, args.toArray());
         return grouped;
     }
-
     private static String defaultText(String value, String fallback) {
         return Guards.isBlank(value) ? fallback : value;
     }

@@ -14,8 +14,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,7 +29,6 @@ public class OpenCapitalApiService {
             "CMFUTURE_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
             "MAIN_SPOT", new AccountType[]{AccountType.FUNDING, AccountType.SPOT},
             "SPOT_MAIN", new AccountType[]{AccountType.SPOT, AccountType.FUNDING});
-
     private final GatewayProperties properties;
     private final AccountService accountService;
     private final SensitiveActionVerificationService verificationService;
@@ -41,14 +39,11 @@ public class OpenCapitalApiService {
     private final AssetRepository assetRepository;
     private final AssetNetworkRepository networkRepository;
     private final OpenApiSupport support;
-
     @Autowired
     public OpenCapitalApiService(GatewayProperties properties,
                                  @Autowired(required = false) AccountService accountService,
-                                 SensitiveActionVerificationService verificationService,
-                                 ComplianceService complianceService,
-                                 CustodyWalletClient custodyWalletClient,
-                                 CustodyWithdrawalService withdrawalService,
+                                 SensitiveActionVerificationService verificationService, ComplianceService complianceService,
+                                 CustodyWalletClient custodyWalletClient, CustodyWithdrawalService withdrawalService,
                                  @Autowired(required = false) UserDepositAddressRepository depositAddressRepository,
                                  @Autowired(required = false) AssetRepository assetRepository,
                                  @Autowired(required = false) AssetNetworkRepository networkRepository,
@@ -59,7 +54,6 @@ public class OpenCapitalApiService {
         this.depositAddressRepository = depositAddressRepository; this.assetRepository = assetRepository;
         this.networkRepository = networkRepository; this.support = support;
     }
-
     public ResponseEntity<byte[]> transfer(HttpServletRequest request, byte[] body) {
         Map<String, Object> params = support.parameters(request, body);
         long userId = support.authenticate(request, "TRADE", body);
@@ -69,31 +63,24 @@ public class OpenCapitalApiService {
         String asset = support.required(params, "asset");
         var scale = properties.getBinanceApi().scale(asset);
         String key = support.idempotencyKey(params, request, "clientTranId or Idempotency-Key is required", "clientTranId", "clientOrderId");
-        var result = accountService.transfer(new ProductTransferRequest(
-                userId, pair[0], pair[1], asset.toUpperCase(Locale.ROOT),
+        var result = accountService.transfer(new ProductTransferRequest(userId, pair[0], pair[1], asset.toUpperCase(Locale.ROOT),
                 support.decimalUnits(support.required(params, "amount"), scale.getQuantityScale()), key, "binance asset transfer"));
         return support.json(HttpStatus.OK, Map.of("tranId", result.transferId()));
     }
-
     public ResponseEntity<byte[]> depositAddress(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
         String chain = support.requiredParameter(request, "network");
         String coin = support.requiredParameter(request, "coin");
         Map<String, Object> result = WalletFundingService.resolveOrCreateChainAddress(
                 userId, chain, 1L, null, depositAddressRepository, custodyWalletClient);
-        return support.json(HttpStatus.OK, Map.of(
-                "coin", coin,
-                "address", result == null ? "" : support.stringValue(result.get("address")),
-                "tag", result == null ? "" : support.stringValue(result.get("memo")),
-                "url", ""));
+        return support.json(HttpStatus.OK, Map.of("coin", coin, "address", result == null ? "" : support.stringValue(result.get("address")),
+                "tag", result == null ? "" : support.stringValue(result.get("memo")), "url", ""));
     }
-
     public ResponseEntity<byte[]> depositHistory(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
         return support.json(HttpStatus.OK, custodyWalletClient.deposits(
                 userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
     }
-
     public ResponseEntity<byte[]> capitalConfig(HttpServletRequest request) {
         support.authenticate(request, "READ");
         if (!properties.getCustodyWallet().isEnabled()) return support.json(HttpStatus.OK, List.of());
@@ -104,7 +91,6 @@ public class OpenCapitalApiService {
         }
         return support.json(HttpStatus.OK, fallbackCapitalConfig(custodyChains));
     }
-
     private List<Map<String, Object>> dbCapitalConfig(List<Asset> dbAssets, List<Network> enabledRoutes, List<Map<String, Object>> custodyChains) {
         List<Map<String, Object>> items = new ArrayList<>();
         for (Asset asset : dbAssets) {
@@ -129,7 +115,6 @@ public class OpenCapitalApiService {
         }
         return items;
     }
-
     private static Map<String, Object> networkEntry(Asset a, Network r, Map<String, Object> c) {
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("coin", a.asset()); n.put("network", r.networkCode()); n.put("name", r.displayName());
@@ -146,9 +131,7 @@ public class OpenCapitalApiService {
         n.put("estimatedArrivalTime", r.estimatedArrivalMinutes()); n.put("specialTips", r.specialTips());
         return n;
     }
-
     private static String plain(BigDecimal v) { return v.stripTrailingZeros().toPlainString(); }
-
     private List<Map<String, Object>> fallbackCapitalConfig(List<Map<String, Object>> custodyChains) {
         Map<String, List<Map<String, Object>>> byAsset = new LinkedHashMap<>();
         for (Map<String, Object> chain : custodyChains) {
@@ -167,14 +150,12 @@ public class OpenCapitalApiService {
         return byAsset.entrySet().stream()
                 .map(e -> Map.<String, Object>of("coin", e.getKey(), "name", e.getKey(), "networkList", e.getValue())).toList();
     }
-
     public ResponseEntity<byte[]> withdrawQuote(HttpServletRequest request, byte[] body) {
         support.authenticate(request, "WITHDRAW", body);
         var params = support.parameters(request, body);
         return support.json(HttpStatus.OK, withdrawalService.quote(
                 support.required(params, "coin"), support.required(params, "network"), support.required(params, "amount")));
     }
-
     public ResponseEntity<byte[]> withdraw(HttpServletRequest request, byte[] body) {
         Map<String, Object> params = support.parameters(request, body);
         String apiKeyHeader = request.getHeader("X-MBX-APIKEY");
@@ -200,7 +181,6 @@ public class OpenCapitalApiService {
                 "withdrawalId", result.withdrawalId().toString(), "status", result.status(), "msg", "success", "success", true,
                 "amount", result.amount(), "platformFee", result.fee(), "receivedAmount", result.receivedAmount()));
     }
-
     public ResponseEntity<byte[]> withdrawHistory(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
         return support.json(HttpStatus.OK, withdrawalService.history(

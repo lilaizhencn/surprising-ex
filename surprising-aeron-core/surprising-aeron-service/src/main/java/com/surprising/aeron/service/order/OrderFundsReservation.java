@@ -12,8 +12,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import org.agrona.collections.Long2LongHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 @Accessors(fluent = true, chain = false)
@@ -39,35 +38,28 @@ public final class OrderFundsReservation {
     private boolean mutable;
     private boolean orderSlot;
     private boolean publicationSlot;
-
-    public OrderFundsReservation(long orderId, long userId, int symbolId, ReservationKind kind,
-                              int assetId, long totalReservedUnits,
+    public OrderFundsReservation(long orderId, long userId, int symbolId, ReservationKind kind, int assetId, long totalReservedUnits,
                               long releasedUnits, long consumedUnits, long orderQuantitySteps) {
-        validate(orderId, userId, symbolId, kind, assetId, totalReservedUnits,
-                releasedUnits, consumedUnits, orderQuantitySteps);
+        validate(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
         this.orderId = orderId; this.userId = userId; this.symbolId = symbolId;
         this.kind = kind; this.assetId = assetId;
         this.totalReservedUnits = totalReservedUnits; this.releasedUnits = releasedUnits;
         this.consumedUnits = consumedUnits; this.orderQuantitySteps = orderQuantitySteps;
         this.mutable = true;
     }
-
     private static void validate(long orderId, long userId, int symbolId, ReservationKind kind,
-                                 int assetId, long totalReservedUnits, long releasedUnits,
-                                 long consumedUnits, long orderQuantitySteps) {
+                                 int assetId, long totalReservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
         if (orderId <= 0 || userId <= 0 || symbolId < 0 || kind == null
                 || assetId < 0 || totalReservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0
                 || Math.addExact(releasedUnits, consumedUnits) > totalReservedUnits || orderQuantitySteps <= 0) {
             throw new IllegalArgumentException("invalid runtime reservation");
         }
     }
-
     public static OrderFundsReservation prepareForOrderSlot(OrderFundsReservation target, long orderId, long userId,
             int symbolId, ReservationKind kind, int assetId, long reservedUnits, long quantitySteps) {
         validate(orderId, userId, symbolId, kind, assetId, reservedUnits, 0, 0, quantitySteps);
         if (target == null) {
-            target = new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
-                    reservedUnits, 0, 0, quantitySteps);
+            target = new OrderFundsReservation(orderId, userId, symbolId, kind, assetId, reservedUnits, 0, 0, quantitySteps);
             target.orderSlot = true;
             return target;
         }
@@ -78,16 +70,13 @@ public final class OrderFundsReservation {
         target.orderQuantitySteps = quantitySteps;
         return target;
     }
-
     public long reservedUnits() { return Math.subtractExact(totalReservedUnits, Math.addExact(releasedUnits, consumedUnits)); }
-
     public OrderFundsReservation snapshot() {
         OrderFundsReservation copy = new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
                 totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
         copy.mutable = false;
         return copy;
     }
-
     public OrderFundsReservation copyIntoPublicationSlot(OrderFundsReservation target) {
         if (target == null) {
             target = snapshot();
@@ -101,37 +90,30 @@ public final class OrderFundsReservation {
         target.orderQuantitySteps = orderQuantitySteps;
         return target;
     }
-
     public void clearPublicationSlot() {
         CoreGuards.rejectStateIf(!publicationSlot || mutable || orderSlot, "reservation is not a publication slot");
         orderId = userId = 0;
         kind = null;
     }
-
     public OrderFundsReservation laneValue() {
         return mutable ? this : new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
                 totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
     }
-
     public OrderFundsReservation publicationValue() { return mutable ? snapshot() : this; }
-
     public void releaseInPlace(long units) {
         CoreGuards.rejectIf(units < 0 || units > reservedUnits(), "invalid runtime release");
         releasedUnits = Math.addExact(releasedUnits, units);
     }
-
     public void setConsumedInPlace(long nextConsumed) {
         CoreGuards.rejectIf(nextConsumed < consumedUnits || Math.addExact(releasedUnits, nextConsumed) > totalReservedUnits, "invalid runtime consumption");
         consumedUnits = nextConsumed;
     }
-
     public OrderFundsReservation release(long units) {
         CoreGuards.rejectIf(units < 0 || units > reservedUnits(), "invalid runtime release");
         if (units == 0) return this;
         return new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
                 totalReservedUnits, Math.addExact(releasedUnits, units), consumedUnits, orderQuantitySteps);
     }
-
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
@@ -142,20 +124,17 @@ public final class OrderFundsReservation {
                 && consumedUnits == value.consumedUnits && orderQuantitySteps == value.orderQuantitySteps
                 && kind == value.kind;
     }
-
     @Override
     public int hashCode() {
         return java.util.Objects.hash(orderId, userId, symbolId, kind, assetId,
                 totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
     }
-
     @Override
     public String toString() {
         return "OrderFundsReservation[orderId=" + orderId + ", userId=" + userId + ", assetId=" + assetId
                 + ", totalReservedUnits=" + totalReservedUnits + ", releasedUnits=" + releasedUnits
                 + ", consumedUnits=" + consumedUnits + "]";
     }
-
 public static final class Snapshot {
     @Getter
     private final long orderId;
@@ -173,14 +152,9 @@ public static final class Snapshot {
     private final long consumedUnits;
     @Getter
     private final long orderQuantitySteps;
-
     public Snapshot(long orderId, String instrumentId, ReservationKind kind,
-                            String asset, long reservedUnits, long releasedUnits, long consumedUnits,
-                            long orderQuantitySteps) {
-        if (orderId <= 0 || kind == null || reservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0
-                || Math.addExact(releasedUnits, consumedUnits) > reservedUnits || orderQuantitySteps <= 0) {
-            throw new IllegalArgumentException("invalid order reservation");
-        }
+                            String asset, long reservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
+        CoreGuards.rejectIf(orderId <= 0 || kind == null || reservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0 || Math.addExact(releasedUnits, consumedUnits) > reservedUnits || orderQuantitySteps <= 0, "invalid order reservation");
         this.orderId = orderId;
         this.instrumentId = InstrumentId.requireValid(instrumentId);
         this.kind = kind;
@@ -190,7 +164,6 @@ public static final class Snapshot {
         this.consumedUnits = consumedUnits;
         this.orderQuantitySteps = orderQuantitySteps;
     }
-
     @Override
     public boolean equals(Object other) {
         return this == other || other instanceof Snapshot value && orderId == value.orderId
@@ -199,7 +172,6 @@ public static final class Snapshot {
                 && orderQuantitySteps == value.orderQuantitySteps
                 && instrumentId.equals(value.instrumentId) && asset.equals(value.asset);
     }
-
     @Override
     public int hashCode() {
         int hash = Long.hashCode(orderId);
@@ -211,7 +183,6 @@ public static final class Snapshot {
         hash = 31 * hash + Long.hashCode(consumedUnits);
         return 31 * hash + Long.hashCode(orderQuantitySteps);
     }
-
     @Override
     public String toString() {
         return "OrderFundsReservation.Snapshot[orderId=" + orderId + ", instrumentId=" + instrumentId
@@ -219,27 +190,19 @@ public static final class Snapshot {
                 + ", reservedUnits=" + reservedUnits + ", releasedUnits=" + releasedUnits
                 + ", consumedUnits=" + consumedUnits + ", orderQuantitySteps=" + orderQuantitySteps + "]";
     }
-
     public long remainingUnits() {
         return Math.subtractExact(reservedUnits, Math.addExact(releasedUnits, consumedUnits));
     }
 }
-
 @RequiredArgsConstructor
 public static final class PendingTracker {
     final AccountBook owner;
-
     final PendingReservationSequenceIndex pendingReservationsBySequence = new PendingReservationSequenceIndex(4_096);
-
     final Long2LongHashMap pendingReservationUsers = new Long2LongHashMap(4_096, 0.65f, 0);
-
     final LongIntHashMap pendingReservationCountsByUser = new LongIntHashMap(4_096);
-
     private final LongIntHashMap matcherRemovedByUserScratch = new LongIntHashMap(64);
-
     @Getter
     int totalPendingReservations;
-
     final LongObjectHashMap<PendingBatch> batches = new LongObjectHashMap<>();
 
     /** 一批已准入订单的借用收据，保存原命令数组及剩余预留数。Owner 按完成项递减，归零后移除，必须先移除收据再让原批次归还订单租约。 */
@@ -254,17 +217,14 @@ public static final class PendingTracker {
         PendingBatch(long userId, Order[] orders, int count) {
             this.userId = userId; this.orders = orders; this.count = count; this.remaining = count;
         }
-
     public Order order(int index) { return orders[index]; }
 }
-
     public void registerBatch(long sequence, long userId, Order[] orders, int count) {
         CoreGuards.rejectStateIf(batches.containsKey(sequence) || pendingReservationsBySequence.containsKey(sequence), "batch reservation was registered twice");
         batches.put(sequence, new PendingBatch(userId, orders, count));
         pendingReservationCountsByUser.addToValue(userId, count);
         totalPendingReservations = Math.addExact(totalPendingReservations, count);
     }
-
     public void completedBatchItems(long sequence, int count) {
         PendingBatch batch = batches.get(sequence);
         if (batch == null || count == 0) return;
@@ -275,7 +235,6 @@ public static final class PendingTracker {
         if (remaining == 0) pendingReservationCountsByUser.removeKey(batch.userId);
         if (batch.remaining == 0) batches.removeKey(sequence);
     }
-
     private void completeBatchRemainder(long sequence, PendingBatch batch) {
         int completed = owner.onLane(batch.userId, lane -> {
             int count = 0;
@@ -297,7 +256,6 @@ public static final class PendingTracker {
         CoreGuards.rejectStateIf(completed != batch.remaining, "batch Lane reservation count mismatch");
         completedBatchItems(sequence, completed);
     }
-
     public void collectControlReservation(Order order, long coreSequence) {
         owner.assertOwner();
         CoreGuards.rejectStateIf(coreSequence <= 0 || order == null || order.userId() <= 0, "control reservation receipt is missing");
@@ -311,15 +269,12 @@ public static final class PendingTracker {
         owner.changedUser(userId);
         owner.markBalancesChanged();
     }
-
-    public void indexPendingReservation(long userId, long orderId, long coreSequence,
-                                         int nextTotalPendingReservations) {
+    public void indexPendingReservation(long userId, long orderId, long coreSequence, int nextTotalPendingReservations) {
         pendingReservationsBySequence.add(coreSequence, orderId);
         pendingReservationUsers.put(orderId, userId);
         pendingReservationCountsByUser.addToValue(userId, 1);
         totalPendingReservations = nextTotalPendingReservations;
     }
-
     public void completePendingReservation(long userId, long orderId, long coreSequence) {
         owner.assertOwner();
         owner.accountRollback().captureUserBefore(userId);
@@ -342,7 +297,6 @@ public static final class PendingTracker {
         if (reservation != null) owner.markBalancesChanged();
         unindexPendingReservation(orderId, coreSequence, userId, nextTotalPendingReservations);
     }
-
     public void completePendingReservations(long coreSequence) {
         owner.assertOwner();
         CoreGuards.rejectIf(coreSequence <= 0, "coreSequence must be positive");
@@ -412,14 +366,11 @@ public static final class PendingTracker {
             unindexPendingReservation(orderId, coreSequence, userId, nextTotalPendingReservations);
         }
     }
-
     void requirePendingReservationIndex(long orderId, long coreSequence, long userId) {
         long indexedUserId = pendingReservationUsers.getOrDefault(orderId, 0);
         CoreGuards.rejectStateIf(indexedUserId != userId || !pendingReservationsBySequence.contains(coreSequence, orderId), "pending reservation index differs from account lane state");
     }
-
-    public void unindexPendingReservation(long orderId, long coreSequence, long userId,
-                                           int nextTotalPendingReservations) {
+    public void unindexPendingReservation(long orderId, long coreSequence, long userId, int nextTotalPendingReservations) {
         requirePendingReservationIndex(orderId, coreSequence, userId);
         pendingReservationsBySequence.remove(coreSequence, orderId);
         pendingReservationUsers.remove(orderId);
@@ -428,7 +379,6 @@ public static final class PendingTracker {
         else pendingReservationCountsByUser.put(userId, nextUserCount);
         totalPendingReservations = nextTotalPendingReservations;
     }
-
     public void unindexMatcherPendingReservations(TradeSettlementPlan plan) {
         if (plan == null || !pendingReservationsBySequence.containsKey(plan.coreSequence())) return;
         LongIntHashMap removedByUser = matcherRemovedByUserScratch;
@@ -458,7 +408,6 @@ public static final class PendingTracker {
         totalPendingReservations = Math.subtractExact(totalPendingReservations, removed);
         removedByUser.clear();
     }
-
     public boolean pendingReservation(long orderId, long userId) {
         owner.assertOwner();
         AccountPartition scoped = owner.currentLaneCommandScope();
@@ -476,12 +425,10 @@ public static final class PendingTracker {
         }
         return false;
     }
-
     public long pendingReservedUnits(long userId, int assetId) {
         owner.assertOwner();
         return owner.onLaneReadOnly(owner.topology().accountLaneId(userId), lane -> lane.pendingReservedUnits(userId, assetId));
     }
-
     public int pendingReservationCount(long userId) {
         owner.assertOwner();
         AccountPartition scoped = owner.currentLaneCommandScope();
@@ -491,9 +438,7 @@ public static final class PendingTracker {
         }
         return pendingReservationCountsByUser.get(userId);
     }
-
     public int pendingReservationCount() { owner.assertOwner(); return totalPendingReservations; }
-
     public void assertPendingReservationCounts() {
         if (owner.accountLanesStarted() && !owner.ownerLaneAccess()) {
             int tracked = pendingReservationUsers.size();
@@ -582,13 +527,10 @@ public static final class PendingTracker {
         boolean isEmpty() { return firstOrderBySequence.isEmpty(); }
         void clear() { firstOrderBySequence.clear(); additionalOrdersBySequence.clear(); }
     }
-
     public long pendingUser(long key) { return pendingReservationUsers.get(key); }
-
     public boolean hasPendingUser(long key) { return pendingReservationUsers.containsKey(key); }
     public boolean pendingUserIndexEmpty() { return pendingReservationUsers.isEmpty(); }
     public PendingBatch batch(long key) { return batches.get(key); }
-
     public boolean hasBatch(long key) { return batches.containsKey(key); }
     public boolean containsSequence(long sequence) { return pendingReservationsBySequence.containsKey(sequence); }
     public boolean sequenceIndexEmpty() { return pendingReservationsBySequence.isEmpty(); }

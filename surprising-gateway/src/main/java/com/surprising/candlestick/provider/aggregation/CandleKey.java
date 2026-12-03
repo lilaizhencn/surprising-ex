@@ -19,7 +19,6 @@ public record CandleKey(String instrumentId, CandlePeriod period, Instant openTi
     public String value() {
         return normalizeSymbol(instrumentId) + "|" + period.code() + "|" + openTime.toEpochMilli();
     }
-
     public static CandleKey of(String instrumentId, CandlePeriod period, Instant openTime) {
         return new CandleKey(normalizeSymbol(instrumentId), period, openTime);
     }

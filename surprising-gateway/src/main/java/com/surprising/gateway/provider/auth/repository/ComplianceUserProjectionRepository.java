@@ -30,7 +30,6 @@ public class ComplianceUserProjectionRepository {
                                                                        String tagCode, AuthPageQuery pageQuery) {
         return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, AuthCursorQueries.resolveSort(SORTS, pageQuery),
                 pageQuery.after(), pageQuery.limit(), ComplianceUserSummary.class,
-                ComplianceUserSummary::updatedAt, ComplianceUserSummary::userId,
-                userId, userId, kycStatus, kycStatus, tagCode, tagCode);
+                ComplianceUserSummary::updatedAt, ComplianceUserSummary::userId, userId, userId, kycStatus, kycStatus, tagCode, tagCode);
     }
 }

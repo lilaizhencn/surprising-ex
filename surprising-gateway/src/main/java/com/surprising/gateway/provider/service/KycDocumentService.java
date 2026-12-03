@@ -14,8 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 @Service
 public class KycDocumentService {
@@ -25,10 +24,7 @@ public class KycDocumentService {
     private final ObjectMapper objectMapper;
     private final GatewayRequestLimits limits;
     private final UploadContentScanner scanner;
-
-    public KycDocumentService(KycDocumentRepository repository,
-                              KycDocumentStorageService storage,
-                              GatewayProperties properties,
+    public KycDocumentService(KycDocumentRepository repository, KycDocumentStorageService storage, GatewayProperties properties,
                               ObjectMapper objectMapper, GatewayRequestLimits limits, UploadContentScanner scanner) {
         this.repository = repository;
         this.storage = storage;
@@ -36,7 +32,6 @@ public class KycDocumentService {
         this.objectMapper = com.surprising.gateway.provider.support.JsonMappers.orDefault(objectMapper);
         this.limits = limits; this.scanner = scanner;
     }
-
     public KycDocument upload(long userId, KycDocumentUpload upload) {
         Guards.rejectIf(userId <= 0, "user id must be positive");
         byte[] content = upload.content();
@@ -46,8 +41,7 @@ public class KycDocumentService {
         String type = upload.documentType();
         String contentType = upload.contentType();
         String extension = upload.extension();
-        String objectKey = KycDocumentStorageService.objectKey(
-                properties.getKycDocuments().getPrefix(), userId, extension);
+        String objectKey = KycDocumentStorageService.objectKey(properties.getKycDocuments().getPrefix(), userId, extension);
         String sha256 = sha256(content);
         String filename = upload.filename();
         storage.store(objectKey, content, contentType);
@@ -60,26 +54,21 @@ public class KycDocumentService {
             throw ex;
         }
     }
-
     public void deleteDraft(long userId, long documentId) {
         requireForUser(userId, documentId);
         Guards.rejectStateIf(repository.deleteDraft(userId, documentId) != 1, "only unsubmitted documents can be deleted");
     }
-
     public List<KycDocument> findForUser(long userId) { return repository.findForUser(userId); }
-
     public KycDocument requireForUser(long userId, long documentId) {
         KycDocument document = repository.findForUser(userId, documentId);
         if (document == null) { throw new KycDocumentNotFoundException("KYC document not found"); }
         return document;
     }
-
     public KycDocument requireForAdmin(long userId, long documentId) {
         KycDocument document = repository.findForAdmin(userId, documentId);
         if (document == null) { throw new KycDocumentNotFoundException("KYC document not found"); }
         return document;
     }
-
     public byte[] read(KycDocument document) {
         byte[] content = storage.read(repository.objectKey(document.userId(), document.documentId()));
         if (!sha256(content).equals(document.sha256())) {
@@ -87,17 +76,11 @@ public class KycDocumentService {
         }
         return content;
     }
-
     public List<KycDocument> requireSubmissionDocuments(long userId, List<Long> documentIds, String documentType) {
         return requireSubmissionDocuments(userId, documentIds, documentType, null, null, null);
     }
-
-    public List<KycDocument> requireSubmissionDocuments(long userId,
-                                                        List<Long> documentIds,
-                                                        String documentType,
-                                                        String applicantType,
-                                                        String kycLevel,
-                                                        String faceVerificationStatus) {
+    public List<KycDocument> requireSubmissionDocuments(long userId, List<Long> documentIds, String documentType, String applicantType,
+                                                        String kycLevel, String faceVerificationStatus) {
         Guards.rejectIf(Guards.isEmpty(documentIds), "upload KYC documents before submitting verification");
         List<KycDocument> documents = repository.findOwnedForSubmission(userId, documentIds);
         Guards.rejectIf(documents.size() != documentIds.size(), "KYC document does not belong to the current user or is unavailable");
@@ -120,10 +103,7 @@ public class KycDocumentService {
         requireProfileDocuments(documents, applicantType, kycLevel, faceVerificationStatus);
         return documents;
     }
-
-    private void requireProfileDocuments(List<KycDocument> documents,
-                                         String applicantType,
-                                         String kycLevel,
+    private void requireProfileDocuments(List<KycDocument> documents, String applicantType, String kycLevel,
                                          String faceVerificationStatus) {
         if (applicantType == null && kycLevel == null && faceVerificationStatus == null) { return; }
         String normalizedApplicantType = normalizeProfileValue(applicantType, "applicantType");
@@ -170,27 +150,20 @@ public class KycDocumentService {
             throw new IllegalArgumentException("manual approval evidence is invalid", ex);
         }
     }
-
     private String normalizeProfileValue(String value, String field) {
         Guards.requireNonBlank(value, field + " is required");
         return value.trim().toUpperCase(Locale.ROOT);
     }
-
     public String references(List<KycDocument> documents) { return references(documents, null, null); }
-
     public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate issuedOn) {
         return references(documents, expiresOn, issuedOn, null);
     }
-
     public String references(List<KycDocument> documents, java.time.LocalDate expiresOn,
                              java.time.LocalDate addressIssuedOn, java.time.LocalDate documentIssuedOn) {
         try {
             return validateReferences(objectMapper.writeValueAsString(documents.stream()
-                    .map(document -> Map.of(
-                            "type", document.documentType(),
-                            "reference", "document:" + document.documentId(),
-                            "sha256", document.sha256(),
-                            "documentExpiresOn", expiresOn == null ? "" : expiresOn.toString(),
+                    .map(document -> Map.of("type", document.documentType(), "reference", "document:" + document.documentId(),
+                            "sha256", document.sha256(), "documentExpiresOn", expiresOn == null ? "" : expiresOn.toString(),
                             "documentIssuedOn", document.documentType().startsWith("ID_CARD_") && documentIssuedOn != null ? documentIssuedOn.toString() : "",
                             "addressIssuedOn", "ADDRESS_PROOF".equals(document.documentType()) && addressIssuedOn != null ? addressIssuedOn.toString() : ""))
                     .toList()));
@@ -198,12 +171,10 @@ public class KycDocumentService {
             throw new IllegalStateException("KYC document references cannot be serialized", ex);
         }
     }
-
     public void markSubmitted(long userId, List<Long> documentIds) {
         int updated = repository.markSubmitted(userId, documentIds);
         Guards.rejectStateIf(updated != documentIds.size(), "KYC document submission state could not be updated");
     }
-
     private String sha256(byte[] content) { return com.surprising.gateway.provider.support.Sha256Digests.hex(content); }
     private String validateReferences(String value) {
         String normalized = Guards.isBlank(value) ? "[]" : value.trim();
@@ -219,10 +190,7 @@ public class KycDocumentService {
                 JsonNode reference = document.get("reference");
                 String normalizedType = type == null ? "" : type.asString("").trim().toUpperCase(Locale.ROOT);
                 String normalizedReference = reference == null ? "" : reference.asString("").trim();
-                if (!allowedTypes.contains(normalizedType) || normalizedReference.isBlank()
-                        || normalizedReference.length() > 240) {
-                    throw new IllegalArgumentException("submitted document type or reference is invalid");
-                }
+                Guards.rejectIf(!allowedTypes.contains(normalizedType) || normalizedReference.isBlank() || normalizedReference.length() > 240, "submitted document type or reference is invalid");
             }
         } catch (JacksonException ex) {
             throw new IllegalArgumentException("submittedDocuments must be valid JSON", ex);

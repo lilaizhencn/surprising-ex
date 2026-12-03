@@ -13,7 +13,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CoreTransferSnapshotCodec {
     private static final int VERSION = 3;
-
     public static byte[] encode(Map<Long, TransferFundsCommand> transfers) {
         byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(transfers).values(), command -> {
             return new SnapshotFields.Writer().number(2, command.transferId())
@@ -26,7 +25,6 @@ public final class CoreTransferSnapshotCodec {
         }).encode();
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION).put(fields).array();
     }
-
     private static Map<Long, TransferFundsCommand> decodeFields(byte[] payload) {
         Map<Long, TransferFundsCommand> transfers = new TreeMap<>();
         var root = new SnapshotFields.Reader(java.util.Arrays.copyOfRange(payload, 4, payload.length));
@@ -42,7 +40,6 @@ public final class CoreTransferSnapshotCodec {
             return java.util.Collections.unmodifiableMap(transfers);
         } catch (IllegalArgumentException invalid) { throw new ProtocolException("invalid transfer snapshot", invalid); }
     }
-
     public static Map<Long, TransferFundsCommand> decode(byte[] payload) {
         if (payload == null || payload.length < Integer.BYTES * 2) {
             throw new ProtocolException("truncated transfer snapshot");

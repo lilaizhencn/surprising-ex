@@ -21,27 +21,20 @@ public class PublicTradeEventMapper {
     private final InstrumentSnapshotCache snapshotCache;
     private final com.surprising.product.api.ProductLine productLine;
     private final Map<String, InstrumentScale> scales = new ConcurrentHashMap<>();
-
     public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache) {
         this(snapshotCache, com.surprising.product.api.ProductLine.LINEAR_PERPETUAL);
     }
-
     @org.springframework.beans.factory.annotation.Autowired
-    public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache,
-                                  CandlestickProperties properties) {
-        this(snapshotCache,
-                properties == null || properties.getKafka() == null
+    public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache, CandlestickProperties properties) {
+        this(snapshotCache, properties == null || properties.getKafka() == null
                         ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL
                         : properties.getProductLine());
     }
-
-    private PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache,
-                                   com.surprising.product.api.ProductLine productLine) {
+    private PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache, com.surprising.product.api.ProductLine productLine) {
         this.snapshotCache = snapshotCache;
         this.productLine = productLine == null
                 ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL : productLine;
     }
-
     public TradeEvent toTradeEvent(PublicTradeEvent publicTrade) {
         PublicTradeDecimals.validate(publicTrade);
         String instrumentId = CandleKey.normalizeSymbol(publicTrade.instrumentId());
@@ -66,18 +59,9 @@ public class PublicTradeEventMapper {
         } else {
             quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
         }
-        return new TradeEvent(
-                instrumentId,
-                publicTrade.tradeId(),
-                publicTrade.sequence(),
-                publicTrade.eventTime(),
-                price,
-                quantity,
-                side(publicTrade.takerSide() == null ? null : publicTrade.takerSide().name()),
-                null,
-                null);
+        return new TradeEvent(instrumentId, publicTrade.tradeId(), publicTrade.sequence(), publicTrade.eventTime(), price, quantity,
+                side(publicTrade.takerSide() == null ? null : publicTrade.takerSide().name()), null, null);
     }
-
     private InstrumentScale loadScale(String instrumentId) {
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "K 线合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId))
@@ -89,19 +73,13 @@ public class PublicTradeEventMapper {
         return new InstrumentScale(instrument.priceTickUnits(), instrument.quantityStepUnits(),
                 instrument.contractMultiplierPpm(), instrument.notionalMultiplierUnits(), baseScaleUnits, quoteScaleUnits);
     }
-
     private TradeSide side(String takerSide) {
         if (Guards.isBlank(takerSide)) { return TradeSide.UNKNOWN; }
         try {
             return TradeSide.valueOf(takerSide.trim().toUpperCase());
         } catch (IllegalArgumentException ex) { return TradeSide.UNKNOWN; }
     }
-
-    private record InstrumentScale(long priceTickUnits,
-                                   long quantityStepUnits,
-                                   long contractMultiplierPpm,
-                                   long notionalMultiplierUnits,
-                                   long baseScaleUnits,
-                                   long quoteScaleUnits) {
+    private record InstrumentScale(long priceTickUnits, long quantityStepUnits, long contractMultiplierPpm, long notionalMultiplierUnits,
+                                   long baseScaleUnits, long quoteScaleUnits) {
     }
 }

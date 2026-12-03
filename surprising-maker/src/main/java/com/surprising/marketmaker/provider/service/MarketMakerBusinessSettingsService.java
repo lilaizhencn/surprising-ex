@@ -2,6 +2,7 @@ package com.surprising.marketmaker.provider.service;
 
 import com.surprising.marketmaker.provider.config.*;
 import com.surprising.marketmaker.provider.store.MarketMakerBusinessSettingsStore;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,9 +18,7 @@ public class MarketMakerBusinessSettingsService {
         candidate.setProductLine(properties.getProductLine());
         candidate.install(settings);
         candidate.validateBusinessSettings();
-        if (settings.referenceMarket().getMaxQuantitySteps() < settings.referenceMarket().getMinQuantitySteps()
-                || settings.trade().getMaxQuantitySteps() < settings.trade().getMinQuantitySteps())
-            throw new IllegalArgumentException("maximum quantity must not be below minimum quantity");
+        Guards.rejectIf(settings.referenceMarket().getMaxQuantitySteps() < settings.referenceMarket().getMinQuantitySteps() || settings.trade().getMaxQuantitySteps() < settings.trade().getMinQuantitySteps(), "maximum quantity must not be below minimum quantity");
         var saved = store.save(properties.getProductLine(), settings, version, admin, reason);
         properties.install(saved.settings());
         return saved;

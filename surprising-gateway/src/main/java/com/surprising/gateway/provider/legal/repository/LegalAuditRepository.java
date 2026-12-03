@@ -12,14 +12,11 @@ import tools.jackson.databind.ObjectMapper;
 public class LegalAuditRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-
     public LegalAuditRepository(JpaSqlOperations jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
-
     public void append(Revision revision, String action, long actor, String reason, Instant now) {
         jdbc.update("INSERT INTO gateway_legal_audit(revision_id,action,admin_user_id,reason,snapshot,created_at) VALUES (?,?,?,?,?::jsonb,?)",
                 revision.revisionId(), action, actor, reason, json.writeValueAsString(revision), now);
     }
-
     public List<Audit> list(long id) {
         return jdbc.query("SELECT * FROM gateway_legal_audit WHERE revision_id=? ORDER BY audit_id DESC LIMIT 100", Audit.class, id);
     }

@@ -7,7 +7,6 @@ import java.util.function.LongFunction;
 public final class ClusterMarkPriceGate {
     private CompletableFuture<Void> pending;
     private long publishedMillis;
-
     public synchronized CompletableFuture<Void> refresh(long now, LongFunction<CompletableFuture<Void>> publish) {
         if (pending != null && !pending.isDone()) return pending;
         if (publishedMillis != 0 && now >= publishedMillis && now - publishedMillis < 1_000) {
@@ -16,6 +15,5 @@ public final class ClusterMarkPriceGate {
         pending = publish.apply(now).thenRun(() -> published(now));
         return pending;
     }
-
     private synchronized void published(long timestamp) { publishedMillis = timestamp; }
 }

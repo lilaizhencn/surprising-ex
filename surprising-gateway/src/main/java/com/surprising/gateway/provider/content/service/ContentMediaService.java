@@ -41,7 +41,6 @@ public class ContentMediaService {
         if (repository.lockForReference(ids).size() != ids.size()) throw badRequest("article contains expired media; upload the file again");
         references.replace(ownerType,ownerId,ids);
     }
-
     public ContentMedia.Upload upload(String authorization, String type, long size, InputStream input) throws IOException {
         final com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal actor;
         try { actor=auth.requireAdminPermission(authorization,"admin.content.media.write"); }
@@ -87,12 +86,10 @@ public class ContentMediaService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Media could not be uploaded. Please try again.");
         } finally { Files.deleteIfExists(temp); }
     }
-
     public URI publicUrl(UUID id) {
         var media=repository.find(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Media is unavailable."));
         return storage.publicUrl(media.objectKey());
     }
-
     public void requireArticleMedia(String html) {
         if (html==null) return;
         for (var element:Jsoup.parseBodyFragment(html).select("img,audio,video")) {

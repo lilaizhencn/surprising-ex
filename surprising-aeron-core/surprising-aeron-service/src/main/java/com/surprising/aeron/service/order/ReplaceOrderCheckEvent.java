@@ -19,10 +19,8 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
     private AccountBook accountBook;
     private IdIndex identities;
     private ReplaceOrderCheck orderCheck;
-
     public ReplaceOrderCheckEvent prepare(long sequence, long userId, long originalOrderId,
-            AmendOrderCommand amend, ReplaceOrderCommand replace,
-            OrderCheckService.Context decision, int matcherShard,
+            AmendOrderCommand amend, ReplaceOrderCommand replace, OrderCheckService.Context decision, int matcherShard,
             AccountBook accountBook, IdIndex identities) {
         if (sequence <= 0 || userId <= 0 || originalOrderId <= 0 || (amend == null) == (replace == null)
                 || decision == null || accountBook == null || identities == null
@@ -34,7 +32,6 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         orderCheck = null; rejection = null; completed = false; closeCapacityCancellations = List.of();
         return this;
     }
-
     @Override public void execute(AccountPartition lane) {
         AccountBook completionRuntime = accountBook;
         int completionShard = matcherShard;
@@ -51,8 +48,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
             PlaceOrderCommand command = replace == null ? amendCommand(original) : replace.replacement();
             OrderCheckService.resolveInto(this, decision, userId, command);
             long positionKey = identities.findPositionKeyValueInLane(lane, userId, instrument(), positionSide());
-            long required = OrderCheckService.requiredReplacementReservationPrepared(
-                    accountBook, lane, userId, this, openInterestSteps,
+            long required = OrderCheckService.requiredReplacementReservationPrepared(accountBook, lane, userId, this, openInterestSteps,
                     original, identities.findClientKeyValueInLane(lane, userId, clientOrderId()), positionKey,
                     decision.lifecycleSettled(), decision.fundingInProgress());
             if (amend != null && accountBook.productLine() == com.surprising.product.api.ProductLine.SPOT) {
@@ -87,7 +83,6 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         completed = true;
         completionRuntime.publishAccountOrderCheckReadyShard(completionShard);
     }
-
     private PlaceOrderCommand amendCommand(Order original) {
         return new PlaceOrderCommand(amend.replacementOrderId(), decision.instrument().instrumentId(),
                 original.side(), amend.hasPriceTicks() ? amend.rawPriceTicks() : original.priceTicks(),
@@ -97,21 +92,17 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                 amend.hasPostOnly() ? amend.isPostOnly() : original.postOnly(),
                 amend.newClientOrderId() == null ? "" : amend.newClientOrderId());
     }
-
     public long coreSequence() { return sequence; }
     public ReplaceOrderCheck orderCheck() { requireComplete(); return orderCheck; }
-
     @Override public void clear() {
         requireComplete();
         discard();
     }
-
     public void discard() {
         clearBaseOrderCheck();
         amend = null; replace = null; decision = null; accountBook = null; identities = null;
         orderCheck = null;
     }
-
     private void requireComplete() { CoreGuards.rejectStateIf(!completed, "replacement admission is incomplete"); }
     private static CoreStateRejectedException rejected(String code, String message) {
         return new CoreStateRejectedException(code, message);

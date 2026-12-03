@@ -19,20 +19,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class IndexPriceAuditService {
     private final IndexPriceTickRepository tickRepository;
     private final IndexPriceComponentRepository componentRepository;
-
-    public IndexPriceAuditService(IndexPriceTickRepository tickRepository,
-                                  IndexPriceComponentRepository componentRepository) {
+    public IndexPriceAuditService(IndexPriceTickRepository tickRepository, IndexPriceComponentRepository componentRepository) {
         this.tickRepository = tickRepository;
         this.componentRepository = componentRepository;
     }
-
     @Transactional
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) { return; }
         tickRepository.saveBatch(events);
         componentRepository.saveBatch(events);
     }
-
     @Transactional
     public int deleteBefore(Instant cutoff, int limit) {
         List<TickKey> keys = tickRepository.findExpiredForDeletion(cutoff, limit);

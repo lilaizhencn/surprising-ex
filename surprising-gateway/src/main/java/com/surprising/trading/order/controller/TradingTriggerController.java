@@ -11,13 +11,7 @@ import com.surprising.trading.trigger.service.*;
 import java.util.concurrent.CompletionStage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -27,13 +21,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class TradingTriggerController {
     private final OrderQueryService orderQueryService;
     private final TriggerOrderService triggerOrderService;
-
     @Autowired
     public TradingTriggerController(OrderQueryService orderQueryService, TriggerOrderService triggerOrderService) {
         this.orderQueryService = orderQueryService;
         this.triggerOrderService = triggerOrderService;
     }
-
     @PostMapping("/api/v1/trading/trigger-orders")
     public CompletionStage<TriggerOrderResponse> placeTrigger(@RequestBody PlaceTriggerOrderRequest request) {
         try {
@@ -44,7 +36,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/trading/trigger-orders/batch")
     public CompletionStage<TriggerOrderBatchResponse> placeTriggerBatch(@RequestBody BatchPlaceTriggerOrderRequest request) {
         try {
@@ -55,7 +46,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/trading/trigger-orders/cancel")
     public CompletionStage<TriggerOrderResponse> cancelTrigger(@RequestBody CancelTriggerOrderRequest request) {
         try {
@@ -66,7 +56,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/trading/trigger-orders/batch-cancel")
     public TriggerOrderBatchResponse cancelTriggerBatch(@RequestBody BatchCancelTriggerOrdersRequest request) {
         try {
@@ -75,7 +64,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/trading/trigger-orders/cancel-open")
     public TriggerOrderBatchResponse cancelTriggerOpen(@RequestBody CancelOpenTriggerOrdersRequest request) {
         try {
@@ -84,7 +72,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/api/v1/trading/trigger-orders/open")
     public TriggerOrderQueryResponse openTriggerOrders(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -101,7 +88,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/api/v1/trading/trigger-orders/oco-submission")
     public OrderCommandReceipt triggerOcoSubmission(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -116,7 +102,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
     }
-
     @GetMapping("/api/v1/trading/trigger-orders/submission")
     public OrderCommandReceipt triggerSubmission(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -130,7 +115,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
     }
-
     @GetMapping("/api/v1/trading/trigger-orders/cancellations/{triggerOrderId}")
     public OrderCommandReceipt triggerCancellation(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -144,7 +128,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
     }
-
     @GetMapping("/api/v1/trading/trigger-orders/{triggerOrderId}")
     public TriggerOrderResponse getTrigger(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -160,7 +143,6 @@ public class TradingTriggerController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     public static OpenTriggerPageQuery activeTriggerPage(int limit, String cursor) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         return new OpenTriggerPageQuery(limit, AdminCursorPage.decodeIdCursor("trigger:", cursor));

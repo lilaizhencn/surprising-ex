@@ -12,8 +12,7 @@ import jakarta.annotation.PreDestroy;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.*;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.LongAdder;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -54,20 +53,15 @@ public final class RealtimeRouter implements AutoCloseable {
     private final Map<String, Request> outstanding = new HashMap<>();
     // Router-thread-owned query leases, not another book: released by a reply or after transport loss.
     private final Map<String, Long> pendingBooks = new HashMap<>();
-    private final LongAdder inputDropped = new LongAdder(), transportDropped = new LongAdder(),
-            failures = new LongAdder();
+    private final LongAdder inputDropped = new LongAdder(), transportDropped = new LongAdder(), failures = new LongAdder();
     private final AeronRealtimeReceiver receiver;
     private final Thread worker;
     private volatile boolean running = true;
     // Reused exclusively on the single router worker thread to avoid per-frame byte[]/UnsafeBuffer allocation.
     private ByteBuffer sendScratch = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN);
     private final UnsafeBuffer sendBuffer = new UnsafeBuffer(sendScratch.array());
-
     @org.springframework.beans.factory.annotation.Autowired
-    public RealtimeRouter(
-            RealtimeRouterProperties config,
-            StringRedisTemplate redis,
-            io.micrometer.core.instrument.MeterRegistry metrics) {
+    public RealtimeRouter(RealtimeRouterProperties config, StringRedisTemplate redis, io.micrometer.core.instrument.MeterRegistry metrics) {
         this(config, redis);
         metrics.gauge("realtime.router.dropped", this, RealtimeRouter::dropped);
         metrics.gauge("realtime.router.input.dropped", inputDropped, LongAdder::sum);
@@ -81,7 +75,6 @@ public final class RealtimeRouter implements AutoCloseable {
         metrics.gauge("realtime.router.transport.expired", transportExpired, LongAdder::sum);
         metrics.gauge("realtime.router.transport.capacity.dropped", transportCapacityDropped, LongAdder::sum);
     }
-
     public RealtimeRouter(RealtimeRouterProperties config, StringRedisTemplate redis) {
         this.config = config;
         routes = new ValkeyRouteDirectory(redis);
@@ -89,11 +82,7 @@ public final class RealtimeRouter implements AutoCloseable {
         marketData = new ValkeyMarketData(redis);
         requests = new ValkeySnapshotRequests(redis);
         receiver =
-                new AeronRealtimeReceiver(
-                        config.directory(),
-                        config.channel(),
-                        config.stream(),
-                        frame -> {
+                new AeronRealtimeReceiver(config.directory(), config.channel(), config.stream(), frame -> {
                             Guards.rejectStateIf(!offer(frame), "realtime router input capacity exceeded");
                         }, failure -> { /* The owner observes receiver.recoveryRequired/recoveryVersion. */ });
         worker = Thread.ofPlatform().name("realtime-router").unstarted(this::run);
@@ -115,20 +104,17 @@ public final class RealtimeRouter implements AutoCloseable {
         }
         return true;
     }
-
     private void run() {
         while (running) {
             try (var aeron =
-                    Aeron.connect(
-                            new Aeron.Context()
+                    Aeron.connect(new Aeron.Context()
                                     .aeronDirectoryName(config.directory())
                                     .errorHandler(failure -> {
                                         failures.increment();
                                         diagnostic("transport", null, "unknown", failure);
                                     }))) {
                 config.controlChannels()
-                        .forEach(
-                                (p, c) -> {
+                        .forEach((p, c) -> {
                                     var control = aeron.addExclusivePublication(c, 2102);
                                     controls.put(p, control);
                                     config.controlDestinations()
@@ -219,7 +205,6 @@ public final class RealtimeRouter implements AutoCloseable {
             for (var frame : frames) queuedBytes.addAndGet(-frame.payloadLength() - 448);
         }
     }
-
     private void route(Aeron aeron, RealtimeFrame f, long now,
             Map<RealtimeRoute, Map<String, String>> targets, List<List<RealtimeFrame>> ready) {
         if (f.kind() == RealtimeFrame.Kind.BOOK)
@@ -272,9 +257,7 @@ public final class RealtimeRouter implements AutoCloseable {
             ready.add(batch);
         } else ready.add(List.of(f));
     }
-
-    private void publishReady(Aeron aeron, List<List<RealtimeFrame>> ready, long now,
-            Map<RealtimeRoute, Map<String, String>> targets) {
+    private void publishReady(Aeron aeron, List<List<RealtimeFrame>> ready, long now, Map<RealtimeRoute, Map<String, String>> targets) {
         if (ready.isEmpty()) return;
         try {
             views.applyCommits(ready);
@@ -293,14 +276,11 @@ public final class RealtimeRouter implements AutoCloseable {
             ready.clear();
         }
     }
-
-    private void send(Aeron aeron, RealtimeFrame f, long now,
-            Map<RealtimeRoute, Map<String, String>> targets) {
+    private void send(Aeron aeron, RealtimeFrame f, long now, Map<RealtimeRoute, Map<String, String>> targets) {
         // A commit may begin in the preceding drain; resolve an unseen route freshly as needed.
         sendToNodes(aeron, f, now, targets.computeIfAbsent(RealtimeRoute.of(f),
                 route -> routes.targets(route, System.currentTimeMillis())));
     }
-
     private void sendToNodes(Aeron aeron, RealtimeFrame f, long now, Map<String, String> targets) {
         if (targets.isEmpty()) return;
         int needed = RealtimeFrameCodec.encodedLength(f);
@@ -353,7 +333,6 @@ public final class RealtimeRouter implements AutoCloseable {
             }
         }
     }
-
     private void enqueue(Node node, byte[] bytes, RealtimeFrame frame) {
         ProductLine product = frame.productLine();
         if (pendingFrames.get() >= 8192 || pendingBytes.get() + bytes.length > 16 * 1024 * 1024) {
@@ -366,10 +345,8 @@ public final class RealtimeRouter implements AutoCloseable {
         node.pending.addLast(new PendingFrame(new UnsafeBuffer(bytes), product, System.nanoTime()));
         pendingFrames.incrementAndGet();
         pendingBytes.addAndGet(bytes.length);
-        if (log.isDebugEnabled()) log.debug("router.queued productLine={} kind={} entityId={}",
-                product, frame.kind(), frame.entityId());
+        if (log.isDebugEnabled()) log.debug("router.queued productLine={} kind={} entityId={}", product, frame.kind(), frame.entityId());
     }
-
     private void retryPending() {
         if (pendingFrames.get() == 0) return;
         long now = System.nanoTime();
@@ -398,13 +375,11 @@ public final class RealtimeRouter implements AutoCloseable {
             }
         }
     }
-
     private void releaseFirst(Node node) {
         PendingFrame frame = node.pending.removeFirst();
         pendingBytes.addAndGet(-frame.buffer.capacity());
         pendingFrames.decrementAndGet();
     }
-
     private void discardFirst(Node node) {
         var frame = node.pending.getFirst();
         dirtySources.add(frame.product);
@@ -412,12 +387,10 @@ public final class RealtimeRouter implements AutoCloseable {
         transportDropped.increment();
         releaseFirst(node);
     }
-
     private void closeNode(Node node) {
         while (!node.pending.isEmpty()) discardFirst(node);
         node.publication.close();
     }
-
     private void resetSource(ProductLine product) {
         String epoch = UUID.randomUUID().toString();
         views.sourceEpoch(product, epoch);
@@ -425,11 +398,9 @@ public final class RealtimeRouter implements AutoCloseable {
         outstanding.keySet().removeIf(k -> k.startsWith(product + ":"));
         prefixes.remove(product);
     }
-
     private void refresh(long now) {
         nodes.values()
-                .removeIf(
-                        n -> {
+                .removeIf(n -> {
                             if (now - n.lastUsed <= 30_000) return false;
                             closeNode(n);
                             return true;
@@ -448,18 +419,9 @@ public final class RealtimeRouter implements AutoCloseable {
                 Long sentAt = pendingBooks.get(bookKey);
                 if (sentAt != null && now - sentAt < 2000) continue;
                 var book =
-                        new RealtimeFrame(
-                                entry.getKey(),
-                                RealtimeFrame.Kind.BOOK_REQUEST,
-                                0,
-                                0,
-                                0,
-                                now,
+                        new RealtimeFrame(entry.getKey(), RealtimeFrame.Kind.BOOK_REQUEST, 0, 0, 0, now,
                                 java.util.concurrent.ThreadLocalRandom.current()
-                                        .nextLong(1, Long.MAX_VALUE),
-                                instrumentId,
-                                "",
-                                EMPTY_BYTES);
+                                        .nextLong(1, Long.MAX_VALUE), instrumentId, "", EMPTY_BYTES);
                 if (offerControl(entry.getValue(), book))
                     pendingBooks.put(bookKey, now);
             }
@@ -475,23 +437,12 @@ public final class RealtimeRouter implements AutoCloseable {
                         java.util.concurrent.ThreadLocalRandom.current()
                                 .nextLong(1, Long.MAX_VALUE);
                 var request =
-                        new RealtimeFrame(
-                                entry.getKey(),
-                                RealtimeFrame.Kind.SNAPSHOT_REQUEST,
-                                userId,
-                                0,
-                                0,
-                                now,
-                                id,
-                                "",
-                                "",
-                                EMPTY_BYTES);
+                        new RealtimeFrame(entry.getKey(), RealtimeFrame.Kind.SNAPSHOT_REQUEST, userId, 0, 0, now, id, "", "", EMPTY_BYTES);
                 if (offerControl(entry.getValue(), request)) outstanding.put(key, new Request(id, now));
                 else requests.releaseClaim(entry.getKey(), userId);
             }
         }
     }
-
     private boolean offerControl(ExclusivePublication control, RealtimeFrame frame) {
         int needed = RealtimeFrameCodec.encodedLength(frame);
         if (needed > sendScratch.capacity()) {
@@ -502,7 +453,6 @@ public final class RealtimeRouter implements AutoCloseable {
         int encodedLength = RealtimeFrameCodec.encode(frame, sendScratch);
         return control.offer(sendBuffer, 0, encodedLength) > 0;
     }
-
     private void diagnostic(String operation, ProductLine product, String kind, Throwable failure) {
         long now = System.nanoTime();
         long next = nextDiagnosticNanos.get();
@@ -512,11 +462,8 @@ public final class RealtimeRouter implements AutoCloseable {
         log.warn("router.failure operation={} product={} kind={} cause={} at={}", operation, product, kind,
                 failure == null ? "capacity-or-continuity" : failure.getClass().getSimpleName(), stack);
     }
-
     public long dropped() { return inputDropped.sum() + transportDropped.sum(); }
-
     public long failures() { return failures.sum() + receiver.failures(); }
-
     @PreDestroy
     @Override
     public void close() {
@@ -527,7 +474,6 @@ public final class RealtimeRouter implements AutoCloseable {
             worker.join(5000);
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
-
     private static final class Node {
         final ExclusivePublication publication;
         final String endpoint;
@@ -539,8 +485,6 @@ public final class RealtimeRouter implements AutoCloseable {
             lastUsed = now;
         }
     }
-
     private record PendingFrame(UnsafeBuffer buffer, ProductLine product, long enqueuedAt) {}
-
     private record Request(long id, long at) {}
 }

@@ -10,13 +10,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AffiliateFeeSourceRepository {
   private final JpaSqlOperations jdbc;
-
   public AffiliateFeeSourceRepository(AffiliateDatabase database) { this.jdbc = database.jdbc(); }
-
   public List<Fee> read(String product, SourceCursor after, int limit) {
     return jdbc.query("""
         SELECT cluster_position,product_line,user_id,order_id,asset,fee_units,occurred_at FROM trade_fee_facts
-        WHERE product_line=? AND (cluster_position,order_id)>(?,?) AND fee_units>0 ORDER BY cluster_position,order_id LIMIT ?""",
-        Fee.class, product, after.clusterPosition(), after.orderId(), limit);
+        WHERE product_line=? AND (cluster_position,order_id)>(?,?) AND fee_units>0 ORDER BY cluster_position,order_id LIMIT ?""", Fee.class, product, after.clusterPosition(), after.orderId(), limit);
   }
 }

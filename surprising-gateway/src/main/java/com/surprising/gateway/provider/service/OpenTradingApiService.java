@@ -16,8 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -28,7 +27,6 @@ public class OpenTradingApiService {
     private final AccountService accountService;
     private final ComplianceService complianceService;
     private final OpenApiSupport support;
-
     public OpenTradingApiService(GatewayProperties properties,
                                  @Autowired(required = false) OrderService orderService,
                                  @Autowired(required = false) AccountService accountService,
@@ -36,7 +34,6 @@ public class OpenTradingApiService {
         this.properties = properties; this.orderService = orderService; this.accountService = accountService;
         this.complianceService = complianceService; this.support = support;
     }
-
     public ResponseEntity<byte[]> account(HttpServletRequest request, byte[] body) {
         long userId = support.authenticate(request, "READ", body);
         var balanceResp = accountService.balances(userId);
@@ -46,21 +43,17 @@ public class OpenTradingApiService {
         return support.json(HttpStatus.OK, Map.of("makerCommission", 0, "takerCommission", 0,
                 "buyerCommission", 0, "sellerCommission", 0, "canTrade", true,
                 "canWithdraw", walletEnabled && support.isKycVerified(complianceService.kyc(userId)),
-                "canDeposit", walletEnabled, "updateTime", System.currentTimeMillis(),
-                "accountType", "SPOT", "balances", balances));
+                "canDeposit", walletEnabled, "updateTime", System.currentTimeMillis(), "accountType", "SPOT", "balances", balances));
     }
-
     private Map<String, Object> balanceView(BalanceResponse b) {
         int scale = properties.getBinanceApi().scale(b.asset()).getQuantityScale();
         return Map.of("asset", b.asset(), "free", support.decimalString(b.availableUnits(), scale),
                 "locked", support.decimalString(b.lockedUnits(), scale));
     }
-
     public ResponseEntity<byte[]> accountStatus(HttpServletRequest request) {
         support.authenticate(request, "READ");
         return support.json(HttpStatus.OK, Map.of("data", "Normal"));
     }
-
     public ResponseEntity<byte[]> openOrders(HttpServletRequest request, byte[] body) {
         long userId = support.authenticate(request, "READ", body);
         String symbol = request.getParameter("symbol");
@@ -69,7 +62,6 @@ public class OpenTradingApiService {
                 new ActiveOrderPageQuery(support.capped(request.getParameter("limit")), 0L), null);
         return support.json(HttpStatus.OK, orderViews(resp.orders(), symbol, line));
     }
-
     public ResponseEntity<byte[]> historyOrders(HttpServletRequest request, byte[] body) {
         long userId = support.authenticate(request, "READ", body);
         String symbol = request.getParameter("symbol");
@@ -81,11 +73,9 @@ public class OpenTradingApiService {
                 : resp.orders().stream().sorted(Comparator.comparingLong(OrderResponse::orderId)).toList();
         return support.json(HttpStatus.OK, orderViews(sorted, symbol, line));
     }
-
     private String optionalInstrumentId(String symbol, ProductLine line) {
         return Guards.hasText(symbol) ? properties.getBinanceApi().backendInstrumentId(symbol, line) : null;
     }
-
     private List<Map<String, Object>> orderViews(List<OrderResponse> orders, String symbol, ProductLine line) {
         if (orders == null) return List.of();
         return orders.stream().map(ord -> {
@@ -94,7 +84,6 @@ public class OpenTradingApiService {
             return orderView(ord, rowSymbol, properties.getBinanceApi().scale(rowSymbol));
         }).toList();
     }
-
     public ResponseEntity<byte[]> order(HttpServletRequest request, byte[] body) {
         String method = request.getMethod().toUpperCase(Locale.ROOT);
         Map<String, Object> params = support.parameters(request, body);
@@ -107,7 +96,6 @@ public class OpenTradingApiService {
             default -> queryOrder(params, userId, symbol);
         };
     }
-
     private ResponseEntity<byte[]> placeOrder(Map<String, Object> params, long userId, String symbol, String instrumentId) {
         var scale = properties.getBinanceApi().scale(symbol);
         String type = support.required(params, "type").toUpperCase(Locale.ROOT);
@@ -121,13 +109,11 @@ public class OpenTradingApiService {
                 MarginMode.CROSS, PositionSide.NET, support.booleanValue(params.get("reduceOnly")), "GTX".equals(tif));
         return executeCommand(() -> orderService.placeCommand(req), symbol, scale);
     }
-
     private ResponseEntity<byte[]> cancelOrder(Map<String, Object> params, long userId, String symbol) {
         Long orderId = support.longParameter(params, "orderId");
         return executeCommand(() -> orderService.cancelCommand(new CancelOrderRequest(userId, orderId)),
                 symbol, properties.getBinanceApi().scale(symbol));
     }
-
     private ResponseEntity<byte[]> executeCommand(Supplier<OrderCommandReceipt> action, String symbol, GatewayProperties.SymbolScale scale) {
         OrderCommandReceipt receipt;
         try { receipt = action.get(); }
@@ -138,7 +124,6 @@ public class OpenTradingApiService {
             return support.json(HttpStatus.OK, orderView(resp, symbol, scale));
         throw nonCommittedOrderException(receipt);
     }
-
     private ResponseEntity<byte[]> queryOrder(Map<String, Object> params, long userId, String symbol) {
         String orderId = support.first(params, "orderId");
         String clientOrderId = support.first(params, "origClientOrderId", "clientOrderId");
@@ -147,7 +132,6 @@ public class OpenTradingApiService {
         if (clientOrderId != null) return support.json(HttpStatus.OK, orderView(orderService.getByClientOrderId(userId, clientOrderId, null), symbol, scale));
         throw new IllegalArgumentException("orderId or origClientOrderId is required");
     }
-
     private ResponseStatusException nonCommittedOrderException(OrderCommandReceipt receipt) {
         if (receipt == null) return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "order command returned no receipt");
         HttpStatus status = switch (receipt.code()) {
@@ -160,7 +144,6 @@ public class OpenTradingApiService {
         String reason = Guards.hasText(receipt.message()) ? receipt.code() + ": " + receipt.message() : receipt.code();
         return new ResponseStatusException(status, reason);
     }
-
     private Map<String, Object> orderView(OrderResponse o, String requestedSymbol, GatewayProperties.SymbolScale scale) {
         String symbol = (Guards.isBlank(requestedSymbol))
                 ? properties.getBinanceApi().externalSymbol(o.instrumentId(), ProductLine.SPOT) : requestedSymbol;
@@ -179,7 +162,6 @@ public class OpenTradingApiService {
         r.put("workingTime", ts); r.put("selfTradePreventionMode", "NONE");
         return r;
     }
-
     private static String mapStatus(String value) {
         return switch (value) {
             case "FILLED", "PARTIALLY_FILLED", "REJECTED" -> value;

@@ -8,7 +8,6 @@ public final class CoreStateRejectedException extends RuntimeException {
     @Accessors(fluent = true, chain = false)
     @Getter
     private final String code;
-
     public CoreStateRejectedException(String code, String message) {
         super(message);
         CoreGuards.rejectIf(CoreGuards.isBlank(code), "rejection code is required");

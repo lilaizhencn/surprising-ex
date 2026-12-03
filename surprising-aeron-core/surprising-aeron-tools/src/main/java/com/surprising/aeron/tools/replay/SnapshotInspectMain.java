@@ -10,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class SnapshotInspectMain {
     private SnapshotInspectMain() {}
-
     public static void main(String[] args) throws Exception {
         CoreGuards.rejectIf(args.length != 2, "usage: SnapshotInspectMain <PRODUCT_LINE> <snapshot-file>");
         ProductLine productLine = ProductLine.requireExternalCode(args[0]);

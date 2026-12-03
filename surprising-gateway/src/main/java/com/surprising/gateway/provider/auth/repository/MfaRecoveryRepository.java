@@ -24,8 +24,7 @@ public class MfaRecoveryRepository {
         return jdbc.queryOptional("""
                 UPDATE gateway_mfa_recovery_requests
                    SET status = ?, reviewed_by_user_id = ?, reviewed_at = ?, decision_reason = ?, updated_at = ?
-                 WHERE request_id = ? AND status = 'PENDING' RETURNING """ + " " + COLS,
-                RecoveryRequest.class, approved ? "APPROVED" : "REJECTED", adminUserId, now, reason, now, requestId)
+                 WHERE request_id = ? AND status = 'PENDING' RETURNING """ + " " + COLS, RecoveryRequest.class, approved ? "APPROVED" : "REJECTED", adminUserId, now, reason, now, requestId)
                 .orElseThrow(() -> new IllegalArgumentException("pending MFA recovery request not found"));
     }
     public boolean hasPending(long userId) {

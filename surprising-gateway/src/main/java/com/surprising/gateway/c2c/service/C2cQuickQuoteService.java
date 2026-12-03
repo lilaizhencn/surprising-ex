@@ -12,11 +12,9 @@ public class C2cQuickQuoteService {
     private final C2cMarketService markets;
     private final C2cAccessService access;
     private final C2cOrderService orders;
-
     public C2cQuickQuoteService(C2cQueryService queries,C2cMarketService markets,C2cAccessService access,C2cOrderService orders) {
         this.queries=queries;this.markets=markets;this.access=access;this.orders=orders;
     }
-
     public C2cQuote quote(JwtPrincipal user,C2cQuickQuoteSpec request) {
         access.requireTrading(user,markets.market(request.marketId(),true));
         var filter=new C2cOfferFilter(request.marketId(),request.side(),request.amount(),request.methodCode(),

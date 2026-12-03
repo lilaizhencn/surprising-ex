@@ -12,12 +12,10 @@ import java.util.List;
 final class LiquidationPriceCalculator {
     private final InstrumentSnapshotCache instruments;
     private final ProductLine productLine;
-
     LiquidationPriceCalculator(InstrumentSnapshotCache instruments, ProductLine productLine) {
         this.instruments = instruments;
         this.productLine = productLine;
     }
-
     Long price(CoreRiskSnapshotView position, List<CoreRiskSnapshotView> accountPositions) {
         if (position.signedQuantitySteps() == 0 || position.markPriceTicks() <= 0) return null;
         int id = Integer.parseInt(position.instrumentId());
@@ -62,13 +60,11 @@ final class LiquidationPriceCalculator {
         }
         return high;
     }
-
     private static boolean unsafe(CoreRiskSnapshotView position, InstrumentResponse instrument, long scale,
                                   long fixedEquity, long otherMaintenance, long price) {
         long quantity = position.signedQuantitySteps();
         long pnl = PerpetualContractMath.unrealizedPnlUnits(instrument.contractType(), quantity,
-                position.entryPriceTicks(), price, instrument.notionalMultiplierUnits(),
-                instrument.priceTickUnits(), scale);
+                position.entryPriceTicks(), price, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), scale);
         long notional = PerpetualContractMath.notionalUnits(instrument.contractType(), quantity,
                 price, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), scale);
         RiskLimitBracket bracket = null;

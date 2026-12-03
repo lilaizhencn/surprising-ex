@@ -14,16 +14,12 @@ import org.springframework.stereotype.Repository;
 public class AffiliateLedgerRepository {
   private static final JpaSqlOperations.RowMapper<SourceCursor> CURSOR_MAPPER =
       (r, n) -> new SourceCursor(r.getLong(1), r.getLong(2));
-
   private final JpaSqlOperations jdbc;
-
   public AffiliateLedgerRepository(AffiliateDatabase database) { this.jdbc = database.jdbc(); }
-
   public SourceCursor sourcePosition(String product) {
     return jdbc.queryOptional("SELECT cluster_position,order_id FROM affiliate_source_progress WHERE product_line=?",
         CURSOR_MAPPER, product).orElse(new SourceCursor(0, 0));
   }
-
   public void sourcePosition(String product, SourceCursor cursor, String error) {
     var read = readPosition(product);
     if (cursor.clusterPosition() > read.clusterPosition()
@@ -43,26 +39,22 @@ public class AffiliateLedgerRepository {
         INSERT INTO affiliate_source_progress(product_line,cluster_position,order_id,read_cluster_position,read_order_id,checked_at,error)
         VALUES(?,?,?,?,?,clock_timestamp(),?) ON CONFLICT(product_line) DO UPDATE SET
           cluster_position=EXCLUDED.cluster_position,order_id=EXCLUDED.order_id,read_cluster_position=EXCLUDED.read_cluster_position,
-          read_order_id=EXCLUDED.read_order_id,checked_at=EXCLUDED.checked_at,error=EXCLUDED.error""",
-        product, confirmed.clusterPosition(), confirmed.orderId(), read.clusterPosition(), read.orderId(), error);
+          read_order_id=EXCLUDED.read_order_id,checked_at=EXCLUDED.checked_at,error=EXCLUDED.error""", product, confirmed.clusterPosition(), confirmed.orderId(), read.clusterPosition(), read.orderId(), error);
   }
 
   public SourceCursor readPosition(String product) {
     return jdbc.queryOptional("SELECT read_cluster_position,read_order_id FROM affiliate_source_progress WHERE product_line=?",
         CURSOR_MAPPER, product).orElse(new SourceCursor(0, 0));
   }
-
   public int deferredCount(String product, int limit) {
     return jdbc.queryForObject("SELECT count(*) FROM (SELECT 1 FROM affiliate_deferred_fees WHERE product_line=? AND resolved_at IS NULL LIMIT ?) d",
         Integer.class, product, limit);
   }
-
   public void deferFee(Fee fee, SourceCursor previous, String error, int retrySeconds) {
     jdbc.update("INSERT INTO affiliate_deferred_fees(product_line,cluster_position,order_id,user_id,asset,fee_units,occurred_at,previous_position,previous_order_id,error,next_attempt_at) VALUES(?,?,?,?,?,?,?,?,?,?,clock_timestamp()+(?*interval '1 second'))",
         fee.productLine(), fee.clusterPosition(), fee.orderId(), fee.userId(), fee.asset(), fee.feeUnits(),
         fee.occurredAt(), previous.clusterPosition(), previous.orderId(), truncate(error), retrySeconds);
   }
-
   public List<Fee> deferredFees(String product, int limit) {
     return jdbc.query("""
         SELECT d.*,f.user_id AS fact_user,f.asset AS fact_asset,f.fee_units AS fact_units,f.occurred_at AS fact_time
@@ -71,24 +63,19 @@ public class AffiliateLedgerRepository {
         ORDER BY d.next_attempt_at,d.cluster_position,d.order_id LIMIT ?""", (r, n) -> {
       var fee = new Fee(r.getLong("cluster_position"), r.getString("product_line"), r.getLong("user_id"),
           r.getLong("order_id"), r.getString("asset"), r.getLong("fee_units"), r.getTimestamp("occurred_at").toInstant());
-      if (fee.userId() != r.getLong("fact_user") || !fee.asset().equals(r.getString("fact_asset"))
-          || fee.feeUnits() != r.getLong("fact_units") || !fee.occurredAt().equals(r.getTimestamp("fact_time").toInstant()))
-        throw new IllegalStateException("隔离费用与权威来源身份冲突，产品核算已暂停");
+      Guards.rejectStateIf(fee.userId() != r.getLong("fact_user") || !fee.asset().equals(r.getString("fact_asset")) || fee.feeUnits() != r.getLong("fact_units") || !fee.occurredAt().equals(r.getTimestamp("fact_time").toInstant()), "隔离费用与权威来源身份冲突，产品核算已暂停");
       return fee;
     }, product, limit);
   }
-
   public void retryDeferredFee(Fee fee, String error, int seconds) {
     jdbc.update("UPDATE affiliate_deferred_fees SET attempt_count=attempt_count+1,last_attempt_at=clock_timestamp(),next_attempt_at=clock_timestamp()+(?*interval '1 second'),error=? WHERE product_line=? AND cluster_position=? AND order_id=? AND resolved_at IS NULL",
         seconds, truncate(error), fee.productLine(), fee.clusterPosition(), fee.orderId());
   }
-
   public void resolveDeferredFee(Fee fee) {
     int changed = jdbc.update("""
         UPDATE affiliate_deferred_fees d SET resolved_at=clock_timestamp(),receipt_id=f.receipt_id,error='已恢复核算',last_attempt_at=clock_timestamp()
         FROM affiliate_fee_receipts f WHERE d.product_line=? AND d.cluster_position=? AND d.order_id=? AND d.resolved_at IS NULL
-          AND f.product_line=d.product_line AND f.cluster_position=d.cluster_position AND f.order_id=d.order_id""",
-        fee.productLine(), fee.clusterPosition(), fee.orderId());
+          AND f.product_line=d.product_line AND f.cluster_position=d.cluster_position AND f.order_id=d.order_id""", fee.productLine(), fee.clusterPosition(), fee.orderId());
     Guards.rejectStateIf(changed != 1, "隔离费用缺少唯一已提交核算凭证");
   }
 
@@ -96,7 +83,6 @@ public class AffiliateLedgerRepository {
     jdbc.update("INSERT INTO affiliate_source_progress(product_line,checked_at,error) VALUES(?,clock_timestamp(),?) ON CONFLICT(product_line) DO UPDATE SET checked_at=EXCLUDED.checked_at,error=EXCLUDED.error",
         product, error);
   }
-
   public List<Map<String, Object>> sources() {
     return jdbc.queryForList("""
         SELECT p.product_line AS "productLine",p.cluster_position::text AS "clusterPosition",p.order_id::text AS "orderId",
@@ -116,7 +102,6 @@ public class AffiliateLedgerRepository {
       throw new IllegalStateException("费用事实身份冲突");
     return true;
   }
-
   public long accruePool(Fee fee, long root, Settings settings, int rate) {
     var rows = jdbc.queryForList("SELECT fee_units,pool_units FROM affiliate_accrual_buckets WHERE product_line=? AND order_id=? AND root_id=? AND settings_version=? AND rate_ppm=? FOR UPDATE",
         fee.productLine(), fee.orderId(), root, settings.version(), rate);
@@ -128,13 +113,11 @@ public class AffiliateLedgerRepository {
         fee.productLine(), fee.orderId(), root, settings.version(), rate, new BigDecimal(total), new BigDecimal(pool));
     return pool.subtract(priorPool).longValueExact();
   }
-
   public long receipt(Fee fee, Long inviter, Long root, Long settings, long pool, String disposition) {
     return jdbc.queryForObject("INSERT INTO affiliate_fee_receipts(product_line,cluster_position,source_user_id,order_id,asset,fee_units,occurred_at,inviter_id,root_id,settings_version,pool_units,disposition) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING receipt_id",
         Long.class, fee.productLine(), fee.clusterPosition(), fee.userId(), fee.orderId(), fee.asset(),
         fee.feeUnits(), fee.occurredAt(), inviter, root, settings, pool, disposition);
   }
-
   public Map<Long, BigInteger> delegationBalances(Fee fee, List<TeamTerm> path) {
     if (path.isEmpty()) return Map.of();
     var args = new ArrayList<Object>(path.size() + 3);
@@ -146,7 +129,6 @@ public class AffiliateLedgerRepository {
         r -> result.put(r.getLong(1), r.getBigDecimal(2).toBigIntegerExact()), args.toArray());
     return result;
   }
-
   public void allocations(long receipt, Fee fee, List<Allocation> rows, List<TeamTerm> path, Map<Long, BigInteger> prior) {
     jdbc.batchUpdate("INSERT INTO affiliate_commissions(receipt_id,beneficiary_id,received_units,delegated_units,retained_units,term_id,share_ppm,product_line,asset,occurred_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
         rows.stream().map(r -> new Object[]{receipt, r.userId(), r.receivedUnits(), r.delegatedUnits(), r.retainedUnits(),
@@ -177,8 +159,7 @@ public class AffiliateLedgerRepository {
           c.delegated_units::text AS "delegatedUnits",c.retained_units::text AS "retainedUnits",f.occurred_at AS "occurredAt",
           COALESCE(p.status,'UNSETTLED') AS status,p.payout_id::text AS "payoutId"
         FROM affiliate_commissions c JOIN affiliate_fee_receipts f USING(receipt_id) LEFT JOIN affiliate_payouts p USING(payout_id)
-        WHERE c.beneficiary_id=? AND (?='' OR f.product_line=?) AND c.commission_id>? ORDER BY c.commission_id LIMIT ?""",
-        user, product, product, after, limit);
+        WHERE c.beneficiary_id=? AND (?='' OR f.product_line=?) AND c.commission_id>? ORDER BY c.commission_id LIMIT ?""", user, product, product, after, limit);
   }
 
   public List<Map<String, Object>> payoutGroups(boolean manual, int hours, int limit) {
@@ -231,7 +212,6 @@ public class AffiliateLedgerRepository {
     }
     return count;
   }
-
   public void deferAutomatic(Set<Long> users, int hours) {
     if (users.isEmpty()) return;
     String keys = String.join(",", Collections.nCopies(users.size(), "?"));
@@ -265,19 +245,16 @@ public class AffiliateLedgerRepository {
         "SELECT COALESCE(sum(retained_units),0)=? AND count(*)>0 AND bool_and(beneficiary_id=? AND product_line=? AND asset=?) FROM affiliate_commissions WHERE payout_id=?",
         Boolean.class, payout.get("amount_units"), payout.get("beneficiary_id"), payout.get("product_line"), payout.get("asset"), payout.get("payout_id")));
   }
-
   public void payoutResult(UUID id, UUID token, String status, String transfer, String error, int retrySeconds) {
     jdbc.update("UPDATE affiliate_payouts SET status=?,transfer_id=COALESCE(?,transfer_id),error=?,claimed_until=NULL,next_attempt_at=clock_timestamp()+(?*interval '1 second'),paid_at=CASE WHEN ?='PAID' THEN clock_timestamp() ELSE NULL END WHERE payout_id=? AND claim_token=? AND status IN('PENDING','UNKNOWN')",
         status, transfer, error, retrySeconds, status, id, token);
   }
-
   public List<Map<String, Object>> payouts(Long user, long after, int limit) {
     return jdbc.queryForList("""
         SELECT payout_id::text AS "payoutId",beneficiary_id::text AS "userId",budget_user_id::text AS "budgetUserId",
           product_line AS "productLine",asset,amount_units::text AS "amountUnits",status,transfer_id AS "transferId",error,
           created_at AS "createdAt",paid_at AS "paidAt"
-        FROM affiliate_payouts WHERE (CAST(? AS bigint) IS NULL OR beneficiary_id=?) ORDER BY created_at DESC LIMIT ? OFFSET ?""",
-        user, user, limit, after);
+        FROM affiliate_payouts WHERE (CAST(? AS bigint) IS NULL OR beneficiary_id=?) ORDER BY created_at DESC LIMIT ? OFFSET ?""", user, user, limit, after);
   }
 
   public void retry(UUID id) {
@@ -294,6 +271,5 @@ public class AffiliateLedgerRepository {
       jdbc.update("UPDATE affiliate_commissions SET payout_id=? WHERE payout_id=?", replacement, id);
     }
   }
-
   private static String truncate(String error) { return error.substring(0, Math.min(500, error.length())); }
 }

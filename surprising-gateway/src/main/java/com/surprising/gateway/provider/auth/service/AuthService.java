@@ -8,8 +8,7 @@ import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +27,8 @@ public class AuthService {
     private final com.surprising.gateway.provider.legal.service.LegalConsentService legal;
     private final AuthState authState;
     private final AuthStateSync authStateSync;
-
-    public AuthService(GatewayProperties properties,
-                       AuthPersistenceService repository,
-                       PasswordHasher passwordHasher,
-                       JwtTokenService jwtTokenService,
-                       EmailVerificationService emailVerificationService,
+    public AuthService(GatewayProperties properties, AuthPersistenceService repository, PasswordHasher passwordHasher,
+                       JwtTokenService jwtTokenService, EmailVerificationService emailVerificationService,
                        LoginVerificationService loginVerification,
                        GatewayUserAccessBlockRepository accessBlocks, AuthClientMetadataBinding currentClient,
                        com.surprising.affiliate.service.AffiliateService affiliates,
@@ -52,7 +47,6 @@ public class AuthService {
         this.currentClient = currentClient;
         this.legal = legal;
     }
-
     @Transactional
     public AuthResponse register(RegisterRequest request, AuthClientMetadata httpRequest) {
         String username = request.username();
@@ -77,10 +71,8 @@ public class AuthService {
             emailVerificationService.issueEmailVerification(user.userId(), email, ipAddress(httpRequest), now);
         }
         repository.loginLog(withRoles.userId(), "SUCCESS", "REGISTER", userAgent(httpRequest), ipAddress(httpRequest), now);
-        return authResponse(withRoles, httpRequest, now,
-                email != null && properties.getSecurity().isRequireEmailVerification());
+        return authResponse(withRoles, httpRequest, now, email != null && properties.getSecurity().isRequireEmailVerification());
     }
-
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public LoginResult login(LoginRequest request, AuthClientMetadata httpRequest) {
         String identifier = request.identifier();
@@ -123,7 +115,6 @@ public class AuthService {
     public LoginResult loginGoogle(long userId, AuthClientMetadata request) {
         return loginIdentity(userId, request, "GOOGLE_LOGIN");
     }
-
     private LoginResult loginIdentity(long userId, AuthClientMetadata request, String source) {
         Instant now = Instant.now();
         var user = repository.user(userId).orElseThrow();
@@ -131,8 +122,7 @@ public class AuthService {
             if (user.frozenUntil() != null && !user.frozenUntil().isAfter(now)) {
                 user = repository.updateStatus(userId, "NORMAL", null, null, now).orElse(user);
             } else {
-                throw new com.surprising.gateway.provider.auth.exception.AccountFrozenException(
-                        user.statusReason(), user.frozenUntil());
+                throw new com.surprising.gateway.provider.auth.exception.AccountFrozenException(user.statusReason(), user.frozenUntil());
             }
         }
         requireAccessAllowed(userId, deviceId(request), ipAddress(request));
@@ -183,7 +173,6 @@ public class AuthService {
         if (principal == null || principal.sessionId() <= 0) return;
         repository.revokeSession(principal.sessionId(), Instant.now());
     }
-
     @Transactional
     public boolean verifyEmail(String authorizationHeader, EmailVerificationRequest request) {
         JwtPrincipal principal = authenticateBearer(authorizationHeader);
@@ -192,17 +181,14 @@ public class AuthService {
         Guards.rejectIf(user.email() == null || !user.email().equalsIgnoreCase(request.email()), "email does not belong to current user");
         return emailVerificationService.verifyEmail(principal.userId(), request.email(), request.code(), Instant.now());
     }
-
     @Transactional
     public EmailVerificationService.IssuedChallenge resendEmailVerification(String authorizationHeader) {
         JwtPrincipal principal = authenticateBearer(authorizationHeader);
         AuthenticatedUser user = repository.user(principal.userId())
                 .orElseThrow(() -> new IllegalStateException("user not found"));
         Guards.requireNonNull(user.email(), "current user has no email");
-        return emailVerificationService.issueEmailVerification(
-                principal.userId(), user.email(), null, Instant.now());
+        return emailVerificationService.issueEmailVerification(principal.userId(), user.email(), null, Instant.now());
     }
-
     public JwtPrincipal authenticateBearer(String authorizationHeader) {
         JwtPrincipal principal = verifyBearer(authorizationHeader);
         currentClient.authenticated(principal.userId(), null);
@@ -238,7 +224,6 @@ public class AuthService {
         currentClient.cacheBearer(authorizationHeader, verified);
         return verified;
     }
-
     public JwtPrincipal authenticateAdminBearer(String authorizationHeader) {
         JwtPrincipal principal = authenticateBearer(authorizationHeader);
         Guards.rejectStateIf(principal.roles().stream().noneMatch(properties.getSecurity().getAdminRoles()::contains), "admin role required");
@@ -253,13 +238,11 @@ public class AuthService {
         }
         return Instant.ofEpochMilli(session.authenticatedAtMillis());
     }
-
     public JwtPrincipal requireAdminPermission(String authorizationHeader, String permissionCode) {
         JwtPrincipal principal = authenticateAdminBearer(authorizationHeader);
         requireAdminPermission(principal.userId(), principal.roles(), permissionCode);
         return principal;
     }
-
     public void requireAdminPermission(long userId, List<String> roles, String permissionCode) {
         String normalizedPermission = AuthCodeFormats.permission(permissionCode);
         if (roles != null && roles.contains("SUPER_ADMIN")) { return; }
@@ -277,11 +260,8 @@ public class AuthService {
         int revoked = repository.revokeActiveForUserExcept(principal.userId(), principal.sessionId(), now);
         return new AdminSessionRevokeResponse(revoked, now);
     }
-
     public GatewayProperties properties() { return properties; }
-
     public AuthPersistenceService persistence() { return repository; }
-
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public AuthResponse verifyLogin(LoginVerificationModels.VerifyRequest request, AuthClientMetadata httpRequest) {
         Instant now = Instant.now();
@@ -292,18 +272,15 @@ public class AuthService {
         repository.loginLog(userId, "SUCCESS", "LOGIN", userAgent(httpRequest), ipAddress(httpRequest), now);
         return authResponse(user, httpRequest, now);
     }
-
     private boolean matchesPermission(List<String> permissions, String required) {
         return AuthPermissionMatcher.matches(permissions, required);
     }
-
     private AuthResponse authResponse(AuthenticatedUser user, AuthClientMetadata request, Instant now) {
         return authResponse(user, request, now, false);
     }
 
     /** 创建登录会话：Valkey 写会话、设备资料及用户状态，签发登录令牌。 */
-    private AuthResponse authResponse(AuthenticatedUser user, AuthClientMetadata request, Instant now,
-                                      boolean requiresEmailVerification) {
+    private AuthResponse authResponse(AuthenticatedUser user, AuthClientMetadata request, Instant now, boolean requiresEmailVerification) {
         boolean admin = user.roles().stream().anyMatch(properties.getSecurity().getAdminRoles()::contains);
         Duration ttl = admin ? properties.getSecurity().getAdminSessionTtl() : properties.getSecurity().getSessionTtl();
         Instant sessionExpiresAt = now.plus(ttl);
@@ -318,7 +295,6 @@ public class AuthService {
         return new AuthResponse(user, token, sessionExpiresAt, requiresEmailVerification, false,
                 operatingAccount(published != null ? published : null, user, true));
     }
-
     private AuthResponse sessionAuthResponse(UserState loginUser, long operatingUserId) {
         AuthenticatedUser user = new AuthenticatedUser(loginUser.userId(), loginUser.username(), loginUser.email(),
                 loginUser.status(), loginUser.roles(), loginUser.createdAt(), loginUser.displayName());
@@ -326,15 +302,13 @@ public class AuthService {
         UserState operating = parent ? loginUser : authState.user(operatingUserId);
         return new AuthResponse(user, null, null, false, false, operatingAccount(operating, user, parent));
     }
-
     private OperatingAccount operatingAccount(UserState operating, AuthenticatedUser fallback, boolean parent) {
         if (operating != null) {
             return new OperatingAccount(operating.userId(), operating.username(), operating.displayName(),
                     operating.status(), operating.subAccountStatus(), operating.subAccountPermissions(), parent);
         }
         if (fallback == null || !parent) return null;
-        return new OperatingAccount(fallback.userId(), fallback.username(), fallback.displayName(),
-                fallback.status(), null, null, true);
+        return new OperatingAccount(fallback.userId(), fallback.username(), fallback.displayName(), fallback.status(), null, null, true);
     }
 
     /** 请求路径只读 Valkey：操作账户必须是本主账号的子账号，否则拒绝，不回落到主账号下单。 */
@@ -356,7 +330,6 @@ public class AuthService {
         authState.replaceSession(session.withOperatingUserId(session.userId()), Duration.ofSeconds(session.ttlSeconds()));
         return session.userId();
     }
-
     private UserState ownedOperatingAccount(long loginUserId, long operatingUserId, boolean mayReload) {
         UserState operating = authState.user(operatingUserId);
         if (!ownedSubAccount(loginUserId, operating) && mayReload && authStateSync != null) {
@@ -365,39 +338,28 @@ public class AuthService {
         }
         return ownedSubAccount(loginUserId, operating) ? operating : null;
     }
-
     private static boolean ownedSubAccount(long loginUserId, UserState operating) {
         return operating != null
                 && operating.subAccountParentUserId() != null
                 && operating.subAccountParentUserId() == loginUserId;
     }
-
     private java.util.Optional<GatewayUserRepository.UserCredential> credential(String identifier) {
         if (identifier.contains("@")) { return repository.credentialByEmail(identifier); }
         if (identifier.startsWith("+")) { return repository.credentialByPhone(identifier); }
         return repository.credentialByUsername(identifier);
     }
-
     private String bearerToken(String authorizationHeader) {
         Guards.rejectIf(authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Bearer ", 0, 7), "missing bearer token");
         return authorizationHeader.substring(7).trim();
     }
-
     private String userAgent(AuthClientMetadata metadata) { return metadata == null ? null : metadata.userAgent(); }
-
     private String ipAddress(AuthClientMetadata metadata) { return metadata == null ? null : metadata.ipAddress(); }
-
     private String deviceId(AuthClientMetadata metadata) { return metadata == null ? null : metadata.deviceId(); }
-
     private void requireAccessAllowed(long userId, String deviceId, String ipAddress) {
         Guards.rejectStateIf(accessBlocks.blocked(userId, "DEVICE", deviceId) || accessBlocks.blocked(userId, "IP", ipAddress), "device or IP is blocked for this account");
     }
-
     private void requireStateAccessAllowed(UserState user, String deviceId, String ipAddress) {
-        if ((deviceId != null && user.blockedDevices().contains(deviceId))
-                || (ipAddress != null && user.blockedIps().contains(ipAddress))) {
-            throw new IllegalStateException("device or IP is blocked for this account");
-        }
+        Guards.rejectStateIf((deviceId != null && user.blockedDevices().contains(deviceId)) || (ipAddress != null && user.blockedIps().contains(ipAddress)), "device or IP is blocked for this account");
     }
 
     /** 请求路径：按 Valkey 里的用户封禁 IP 判断，不查库。 */
@@ -406,7 +368,6 @@ public class AuthService {
         Guards.requireNonNull(user, "user not found");
         requireStateAccessAllowed(user, null, ipAddress);
     }
-
     public void requireApiKeyAccess(long userId, String ipAddress, String permission) {
         var user = authState.user(userId);
         Guards.requireNonNull(user, "user not found");
@@ -422,15 +383,12 @@ public class AuthService {
         Guards.requireNonNull(user, "user not found");
         requireSubAccountWrite(user, true);
     }
-
     void requireSubAccountWrite(UserState user, boolean write) {
         if (!write || user == null) return;
         Guards.rejectStateIf(user.subAccountFrozen(), "sub-account is not active");
         if (user.subAccountReadOnly()) throw new IllegalStateException("sub-account is read-only");
     }
-
     public void recordSecurityChange(long userId, Instant now) { repository.recordSecurityChange(userId, now); }
-
     public java.time.Instant withdrawalRestrictedUntil(long userId) {
         return repository.withdrawalRestrictedUntil(userId).orElse(null);
     }
@@ -439,7 +397,6 @@ public class AuthService {
     public void requireUserGatewayWrite(String status, boolean tradingWrite, boolean withdrawalWrite) {
         String normalized = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
         Guards.rejectStateIf("TRADE_DISABLED".equals(normalized) && tradingWrite, "user trading is disabled");
-        if ("WITHDRAW_DISABLED".equals(normalized) && withdrawalWrite)
-            throw new IllegalStateException("user withdrawal is disabled");
+        Guards.rejectStateIf("WITHDRAW_DISABLED".equals(normalized) && withdrawalWrite, "user withdrawal is disabled");
     }
 }

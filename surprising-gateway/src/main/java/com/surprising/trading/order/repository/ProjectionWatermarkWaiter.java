@@ -3,8 +3,7 @@ package com.surprising.trading.order.repository;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
-import java.time.Clock;
-import java.time.Duration;
+import java.time.*;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.locks.LockSupport;
@@ -18,26 +17,21 @@ public class ProjectionWatermarkWaiter {
     private static final long MAX_POLL_MS = 100L;
     private static final int DEFAULT_MAX_ATTEMPTS = 2_048;
     private static final String WATERMARK_SQL = "SELECT last_export_sequence FROM projection_watermarks WHERE product_line = ?";
-
     @FunctionalInterface
     public interface WaitStrategy {
         void await(long millis);
     }
-
     private final JpaSqlOperations jdbcTemplate;
     private final Clock clock;
     private final WaitStrategy waitStrategy;
     private final int maxAttempts;
-
     @Autowired
     ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) {
         this(jdbcTemplate, Clock.systemUTC(), millis -> LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()), DEFAULT_MAX_ATTEMPTS);
     }
-
     ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) {
         this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS);
     }
-
     ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy, int maxAttempts) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -45,7 +39,6 @@ public class ProjectionWatermarkWaiter {
         Guards.rejectIf(maxAttempts < 1 || maxAttempts > 100_000, "maxAttempts must be in [1,100000]");
         this.maxAttempts = maxAttempts;
     }
-
     ProjectionReadResult await(ProductLine productLine, long requiredExportSequence, int maxWaitMs) {
         Guards.requireNonNull(productLine, "productLine is required");
         if (requiredExportSequence < 0) throw new IllegalArgumentException("requiredExportSequence must not be negative");
@@ -69,7 +62,6 @@ public class ProjectionWatermarkWaiter {
                 ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence)
                 : ProjectionReadResult.lag(observed, requiredExportSequence);
     }
-
     long observed(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
         Long value = jdbcTemplate.queryForObject(WATERMARK_SQL, Long.class, productLine.name());

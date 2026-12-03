@@ -14,9 +14,7 @@ public abstract class SystemLedgerCommand {
     private RuntimeException rejection;
     private boolean scopeCompleted = true;
     private boolean validated;
-
     public final boolean reusable() { return scopeClosed; }
-
     protected final void initializeLedgerCommand(AccountBook accountBook) {
         CoreGuards.rejectStateIf(!reusable(), "Ledger still owns this command scope");
         CoreGuards.rejectStateIf(!funds.isEmpty(), "Ledger funds receipt was not consumed");
@@ -25,11 +23,8 @@ public abstract class SystemLedgerCommand {
         scopeCompleted = true;
         validated = false;
     }
-
     protected abstract void applyLedger(SystemFunds ledger);
-
     protected boolean financialScopeComplete() { return true; }
-
     public final void apply(SystemFunds ledger) {
         rejection = null;
         scopeClosed = false;
@@ -45,13 +40,9 @@ public abstract class SystemLedgerCommand {
             scopeCompleted = true;
         }
     }
-
     protected final void requireLedgerAccepted() { if (rejection != null) throw rejection; }
-
     public final boolean allowsRiskInput() { return scopeCompleted; }
-
     public final void publishRiskPositionInputs() { accountBook.applyLedgerControlPositions(positionUndo); }
-
     public final void rollbackScope() {
         accountBook.systemFunds().rollbackChangedValues();
         funds.clear();
@@ -59,14 +50,12 @@ public abstract class SystemLedgerCommand {
         accountBook.systemFunds().clearChangedKeys();
         scopeClosed = true;
     }
-
     public final void commitScope() {
         CoreGuards.rejectStateIf(!scopeCompleted, "Ledger financial scope is incomplete");
         positionUndo.clear();
         accountBook.systemFunds().clearChangedKeys();
         scopeClosed = true;
     }
-
     public final void validateFunds(boolean externalAdjustment) {
         requireLedgerAccepted();
         CoreGuards.rejectStateIf(!scopeCompleted, "Ledger financial scope is incomplete");

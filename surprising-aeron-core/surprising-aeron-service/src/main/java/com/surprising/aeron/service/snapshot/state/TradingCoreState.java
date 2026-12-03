@@ -15,14 +15,9 @@ import java.util.TreeMap;
 
 /** 单个产品线的冷状态视图，用于恢复、导出和明确边界上的业务核对。 */
 public record TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users,
-        Map<Long, CoreOrderState> orders,
-        Map<String, CoreInstrument> instruments,
-        CoreRiskState riskState,
-        CoreTreasuryState treasuryState,
-        Map<CoreLeverageKey, Long> leverages,
-        Map<Long, CoreAlgoOrderState> algoOrders,
-        Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers,
-        Map<ClientOrderKey, Long> clientOrderIndex,
+        Map<Long, CoreOrderState> orders, Map<String, CoreInstrument> instruments, CoreRiskState riskState, CoreTreasuryState treasuryState,
+        Map<CoreLeverageKey, Long> leverages, Map<Long, CoreAlgoOrderState> algoOrders,
+        Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers, Map<ClientOrderKey, Long> clientOrderIndex,
         Map<Long, CoreTriggerOrderState> triggerOrders) {
     public TradingCoreState {
         if (productLine == null || revision < 0 || users == null || orders == null
@@ -58,45 +53,31 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         sortedTriggers.forEach((id, trigger) -> validateTrigger(productLine, sortedUsers, id, trigger));
         triggerOrders = sortedTriggers;
     }
-
-    public TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users,
-                            Map<Long, CoreOrderState> orders,
+    public TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users, Map<Long, CoreOrderState> orders,
                             Map<String, CoreInstrument> instruments, CoreRiskState riskState,
-                            CoreTreasuryState treasuryState, Map<CoreLeverageKey, Long> leverages,
-                            Map<Long, CoreAlgoOrderState> algoOrders,
+                            CoreTreasuryState treasuryState, Map<CoreLeverageKey, Long> leverages, Map<Long, CoreAlgoOrderState> algoOrders,
                             Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers,
                             Map<Long, CoreTriggerOrderState> triggerOrders) {
         this(productLine, revision, users, orders, instruments, riskState, treasuryState,
                 leverages, algoOrders, cancelAllAfterTimers, deriveClientOrderIndex(orders), triggerOrders);
     }
-
     public static TradingCoreState empty(ProductLine productLine) {
-        return new TradingCoreState(productLine, 0, Map.of(), Map.of(),
-                Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(),
+        return new TradingCoreState(productLine, 0, Map.of(), Map.of(), Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
-
     private static void validateUser(ProductLine productLine, long userId, UserAccountSnapshot user) {
         CoreGuards.rejectIf(userId != user.userId() || user.productLine() != productLine, "user state belongs to another partition");
     }
-
-    private static void validateOrder(ProductLine productLine, Map<Long, UserAccountSnapshot> users,
-                                      long orderId, CoreOrderState order) {
+    private static void validateOrder(ProductLine productLine, Map<Long, UserAccountSnapshot> users, long orderId, CoreOrderState order) {
         CoreGuards.rejectIf(orderId != order.orderId() || order.productLine() != productLine || !users.containsKey(order.userId()), "order state belongs to another partition");
     }
-
     private static void validateTimer(CoreCancelAllAfterKey key, CoreCancelAllAfterState timer) {
         CoreGuards.rejectIf(!key.equals(timer.key()), "cancel-all-after key does not match authoritative timer");
     }
-
     private static void validateTrigger(ProductLine productLine, Map<Long, UserAccountSnapshot> users,
                                          Object id, CoreTriggerOrderState trigger) {
-        if (!id.equals(trigger.triggerOrderId()) || trigger.productLine() != productLine
-                || !users.containsKey(trigger.userId())) {
-            throw new IllegalArgumentException("trigger order state belongs to another partition");
-        }
+        CoreGuards.rejectIf(!id.equals(trigger.triggerOrderId()) || trigger.productLine() != productLine || !users.containsKey(trigger.userId()), "trigger order state belongs to another partition");
     }
-
     public long businessStateHash() {
         long hash = CoreStateHash.mix(CoreStateHash.start(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(productLine));
         hash = CoreStateHash.mix(hash, revision);
@@ -200,7 +181,6 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         }
         return hash;
     }
-
     static long hashUser(long initial, UserAccountSnapshot user) {
         long hash = CoreStateHash.mixAll(initial, SnapshotEnumCodes.encode(user.productLine()),
                 user.userId(), user.revision(), user.positionMode().wireCode());
@@ -220,7 +200,6 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         }
         return hash;
     }
-
     static long hashOrder(long initial, CoreOrderState o) {
         long h = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(initial,
                 o.orderId(), SnapshotEnumCodes.encode(o.productLine()), o.userId()), o.instrumentId()),
@@ -234,7 +213,6 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
                 o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(),
                 o.updatedAtEpochMillis(), o.clusterPosition(), SnapshotEnumCodes.encode(o.status()), o.revision());
     }
-
     private static Map<ClientOrderKey, Long> deriveClientOrderIndex(Map<Long, CoreOrderState> orders) {
         Map<ClientOrderKey, Long> index = new TreeMap<>();
         if (orders != null) {

@@ -3,7 +3,6 @@ package com.surprising.gateway.c2c.model;
 /** 后台审核的线格式请求与原生版本命令；审批仍绑定原始正文。 */
 public final class C2cAdminReviewModels {
     private C2cAdminReviewModels() { }
-
     public record MerchantRequest(String revision,String decision,String tier,String reason) { }
     public record MerchantAttributesRequest(String revision,boolean premiumVerified,boolean freezeCompensation,String bdContact,String reason) { }
     public record MerchantAttributesDecision(long revision,boolean premiumVerified,boolean freezeCompensation,String bdContact,String reason) { }

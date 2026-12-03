@@ -11,16 +11,12 @@ import org.springframework.stereotype.Component;
 public class OrderMaintenanceTask {
     private final AlgoOrderService algoOrderService;
     private final CancelAllAfterService cancelAllAfterService;
-
-    public OrderMaintenanceTask(AlgoOrderService algoOrderService,
-                                CancelAllAfterService cancelAllAfterService) {
+    public OrderMaintenanceTask(AlgoOrderService algoOrderService, CancelAllAfterService cancelAllAfterService) {
         this.algoOrderService = algoOrderService;
         this.cancelAllAfterService = cancelAllAfterService;
     }
-
     @Scheduled(fixedDelayString = "${surprising.trading.order.algo.scan-delay-ms:1000}")
     public void scanAlgoOrders() { algoOrderService.scanDueAlgoOrders(); }
-
     @Scheduled(fixedDelayString = "${surprising.trading.order.cancel-all-after.scan-delay-ms:1000}")
     public void scanCancelAllTimers() { cancelAllAfterService.scanDueTimers(); }
 }

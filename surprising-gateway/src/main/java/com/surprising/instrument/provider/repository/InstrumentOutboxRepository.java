@@ -11,9 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class InstrumentOutboxRepository {
     private final JpaSqlOperations jdbcTemplate;
-
     public InstrumentOutboxRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public long enqueue(String aggregateType, long aggregateId, String topic, String eventKey,
                         String eventType, String payload, Instant now) {
         Long id = jdbcTemplate.queryForObject("SELECT nextval('instrument_outbox_event_seq')", Long.class);
@@ -22,8 +20,7 @@ public class InstrumentOutboxRepository {
                 INSERT INTO instrument_outbox_events (
                     id, aggregate_type, aggregate_id, topic, event_key, event_type,
                     payload, next_attempt_at, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""",
-                id, aggregateType, aggregateId, topic, eventKey, eventType, payload, now, now, now);
+                ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""", id, aggregateType, aggregateId, topic, eventKey, eventType, payload, now, now, now);
         Guards.rejectStateIf(rows != 1, "instrument outbox 事件写入失败: " + id);
         return id;
     }
@@ -40,8 +37,7 @@ public class InstrumentOutboxRepository {
                 )
                 UPDATE instrument_outbox_events e SET next_attempt_at = ?, updated_at = ?
                  WHERE (e.id, e.xmin::text::bigint) IN (SELECT id, row_version FROM candidates)
-                RETURNING e.id, e.topic, e.event_key, e.event_type, e.payload::text AS payload, e.next_attempt_at""",
-                InstrumentOutboxRecord.class, now, Math.max(1, limit), leaseUntil, now);
+                RETURNING e.id, e.topic, e.event_key, e.event_type, e.payload::text AS payload, e.next_attempt_at""", InstrumentOutboxRecord.class, now, Math.max(1, limit), leaseUntil, now);
     }
 
     public void markPublished(long id, Instant now) {
@@ -50,7 +46,6 @@ public class InstrumentOutboxRepository {
                 now, now, id);
         Guards.rejectStateIf(rows != 1, "instrument outbox 发布状态更新失败: " + id);
     }
-
     public void markFailed(long id, String error, Instant now) {
         String truncated = error == null || error.length() <= 1000 ? error : error.substring(0, 1000);
         int rows = jdbcTemplate.update("""
@@ -67,7 +62,6 @@ public class InstrumentOutboxRepository {
                 WITH candidates AS (
                     SELECT id FROM instrument_outbox_events WHERE published_at < ? ORDER BY published_at, id LIMIT ? FOR UPDATE SKIP LOCKED
                 )
-                DELETE FROM instrument_outbox_events e USING candidates c WHERE e.id = c.id""",
-                cutoff, Math.max(1, limit));
+                DELETE FROM instrument_outbox_events e USING candidates c WHERE e.id = c.id""", cutoff, Math.max(1, limit));
     }
 }

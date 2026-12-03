@@ -22,7 +22,6 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 public final class AccountPartitionCommit implements AccountLaneCommand {
     private static final int CACHE_LINE_LONGS = 16;
     private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
-
     private final LongArrayList[] usersByLane;
     private final long[] completedLanes;
     private AccountBook accountBook;
@@ -35,14 +34,11 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     private OrderResultTarget resultTarget;
     private IdIndex identities;
     private int resultLaneId;
-
     private LongArrayList[] metadataOrderIds;
     private StateChangeBuffer.Orders[] metadataOrders;
     private long metadataTimestamp, metadataPosition;
-
     private LongArrayList[] triggerCancelIds;
     private int[] canceledTriggers;
-
     public void prepareTriggerCancellations(Iterable<Long> ids) {
         if (ids == null) return;
         int count = 0;
@@ -64,7 +60,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         }
         Math.addExact(accountBook.revision(), count);
     }
-
     private void cancelClosingTriggers(AccountPartition lane) {
         int laneId = lane.laneId();
         if (triggerCancelIds == null || triggerCancelIds[laneId] == null) return;
@@ -76,7 +71,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                     canceledTriggers[laneId]++;
         } finally { accountBook.exitLaneCommandScope(lane); }
     }
-
     private final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure collectMetadataOrder = (orderId, userId) -> {
         if (userId == 0) return;
         int laneId = accountBook.topology().accountLaneId(userId);
@@ -84,7 +78,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         if (metadataOrderIds[laneId] == null) metadataOrderIds[laneId] = new LongArrayList(4);
         metadataOrderIds[laneId].add(orderId);
     };
-
     public void prepareMetadata(LongLongMap orderUsers, long timestamp, long position) {
         if (orderUsers == null || orderUsers.isEmpty()) return;
         CoreGuards.rejectIf(timestamp < 0 || position < 0, "invalid commit metadata");
@@ -105,7 +98,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             metadataOrders[laneId].ensureCapacity(ids.size());
         }
     }
-
     private void stampMetadata(AccountPartition lane) {
         int laneId = lane.laneId();
         if (metadataOrderIds == null || metadataOrderIds[laneId] == null) return;
@@ -126,7 +118,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             }
         } finally { accountBook.exitLaneCommandScope(lane); }
     }
-
     private void publishMetadata() {
         if (triggerCancelIds != null) {
             int count = 0;
@@ -150,19 +141,13 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             usersByLane[laneId].forEach(accountBook::changedUser);
         }
     }
-
     public AccountPartitionCommit(int laneCount) {
         usersByLane = new LongArrayList[laneCount];
         completedLanes = new long[Math.multiplyExact(laneCount, CACHE_LINE_LONGS)];
         for (int laneId = 0; laneId < laneCount; laneId++) usersByLane[laneId] = new LongArrayList(4);
     }
-
-    public AccountPartitionCommit prepare(long sequence, long laneMask, LongArrayList[] routedUsers,
-                            AccountBook owner) {
-        if (sequence <= 0 || laneMask == 0 || routedUsers == null || owner == null
-                || coreSequence != 0 || completedLaneMask() != 0) {
-            throw new IllegalStateException("invalid Account Lane commit event");
-        }
+    public AccountPartitionCommit prepare(long sequence, long laneMask, LongArrayList[] routedUsers, AccountBook owner) {
+        CoreGuards.rejectStateIf(sequence <= 0 || laneMask == 0 || routedUsers == null || owner == null || coreSequence != 0 || completedLaneMask() != 0, "invalid Account Lane commit event");
         coreSequence = sequence;
         requiredLaneMask = laneMask;
         committedLaneMask = laneMask;
@@ -177,7 +162,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         }
         return this;
     }
-
     public void prepareResponse(OrderResultTarget target, IdIndex registry, int laneId, long commitMask) {
         CoreGuards.rejectIf(target == null || registry == null || (requiredLaneMask & (1L << laneId)) == 0, "batch response requires its account Lane");
         resultTarget = target;
@@ -185,7 +169,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         resultLaneId = laneId;
         committedLaneMask = commitMask;
     }
-
     public void execute(AccountPartition lane) {
         int laneId = lane.laneId();
         long laneBit = 1L << laneId;
@@ -200,7 +183,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         CoreGuards.rejectStateIf((long) LONGS.getAcquire(completedLanes, completionOffset) != 0, "Account Lane committed the same sequence twice");
         LONGS.setRelease(completedLanes, completionOffset, 1L);
     }
-
     public long completedLaneMask() {
         long mask = 0;
         long lanes = requiredLaneMask;
@@ -212,18 +194,15 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         return mask;
     }
     public boolean complete() { return completedLaneMask() == requiredLaneMask; }
-
     public void publishAndClear() {
         CoreGuards.rejectStateIf(!complete(), "incomplete Account Lane commit event");
         publishMetadata();
         reset();
     }
-
     public void discard() {
         CoreGuards.rejectStateIf(completedLaneMask() != 0, "started Account Lane commit cannot be discarded");
         reset();
     }
-
     private void reset() {
         long lanes = requiredLaneMask;
         if (triggerCancelIds != null) {
@@ -270,16 +249,13 @@ public static final class Delta {
     private int terminalOrderCount;
     @Getter @Setter
     int completedPending;
-
     private Order[] retiredOrders = new Order[4];
     private int retiredOrderCount;
-
     public void retiredOrder(Order order) {
         if (retiredOrderCount == retiredOrders.length)
             retiredOrders = java.util.Arrays.copyOf(retiredOrders, retiredOrders.length * 2);
         retiredOrders[retiredOrderCount++] = order;
     }
-
     public void returnRetiredOrders(AccountPartition lane) {
         for (int index = 0; index < retiredOrderCount; index++) {
             lane.returnRetiredOrder(retiredOrders[index]);
@@ -287,7 +263,6 @@ public static final class Delta {
         }
         retiredOrderCount = 0;
     }
-
     public void ensureTerminalCapacity(int expectedCount) {
         if (expectedCount <= terminalOrderIds.length) return;
         int capacity = terminalOrderIds.length;
@@ -296,7 +271,6 @@ public static final class Delta {
         terminalOrderUsers = java.util.Arrays.copyOf(terminalOrderUsers, capacity);
         terminalOrderClients = java.util.Arrays.copyOf(terminalOrderClients, capacity);
     }
-
     public void recordTerminalOrder(Order value) {
         if (terminalOrderCount == terminalOrderIds.length) ensureTerminalCapacity(Math.addExact(terminalOrderCount, 1));
         terminalOrderIds[terminalOrderCount] = value.orderId();
@@ -304,7 +278,6 @@ public static final class Delta {
         terminalOrderClients[terminalOrderCount] = value.clientOrderId();
         terminalOrderCount++;
     }
-
     public void preparePublication() {
         CoreGuards.rejectStateIf(publicationPrepared, "Lane publication already prepared");
         if (terminalOrderCount == 0) {
@@ -316,11 +289,9 @@ public static final class Delta {
         reservations.freezeValues();
         publicationPrepared = true;
     }
-
     public long terminalOrderId(int index) { return terminalOrderIds[index]; }
     public long terminalOrderUser(int index) { return terminalOrderUsers[index]; }
     public String terminalOrderClient(int index) { return terminalOrderClients[index]; }
-
     StateChangeBuffer<CoreTriggerOrderState> triggers;
     StateChangeBuffer<com.surprising.aeron.model.CoreAlgoOrderState> algos;
     @Getter @Setter
@@ -335,34 +306,24 @@ public static final class Delta {
     final StateChangeBuffer.Indexed<RiskMarginCalculator.Snapshot, Boolean> riskSnapshots = new StateChangeBuffer.Indexed<>();
     final LongHashSet removedOrderRoutes = new LongHashSet();
     final LongHashSet removedReservationRoutes = new LongHashSet();
-
     public void ensureOrderCheckCapacity(int expectedOrders) {
         users.ensureCapacity(1);
         orders.ensureCapacity(expectedOrders);
         reservations.ensureCapacity(expectedOrders);
     }
-
     public void ensureOrderCapacity(int expectedOrders) {
         users.ensureCapacity(expectedOrders * 2);
         orders.ensureCapacity(expectedOrders);
         reservations.ensureCapacity(expectedOrders);
         positions.ensureCapacity(expectedOrders * 2);
     }
-
     public void putUser(long key, UserAccount value) { users.put(key, value); }
-
     public void putOrder(long key, Order value) { orders.putLive(key, value); }
-
     public void putReservation(long key, OrderFundsReservation value) { reservations.putLive(key, value); }
-
     public void freezeControlValues() { orders.freezeValues(); reservations.freezeValues(); }
-
     public void putPosition(long key, Position value) { positions.put(key, value); }
-
     public void putLiquidation(long key, RiskScanner.LiquidationOrder value) { liquidations.put(key, value); }
-
     public void putRiskSnapshot(long key, RiskMarginCalculator.Snapshot value) { riskSnapshots.put(key, value); }
-
     public void preparePositionRetirement(AccountPartition lane) {
         lane.assertOwner();
         for (int index = 0; index < riskSnapshots.size(); index++) {
@@ -371,10 +332,8 @@ public static final class Delta {
             riskSnapshots.putPrepared(key, lane.position(key) == null);
         }
     }
-
     public void removeOrderRoute(long orderId) { removedOrderRoutes.add(orderId); }
     public void removeReservationRoute(long orderId) { removedReservationRoutes.add(orderId); }
-
     public void drainTo(AccountBook state, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
                         com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
         if (changedUsers != null || changedOrders != null) {
@@ -407,7 +366,6 @@ public static final class Delta {
         if (!removedOrderRoutes.isEmpty()) removedOrderRoutes.clear();
         if (!removedReservationRoutes.isEmpty()) removedReservationRoutes.clear();
     }
-
     public void commitTerminalToOwner(AccountBook state, int laneId, AccountBook.TerminalOrderSink terminalOrderSink,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
@@ -433,9 +391,7 @@ public static final class Delta {
         state.orderChanges().adopt(laneId, orders);
         state.positionChanges().adopt(laneId, positions);
     }
-
-    private void publishPreparedToOwner(AccountBook state,
-            com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
+    private void publishPreparedToOwner(AccountBook state, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
         for (int index = 0; index < users.size(); index++) {
             long id = users.keyAt(index);
@@ -469,7 +425,6 @@ public static final class Delta {
         if (!removedReservationRoutes.isEmpty()) removedReservationRoutes.clear();
         publicationPrepared = false;
     }
-
     public void commitBatchOrderCheckToOwner(AccountBook state, int laneId) {
         CoreGuards.rejectIf(state == null || laneId < 0 || laneId >= state.accountLaneCount(), "invalid batch admission owner handoff");
         publishTriggersToOwner(state);
@@ -489,17 +444,14 @@ public static final class Delta {
         if (!removedOrderRoutes.isEmpty()) removedOrderRoutes.clear();
         if (!removedReservationRoutes.isEmpty()) removedReservationRoutes.clear();
     }
-
     public void putAlgo(long id, com.surprising.aeron.model.CoreAlgoOrderState value) {
         if (algos == null) algos = new StateChangeBuffer<>();
         algos.put(id, value);
     }
-
     public void putTrigger(long id, CoreTriggerOrderState value) {
         if (triggers == null) triggers = new StateChangeBuffer<>();
         triggers.put(id, value);
     }
-
     public void publishTriggersToOwner(AccountBook state) {
         if (algos != null) algos.drainTo(state.changedAlgoOrders()::put);
         if (triggers == null || triggers.isEmpty()) return;
@@ -508,7 +460,6 @@ public static final class Delta {
         });
         triggers.clear();
     }
-
     public void recordControlChanges(AccountBook state, int laneId) {
         for (int index = 0; index < users.size(); index++) {
             state.changedUser(users.keyAt(index));
@@ -526,7 +477,6 @@ public static final class Delta {
             state.changedRiskSnapshots().putIndexed(riskSnapshots.keyAt(index), riskSnapshots.valueAt(index),
                     riskSnapshots.hasPreparedAt(index), riskSnapshots.preparedAt(index));
     }
-
     public void clear() {
         completedPending = 0;
         closedTriggerCount = 0;

@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.replay;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.support.math.*;
@@ -11,12 +12,9 @@ import java.util.TreeMap;
 /** 独立 Archive 回放中的只读权益物化辅助。 */
 public final class CommittedPortfolioSnapshotCapture {
     private CommittedPortfolioSnapshotCapture() {}
-
     public static CommittedPortfolioSnapshot capture(TradingCoreState state, long sourceTimestamp,
                                                      long asOf, long maximumMarkAgeMillis, Set<Long> pendingUsers) {
-        if (state == null || pendingUsers == null || sourceTimestamp < 0 || asOf <= 0
-                || sourceTimestamp > asOf || maximumMarkAgeMillis <= 0)
-            throw new IllegalArgumentException("invalid committed portfolio boundary");
+        CoreGuards.rejectIf(state == null || pendingUsers == null || sourceTimestamp < 0 || asOf <= 0 || sourceTimestamp > asOf || maximumMarkAgeMillis <= 0, "invalid committed portfolio boundary");
         var users = new TreeMap<Long, CommittedPortfolioSnapshot.UserEquity>();
         state.users().forEach((userId, user) -> {
             var units = new TreeMap<String, BigInteger>();
@@ -34,8 +32,7 @@ public final class CommittedPortfolioSnapshotCapture {
                 }
                 try {
                     long equityDelta = instrument.contractType().isOption()
-                            ? OptionContractMath.optionMarketValueUnits(instrument,
-                                    position.signedQuantitySteps(), mark.markPriceTicks())
+                            ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(), mark.markPriceTicks())
                             : CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(),
                                     position.entryPriceTicks(), mark.markPriceTicks());
                     units.merge(position.marginAsset(), BigInteger.valueOf(equityDelta), BigInteger::add);
@@ -45,8 +42,7 @@ public final class CommittedPortfolioSnapshotCapture {
             units.forEach((asset, amount) -> exact.put(asset, amount.toString()));
             users.put(userId, new CommittedPortfolioSnapshot.UserEquity(complete, exact));
         });
-        pendingUsers.forEach(userId -> users.putIfAbsent(userId,
-                new CommittedPortfolioSnapshot.UserEquity(false, Map.of())));
+        pendingUsers.forEach(userId -> users.putIfAbsent(userId, new CommittedPortfolioSnapshot.UserEquity(false, Map.of())));
         return new CommittedPortfolioSnapshot(state.productLine(), asOf, sourceTimestamp, users);
     }
 }

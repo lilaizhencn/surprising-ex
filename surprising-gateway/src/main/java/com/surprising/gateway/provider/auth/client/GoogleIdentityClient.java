@@ -3,8 +3,7 @@ package com.surprising.gateway.provider.auth.client;
 import com.surprising.gateway.provider.config.GoogleLoginProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,10 +19,8 @@ import org.springframework.web.client.RestClient;
 public class GoogleIdentityClient {
     private static final Pattern CONTROL_OR_BIDI = Pattern.compile("[\\p{Cc}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]");
     private static final Pattern GOOGLE_SUBJECT = Pattern.compile("[A-Za-z0-9_-]{1,255}");
-
     private final GoogleLoginProperties properties;
     private final JwtDecoder decoder;
-
     @Autowired
     public GoogleIdentityClient(GoogleLoginProperties properties, HttpClient gatewayHttpClient) {
         this.properties = properties;
@@ -31,12 +28,10 @@ public class GoogleIdentityClient {
         factory.setReadTimeout(Duration.ofSeconds(10));
         decoder = decoder("https://www.googleapis.com/oauth2/v3/certs", RestClient.builder().requestFactory(factory).build());
     }
-
     GoogleIdentityClient(GoogleLoginProperties properties, JwtDecoder decoder) {
         this.properties = properties;
         this.decoder = decoder;
     }
-
     public static NimbusJwtDecoder decoder(String jwksUri, RestClient http) {
         var decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).restOperations(JwkRestOperations.adapt(http))
                 .jwsAlgorithm(SignatureAlgorithm.RS256).build();
@@ -46,7 +41,6 @@ public class GoogleIdentityClient {
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return decoder;
     }
-
     public Profile verify(String credential, String nonce, String platform) {
         Guards.rejectStateIf(!properties.enabled(), "Google login is not configured");
         Guards.rejectIf(credential == null || credential.length() > 16384 || credential.isBlank(), "Invalid Google credential");try {
@@ -56,9 +50,7 @@ public class GoogleIdentityClient {
             throw new IllegalArgumentException("Google authorization is invalid or expired");
         } catch (JwtException unavailable) { throw new Unavailable(); }
     }
-
-    public static Profile validate(Jwt token, GoogleLoginProperties properties, String nonce,
-                                   String platform, Instant now) {
+    public static Profile validate(Jwt token, GoogleLoginProperties properties, String nonce, String platform, Instant now) {
         String presenter = token.getClaimAsString("azp");
         boolean validPresenter = switch (platform) {
             case "WEB" -> (presenter == null || presenter.equals(properties.getWebClientId()))
@@ -82,13 +74,10 @@ public class GoogleIdentityClient {
         name = name.substring(0, name.offsetByCodePoints(0, Math.min(name.codePointCount(0, name.length()), 128)));
         return new Profile(token.getSubject(), name);
     }
-
     public record Profile(String subject, String displayName) {}
-
     private static boolean isGoogleIssuer(String issuer) {
         return "https://accounts.google.com".equals(issuer) || "accounts.google.com".equals(issuer);
     }
-
     public static final class Unavailable extends RuntimeException {
         public Unavailable() { super("Google sign-in is temporarily unavailable"); }
     }

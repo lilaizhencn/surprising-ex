@@ -24,7 +24,6 @@ public class InstrumentStorageService {
     private final InstrumentIndexSourceRepository indexSourceRepository;
     private final AssetRepository assetScaleRepository;
     private final ObjectMapper json;
-
     public InstrumentStorageService(InstrumentRepository instrumentRepository, InstrumentChangeLogRepository changeLog,
             InstrumentRiskBracketRepository riskBracketRepository, InstrumentIndexSourceRepository indexSourceRepository,
             AssetRepository assetScaleRepository, ObjectMapper json) {
@@ -32,11 +31,9 @@ public class InstrumentStorageService {
         this.riskBracketRepository=riskBracketRepository; this.indexSourceRepository=indexSourceRepository;
         this.assetScaleRepository=assetScaleRepository; this.json=json;
     }
-
     public void lockForUpdate(int instrumentId, ProductLine line) {
         instrumentRepository.lockForUpdate(instrumentId, line);
     }
-
     @Transactional
     public InstrumentResponse save(String symbol,InstrumentUpsertRequest request,String operator,String reason,Instant now) {
         var line=request.contractType().productLine();
@@ -53,9 +50,7 @@ public class InstrumentStorageService {
             if (request.status() == InstrumentStatus.DRAFT && before.status() != InstrumentStatus.DRAFT)
                 throw new IllegalArgumentException("listed instruments cannot return to draft; pause trading instead");
             Guards.rejectIf(before.status() == InstrumentStatus.CLOSED && request.status() != InstrumentStatus.CLOSED, "closed instruments cannot reopen");
-            if (before.status() == InstrumentStatus.SETTLING && request.status() != InstrumentStatus.SETTLING
-                    && request.status() != InstrumentStatus.CLOSED)
-                throw new IllegalArgumentException("settling instruments cannot return to trading");
+            Guards.rejectIf(before.status() == InstrumentStatus.SETTLING && request.status() != InstrumentStatus.SETTLING && request.status() != InstrumentStatus.CLOSED, "settling instruments cannot return to trading");
         }
         for (int assetId : new java.util.TreeSet<>(java.util.List.of(request.baseAssetId(), request.quoteAssetId(),
                 request.settleAssetId(), request.contractValueAssetId()))) {
@@ -66,18 +61,12 @@ public class InstrumentStorageService {
                     Guards.rejectIf(!asset.asset().equalsIgnoreCase(source.targetQuoteCurrency()), "index source target quote currency must match the instrument quote asset");
                 }
             }
-            if ((before == null || (before.status() != InstrumentStatus.TRADING && request.status() == InstrumentStatus.TRADING))
-                    && (!asset.listed() || !asset.tradingEnabled())) {
-                throw new IllegalArgumentException("new instrument requires listed and trading-enabled assets");
-            }
+            Guards.rejectIf((before == null || (before.status() != InstrumentStatus.TRADING && request.status() == InstrumentStatus.TRADING)) && (!asset.listed() || !asset.tradingEnabled()), "new instrument requires listed and trading-enabled assets");
         }
         if (request.instrumentType() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.OPTION) {
             var underlying = instrumentRepository.current(com.surprising.product.api.utils.InstrumentIds.parse(request.underlyingInstrumentId()), request.underlyingProductLine())
                     .orElseThrow(() -> new IllegalArgumentException("underlying instrument not found in product line"));
-            if (underlying.instrumentType() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.OPTION
-                    || underlying.settleAssetId() != request.settleAssetId()) {
-                throw new IllegalArgumentException("option underlying must use the same settlement asset and cannot be an option");
-            }
+            Guards.rejectIf(underlying.instrumentType() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.OPTION || underlying.settleAssetId() != request.settleAssetId(), "option underlying must use the same settlement asset and cannot be an option");
         }
         long changeId=changeLog.nextId();
         long calculationId = before != null && sameCalculation(before, request) ? before.changeId() : changeId;
@@ -87,8 +76,7 @@ public class InstrumentStorageService {
         indexSourceRepository.delete(line,instrumentId);
         indexSourceRepository.insertBatch(line,instrumentId,request.indexSources());
         var after=latest(instrumentId,line).orElseThrow();
-        changeLog.append(line,instrumentId,symbol,changeId,operator,reason,now,
-                before==null?null:auditValues(before),auditValues(after));
+        changeLog.append(line,instrumentId,symbol,changeId,operator,reason,now, before==null?null:auditValues(before),auditValues(after));
         return after;
     }
 
@@ -113,11 +101,9 @@ public class InstrumentStorageService {
         requireUnchanged("optionExerciseStyle", before.optionExerciseStyle(), after.optionExerciseStyle());
         requireUnchanged("settlementMethod", before.settlementMethod(), after.settlementMethod());
     }
-
     private void requireUnchanged(String field, Object before, Object after) {
         Guards.rejectIf(!java.util.Objects.equals(before, after), "existing instrument contract term cannot change: " + field);
     }
-
     private boolean sameCalculation(InstrumentResponse before, InstrumentUpsertRequest after) {
         var left = (tools.jackson.databind.node.ObjectNode) json.valueToTree(before);
         var right = (tools.jackson.databind.node.ObjectNode) json.valueToTree(after);
@@ -125,7 +111,6 @@ public class InstrumentStorageService {
         left.remove(metadata); right.remove(metadata);
         return left.equals(right);
     }
-
     private String auditValues(InstrumentResponse value) {
         var tree=(tools.jackson.databind.node.ObjectNode)json.valueToTree(value);
         tree.remove(java.util.List.of("changeId", "lastChangeId"));
@@ -137,14 +122,12 @@ public class InstrumentStorageService {
         tree.put("quoteScaleUnits", quoteScale);
         return json.writeValueAsString(tree);
     }
-
     public List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(ProductLine line,int instrumentId,long beforeId,int limit) {
         return changeLog.list(line,instrumentId,beforeId,limit);
     }
     public Optional<InstrumentResponse> firstTrading(ProductLine line) {
         return instrumentRepository.firstTradingId(line).flatMap(id -> latest(id, line));
     }
-
     public Optional<InstrumentResponse> latest(int instrumentId, ProductLine line) {
         return instrumentRepository.current(instrumentId,line).map(this::enrich);
     }
@@ -164,7 +147,6 @@ public class InstrumentStorageService {
     public List<InstrumentResponse> settlingContractsDue(Instant now,int limit) {
         return enrich(instrumentRepository.settlingContractsDue(null,now,limit));
     }
-
     public InstrumentTradeEncoding tradeEncoding(ProductLine line,int instrumentId,long id) { return changeLog.tradeEncoding(line,instrumentId,id); }
 
     /** 版本及完整配置使用同一已提交快照；未变化只执行一条轻量版本查询。 */
@@ -175,20 +157,15 @@ public class InstrumentStorageService {
         if (knownVersion != null && knownVersion.equals(version)) return null;
         return new Configuration(version, list(line, null, null), assetScales());
     }
-
     public record Configuration(String version, List<InstrumentResponse> instruments, Map<String, Long> assetScales) {}
-
     public Map<String, Long> assetScales() {
         return assetScaleRepository == null ? Map.of() : assetScaleRepository.findAll();
     }
-
     private InstrumentRepository.InstrumentPage enrich(InstrumentRepository.InstrumentPage page) {
         return new InstrumentRepository.InstrumentPage(
                 enrich(page.instruments()), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-
     private InstrumentResponse enrich(InstrumentResponse instrument) { return enrich(List.of(instrument)).getFirst(); }
-
     private List<InstrumentResponse> enrich(List<InstrumentResponse> instruments) {
         if (instruments.isEmpty()) { return List.of(); }
         List<InstrumentKey> keys = instruments.stream()
@@ -197,20 +174,15 @@ public class InstrumentStorageService {
         Map<InstrumentKey, List<RiskLimitBracket>> brackets = riskBracketRepository.findAll(keys);
         Map<InstrumentKey, List<IndexSourceConfig>> sources = indexSourceRepository.findAll(keys);
         List<InstrumentResponse> enriched = instruments.stream()
-                .map(instrument -> withDetails(instrument,
-                        brackets.getOrDefault(key(instrument), List.of()),
+                .map(instrument -> withDetails(instrument, brackets.getOrDefault(key(instrument), List.of()),
                         sources.getOrDefault(key(instrument), List.of())))
                 .toList();
         return enriched;
     }
-
     private InstrumentKey key(InstrumentResponse instrument) {
         return new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId());
     }
-
-    private InstrumentResponse withDetails(InstrumentResponse value,
-                                           List<RiskLimitBracket> brackets,
-                                           List<IndexSourceConfig> sources) {
+    private InstrumentResponse withDetails(InstrumentResponse value, List<RiskLimitBracket> brackets, List<IndexSourceConfig> sources) {
         return new InstrumentResponse(
                 value.instrumentId(), value.baseAssetId(), value.quoteAssetId(), value.settleAssetId(), value.contractValueAssetId(), value.symbol(), value.changeId(), value.instrumentType(), value.contractType(),
                 value.baseAsset(), value.quoteAsset(), value.settleAsset(), value.contractMultiplierPpm(),

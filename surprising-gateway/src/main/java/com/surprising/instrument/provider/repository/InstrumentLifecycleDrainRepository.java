@@ -12,9 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class InstrumentLifecycleDrainRepository {
     private final JpaSqlOperations jdbcTemplate;
-
     public InstrumentLifecycleDrainRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void acknowledge(InstrumentLifecycleDrainEvent event, Instant now) {
         int rows = jdbcTemplate.update("""
                 INSERT INTO instrument_lifecycle_drain_acks (instrument_id, instrument_change_id, product_line, component, ready_at, updated_at)
@@ -22,8 +20,7 @@ public class InstrumentLifecycleDrainRepository {
                 ON CONFLICT (product_line, instrument_id, instrument_change_id, component) DO UPDATE SET
                     product_line = EXCLUDED.product_line,
                     ready_at = GREATEST(instrument_lifecycle_drain_acks.ready_at, EXCLUDED.ready_at),
-                    updated_at = EXCLUDED.updated_at""",
-                InstrumentIds.parse(event.instrumentId()), event.instrumentChangeId(), event.productLine(), event.component(), event.readyAt(), now);
+                    updated_at = EXCLUDED.updated_at""", InstrumentIds.parse(event.instrumentId()), event.instrumentChangeId(), event.productLine(), event.component(), event.readyAt(), now);
         Guards.rejectStateIf(rows != 1, "生命周期清理确认写入失败: " + event.instrumentId() + ":" + event.component());
     }
 

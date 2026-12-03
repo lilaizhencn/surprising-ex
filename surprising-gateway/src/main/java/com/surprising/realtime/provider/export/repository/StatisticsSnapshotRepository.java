@@ -13,15 +13,12 @@ import tools.jackson.databind.ObjectMapper;
 public class StatisticsSnapshotRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json = new ObjectMapper();
-
     public StatisticsSnapshotRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void publish(ProductLine product, int window, long position, long now, Map<String, Object> data) {
         jdbc.update("""
                 INSERT INTO trading_stats_snapshots VALUES (?,?,?,?,?::jsonb)
                 ON CONFLICT (product_line,window_minutes) DO UPDATE SET cluster_position=EXCLUDED.cluster_position,
                   generated_at_epoch_ms=EXCLUDED.generated_at_epoch_ms,metrics=EXCLUDED.metrics
-                WHERE trading_stats_snapshots.cluster_position<=EXCLUDED.cluster_position""",
-                product, window, position, now, json.writeValueAsString(data));
+                WHERE trading_stats_snapshots.cluster_position<=EXCLUDED.cluster_position""", product, window, position, now, json.writeValueAsString(data));
     }
 }

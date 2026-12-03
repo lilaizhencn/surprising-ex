@@ -14,9 +14,7 @@ public final class FundsTotal {
     private byte[] subledgers;
     private long[] units;
     private int size;
-
     public FundsTotal() { this(16); }
-
     public FundsTotal(int capacity) {
         int initialCapacity = Math.max(1, capacity);
         assetIds = new int[initialCapacity];
@@ -25,7 +23,6 @@ public final class FundsTotal {
         subledgers = new byte[initialCapacity];
         units = new long[initialCapacity];
     }
-
     public void add(int assetId, TradeSettlementPosting.OwnerKind ownerKind, long ownerId,
              TradeSettlementPosting.Subledger subledger, long deltaUnits) {
         if (deltaUnits == 0) return;
@@ -48,7 +45,6 @@ public final class FundsTotal {
         units[size] = deltaUnits;
         size++;
     }
-
     public void add(FundsTotal other) {
         if (other == null) return;
         for (int index = 0; index < other.size; index++) {
@@ -56,7 +52,6 @@ public final class FundsTotal {
                     SUBLEDGERS[other.subledgers[index]], other.units[index]);
         }
     }
-
     public void requireConserved(boolean externalAdjustment) {
         if (externalAdjustment) return;
         for (int index = 0; index < size; index++) {
@@ -76,11 +71,8 @@ public final class FundsTotal {
             CoreGuards.rejectIf(total != 0, "runtime funds delta is not conserved for asset " + assetId);
         }
     }
-
     public void clear() { size = 0; }
-
     public boolean isEmpty() { return size == 0; }
-
     private void removeAt(int index) {
         int last = --size;
         if (index == last) return;
@@ -90,7 +82,6 @@ public final class FundsTotal {
         subledgers[index] = subledgers[last];
         units[index] = units[last];
     }
-
     private void ensureCapacity(int required) {
         if (required <= assetIds.length) return;
         int capacity = Math.max(required, Math.multiplyExact(assetIds.length, 2));

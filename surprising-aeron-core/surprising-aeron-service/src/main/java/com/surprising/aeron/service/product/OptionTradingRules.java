@@ -41,8 +41,7 @@ public final class OptionTradingRules implements ProductTradingRules {
         long openSteps = order.reduceOnly() ? 0 : Math.subtractExact(order.quantitySteps(), closeSteps);
         long feeDebit = CoreContractMath.fragmentationSafeFeeDebit(instrument, order);
         if (order.side() == CoreOrderSide.BUY) {
-            long premium = OptionContractMath.optionPremiumUnits(
-                    instrument, order.reservationPriceTicks(), order.quantitySteps());
+            long premium = OptionContractMath.optionPremiumUnits(instrument, order.reservationPriceTicks(), order.quantitySteps());
             long releasedMargin = position == null || closeSteps == 0 ? 0
                     : proportional(position.positionMarginUnits(), closeSteps, currentAbs);
             return Math.max(1, Math.max(0, Math.subtractExact(Math.addExact(premium, feeDebit), releasedMargin)));
@@ -58,14 +57,10 @@ public final class OptionTradingRules implements ProductTradingRules {
                 order.indexPriceTicks(), order.forwardPriceTicks(), bracket);
         return Math.max(1, Math.addExact(margin, feeDebit));
     }
-
     private static long proportional(long units, long part, long total) {
         return part == total ? units : Math.multiplyExact(units, part) / total;
     }
-
-    public static long openingMarginForFill(CoreInstrument instrument, long projectedQuantitySteps,
-                                            long signedFillSteps,
-                                            long openSteps,
+    public static long openingMarginForFill(CoreInstrument instrument, long projectedQuantitySteps, long signedFillSteps, long openSteps,
                                             MarkPrice riskMark) {
         if (openSteps == 0 || signedFillSteps > 0) return 0;
         long projectedNotional = CoreContractMath.riskNotionalUnits(instrument,
@@ -75,14 +70,11 @@ public final class OptionTradingRules implements ProductTradingRules {
                 riskMark.markPriceTicks(), openSteps, bracket.initialMarginRatePpm(),
                 riskMark.indexPriceTicks(), riskMark.forwardPriceTicks(), bracket.optionMarginFactorPpm());
     }
-
     public static void requireRiskMark(MarkPrice riskMark) {
         if (riskMark == null || riskMark.indexPriceTicks() <= 0 || riskMark.forwardPriceTicks() <= 0) {
-            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING",
-                    "option fill requires index and same-expiry forward prices");
+            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING", "option fill requires index and same-expiry forward prices");
         }
     }
-
     public static long premiumMarginFunding(CoreInstrument instrument, long premiumDelta,
                                             long openSteps, long marginIncrease, long fillPriceTicks) {
         return premiumDelta > 0 && openSteps > 0 ? Math.min(marginIncrease,

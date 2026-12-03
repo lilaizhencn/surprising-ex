@@ -8,10 +8,7 @@ import java.net.URI;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
@@ -23,26 +20,15 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Component
 public class MarketMakerClient {
-    private static final List<String> FORWARDED_HEADERS = List.of(
-            HttpHeaders.AUTHORIZATION,
-            HttpHeaders.CONTENT_TYPE,
-            "X-Request-Id",
-            "X-Admin-User-Id",
-            "X-Admin-Username",
-            "X-Product-Line",
-            "X-Account-Type",
-            "X-Contract-Type",
-            "X-Forwarded-For"
+    private static final List<String> FORWARDED_HEADERS = List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-Request-Id",
+            "X-Admin-User-Id", "X-Admin-Username", "X-Product-Line", "X-Account-Type", "X-Contract-Type", "X-Forwarded-For"
     );
-
     private final GatewayProperties properties;
     private final RestClient restClient;
-
     public MarketMakerClient(GatewayProperties properties, RestClient restClient) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.restClient = Objects.requireNonNull(restClient, "restClient");
     }
-
     public URI resolveTargetUri(HttpServletRequest request) {
         String baseUrl = properties.getRoutes().containsKey("market-maker")
                 ? properties.getRoutes().get("market-maker").getBaseUrl()
@@ -53,11 +39,7 @@ public class MarketMakerClient {
         String fullUrl = baseUrl + path + (Guards.hasText(query) ? "?" + query : "");
         return URI.create(fullUrl);
     }
-
-    public ResponseEntity<byte[]> forwardAdmin(HttpServletRequest request,
-                                              HttpMethod method,
-                                              byte[] body,
-                                              GatewayIdentity identity) {
+    public ResponseEntity<byte[]> forwardAdmin(HttpServletRequest request, HttpMethod method, byte[] body, GatewayIdentity identity) {
         URI targetUri = resolveTargetUri(request);
         HttpHeaders headers = buildForwardHeaders(request, identity);
         try {
@@ -81,7 +63,6 @@ public class MarketMakerClient {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "market-maker backend unreachable", ex);
         }
     }
-
     private HttpHeaders buildForwardHeaders(HttpServletRequest request, GatewayIdentity identity) {
         HttpHeaders headers = new HttpHeaders();
         for (String headerName : FORWARDED_HEADERS) {

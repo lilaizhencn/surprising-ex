@@ -24,7 +24,6 @@ import org.springframework.stereotype.Component;
 public class TelegramTradeHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramTradeHandler.class);
     private static final List<ProductLine> TRADE_LINES = List.of(ProductLine.LINEAR_PERPETUAL, ProductLine.SPOT);
-
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramSessionService sessionService;
@@ -32,7 +31,6 @@ public class TelegramTradeHandler {
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
     private final TelegramI18nService i18n;
-
     public TelegramTradeHandler(GatewayProductServices products, TelegramAuthHandler authHandler,
                                 TelegramSessionService sessionService, TelegramBotSecurityService securityService,
                                 TelegramBotClient botClient, TelegramBotProperties properties, TelegramI18nService i18n) {
@@ -44,7 +42,6 @@ public class TelegramTradeHandler {
         this.properties = properties;
         this.i18n = i18n;
     }
-
     public void renderTradeCenter(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());
         Locale loc = locale(i18n, tgUser);
@@ -57,7 +54,6 @@ public class TelegramTradeHandler {
                 row(cb(t(i18n, "menu.btn.positions", loc, "📈 持仓"), "menu:positions"),
                         cb(t(i18n, "menu.btn.back", loc, "⬅️ 返回"), "menu:main"))));
     }
-
     public void startFastTradeQtyStep(long chatId, Long messageId, TelegramUser tgUser, String symbol, String side) {
         startStep(sessionService, tgUser.id(), TelegramSessionState.Step.TRADE_AWAITING_QUANTITY,
                 Map.of("symbol", symbol, "side", side), 5);
@@ -68,14 +64,12 @@ public class TelegramTradeHandler {
                 下单方向: <b>%s</b>
                 订单类型: <b>市价委托 (Market Order)</b>
 
-                请在下方聊天输入框直接回复您要开仓的<b>数量</b>（例如: <code>0.01</code> 或 <code>0.5</code>）：""".formatted(
-                DIV, symbol, sideLabel(side));
+                请在下方聊天输入框直接回复您要开仓的<b>数量</b>（例如: <code>0.01</code> 或 <code>0.5</code>）：""".formatted(DIV, symbol, sideLabel(side));
         render(botClient, chatId, messageId, text, singleRowKb(cb("❌ 取消下单", "menu:trade")));
     }
 
     public void handleQuantityInput(long chatId, TelegramUser tgUser, String qtyText, TelegramSessionState state) {
-        BigDecimal qty = parsePositive(botClient, chatId, qtyText,
-                "❌ 下单数量必须大于 0，请重新输入：", "❌ 数量格式有误，请输入有效数字（例如 0.05）：");
+        BigDecimal qty = parsePositive(botClient, chatId, qtyText, "❌ 下单数量必须大于 0，请重新输入：", "❌ 数量格式有误，请输入有效数字（例如 0.05）：");
         if (qty == null) return;
         state.putData("quantity", qty.toPlainString());
         long userId = authHandler.resolveUserId(tgUser);
@@ -89,8 +83,7 @@ public class TelegramTradeHandler {
                 ⚡ <b>类型:</b> 市价即时成交 (IOC)
 
                 """.formatted(DIV, symbol, sideLabel(side), qty.toPlainString()));
-        sendSecurityConfirm(botClient, sessionService, chatId, tgUser.id(),
-                securityService.getSettings(userId).securityMode(), state, sb,
+        sendSecurityConfirm(botClient, sessionService, chatId, tgUser.id(), securityService.getSettings(userId).securityMode(), state, sb,
                 "✅ 确认市价下单", "trade:confirm_execute", "❌ 取消下单", "❌ 取消", "menu:trade",
                 TelegramSessionState.Step.TRADE_AWAITING_CREDENTIAL, "下单");
     }
@@ -102,7 +95,6 @@ public class TelegramTradeHandler {
         }
         executeTrade(chatId, null, tgUser, state);
     }
-
     public void executeTrade(long chatId, Long messageId, TelegramUser tgUser, TelegramSessionState state) {
         long userId = authHandler.resolveUserId(tgUser);
         String symbol = (String) state.getData().get("symbol"), sideStr = (String) state.getData().get("side");
@@ -132,16 +124,13 @@ public class TelegramTradeHandler {
                     🧭 <b>下单方向:</b> %s
                     📦 <b>委托数量:</b> <code>%s</code>
                     🆔 <b>客户端单号:</b> <code>%s</code>
-                    ⚡ <b>状态:</b> 🟢 撮合核心已受理""".formatted(
-                    DIV, symbol, side == OrderSide.BUY ? "🟢 买入/做多" : "🔴 卖出/做空", qty.toPlainString(), clientOrderId);
-            render(botClient, chatId, messageId, text, kb(
-                    row(cb("📈 查看我的持仓", "menu:positions"), cb("⚡ 继续快捷交易", "menu:trade")),
+                    ⚡ <b>状态:</b> 🟢 撮合核心已受理""".formatted(DIV, symbol, side == OrderSide.BUY ? "🟢 买入/做多" : "🔴 卖出/做空", qty.toPlainString(), clientOrderId);
+            render(botClient, chatId, messageId, text, kb(row(cb("📈 查看我的持仓", "menu:positions"), cb("⚡ 继续快捷交易", "menu:trade")),
                     row(backMain())));
         } else {
             String text = "❌ <b>下单未成功:</b> " + errMsg(errorMsg, "保证金不足或核心服务暂不可用") + "\n\n请检查账户保证金余额后重试。";
             render(botClient, chatId, messageId, text, kb(row(cb("🔄 重新下单", "menu:trade")), row(backMain())));
         }
     }
-
     private static String sideLabel(String side) { return "BUY".equalsIgnoreCase(side) ? "🟢 买入 / 做多" : "🔴 卖出 / 做空"; }
 }

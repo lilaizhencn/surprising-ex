@@ -39,7 +39,6 @@ public final class RiskScanner {
     private long laneMask, creationMask, nextLiquidationId;
     private int nextLane, work;
     private int phase;
-
     public RiskScanner(int maxWork, PositionUserIndex positionUsers, AccountBook accountBook, IdIndex identities) {
         if (maxWork <= 0 || maxWork > 4096 || positionUsers == null
                 || accountBook == null || identities == null) throw new IllegalArgumentException("invalid risk scan budget");
@@ -55,7 +54,6 @@ public final class RiskScanner {
         for (int lane = 0; lane < lanes; lane++) userPages[lane] = new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList(9);
         resetForCommand(maxWork);
     }
-
     public void resetForCommand(int maxWork) {
         accountBook.assertOwner();
         CoreGuards.rejectIf(maxWork <= 0 || maxWork > 4096, "invalid risk scan budget");
@@ -74,12 +72,10 @@ public final class RiskScanner {
         nextLane = work = 0;
         phase = 0;
     }
-
     public static int adaptiveBudget(int minimum, int pendingInstruments) {
         CoreGuards.rejectIf(minimum < 1 || minimum > 4096 || pendingInstruments < 0, "invalid adaptive risk scan budget");
         return (int) Math.min(4096L, Math.max(minimum, pendingInstruments * 8L));
     }
-
     public boolean poll() {
         accountBook.assertOwner();
         if (phase == 3) return true;
@@ -114,9 +110,7 @@ public final class RiskScanner {
         phase = remaining == 0 || accountBook.firstRiskIncompleteScan() == null ? 3 : 0;
         return phase == 3;
     }
-
     public int completedWork() { return budget - remaining; }
-
     private void prepare(RiskScanner.State selected, int sliceBudget) {
         initial = selected;
         CoreGuards.rejectStateIf(initial == null || initial.riskComplete() || sliceBudget <= 0, "risk scan is not pending");
@@ -126,7 +120,6 @@ public final class RiskScanner {
         settleAssetId = identities.assetId(instrument.settleAsset());
         this.sliceBudget = sliceBudget;
     }
-
     private void prepareRoutes() {
         List<RiskLaneProgress> cursors = initial.laneProgress();
         CoreGuards.rejectStateIf(!cursors.isEmpty() && cursors.size() != inputs.length, "risk scan Lane topology differs");
@@ -163,7 +156,6 @@ public final class RiskScanner {
             assigned++;
         }
     }
-
     private void assignLiquidationIds() {
         nextLiquidationId = accountBook.nextLiquidationId();
         if (laneMask == 0) work = 1;
@@ -176,7 +168,6 @@ public final class RiskScanner {
             creationMask |= 1L << lane;
         }
     }
-
     private void finish() {
         List<RiskLaneProgress> cursors = new ArrayList<>(inputs.length);
         boolean complete = true;
@@ -205,11 +196,9 @@ public final class RiskScanner {
         }
         accountBook.putRiskScan(next);
     }
-
     static Page scan(AccountBook accountBook, int laneId, RiskLaneProgress initial, LongArrayList indexedUserIds,
                                         CoreInstrument changedInstrument, MarkPrice changedMark,
-                                        int settleAssetId, int changedSymbolId, int maxWork,
-                                        IdIndex identities) {
+                                        int settleAssetId, int changedSymbolId, int maxWork, IdIndex identities) {
         RiskScanner.LiquidationBatch creations = accountBook.riskLiquidationBatch(maxWork);
         RiskLaneProgress progress = initial;
         int remaining = maxWork;
@@ -236,11 +225,9 @@ public final class RiskScanner {
                 && nextUser(accountBook, indexedUserIds, progress.lastUserId()) == null;
         return finishPage(progress, maxWork - remaining, complete, creations);
     }
-
     private static UserPage processUser(AccountBook accountBook, int laneId, RiskLaneProgress scan, UserAccount user,
                                         CoreInstrument changedInstrument, MarkPrice changedMark,
-                                        int settleAssetId, int changedSymbolId, int maxWork,
-                                        RiskScanner.LiquidationBatch creations,
+                                        int settleAssetId, int changedSymbolId, int maxWork, RiskScanner.LiquidationBatch creations,
                                         IdIndex identities) {
         int phase = scan.phase();
         String positionCursor = scan.positionCursor();
@@ -328,31 +315,25 @@ public final class RiskScanner {
                 reservationCursor, unrealized, maintenance, isolatedMargin, isolatedReservation,
                 scan.userRevision(), scan.marketRevision()), work);
     }
-
     private static void updateIsolated(AccountBook accountBook, long userId, String positionKey,
-                                       Position position, CoreInstrument instrument,
-                                       MarkPrice mark, RiskScanner.LiquidationBatch creations,
+                                       Position position, CoreInstrument instrument, MarkPrice mark, RiskScanner.LiquidationBatch creations,
                                        IdIndex identities) {
         long unrealized = PerpetualContractMath.unrealizedPnlUnits(instrument.contractType(), position.signedQuantitySteps(),
                 position.entryPriceTicks(), mark.markPriceTicks(), instrument.notionalMultiplierUnits(),
                 instrument.priceTickUnits(), instrument.settleScaleUnits());
         long maintenance = CoreContractMath.maintenanceMarginUnits(instrument,
-                position.signedQuantitySteps(), mark.markPriceTicks(), mark.indexPriceTicks(),
-                mark.forwardPriceTicks());
+                position.signedQuantitySteps(), mark.markPriceTicks(), mark.indexPriceTicks(), mark.forwardPriceTicks());
         long equityDelta = instrument.contractType().isOption()
-                ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(),
-                mark.markPriceTicks()) : unrealized;
+                ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(), mark.markPriceTicks()) : unrealized;
         long equity = Math.addExact(position.positionMarginUnits(), equityDelta);
         long ratio = riskRatio(maintenance, equity);
         putRiskAndLiquidation(accountBook, userId, positionKey, position, instrument, mark.priceSequence(), equity,
                 unrealized, maintenance, ratio, creations, identities);
     }
-
     private static void putRiskAndLiquidation(AccountBook accountBook, long userId, String positionKey,
                                               Position position, CoreInstrument instrument,
                                               long priceSequence, long equity, long unrealized, long maintenance,
-                                              long ratio, RiskScanner.LiquidationBatch creations,
-                                              IdIndex identities) {
+                                              long ratio, RiskScanner.LiquidationBatch creations, IdIndex identities) {
         CoreRiskStatus status = CoreRiskStatus.of(ratio);
         int symbolId = position.symbolId();
         long riskKey = identities.preparedPositionKey(userId, positionKey);
@@ -393,17 +374,14 @@ public final class RiskScanner {
                         || active.closeQuantitySteps() != Math.absExact(quantity)) {
                     accountBook.replaceLiquidation(new RiskScanner.LiquidationOrder(active.liquidationId(), userId, symbolId,
                             position.marginMode(), position.positionSide(), instrument, priceSequence,
-                            quantity, Math.absExact(quantity), 0, 0, 0, 0,
-                            CoreLiquidationState.Status.PLANNED, 0));
+                            quantity, Math.absExact(quantity), 0, 0, 0, 0, CoreLiquidationState.Status.PLANNED, 0));
                 }
             }
             return;
         }
         creations.add(position, priceSequence);
     }
-
-    private static boolean risk(AccountBook accountBook, Position position,
-                                IdIndex identities, PositionRiskScratch result) {
+    private static boolean risk(AccountBook accountBook, Position position, IdIndex identities, PositionRiskScratch result) {
         int symbolId = position.symbolId();
         CoreInstrument instrument = result.instrument;
         MarkPrice mark = result.mark;
@@ -426,14 +404,11 @@ public final class RiskScanner {
         result.priceSequence = mark.priceSequence();
         result.unrealized = unrealized;
         result.equityDelta = instrument.contractType().isOption()
-                ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(),
-                mark.markPriceTicks()) : unrealized;
+                ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(), mark.markPriceTicks()) : unrealized;
         result.maintenance = CoreContractMath.maintenanceMarginUnits(instrument,
-                position.signedQuantitySteps(), mark.markPriceTicks(), mark.indexPriceTicks(),
-                mark.forwardPriceTicks());
+                position.signedQuantitySteps(), mark.markPriceTicks(), mark.indexPriceTicks(), mark.forwardPriceTicks());
         return true;
     }
-
     private static long riskRatio(long maintenance, long equity) {
         if (maintenance <= 0) return 0;
         if (equity <= 0) return Long.MAX_VALUE;
@@ -441,13 +416,11 @@ public final class RiskScanner {
             return Math.multiplyExact(maintenance, 1_000_000L) / equity;
         } catch (ArithmeticException exception) { return Long.MAX_VALUE; }
     }
-
     private static UserAccount nextUser(AccountBook accountBook, LongArrayList users, long cursor) {
         int slot = users.binarySearch(cursor);
         slot = slot >= 0 ? slot + 1 : -slot - 1;
         return slot == users.size() ? null : accountBook.user(users.get(slot));
     }
-
     private static OrderFundsReservation nextReservation(AccountBook accountBook, long userId, long cursor) {
         long id = accountBook.nextRiskReservationId(userId, cursor);
         return id == 0 ? null : accountBook.reservation(id);
@@ -466,9 +439,7 @@ public final class RiskScanner {
         private long maintenance;
         private long equityDelta;
     }
-
-    private static Page finishPage(RiskLaneProgress progress, int workUnits, boolean complete,
-            RiskScanner.LiquidationBatch creations) {
+    private static Page finishPage(RiskLaneProgress progress, int workUnits, boolean complete, RiskScanner.LiquidationBatch creations) {
         if (progress.complete() == complete) return new Page(progress, workUnits, creations);
         var result = new RiskLaneProgress(progress.lastUserId(), complete, progress.userId(), progress.phase(),
                 progress.positionCursor(), progress.reservationCursor(), progress.unrealizedPnlUnits(),
@@ -481,13 +452,11 @@ public final class RiskScanner {
     record Page(RiskLaneProgress progress, int workUnits, RiskScanner.LiquidationBatch creations) { }
     /** 单个用户在本批内的估值进度及工作量，用来区分用户已经算完与预算耗尽后还要继续两种情况。 */
     private record UserPage(RiskLaneProgress progress, int workUnits) { }
-
     public record State(int symbolId, int accountLaneId, long priceSequence, long scanStartPriceSequence,
         boolean riskComplete, boolean triggerComplete, int triggerPhase,
         long triggerPriceCursor, long triggerOrderCursor, long triggerUpperId,
         long triggerMarkPriceTicks, long triggerGeneratedAtEpochMillis,
-        long triggerOcoOrderId, long triggerOcoCursor, long lastScheduledRevision,
-        List<RiskLaneProgress> laneProgress) {
+        long triggerOcoOrderId, long triggerOcoCursor, long lastScheduledRevision, List<RiskLaneProgress> laneProgress) {
     public State {
         laneProgress = List.copyOf(laneProgress);
         if (laneProgress.size() > Long.SIZE || symbolId < 0 || accountLaneId < 0 || accountLaneId >= Long.SIZE
@@ -499,32 +468,25 @@ public final class RiskScanner {
             throw new IllegalArgumentException("invalid runtime risk scan");
         }
     }
-
     public long lastUserId() { return laneProgress.isEmpty() ? 0 : laneProgress.get(accountLaneId).lastUserId(); }
-
     public boolean complete() { return riskComplete && triggerComplete; }
-
     public State withTriggerProgress(boolean complete, int phase, long priceCursor, long orderCursor,
             long upperId, long markPriceTicks, long generatedAtEpochMillis) {
         return new State(symbolId, accountLaneId, priceSequence, scanStartPriceSequence,
                 riskComplete, complete, phase, priceCursor, orderCursor, upperId, markPriceTicks,
                 generatedAtEpochMillis, triggerOcoOrderId, triggerOcoCursor, lastScheduledRevision, laneProgress);
     }
-
     public State withTriggerOcoProgress(long orderId, long cursor) {
         return new State(symbolId, accountLaneId, priceSequence, scanStartPriceSequence,
                 riskComplete, triggerComplete, triggerPhase, triggerPriceCursor, triggerOrderCursor,
-                triggerUpperId, triggerMarkPriceTicks, triggerGeneratedAtEpochMillis, orderId, cursor,
-                lastScheduledRevision, laneProgress);
+                triggerUpperId, triggerMarkPriceTicks, triggerGeneratedAtEpochMillis, orderId, cursor, lastScheduledRevision, laneProgress);
     }
 }
-
     public record LiquidationOrder(long liquidationId, long userId, int symbolId, CoreMarginMode marginMode,
                                  CorePositionSide positionSide, CoreInstrument instrument,
                                  long triggerPriceSequence, long signedQuantitySteps, long closeQuantitySteps,
                                  long deficitUnits, long executionPriceTicks, long liquidationFeeRatePpm,
-                                 long liquidationFeeUnits, CoreLiquidationState.Status status,
-                                 long nextCancelOrderId) {
+                                 long liquidationFeeUnits, CoreLiquidationState.Status status, long nextCancelOrderId) {
     public LiquidationOrder {
         if (liquidationId <= 0 || userId <= 0 || symbolId < 0 || marginMode == null || positionSide == null
                 || instrument == null || triggerPriceSequence <= 0 || signedQuantitySteps == 0
@@ -536,7 +498,6 @@ public final class RiskScanner {
         }
     }
 }
-
     @RequiredArgsConstructor
 public static final class LiquidationBatch {
     @Accessors(fluent = true, chain = false)
@@ -546,11 +507,8 @@ public static final class LiquidationBatch {
     private long[] priceSequences;
     private int count;
     private long firstId;
-
     int size() { return count; }
-
     public void reset() { count = 0; firstId = 0; }
-
     void add(Position position, long priceSequence) {
         if (positions == null) {
             positions = new Position[capacity];
@@ -560,13 +518,11 @@ public static final class LiquidationBatch {
         positions[count] = position;
         priceSequences[count++] = priceSequence;
     }
-
     long assign(long nextId) {
         long end = Math.addExact(nextId, count);
         firstId = nextId;
         return end;
     }
-
     void apply(AccountBook accountBook) {
         CoreGuards.rejectStateIf(firstId <= 0, "risk liquidation IDs not assigned");
         for (int i = 0; i < count; i++) {

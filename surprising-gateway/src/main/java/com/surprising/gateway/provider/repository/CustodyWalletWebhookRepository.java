@@ -16,8 +16,7 @@ public class CustodyWalletWebhookRepository {
                 """, eventId, eventType, bodySha256, now, now);
         if (inserted == 1) return ClaimResult.CLAIMED;
         EventState state = jdbcTemplate.queryOptional(
-                "SELECT event_type, body_sha256, status FROM gateway_wallet_webhook_events WHERE event_id = ?",
-                EventState.class, eventId)
+                "SELECT event_type, body_sha256, status FROM gateway_wallet_webhook_events WHERE event_id = ?", EventState.class, eventId)
                 .orElseThrow(() -> new IllegalStateException("wallet webhook event disappeared during claim"));
         Guards.rejectIf(!state.bodySha256().equals(bodySha256) || !state.eventType().equals(eventType), "wallet webhook event payload changed");
         if ("PROCESSED".equals(state.status())) return ClaimResult.PROCESSED;

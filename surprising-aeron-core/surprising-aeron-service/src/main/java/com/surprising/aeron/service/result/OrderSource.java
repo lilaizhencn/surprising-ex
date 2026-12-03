@@ -14,11 +14,8 @@ public final class OrderSource implements CoreOrderStateSource {
     @Accessors(fluent = true, chain = false)
     @Getter
     private String instrumentId;
-
     public void set(Order order, String instrumentId) { this.order = order; this.instrumentId = instrumentId; }
-
     public void clear() { order = null; instrumentId = null; }
-
     public long orderId() { return order.orderId(); }
     public ProductLine productLine() { return order.productLine(); }
     public long userId() { return order.userId(); }

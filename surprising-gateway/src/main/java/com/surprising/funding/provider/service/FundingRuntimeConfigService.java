@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 public class FundingRuntimeConfigService {
     private final LifecycleBusinessSettingsService settings;
     public FundingRuntimeConfigService(LifecycleBusinessSettingsService settings) { this.settings = settings; }
-
     public Map<String, Object> current() {
         var saved = settings.current();
         var value = saved.settings().funding();
@@ -19,15 +18,12 @@ public class FundingRuntimeConfigService {
                 "settlement", Map.of("enabled", value.settlementEnabled(), "settleDelayMs", value.settleDelayMs(), "batchSize", value.batchSize(), "maxPagesPerRun", value.maxPagesPerRun()),
                 "coordination", Map.of("enabled", value.coordinationEnabled(), "leaseDurationMs", value.leaseDurationMs())));
     }
-
     public Map<String, Object> update(String admin, long expectedVersion, Boolean calculationEnabled,
             Boolean settlementEnabled, Boolean coordinationEnabled, Long publishDelayMs, Long settleDelayMs,
-            Integer batchSize, Integer maxPagesPerRun,
-            Long maxMarkAgeMs, Long maxRateAgeMs, Long leaseDurationMs, String reason) {
+            Integer batchSize, Integer maxPagesPerRun, Long maxMarkAgeMs, Long maxRateAgeMs, Long leaseDurationMs, String reason) {
         var all = settings.current().settings();
         var old = all.funding();
-        var next = new LifecycleBusinessSettings.Funding(
-                LifecycleSettingsSnapshot.coalesce(calculationEnabled, old.calculationEnabled()),
+        var next = new LifecycleBusinessSettings.Funding(LifecycleSettingsSnapshot.coalesce(calculationEnabled, old.calculationEnabled()),
                 LifecycleSettingsSnapshot.coalesce(settlementEnabled, old.settlementEnabled()),
                 LifecycleSettingsSnapshot.coalesce(coordinationEnabled, old.coordinationEnabled()),
                 LifecycleSettingsSnapshot.coalesce(publishDelayMs, old.publishDelayMs()),

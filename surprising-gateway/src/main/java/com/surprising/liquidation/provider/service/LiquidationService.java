@@ -25,9 +25,7 @@ public class LiquidationService {
         this.aeron = aeron;
         this.projections = projections;
     }
-
     private final java.util.concurrent.atomic.AtomicBoolean working = new java.util.concurrent.atomic.AtomicBoolean();
-
     public WorkCycle processWork() {
         if (!working.compareAndSet(false, true)) return new WorkCycle(false, 0, 0, 0, 0, 0);
         try {
@@ -36,7 +34,6 @@ public class LiquidationService {
             working.set(false);
         }
     }
-
     private WorkCycle processWorkInternal() {
         if (!properties.getExecution().isEnabled()) return new WorkCycle(false, 0, 0, 0, 0, 0);
         long feeRatePpm = properties.getExecution().getLiquidationFeeRatePpm();
@@ -59,8 +56,7 @@ public class LiquidationService {
         int obsolete = 0;
         int processedOrders = 0;
         for (int page = 0; page < properties.getCoordinator().getMaxPagesPerRun(); page++) {
-            var work = aeron.work(cursor, properties.getCoordinator().getWorkBatchSize(),
-                    properties.getCoordinator().getMaxWorkBytes());
+            var work = aeron.work(cursor, properties.getCoordinator().getWorkBatchSize(), properties.getCoordinator().getMaxWorkBytes());
             validateWork(work, cursor);
             if (work.actions().isEmpty()) break;
             var result = aeron.executeBatch(work, feeRatePpm, 0);
@@ -74,14 +70,12 @@ public class LiquidationService {
         }
         return new WorkCycle(riskScanContinued, offered, applied, pending, obsolete, processedOrders);
     }
-
     private static long deadline(long nowNanos, long delayMs) {
         long delayNanos = TimeUnit.MILLISECONDS.toNanos(delayMs);
         try {
             return Math.addExact(nowNanos, delayNanos);
         } catch (ArithmeticException ignored) { return Long.MAX_VALUE; }
     }
-
     private void validateWork(com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationWorkView work, long requestedCursor) {
         Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core liquidation work ProductLine mismatch");
         Guards.rejectStateIf(!work.resolutions().isEmpty(), "Core liquidation execution query returned resolution work");
@@ -94,37 +88,29 @@ public class LiquidationService {
             Guards.rejectStateIf(!ordered && !"PLANNED".equals(action.status()) || ordered != (action.cursorOrderId() > 0), "Core liquidation work status/cursor mismatch");
         }
     }
-
     public LiquidationOrderQueryResponse orders(Long userId, int limit) { return orders(userId, limit, null, null); }
-
     public LiquidationOrderQueryResponse orders(Long userId, int limit, String cursor, String sort) {
         int normalizedLimit = normalizeLimit(limit);
         var page = projections.page(properties.getProductLine().name(), userId, normalizedLimit, cursor, sort);
         List<LiquidationOrderResponse> rows = page.items().stream().map(LiquidationService::response).toList();
-        return new LiquidationOrderQueryResponse(rows.size(), rows, page.nextCursor(), page.hasMore(),
-                page.sort(), normalizedLimit);
+        return new LiquidationOrderQueryResponse(rows.size(), rows, page.nextCursor(), page.hasMore(), page.sort(), normalizedLimit);
     }
-
     public LiquidationOrderQueryResponse ordersByCandidate(long candidateId) {
         List<LiquidationOrderResponse> rows = projections
                 .byLiquidationId(properties.getProductLine().name(), candidateId)
                 .stream().map(LiquidationService::response).toList();
         return new LiquidationOrderQueryResponse(rows.size(), rows);
     }
-
     private static LiquidationOrderResponse response(CoreLiquidationProjection value) {
         OrderSide side = value.signedQuantitySteps() > 0 ? OrderSide.SELL : OrderSide.BUY;
         return new LiquidationOrderResponse(value.liquidationId(), value.liquidationId(), value.liquidationId(),
                 value.userId(), value.instrumentId(), marginMode(value), positionSide(value), side,
                 value.closeQuantitySteps(), value.executionPriceTicks(), value.liquidationFeeRatePpm(),
-                value.liquidationFeeUnits(), status(value.status()), "AERON_CORE_" + value.status(),
-                value.updatedAt());
+                value.liquidationFeeUnits(), status(value.status()), "AERON_CORE_" + value.status(), value.updatedAt());
     }
-
     private static MarginMode marginMode(CoreLiquidationProjection value) {
         return switch (value.marginMode()) { case CROSS -> MarginMode.CROSS; case ISOLATED -> MarginMode.ISOLATED; };
     }
-
     private static PositionSide positionSide(CoreLiquidationProjection value) {
         return switch (value.positionSide()) {
             case NET -> PositionSide.NET;
@@ -132,7 +118,6 @@ public class LiquidationService {
             case SHORT -> PositionSide.SHORT;
         };
     }
-
     private static LiquidationOrderStatus status(String value) {
         return switch (value) {
             case "PLANNED", "ORDERED" -> LiquidationOrderStatus.SUBMITTED;
@@ -141,13 +126,10 @@ public class LiquidationService {
             default -> LiquidationOrderStatus.FAILED;
         };
     }
-
     private static int normalizeLimit(int limit) {
         Guards.rejectIf(limit < 1 || limit > 1_000, "limit must be in [1,1000]");
         return limit;
     }
-
-    public record WorkCycle(boolean riskScanContinued, int offered, int applied, int pending,
-                             int obsolete, int processedOrders) {
+    public record WorkCycle(boolean riskScanContinued, int offered, int applied, int pending, int obsolete, int processedOrders) {
     }
 }

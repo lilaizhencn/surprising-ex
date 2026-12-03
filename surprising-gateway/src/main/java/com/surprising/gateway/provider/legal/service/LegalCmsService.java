@@ -36,7 +36,6 @@ public class LegalCmsService {
     }
     public Revision get(String authorization,long id) { admin(authorization,"admin.legal.read");return revision(id); }
     public List<Audit> audit(String authorization,long id) { admin(authorization,"admin.legal.read");row(id);return audit.list(id); }
-
     @Transactional
     public Revision create(String authorization,Content content) {
         var actor=admin(authorization,"admin.legal.write");revisions.lockType(content.type());

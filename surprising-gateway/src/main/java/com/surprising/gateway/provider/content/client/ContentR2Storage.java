@@ -10,13 +10,11 @@ import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.*;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.*;
 
 @Component
 public class ContentR2Storage {
@@ -25,7 +23,6 @@ public class ContentR2Storage {
     private final ContentMediaProperties properties;
     private final S3Client client;
     private final String publicBase;
-
     public ContentR2Storage(ContentMediaProperties properties) {
         this.properties = properties;
         URI base = URI.create(properties.publicBaseUrl());

@@ -24,19 +24,13 @@ import lombok.experimental.Accessors;
 public final class OrderCommitService {
     @Getter
     final TradingCore owner;
-
     public OrderCommitService(TradingCore owner) { this.owner = owner; this.publication = new Publication(owner); }
-
     long[] appliedMatcherSequences;
-
     @Getter @Setter
     int dispatchedSettlementInFlight;
-
     @Getter @Setter
     int dispatchedSettlementHighWaterMark;
-
     public final Publication publication;
-
     public CoreResponse completeRejectedMatching(long sequence) {
         owner.assertOwner();
         OrderCommand pending = owner.pendingMatching().get(sequence);
@@ -55,8 +49,7 @@ public final class OrderCommitService {
         owner.activateFactContext(pending.command(), pending.fingerprint());
         owner.matchingFlow.commitMatchingSequence(sequence);
         owner.commandResultLog().storeOwnedResult(pending.command().header().commandIdMsb(),
-                pending.command().header().commandIdLsb(), pending.fingerprint(),
-                ResponseStatus.REJECTED, resultCode, sequence,
+                pending.command().header().commandIdLsb(), pending.fingerprint(), ResponseStatus.REJECTED, resultCode, sequence,
                 TradingCore.EMPTY_RESPONSE_DATA, 0, 0);
         if (direct != null && direct.direct()) {
             // 回收直达事件前推进 Owner 的该分片水位，使在线状态与恢复后的游标一致。
@@ -82,15 +75,11 @@ public final class OrderCommitService {
                 sequence, TradingCore.EMPTY_RESPONSE_DATA);
         return owner.finishFactContext(response);
     }
-
-    public CoreResponse completeMatching(long sequence, OrderMatchingResult matchingResult,
-                                  long clusterTimestamp, long clusterPosition) {
+    public CoreResponse completeMatching(long sequence, OrderMatchingResult matchingResult, long clusterTimestamp, long clusterPosition) {
         owner.assertOwner();
         return completeMatching(owner.pendingMatching().get(sequence), matchingResult, clusterTimestamp, clusterPosition);
     }
-
-    CoreResponse completeMatching(OrderCommand pending, OrderMatchingResult matchingResult,
-                                  long clusterTimestamp, long clusterPosition) {
+    CoreResponse completeMatching(OrderCommand pending, OrderMatchingResult matchingResult, long clusterTimestamp, long clusterPosition) {
         owner.assertOwner();
         if (pending == null || matchingResult == null) return null;
         long sequence = pending.sequence();
@@ -142,10 +131,8 @@ public final class OrderCommitService {
                     owner.accountBook().pendingReservations().completePendingReservations(sequence);
                     owner.resultBuilder.materializeChangeAccumulators();
                     for (long userId : owner.resultBuilder.commandChangedUserIds)
-                        pending.includeControlLanes(owner.matchingAdapter().topology().accountLaneMask(userId),
-                                validAccountLaneMask());
-                    pending.commitEvent(owner.accountBook().dispatchLaneMutation(sequence,
-                            owner.resultBuilder.commandChangedUserIds,
+                        pending.includeControlLanes(owner.matchingAdapter().topology().accountLaneMask(userId), validAccountLaneMask());
+                    pending.commitEvent(owner.accountBook().dispatchLaneMutation(sequence, owner.resultBuilder.commandChangedUserIds,
                             publication.dirty() ? owner.accountBook().metadataOrderUsers(owner.resultBuilder.commandChangedOrderIds) : null, null,
                             clusterTimestamp, clusterPosition));
                 }
@@ -207,8 +194,7 @@ public final class OrderCommitService {
             OrderMatchingResult directResult = waitingBatch.itemSettlementEvent().directResult();
             validateMatchingEvidence(pending, directResult);
             applyMatcherProgress(directResult);
-            return owner.batches().completeOrderBatchMatching(sequence, directResult,
-                    clusterTimestamp, clusterPosition);
+            return owner.batches().completeOrderBatchMatching(sequence, directResult, clusterTimestamp, clusterPosition);
         }
         if (waitingBatch != null && waitingBatch.itemSettlementEvent() != null) {
             if (waitingBatch.itemSettlementEvent().direct()) {
@@ -217,12 +203,10 @@ public final class OrderCommitService {
                 applyMatcherProgress(directResult);
                 waitingBatch.lastMatchingResult(directResult);
                 if (waitingBatch.kind() == OrderBatchKind.CANCEL) {
-                    return owner.batches().completeOrderBatchMatching(
-                            sequence, directResult, clusterTimestamp, clusterPosition);
+                    return owner.batches().completeOrderBatchMatching(sequence, directResult, clusterTimestamp, clusterPosition);
                 }
             }
-            return owner.batches().completeOrderBatchItemSettlement(
-                    waitingBatch, pending, clusterTimestamp, clusterPosition);
+            return owner.batches().completeOrderBatchItemSettlement(waitingBatch, pending, clusterTimestamp, clusterPosition);
         }
         if (waitingBatch != null && waitingBatch.hasPendingLaneWork()) {
             if (waitingBatch.pipelined() && !waitingBatch.commitStarted()) {
@@ -295,16 +279,14 @@ public final class OrderCommitService {
                     boolean executable = matchingResult.accepted() && liquidation != null && pending.liquidationCheck().executable(0);
                     ActiveOrderIndex.LifecycleOrderChunk chunk = !executable ? new ActiveOrderIndex.LifecycleOrderChunk(List.of(), 0)
                             : owner.activeOrderIndex().lifecycleOrders(liquidation.userId(), owner.identities().instrumentId(liquidation.symbolId()),
-                            command.cursorOrderId(),
-                            command.maxOrders());
+                            command.cursorOrderId(), command.maxOrders());
                     owner.resultBuilder.addLifecycleChanges(chunk.orders());
                     if (liquidation == null) owner.resultBuilder.commandChangedUserIds = List.of();
                     else owner.resultBuilder.setSingleChangedUser(liquidation.userId());
                     if (matchingResult.accepted() && liquidation != null) {
                         long nextCursor = executable && chunk.more() ? chunk.nextCursorOrderId() : 0;
                         var orders = executable ? chunk.orders() : List.<CancellationOrder>of();
-                        var progress = new CoreLiquidationProgressView(nextCursor == 0, nextCursor,
-                                chunk.orders().size());
+                        var progress = new CoreLiquidationProgressView(nextCursor == 0, nextCursor, chunk.orders().size());
                         var work = com.surprising.aeron.service.liquidation.LiquidationService
                                  .beginExecution(pending.liquidationWork(), command, orders, nextCursor,
                                         owner.accountBook(), owner.identities());
@@ -342,7 +324,6 @@ public final class OrderCommitService {
         }
         return finishAppliedMatching(pending, matchingResult, false);
     }
-
     private CoreResponse storeTerminalResponse(OrderCommand pending, OrderMatchingResult matchingResult,
             ResponseStatus status, CoreResultCode resultCode) {
         long applied = pending.sequence();
@@ -356,8 +337,7 @@ public final class OrderCommitService {
         pending.resultData(null);
         owner.terminalTradeCount(Math.addExact(owner.terminalTradeCount(), owner.resultBuilder.commandTradeCount()));
         owner.commandResultLog().storeOwnedResult(pending.command().header().commandIdMsb(),
-                pending.command().header().commandIdLsb(), pending.fingerprint(),
-                status, resultCode, applied, responseData,
+                pending.command().header().commandIdLsb(), pending.fingerprint(), status, resultCode, applied, responseData,
                 responseOffset, responseLength);
         CoreResponse response = pending.command().ownedResponse(status, status, resultCode, applied,
                 responseData, responseOffset, responseLength);
@@ -365,7 +345,6 @@ public final class OrderCommitService {
         if (laneResponse) pending.transferLaneResponseOwnership();
         return response;
     }
-
     private CoreResponse finishTerminalMatching(OrderCommand pending, OrderMatchingResult matchingResult) {
         publication.complete();
         ResponseStatus status = matchingResult.accepted() ? ResponseStatus.APPLIED : ResponseStatus.REJECTED;
@@ -385,16 +364,13 @@ public final class OrderCommitService {
         }
         return response;
     }
-
-    private CoreResponse finishAppliedMatching(OrderCommand pending, OrderMatchingResult matchingResult,
-            boolean lanesCommitted) {
+    private CoreResponse finishAppliedMatching(OrderCommand pending, OrderMatchingResult matchingResult, boolean lanesCommitted) {
         long sequence = pending.sequence();
         long clusterTimestamp = pending.commitFenceTimestamp();
         long clusterPosition = pending.commitFenceClusterPosition();
         if (!lanesCommitted && pending.settlementEvent() == null) {
             owner.resultBuilder.materializeChangeAccumulators();
-            pending.commitEvent(owner.accountBook().dispatchLaneMutation(sequence,
-                    owner.resultBuilder.commandChangedUserIds,
+            pending.commitEvent(owner.accountBook().dispatchLaneMutation(sequence, owner.resultBuilder.commandChangedUserIds,
                     publication.dirty() ? owner.accountBook().metadataOrderUsers(owner.resultBuilder.commandChangedOrderIds) : null, null,
                     clusterTimestamp, clusterPosition));
             if (pending.commitEvent() != null) {
@@ -426,7 +402,6 @@ public final class OrderCommitService {
         }
         return finishTerminalMatching(pending, matchingResult);
     }
-
     CoreResponse completeDispatchedMatcherSettlement(OrderCommand pending, OrderMatchingResult matchingResult) {
         com.surprising.aeron.service.settlement.TradeSettlement event = pending.settlementEvent();
         if (event == null || !event.complete()) return null;
@@ -479,12 +454,10 @@ public final class OrderCommitService {
         } catch (ArithmeticException | IllegalArgumentException exception) {
             throw owner.failMatching(pending, "Core and matcher state diverged", exception);
         } catch (RuntimeException exception) {
-            throw owner.failMatching(pending, "account lane settlement failed; snapshot/log recovery is required",
-                    exception);
+            throw owner.failMatching(pending, "account lane settlement failed; snapshot/log recovery is required", exception);
         }
         return finishTerminalMatching(pending, matchingResult);
     }
-
     long expectedLaneMask(OrderCommand pending, OrderMatchingResult result) {
         long mask = 0;
         long activeUserId = pending.command().header().userId();
@@ -515,16 +488,13 @@ public final class OrderCommitService {
         // 生命周期实际用户由既有账本和账户工作选出，再补入控制 Lane 位图，不能提前猜测扫描业务索引。
         return mask;
     }
-
     public long validAccountLaneMask() {
         int count = owner.matchingAdapter().topology().accountLaneCount();
         return count == Long.SIZE ? -1L : (1L << count) - 1L;
     }
-
     public void requireCompleteAccountLanes(OrderCommand context) {
         CoreGuards.rejectStateIf(!context.complete(), "account lane ACK barrier is incomplete");
     }
-
     private void retainControlResponse(OrderCommand pending, OrderMatchingResult matchingResult) {
         if (pending.resultData() == null && (owner.resultBuilder.commandRiskScanControl != null
                 || owner.resultBuilder.commandLiquidationProgress != null
@@ -532,16 +502,13 @@ public final class OrderCommitService {
             pending.resultData(owner.resultBuilder.commandResultData(pending, matchingResult));
         }
     }
-
     public boolean controlPending(long sequence) {
         if (!owner.pendingMatching().claimed(sequence)) return false;
         OrderCommand slot = owner.pendingMatching().required(sequence);
         return slot.controlPending();
     }
-
     void applyLiquidationBatch(com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationBatchCommand batch,
-            OrderMatchingResult matchingResult,
-            OrderCommand pending) {
+            OrderMatchingResult matchingResult, OrderCommand pending) {
         for (var action : batch.actions()) owner.resultBuilder.markUserChanged(action.userId());
         if (!matchingResult.accepted()) {
             int obsolete = 0;
@@ -637,7 +604,6 @@ public final class OrderCommitService {
         };
         pending.deferControl(work);
     }
-
     public boolean matchingResultNeedsRecovery(OrderCommand pending, OrderMatchingResult result) {
         if (result.outcome() == OrderMatchingResult.Outcome.APPLIED || result.outcome()
                 == OrderMatchingResult.Outcome.REJECTED_UNCHANGED) {
@@ -678,7 +644,6 @@ public final class OrderCommitService {
                 || pending.operation() == OrderCommand.Operation.SETTLEMENT) return true;
         return result.outcome() == OrderMatchingResult.Outcome.FATAL_DIVERGENCE;
     }
-
     void validateMatchingEvidence(OrderCommand pending, OrderMatchingResult result) {
         int matcherShardId = result.nativeMatcherShardId();
         long appliedMatcherSequence = matcherSequence(matcherShardId);
@@ -690,7 +655,6 @@ public final class OrderCommitService {
                     + " actualSequence=" + result.nativeMatcherSequence(), null);
         }
     }
-
     public void initializeMatcherProgress(OrderBookSnapshot snapshot) {
         if (snapshot == null) return;
         for (com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress progress
@@ -699,25 +663,20 @@ public final class OrderCommitService {
             appliedMatcherSequences[index] = progress.matcherSequence();
         }
     }
-
     void applyMatcherProgress(OrderMatchingResult result) {
         int index = matcherProgressIndex(result.nativeMatcherShardId());
         appliedMatcherSequences[index] = result.nativeMatcherSequence();
     }
-
     void applyMatcherProgress(com.surprising.aeron.service.settlement.TradeSettlement event) {
         int index = matcherProgressIndex(event.directMatcherShard());
         appliedMatcherSequences[index] = event.directLastMatcherSequence();
     }
-
     long matcherSequence(int matcherShardId) { return appliedMatcherSequences[matcherProgressIndex(matcherShardId)]; }
-
     int matcherProgressIndex(int matcherShardId) {
         int index = matcherShardId + 1;
         CoreGuards.rejectIf(index < 0 || index >= appliedMatcherSequences.length, "matcher shard is outside configured topology");
         return index;
     }
-
     public void advanceMatchingProgress(long throughSequence) {
         long first = owner.pendingMatching().firstSequence();
         if (first > throughSequence) return;
@@ -727,7 +686,6 @@ public final class OrderCommitService {
         if (owner.matchingProgress.hasDrainWork()) owner.matchingProgress.drainMatchingCompletions();
         dispatchReadyMatcherFinancialSettlements(throughSequence);
     }
-
     public void dispatchReadyMatcherFinancialSettlements(long throughSequence) {
         OrderCommand pending;
         while ((pending = owner.pendingMatching().ledgerDispatchHead()) != null
@@ -746,7 +704,6 @@ public final class OrderCommitService {
             owner.pendingMatching().completeLedgerDispatch(pending.sequence());
         }
     }
-
     public boolean hasFinancialDispatchWork() {
         OrderCommand pending = owner.pendingMatching().ledgerDispatchHead();
         if (pending == null) return false;
@@ -755,7 +712,6 @@ public final class OrderCommitService {
         return event != null && (!event.hasLedgerSettlement()
                 || pending.orderBatch() == null || pending.orderBatch().matchingApplied());
     }
-
     private TradeSettlement financialDispatchEvent(OrderCommand pending) {
         // 控制命令和顺序批次在同一 Core 命令内还可能产生后续资金。
         if (pending == null || pending.controlPending() || pending.ledgerDispatchClosed()) return null;
@@ -764,12 +720,10 @@ public final class OrderCommitService {
                 : batch.itemSettlementEvent() != null ? batch.itemSettlementEvent() : batch.settlementEvent();
         return event != null && event.ready() && event.dispatched() ? event : null;
     }
-
     public void closeFinancialDispatch(OrderCommand pending) {
         pending.ledgerDispatchClosed(true);
         dispatchReadyMatcherFinancialSettlements(Long.MAX_VALUE);
     }
-
     private boolean financialHeadReady(OrderCommand pending) {
         if (pending.sequence() != owner.pendingMatching().firstSequence()) return false;
         if (pending.hasMatchingRejection() || owner.matchingFlow.hasPendingMatchingRejection(pending.sequence())) return true;
@@ -779,7 +733,6 @@ public final class OrderCommitService {
                 && !owner.accountBook().pollMatcherFinancialSettlement(batch.itemSettlementEvent())) return false;
         return owner.accountBook().pollMatcherFinancialSettlement(batch.settlementEvent());
     }
-
     public boolean matchingCommitReady(OrderCommand pending) {
         if (pending == null) return false;
         if (pending.operation() == OrderCommand.Operation.PLACE && pending.placeOrderCheck() != null) {
@@ -807,23 +760,19 @@ public final class OrderCommitService {
         if (pending.hasLaneContinuation()) return pending.laneContinuationComplete();
         return pending.hasMatchingCompletion() || pending.matchingResult() != null;
     }
-
     public void drainMatcherSettlementCompletions() {
         if (owner.accountBook().takeDirectMatcherSettlementReadyLaneMask() != 0)
             owner.pendingMatching().progressChanged();
     }
-
     OrderCommand pollReadyPending() {
         OrderCommand pending = owner.pendingMatching().head();
         return matchingCommitReady(pending) ? pending : null;
     }
-
     OrderCommand pollReadyHead(long throughSequence) {
         if (owner.pendingMatching().isEmpty() || owner.pendingMatching().firstSequence() > throughSequence) return null;
         advanceMatchingProgress(throughSequence);
         return pollReadyPending();
     }
-
     private OrderMatchingResult matchingResult(OrderCommand pending) {
         OrderMatchingResult matching =
                 pending.orderBatch() != null && (pending.orderBatch().itemSettlementEvent() != null
@@ -845,18 +794,15 @@ public final class OrderCommitService {
         }
         return matching;
     }
-
     public int commitReadyMatching(int maxCompletions, long clusterTimestamp, long clusterPosition,
                             boolean awaitFirst, TradingCore.MatchingCommitHandler handler) {
         return commitReadyMatching(maxCompletions, clusterTimestamp, clusterPosition, awaitFirst, Long.MAX_VALUE, handler);
     }
-
     int commitReadyMatching(int maxCompletions, long clusterTimestamp, long clusterPosition,
                             boolean awaitFirst, long throughSequence, TradingCore.MatchingCommitHandler handler) {
         return commitReadyMatching(maxCompletions, clusterTimestamp, clusterPosition, awaitFirst,
                 throughSequence, throughSequence, true, handler);
     }
-
     int commitReadyMatching(int maxCompletions, long clusterTimestamp, long clusterPosition,
                             boolean awaitFirst, long throughSequence, long dispatchThroughSequence,
                             boolean advanceProgress, TradingCore.MatchingCommitHandler handler) {
@@ -882,10 +828,8 @@ public final class OrderCommitService {
         }
         return completed;
     }
-
     public CoreResponse commitReadyMatchingHead(long clusterTimestamp, long clusterPosition,
-                                         long throughSequence, long dispatchThroughSequence,
-                                         boolean advanceProgress) {
+                                         long throughSequence, long dispatchThroughSequence, boolean advanceProgress) {
         owner.assertOwner();
         owner.assertHealthy();
         CoreGuards.rejectIf(throughSequence <= 0, "matching head sequence must be positive");
@@ -897,7 +841,6 @@ public final class OrderCommitService {
         owner.pendingMatching().progressChanged();
         return response;
     }
-
     private CoreResponse commitReadyPending(OrderCommand pending, long clusterTimestamp, long clusterPosition) {
         long sequence = pending.sequence();
         pending.establishCommitFence(clusterTimestamp, clusterPosition);
@@ -913,7 +856,6 @@ public final class OrderCommitService {
         OrderMatchingResult matching = matchingResult(pending);
         return matching == null ? null : completeMatching(pending, matching, clusterTimestamp, clusterPosition);
     }
-
     public void initializeMatcherProgress(int count) { appliedMatcherSequences = new long[count]; }
     private void applySettlementChangedIds(com.surprising.aeron.protocol.CoreProtocolModels.SettleInstrumentCommand command) {
         var progress = owner.lifecycleProgress(command.instrumentId());
@@ -925,7 +867,6 @@ public final class OrderCommitService {
         }
         owner.resultBuilder.commandChangedOrderIds = List.of();
     }
-
 public static final class Publication {
     private final TradingCore owner;
     private long runtimePatchRevision;
@@ -939,28 +880,22 @@ public static final class Publication {
     @Getter
     private boolean activated;
     private boolean closed;
-
     Publication(TradingCore owner) { this.owner = Objects.requireNonNull(owner); }
-
     public void initialize(long runtimePatchRevision, long publishedSequence) {
         CoreGuards.rejectStateIf(deferred || dirty || active, "cannot initialize an active commit publication");
         CoreGuards.rejectIf(publishedSequence < 0, "initial commit sequence is negative");
         this.runtimePatchRevision = runtimePatchRevision;
         this.publishedSequence = publishedSequence;
     }
-
     public void activate() {
         CoreGuards.rejectStateIf(closed, "cannot activate closed commit publication");
         activated = true;
     }
-
     public void assertHealthy() {
         CoreGuards.rejectStateIf(closed, "commit publication is closed");
         CoreGuards.rejectStateIf(!activated, "commit publication is not activated");
     }
-
     public void close() { closed = true; }
-
     public void request() {
         if (deferred) {
             dirty = true;
@@ -968,25 +903,21 @@ public static final class Publication {
         }
         publish();
     }
-
     public void begin() {
         CoreGuards.rejectStateIf(deferred, "snapshot projection batch is already active");
         deferred = true;
         dirty = false;
     }
-
     public void complete() {
         boolean changed = dirty;
         clearBatchState();
         if (changed) publish();
     }
-
     public void restore(boolean dirty) {
         CoreGuards.rejectStateIf(deferred || active, "another commit publication is active");
         deferred = true;
         this.dirty = dirty;
     }
-
     void publish() {
         CoreGuards.rejectStateIf(active, "owner commit publisher is already active");
         active = true;
@@ -1003,15 +934,13 @@ public static final class Publication {
                 owner.accountBook().clearCommittedChanges(owner.identities());
             } catch (RuntimeException failure) {
                 owner.commitPublicationFailure(new IllegalStateException(
-                        "owner commit failed after deterministic mutation; restart from snapshot and log is required",
-                        failure));
+                        "owner commit failed after deterministic mutation; restart from snapshot and log is required", failure));
                 throw failure;
             }
         } finally {
             active = false;
         }
     }
-
     public void clearBatchState() { deferred = false; dirty = false; }
 }
 }

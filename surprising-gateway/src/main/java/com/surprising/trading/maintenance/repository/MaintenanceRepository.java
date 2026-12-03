@@ -14,7 +14,6 @@ import org.springframework.stereotype.Repository;
 public class MaintenanceRepository {
     private final JpaSqlOperations jdbc;
     public MaintenanceRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public MaintenanceTask create(ProductLine line, String admin, MaintenanceCommand request) {
         jdbc.update("""
                 INSERT INTO trading_maintenance_task(product_line,request_id,instrument_id,user_id,mode,price_ticks,reason,admin_user_id)
@@ -52,13 +51,11 @@ public class MaintenanceRepository {
         jdbc.update("UPDATE trading_maintenance_task SET updated_at=now() WHERE id=? AND product_line=?",
                 task.taskId(), task.productLine().name());
     }
-
     private MaintenanceTask map(ResultSet r, int row) throws SQLException {
         return new MaintenanceTask(r.getString("id"),ProductLine.valueOf(r.getString("product_line")),
                 new MaintenanceCommand(UUID.fromString(r.getString("request_id")),r.getString("instrument_id"),r.getLong("user_id"),
                         MaintenanceCommand.Mode.valueOf(r.getString("mode")),r.getLong("price_ticks"),r.getString("reason")),
                 r.getString("admin_user_id"),r.getString("status"),r.getString("phase"),r.getLong("cursor_user_id"),
-                r.getInt("round_no"),r.getLong("step"),r.getString("error"),
-                r.getString("created_at"),r.getString("updated_at"));
+                r.getInt("round_no"),r.getLong("step"),r.getString("error"), r.getString("created_at"),r.getString("updated_at"));
     }
 }

@@ -12,12 +12,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class RiskProperties {
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     private Aeron aeron = new Aeron();
-
     public void setProductLine(ProductLine value) {
         productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value;
     }
     public void setAeron(Aeron value) { aeron = value == null ? new Aeron() : value; }
-
     @Getter
     public static class Aeron {
         private List<String> hostnames = List.of("localhost", "localhost", "localhost");

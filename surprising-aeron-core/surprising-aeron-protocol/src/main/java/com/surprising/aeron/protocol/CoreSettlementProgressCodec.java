@@ -6,9 +6,7 @@ import java.nio.ByteOrder;
 
 public final class CoreSettlementProgressCodec {
     private static final int LENGTH = Long.BYTES * 4 + Byte.BYTES * 2 + Integer.BYTES * 2;
-
     private CoreSettlementProgressCodec() {}
-
     public static byte[] encode(CoreSettlementProgressView view) {
         return ByteBuffer.allocate(LENGTH).order(ByteOrder.LITTLE_ENDIAN).putLong(view.settlementId())
                 .put((byte) (view.complete() ? 1 : 0))
@@ -20,7 +18,6 @@ public final class CoreSettlementProgressCodec {
                 .putLong(view.requiredInsuranceUnits())
                 .array();
     }
-
     public static CoreSettlementProgressView decode(byte[] encoded) {
         if (encoded == null || encoded.length != LENGTH) {
             throw new ProtocolException("invalid settlement progress payload");

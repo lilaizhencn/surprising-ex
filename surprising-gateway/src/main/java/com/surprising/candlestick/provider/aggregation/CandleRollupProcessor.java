@@ -5,8 +5,7 @@ import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
 import com.surprising.candlestick.provider.service.CandleHotCache;
 import com.surprising.trading.api.utils.Guards;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -28,9 +27,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
     private KeyValueStore<String, CandleRollupAccumulator> rollupStore;
     private KeyValueStore<String, Long> seenStore;
     private KeyValueStore<String, Long> watermarkStore;
-
-    public CandleRollupProcessor(CandlestickProperties properties, CandleHotCache hotCache,
-                                CandleQueryRepository minutes) {
+    public CandleRollupProcessor(CandlestickProperties properties, CandleHotCache hotCache, CandleQueryRepository minutes) {
         this.properties = properties;
         this.periods = properties.getPeriods().stream().map(CandlePeriod::fromCode)
                 .filter(period -> period != CandlePeriod.M1).distinct().toList();
@@ -38,7 +35,6 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
         this.hotCache = hotCache;
         this.minutes = java.util.Objects.requireNonNull(minutes);
     }
-
     @Override
     public void init(ProcessorContext<String, CandleUpdatedEvent> context) {
         this.context = context;
@@ -46,10 +42,8 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
         this.seenStore = context.getStateStore(CandleStores.ROLLUP_SEEN_STORE);
         this.watermarkStore = context.getStateStore(CandleStores.ROLLUP_WATERMARK_STORE);
         context.schedule(Duration.ofMinutes(1), PunctuationType.WALL_CLOCK_TIME, this::closeElapsedRollups);
-        context.schedule(properties.getStream().getDedupeRetention(), PunctuationType.WALL_CLOCK_TIME,
-                this::cleanupExpiredState);
+        context.schedule(properties.getStream().getDedupeRetention(), PunctuationType.WALL_CLOCK_TIME, this::cleanupExpiredState);
     }
-
     @Override
     public void process(Record<String, CandleUpdatedEvent> record) {
         CandleUpdatedEvent minute = record.value();
@@ -148,8 +142,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
      * path. The existing durable minute projection supplies one bounded period (at most10080
      * rows), so no second per-minute index, changelog or schema migration is needed. A database
      * failure propagates: the input offset must not commit with a stale higher-period value. */
-    private void rebuildClosedMinutes(String instrumentId, CandlePeriod period, Instant openTime,
-                                      String rollupKey, long timestamp) {
+    private void rebuildClosedMinutes(String instrumentId, CandlePeriod period, Instant openTime, String rollupKey, long timestamp) {
         var replacement = CandleRollupAccumulator.create(instrumentId, period, openTime);
         Instant emittedAt = Instant.ofEpochMilli(context.currentSystemTimeMs());
         var rows = minutes.findRange(instrumentId, "1m", openTime, period.closeTime(openTime),
@@ -159,8 +152,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
             replacement.add(new CandleUpdatedEvent(row.instrumentId(), row.period(),
                 row.openTime(), row.closeTime(), row.openPrice(), row.highPrice(), row.lowPrice(),
                 row.closePrice(), row.baseVolume(), row.quoteVolume(), row.tradeCount(), row.firstTradeId(),
-                row.lastTradeId(), row.firstSequence(), row.lastSequence(), row.status(), row.updatedAt(),
-                emittedAt, null, null));
+                row.lastTradeId(), row.firstSequence(), row.lastSequence(), row.status(), row.updatedAt(), emittedAt, null, null));
             // SQL may already contain minutes whose Kafka notification is still queued.
             // Mark those inputs too so their later notification cannot add them twice.
             String key = rollupKey + "|" + row.openTime().toEpochMilli();
@@ -177,7 +169,6 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
         rollupStore.put(rollupKey, replacement);
         forward(instrumentId, replacement, timestamp);
     }
-
     private void closeActiveRollup(String instrumentId, CandlePeriod period, Long activeOpenMillis, long timestamp) {
         if (activeOpenMillis == null) { return; }
         Instant activeOpen = Instant.ofEpochMilli(activeOpenMillis);
@@ -188,14 +179,12 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
         rollupStore.put(activeKey, active);
         forward(instrumentId, active, timestamp);
     }
-
     private void forward(String instrumentId, CandleRollupAccumulator accumulator, long timestamp) {
         Instant emittedAt = Instant.ofEpochMilli(context.currentSystemTimeMs());
         CandleUpdatedEvent event = accumulator.event(emittedAt);
         if (hotCache != null) { hotCache.put(event); }
         context.forward(new Record<>(instrumentId, event, timestamp));
     }
-
     private void closeElapsedRollups(long timestamp) {
         String prefix = productKey + "|";
         try (KeyValueIterator<String, Long> iterator = watermarkStore.all()) {
@@ -220,7 +209,6 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
             }
         }
     }
-
     private void cleanupExpiredState(long timestamp) {
         long cutoff = timestamp - properties.getStream().getDedupeRetention().toMillis();
         int maxEntries = properties.getStream().getDedupeCleanupMaxEntries();

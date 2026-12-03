@@ -29,38 +29,31 @@ public final class SectionedCoreSnapshotCodec {
     public static final int HARD_MAX_SNAPSHOT_BYTES = Integer.MAX_VALUE - 8;
     public static final int HARD_MAX_SECTION_BYTES = HARD_MAX_SNAPSHOT_BYTES
             - ENVELOPE_LENGTH - MAX_SECTION_COUNT * SECTION_HEADER_LENGTH;
-
     public static int sectionCount(int accountLaneCount) {
         CoreGuards.rejectIf(accountLaneCount < 1 || accountLaneCount > Long.SIZE, "invalid account lane section count");
         return BASE_SECTION_COUNT + accountLaneCount;
     }
-
     public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine) {
         return recovery(snapshot).decode(expectedProductLine);
     }
-
     public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         return recovery(snapshot, configuration.snapshot().maxBytes())
                 .decode(expectedProductLine, configuration, deploymentTopology);
     }
-
     public static TradingCore decodePassive(byte[] snapshot, ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         return recovery(snapshot, configuration.snapshot().maxBytes())
                 .decodePassive(expectedProductLine, configuration, deploymentTopology);
     }
-
     public static CoreSnapshotManifest manifest(byte[] snapshot, ProductLine expectedProductLine) {
         return recovery(snapshot).manifest(expectedProductLine);
     }
-
     private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot) {
         return recovery(snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes());
     }
-
     private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot, int maximumSnapshotBytes) {
         if (snapshot == null) throw new ProtocolException("snapshot is null");
         SectionedCoreSnapshotRecovery recovery = new SectionedCoreSnapshotRecovery(maximumSnapshotBytes);

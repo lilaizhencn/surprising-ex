@@ -35,23 +35,17 @@ public class NettyWebSocketServer implements SmartLifecycle {
     private final WebSocketProperties properties;
     private final ClientIpResolver clientIpResolver;
     private final NettyWebSocketChannelHandler channelHandler;
-
     private volatile boolean running;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
     private volatile int boundPort = -1;
-
-    public NettyWebSocketServer(ClientWebSocketHandler handler,
-                                WebSocketProperties properties,
-                                GatewayProperties gatewayProperties) {
+    public NettyWebSocketServer(ClientWebSocketHandler handler, WebSocketProperties properties, GatewayProperties gatewayProperties) {
         this.properties = properties;
         this.clientIpResolver = new ClientIpResolver(gatewayProperties);
         this.channelHandler = new NettyWebSocketChannelHandler(handler);
     }
-
     public int getPort() { return boundPort; }
-
     @Override
     public synchronized void start() {
         if (running || !properties.getNetty().isEnabled()) { return; }
@@ -60,8 +54,7 @@ public class NettyWebSocketServer implements SmartLifecycle {
         int workerThreads = Math.max(0, netty.getWorkerThreads());
         bossGroup = new NioEventLoopGroup(bossThreads);
         workerGroup = new NioEventLoopGroup(workerThreads);
-        var waterMark = new WriteBufferWaterMark(
-                Math.max(1024, netty.getWriteBufferLowWaterMark()),
+        var waterMark = new WriteBufferWaterMark(Math.max(1024, netty.getWriteBufferLowWaterMark()),
                 Math.max(2048, netty.getWriteBufferHighWaterMark()));
         long idleSeconds = netty.getIdleTimeout() == null ? 0L : Math.max(0L, netty.getIdleTimeout().toSeconds());
         int maxFramePayload = Math.max(1024, netty.getMaxFramePayloadLength());
@@ -102,7 +95,6 @@ public class NettyWebSocketServer implements SmartLifecycle {
             throw ex;
         }
     }
-
     @Override
     public synchronized void stop() {
         running = false;
@@ -120,7 +112,6 @@ public class NettyWebSocketServer implements SmartLifecycle {
             bossGroup = null;
         }
     }
-
     @Override
     public boolean isRunning() { return running; }
 }

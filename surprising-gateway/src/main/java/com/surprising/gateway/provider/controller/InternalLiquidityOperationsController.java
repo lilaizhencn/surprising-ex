@@ -20,25 +20,21 @@ import org.springframework.web.server.ResponseStatusException;
 public class InternalLiquidityOperationsController {
     private final String token;
     private final LiquidityOperationsService operations;
-
     public InternalLiquidityOperationsController(@Value("${surprising.gateway.operations.token:}") String token,
             LiquidityOperationsService operations) {
         this.token=token;
         this.operations=operations;
     }
-
     @PostMapping("/balance-adjustments")
     public Object adjust(@Valid @RequestBody ProductBalanceAdjustmentRequest body, HttpServletRequest request) {
         authorize(request);
         return operations.adjust(body,metadata(request,body.referenceId(),body.reason()));
     }
-
     @PostMapping("/leverage")
     public Object leverage(@Valid @RequestBody LeverageSettingRequest body, HttpServletRequest request) {
         authorize(request);
         return operations.leverage(body,metadata(request,request.getHeader("X-Operation-Id"),body.reason()));
     }
-
     @GetMapping("/leverage")
     public Object leverage(@RequestParam long userId, @RequestParam String instrumentId,
             @RequestParam ProductLine productLine, @RequestParam com.surprising.trading.api.model.TradingApiModels.MarginMode marginMode,
@@ -50,7 +46,6 @@ public class InternalLiquidityOperationsController {
         catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,invalid.getMessage(),invalid); }
         return operations.leverage(userId,instrumentId,productLine,marginMode);
     }
-
     @PostMapping("/instruments")
     public Object instrument(@Valid @RequestBody InstrumentUpsertRequest body,
                              @RequestParam String reason, HttpServletRequest request) {
@@ -59,7 +54,6 @@ public class InternalLiquidityOperationsController {
         catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,invalid.getMessage(),invalid); }
         return operations.instrument(body,metadata(request,request.getHeader("X-Operation-Id"),reason));
     }
-
     private void authorize(HttpServletRequest request) {
         String remote = request.getRemoteAddr();
         boolean loopback = "127.0.0.1".equals(remote) || "::1".equals(remote)
@@ -70,7 +64,6 @@ public class InternalLiquidityOperationsController {
                 || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(token, supplied))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "host-local operations authentication required");
     }
-
     private LiquidityOperationMetadata metadata(HttpServletRequest request,String reference,String reason) {
         if (Guards.isBlank(reference) || reference.length() > 128
                 || Guards.isBlank(reason) || reason.length() > 128)

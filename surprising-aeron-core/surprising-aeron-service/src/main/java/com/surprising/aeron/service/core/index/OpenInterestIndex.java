@@ -21,11 +21,8 @@ public final class OpenInterestIndex {
     private void assertBusinessOwner() {
         CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
     }
-
     private final Map<String, MutableTotals> totals = new HashMap<>();
-
     public OpenInterestIndex(TradingCoreState state) { rebuild(state); }
-
     public NavigableMap<String, Totals> totals() {
         assertBusinessOwner();
         TreeMap<String, Totals> snapshot = new TreeMap<>();
@@ -35,18 +32,15 @@ public final class OpenInterestIndex {
         });
         return Collections.unmodifiableNavigableMap(snapshot);
     }
-
     public long openInterestSteps(String instrumentId) {
         assertBusinessOwner();
         MutableTotals value = totals.get(InstrumentId.requireValid(instrumentId));
         return value == null ? 0 : Math.max(value.longQuantity, value.shortQuantity);
     }
-
     void apply(Position.IndexValue previous, Position.IndexValue current) {
         applyQuantities(previous == null ? null : previous.instrumentId(), previous == null ? 0 : previous.signedQuantitySteps(),
                 current == null ? null : current.instrumentId(), current == null ? 0 : current.signedQuantitySteps());
     }
-
     void applyQuantities(String previousSymbol, long previousQuantity, String currentSymbol, long currentQuantity) {
         assertBusinessOwner();
         if (previousSymbol != null && previousSymbol.equals(currentSymbol)) {
@@ -57,19 +51,16 @@ public final class OpenInterestIndex {
         if (previousSymbol != null) adjust(previousSymbol, -longQuantity(previousQuantity), -shortQuantity(previousQuantity));
         if (currentSymbol != null) adjust(currentSymbol, longQuantity(currentQuantity), shortQuantity(currentQuantity));
     }
-
     public void rebuild(TradingCoreState state) {
         assertBusinessOwner();
         totals.clear();
         state.users().values().forEach(user -> user.positions().values().forEach(this::add));
     }
-
     private void add(CorePositionState position) {
         long quantity = position.signedQuantitySteps();
         if (quantity == 0) return;
         adjust(position.instrumentId(), longQuantity(quantity), shortQuantity(quantity));
     }
-
     private void adjust(String instrumentId, long longDelta, long shortDelta) {
         if (longDelta == 0 && shortDelta == 0) return;
         MutableTotals current = totals.get(instrumentId);
@@ -83,16 +74,13 @@ public final class OpenInterestIndex {
         CoreGuards.rejectStateIf(longs < 0 || shorts < 0, "open interest index is negative for instrumentId=" + instrumentId);
         current.longQuantity = longs; current.shortQuantity = shorts;
     }
-
     private static long longQuantity(long signedQuantity) { return signedQuantity > 0 ? signedQuantity : 0; }
-
     private static long shortQuantity(long signedQuantity) {
         return signedQuantity < 0 ? Math.negateExact(signedQuantity) : 0;
     }
 
     /** 查询复制出的单合约只读多空总量，两个方向都保存非负绝对步数，不把空头写成负数。 */
     public record Totals(long longQuantity, long shortQuantity) {}
-
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class MutableTotals {
         private long longQuantity;

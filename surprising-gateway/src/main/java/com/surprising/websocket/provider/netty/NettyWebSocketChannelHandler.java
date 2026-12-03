@@ -20,11 +20,8 @@ import lombok.extern.slf4j.Slf4j;
 final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
     private static final AttributeKey<NettyWsTransportSession> ATTR_SESSION =
             AttributeKey.valueOf("surprising.ws.session");
-
     private final ClientWebSocketHandler delegate;
-
     NettyWebSocketChannelHandler(ClientWebSocketHandler delegate) { this.delegate = delegate; }
-
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
@@ -53,7 +50,6 @@ final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<Tex
         }
         super.userEventTriggered(ctx, evt);
     }
-
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame frame) {
         NettyWsTransportSession session = ctx.channel().attr(ATTR_SESSION).get();
@@ -61,7 +57,6 @@ final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<Tex
         String payload = frame.text();
         session.executeInbound(() -> delegate.handleTextMessage(session, payload));
     }
-
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         NettyWsTransportSession session = ctx.channel().attr(ATTR_SESSION).getAndSet(null);
@@ -71,7 +66,6 @@ final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<Tex
         }
         super.channelInactive(ctx);
     }
-
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.debug("netty websocket channel error: {}", cause.getMessage());

@@ -27,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SubAccountService {
     private static final Logger log = LoggerFactory.getLogger(SubAccountService.class);
-
     private final SubAccountRepository subAccountRepository;
     private final AuthPersistenceService authPersistenceService;
     private final GatewayProductServices products;
@@ -35,16 +34,12 @@ public class SubAccountService {
     private AuthStateSync authStateSync;
     private final AccountService accountService;
     private final AtomicLong transferSequence = new AtomicLong(0);
-
-    public SubAccountService(SubAccountRepository subAccountRepository,
-                             AuthPersistenceService authPersistenceService,
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
                              GatewayProductServices products) {
         this(subAccountRepository, authPersistenceService, products, null);
     }
-
     @Autowired
-    public SubAccountService(SubAccountRepository subAccountRepository,
-                             AuthPersistenceService authPersistenceService,
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
                              GatewayProductServices products,
                              @Autowired(required = false) AuthStateSync authStateSync) {
         this.subAccountRepository = subAccountRepository;
@@ -54,26 +49,19 @@ public class SubAccountService {
         this.accountService = null;
         this.authStateSync = authStateSync;
     }
-
-    public SubAccountService(SubAccountRepository subAccountRepository,
-                             AuthPersistenceService authPersistenceService,
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
                              AccountCommandGateway accountCommandGateway) {
         this(subAccountRepository, authPersistenceService, accountCommandGateway, null);
     }
-
-    public SubAccountService(SubAccountRepository subAccountRepository,
-                             AuthPersistenceService authPersistenceService,
-                             AccountCommandGateway accountCommandGateway,
-                             AccountService accountService) {
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
+                             AccountCommandGateway accountCommandGateway, AccountService accountService) {
         this.subAccountRepository = subAccountRepository;
         this.authPersistenceService = authPersistenceService;
         this.products = null;
         this.accountCommandGateway = accountCommandGateway;
         this.accountService = accountService;
     }
-
     public void setAuthStateSync(AuthStateSync authStateSync) { this.authStateSync = authStateSync; }
-
     private void publishUser(long userId) { if (authStateSync != null) authStateSync.reloadUser(userId); }
 
     /**
@@ -97,8 +85,7 @@ public class SubAccountService {
         SubAccountRecord record = subAccountRepository.createRelation(
                 parentUserId, subUser.userId(), request.subAccountName().trim(), perms);
         publishUser(subUser.userId());
-        log.info("SubAccount created: parentUserId={}, subUserId={}, name={}",
-                parentUserId, subUser.userId(), request.subAccountName());
+        log.info("SubAccount created: parentUserId={}, subUserId={}, name={}", parentUserId, subUser.userId(), request.subAccountName());
         return record;
     }
 
@@ -109,14 +96,12 @@ public class SubAccountService {
         Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
         return subAccountRepository.listByParent(parentUserId);
     }
-
     public List<SubAccountRecord> adminListSubAccounts(Long masterUserId, String status, int limit) {
         Guards.rejectIf(masterUserId != null && masterUserId <= 0, "masterUserId must be positive");
         String normalizedStatus = Guards.isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(normalizedStatus != null && !Set.of("ACTIVE", "FROZEN").contains(normalizedStatus), "unsupported sub-account status: " + status);
         return subAccountRepository.listForAdmin(masterUserId, normalizedStatus, limit);
     }
-
     @Transactional
     public SubAccountRecord adminUpdateStatus(long subUserId, String status) {
         Guards.rejectIf(subUserId <= 0, "subUserId must be positive");
@@ -150,18 +135,8 @@ public class SubAccountService {
         String asset = request.asset().trim().toUpperCase(Locale.ROOT);
         long transferId = nextTransferId();
         String refId = "sub-xfer-" + UUID.randomUUID().toString().substring(0, 8);
-        ProductTransferOperationRequest opRequest = new ProductTransferOperationRequest(
-                transferId,
-                fromUserId,
-                productLine,
-                productLine,
-                accountType,
-                accountType,
-                asset,
-                request.amountUnits(),
-                refId,
-                "SUB_ACCOUNT_INTERNAL_TRANSFER",
-                toUserId
+        ProductTransferOperationRequest opRequest = new ProductTransferOperationRequest(transferId, fromUserId, productLine, productLine,
+                accountType, accountType, asset, request.amountUnits(), refId, "SUB_ACCOUNT_INTERNAL_TRANSFER", toUserId
         );
         AccountCommandGateway gateway = this.accountCommandGateway != null
                 ? this.accountCommandGateway
@@ -180,16 +155,13 @@ public class SubAccountService {
         }
         log.info("SubAccount transfer success: transferId={}, refId={}, productLine={}, from={}, to={}, asset={}, amount={}",
                 transferId, refId, productLine, fromUserId, toUserId, asset, request.amountUnits());
-        return new SubAccountTransferResponse(
-                refId, fromUserId, toUserId, asset, request.amountUnits(), "SUCCESS", Instant.now()
+        return new SubAccountTransferResponse(refId, fromUserId, toUserId, asset, request.amountUnits(), "SUCCESS", Instant.now()
         );
     }
-
     private long nextTransferId() {
         long candidate = (System.currentTimeMillis() << 12) | (transferSequence.incrementAndGet() & 0xFFFL);
         return candidate > 0 ? candidate : transferSequence.incrementAndGet();
     }
-
     private static AccountType accountTypeFor(ProductLine productLine) {
         return switch (productLine) {
             case SPOT -> AccountType.SPOT;
@@ -200,7 +172,6 @@ public class SubAccountService {
             case OPTION -> AccountType.OPTION;
         };
     }
-
     public SubAccountRecord requireOwnedRelation(long parentUserId, long subUserId) {
         Guards.rejectIf(parentUserId <= 0 || subUserId <= 0, "parentUserId and subUserId must be positive");
         return subAccountRepository.findRelation(parentUserId, subUserId)

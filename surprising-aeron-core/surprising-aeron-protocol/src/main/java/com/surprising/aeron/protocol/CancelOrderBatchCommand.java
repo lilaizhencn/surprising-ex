@@ -5,11 +5,9 @@ import java.util.List;
 public final class CancelOrderBatchCommand {
     private final List<CancelOrderCommand> orders;
     private final OrderSlots slots;
-
     public static final int WIRE_VERSION = 1;
     public static final int MAX_ORDERS = 50;
     public static final int MAX_ITEMS = MAX_ORDERS;
-
     public CancelOrderBatchCommand(List<CancelOrderCommand> orders) {
         slots = null;
         CoreGuards.rejectIf(orders == null || orders.isEmpty() || orders.size() > MAX_ORDERS, "invalid cancel order batch");
@@ -22,7 +20,6 @@ public final class CancelOrderBatchCommand {
         }
         this.orders = List.of(array);
     }
-
     private CancelOrderBatchCommand() { slots = new OrderSlots(); orders = slots; }
     public static CancelOrderBatchCommand commandSlot() { return new CancelOrderBatchCommand(); }
     public List<CancelOrderCommand> orders() { return orders; }
@@ -58,6 +55,5 @@ public final class CancelOrderBatchCommand {
     }
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "CancelOrderBatchCommand[orders=" + orders + "]"; }
-
     public List<CancelOrderCommand> items() { return orders; }
 }

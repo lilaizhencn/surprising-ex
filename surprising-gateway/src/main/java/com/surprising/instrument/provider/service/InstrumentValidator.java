@@ -13,13 +13,11 @@ import org.springframework.stereotype.Component;
 public class InstrumentValidator {
     public void validate(InstrumentUpsertRequest request) {
         Guards.rejectIf(request.baseAssetId() == request.quoteAssetId(), "base and quote assets must differ");
-        if (request.marketOrderEnabled() != request.supportedOrderTypes().contains("MARKET"))
-            throw new IllegalArgumentException("marketOrderEnabled must match supportedOrderTypes MARKET");
+        Guards.rejectIf(request.marketOrderEnabled() != request.supportedOrderTypes().contains("MARKET"), "marketOrderEnabled must match supportedOrderTypes MARKET");
         Guards.rejectIf(request.postOnlyEnabled() && !request.supportedOrderTypes().contains("LIMIT"), "postOnlyEnabled requires LIMIT");
         requireMarginRates("instrument", request.initialMarginRatePpm(), request.maintenanceMarginRatePpm());
         Guards.rejectIf(request.maxLeveragePpm() < 1_000_000L, "maxLeveragePpm must be at least 1000000 (1x)");
-        if (request.userOpenInterestLimitRatePpm() > 1_000_000L)
-            throw new IllegalArgumentException("userOpenInterestLimitRatePpm must not exceed 1000000");
+        Guards.rejectIf(request.userOpenInterestLimitRatePpm() > 1_000_000L, "userOpenInterestLimitRatePpm must not exceed 1000000");
         validateProductContractPair(request.instrumentType(), request.contractType());
         requirePositive("contractMultiplierPpm", request.contractMultiplierPpm());
         requirePositive("priceTickUnits", request.priceTickUnits());
@@ -45,7 +43,6 @@ public class InstrumentValidator {
             case OPTION -> validateOptionRules(request);
         }
     }
-
     private void validateProductContractPair(InstrumentType instrumentType, ContractType contractType) {
         Guards.requireNonNull(instrumentType, "instrumentType is required");
         Guards.requireNonNull(contractType, "contractType is required");
@@ -54,7 +51,6 @@ public class InstrumentValidator {
         Guards.rejectIf(instrumentType == InstrumentType.DELIVERY && !contractType.isDelivery(), "DELIVERY instruments must use a delivery contractType");
         Guards.rejectIf(instrumentType == InstrumentType.OPTION && !contractType.isOption(), "OPTION instruments must use an option contractType");
     }
-
     private void validateSpotRules(InstrumentUpsertRequest request) {
         Guards.rejectIf(request.reduceOnlyEnabled(), "spot instruments cannot enable reduce-only");
         validateNonExpiringRules(request, "spot");
@@ -63,21 +59,15 @@ public class InstrumentValidator {
             validateIndexSources(request.indexSources(), request.minValidIndexSources(), request.instrumentType() == InstrumentType.OPTION);
         }
     }
-
     private void validatePerpetualRules(InstrumentUpsertRequest request) {
         validateNonExpiringRules(request, "perpetual");
         validateDerivativeRules(request);
     }
-
     private void validateDeliveryRules(InstrumentUpsertRequest request) {
         validateExpiringRules(request, "DELIVERY");
         validateDerivativeRules(request);
-        if (request.strikePriceUnits() != null || request.optionType() != null
-                || request.optionExerciseStyle() != null) {
-            throw new IllegalArgumentException("delivery instruments must not define option metadata");
-        }
+        Guards.rejectIf(request.strikePriceUnits() != null || request.optionType() != null || request.optionExerciseStyle() != null, "delivery instruments must not define option metadata");
     }
-
     private void validateOptionRules(InstrumentUpsertRequest request) {
         validateExpiringRules(request, "OPTION");
         validateDerivativeRules(request);
@@ -94,7 +84,6 @@ public class InstrumentValidator {
                 throw new IllegalArgumentException("option sources require OPTION_RISK_TICKER with premium, index and same-expiry forward in the contract quote currency");
         }
     }
-
     private void validateDerivativeRules(InstrumentUpsertRequest request) {
         validateBrackets(request.riskLimitBrackets());
         validateIndexSources(request.indexSources(), request.minValidIndexSources(), request.instrumentType() == InstrumentType.OPTION);
@@ -103,23 +92,17 @@ public class InstrumentValidator {
         }
         Guards.rejectIf(request.riskLimitBrackets().getLast().notionalCapUnits() < request.maxPositionNotionalUnits(), "risk brackets must cover maxPositionNotionalUnits");
     }
-
     private void validateExpiringRules(InstrumentUpsertRequest request, String name) {
         Guards.requireNonNull(request.expiryTime(), name + " instruments require expiryTime");
         Guards.requireNonNull(request.deliveryTime(), name + " instruments require deliveryTime");
         Guards.rejectIf(request.deliveryTime().isBefore(request.expiryTime()), "deliveryTime must be greater than or equal to expiryTime");
         Guards.requireNonNull(request.settlementMethod(), name + " instruments require settlementMethod");
     }
-
     private void validateNonExpiringRules(InstrumentUpsertRequest request, String name) {
         Guards.rejectIf(request.expiryTime() != null || request.deliveryTime() != null || request.settlementMethod() != null, name + " instruments must not define expiry or settlement metadata");
         Guards.rejectIf(request.underlyingInstrumentId() != null || request.underlyingProductLine() != null, name + " instruments must not define underlyingInstrumentId");
-        if (request.strikePriceUnits() != null || request.optionType() != null
-                || request.optionExerciseStyle() != null) {
-            throw new IllegalArgumentException(name + " instruments must not define option metadata");
-        }
+        Guards.rejectIf(request.strikePriceUnits() != null || request.optionType() != null || request.optionExerciseStyle() != null, name + " instruments must not define option metadata");
     }
-
     private void validateFundingRules(InstrumentUpsertRequest request) {
         if (request.instrumentType() == InstrumentType.PERPETUAL) {
             if (request.fundingIntervalHours() <= 0 || request.fundingIntervalHours() > 24
@@ -132,12 +115,8 @@ public class InstrumentValidator {
             Guards.rejectIf(request.fundingRateCapPpm() < request.fundingRateFloorPpm(), "fundingRateCap must be greater than or equal to fundingRateFloor");
             return;
         }
-        if (request.fundingIntervalHours() != 0 || request.interestRatePpm() != 0
-                || request.fundingRateCapPpm() != 0 || request.fundingRateFloorPpm() != 0) {
-            throw new IllegalArgumentException("non-perpetual instruments must not define funding settings");
-        }
+        Guards.rejectIf(request.fundingIntervalHours() != 0 || request.interestRatePpm() != 0 || request.fundingRateCapPpm() != 0 || request.fundingRateFloorPpm() != 0, "non-perpetual instruments must not define funding settings");
     }
-
     private void validateBrackets(List<RiskLimitBracket> brackets) {
         Guards.rejectIf(Guards.isEmpty(brackets), "at least one risk limit bracket is required");
         long previousCap = 0L;
@@ -146,9 +125,7 @@ public class InstrumentValidator {
             Guards.requireNonNull(bracket, "risk bracket must not be null");
             requireMarginRates("risk bracket", bracket.initialMarginRatePpm(), bracket.maintenanceMarginRatePpm());
             Guards.rejectIf(bracket.maxLeveragePpm() < 1_000_000L, "risk bracket leverage must be at least 1x");
-            if (bracket.bracketNo() != expected++) {
-                throw new IllegalArgumentException("risk brackets must start at 1 and be contiguous");
-            }
+            Guards.rejectIf(bracket.bracketNo() != expected++, "risk brackets must start at 1 and be contiguous");
             Guards.rejectIf(bracket.notionalFloorUnits() < 0, "risk bracket notionalFloor must be non-negative");
             requirePositive("risk bracket notionalCapUnits", bracket.notionalCapUnits());
             Guards.rejectIf(bracket.notionalCapUnits() <= bracket.notionalFloorUnits(), "risk bracket notionalCap must be greater than notionalFloor");
@@ -161,15 +138,13 @@ public class InstrumentValidator {
             previousCap = bracket.notionalCapUnits();
         }
     }
-
     private void validateIndexSources(List<IndexSourceConfig> sources, int minValidSources, boolean option) {
         Guards.rejectIf(Guards.isEmpty(sources), "at least one index source is required");
         Set<String> names = new HashSet<>();
         int enabledCount = 0;
         for (IndexSourceConfig source : sources) {
             Guards.requireNonNull(source, "index source must not be null");
-            if (option != "OPTION_RISK_TICKER".equals(source.parser()))
-                throw new IllegalArgumentException("OPTION_RISK_TICKER is required exclusively for option sources");
+            Guards.rejectIf(option != "OPTION_RISK_TICKER".equals(source.parser()), "OPTION_RISK_TICKER is required exclusively for option sources");
             Guards.rejectIf(!names.add(source.source().trim().toUpperCase(java.util.Locale.ROOT)), "duplicate index source: " + source.source());
             if (source.enabled()) { enabledCount++; }
             requirePositive("index source weightPpm", source.weightPpm());
@@ -177,27 +152,21 @@ public class InstrumentValidator {
         }
         Guards.rejectIf(enabledCount < minValidSources, "enabled index sources must be >= minValidIndexSources");
     }
-
     private void requireMarginRates(String name, long initial, long maintenance) {
         Guards.rejectIf(initial <= 0 || initial > 1_000_000 || maintenance <= 0 || maintenance > initial, name + " requires 0 < maintenanceMarginRatePpm <= initialMarginRatePpm <= 1000000");
     }
-
     private void requireRange(String name, long min, long max) {
         requirePositive("min " + name, min);
         requirePositive("max " + name, max);
         Guards.rejectIf(max < min, "max " + name + " must be greater than or equal to min " + name);
     }
-
     private void requirePositive(String name, long value) { Guards.rejectIf(value <= 0, name + " must be positive"); }
-
     private void requirePositive(String name, Long value) {
         Guards.rejectIf(value == null || value <= 0, name + " must be positive");
     }
-
     private void requireNonNegative(String name, long value) {
         Guards.rejectIf(value < 0, name + " must be non-negative");
     }
-
     private void requireFeeRate(String name, long value) {
         Guards.rejectIf(value < -1_000_000L || value > 1_000_000L, name + " must be within +/- 100%");
     }

@@ -16,7 +16,6 @@ final class AnnouncementParameters {
     private static final Set<String> PLATFORMS = Set.of("WEB", "IOS", "ANDROID");
     private static final Set<String> PRODUCT_LINES = Set.of("SPOT", "LINEAR_PERPETUAL", "INVERSE_PERPETUAL",
             "LINEAR_DELIVERY", "INVERSE_DELIVERY", "OPTION");
-
     static Content content(SaveRequest request, boolean update) {
         if (request == null) throw badRequest("request body is required");
         if (update) version(request.version());
@@ -63,7 +62,6 @@ final class AnnouncementParameters {
         return new Content(category, priority, placements, productLines, platforms,
                 request.startsAt(), request.expiresAt(), List.copyOf(byLocale.values()));
     }
-
     private static List<String> normalizeTargets(List<String> values, Set<String> allowed, String name) {
         if (Guards.isEmpty(values)) return List.of("ALL");
         var normalized = new LinkedHashSet<String>();
@@ -75,14 +73,11 @@ final class AnnouncementParameters {
         if (normalized.contains("ALL") && normalized.size() > 1) throw badRequest("ALL cannot be combined with specific " + name + " values");
         return List.copyOf(normalized);
     }
-
     private static String token(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
-
     static String normalizeLocale(String value) {
         try { return ContentLocale.require(value).code(); }
         catch (IllegalArgumentException invalid) { throw badRequest(invalid.getMessage()); }
     }
-
     static void page(int offset,int limit) {
         if(offset<0 || offset>1000000 || limit<1 || limit>100)throw badRequest("invalid announcement page");
     }

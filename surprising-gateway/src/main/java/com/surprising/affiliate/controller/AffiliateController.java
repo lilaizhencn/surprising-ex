@@ -12,18 +12,13 @@ import org.springframework.web.bind.annotation.*;
 public class AffiliateController {
   private final AffiliateService service;
   private final com.surprising.affiliate.service.AffiliateQueryService queries;
-
-  public AffiliateController(
-    AffiliateService service,
-    com.surprising.affiliate.service.AffiliateQueryService queries
+  public AffiliateController(AffiliateService service, com.surprising.affiliate.service.AffiliateQueryService queries
   ) {
     this.service = service;
     this.queries = queries;
   }
-
   @GetMapping("/preview")
   public Invitation preview(@RequestParam String code) { return service.preview(code); }
-
   @GetMapping("/me")
   public Map<String, Object> me(
     @CurrentUser long user,
@@ -32,7 +27,6 @@ public class AffiliateController {
     service.ensureRegistered(user);
     return service.overview(user, productLine);
   }
-
   @PostMapping("/accept")
   public Map<String, Boolean> accept(
     @CurrentUser long user,
@@ -42,7 +36,6 @@ public class AffiliateController {
     service.accept(user, input.code());
     return Map.of("accepted", true);
   }
-
   @PostMapping("/invitations")
   public Invitation invite(
     @CurrentUser long user,
@@ -50,7 +43,6 @@ public class AffiliateController {
   ) {
     return service.invite(user, input);
   }
-
   @GetMapping("/members")
   public Page<Map<String, Object>> members(
     @CurrentUser long user,
@@ -58,53 +50,38 @@ public class AffiliateController {
     @RequestParam(defaultValue = "0") String cursor
   ) {
     service.ensureRegistered(user);
-    return service.members(
-      user,
-      parentId == null ? user : AffiliateService.positive(parentId),
+    return service.members(user, parentId == null ? user : AffiliateService.positive(parentId),
       cursor.equals("0") ? 0 : AffiliateService.positive(cursor)
     );
   }
-
   @GetMapping("/members/{memberId}")
   public Map<String, Object> member(
     @CurrentUser long user,
     @PathVariable String memberId,
     @RequestParam(defaultValue = "") String productLine
   ) {
-    return service.branchOverview(
-      user,
-      AffiliateService.positive(memberId),
-      productLine
+    return service.branchOverview(user, AffiliateService.positive(memberId), productLine
     );
   }
-
   @PostMapping("/members/{memberId}/share")
   public Map<String, Boolean> share(
     @CurrentUser long user,
     @PathVariable String memberId,
     @Valid @RequestBody ShareInput input
   ) {
-    service.share(
-      user,
-      AffiliateService.positive(memberId),
-      input.sharePpm()
+    service.share(user, AffiliateService.positive(memberId), input.sharePpm()
     );
     return Map.of("saved", true);
   }
-
   @GetMapping("/entries")
   public Page<Map<String, Object>> entries(
     @CurrentUser long user,
     @RequestParam(defaultValue = "") String productLine,
     @RequestParam(defaultValue = "0") String cursor
   ) {
-    return queries.entries(
-      user,
-      productLine,
-      cursor.equals("0") ? 0 : AffiliateService.positive(cursor)
+    return queries.entries(user, productLine, cursor.equals("0") ? 0 : AffiliateService.positive(cursor)
     );
   }
-
   @GetMapping("/payouts")
   public Map<String, Object> payouts(@CurrentUser long user) { return queries.payouts(user); }
 }

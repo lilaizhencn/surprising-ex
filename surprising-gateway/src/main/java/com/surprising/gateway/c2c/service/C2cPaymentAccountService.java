@@ -33,9 +33,7 @@ public class C2cPaymentAccountService {
         this.accounts=accounts; this.methods=methods; this.ads=ads; this.attachments=attachments;
         this.secrets=secrets; this.json=json; this.compliance=compliance;
     }
-
     public List<C2cPaymentAccount> list(long userId) { return accounts.byUser(userId); }
-
     public C2cPaymentAccount get(long userId, UUID id, boolean requireApproved) {
         var account=accounts.find(userId,id).orElseThrow(()->new IllegalArgumentException("收款账号不存在"));
         if (requireApproved) {
@@ -44,7 +42,6 @@ public class C2cPaymentAccountService {
         }
         return account;
     }
-
     @Transactional
     public C2cPaymentAccount saveVerified(JwtPrincipal user,UUID id,long revision,String fiat,String method,C2cPaymentAccountInput input,String email,String totp) {
         access.verifySettings(user,email,totp);return save(user.userId(),id,revision,fiat,method,input);
@@ -53,7 +50,6 @@ public class C2cPaymentAccountService {
     public void disableVerified(JwtPrincipal user,UUID id,long revision,String email,String totp) {
         access.verifySettings(user,email,totp);disable(user.userId(),id,revision);
     }
-
     @Transactional
     public C2cPaymentAccount save(long userId, UUID id, long revision, String fiat, String method, C2cPaymentAccountInput input) {
         validateDetails(userId,fiat,method,input);
@@ -75,14 +71,12 @@ public class C2cPaymentAccountService {
         }
         return get(userId,id,false);
     }
-
     @Transactional
     public void disable(long userId,UUID id,long revision) {
         pauseAds(userId,id);
         int changed=accounts.disable(id,userId,revision);
         if(changed!=1) throw C2cProblem.conflict("收款账号已变更，请刷新");
     }
-
     @Transactional
     public C2cPaymentAccount review(UUID id,long revision,boolean approved,String reason,JwtPrincipal administrator) {
         Guards.rejectIf(Guards.isBlank(reason) || reason.length()>1000, "请填写实名核验结论");
@@ -101,28 +95,23 @@ public class C2cPaymentAccountService {
         accounts.review(id,approved?"APPROVED":"REJECTED",reason.trim(),administrator.userId());
         return get(value.userId(),id,false);
     }
-
     public C2cPaymentDetails details(C2cPaymentAccount account) {
         var result = details(account.userId(), account.ciphertext());
         Guards.rejectStateIf(!account.fiat().equals(result.fiat()) || !account.method().equals(result.methodCode()), "收款方式与资料不匹配");
         return result;
     }
-
     public C2cPaymentDetails details(long ownerUserId, String ciphertext) {
         var envelope=json.readValue(secrets.decryptSecret(ciphertext),C2cPaymentEnvelope.class);
         Guards.rejectStateIf(!"C2C_PAYMENT".equals(envelope.purpose()) || !Long.toString(ownerUserId).equals(envelope.userId()), "收款资料归属不匹配");
         return new C2cPaymentDetails(envelope.fiat(),envelope.methodCode(),envelope.holderName(),envelope.accountNumber(),
                 envelope.bankName(),envelope.qrAttachmentId());
     }
-
     private void validateDetails(long userId,String fiat,String method,C2cPaymentAccountInput input) {
         var details=input.details();
         var methodPolicy=methods.available(method,fiat).orElseThrow(()->new IllegalArgumentException("该币种收款方式尚未开放"));
         Guards.rejectIf(methodPolicy.requiresBankName() && !input.bankDetailsComplete(), "请填写正确的银行名称和卡号");
-        if(details.qrAttachmentId()!=null && (!methodPolicy.supportsQr() || !attachments.readyPaymentQr(details.qrAttachmentId(),userId)))
-            throw new IllegalArgumentException("收款码归属不匹配");
+        Guards.rejectIf(details.qrAttachmentId()!=null && (!methodPolicy.supportsQr() || !attachments.readyPaymentQr(details.qrAttachmentId(),userId)), "收款码归属不匹配");
     }
-
     private void pauseAds(long userId,UUID accountId) {
         // 与下单相同：先锁广告，再变更收款账号，阻止旧报价使用新账号。
         ads.pauseUsingPaymentAccount(userId,accountId);

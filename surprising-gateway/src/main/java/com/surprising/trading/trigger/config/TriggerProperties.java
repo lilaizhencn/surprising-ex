@@ -16,14 +16,10 @@ public class TriggerProperties {
     private ProductLine productLine;
     private Execution execution = new Execution();
     private Aeron aeron = new Aeron();
-
     @PostConstruct
     void validate() { Guards.rejectStateIf(productLine == null, "trigger product line is required"); }
-
     public void setExecution(Execution execution) { this.execution = execution == null ? new Execution() : execution; }
-
     public void setAeron(Aeron aeron) { this.aeron = aeron == null ? new Aeron() : aeron; }
-
     @Getter
     public static class Execution {
         private int triggerBatchSize = 200;
@@ -47,7 +43,6 @@ public class TriggerProperties {
             this.maintenanceDelayMs = maintenanceDelayMs;
         }
     }
-
     @Getter
     public static class Aeron {
         private List<String> hostnames = List.of("localhost", "localhost", "localhost");

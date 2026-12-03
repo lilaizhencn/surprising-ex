@@ -7,19 +7,15 @@ import com.surprising.price.index.utils.CurrencyFormats;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class ExchangeRateController {
     private final ExchangeRateService exchangeRateService;
-
     public ExchangeRateController(ExchangeRateService exchangeRateService) {
         this.exchangeRateService = exchangeRateService;
     }
-
     @GetMapping(PriceApiPaths.EXCHANGE_RATE_BASE_PATH + "/latest")
     public ExchangeRateResponse latest(@RequestParam("baseCurrency") String baseCurrency,
                                        @RequestParam("quoteCurrency") String quoteCurrency) {
@@ -31,7 +27,6 @@ public class ExchangeRateController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @GetMapping(PriceApiPaths.EXCHANGE_RATE_BASE_PATH + "/rates")
     public ExchangeRateQueryResponse rates(@RequestParam("baseCurrency") String baseCurrency) {
         try {
@@ -40,7 +35,6 @@ public class ExchangeRateController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping(PriceApiPaths.EXCHANGE_RATE_BASE_PATH + "/convert")
     public ExchangeRateConvertResponse convert(@RequestParam("amount") BigDecimal amount,
                                                @RequestParam("fromCurrency") String fromCurrency,

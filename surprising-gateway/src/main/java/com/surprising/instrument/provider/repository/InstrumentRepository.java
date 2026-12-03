@@ -24,7 +24,6 @@ public class InstrumentRepository {
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.quote_asset_id) AS quote_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.settle_asset_id) AS settle_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.contract_value_asset_id) AS contract_value_asset FROM instruments i";
-
     private static final String INSERT_INSTRUMENT_SQL = """
             INSERT INTO instruments (instrument_id, symbol, change_id, last_change_id, instrument_type, contract_type, base_asset_id, quote_asset_id, settle_asset_id,
               contract_multiplier_ppm, contract_value_asset_id, price_tick_units, quantity_step_units, min_quantity_steps, max_quantity_steps, min_notional_units, max_notional_units, notional_multiplier_units,
@@ -41,7 +40,6 @@ public class InstrumentRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public InstrumentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void saveCurrent(int instrumentId, String symbol, long changeId, long lastChangeId, InstrumentUpsertRequest r, Instant now) {
         Timestamp nowTs = Timestamp.from(now);
         jdbcTemplate.update(INSERT_INSTRUMENT_SQL,
@@ -61,38 +59,30 @@ public class InstrumentRepository {
                 enumName(r.optionExerciseStyle()), enumName(r.settlementMethod()),
                 enumName(r.status()), r.effectiveTime() == null ? nowTs : Timestamp.from(r.effectiveTime()), nowTs, nowTs);
     }
-
     public Optional<Integer> firstTradingId(ProductLine line) {
         Guards.requireNonNull(line, "productLine is required");
         return jdbcTemplate.queryOptional("SELECT instrument_id FROM instruments WHERE product_line=? AND status='TRADING' ORDER BY instrument_id LIMIT 1", Integer.class, line);
     }
-
     public String snapshotVersion(ProductLine line) {
         return jdbcTemplate.queryForObject(
                 "SELECT COALESCE((SELECT string_agg(instrument_id::text || ':' || last_change_id::text, ',' ORDER BY instrument_id) FROM instruments WHERE product_line = ?), '') || '|' || COALESCE((SELECT string_agg(asset_id::text || ':' || revision::text, ',' ORDER BY asset_id) FROM assets), '')",
                 String.class, line);
     }
-
     public int nextInstrumentId() { return jdbcTemplate.queryForObject("SELECT nextval('instrument_identity_sequence')", Integer.class); }
-
     public Optional<InstrumentResponse> current(int instrumentId, ProductLine productLine) {
         Guards.rejectIf(instrumentId <= 0 || productLine == null, "productLine and positive instrumentId are required");
         return jdbcTemplate.queryOptional(SELECT_INSTRUMENT_SQL + " WHERE product_line=? AND instrument_id=?", ROW_MAPPER, productLine, instrumentId);
     }
-
     public void lockForUpdate(int instrumentId, ProductLine productLine) {
         Guards.rejectIf(productLine == null || instrumentId <= 0, "productLine and positive instrumentId are required");
-        if (jdbcTemplate.queryOptional("SELECT instrument_id FROM instruments WHERE product_line=? AND instrument_id=? FOR UPDATE", Integer.class, productLine, instrumentId).isEmpty())
-            throw new IllegalArgumentException("instrument not found in product line");
+        Guards.rejectIf(jdbcTemplate.queryOptional("SELECT instrument_id FROM instruments WHERE product_line=? AND instrument_id=? FOR UPDATE", Integer.class, productLine, instrumentId).isEmpty(), "instrument not found in product line");
     }
-
     public List<InstrumentResponse> list(ProductLine productLine, InstrumentType type, InstrumentStatus status) {
         var args = new ArrayList<Object>();
         var sql = new StringBuilder(SELECT_INSTRUMENT_SQL).append(" WHERE 1 = 1");
         appendFilters(sql, args, productLine, type, status);
         return jdbcTemplate.query(sql.append(" ORDER BY i.symbol ASC").toString(), ROW_MAPPER, args.toArray());
     }
-
     public InstrumentPage listPage(ProductLine productLine, InstrumentType type, InstrumentStatus status, InstrumentPageQuery query) {
         int safeLimit = query.limit();
         InstrumentSort sortSpec = sqlSort(query.sort());
@@ -119,15 +109,12 @@ public class InstrumentRepository {
         List<InstrumentResponse> rows = List.copyOf(hasMore ? fetched.subList(0, safeLimit) : fetched);
         return new InstrumentPage(rows, hasMore && !rows.isEmpty() ? encodeInstrumentCursor(rows.getLast(), sortSpec) : null, hasMore, sortSpec.token(), safeLimit);
     }
-
     public List<InstrumentResponse> expiringContractsDue(ProductLine productLine, Instant now, int limit) {
         return contractsDue(productLine, "i.status IN ('PRE_TRADING', 'TRADING', 'HALT')", "i.expiry_time", now, limit);
     }
-
     public List<InstrumentResponse> settlingContractsDue(ProductLine productLine, Instant now, int limit) {
         return contractsDue(productLine, "i.status = 'SETTLING'", "i.delivery_time", now, limit);
     }
-
     private List<InstrumentResponse> contractsDue(ProductLine productLine, String statusClause, String timeCol, Instant now, int limit) {
         var args = new ArrayList<Object>(List.of(Timestamp.from(now)));
         var sql = new StringBuilder(SELECT_INSTRUMENT_SQL).append(" WHERE i.instrument_type IN ('DELIVERY', 'OPTION') AND ")
@@ -137,19 +124,15 @@ public class InstrumentRepository {
         args.add(Math.max(1, Math.min(limit, MAX_PAGE_LIMIT)));
         return jdbcTemplate.query(sql.toString(), ROW_MAPPER, args.toArray());
     }
-
     private static void appendFilters(StringBuilder sql, List<Object> args, ProductLine productLine, InstrumentType type, InstrumentStatus status) {
         if (productLine != null) { sql.append(" AND i.contract_type=?"); args.add(productLine.contractTypeCode()); }
         if (type != null) { sql.append(" AND i.instrument_type = ?"); args.add(type.name()); }
         if (status != null) { sql.append(" AND i.status = ?"); args.add(status.name()); }
     }
-
     private static String enumName(Enum<?> value) { return value == null ? null : value.name(); }
     private static Timestamp ts(Instant value) { return value == null ? null : Timestamp.from(value); }
-
     private static InstrumentResponse toResponse(ResultSet rs) throws SQLException {
-        return new InstrumentResponse(
-                rs.getInt("instrument_id"), rs.getInt("base_asset_id"), rs.getInt("quote_asset_id"),
+        return new InstrumentResponse(rs.getInt("instrument_id"), rs.getInt("base_asset_id"), rs.getInt("quote_asset_id"),
                 rs.getInt("settle_asset_id"), rs.getInt("contract_value_asset_id"), rs.getString("symbol"), rs.getLong("change_id"),
                 InstrumentType.valueOf(rs.getString("instrument_type")), ContractType.valueOf(rs.getString("contract_type")),
                 rs.getString("base_asset"), rs.getString("quote_asset"), rs.getString("settle_asset"),
@@ -166,15 +149,13 @@ public class InstrumentRepository {
                 rs.getLong("funding_rate_floor_ppm"), rs.getLong("impact_notional_units"), rs.getInt("min_valid_index_sources"),
                 JpaSqlOperations.toInstant(rs, "expiry_time"), JpaSqlOperations.toInstant(rs, "delivery_time"),
                 rs.getString("underlying_instrument_id"), JpaSqlOperations.getEnum(rs, "underlying_product_line", ProductLine.class),
-                JpaSqlOperations.getNullableLong(rs, "strike_price_units"),
-                JpaSqlOperations.getEnum(rs, "option_type", OptionType.class),
+                JpaSqlOperations.getNullableLong(rs, "strike_price_units"), JpaSqlOperations.getEnum(rs, "option_type", OptionType.class),
                 JpaSqlOperations.getEnum(rs, "option_exercise_style", OptionExerciseStyle.class),
                 JpaSqlOperations.getEnum(rs, "settlement_method", ContractSettlementMethod.class),
                 InstrumentStatus.valueOf(rs.getString("status")),
                 rs.getTimestamp("effective_time").toInstant(), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("updated_at").toInstant(), List.of(), List.of(), rs.getLong("last_change_id"));
     }
-
     private static InstrumentSort sqlSort(InstrumentPageQuery.Sort sort) {
         String column = switch (sort) {
             case SYMBOL_ASC, SYMBOL_DESC -> "i.symbol";
@@ -183,7 +164,6 @@ public class InstrumentRepository {
         };
         return new InstrumentSort(sort.token(), sort.field(), column, sort.descending());
     }
-
     private static String encodeInstrumentCursor(InstrumentResponse r, InstrumentSort sort) {
         String sortValue = switch (sort.field()) {
             case "symbol" -> r.symbol();
@@ -193,17 +173,13 @@ public class InstrumentRepository {
         };
         return Base64.getUrlEncoder().withoutPadding().encodeToString((sortValue + "|" + r.symbol()).getBytes(StandardCharsets.UTF_8));
     }
-
     private static List<String> parseCsv(String csv) {
         return Guards.isBlank(csv) ? List.of() : Arrays.stream(csv.split(",")).map(String::trim).filter(v -> !v.isBlank()).toList();
     }
-
     private static String csv(List<String> values) {
         return Guards.isEmpty(values) ? "" : String.join(",", values.stream().map(String::trim).map(String::toUpperCase).toList());
     }
-
     public record InstrumentPage(List<InstrumentResponse> instruments, String nextCursor, boolean hasMore, String sort, int limit) {}
-
     private record InstrumentSort(String token, String field, String column, boolean descending) {
         String orderBy() { String dir = descending ? "DESC" : "ASC"; return symbolSort() ? column + " " + dir : column + " " + dir + ", i.symbol " + dir; }
         boolean symbolSort() { return "symbol".equals(field); }

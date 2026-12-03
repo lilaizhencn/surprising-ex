@@ -9,8 +9,7 @@ import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 
 /** 数据库保存订单业务规则；Core 合约同步将同一规则写入撮合核心。 */
 @Service
@@ -20,26 +19,22 @@ public class OrderBusinessSettingsService {
     private final ProductLine line;
     private final java.util.concurrent.atomic.AtomicReference<OrderSettingsSnapshot> current =
             new java.util.concurrent.atomic.AtomicReference<>();
-
     public OrderBusinessSettingsService(OrderBusinessSettingsRepository settings, TradingOrderProperties properties) {
         this.settings = settings;
         this.properties = properties;
         this.line = properties.getProductLine();
     }
-
     @PostConstruct
     public void initialize() {
         settings.initialize(line, OrderBusinessSettings.initial());
         reload();
     }
-
     public OrderSettingsSnapshot current(ProductLine requested) {
         Guards.rejectIf(requested != line, "order settings product line mismatch");
         var snapshot = current.get();
         Guards.rejectStateIf(snapshot == null, "order settings not initialized");
         return snapshot;
     }
-
     // 保存独立提交后再发布本机规则；外层事务回滚不能留下未提交的内存版本。
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public OrderSettingsSnapshot save(ProductLine requested, OrderBusinessSettings value,
@@ -50,13 +45,11 @@ public class OrderBusinessSettingsService {
         // 此单表 CAS 在返回前已提交；只安装成功保存的数据库版本。
         return installIfNewer(saved);
     }
-
     public void reload() {
         var value = settings.find(line);
         Guards.rejectStateIf(value == null, "order settings missing");
         installIfNewer(value);
     }
-
     private OrderSettingsSnapshot installIfNewer(OrderSettingsSnapshot snapshot) {
         while (true) {
             var previous = current.get();
@@ -67,7 +60,6 @@ public class OrderBusinessSettingsService {
             }
         }
     }
-
     private void applyToProperties(OrderSettingsSnapshot snapshot) {
         var priceProtection = snapshot.settings().risk();
         var risk = new TradingOrderProperties.Risk();

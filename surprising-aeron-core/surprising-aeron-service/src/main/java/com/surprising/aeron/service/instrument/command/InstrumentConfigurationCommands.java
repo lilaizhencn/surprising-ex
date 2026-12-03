@@ -9,8 +9,7 @@ import com.surprising.aeron.service.instrument.CoreInstrument;
 /** 标的注册、配置修改及维护状态转换。 */
 public final class InstrumentConfigurationCommands {
     private InstrumentConfigurationCommands() { }
-    public static void applyConfiguration(AccountBook accountBook, IdIndex identities,
-                                         RegisterInstrumentCommand command) {
+    public static void applyConfiguration(AccountBook accountBook, IdIndex identities, RegisterInstrumentCommand command) {
         CoreGuards.rejectIf(accountBook == null || identities == null || command == null, "invalid runtime instrument update");
         accountBook.assertOwner();
         CoreInstrument instrument = CoreInstrument.from(accountBook.productLine(), command);
@@ -40,7 +39,6 @@ public final class InstrumentConfigurationCommands {
         }
         accountBook.incrementCommandRevision();
     }
-
     private static boolean sameInstrumentIdentity(CoreInstrument current, CoreInstrument updated) {
         var before = current.configuration();
         var after = updated.configuration();
@@ -55,9 +53,7 @@ public final class InstrumentConfigurationCommands {
                 && before.optionType() == after.optionType()
                 && before.strikePriceTicks() == after.strikePriceTicks();
     }
-
-    public static void updateMaintenance(AccountBook accountBook, IdIndex identities,
-                                   CoreMaintenanceCodec.Command command) {
+    public static void updateMaintenance(AccountBook accountBook, IdIndex identities, CoreMaintenanceCodec.Command command) {
         CoreGuards.rejectIf(accountBook == null || identities == null || command == null, "invalid runtime instrument maintenance update");
         accountBook.assertOwner();
         CoreInstrument instrument = accountBook.instrument(command.instrumentId());
@@ -80,14 +76,12 @@ public final class InstrumentConfigurationCommands {
                 && (after.mode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED
                 || after.settlementPriceTicks() != before.settlementPriceTicks()
                 || accountBook.systemFunds().lifecycleSettlement(identities.symbolId(command.instrumentId())) != before.taskId()))) {
-            throw new CoreStateRejectedException("INVALID_COMMAND",
-                    "settlement maintenance cannot be released or repriced");
+            throw new CoreStateRejectedException("INVALID_COMMAND", "settlement maintenance cannot be released or repriced");
         }
         if (accountBook.productLine() == com.surprising.product.api.ProductLine.SPOT
                 && (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.REDUCE_ONLY
                 || after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT)) {
-            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED",
-                    "spot assets cannot be closed as positions");
+            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "spot assets cannot be closed as positions");
         }
         int symbolId = identities.symbolId(command.instrumentId());
         if (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
@@ -101,8 +95,7 @@ public final class InstrumentConfigurationCommands {
         }
         if (accountBook.systemFunds().fundingProgress(symbolId) != null
                 || accountBook.systemFunds().lifecycleProgress(symbolId) != null) {
-            throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS",
-                    "finish the active lifecycle operation first");
+            throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "finish the active lifecycle operation first");
         }
         accountBook.requireRevisionCapacity();
         accountBook.updateInstrumentMaintenance(instrument, after);

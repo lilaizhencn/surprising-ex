@@ -11,9 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LegalRevisionRepository {
     private final LegalRevisionJpaRepository jpa;
-
     public LegalRevisionRepository(LegalRevisionJpaRepository jpa) { this.jpa = jpa; }
-
     public void lockType(LegalDocumentType type) { jpa.lockAdvisory("surprising/legal/" + type.name()); }
     public List<Long> currentAccountRevisionIds() { return jpa.currentAccountRevisionIds(); }
     public long create(Content c, long actor, Instant now) { return jpa.insertDraft(c.type().name(), c.revisionLabel(), actor, now); }

@@ -25,23 +25,14 @@ public final class PlaceOrderCommand {
     private CharsetDecoder clientNameDecoder;
     private ByteBuffer clientNameBytes;
     private CharBuffer clientNameChars;
-
-    public PlaceOrderCommand(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks,
-        long quantitySteps,
-        boolean reduceOnly,
-        CoreMarginMode marginMode,
-        CorePositionSide positionSide,
-        CoreOrderType orderType,
-        CoreTimeInForce timeInForce,
-        boolean postOnly,
-        String clientOrderId) {
+    public PlaceOrderCommand(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks, long quantitySteps,
+        boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce,
+        boolean postOnly, String clientOrderId) {
         commandSlot = false;
         assign(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId);
     }
-
     private PlaceOrderCommand() { commandSlot = true; }
     public static PlaceOrderCommand commandSlot() { return new PlaceOrderCommand(); }
-
     String decodeClientOrderId(byte[] payload, int offset, int length) {
         CoreGuards.rejectStateIf(!commandSlot, "cannot decode into an immutable order command");
         if (length == 0) return "";
@@ -66,28 +57,14 @@ public final class PlaceOrderCommand {
         }
         return new String(payload, offset, length, StandardCharsets.UTF_8);
     }
-
-    void decodeInto(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks,
-        long quantitySteps,
-        boolean reduceOnly,
-        CoreMarginMode marginMode,
-        CorePositionSide positionSide,
-        CoreOrderType orderType,
-        CoreTimeInForce timeInForce,
-        boolean postOnly,
+    void decodeInto(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks, long quantitySteps, boolean reduceOnly,
+        CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly,
         String clientOrderId) {
         CoreGuards.rejectStateIf(!commandSlot, "place order is not a decoder slot");
         assign(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId);
     }
-
-    private void assign(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks,
-        long quantitySteps,
-        boolean reduceOnly,
-        CoreMarginMode marginMode,
-        CorePositionSide positionSide,
-        CoreOrderType orderType,
-        CoreTimeInForce timeInForce,
-        boolean postOnly,
+    private void assign(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks, long quantitySteps, boolean reduceOnly,
+        CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly,
         String clientOrderId) {
         if (orderId <= 0 || CoreGuards.isBlank(instrumentId) || side == null || limitPriceTicks < 0
                 || quantitySteps <= 0 || marginMode == null || positionSide == null
@@ -110,20 +87,17 @@ public final class PlaceOrderCommand {
         this.postOnly = postOnly;
         this.clientOrderId = clientOrderId;
     }
-
     boolean isCommandSlot() { return commandSlot; }
     PlaceOrderCommand immutableValue() {
         return commandSlot ? new PlaceOrderCommand(orderId, instrumentId, side, limitPriceTicks, quantitySteps,
                 reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId) : this;
     }
-
     public void clearCommandSlot() {
         CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable order command");
         instrumentId = clientOrderId = null;
         side = null; marginMode = null; positionSide = null; orderType = null; timeInForce = null;
         orderId = 0;
     }
-
     public long orderId() { return orderId; }
     public String instrumentId() { return instrumentId; }
     public CoreOrderSide side() { return side; }
@@ -136,7 +110,6 @@ public final class PlaceOrderCommand {
     public CoreTimeInForce timeInForce() { return timeInForce; }
     public boolean postOnly() { return postOnly; }
     public String clientOrderId() { return clientOrderId; }
-
     @Override public boolean equals(Object other) {
         return other instanceof PlaceOrderCommand value && orderId == value.orderId && java.util.Objects.equals(instrumentId, value.instrumentId) && java.util.Objects.equals(side, value.side) && limitPriceTicks == value.limitPriceTicks && quantitySteps == value.quantitySteps && reduceOnly == value.reduceOnly && java.util.Objects.equals(marginMode, value.marginMode) && java.util.Objects.equals(positionSide, value.positionSide) && java.util.Objects.equals(orderType, value.orderType) && java.util.Objects.equals(timeInForce, value.timeInForce) && postOnly == value.postOnly && java.util.Objects.equals(clientOrderId, value.clientOrderId);
     }

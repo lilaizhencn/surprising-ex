@@ -17,10 +17,7 @@ import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.agrona.ErrorHandler;
-import org.agrona.concurrent.IdleStrategy;
-import org.agrona.concurrent.NoOpLock;
-import org.agrona.concurrent.ShutdownSignalBarrier;
-import org.agrona.concurrent.YieldingIdleStrategy;
+import org.agrona.concurrent.*;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.ApplicationListener;
@@ -36,7 +33,6 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
     private final AeronTradingClusterService clusteredService;
     private final CoreTransportConfiguration transport;
     private final ShutdownSignalBarrier barrier = new ShutdownSignalBarrier();
-
     @SuppressWarnings("try")
     public void startAndAwaitShutdown() {
         Supplier<IdleStrategy> serviceIdleStrategy = serviceIdleStrategySupplier(transport.service().idleStrategy());
@@ -74,10 +70,8 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
                 .maxConcurrentSessions(transport.maxConcurrentSessions())
                 .archiveContext(localArchiveClient.clone())
                 .errorHandler(errorHandler("consensus-module"));
-        try (ClusteredMediaDriver ignored = ClusteredMediaDriver.launch(
-                    mediaDriverContext.terminationHook(barrier::signalAll),
-                    archiveContext,
-                    consensusContext.terminationHook(barrier::signalAll))) {
+        try (ClusteredMediaDriver ignored = ClusteredMediaDriver.launch(mediaDriverContext.terminationHook(barrier::signalAll),
+                    archiveContext, consensusContext.terminationHook(barrier::signalAll))) {
             ClusteredServiceContainer.Context serviceContext = new ClusteredServiceContainer.Context()
                     .clusterId(topology.clusterId())
                     .aeronDirectoryName(aeronDirectoryName)
@@ -94,17 +88,13 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
             }
         }
     }
-
     @Override
     public void onApplicationEvent(@NonNull ContextClosedEvent event) { barrier.signalAll(); }
-
     @Override
     public void destroy() { barrier.close(); }
-
     private static ErrorHandler errorHandler(String component) {
         return errorHandler(component, status -> Runtime.getRuntime().halt(status));
     }
-
     static ErrorHandler errorHandler(String component, java.util.function.IntConsumer terminate) {
         return throwable -> {
             if (throwable instanceof AeronException aeronException
@@ -121,9 +111,7 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
             }
         };
     }
-
     static long coreClientLivenessTimeoutNs() { return TimeUnit.SECONDS.toNanos(30); }
-
     static Supplier<IdleStrategy> serviceIdleStrategySupplier(ServiceIdleStrategy strategy) {
         if (strategy == null) return null;
         return switch (strategy) {
@@ -131,6 +119,5 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
             case YIELDING -> YieldingIdleStrategy::new;
         };
     }
-
     static long corePublicationUnblockTimeoutNs() { return TimeUnit.SECONDS.toNanos(60); }
 }

@@ -11,18 +11,14 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class StatisticsCursorRepository {
     private final JpaSqlOperations jdbc;
-
     public StatisticsCursorRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public long lock(ProductLine product) {
         jdbc.update("INSERT INTO trading_stats_cursors VALUES (?,0) ON CONFLICT DO NOTHING", product);
         return jdbc.queryForObject("SELECT last_command_position FROM trading_stats_cursors WHERE product_line=? FOR UPDATE", Long.class, product);
     }
-
     public List<Long> current(ProductLine product) {
         return jdbc.queryForList("SELECT last_command_position FROM trading_stats_cursors WHERE product_line=?", Long.class, product);
     }
-
     public void advance(ProductLine product, long position) {
         jdbc.update("UPDATE trading_stats_cursors SET last_command_position=? WHERE product_line=?", position, product);
     }

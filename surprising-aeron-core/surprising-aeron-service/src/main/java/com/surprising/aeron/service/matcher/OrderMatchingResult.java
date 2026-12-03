@@ -13,12 +13,8 @@ import lombok.experimental.Accessors;
 public interface OrderMatchingResult {
     /** 决定如何处理撮合回执的业务分类，区分完全未改状态、已知前缀已执行、接受和无法安全继续的分歧。 */
     enum Outcome {
-        REJECTED_UNCHANGED,
-        KNOWN_PREFIX_APPLIED,
-        APPLIED,
-        FATAL_DIVERGENCE
+        REJECTED_UNCHANGED, KNOWN_PREFIX_APPLIED, APPLIED, FATAL_DIVERGENCE
     }
-
     boolean accepted();
     String resultCode();
     List<OrderCancelResult> cancellations();
@@ -72,8 +68,7 @@ public interface OrderMatchingResult {
                     Objects.requireNonNull(result.events(), "matcher events"));
         }
         @Override public int nativeMatcherShardId() { return -1; }
-        public Control bindEvidenceInPlace(
-                long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits,
+        public Control bindEvidenceInPlace(long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits,
                 long matcherSequence) {
             nativeCoreSequence = coreSequence;
             nativeCommandIdMostSignificantBits = commandIdMostSignificantBits;
@@ -94,8 +89,7 @@ public interface OrderMatchingResult {
             for (Control result : results) appendEvents(events, result.matcherEvents());
             return java.util.Collections.unmodifiableList(events);
         }
-        public static void appendEvents(List<MatcherResult.MatcherEvent> destination,
-                                        List<MatcherResult.MatcherEvent> source) {
+        public static void appendEvents(List<MatcherResult.MatcherEvent> destination, List<MatcherResult.MatcherEvent> source) {
             for (int index = 0; index < source.size(); index++) destination.add(source.get(index));
         }
         @Override public boolean nativeMatches(long most, long least) {

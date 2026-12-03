@@ -15,12 +15,10 @@ import org.springframework.stereotype.Repository;
 public class FundingPaymentRepository {
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
-
     public FundingPaymentRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }
-
     public AdminCursorPage.CursorPage<FundingPaymentResponse> corePage(long userId, String instrumentId, FundingPageQuery query) {
         int safeLimit = query.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "occurred_at_epoch_ms", "payment_id", query.descending());

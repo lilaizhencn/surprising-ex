@@ -1,8 +1,7 @@
 package com.surprising.price.common;
 
 import jakarta.persistence.EntityManager;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Repository;
@@ -12,11 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PriceLeaseRepository {
     private final ObjectProvider<EntityManager> entityManagerProvider;
-
     public PriceLeaseRepository(ObjectProvider<EntityManager> entityManagerProvider) {
         this.entityManagerProvider = entityManagerProvider;
     }
-
     @Transactional
     public boolean acquire(String module, String instrumentId, String ownerId, Duration leaseDuration) {
         EntityManager entityManager = entityManagerProvider.getObject();

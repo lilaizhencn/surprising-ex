@@ -13,12 +13,9 @@ import org.springframework.web.client.RestOperations;
 @SuppressWarnings({"deprecation", "removal"})
 final class JwkRestOperations {
     private JwkRestOperations() {}
-
     static RestOperations adapt(RestClient client) {
         Objects.requireNonNull(client, "client");
-        return (RestOperations) Proxy.newProxyInstance(
-                RestOperations.class.getClassLoader(),
-                new Class<?>[] {RestOperations.class},
+        return (RestOperations) Proxy.newProxyInstance(RestOperations.class.getClassLoader(), new Class<?>[] {RestOperations.class},
                 (proxy, method, args) -> {
                     if (method.getDeclaringClass() == Object.class) {
                         return switch (method.getName()) {

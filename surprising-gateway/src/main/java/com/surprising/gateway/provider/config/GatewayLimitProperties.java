@@ -29,7 +29,6 @@ public class GatewayLimitProperties {
                     && rate > 0 && burst > 0 && period.toMillis() * burst <= (long) rate * 86400000;
         }
     }
-
     private boolean enabled = true;
     @Pattern(regexp = "[A-Za-z0-9:_-]{1,64}")
     private String namespace = "gateway:limits:v1";
@@ -65,7 +64,6 @@ public class GatewayLimitProperties {
     @Min(1) @Max(1000) private int socketsPerUser = 10;
     @Min(1) @Max(100000) private int socketsPerGateway = 2000;
     @Min(30) @Max(300) private int socketLeaseSeconds = 60;
-
     @AssertTrue(message = "user/api-key policies must cover every group; product policies must cover READ, ORDER and CANCEL")
     public boolean isComplete() {
         return user != null && apiKey != null && product != null
@@ -73,7 +71,6 @@ public class GatewayLimitProperties {
                 && apiKey.keySet().containsAll(EnumSet.allOf(Group.class))
                 && product.keySet().equals(EnumSet.of(Group.READ, Group.ORDER, Group.CANCEL));
     }
-
     private static Map<Group, Rule> defaults(boolean key) {
         var rules = new EnumMap<Group, Rule>(Group.class);
         for (var group : Group.values()) {

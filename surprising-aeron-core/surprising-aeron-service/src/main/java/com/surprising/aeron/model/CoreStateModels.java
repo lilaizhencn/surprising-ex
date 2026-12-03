@@ -48,16 +48,11 @@ public final class CoreStateModels {
     }
 
     /** 一份倒计时撤单状态，保存适用范围、触发时刻和修订号。实际撤单由业务流程执行，这份记录用来恢复和展示进度。 */
-    public record CoreCancelAllAfterState(long userId, String symbolScope, CoreCancelAllAfterStatus status,
-            long triggerAtEpochMillis,
-            long updatedAtEpochMillis,
-            long revision) {
+    public record CoreCancelAllAfterState(long userId, String symbolScope, CoreCancelAllAfterStatus status, long triggerAtEpochMillis,
+            long updatedAtEpochMillis, long revision) {
         private static final long CLAIM_LEASE_MILLIS = 30_000L;
         public CoreCancelAllAfterState {
-            if (userId <= 0 || CoreGuards.isBlank(symbolScope) || status == null
-                    || triggerAtEpochMillis < 0 || updatedAtEpochMillis <= 0 || revision <= 0) {
-                throw new IllegalArgumentException("invalid cancel-all-after view");
-            }
+            CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(symbolScope) || status == null || triggerAtEpochMillis < 0 || updatedAtEpochMillis <= 0 || revision <= 0, "invalid cancel-all-after view");
             CoreGuards.rejectIf(status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis == 0, "active cancel-all-after timer requires trigger time");
         }
         public CoreCancelAllAfterKey key() { return new CoreCancelAllAfterKey(userId, symbolScope); }
@@ -67,18 +62,13 @@ public final class CoreStateModels {
                     && nowEpochMillis - updatedAtEpochMillis >= CLAIM_LEASE_MILLIS);
         }
         public CoreCancelAllAfterView view() {
-            return new CoreCancelAllAfterView(userId, symbolScope, status, triggerAtEpochMillis,
-                    updatedAtEpochMillis, revision);
+            return new CoreCancelAllAfterView(userId, symbolScope, status, triggerAtEpochMillis, updatedAtEpochMillis, revision);
         }
     }
 
     /** 某个用户的一条手续费策略，可对所有币对或指定币对生效。构造器检查费率及时间范围，排序方法决定多条策略竞争时的先后顺序。 */
-    public record CoreFeePolicyState(long policyId, long policyRevision, long userId, String instrumentId,
-            long makerFeeRatePpm,
-            long takerFeeRatePpm,
-            int sourcePriority,
-            boolean active,
-            long effectiveFromEpochMillis,
+    public record CoreFeePolicyState(long policyId, long policyRevision, long userId, String instrumentId, long makerFeeRatePpm,
+            long takerFeeRatePpm, int sourcePriority, boolean active, long effectiveFromEpochMillis,
             long expireAtEpochMillis) implements Comparable<CoreFeePolicyState> {
         public CoreFeePolicyState {
             instrumentId = CoreGuards.isBlank(instrumentId) ? "" : InstrumentId.requireValid(instrumentId);
@@ -133,41 +123,27 @@ public final class CoreStateModels {
                                      long indexPriceTicks, long forwardPriceTicks, long priceSequence,
                                      long generatedAtEpochMillis, long lastPriceTicks) {
         public CoreMarkPriceState(String instrumentId, long markPriceTicks,
-                                  long indexPriceTicks, long forwardPriceTicks, long priceSequence,
-                                  long generatedAtEpochMillis) {
-            this(instrumentId, markPriceTicks, indexPriceTicks, forwardPriceTicks,
-                    priceSequence, generatedAtEpochMillis, 0);
+                                  long indexPriceTicks, long forwardPriceTicks, long priceSequence, long generatedAtEpochMillis) {
+            this(instrumentId, markPriceTicks, indexPriceTicks, forwardPriceTicks, priceSequence, generatedAtEpochMillis, 0);
         }
         public CoreMarkPriceState {
             instrumentId = InstrumentId.requireValid(instrumentId);
-            if (markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0 || lastPriceTicks < 0
-                    || priceSequence <= 0 || generatedAtEpochMillis <= 0) {
-                throw new IllegalArgumentException("invalid mark price state");
-            }
+            CoreGuards.rejectIf(markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0 || lastPriceTicks < 0 || priceSequence <= 0 || generatedAtEpochMillis <= 0, "invalid mark price state");
         }
-        public CoreMarkPriceState(String instrumentId, long markPriceTicks, long priceSequence,
-                                  long generatedAtEpochMillis) {
+        public CoreMarkPriceState(String instrumentId, long markPriceTicks, long priceSequence, long generatedAtEpochMillis) {
             this(instrumentId, markPriceTicks, 0, 0, priceSequence, generatedAtEpochMillis);
         }
     }
 
     /** 普通订单在 Core 中的状态。 */
     public enum CoreOrderStatus {
-        OPEN,
-        CANCELED,
-        FILLED,
-        REJECTED;
+        OPEN, CANCELED, FILLED, REJECTED;
         public boolean terminal() { return this != OPEN; }
     }
 
     /** 用户在一个合约及持仓腿上的不可变持仓记录。数量带多空符号，金额用资产最小单位。记录用于状态查看和恢复，不在这里执行成交结算。 */
-    public record CorePositionState(String instrumentId, String marginAsset, CoreMarginMode marginMode,
-            CorePositionSide positionSide,
-            long signedQuantitySteps,
-            long entryPriceTicks,
-            long entryValueTicks,
-            long realizedPnlUnits,
-            long positionMarginUnits) {
+    public record CorePositionState(String instrumentId, String marginAsset, CoreMarginMode marginMode, CorePositionSide positionSide,
+            long signedQuantitySteps, long entryPriceTicks, long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
         public CorePositionState {
             instrumentId = InstrumentId.requireValid(instrumentId);
             marginAsset = AssetBalance.normalizeAsset(marginAsset);
@@ -184,17 +160,11 @@ public final class CoreStateModels {
     }
 
     /** 某次价格下对用户某个持仓腿的风险估值结果，保存当时权益、盈亏、维持保证金及风险比例，等级按固定阈值读取。 */
-    public record CoreRiskSnapshot(long userId, String instrumentId, CorePositionSide positionSide, long priceSequence,
-            long equityUnits,
-            long unrealizedPnlUnits,
-            long maintenanceMarginUnits,
-            long marginRatioPpm) {
+    public record CoreRiskSnapshot(long userId, String instrumentId, CorePositionSide positionSide, long priceSequence, long equityUnits,
+            long unrealizedPnlUnits, long maintenanceMarginUnits, long marginRatioPpm) {
         public CoreRiskSnapshot {
             instrumentId = InstrumentId.requireValid(instrumentId);
-            if (userId <= 0 || positionSide == null || priceSequence <= 0 || maintenanceMarginUnits < 0
-                    || marginRatioPpm < 0) {
-                throw new IllegalArgumentException("invalid risk snapshot");
-            }
+            CoreGuards.rejectIf(userId <= 0 || positionSide == null || priceSequence <= 0 || maintenanceMarginUnits < 0 || marginRatioPpm < 0, "invalid risk snapshot");
         }
         public CoreRiskStatus status() { return CoreRiskStatus.of(marginRatioPpm); }
         public String key() {
@@ -205,16 +175,10 @@ public final class CoreStateModels {
 
     /** 可恢复的整份风险状态，汇总行情、估值、强平记录及每个币对的扫描游标。构造时把映射冻结并排序，不能把这些映射当作账户 Lane 的可变热状态直接修改。 */
     public record CoreRiskState(Map<String, CoreMarkPriceState> markPrices, Map<String, CoreRiskSnapshot> snapshots,
-            Map<Long, CoreLiquidationState> liquidations,
-            Map<String, RiskScan> scans,
-            long nextLiquidationId,
-            CoreRiskScanControlView scanControl,
-            long marketRevision) {
+            Map<Long, CoreLiquidationState> liquidations, Map<String, RiskScan> scans, long nextLiquidationId,
+            CoreRiskScanControlView scanControl, long marketRevision) {
         public CoreRiskState {
-            if (markPrices == null || snapshots == null || liquidations == null || scans == null
-                    || marketRevision < 0 || nextLiquidationId <= 0 || scanControl == null) {
-                throw new IllegalArgumentException("invalid risk state");
-            }
+            CoreGuards.rejectIf(markPrices == null || snapshots == null || liquidations == null || scans == null || marketRevision < 0 || nextLiquidationId <= 0 || scanControl == null, "invalid risk state");
             markPrices = StateMapSupport.freezeSorted(markPrices);
             snapshots = StateMapSupport.freezeSorted(snapshots);
             liquidations = StateMapSupport.freezeSorted(liquidations);
@@ -231,8 +195,7 @@ public final class CoreStateModels {
                 boolean riskComplete, boolean triggerComplete, int triggerPhase,
                 long triggerPriceCursor, long triggerOrderCursor, long triggerUpperId,
                 long triggerMarkPriceTicks, long triggerGeneratedAtEpochMillis,
-                long triggerOcoOrderId, long triggerOcoCursor, long lastScheduledRevision,
-                List<RiskLaneProgress> laneProgress) {
+                long triggerOcoOrderId, long triggerOcoCursor, long lastScheduledRevision, List<RiskLaneProgress> laneProgress) {
             public RiskScan {
                 laneProgress = List.copyOf(laneProgress);
                 if (laneProgress.size() > Long.SIZE || accountLaneId < 0 || accountLaneId >= Long.SIZE
@@ -250,9 +213,7 @@ public final class CoreStateModels {
 
     /** 风险估值给出的三档结论，具体分界由风险策略计算，状态本身不执行强平。 */
     public enum CoreRiskStatus {
-        NORMAL,
-        WARNING,
-        LIQUIDATION;
+        NORMAL, WARNING, LIQUIDATION;
         static final long WARNING_MARGIN_RATIO_PPM = 800_000L;
         static final long LIQUIDATION_MARGIN_RATIO_PPM = 1_000_000L;
         public static CoreRiskStatus of(long ratioPpm) {
@@ -262,15 +223,9 @@ public final class CoreStateModels {
     }
 
     /** 单个账户 Lane 可跨页继续的风险估值游标及累计值，外层列表下标就是 Lane 编号。Owner 收到账户任务完成后提交它。 */
-    public record RiskLaneProgress(long lastUserId, boolean complete, long userId, int phase,
-            String positionCursor,
-            long reservationCursor,
-            long unrealizedPnlUnits,
-            long maintenanceMarginUnits,
-            long isolatedMarginUnits,
-            long isolatedReservationUnits,
-            long userRevision,
-            long marketRevision) {
+    public record RiskLaneProgress(long lastUserId, boolean complete, long userId, int phase, String positionCursor, long reservationCursor,
+            long unrealizedPnlUnits, long maintenanceMarginUnits, long isolatedMarginUnits, long isolatedReservationUnits,
+            long userRevision, long marketRevision) {
         public RiskLaneProgress(long lastUserId, boolean complete, long userId, int phase, String positionCursor,
                                 long reservationCursor, long unrealizedPnlUnits, long maintenanceMarginUnits,
                                 long isolatedMarginUnits, long isolatedReservationUnits) {

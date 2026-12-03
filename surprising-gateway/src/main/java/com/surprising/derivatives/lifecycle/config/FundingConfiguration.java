@@ -4,10 +4,7 @@ import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.risk.provider.config.RiskProperties;
 import com.surprising.trading.api.utils.Guards;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
+import org.springframework.context.annotation.*;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /** Only perpetual products create funding endpoints, consumers and settlement tasks. */
@@ -27,7 +24,6 @@ public class FundingConfiguration {
         Guards.rejectStateIf(funding.getProductLine() != risk.getProductLine(), "funding and lifecycle must use the same product line");
         return funding;
     }
-
     @Bean
     public ThreadPoolTaskScheduler fundingScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();

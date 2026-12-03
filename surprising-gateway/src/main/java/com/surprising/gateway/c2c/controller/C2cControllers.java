@@ -14,9 +14,7 @@ import tools.jackson.databind.ObjectMapper;
 final class C2cControllers {
     record ChatCursor(long after, Long before, long afterEvent) {}
     private C2cControllers() {}
-
     static void require(boolean condition, String message) { Guards.rejectIf(!condition, message); }
-
     static long version(String value, boolean allowZero, String formatMessage) {
         require(value != null && value.matches("0|[1-9][0-9]{0,18}"), formatMessage);
         try {
@@ -25,27 +23,22 @@ final class C2cControllers {
             return parsed;
         } catch (NumberFormatException ex) { throw new IllegalArgumentException("版本超出范围"); }
     }
-
     static void requirePage(int limit, int offset, int maxLimit, String message) {
         require(limit >= 1 && limit <= maxLimit && offset >= 0 && offset <= 10000, message);
     }
-
     static void requireAdminList(String status, Long userId, int limit, int offset, List<String> allowed) {
         requirePage(limit, offset, 100, "后台分页参数无效");
         require(status == null || allowed.contains(status), "查询状态无效");
         require(userId == null || userId > 0, "用户编号无效");
     }
-
     static String requireAdminReason(String value) {
         require(value != null && value.trim().length() >= 5 && value.length() <= 1000, "请填写至少 5 字、最多 1000 字的管理原因");
         return value.trim();
     }
-
     static <T extends Enum<T>> T choice(Class<T> type, String value, String message) {
         try { return Enum.valueOf(type, value); }
         catch (IllegalArgumentException | NullPointerException ex) { throw new IllegalArgumentException(message); }
     }
-
     static ChatCursor parseChatCursor(String after, String before, String afterEvent, int limit, boolean latest) {
         C2cChatController.pageRange(0, null, 0, limit);
         if (latest) {
@@ -57,7 +50,6 @@ final class C2cControllers {
         C2cChatController.pageRange(a, older, e, limit);
         return new ChatCursor(a, older, e);
     }
-
     static <T> T audited(C2cAdminAccessService access, C2cAdminRequestBinding binding, String auth,
                          HttpServletRequest http, byte[] body, Function<C2cAdminRequest, T> action) {
         var req = binding.bind(http);
@@ -67,7 +59,6 @@ final class C2cControllers {
             throw ex;
         }
     }
-
     static <T> T readJson(ObjectMapper json, byte[] body, Class<T> type, String nullMessage) {
         try {
             T value = json.readValue(body, type);

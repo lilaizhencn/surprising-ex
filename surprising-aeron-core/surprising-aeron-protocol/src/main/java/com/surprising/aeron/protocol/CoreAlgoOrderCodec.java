@@ -10,9 +10,7 @@ public final class CoreAlgoOrderCodec {
     private static final int VERSION = 5;
     private static final int COMMAND_VERSION = 6;
     private static final int MAX_TEXT_BYTES = 256;
-
     private CoreAlgoOrderCodec() {}
-
     public static byte[] encodeCommand(CoreAlgoOrderCommand command) {
         Writer w = new Writer(128).intValue(COMMAND_VERSION);
         switch (command) {
@@ -34,7 +32,6 @@ public final class CoreAlgoOrderCodec {
         }
         return w.toByteArray();
     }
-
     public static CoreAlgoOrderCommand decodeCommand(byte[] payload) {
         Reader r = new Reader(payload);
         r.version(COMMAND_VERSION);
@@ -59,18 +56,15 @@ public final class CoreAlgoOrderCodec {
         r.requireConsumed();
         return value;
     }
-
     public static byte[] encode(CoreAlgoOrderView value) {
         CoreGuards.rejectIf(value == null, "algo order is required");
         return encodeList(List.of(value));
     }
-
     public static CoreAlgoOrderView decode(byte[] payload) {
         List<CoreAlgoOrderView> values = decodeList(payload);
         if (values.size() != 1) throw new ProtocolException("expected one algo order");
         return values.getFirst();
     }
-
     public static byte[] encodeList(List<CoreAlgoOrderView> values) {
         CoreGuards.rejectIf(values == null, "algo orders are required");
         Writer w = new Writer(8 + values.size() * 200).intValue(VERSION).intValue(values.size());
@@ -94,7 +88,6 @@ public final class CoreAlgoOrderCodec {
         }
         return w.toByteArray();
     }
-
     public static List<CoreAlgoOrderView> decodeList(byte[] payload) {
         Reader r = new Reader(payload);
         r.version(VERSION);
@@ -119,26 +112,22 @@ public final class CoreAlgoOrderCodec {
             for (int c = 0; c < childCount; c++) children.add(r.longValue());
             values.add(new CoreAlgoOrderView(id, userId, clientId, instrumentId, type, side, price, qty, childQty,
                     interval, duration, margin, position, reduce, tif, status, current, reason,
-                    start, next, created, updated, revision, children,
-                    r.longValue(), r.longValue(), r.intValue(), r.longValue()));
+                    start, next, created, updated, revision, children, r.longValue(), r.longValue(), r.intValue(), r.longValue()));
         }
         r.requireConsumed();
         return List.copyOf(values);
     }
-
     public static byte[] encodeQuery(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
         return new Writer(64).longValue(userId).longValue(algoOrderId)
                 .text(Objects.requireNonNullElse(instrumentId, ""), MAX_TEXT_BYTES, true)
                 .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
-
     public static Query decodeQuery(byte[] payload) {
         Reader r = new Reader(payload);
         Query query = new Query(r.longValue(), r.longValue(), r.text(MAX_TEXT_BYTES, true), r.longValue(), r.intValue());
         r.requireConsumed();
         return query;
     }
-
     public record Query(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
         public Query { if (userId < 0 || algoOrderId < 0 || dueAtEpochMillis < 0 || limit < 1 || limit > 1000) throw new IllegalArgumentException("invalid algo query"); }
     }

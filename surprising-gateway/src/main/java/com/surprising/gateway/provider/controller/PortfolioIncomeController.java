@@ -12,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class PortfolioIncomeController {
     private final PortfolioIncomeService income;
     public PortfolioIncomeController(PortfolioIncomeService income) { this.income = income; }
-
     @GetMapping("/income")
     public ResponseEntity<PortfolioIncomeService.Summary> income(@OperatingUser long userId) {
         try {

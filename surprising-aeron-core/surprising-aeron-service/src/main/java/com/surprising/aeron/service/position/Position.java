@@ -40,9 +40,7 @@ public final class Position {
     private long positionMarginUnits;
     private boolean mutable;
     private boolean publicationSlot;
-
     private Position() { publicationSlot = true; }
-
     public Position(long userId, int symbolId, int assetId, CoreMarginMode marginMode,
                            CorePositionSide positionSide, CoreInstrument instrument,
                            long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
@@ -56,11 +54,9 @@ public final class Position {
         this.realizedPnlUnits = realizedPnlUnits; this.positionMarginUnits = positionMarginUnits;
         this.mutable = true;
     }
-
     private static void validate(long userId, int symbolId, int assetId, CoreMarginMode marginMode,
                                  CorePositionSide positionSide, CoreInstrument instrument,
-                                 long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
-                                 long positionMarginUnits) {
+                                 long signedQuantitySteps, long entryPriceTicks, long entryValueTicks, long positionMarginUnits) {
         if (userId <= 0 || symbolId < 0 || assetId < 0 || marginMode == null || positionSide == null
                 || instrument == null
                 || positionMarginUnits < 0) throw new IllegalArgumentException("invalid runtime position");
@@ -70,15 +66,12 @@ public final class Position {
             throw new IllegalArgumentException("open runtime position is incomplete");
         }
     }
-
     public Position snapshot() {
         Position copy = new Position(userId, symbolId, assetId, marginMode, positionSide,
-                instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks,
-                realizedPnlUnits, positionMarginUnits);
+                instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
         copy.mutable = false;
         return copy;
     }
-
     public Position copyIntoPublicationSlot(Position target) {
         if (target == null) target = new Position();
         CoreGuards.rejectIf(!target.publicationSlot, "position target is not a publication slot");
@@ -95,22 +88,17 @@ public final class Position {
         target.positionMarginUnits = positionMarginUnits;
         return target;
     }
-
     public void clearPublicationSlot() {
         CoreGuards.rejectStateIf(!publicationSlot, "position is not a publication slot");
         instrument = null;
         marginMode = null;
         positionSide = null;
     }
-
     public Position laneValue() {
         return mutable ? this : new Position(userId, symbolId, assetId, marginMode, positionSide,
-                instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits,
-                positionMarginUnits);
+                instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
     }
-
     public Position publicationValue() { return mutable ? snapshot() : this; }
-
     public void applyInPlace(CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks,
                       long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
         CoreGuards.rejectIf(this.instrument != instrument && (instrument == null || !this.instrument.instrumentId().equals(instrument.instrumentId())), "position instrument mismatch");
@@ -122,7 +110,6 @@ public final class Position {
         this.realizedPnlUnits = realizedPnlUnits;
         this.positionMarginUnits = positionMarginUnits;
     }
-
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
@@ -134,20 +121,17 @@ public final class Position {
                 && realizedPnlUnits == value.realizedPnlUnits && positionMarginUnits == value.positionMarginUnits
                 && marginMode == value.marginMode && positionSide == value.positionSide;
     }
-
     @Override
     public int hashCode() {
         return java.util.Objects.hash(userId, symbolId, assetId, marginMode, positionSide,
                 System.identityHashCode(instrument), signedQuantitySteps, entryPriceTicks, entryValueTicks,
                 realizedPnlUnits, positionMarginUnits);
     }
-
     @Override
     public String toString() {
         return "Position[userId=" + userId + ", symbolId=" + symbolId + ", assetId=" + assetId
                 + ", positionSide=" + positionSide + ", signedQuantitySteps=" + signedQuantitySteps + "]";
     }
-
     public static final class CloseCapacity {
         private static final Comparator<Order> NEWEST_FIRST =
                 Comparator.comparingLong(Order::createdAtEpochMillis).reversed()
@@ -168,10 +152,7 @@ public final class Position {
                 if (orderId == excludedOrderId || lane.pendingReservation(orderId)) continue;
                 Order order = lane.order(orderId);
                 if (matches(order, userId, symbolId, positionSide, closeSide)) {
-                    if (order.reduceOnly() && (orderId <= 0 || order.remainingQuantitySteps() <= 0
-                            || order.clusterPosition() < 0)) {
-                        throw new IllegalArgumentException("invalid close-capacity commitment");
-                    }
+                    CoreGuards.rejectIf(order.reduceOnly() && (orderId <= 0 || order.remainingQuantitySteps() <= 0 || order.clusterPosition() < 0), "invalid close-capacity commitment");
                     requestedQuantity = Math.addExact(requestedQuantity, order.remainingQuantitySteps());
                 }
             }
@@ -201,14 +182,11 @@ public final class Position {
             return ImmutableLongArrayList.takeOwnership(count == conflicts.length
                     ? conflicts : Arrays.copyOf(conflicts, count));
         }
-        private static boolean matches(Order order, long userId, int symbolId,
-                CorePositionSide positionSide, CoreOrderSide closeSide) {
+        private static boolean matches(Order order, long userId, int symbolId, CorePositionSide positionSide, CoreOrderSide closeSide) {
             return order != null && order.status() == CoreOrderStatus.OPEN && order.userId() == userId
                     && order.symbolId() == symbolId && order.positionSide() == positionSide && order.side() == closeSide;
         }
     }
-
-    public record IndexValue(long userId, String instrumentId, String asset,
-                                 CorePositionSide positionSide, long signedQuantitySteps) {
+    public record IndexValue(long userId, String instrumentId, String asset, CorePositionSide positionSide, long signedQuantitySteps) {
 }
 }

@@ -11,11 +11,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.ConcurrentSkipListMap;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.LongAdder;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -31,9 +28,7 @@ public class CandleHotCache {
     private final LongAdder rangeMisses = new LongAdder();
     private final LongAdder latestHits = new LongAdder();
     private final LongAdder latestMisses = new LongAdder();
-
     public CandleHotCache() { this(null, null); }
-
     @Autowired
     public CandleHotCache(
             @Autowired(required = false) MeterRegistry meterRegistry,
@@ -62,12 +57,10 @@ public class CandleHotCache {
                     .register(meterRegistry);
         }
     }
-
     public void put(CandleUpdatedEvent event) {
         if (event == null || event.instrumentId() == null || event.period() == null || event.openTime() == null) return;
         String instrumentId = event.instrumentId().trim().toUpperCase(Locale.ROOT);
-        CandleResponse candle = new CandleResponse(
-                instrumentId, event.period(), event.openTime(), event.closeTime(), event.openPrice(),
+        CandleResponse candle = new CandleResponse(instrumentId, event.period(), event.openTime(), event.closeTime(), event.openPrice(),
                 event.highPrice(), event.lowPrice(), event.closePrice(), event.baseVolume(), event.quoteVolume(),
                 event.tradeCount(), event.firstTradeId(), event.lastTradeId(), event.firstSequence(),
                 event.lastSequence(), event.status(), event.eventTime());
@@ -82,7 +75,6 @@ public class CandleHotCache {
         });
         trimIfNeeded();
     }
-
     public List<CandleResponse> range(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
         NavigableMap<Instant, CandleResponse> bucket = buckets.get(new BucketKey(normalizeSymbol(instrumentId), period));
         if (Guards.isEmpty(bucket)) {
@@ -95,7 +87,6 @@ public class CandleHotCache {
                 .limit(Math.max(1, limit))
                 .toList();
     }
-
     public Optional<CandleResponse> latest(String instrumentId, String period) {
         NavigableMap<Instant, CandleResponse> bucket = buckets.get(new BucketKey(normalizeSymbol(instrumentId), period));
         if (bucket == null) {
@@ -110,9 +101,7 @@ public class CandleHotCache {
         latestHits.increment();
         return Optional.of(closeIfExpired(latest.getValue()));
     }
-
     public int size() { return entryCount.get(); }
-
     private void trimIfNeeded() {
         while (entryCount.get() > MAX_ENTRIES) {
             OldestEntry oldest = buckets.entrySet().stream()
@@ -128,11 +117,9 @@ public class CandleHotCache {
             if (oldest.bucket().isEmpty()) { buckets.remove(oldest.key(), oldest.bucket()); }
         }
     }
-
     private String normalizeSymbol(String instrumentId) {
         return instrumentId == null ? "" : instrumentId.trim().toUpperCase(Locale.ROOT);
     }
-
     private CandleResponse closeIfExpired(CandleResponse value) {
         if (value.status() == CandleStatus.CLOSED
                 || value.closeTime() == null
@@ -144,12 +131,8 @@ public class CandleHotCache {
                 value.quoteVolume(), value.tradeCount(), value.firstTradeId(), value.lastTradeId(),
                 value.firstSequence(), value.lastSequence(), CandleStatus.CLOSED, value.updatedAt());
     }
-
     private record BucketKey(String instrumentId, String period) {
     }
-
-    private record OldestEntry(BucketKey key,
-                               NavigableMap<Instant, CandleResponse> bucket,
-                               Map.Entry<Instant, CandleResponse> entry) {
+    private record OldestEntry(BucketKey key, NavigableMap<Instant, CandleResponse> bucket, Map.Entry<Instant, CandleResponse> entry) {
     }
 }

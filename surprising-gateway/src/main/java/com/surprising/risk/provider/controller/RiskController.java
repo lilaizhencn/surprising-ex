@@ -9,25 +9,17 @@ import com.surprising.risk.provider.service.RiskAeronGateway.RiskScanControlConf
 import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class RiskController {
     private final RiskService riskService;
     private final RiskRuntimeConfigService runtimeConfigService;
-
-    public RiskController(RiskService riskService,
-                          RiskRuntimeConfigService runtimeConfigService) {
+    public RiskController(RiskService riskService, RiskRuntimeConfigService runtimeConfigService) {
         this.riskService = riskService;
         this.runtimeConfigService = runtimeConfigService;
     }
-
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/account/latest")
     public RiskAccountSnapshotResponse latestAccountRisk(@RequestParam("userId") long userId,
                                                          @RequestParam("accountType") String accountType,
@@ -40,7 +32,6 @@ public class RiskController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/positions/latest")
     public RiskPositionQueryResponse latestPositionRisk(@RequestParam("userId") long userId) {
         try {
@@ -50,7 +41,6 @@ public class RiskController {
         }
         return riskService.latestPositions(userId);
     }
-
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/liquidation-candidates")
     public LiquidationCandidateQueryResponse liquidationCandidates(
             @RequestParam(value = "status", defaultValue = "NEW") String status,
@@ -63,13 +53,11 @@ public class RiskController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/admin/runtime-config")
     public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
         requireAdmin(adminUserId);
         return runtimeConfigService.current();
     }
-
     @PostMapping(RiskApiPaths.RISK_BASE_PATH + "/admin/runtime-config")
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @RequestBody RuntimeConfigUpdate request) {
@@ -84,15 +72,9 @@ public class RiskController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
-    public record RuntimeConfigUpdate(
-            Long expectedVersion,
-            Boolean calculationEnabled,
-            Long scanDelayMs,
-            Integer scanBatchSize,
+    public record RuntimeConfigUpdate(Long expectedVersion, Boolean calculationEnabled, Long scanDelayMs, Integer scanBatchSize,
             String reason) {
     }
-
     private static String requireAdmin(String adminUserId) {
         Guards.requireNonBlank(adminUserId, "admin user header is required");
         return adminUserId.trim();

@@ -17,17 +17,14 @@ import org.springframework.stereotype.Service;
 public class MatchingMarketDataService {
     private final ValkeyMarketData marketData;
     private final ProductLine product;
-
     @org.springframework.beans.factory.annotation.Autowired
     public MatchingMarketDataService(StringRedisTemplate redis, TradingOrderProperties properties) {
         this(new ValkeyMarketData(redis), properties.getProductLine());
     }
-
     public MatchingMarketDataService(ValkeyMarketData marketData, ProductLine product) {
         this.marketData = marketData;
         this.product = java.util.Objects.requireNonNull(product, "market product is required");
     }
-
     public OrderBookSnapshotResponse orderBookSnapshot(String instrumentId, int depth) {
         com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         if (depth == 0) depth = 30;
@@ -51,7 +48,6 @@ public class MatchingMarketDataService {
         return new OrderBookSnapshotResponse(normalized, book.exportSequence(), availableDepth,
                 bids, asks, Instant.ofEpochMilli(source.refreshedAt()));
     }
-
     private static OrderBookLevel toLevel(CoreBookLevelView level) {
         return new OrderBookLevel(level.priceTicks(), level.quantitySteps(), level.orderCount());
     }

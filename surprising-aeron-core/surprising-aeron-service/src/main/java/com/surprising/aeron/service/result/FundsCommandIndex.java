@@ -19,19 +19,15 @@ public final class FundsCommandIndex implements AutoCloseable {
     private int count;
     private Thread owner;
     private boolean closed;
-
     public void bindOwner() {
         Thread current = Thread.currentThread();
         if (owner == null) owner = current;
         else if (owner != current) throw new IllegalStateException("funds index belongs to bound owner thread");
     }
-
     private void assertOwner() {
         CoreGuards.rejectStateIf(owner != null && owner != Thread.currentThread(), "funds index belongs to bound owner thread");
     }
-
     public void assertHealthy() { if (closed) throw new IllegalStateException("funds command index is closed"); }
-
     public CommandFingerprint get(long msb, long lsb) {
         assertHealthy();
         assertOwner();
@@ -44,11 +40,9 @@ public final class FundsCommandIndex implements AutoCloseable {
         writeWord(bytes, 24, fingerprint3[slot]);
         return CommandFingerprint.fromBytes(bytes);
     }
-
     public CommandFingerprint get(UUID id) {
         return id == null ? null : get(id.getMostSignificantBits(), id.getLeastSignificantBits());
     }
-
     public Match match(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
@@ -57,7 +51,6 @@ public final class FundsCommandIndex implements AutoCloseable {
         if (occupied[slot] == 0) return Match.ABSENT;
         return sameFingerprint(slot, fingerprint) ? Match.SAME : Match.CONFLICT;
     }
-
     public void put(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
@@ -80,18 +73,15 @@ public final class FundsCommandIndex implements AutoCloseable {
         occupied[slot] = 1;
         count++;
     }
-
     public void put(UUID id, CommandFingerprint fingerprint) {
         CoreGuards.rejectIf(id == null, "funds identity is required");
         put(id.getMostSignificantBits(), id.getLeastSignificantBits(), fingerprint);
     }
-
     public void reserveNext() {
         assertHealthy();
         assertOwner();
         if (count >= occupied.length * 2 / 3) grow();
     }
-
     public void write(DataOutput output) throws IOException {
         assertHealthy();
         output.writeInt(count);
@@ -128,31 +118,26 @@ public final class FundsCommandIndex implements AutoCloseable {
             output.writeLong(fingerprint3[slot]);
         }
     }
-
     private int uuidByte(int slot, int pass) {
         long word = pass < 8 ? low[slot] : high[slot];
         return (int) (word >>> ((pass & 7) * 8)) & 0xff;
     }
-
     private static long readWord(CommandFingerprint fingerprint, int offset) {
         long word = 0;
         for (int i = 0; i < Long.BYTES; i++) word = (word << 8) | (fingerprint.byteAt(offset + i) & 0xffL);
         return word;
     }
-
     private static void writeWord(byte[] bytes, int offset, long word) {
         for (int i = Long.BYTES - 1; i >= 0; i--) {
             bytes[offset + i] = (byte) word;
             word >>>= 8;
         }
     }
-
     private boolean sameFingerprint(int slot, CommandFingerprint fingerprint) {
         return fingerprint0[slot] == readWord(fingerprint, 0) && fingerprint1[slot] == readWord(fingerprint, 8)
                 && fingerprint2[slot] == readWord(fingerprint, 16)
                 && fingerprint3[slot] == readWord(fingerprint, 24);
     }
-
     private static int locate(long msb, long lsb, long[] highs, long[] lows, byte[] entries) {
         int mask = entries.length - 1;
         long mixed = msb * 0x9E3779B97F4A7C15L ^ Long.rotateLeft(lsb, 29);
@@ -163,7 +148,6 @@ public final class FundsCommandIndex implements AutoCloseable {
         while (entries[slot] != 0 && (highs[slot] != msb || lows[slot] != lsb)) slot = (slot + 1) & mask;
         return slot;
     }
-
     private void grow() {
         CoreGuards.rejectStateIf(occupied.length >= 1 << 28, "funds command index capacity exhausted");
         int capacity = occupied.length << 1;
@@ -190,7 +174,6 @@ public final class FundsCommandIndex implements AutoCloseable {
         fingerprint3 = next3;
         occupied = nextOccupied;
     }
-
     @Override
     public void close() {
         if (closed) return;

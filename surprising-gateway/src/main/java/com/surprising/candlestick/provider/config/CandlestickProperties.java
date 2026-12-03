@@ -21,11 +21,8 @@ public class CandlestickProperties {
     private Flush flush = new Flush();
     private Query query = new Query();
     private Rocksdb rocksdb = new Rocksdb();
-
     public ProductLine getProductLine() { return kafka.getProductLine(); }
-
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-
     @Getter
     public static class Kafka {
         @Setter
@@ -44,7 +41,6 @@ public class CandlestickProperties {
         }
         private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
     }
-
     @Getter
     @Setter
     public static class Stream {
@@ -54,20 +50,17 @@ public class CandlestickProperties {
         private Duration dedupeRetention = Duration.ofDays(3);
         private int dedupeCleanupMaxEntries = 10000;
     }
-
     @Getter
     @Setter
     public static class Flush {
         private Duration interval = Duration.ofSeconds(1);
         private int maxBatchSize = 1000;
     }
-
     @Getter
     @Setter
     public static class Query {
         private int maxLimit = 1500;
     }
-
     @Getter
     @Setter
     public static class Rocksdb {

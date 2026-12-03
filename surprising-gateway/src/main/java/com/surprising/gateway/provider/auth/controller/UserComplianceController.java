@@ -28,7 +28,6 @@ public class UserComplianceController {
     private final AuthService authService;
     private final KycDocumentService documents;
     private final GatewayProperties properties;
-
     public UserComplianceController(ComplianceService complianceService, AuthService authService,
                                     KycDocumentService documents, GatewayProperties properties) {
         this.complianceService = complianceService;
@@ -36,12 +35,10 @@ public class UserComplianceController {
         this.documents = documents;
         this.properties = properties;
     }
-
     @GetMapping("/countries")
     public List<CountryRepository.Country> countries(@RequestHeader("Authorization") String auth) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.countries(auth));
     }
-
     @DeleteMapping("/kyc/documents/{documentId}")
     public ResponseEntity<Void> deleteDraft(@RequestHeader("Authorization") String auth, @PathVariable long documentId) {
         try {
@@ -53,32 +50,26 @@ public class UserComplianceController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/kyc")
     public KycProfile kyc(@RequestHeader("Authorization") String auth) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKyc(auth));
     }
-
     @GetMapping("/kyc/provider")
     public KycProviderInfo kycProvider(@RequestHeader("Authorization") String auth) {
         return run(HttpStatus.UNAUTHORIZED, null, () -> complianceService.userKycProviderInfo(auth));
     }
-
     @PostMapping("/kyc")
     public KycSubmissionResponse submitKyc(@RequestHeader("Authorization") String auth, @Valid @RequestBody KycSubmissionRequest req) {
         return run(() -> complianceService.submitUserKyc(auth, ComplianceRequestBinding.submission(req)));
     }
-
     @PostMapping("/kyc/simulation/complete")
     public KycProfile completeKycSimulation(@RequestHeader("Authorization") String auth, @Valid @RequestBody KycSimulationRequest req) {
         return run(() -> complianceService.completeKycSimulation(auth, req.decision().trim().toUpperCase(Locale.ROOT)));
     }
-
     @PostMapping("/kyc/session/refresh")
     public KycProviderSession refreshKycSession(@RequestHeader("Authorization") String auth) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.refreshUserKycSession(auth));
     }
-
     @PostMapping(value = "/kyc/webhooks/{provider}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> providerWebhook(@PathVariable String provider, @RequestHeader HttpHeaders headers, @RequestBody byte[] body) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.SERVICE_UNAVAILABLE, () -> {
@@ -86,7 +77,6 @@ public class UserComplianceController {
             return ResponseEntity.ok().build();
         });
     }
-
     @PostMapping(value = "/kyc/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public KycDocument uploadKycDocument(@RequestHeader("Authorization") String auth,
                                          @RequestParam("documentType") String documentType, @RequestPart("file") MultipartFile file) {
@@ -113,12 +103,10 @@ public class UserComplianceController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/kyc/documents")
     public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKycDocuments(auth));
     }
-
     @GetMapping("/kyc/documents/{documentId}")
     public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String auth, @PathVariable long documentId) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN,

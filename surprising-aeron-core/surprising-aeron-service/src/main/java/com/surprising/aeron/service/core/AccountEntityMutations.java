@@ -14,9 +14,7 @@ import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 /** 账户用户、余额、订单、预留、持仓、强平与风险快照写入变更协作器。 */
 final class AccountEntityMutations {
     private final AccountBook book;
-
     AccountEntityMutations(AccountBook book) { this.book = book; }
-
     void putUser(UserAccount user) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(user.userId());
@@ -34,7 +32,6 @@ final class AccountEntityMutations {
         book.publishUser(user.userId(), user);
         if (book.currentLaneCommandScope() == null) book.markUserChanged(user.userId());
     }
-
     void advanceUserRevision(long userId, long count) {
         CoreGuards.rejectIf(count <= 0, "revision advance must be positive");
         book.assertOwner();
@@ -49,7 +46,6 @@ final class AccountEntityMutations {
         UserAccount current = book.requireUser(userId);
         setUserState(userId, Math.addExact(current.revision(), count), current.positionMode());
     }
-
     void advanceUserRevision(AccountPartition lane, long userId, long count) {
         book.requireLaneAccess(lane, userId);
         if (count <= 0) return;
@@ -60,7 +56,6 @@ final class AccountEntityMutations {
         CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
         lane.matcherSettlementChanges().addUserRevision(lane.laneId(), userId, count);
     }
-
     void setUserState(long userId, long revision, CorePositionMode mode) {
         book.assertOwner();
         CoreGuards.rejectIf(userId <= 0 || revision < 0 || mode == null, "invalid runtime user");
@@ -77,7 +72,6 @@ final class AccountEntityMutations {
         book.publishUser(userId, updated);
         if (book.currentLaneCommandScope() == null) book.markUserChanged(userId);
     }
-
     void putBalance(AccountBalance balance) {
         book.assertOwner();
         long userId = balance.userId();
@@ -101,7 +95,6 @@ final class AccountEntityMutations {
             book.markUserChanged(userId);
         }
     }
-
     void putBalance(AccountPartition lane, AccountBalance balance) {
         book.requireLaneAccess(lane, balance.userId());
         if (lane.matcherSettlementChanges() == null) {
@@ -117,7 +110,6 @@ final class AccountEntityMutations {
         balances.put(balance.assetId(), balance);
         book.accountRollback.captureBalanceAfter(lane, balance.userId(), balance.assetId());
     }
-
     void putOrder(Order order) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(order.userId());
@@ -127,7 +119,6 @@ final class AccountEntityMutations {
         book.changedOrder(order.orderId(), order);
         book.markUserChanged(order.userId());
     }
-
     void putReservation(OrderFundsReservation reservation) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(reservation.userId());
@@ -153,7 +144,6 @@ final class AccountEntityMutations {
         book.markUserChanged(reservation.userId());
         if (previous != null) book.markUserChanged(previous.userId());
     }
-
     void replaceOrder(Order order) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(order.userId());
@@ -167,7 +157,6 @@ final class AccountEntityMutations {
             book.markUserChanged(order.userId());
         }
     }
-
     void replaceBalance(long userId, int assetId, long availableUnits, long lockedUnits) {
         book.assertOwner();
         AccountPartition scoped = book.currentLaneCommandScope();
@@ -187,16 +176,13 @@ final class AccountEntityMutations {
         book.markBalancesChanged();
         book.markUserChanged(userId);
     }
-
-    private void replaceBalanceInLane(AccountPartition lane, long userId, int assetId,
-            long availableUnits, long lockedUnits) {
+    private void replaceBalanceInLane(AccountPartition lane, long userId, int assetId, long availableUnits, long lockedUnits) {
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance current = balances == null ? null : balances.get(assetId);
         CoreGuards.rejectIf(current == null, "runtime balance is not registered");
         current.replace(availableUnits, lockedUnits);
         book.accountRollback.captureBalanceAfter(lane, userId, assetId);
     }
-
     void replaceBalance(AccountPartition lane, long userId, int assetId, long available, long locked) {
         book.requireLaneAccess(lane, userId);
         if (lane.matcherSettlementChanges() == null) {
@@ -206,7 +192,6 @@ final class AccountEntityMutations {
         book.accountRollback.captureBalanceBefore(lane, userId, assetId);
         replaceBalanceInLane(lane, userId, assetId, available, locked);
     }
-
     Position updatePositionInLane(AccountPartition lane, long positionKey, long userId, int symbolId, int assetId,
             CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
             long realizedPnlUnits, long positionMarginUnits, CoreMarginMode marginMode, CorePositionSide positionSide) {
@@ -215,8 +200,7 @@ final class AccountEntityMutations {
         Position current = lane.position(positionKey);
         if (current == null) {
             Position created = new Position(userId, symbolId, assetId, marginMode, positionSide,
-                    instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks,
-                    realizedPnlUnits, positionMarginUnits);
+                    instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
             lane.storePosition(positionKey, created.laneValue());
             AccountBook.indexPosition(lane, positionKey, created);
             book.publishPosition(lane, positionKey, created);
@@ -224,8 +208,7 @@ final class AccountEntityMutations {
         }
         boolean wasOpen = current.signedQuantitySteps() != 0;
         int oldSymbol = current.symbolId();
-        current.applyInPlace(instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks,
-                realizedPnlUnits, positionMarginUnits);
+        current.applyInPlace(instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
         boolean isOpen = current.signedQuantitySteps() != 0;
         if (wasOpen && (!isOpen || oldSymbol != current.symbolId()))
             PositionIndexOps.unindexOpenPosition(lane, positionKey, current.userId(), oldSymbol);
@@ -233,19 +216,16 @@ final class AccountEntityMutations {
         book.publishPosition(lane, positionKey, current);
         return current;
     }
-
     Order updateOrderInLane(AccountPartition lane, long orderId, long executed, long remaining, long feeUnits,
             long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision,
             long commitTimestamp, long commitPosition) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(lane == null, "order update must execute in its owning Account Lane");
-        Order order = lane.updateOrderInPlace(orderId, executed, remaining, feeUnits,
-                status, revision, commitTimestamp, commitPosition);
+        Order order = lane.updateOrderInPlace(orderId, executed, remaining, feeUnits, status, revision, commitTimestamp, commitPosition);
         order.executionValue(executedValueHigh, executedValueLow);
         book.publishOrder(lane, orderId, order);
         return order;
     }
-
     Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision,
             long commitTimestamp, long commitPosition) {
         lane.assertOwner();
@@ -254,7 +234,6 @@ final class AccountEntityMutations {
         book.publishOrder(lane, orderId, order);
         return order;
     }
-
     OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed,
             long nextReleased, boolean publish) {
         lane.assertOwner();
@@ -269,7 +248,6 @@ final class AccountEntityMutations {
         if (publish) book.publishReservation(lane, orderId, reservation);
         return reservation;
     }
-
     void replacePosition(long positionKey, Position position) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(position.userId());
@@ -288,7 +266,6 @@ final class AccountEntityMutations {
             if (previous != null) book.markUserChanged(previous.userId());
         }
     }
-
     void putLiquidation(RiskScanner.LiquidationOrder liquidation) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(liquidation.userId());
@@ -304,7 +281,6 @@ final class AccountEntityMutations {
         }
         book.markUserChanged(liquidation.userId());
     }
-
     void putRiskSnapshot(long positionKey, RiskMarginCalculator.Snapshot snapshot) {
         book.assertOwner();
         book.rejectUnsupportedOrderBatchMutation("risk snapshot");

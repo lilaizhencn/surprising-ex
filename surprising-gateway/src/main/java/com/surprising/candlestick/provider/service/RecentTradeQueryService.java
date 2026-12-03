@@ -7,8 +7,7 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,8 +22,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.utils.Utils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -42,15 +40,11 @@ public class RecentTradeQueryService {
     private Consumer<String, String> consumer;
     private boolean closed;
     private static final long QUERY_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(2);
-
     @Autowired
-    public RecentTradeQueryService(CandlestickProperties properties,
-                                   PublicTradeEventMapper tradeMapper, ObjectMapper mapper,
+    public RecentTradeQueryService(CandlestickProperties properties, PublicTradeEventMapper tradeMapper, ObjectMapper mapper,
                                    @Value("${spring.kafka.bootstrap-servers:localhost:9092}") String defaultBootstrapServers) {
-        this(properties, tradeMapper, mapper,
-                () -> new KafkaConsumer<>(consumerConfig(properties, defaultBootstrapServers)));
+        this(properties, tradeMapper, mapper, () -> new KafkaConsumer<>(consumerConfig(properties, defaultBootstrapServers)));
     }
-
     RecentTradeQueryService(CandlestickProperties properties, PublicTradeEventMapper tradeMapper,
                             ObjectMapper mapper, Supplier<Consumer<String, String>> consumerFactory) {
         this.properties = properties;
@@ -58,9 +52,7 @@ public class RecentTradeQueryService {
         this.mapper = mapper;
         this.consumerFactory = consumerFactory;
     }
-
     static Properties consumerConfig(CandlestickProperties properties) { return consumerConfig(properties, null); }
-
     static Properties consumerConfig(CandlestickProperties properties, String defaultBootstrapServers) {
         Properties config = new Properties();
         config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
@@ -74,7 +66,6 @@ public class RecentTradeQueryService {
         config.put(ConsumerConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, 2000);
         return config;
     }
-
     public List<RecentTrade> recent(String instrumentId, int limit) {
         Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "invalid instrumentId");
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("limit must be in [1,50]");
@@ -120,13 +111,11 @@ public class RecentTradeQueryService {
             consumerLock.unlock();
         }
     }
-
     private static Duration remaining(long deadline) {
         long nanos = deadline - System.nanoTime();
         if (nanos <= 0) throw new TimeoutException("recent trade query timed out");
         return Duration.ofNanos(nanos);
     }
-
     @PreDestroy
     public void close() {
         // Shutdown shares the ownership lock; an in-flight query has a bounded deadline.
@@ -141,7 +130,6 @@ public class RecentTradeQueryService {
             consumerLock.unlock();
         }
     }
-
     public record RecentTrade(String tradeId, long sequence, String instrumentId, String side,
                               BigDecimal price, BigDecimal quantity, long quantitySteps, Instant eventTime) {}
 }

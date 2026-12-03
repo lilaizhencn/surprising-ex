@@ -14,17 +14,13 @@ public class InstrumentLifecycleService {
     private final InstrumentService instrumentService;
     private final InstrumentLifecycleReadinessService readinessService;
     private final InstrumentProperties properties;
-
-    public InstrumentLifecycleService(InstrumentStorageService storageService,
-                                      InstrumentService instrumentService,
-                                      InstrumentLifecycleReadinessService readinessService,
-                                      InstrumentProperties properties) {
+    public InstrumentLifecycleService(InstrumentStorageService storageService, InstrumentService instrumentService,
+                                      InstrumentLifecycleReadinessService readinessService, InstrumentProperties properties) {
         this.storageService = storageService;
         this.instrumentService = instrumentService;
         this.readinessService = readinessService;
         this.properties = properties;
     }
-
     public void advanceLifecycle() {
         if (!properties.getLifecycle().isEnabled()) { return; }
         Instant now = Instant.now();
@@ -32,7 +28,6 @@ public class InstrumentLifecycleService {
         markExpiredContractsSettling(now, batchSize);
         closeSettledContracts(now, batchSize);
     }
-
     private void markExpiredContractsSettling(Instant now, int batchSize) {
         for (InstrumentResponse instrument : storageService.expiringContractsDue(now, batchSize)) {
             try {
@@ -43,7 +38,6 @@ public class InstrumentLifecycleService {
             }
         }
     }
-
     private void closeSettledContracts(Instant now, int batchSize) {
         for (InstrumentResponse instrument : storageService.settlingContractsDue(now, batchSize)) {
             try {
@@ -56,8 +50,7 @@ public class InstrumentLifecycleService {
                 log.info("Settling instrument is ready for settlement price confirmation: symbol={} version={}",
                         instrument.symbol(), instrument.changeId());
             } catch (Exception ex) {
-                log.error("Failed to close settled instrument: symbol={} version={}",
-                        instrument.symbol(), instrument.changeId(), ex);
+                log.error("Failed to close settled instrument: symbol={} version={}", instrument.symbol(), instrument.changeId(), ex);
             }
         }
     }

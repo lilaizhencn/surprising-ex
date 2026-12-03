@@ -13,15 +13,12 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPageRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedFundingPageRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public boolean insertOrVerify(CommittedFundingPage page) {
         var c = page.command();
         jdbc.advisoryLock(page.product().name() + ':' + c.instrumentId() + ':' + c.settlementId());
         Object[] args = {page.product().name(), page.clusterPosition(), c.instrumentId(), c.settlementId(),
-                c.cursorUserId(), page.progress().nextCursorUserId(), c.fundingRatePpm(),
-                page.progress().complete(), page.occurredAt()};
+                c.cursorUserId(), page.progress().nextCursorUserId(), c.fundingRatePpm(), page.progress().complete(), page.occurredAt()};
         int inserted = jdbc.update("""
                 INSERT INTO funding_settlement_pages(product_line,cluster_position,instrument_id,
                   settlement_id,cursor_user_id,next_cursor_user_id,funding_rate_ppm,complete,occurred_at_epoch_ms)

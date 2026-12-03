@@ -11,7 +11,6 @@ import tools.jackson.databind.JsonNode;
 
 public final class C2cModels {
     private C2cModels() {}
-
     public record C2cAd(UUID id,long makerUserId,UUID marketId,String side,BigDecimal price,long totalUnits,long availableUnits,
                   long reservedUnits,long completedUnits,long closedUnits,BigDecimal minFiat,BigDecimal maxFiat,
                   List<String> methods,List<UUID> accounts,int paymentWindowSeconds,String terms,int minCompleted,
@@ -30,27 +29,17 @@ public final class C2cModels {
     /** 订单双方可见的申诉时间线；不包含后台审批人与审批记录身份。 */
     public record C2cAppealTimeline(UUID appealId, long openerUserId, String reason, String status, String decision,
                                     String decisionReason, Instant createdAt, Instant resolvedAt) { }
-
     public record C2cAttachment(UUID id,long user,UUID order,UUID conversation,String purpose,String key,String mime,int bytes,String sha256,String name,String status) {}
-
     public record C2cAttachmentContent(byte[] bytes,String mime,String filename) {}
-
     public record C2cBondConfirmation(C2cMerchantBond bond,String intentStatus) { }
-
     public record C2cBondDeposit(UUID requestId,long policyRevision,String emailCode,String totpCode) { }
-
     public record C2cBondPolicy(String asset,long amountUnits,long assetScale,long revision) { }
-
     public record C2cBondPolicyChange(long revision,String asset,BigDecimal amount) { }
-
     public record C2cConfiguration(boolean enabled, long escrowUserId, long feeUserId, int maxActiveAds, long revision) { }
-
     public record C2cConfigurationChange(long revision,boolean enabled,int maxActiveAds) { }
-
     public record C2cConversation(UUID id,long low,long high,UUID orderId) {
         public long peer(long user) {return user==low?high:low;}
     }
-
     public record C2cFundTotals(String asset,BigDecimal escrow,BigDecimal fees) { }
 
     /** 市场配置与币种权威精度的只读投影，不保存第二份资产配置。 */
@@ -63,24 +52,18 @@ public final class C2cModels {
     public record C2cMarketChange(UUID marketId,long revision,String asset,String fiat,int fiatDecimals,boolean enabled,
                                   BigDecimal minFiat,BigDecimal maxFiat,BigDecimal minPrice,BigDecimal maxPrice,int buyerFeePpm,
                                   int paymentWindowSeconds,int maxOpenOrders,boolean requireKyc,int vipMinCompleted) { }
-
     public record C2cMerchant(long userId, String status, String tier, String application, String reviewReason,
                               String targetFiat, String targetAsset, boolean premiumVerified, boolean freezeCompensation,
                               String bdContact, long revision, Instant createdAt, Instant updatedAt) {
     }
-
     public record C2cMerchantBond(UUID id,long userId,UUID requestId,String asset,long amountUnits,String status,long assetScale) { }
-
     public record C2cMerchantStats(long userId, String nickname, String status, String tier,
                                    boolean premiumVerified, boolean freezeCompensation, long completed,
                                    long ended, long total, BigDecimal paidSeconds, BigDecimal releasedSeconds) {
     }
-
     public record C2cMessage(long id,UUID conversation,Long sender,UUID request,String text,UUID attachment,String kind,Instant createdAt) {}
-
     public record C2cOffer(C2cAd ad, String nickname, String tier, boolean premiumVerified, boolean freezeCompensation,
-                           long completed, long ended, long completedTotal,
-                           BigDecimal paidSeconds, BigDecimal releasedSeconds) {
+                           long completed, long ended, long completedTotal, BigDecimal paidSeconds, BigDecimal releasedSeconds) {
     }
 
     /** Controller已完成格式和范围校验的筛选；市场精度与VIP资格仍由业务Service判断。 */
@@ -90,7 +73,6 @@ public final class C2cModels {
         public enum Side { BUY, SELL }
         public enum Sort { PRICE, COMPLETED }
     }
-
     public record C2cOrder(UUID id,UUID quoteId,UUID adId,UUID marketId,long creatorUserId,long buyerUserId,long sellerUserId,
                      long quantityUnits,long feeUnits,BigDecimal fiatAmount,BigDecimal price,
                      UUID paymentAccountId,String paymentCiphertext,int paymentWindowSeconds,String terms,C2cOrderStatus status,
@@ -109,8 +91,7 @@ public final class C2cModels {
 
     /** SQL 中的订单流程；资产是否实际移动只由对应 Core 资金指令的已提交结果决定。 */
     public enum C2cOrderStatus {
-        RESERVING, PAYMENT_PENDING, PAID, APPEALED,
-        RELEASE_PENDING, REFUND_PENDING, COMPLETED, CANCELED, EXPIRED, FAILED;
+        RESERVING, PAYMENT_PENDING, PAID, APPEALED, RELEASE_PENDING, REFUND_PENDING, COMPLETED, CANCELED, EXPIRED, FAILED;
         public boolean terminal() { return this == COMPLETED || this == CANCELED || this == EXPIRED || this == FAILED; }
         public void requirePayment() { if (this != PAYMENT_PENDING) throw C2cProblem.conflict("当前订单不能标记付款"); }
         public void requireRelease() { if (this != PAID) throw C2cProblem.conflict("核对到账并确认付款状态后才能放币"); }
@@ -143,7 +124,6 @@ public final class C2cModels {
     /** 加密资料的持久格式，只由付款Service验证后转换为公开解密结果。 */
     public record C2cPaymentEnvelope(String purpose, String userId, String fiat, String methodCode,
                                      String holderName, String accountNumber, String bankName, UUID qrAttachmentId) { }
-
     public record C2cPaymentMethod(String code, String label, boolean enabled, List<String> currencies,
                                    boolean requiresBankName, boolean supportsQr, long revision) { }
 
@@ -153,13 +133,10 @@ public final class C2cModels {
     /** 本轮已锁定的预警及通知所需市场字段，仅在当前业务事务内使用。 */
     public record C2cPriceAlertTrigger(UUID id, long userId, UUID marketId, String asset, String fiat,
                                       String side, BigDecimal targetPrice) { }
-
     public record C2cQuickQuoteSpec(UUID marketId, C2cOfferFilter.Side side, BigDecimal amount,
                                     String methodCode, UUID paymentAccountId) { }
-
     public record C2cQuote(UUID id,long userId,UUID adId,long adRevision,long marketRevision,long quantityUnits,long feeUnits,
                      BigDecimal fiatAmount,BigDecimal price,UUID paymentAccountId,long accountRevision,Instant expiresAt) { }
-
     public record C2cReadPosition(long userId,long messageId,long eventId,long revision) {}
 
     /** 只读核对结果；期望值由已确认意图聚合，实际值来自SPOT权威账户查询，不保存派生余额。 */
@@ -168,7 +145,6 @@ public final class C2cModels {
         public record Asset(String asset,BigDecimal expectedEscrow,long actualEscrow,long escrowLocked,
                              BigDecimal expectedFees,long actualFees,long feeLocked,boolean matches) { }
     }
-
     public record C2cUserOrderFilter(Scope scope, UUID marketId, Side side, UUID orderId, int limit, int offset) {
         public enum Scope { ONGOING, APPEALED, ENDED, ALL }
         public enum Side { BUY, SELL, ALL }

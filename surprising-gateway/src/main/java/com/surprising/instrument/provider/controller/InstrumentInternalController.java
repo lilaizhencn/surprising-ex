@@ -8,11 +8,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Instrument 服务间只读入口，业务模块通过该入口获取完整聚合快照。 */
@@ -20,11 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping(InstrumentApiPaths.INTERNAL_BASE_PATH)
 public class InstrumentInternalController {
     private final InstrumentService instrumentService;
-
     public InstrumentInternalController(InstrumentService instrumentService) {
         this.instrumentService = instrumentService;
     }
-
     @GetMapping("/latest")
     public InstrumentResponse latest(@RequestParam("instrumentId") int instrumentId,
                                      @RequestParam(value = "productLine", required = false)
@@ -39,13 +33,11 @@ public class InstrumentInternalController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/trade-encoding")
     public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(@RequestParam ProductLine productLine,
             @RequestParam int instrumentId, @RequestParam long changeId) {
         return instrumentService.tradeEncoding(productLine,instrumentId,changeId);
     }
-
     @GetMapping("/list")
     public InstrumentQueryResponse list(@RequestParam(value = "type", required = false) InstrumentType type,
                                         @RequestParam(value = "status", required = false) InstrumentStatus status,
@@ -59,7 +51,6 @@ public class InstrumentInternalController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/snapshot")
     public InstrumentSnapshotResponse snapshot(@RequestParam(value = "productLine", required = false)
                                                String productLineValue,
@@ -73,7 +64,6 @@ public class InstrumentInternalController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     private ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.hasText(queryValue) ? queryValue : headerValue;
         if (Guards.isBlank(value)) { return null; }

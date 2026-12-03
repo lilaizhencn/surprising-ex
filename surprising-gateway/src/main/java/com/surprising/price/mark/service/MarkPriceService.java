@@ -8,8 +8,7 @@ import com.surprising.price.mark.model.MarkPriceModels.*;
 import com.surprising.realtime.api.RealtimeJsonPublisher;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,9 +22,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class MarkPriceService {
     private final RealtimeJsonPublisher realtime;
-
     private static final String SEQUENCE_MODULE = "price-mark";
-
     private final MarkPriceProperties properties;
     private final MarkPriceCalculator markPriceCalculator;
     private final MarkPriceCoordinationService coordinationService;
@@ -34,7 +31,6 @@ public class MarkPriceService {
     private final MarkPriceCorePublisher corePublisher;
     private final ApplicationEventPublisher eventPublisher;
     private final String nodeId;
-
     private final ConcurrentHashMap<String, IndexPriceEvent> indexPrices = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, PerpBookTickerEvent> bookTickers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, PerpTradeEvent> trades = new ConcurrentHashMap<>();
@@ -42,21 +38,15 @@ public class MarkPriceService {
     private final ConcurrentHashMap<String, BasisWindow> basisWindows = new ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicLong marketGeneration = new java.util.concurrent.atomic.AtomicLong();
     private volatile long restoredMarketGeneration;
-
-    public MarkPriceService(MarkPriceProperties properties,
-                            MarkPriceCalculator markPriceCalculator,
+    public MarkPriceService(MarkPriceProperties properties, MarkPriceCalculator markPriceCalculator,
                             MarkPriceCoordinationService coordinationService,
                             @Qualifier("markKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
-                            LatestMarkPriceCache latestMarkPriceCache,
-                            RealtimeJsonPublisher realtime,
+                            LatestMarkPriceCache latestMarkPriceCache, RealtimeJsonPublisher realtime,
                             MarkPriceCorePublisher corePublisher) {
-        this(properties, markPriceCalculator, coordinationService, kafkaTemplate,
-                latestMarkPriceCache, realtime, corePublisher, null);
+        this(properties, markPriceCalculator, coordinationService, kafkaTemplate, latestMarkPriceCache, realtime, corePublisher, null);
     }
-
     @org.springframework.beans.factory.annotation.Autowired
-    public MarkPriceService(MarkPriceProperties properties,
-                            MarkPriceCalculator markPriceCalculator,
+    public MarkPriceService(MarkPriceProperties properties, MarkPriceCalculator markPriceCalculator,
                             MarkPriceCoordinationService coordinationService,
                             @Qualifier("markKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
                             LatestMarkPriceCache latestMarkPriceCache,
@@ -73,28 +63,22 @@ public class MarkPriceService {
         this.latestMarkPriceCache = latestMarkPriceCache;
         this.nodeId = resolveNodeId(properties.getCoordination().getNodeId());
     }
-
     public void acceptIndexPrice(IndexPriceEvent event) {
         Guards.rejectIf(event == null || Guards.isBlank(event.instrumentId()), "index price event is required");
-        indexPrices.compute(event.instrumentId(),
-                (ignored, current) -> current == null || newer(event, current) ? event : current);
+        indexPrices.compute(event.instrumentId(), (ignored, current) -> current == null || newer(event, current) ? event : current);
     }
-
     Set<String> indexSymbols() { return Set.copyOf(indexPrices.keySet()); }
-
     public void acceptBookTicker(PerpBookTickerEvent event) {
         bookTickers.compute(event.instrumentId(), (instrumentId, current) -> current == null
                 || event.sequence() > current.sequence()
                 || event.sequence() == current.sequence() && !event.eventTime().isBefore(current.eventTime())
                 ? event : current);
     }
-
     public void acceptTrade(PerpTradeEvent event) {
         Guards.rejectIf(event == null || Guards.isBlank(event.instrumentId()), "trade event is required");
         trades.compute(event.instrumentId(),(instrumentId,current)->current==null || event.sequence()>current.sequence()
                 || event.sequence()==current.sequence() && !event.tradeTime().isBefore(current.tradeTime())?event:current);
     }
-
     public void acceptFundingRate(PerpFundingRateEvent event) {
         fundingRates.put(event.instrumentId(), event);
         if (realtime != null) {
@@ -114,7 +98,6 @@ public class MarkPriceService {
         basisWindows.clear();
         restoredMarketGeneration = generation;
     }
-
     public void publishMarkPrices() {
         Instant now = Instant.now();
         for (String instrumentId : symbols()) {
@@ -125,7 +108,6 @@ public class MarkPriceService {
             }
         }
     }
-
     private boolean publishSymbol(String instrumentId, Instant now) {
         IndexPriceEvent index = indexPrices.get(instrumentId);
         if (!fresh(index, now)) { return false; }
@@ -152,8 +134,7 @@ public class MarkPriceService {
         if (book != null) {
             BasisWindow window = basisWindows.computeIfAbsent(instrumentId, ignored -> new BasisWindow());
             window.add(now, markPriceCalculator.basis(index, book), properties.getCalculation().getBasisWindow());
-            basisAverage = window.average(now, properties.getCalculation().getBasisWindow(),
-                    properties.getCalculation().getScale());
+            basisAverage = window.average(now, properties.getCalculation().getBasisWindow(), properties.getCalculation().getScale());
         }
         long sequence = coordinationService.nextSequence(SEQUENCE_MODULE, instrumentId);
         MarkPriceEvent event = markPriceCalculator.calculate(instrumentId, sequence, index, book, trade,
@@ -164,8 +145,7 @@ public class MarkPriceService {
                 index.sequence(), trade == null ? null : trade.sequence());
         if (corePublisher != null) { corePublisher.publish(event); }
         MarkPricePublishedEvent publication = new MarkPricePublishedEvent(event, index, book, trade,
-                fundingRates.get(instrumentId), basisAverage,
-                properties.getCalculation().getBasisWindow().toSeconds(), now);
+                fundingRates.get(instrumentId), basisAverage, properties.getCalculation().getBasisWindow().toSeconds(), now);
         PricePublishedEvent publishedEvent = PricePublishedEvent.mark(publication);
         kafkaTemplate.send(properties.priceEventsTopic(), instrumentId, publishedEvent);
         if (eventPublisher != null) { eventPublisher.publishEvent(publishedEvent); }
@@ -186,7 +166,6 @@ public class MarkPriceService {
         var trade = marketAvailable ? trades.get(instrumentId) : null;
         return new MarketInputs(index, book, trade, fresh(index, now), fresh(book, now), usableLastTrade(trade, now));
     }
-
     private Set<String> symbols() {
         Set<String> symbols = ConcurrentHashMap.newKeySet();
         symbols.addAll(indexPrices.keySet());
@@ -194,47 +173,38 @@ public class MarkPriceService {
         symbols.addAll(trades.keySet());
         return symbols;
     }
-
     private boolean ownsSymbol(String instrumentId) {
         if (!properties.getCoordination().isEnabled()) { return true; }
-        return coordinationService.acquireLease(SEQUENCE_MODULE, instrumentId, nodeId,
-                properties.getCoordination().getLeaseDuration());
+        return coordinationService.acquireLease(SEQUENCE_MODULE, instrumentId, nodeId, properties.getCoordination().getLeaseDuration());
     }
-
     private boolean fresh(IndexPriceEvent event, Instant now) {
         return event != null
                 && event.indexPrice() != null
                 && usableIndexStatus(event.status())
                 && fresh(event.eventTime(), now);
     }
-
     private boolean usableIndexStatus(PriceStatus status) {
         return status == PriceStatus.HEALTHY || status == PriceStatus.DEGRADED;
     }
-
     private boolean fresh(PerpBookTickerEvent event, Instant now) {
         return event != null && event.bestBidPrice() != null && event.bestAskPrice() != null
                 && event.bestBidPrice().signum() > 0 && event.bestAskPrice().signum() > 0
                 && event.bestBidPrice().compareTo(event.bestAskPrice()) < 0 && fresh(event.eventTime(), now);
     }
-
     private boolean usableLastTrade(PerpTradeEvent event, Instant now) {
         // 最后一笔真实成交是事件状态，不是心跳；无新成交不能伪造一笔，也不能阻止市场恢复。
         return event != null && event.price() != null && event.price().signum() > 0
                 && event.tradeTime() != null && !event.tradeTime().isAfter(now.plusSeconds(1));
     }
-
     private boolean fresh(Instant eventTime, Instant now) {
         return eventTime != null && !eventTime.isAfter(now.plusSeconds(1)) && Duration.between(eventTime, now).compareTo(properties.getCalculation().getMaxInputAge()) <= 0;
     }
-
     private boolean newer(IndexPriceEvent candidate, IndexPriceEvent current) {
         return candidate.sequence() > current.sequence()
                 || candidate.sequence() == current.sequence()
                 && candidate.eventTime() != null
                 && (current.eventTime() == null || candidate.eventTime().isAfter(current.eventTime()));
     }
-
     private String resolveNodeId(String configured) {
         if (Guards.hasText(configured)) { return configured.trim(); }
         return "mark-" + UUID.randomUUID();

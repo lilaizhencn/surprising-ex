@@ -10,9 +10,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "surprising.realtime.enabled", havingValue = "true", matchIfMissing = true)
 public final class RealtimeWebSocketLeaseTask {
     private final RealtimeWebSocketDispatcher service;
-
     public RealtimeWebSocketLeaseTask(RealtimeWebSocketDispatcher service) { this.service = service; }
-
     @Scheduled(fixedDelay = 1000)
     public void heartbeat() { service.heartbeat(); }
 }

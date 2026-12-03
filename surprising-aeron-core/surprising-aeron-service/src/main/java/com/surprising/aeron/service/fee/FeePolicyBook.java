@@ -12,9 +12,7 @@ import java.util.TreeMap;
 public final class FeePolicyBook {
     public static final FeePolicyBook EMPTY = new FeePolicyBook(new CoreFeePolicyState[0]);
     private final CoreFeePolicyState[] policies;
-
     private FeePolicyBook(CoreFeePolicyState[] policies) { this.policies = policies; Arrays.sort(policies); }
-
     public static FeePolicyBook from(Map<Long, CoreFeePolicyState> values) {
         CoreGuards.rejectIf(values == null, "fee policies are required");
         values.forEach((id, policy) -> {
@@ -22,7 +20,6 @@ public final class FeePolicyBook {
         });
         return values.isEmpty() ? EMPTY : new FeePolicyBook(values.values().toArray(CoreFeePolicyState[]::new));
     }
-
     public FeePolicyBook upsert(CoreFeePolicyState next) {
         int found = -1;
         for (int i = 0; i < policies.length; i++) {
@@ -42,13 +39,11 @@ public final class FeePolicyBook {
         updated[found < 0 ? policies.length : found] = next;
         return new FeePolicyBook(updated);
     }
-
     public CoreFeePolicyState select(long userId, String instrumentId, long clusterTimestamp) {
         for (CoreFeePolicyState policy : policies)
             if (policy.effective(userId, instrumentId, clusterTimestamp)) return policy;
         return null;
     }
-
     public Map<Long, CoreFeePolicyState> snapshot() {
         TreeMap<Long, CoreFeePolicyState> values = new TreeMap<>();
         for (CoreFeePolicyState policy : policies) values.put(policy.policyId(), policy);

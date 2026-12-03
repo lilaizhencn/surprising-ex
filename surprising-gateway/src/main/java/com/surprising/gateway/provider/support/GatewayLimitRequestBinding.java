@@ -19,7 +19,6 @@ public final class GatewayLimitRequestBinding {
     private final ObjectMapper json;
     public GatewayLimitRequestBinding(ObjectMapper json) { this.json = json; }
     public record Request(Group group, ProductLine product, int cost) {}
-
     public Group group(HttpServletRequest request) {
         if (request.getAttribute(CACHED_GROUP) instanceof Group cached) { return cached; }
         String path = request.getRequestURI().toLowerCase(Locale.ROOT);
@@ -42,7 +41,6 @@ public final class GatewayLimitRequestBinding {
         request.setAttribute(CACHED_GROUP, resolved);
         return resolved;
     }
-
     public boolean isLogin(HttpServletRequest request) {
         String path = request.getRequestURI();
         if (path.startsWith("/api/v1/telegram/bot/")) { return false; }
@@ -75,7 +73,6 @@ public final class GatewayLimitRequestBinding {
         }
         return cost;
     }
-
     private static boolean isLimitOrDepthParam(String query, int start, int separator) {
         int nameLen = separator - start;
         if (nameLen == 5 && (query.regionMatches(start, "limit", 0, 5) || query.regionMatches(start, "depth", 0, 5))) {
@@ -87,7 +84,6 @@ public final class GatewayLimitRequestBinding {
         }
         return false;
     }
-
     public Request bind(HttpServletRequest request) {
         Group group = group(request);
         ProductLine product = (ProductLine) request.getAttribute(GatewayProductSelection.RESOLVED_PRODUCT);
@@ -124,7 +120,6 @@ public final class GatewayLimitRequestBinding {
         }
         return new Request(group, product, cost);
     }
-
     public static byte[] body(HttpServletRequest request) {
         Object prepared = request.getAttribute(CachedRequestBody.BODY);
         if (prepared instanceof byte[] bytes) return bytes;

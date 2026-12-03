@@ -9,8 +9,7 @@ import com.surprising.trading.order.model.GridStrategyModels.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,7 +22,6 @@ public class GridStrategyService {
     private static final String STATUS_RUNNING = "RUNNING";
     private static final String STATUS_PLACED = "PLACED";
     private static final String STATUS_FILLED = "FILLED";
-
     private final OrderService orderService;
     private final AtomicLong strategyIdGenerator = new AtomicLong(System.currentTimeMillis() % 10000000);
     private final AtomicLong orderSequence = new AtomicLong(0);
@@ -31,7 +29,6 @@ public class GridStrategyService {
     private final Map<Long, List<GridLevel>> strategyLevels = new ConcurrentHashMap<>();
     private final Map<String, String> levelClientOrderIds = new ConcurrentHashMap<>();
     private final AtomicBoolean reconciling = new AtomicBoolean(false);
-
     public GridStrategyService(OrderService orderService) { this.orderService = orderService; }
 
     /**
@@ -59,10 +56,8 @@ public class GridStrategyService {
             long orderId = 0L;
             String status = "PENDING";
             try {
-                PlaceOrderRequest orderRequest = new PlaceOrderRequest(
-                        userId, clientOrderId, request.instrumentId(),
-                        side, OrderType.LIMIT, TimeInForce.GTC,
-                        price, qty, MarginMode.CROSS, PositionSide.NET,
+                PlaceOrderRequest orderRequest = new PlaceOrderRequest(userId, clientOrderId, request.instrumentId(),
+                        side, OrderType.LIMIT, TimeInForce.GTC, price, qty, MarginMode.CROSS, PositionSide.NET,
                         false, true // 默认 post-only 做流动性挂单
                 );
                 OrderResponse response = orderService.place(orderRequest);
@@ -75,11 +70,9 @@ public class GridStrategyService {
             }
             levels.add(new GridLevel(i, price, side.name(), qty, orderId, status));
         }
-        GridStrategyRecord record = new GridStrategyRecord(
-                strategyId, userId, request.instrumentId(), productLine,
+        GridStrategyRecord record = new GridStrategyRecord(strategyId, userId, request.instrumentId(), productLine,
                 request.lowerPriceTicks(), request.upperPriceTicks(),
-                request.gridCount(), request.isArithmetic(), request.totalInvestmentUnits(),
-                "ACTIVE", 0L, 0, Instant.now()
+                request.gridCount(), request.isArithmetic(), request.totalInvestmentUnits(), "ACTIVE", 0L, 0, Instant.now()
         );
         strategies.put(strategyId, record);
         strategyLevels.put(strategyId, levels);
@@ -188,7 +181,6 @@ public class GridStrategyService {
             reconciling.set(false);
         }
     }
-
     void reconcileStrategy(long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
         List<GridLevel> levels = strategyLevels.get(strategyId);
@@ -222,13 +214,11 @@ public class GridStrategyService {
             strategies.put(strategyId, new GridStrategyRecord(
                     record.strategyId(), record.userId(), record.instrumentId(), record.productLine(),
                     record.lowerPriceTicks(), record.upperPriceTicks(), record.gridCount(),
-                    record.isArithmetic(), record.totalInvestmentUnits(),
-                    record.status(), record.totalProfitUnits() + profitDelta,
+                    record.isArithmetic(), record.totalInvestmentUnits(), record.status(), record.totalProfitUnits() + profitDelta,
                     record.matchedTradeCount() + matchedDelta, record.createdAt()
             ));
         }
     }
-
     private OrderResponse queryLevelOrder(long userId, long strategyId, int levelIndex) {
         String clientOrderId = levelClientOrderIds.get(levelKey(strategyId, levelIndex));
         if (clientOrderId == null) { return null; }
@@ -236,7 +226,6 @@ public class GridStrategyService {
             return orderService.getByClientOrderId(userId, clientOrderId, null);
         } catch (Exception ex) { return null; }
     }
-
     private void placeCounterGridOrder(GridStrategyRecord record, List<GridLevel> levels, int filledIndex) {
         GridLevel level = levels.get(filledIndex);
         boolean filledBuy = OrderSide.BUY.name().equalsIgnoreCase(level.side());
@@ -248,26 +237,20 @@ public class GridStrategyService {
         String nextClientId = "grid-" + record.strategyId() + "-" + counterIdx + "-" + orderSequence.incrementAndGet();
         levelClientOrderIds.put(levelKey(record.strategyId(), counterIdx), nextClientId);
         try {
-            OrderResponse placed = orderService.place(new PlaceOrderRequest(
-                    record.userId(), nextClientId, record.instrumentId(),
-                    counterSide, OrderType.LIMIT, TimeInForce.GTC,
-                    target.priceTicks(), target.quantitySteps(),
+            OrderResponse placed = orderService.place(new PlaceOrderRequest(record.userId(), nextClientId, record.instrumentId(),
+                    counterSide, OrderType.LIMIT, TimeInForce.GTC, target.priceTicks(), target.quantitySteps(),
                     MarginMode.CROSS, PositionSide.NET, false, true
             ));
             if (placed != null && placed.orderId() > 0) {
-                levels.set(counterIdx, new GridLevel(
-                        target.levelIndex(), target.priceTicks(), counterSide.name(),
+                levels.set(counterIdx, new GridLevel(target.levelIndex(), target.priceTicks(), counterSide.name(),
                         target.quantitySteps(), placed.orderId(), STATUS_PLACED
                 ));
             }
         } catch (Exception ex) {
-            log.warn("Failed to place counter grid order strategyId={} level={}: {}",
-                    record.strategyId(), counterIdx, ex.getMessage());
+            log.warn("Failed to place counter grid order strategyId={} level={}: {}", record.strategyId(), counterIdx, ex.getMessage());
         }
     }
-
     private static String levelKey(long strategyId, int levelIndex) { return strategyId + ":" + levelIndex; }
-
     public List<Long> generatePriceGrid(long lower, long upper, int count, boolean isArithmetic) {
         List<Long> grid = new ArrayList<>(count);
         if (isArithmetic) {

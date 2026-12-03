@@ -31,12 +31,10 @@ public final class TriggerOrderIndex {
     private final Map<PriceKey, TriggerPriceBuckets> idsByPrice = new java.util.HashMap<>();
     private final Long2ObjectAVLTreeMap<LongSortedSet> idsByExpiry = new Long2ObjectAVLTreeMap<>();
     private final Long2ObjectOpenHashMap<TriggerRoute> valuesById = new Long2ObjectOpenHashMap<>();
-
     private static LongSortedSet descendingIds() { return new LongAVLTreeSet(LongComparators.OPPOSITE_COMPARATOR); }
 
     /** 不可变候选路由，保存身份、状态、价格与追踪条件及取消修订可用标志。 */
-    public record TriggerRoute(long triggerOrderId, long userId, int instrumentId,
-            String ocoGroupId, CoreMarginMode marginMode,
+    public record TriggerRoute(long triggerOrderId, long userId, int instrumentId, String ocoGroupId, CoreMarginMode marginMode,
             CorePositionSide positionSide, CoreTriggerOrderStatus status, long expiresAtEpochMillis,
             CoreTriggerPriceSource priceSource, CoreTriggerOrderType triggerType,
             com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerCondition triggerCondition, long triggerPriceTicks,
@@ -52,56 +50,43 @@ public final class TriggerOrderIndex {
                     value.revision() < Long.MAX_VALUE);
         }
     }
-
     public TriggerRoute route(long id) { return valuesById.get(id); }
-
     public TriggerOrderIndex(TradingCoreState state) { state.triggerOrders().values().forEach(this::add); }
-
     public Set<Long> ids(String instrumentId) {
         LongSortedSet ids = idsBySymbol.get(InstrumentIds.parse(instrumentId));
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public Set<Long> ids() { return LongSortedSets.unmodifiable(allIds); }
-
     public Set<Long> idsBefore(long before) { return LongSortedSets.unmodifiable(allIds.tailSet(before)); }
-
     public Set<Long> ids(CoreTriggerOrderStatus status) {
         LongSortedSet ids = idsByStatus.get(status);
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public Set<Long> ids(String instrumentId, CoreTriggerOrderStatus status) {
         Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(InstrumentIds.parse(instrumentId));
         LongSortedSet ids = byStatus == null ? null : byStatus.get(status);
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public LongSortedSet ids(long userId) {
         LongSortedSet ids = idsByUser.get(userId);
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public long maxPendingId(String instrumentId) {
         Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(InstrumentIds.parse(instrumentId));
         LongSortedSet pending = byStatus == null ? null : byStatus.get(CoreTriggerOrderStatus.PENDING);
         return pending == null || pending.isEmpty() ? 0 : pending.firstLong();
     }
-
-    public TriggerCandidatePage candidatesPage(String instrumentId, long markPriceTicks,
-                                                int phase, long priceCursor, long orderCursor,
+    public TriggerCandidatePage candidatesPage(String instrumentId, long markPriceTicks, int phase, long priceCursor, long orderCursor,
                                                 long upperTriggerId, int limit) {
         return candidatesPage(instrumentId, CoreTriggerPriceSource.MARK, markPriceTicks, phase,
                 priceCursor, orderCursor, upperTriggerId, limit);
     }
-
     public TriggerCandidatePage candidatesPage(String instrumentId, CoreTriggerPriceSource source,
                                                 long markPriceTicks, int phase, long priceCursor,
                                                 long orderCursor, long upperTriggerId, int limit) {
         return candidatesPage(InstrumentIds.parse(instrumentId), source, markPriceTicks, phase,
                 priceCursor, orderCursor, upperTriggerId, limit);
     }
-
     public TriggerCandidatePage candidatesPage(int instrumentId, CoreTriggerPriceSource source,
                                                 long markPriceTicks, int phase, long priceCursor,
                                                 long orderCursor, long upperTriggerId, int limit) {
@@ -138,14 +123,12 @@ public final class TriggerOrderIndex {
         }
         return page(result, PHASE_COMPLETE, 0, 0, true);
     }
-
     public static final int PHASE_GREATER_OR_EQUAL = 0;
     public static final int PHASE_LESS_OR_EQUAL = 1;
     public static final int PHASE_TRAILING_GREATER_OR_EQUAL = 2;
     public static final int PHASE_TRAILING_LESS_OR_EQUAL = 3;
     public static final int PHASE_TRAILING_ALWAYS = 4;
     public static final int PHASE_COMPLETE = 5;
-
     private static LongBidirectionalIterator priceIterator(Long2ObjectAVLTreeMap<LongSortedSet> buckets,
             long mark, int phase, long cursor, long orderCursor) {
         boolean ascending = phase == PHASE_LESS_OR_EQUAL || phase == PHASE_TRAILING_GREATER_OR_EQUAL;
@@ -163,7 +146,6 @@ public final class TriggerOrderIndex {
             iterator.previousLong();
         return iterator;
     }
-
     private static long appendBucket(ImmutableLongArrayList.Builder result, LongSortedSet ids,
                                      long upperTriggerId, long orderCursor, int limit) {
         if (orderCursor <= 0) return 0;
@@ -176,16 +158,13 @@ public final class TriggerOrderIndex {
         }
         return last;
     }
-
     private static TriggerCandidatePage page(ImmutableLongArrayList.Builder result, int nextPhase,
-                                              long nextPriceCursor, long nextOrderCursor,
-                                              boolean complete) {
+                                              long nextPriceCursor, long nextOrderCursor, boolean complete) {
         return new TriggerCandidatePage(result.freeze(), nextPhase, nextPriceCursor, nextOrderCursor, complete);
     }
 
     /** 一页固定 ID 与单来源续步游标。 */
-    public record TriggerCandidatePage(List<Long> ids, int nextPhase, long nextPriceCursor,
-                                       long nextOrderCursor, boolean complete) {
+    public record TriggerCandidatePage(List<Long> ids, int nextPhase, long nextPriceCursor, long nextOrderCursor, boolean complete) {
         public TriggerCandidatePage {
             ids = ids == null || ids.isEmpty() ? List.of()
                     : ids instanceof ImmutableLongArrayList ? ids : List.copyOf(ids);
@@ -199,7 +178,6 @@ public final class TriggerOrderIndex {
             return new TriggerCandidatePage(List.of(), PHASE_COMPLETE, 0, 0, true);
         }
     }
-
     public Set<Long> expired(long epochMillis, int limit) {
         if (epochMillis <= 0 || limit <= 0) return Set.of();
         LongSortedSet result = new LongAVLTreeSet();
@@ -213,37 +191,28 @@ public final class TriggerOrderIndex {
         }
         return LongSortedSets.unmodifiable(result);
     }
-
     public Set<Long> ids(long userId, String instrumentId, CoreMarginMode marginMode, CorePositionSide positionSide) {
-        LongSortedSet ids = idsByPosition.get(new TriggerPositionKey(userId,
-                InstrumentIds.parse(instrumentId), marginMode, positionSide));
+        LongSortedSet ids = idsByPosition.get(new TriggerPositionKey(userId, InstrumentIds.parse(instrumentId), marginMode, positionSide));
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public LongSortedSet ocoSiblingsDescending(CoreTriggerOrderState order) {
         if (order.ocoGroupId().isEmpty()) return LongSortedSets.EMPTY_SET;
         LongSortedSet ids = idsByOco.get(new TriggerOcoKey(order.userId(),
-                order.instrument().instrumentIdValue(), order.marginMode(), order.positionSide(),
-                order.ocoGroupId()));
+                order.instrument().instrumentIdValue(), order.marginMode(), order.positionSide(), order.ocoGroupId()));
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public LongSortedSet ocoSiblingsDescending(TriggerRoute order) {
         if (order.ocoGroupId().isEmpty()) return LongSortedSets.EMPTY_SET;
-        LongSortedSet ids = idsByOco.get(new TriggerOcoKey(order.userId(),
-                order.instrumentId(), order.marginMode(), order.positionSide(),
+        LongSortedSet ids = idsByOco.get(new TriggerOcoKey(order.userId(), order.instrumentId(), order.marginMode(), order.positionSide(),
                 order.ocoGroupId()));
         return ids == null ? LongSortedSets.EMPTY_SET : LongSortedSets.unmodifiable(ids);
     }
-
     public void apply(long id, CoreTriggerOrderState current) {
         TriggerRoute previous = valuesById.remove(id);
         if (previous != null) remove(previous, id);
         if (current != null) add(current);
     }
-
     private void add(CoreTriggerOrderState order) { add(TriggerRoute.from(order)); }
-
     private void add(TriggerRoute order) {
         long userId = order.userId();
         int instrumentId = order.instrumentId();
@@ -255,8 +224,7 @@ public final class TriggerOrderIndex {
                 .computeIfAbsent(order.status(), ignored -> descendingIds()).add(id);
         idsByStatus.computeIfAbsent(order.status(), ignored -> descendingIds()).add(id);
         idsByUser.computeIfAbsent(userId, ignored -> descendingIds()).add(id);
-        idsByPosition.computeIfAbsent(new TriggerPositionKey(userId,
-                instrumentId, order.marginMode(), order.positionSide()),
+        idsByPosition.computeIfAbsent(new TriggerPositionKey(userId, instrumentId, order.marginMode(), order.positionSide()),
                 ignored -> new LongAVLTreeSet()).add(id);
         if (order.status() == CoreTriggerOrderStatus.PENDING && !order.ocoGroupId().isEmpty()) {
             idsByOco.computeIfAbsent(new TriggerOcoKey(userId, instrumentId,
@@ -277,7 +245,6 @@ public final class TriggerOrderIndex {
             }
         }
     }
-
     private void remove(TriggerRoute order, long id) {
         long userId = order.userId();
         int instrumentId = order.instrumentId();
@@ -306,16 +273,14 @@ public final class TriggerOrderIndex {
             statusIds.remove(id);
             if (statusIds.isEmpty()) idsByStatus.remove(order.status());
         }
-        TriggerPositionKey positionKey = new TriggerPositionKey(userId,
-                instrumentId, order.marginMode(), order.positionSide());
+        TriggerPositionKey positionKey = new TriggerPositionKey(userId, instrumentId, order.marginMode(), order.positionSide());
         LongSortedSet positionIds = idsByPosition.get(positionKey);
         if (positionIds != null) {
             positionIds.remove(id);
             if (positionIds.isEmpty()) idsByPosition.remove(positionKey);
         }
         if (!order.ocoGroupId().isEmpty()) {
-            TriggerOcoKey ocoKey = new TriggerOcoKey(userId, instrumentId,
-                    order.marginMode(), order.positionSide(), order.ocoGroupId());
+            TriggerOcoKey ocoKey = new TriggerOcoKey(userId, instrumentId, order.marginMode(), order.positionSide(), order.ocoGroupId());
             LongSortedSet ocoIds = idsByOco.get(ocoKey);
             if (ocoIds != null) {
                 ocoIds.remove(id);
@@ -358,7 +323,6 @@ public final class TriggerOrderIndex {
         private final Long2ObjectAVLTreeMap<LongSortedSet> trailingLessOrEqual = new Long2ObjectAVLTreeMap<>();
         private final LongSortedSet trailingAlways = descendingIds();
     }
-
     private static void indexTrailing(TriggerPriceBuckets price, TriggerRoute order) {
         boolean sell = order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL;
         if (order.activatedAtEpochMillis() > 0) {
@@ -366,8 +330,7 @@ public final class TriggerOrderIndex {
             if (base > 0 && order.callbackRatePpm() > 0) {
                 long delta = Math.floorDiv(Math.multiplyExact(base, order.callbackRatePpm()), 1_000_000L);
                 long threshold = sell ? Math.subtractExact(base, delta) : Math.addExact(base, delta);
-                addPriceId(sell ? price.trailingGreaterOrEqual : price.trailingLessOrEqual, threshold,
-                        order.triggerOrderId());
+                addPriceId(sell ? price.trailingGreaterOrEqual : price.trailingLessOrEqual, threshold, order.triggerOrderId());
                 return;
             }
         }
@@ -378,7 +341,6 @@ public final class TriggerOrderIndex {
         }
         price.trailingAlways.add(order.triggerOrderId());
     }
-
     private static void removeTrailing(TriggerPriceBuckets price, TriggerRoute order, long id) {
         boolean sell = order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL;
         if (order.activatedAtEpochMillis() > 0) {
@@ -391,17 +353,14 @@ public final class TriggerOrderIndex {
             }
         }
         if (order.activationPriceTicks() > 0) {
-            removePriceId(sell ? price.trailingLessOrEqual : price.trailingGreaterOrEqual,
-                    order.activationPriceTicks(), id);
+            removePriceId(sell ? price.trailingLessOrEqual : price.trailingGreaterOrEqual, order.activationPriceTicks(), id);
             return;
         }
         price.trailingAlways.remove(id);
     }
-
     private static void addPriceId(Long2ObjectAVLTreeMap<LongSortedSet> map, long price, long id) {
         map.computeIfAbsent(price, ignored -> descendingIds()).add(id);
     }
-
     private static void removePriceId(Long2ObjectAVLTreeMap<LongSortedSet> map, long price, long id) {
         LongSortedSet ids = map.get(price);
         if (ids == null) return;
@@ -410,12 +369,10 @@ public final class TriggerOrderIndex {
     }
 
     /** 精确定位用户同标的、保证金模式及持仓方向的触发集合键。 */
-    private record TriggerPositionKey(long userId, int instrumentId, CoreMarginMode marginMode,
-                                      CorePositionSide positionSide) {}
+    private record TriggerPositionKey(long userId, int instrumentId, CoreMarginMode marginMode, CorePositionSide positionSide) {}
 
     /** OCO 分组键，同组只在相同用户、标的及持仓腿内联动。 */
-    private record TriggerOcoKey(long userId, int instrumentId, CoreMarginMode marginMode,
-                                 CorePositionSide positionSide, String groupId) {}
+    private record TriggerOcoKey(long userId, int instrumentId, CoreMarginMode marginMode, CorePositionSide positionSide, String groupId) {}
 
     /** 标的整数身份与行情来源组合，防止不同价格来源共用候选树。 */
     private record PriceKey(int instrumentId, CoreTriggerPriceSource source) {}

@@ -19,7 +19,6 @@ public class ProductTransferSecurityService {
     private final WithdrawalValuationClient valuationClient;
     private final SensitiveActionVerificationService verificationService;
     private final AssetRepository assets;
-
     public void requireIfNeeded(long userId, ProductTransferAmount transfer, String emailCode, String totpCode, Instant now) {
         var asset = assets.byAccountingCode(transfer.asset())
                 .orElseThrow(() -> new IllegalArgumentException("transfer asset is not supported"));

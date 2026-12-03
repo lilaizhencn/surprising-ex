@@ -24,7 +24,6 @@ public class LoginVerificationService {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
     private static final Pattern PHONE_PATTERN = Pattern.compile("\\+[1-9][0-9]{6,14}");
     private static final Set<String> SETTING_METHODS = Set.of("EMAIL", "PHONE", "TOTP");
-
     private final LoginChallengeRepository challenges;
     private final AuthPersistenceService users;
     private final LoginFactorRepository factorRows;
@@ -35,7 +34,6 @@ public class LoginVerificationService {
     private final EmailMessageSender email;
     private final ObjectProvider<SmsMessageSender> sms;
     private final PasswordHasher passwordHasher;
-
     public LoginVerificationService(LoginChallengeRepository challenges, LoginFactorRepository factors,
                                     GatewayUserRepository userRows, GatewayUserMfaRepository mfa,
                                     AuthPersistenceService users, GatewayProperties properties, TotpService totp,
@@ -51,7 +49,6 @@ public class LoginVerificationService {
         this.sms = sms;
         this.passwordHasher = passwordHasher;
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public ChallengeResponse begin(long userId, String checkedPasswordHash, Instant now) {
         userRows.lockForUpdate(userId);
@@ -61,7 +58,6 @@ public class LoginVerificationService {
         List<Method> methods = methods(userId);
         return methods.isEmpty() ? null : issue(userId, "LOGIN", methods, null, true, now);
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public long verify(VerifyRequest request, Instant now) {
         var challenge = active(request.challengeToken(), "LOGIN", now);
@@ -73,7 +69,6 @@ public class LoginVerificationService {
         challenges.consume(challenge.tokenHash());
         return challenge.userId();
     }
-
     private void verifyCodes(LoginVerificationRows.Challenge c, VerifyRequest req, Instant now, boolean login) {
         long step = -1;
         boolean valid = true;
@@ -95,7 +90,6 @@ public class LoginVerificationService {
             throw new VerificationFailure("LOGIN_VERIFICATION_INVALID");
         }
     }
-
     public List<Method> methods(long userId) {
         var cred = users.credential(userId).orElseThrow(() -> new VerificationFailure("LOGIN_CHALLENGE_EXPIRED"));
         List<Method> methods = new ArrayList<>();
@@ -113,7 +107,6 @@ public class LoginVerificationService {
         if (enrolled) methods.add(new Method("TOTP", null));
         return List.copyOf(methods);
     }
-
     public List<Setting> settings(long userId) {
         var factors = factorRows.factors(userId);
         var cred = users.credential(userId).orElseThrow();
@@ -128,27 +121,22 @@ public class LoginVerificationService {
         result.add(new Setting("TOTP", verified, verified && mfaCred.enabled(), null));
         return List.copyOf(result);
     }
-
     public void verifySettingPassword(long userId, String method, String currentPassword) {
         verifySettingPassword(userId, method, currentPassword, Instant.now(), null);
     }
-
     public void verifySettingPassword(long userId, String method, String currentPassword, Instant now, Instant authenticatedAt) {
         requireSettingMethod(method);
         requirePassword(userId, currentPassword, now, authenticatedAt);
     }
-
     public PrimaryAuthentication primaryAuthentication(long userId, Instant now, Instant authenticatedAt) {
         boolean pwdRequired = users.credential(userId).orElseThrow().passwordHash() != null;
         return new PrimaryAuthentication(pwdRequired, !pwdRequired && !recent(authenticatedAt, now),
                 pwdRequired || authenticatedAt == null ? null : authenticatedAt.plusSeconds(300));
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public BindingResponse beginBinding(long userId, String method, SettingRequest request, Instant now) {
         return beginBinding(userId, method, request, now, null);
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public BindingResponse beginBinding(long userId, String method, SettingRequest req, Instant now, Instant authenticatedAt) {
         requireSettingMethod(method);
@@ -194,7 +182,6 @@ public class LoginVerificationService {
         String uri = enrollmentSecret == null ? null : totp.provisioningUri(account.email() == null ? account.username() : account.email(), enrollmentSecret);
         return new BindingResponse(challenge, enrollmentSecret, uri, uri == null ? null : totp.qrCodeDataUrl(uri));
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public ChallengeResponse resendBindingCode(long userId, String method, ResendRequest request, Instant now) {
         requireSettingMethod(method);
@@ -217,12 +204,10 @@ public class LoginVerificationService {
             throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
         return issue(userId, method, required, c.destination(), true, now);
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public void confirmBinding(long userId, String method, SettingConfirmation request, Instant now) {
         confirmBinding(userId, method, request, now, null);
     }
-
     @Transactional(noRollbackFor = VerificationFailure.class)
     public void confirmBinding(long userId, String method, SettingConfirmation req, Instant now, Instant authenticatedAt) {
         requireSettingMethod(method);
@@ -248,7 +233,6 @@ public class LoginVerificationService {
         challenges.consume(c.tokenHash());
         users.recordSecurityChange(userId, now);
     }
-
     private String availableContactMethod(List<Setting> settings, String email, String phone) {
         boolean validEmail = email != null && EMAIL_PATTERN.matcher(email.trim()).matches();
         boolean validPhone = phone != null && PHONE_PATTERN.matcher(phone.trim()).matches();
@@ -258,15 +242,12 @@ public class LoginVerificationService {
         if (validPhone) return "PHONE";
         throw new VerificationFailure("LOGIN_CONTACT_MISSING");
     }
-
     private void requireSettingMethod(String method) {
         Guards.rejectIf(!SETTING_METHODS.contains(method), "unsupported verification method");
     }
-
     private boolean recent(Instant authenticatedAt, Instant now) {
         return authenticatedAt != null && !authenticatedAt.isAfter(now) && authenticatedAt.isAfter(now.minusSeconds(300));
     }
-
     private void requirePassword(long userId, String password, Instant now, Instant authenticatedAt) {
         var cred = users.credential(userId).orElseThrow();
         if ("FROZEN".equals(cred.status())) throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
@@ -276,7 +257,6 @@ public class LoginVerificationService {
         }
         if (!passwordHasher.matches(password, cred.passwordHash())) throw new VerificationFailure("LOGIN_PASSWORD_INVALID");
     }
-
     private ChallengeResponse issue(long userId, String purpose, List<Method> methods, String destination, boolean targetEnabled, Instant now) {
         byte[] bytes = new byte[32];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(bytes);
@@ -286,16 +266,14 @@ public class LoginVerificationService {
         String phoneCode = methods.stream().anyMatch(m -> m.type().equals("PHONE")) ? (sim ? "123456" : AuthCodeFormats.sixDigitCode(false)) : null;
         SmsMessageSender sender = phoneCode == null || sim ? null : sms.getIfAvailable();
         if (phoneCode != null && !sim && sender == null) throw new VerificationFailure("LOGIN_SMS_UNAVAILABLE");
-        if (!challenges.issue(userId, purpose, hash, fingerprint(userId),
-                String.join(",", methods.stream().map(Method::type).toList()),
+        if (!challenges.issue(userId, purpose, hash, fingerprint(userId), String.join(",", methods.stream().map(Method::type).toList()),
                 emailCode == null ? null : codeHash(emailCode, hash, "EMAIL"),
                 phoneCode == null ? null : codeHash(phoneCode, hash, "PHONE"), destination, targetEnabled, now))
             throw new VerificationFailure("LOGIN_VERIFICATION_RATE_LIMITED");
         if (sim) return new ChallengeResponse(true, token, now.plusSeconds(300), methods, true);
         var user = users.credential(userId).orElseThrow();
         try {
-            if (emailCode != null) email.send("EMAIL".equals(purpose) ? destination : user.email(),
-                    "Surprising EX verification / 安全验证",
+            if (emailCode != null) email.send("EMAIL".equals(purpose) ? destination : user.email(), "Surprising EX verification / 安全验证",
                     "Verification code / 验证码: " + emailCode + ". Valid for 5 minutes / 5 分钟内有效。 Do not share this code / 请勿向他人透露。");
             if (phoneCode != null) sender.send("PHONE".equals(purpose) ? destination : user.phone(), phoneCode);
         } catch (GatewayRequestLimits.Rejection limited) {
@@ -307,7 +285,6 @@ public class LoginVerificationService {
         }
         return new ChallengeResponse(true, token, now.plusSeconds(300), methods, false);
     }
-
     private LoginVerificationRows.Challenge active(String token, String purpose, Instant now) {
         if (token == null || !TOKEN_PATTERN.matcher(token).matches()) throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
         String hash = Sha256Digests.base64Url(token);
@@ -318,7 +295,6 @@ public class LoginVerificationService {
             throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
         return c;
     }
-
     private String fingerprint(long userId) {
         var c = users.credential(userId).orElseThrow();
         var mfaCred = users.mfaCredential(userId).orElse(null);
@@ -326,22 +302,18 @@ public class LoginVerificationService {
                 + "|" + users.roles(userId) + "|" + factorRows.factors(userId) + "|"
                 + (mfaCred == null ? "" : mfaCred.totpSecretCiphertext() + ":" + mfaCred.enabled() + ":" + mfaCred.verifiedAt()));
     }
-
     private String codeHash(String code, String tokenHash, String method) {
         return Sha256Digests.base64Url(properties.getSecurity().getVerificationCodePepper() + "|" + tokenHash + "|" + method + "|" + code);
     }
-
     private boolean matches(String expected, String code, String tokenHash, String method) {
         return expected != null && code != null && SIX_DIGIT_PATTERN.matcher(code).matches()
                 && Sha256Digests.constantTimeEquals(expected, codeHash(code, tokenHash, method));
     }
-
     private String mask(String value) {
         if (value == null) return null;
         int at = value.indexOf('@');
         return at >= 0 ? value.substring(0, 1) + "***" + value.substring(at) : "***" + value.substring(Math.max(0, value.length() - 4));
     }
-
     public static class VerificationFailure extends RuntimeException {
         public VerificationFailure(String code) { super(code); }
     }

@@ -6,8 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -22,19 +21,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class FundCheckService {
     private static final Logger log = LoggerFactory.getLogger(FundCheckService.class);
-
     private final JpaSqlOperations jdbc;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private final EmergencyAlertNotifier alertNotifier;
-
     // Prometheus 指标：1=平账健康，0=异常熔断
     private final AtomicInteger fundCheckHealthyGauge = new AtomicInteger(1);
     private final AtomicInteger negativeAccountsGauge = new AtomicInteger(0);
     private final AtomicReference<BigDecimal> discrepancyGauge = new AtomicReference<>(BigDecimal.ZERO);
-
-    public FundCheckService(JpaSqlOperations jdbc,
-                            EmergencyWithdrawalCircuitBreaker circuitBreaker,
-                            EmergencyAlertNotifier alertNotifier,
+    public FundCheckService(JpaSqlOperations jdbc, EmergencyWithdrawalCircuitBreaker circuitBreaker, EmergencyAlertNotifier alertNotifier,
                             MeterRegistry meterRegistry) {
         this.jdbc = jdbc;
         this.circuitBreaker = circuitBreaker;
@@ -74,11 +68,8 @@ public class FundCheckService {
                     "WHERE rn = 1 AND balance_after_units < 0";
             try {
                 var negativeRows = jdbc.query(negativeCheckSql, (rs, rowNum) ->
-                        String.format("UID %d 币种 %s 出现负余额: %d units (最新流水 entryId=%d)",
-                                rs.getLong("user_id"),
-                                rs.getString("asset"),
-                                rs.getLong("balance_after_units"),
-                                rs.getLong("entry_id"))
+                        String.format("UID %d 币种 %s 出现负余额: %d units (最新流水 entryId=%d)", rs.getLong("user_id"), rs.getString("asset"),
+                                rs.getLong("balance_after_units"), rs.getLong("entry_id"))
                 );
                 negativeCount = negativeRows.size();
                 if (negativeCount > 0) {
@@ -132,8 +123,7 @@ public class FundCheckService {
             fundCheckHealthyGauge.set(1);
             negativeAccountsGauge.set(0);
             discrepancyGauge.set(BigDecimal.ZERO);
-            log.info("[FUND-CHECK] ✅ 资金总账核对平账无误！检查账户: {} 在途提现: {} 耗时: {}ms",
-                    accountsChecked, pendingWithdrawals, durationMs);
+            log.info("[FUND-CHECK] ✅ 资金总账核对平账无误！检查账户: {} 在途提现: {} 耗时: {}ms", accountsChecked, pendingWithdrawals, durationMs);
         } else {
             result = FundCheckResult.anomaly(accountsChecked, negativeCount, pendingWithdrawals,
                     discrepancyUsdt, discrepancies, durationMs);

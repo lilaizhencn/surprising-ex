@@ -7,8 +7,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import exchange.core2.core.SynchronousMatchingEngine;
-import exchange.core2.core.common.L2MarketData;
-import exchange.core2.core.common.OrderAction;
+import exchange.core2.core.common.*;
 import exchange.core2.core.common.api.reports.StateHashReportResult;
 import exchange.core2.core.processors.journaling.InMemorySerializationProcessor;
 import java.util.ArrayList;
@@ -23,15 +22,10 @@ import java.util.Set;
 /** 订单簿快照捕获、活动订单对账、状态哈希折叠与 L2 盘口读取协作器。 */
 final class OrderBookSnapshotSupport {
     private final OrderBookEngine engine;
-
     OrderBookSnapshotSupport(OrderBookEngine engine) { this.engine = engine; }
-
     OrderBookEngine.MatcherShardSnapshot captureShardSnapshot(
             int shardId, long snapshotId, long coreSequence, Iterable<CoreOrderState> activeOrders) {
-        if (shardId < 0 || shardId >= engine.topology().matchingEngineCount() || snapshotId <= 0
-                || coreSequence < 0 || activeOrders == null) {
-            throw new IllegalArgumentException("invalid matcher shard snapshot request");
-        }
+        CoreGuards.rejectIf(shardId < 0 || shardId >= engine.topology().matchingEngineCount() || snapshotId <= 0 || coreSequence < 0 || activeOrders == null, "invalid matcher shard snapshot request");
         reconcileOpenOrdersShard(activeOrders, shardId, coreSequence, snapshotId, "matcher snapshot");
         int engineHash = engineStateHash(shardId);
         if (!engine.engines[shardId].storeSnapshot(snapshotId, coreSequence, coreSequence)) {
@@ -40,14 +34,9 @@ final class OrderBookSnapshotSupport {
         }
         return new OrderBookEngine.MatcherShardSnapshot(shardId, engineHash);
     }
-
-    OrderBookSnapshot finishShardedSnapshot(
-            long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state,
+    OrderBookSnapshot finishShardedSnapshot(long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state,
             List<OrderBookEngine.MatcherShardSnapshot> shardSnapshots) {
-        if (snapshotId <= 0 || coreSequence < 0 || businessStateHash == 0 || state == null
-                || shardSnapshots == null || shardSnapshots.size() != engine.topology().matchingEngineCount()) {
-            throw new IllegalArgumentException("incomplete matcher shard snapshot set");
-        }
+        CoreGuards.rejectIf(snapshotId <= 0 || coreSequence < 0 || businessStateHash == 0 || state == null || shardSnapshots == null || shardSnapshots.size() != engine.topology().matchingEngineCount(), "incomplete matcher shard snapshot set");
         int engineHash = aggregateEngineStateHash(shardSnapshots);
         try {
             List<InMemorySerializationProcessor.SerializedModule> modules =
@@ -61,9 +50,7 @@ final class OrderBookSnapshotSupport {
             engine.serializationProcessor.removeSnapshot(snapshotId);
         }
     }
-
-    void reconcileOpenOrders(Iterable<CoreOrderState> activeOrders, long coreSequence,
-                             long snapshotId, String operation) {
+    void reconcileOpenOrders(Iterable<CoreOrderState> activeOrders, long coreSequence, long snapshotId, String operation) {
         Map<Long, ReconciledOrder> expected = new HashMap<>();
         for (CoreOrderState order : activeOrders) {
             if (order.status() != CoreOrderStatus.OPEN) {
@@ -100,7 +87,6 @@ final class OrderBookSnapshotSupport {
                             + " (expected=" + expected.size() + ", actual=" + actual.size() + ')');
         }
     }
-
     void reconcileOpenOrdersShard(Iterable<CoreOrderState> activeOrders, int shardId,
                                   long coreSequence, long snapshotId, String operation) {
         Map<Long, ReconciledOrder> expected = new HashMap<>();
@@ -113,8 +99,7 @@ final class OrderBookSnapshotSupport {
             }
             ReconciledOrder value = new ReconciledOrder(symbolId, order.orderId(), order.userId(),
                     order.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
-                    order.matchingPriceTicks(), order.quantitySteps(), order.executedQuantitySteps(),
-                    order.matchingPriceTicks());
+                    order.matchingPriceTicks(), order.quantitySteps(), order.executedQuantitySteps(), order.matchingPriceTicks());
             if (expected.put(order.orderId(), value) != null) {
                 throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId,
                         "active-order index contains duplicate order ID " + order.orderId());
@@ -135,7 +120,6 @@ final class OrderBookSnapshotSupport {
                             + " (expected=" + expected.size() + ", actual=" + actual.size() + ')');
         }
     }
-
     int currentEngineStateHash() {
         if (engine.engines.length == 1) return engineStateHash(0);
         int engineHash = 1;
@@ -144,7 +128,6 @@ final class OrderBookSnapshotSupport {
         }
         return engineHash;
     }
-
     int engineStateHash(int shardId) {
         var report = engine.engines[shardId].stateHashReport();
         int engineHash = 1;
@@ -155,7 +138,6 @@ final class OrderBookSnapshotSupport {
         }
         return engineHash;
     }
-
     static int aggregateEngineStateHash(List<OrderBookEngine.MatcherShardSnapshot> shards) {
         if (shards.size() == 1) return shards.getFirst().engineHash();
         int engineHash = 1;
@@ -166,7 +148,6 @@ final class OrderBookSnapshotSupport {
         }
         return engineHash;
     }
-
     List<CoreBookLevelView> orderBookLevels(String requestedSymbol, int depth) {
         CoreGuards.rejectIf(CoreGuards.isBlank(requestedSymbol) || depth < 1 || depth > 100, "invalid single-instrumentId book query");
         String instrumentId = requestedSymbol.trim().toUpperCase(Locale.ROOT);
@@ -174,7 +155,6 @@ final class OrderBookSnapshotSupport {
         if (symbolId == null) return List.of();
         return bookLevels(instrumentId, engine.engine(symbolId).orderBook(symbolId, depth));
     }
-
     OrderBookDepthSnapshot orderBookBootstrapShard(int shardId, int depth) {
         CoreGuards.rejectIf(shardId < 0 || shardId >= engine.topology().matchingEngineCount() || depth < 1 || depth > 100, "invalid matcher shard bootstrap query");
         List<Map.Entry<String, Integer>> entries = new ArrayList<>();
@@ -190,7 +170,6 @@ final class OrderBookSnapshotSupport {
         }
         return new OrderBookDepthSnapshot(entrySymbols, levels);
     }
-
     OrderBookDepthSnapshot mergeBookBootstrapShards(List<OrderBookDepthSnapshot> shards) {
         CoreGuards.rejectIf(shards == null || shards.size() != engine.topology().matchingEngineCount(), "incomplete matcher bootstrap shards");
         ArrayList<String> mergedSymbols = new ArrayList<>();
@@ -204,7 +183,6 @@ final class OrderBookSnapshotSupport {
                 .thenComparingLong(CoreBookLevelView::priceTicks));
         return new OrderBookDepthSnapshot(mergedSymbols, mergedLevels);
     }
-
     private static List<CoreBookLevelView> bookLevels(String instrumentId, L2MarketData book) {
         List<CoreBookLevelView> levels = new ArrayList<>(Math.addExact(book.askSize, book.bidSize));
         for (int index = 0; index < book.askSize; index++) {
@@ -218,7 +196,6 @@ final class OrderBookSnapshotSupport {
         levels.sort(Comparator.comparing(CoreBookLevelView::side).thenComparingLong(CoreBookLevelView::priceTicks));
         return levels;
     }
-
     private static long maxMatcherSequence(List<InMemorySerializationProcessor.SerializedModule> modules) {
         if (modules.isEmpty()) throw new NoSuchElementException("modules is empty");
         long max = Long.MIN_VALUE;
@@ -228,7 +205,6 @@ final class OrderBookSnapshotSupport {
         }
         return max;
     }
-
     private record ReconciledOrder(int symbolId, long orderId, long userId, OrderAction action,
             long price, long size, long filled, long reserveBidPrice) {}
 }

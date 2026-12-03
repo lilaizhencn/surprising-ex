@@ -7,14 +7,12 @@ import java.util.List;
 
 public final class CoreAdlQueryCodec {
     private CoreAdlQueryCodec() {}
-
     public static byte[] encodeQuery(String asset, int limit) {
         String normalized = asset.trim().toUpperCase();
         int byteLength = CoreStateQueryCodec.utf8Length(normalized);
         CoreGuards.rejectIf(byteLength < 2 || byteLength > 20 || limit < 1 || limit > 1000, "invalid ADL candidate query");
         return new Writer(32).text(normalized, 20, false).intValue(limit).toByteArray();
     }
-
     public static Query decodeQuery(byte[] payload) {
         Reader r = new Reader(payload);
         String asset = r.text();
@@ -23,7 +21,6 @@ public final class CoreAdlQueryCodec {
         if (limit < 1 || limit > 1000) throw new ProtocolException("invalid ADL query limit");
         return new Query(asset, limit);
     }
-
     public static byte[] encodeCandidates(List<CoreAdlCandidateView> candidates) {
         Writer w = new Writer(4 + candidates.size() * 128).intValue(candidates.size());
         for (var v : candidates) {
@@ -37,7 +34,6 @@ public final class CoreAdlQueryCodec {
         }
         return w.toByteArray();
     }
-
     public static List<CoreAdlCandidateView> decodeCandidates(byte[] payload) {
         Reader r = new Reader(payload);
         int count = r.count("ADL candidate", 1000);
@@ -51,6 +47,5 @@ public final class CoreAdlQueryCodec {
         r.requireConsumed();
         return List.copyOf(result);
     }
-
     public record Query(String asset, int limit) {}
 }

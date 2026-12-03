@@ -9,13 +9,10 @@ public class AdlProperties {
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Setter
     private volatile Scanner scanner = new Scanner();
-
     public void setProductLine(ProductLine productLine) {
         this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
     }
-
     public String getAccountType() { return productLine.accountTypeCode(); }
-
     @Getter
     @Setter
     public static class Scanner {

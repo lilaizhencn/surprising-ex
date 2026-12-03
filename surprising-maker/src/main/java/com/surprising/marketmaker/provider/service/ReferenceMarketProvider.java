@@ -12,6 +12,5 @@ public interface ReferenceMarketProvider {
     default List<ExternalTrade> drainTrades(String instrumentId, ProductLine productLine, int limit) {
         return List.of();
     }
-
     static ReferenceMarketProvider disabled() { return (instrumentId, productLine, instrument) -> null; }
 }

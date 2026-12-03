@@ -49,7 +49,6 @@ public final class SectionedCoreSnapshotParser {
                 commandResults, sourceSequences, matcherSnapshot, tradingState, feePolicies,
                 pendingTransfers, retention, accountLanes, manifest, checksum);
     }
-
     private static AccountLaneSnapshot parseAccountLane(
             byte[] payload, com.surprising.aeron.config.LaneTopology topology, int expectedLaneId) {
         ByteBuffer lane = wrap(payload);
@@ -75,13 +74,11 @@ public final class SectionedCoreSnapshotParser {
             userIds.add(userId);
         }
         try {
-            return new AccountLaneSnapshot(laneId, revision, appliedSequence, committedSequence,
-                    localStateHash, localFundsHash, userIds);
+            return new AccountLaneSnapshot(laneId, revision, appliedSequence, committedSequence, localStateHash, localFundsHash, userIds);
         } catch (IllegalArgumentException exception) {
             throw new ProtocolException("invalid account lane snapshot: " + exception.getMessage());
         }
     }
-
     private static Map<TradingCore.SourceKey, Long> parseSources(byte[] payload) {
         ByteBuffer sources = wrap(payload);
         int sourceCount = readCount(sources, TradingCore.Limits.MAX_SOURCE_SEQUENCES, "source sequence");
@@ -99,7 +96,6 @@ public final class SectionedCoreSnapshotParser {
         }
         return sourceSequences;
     }
-
     private static Map<UUID, CommandResultLog.StoredResult> parseResults(byte[] payload) {
         ByteBuffer results = wrap(payload);
         int resultCount = readCount(results, TradingCore.Limits.MAX_IDEMPOTENCY_RESULTS, "result");
@@ -113,7 +109,6 @@ public final class SectionedCoreSnapshotParser {
         requireConsumed(results, "results");
         return commandResults;
     }
-
     private static SnapshotResult readResult(ByteBuffer source) {
         if (source.remaining() < Integer.BYTES) throw new ProtocolException("truncated snapshot command result");
         int encodedLength = source.getInt();
@@ -138,19 +133,15 @@ public final class SectionedCoreSnapshotParser {
         source.get(responseData);
         source.limit(limit);
         return new SnapshotResult(commandId, new CommandResultLog.StoredResult(
-                CommandFingerprint.fromBytes(fingerprint), status, resultCode, appliedCommandCount,
-                responseData, retentionSequence));
+                CommandFingerprint.fromBytes(fingerprint), status, resultCode, appliedCommandCount, responseData, retentionSequence));
     }
-
     private static int readCount(ByteBuffer buffer, int maximum, String label) {
         if (buffer.remaining() < Integer.BYTES) throw new ProtocolException("truncated snapshot " + label + " count");
         int count = buffer.getInt();
         if (count < 0 || count > maximum) throw new ProtocolException("invalid snapshot " + label + " count");
         return count;
     }
-
     private static ByteBuffer wrap(byte[] payload) { return ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN); }
-
     private static void requireConsumed(ByteBuffer buffer, String section) {
         if (buffer.hasRemaining()) throw new ProtocolException("snapshot " + section + " section has trailing garbage");
     }
@@ -159,17 +150,10 @@ public final class SectionedCoreSnapshotParser {
     private record SnapshotResult(UUID commandId, CommandResultLog.StoredResult value) {}
 
     /** 已经解码并完成组件配对的输入集合。保留状态与原生模块引用以及待移交的终态索引，可用于查看清单或准备、激活恢复运行时。 */
-    record Components(ProductLine productLine, long appliedCommandCount,
-            Map<UUID, CommandResultLog.StoredResult> commandResults,
-            Map<TradingCore.SourceKey, Long> sourceSequences,
-            OrderBookSnapshot matcherSnapshot,
-            TradingCoreState tradingState,
-            Map<Long, CoreFeePolicyState> feePolicies,
-            Map<Long, TransferFundsCommand> pendingTransfers,
-            CompletedOrderArchive retention,
-            List<AccountLaneSnapshot> accountLanes,
-            HeaderManifest manifest,
-            long checksum) {
+    record Components(ProductLine productLine, long appliedCommandCount, Map<UUID, CommandResultLog.StoredResult> commandResults,
+            Map<TradingCore.SourceKey, Long> sourceSequences, OrderBookSnapshot matcherSnapshot, TradingCoreState tradingState,
+            Map<Long, CoreFeePolicyState> feePolicies, Map<Long, TransferFundsCommand> pendingTransfers, CompletedOrderArchive retention,
+            List<AccountLaneSnapshot> accountLanes, HeaderManifest manifest, long checksum) {
         TradingCore restore(ProductLine expectedProductLine,
                 com.surprising.aeron.config.CoreRuntimeConfiguration configuration, boolean activate) {
             requireProductLine(expectedProductLine);

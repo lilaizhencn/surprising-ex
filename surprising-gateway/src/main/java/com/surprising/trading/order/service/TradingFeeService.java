@@ -21,14 +21,10 @@ public class TradingFeeService {
     private final FeeScheduleSnapshotCache feeScheduleSnapshotCache;
     private final TradingOrderProperties properties;
     private final FeePolicyCoreImporter coreImporter;
-
     @org.springframework.beans.factory.annotation.Autowired
-    public TradingFeeService(OrderFeeRepository orderFeeRepository,
-                             InstrumentSnapshotRuleLookup instrumentRuleLookup,
-                             OrderFeeSnapshotLookup feeSnapshotLookup,
-                             FeeScheduleEventPublisher eventPublisher,
-                             FeeScheduleSnapshotCache feeScheduleSnapshotCache,
-                             TradingOrderProperties properties,
+    public TradingFeeService(OrderFeeRepository orderFeeRepository, InstrumentSnapshotRuleLookup instrumentRuleLookup,
+                             OrderFeeSnapshotLookup feeSnapshotLookup, FeeScheduleEventPublisher eventPublisher,
+                             FeeScheduleSnapshotCache feeScheduleSnapshotCache, TradingOrderProperties properties,
                              FeePolicyCoreImporter coreImporter) {
         this.orderFeeRepository = orderFeeRepository;
         this.instrumentRuleLookup = instrumentRuleLookup;
@@ -38,15 +34,10 @@ public class TradingFeeService {
         this.properties = properties;
         this.coreImporter = coreImporter;
     }
-
     public EffectiveTradingFeeResponse effectiveFee(long userId, String instrumentId, long instrumentChangeId) {
         return effectiveFee(userId, instrumentId, instrumentChangeId, null);
     }
-
-    public EffectiveTradingFeeResponse effectiveFee(long userId,
-                                                    String instrumentId,
-                                                    long instrumentChangeId,
-                                                    ProductLine productLine) {
+    public EffectiveTradingFeeResponse effectiveFee(long userId, String instrumentId, long instrumentChangeId, ProductLine productLine) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalizedSymbol = instrumentId;
         long resolvedVersion = instrumentChangeId > 0 ? instrumentChangeId : currentVersion(normalizedSymbol);
@@ -59,7 +50,6 @@ public class TradingFeeService {
         return new EffectiveTradingFeeResponse(userId, snapshot.productLine(), normalizedSymbol, resolvedVersion,
                 snapshot.makerFeeRatePpm(), snapshot.takerFeeRatePpm(), snapshot.source(), now);
     }
-
     public FeeScheduleResponse upsertSchedule(FeeScheduleUpsertRequest request) {
         validateSchedulePolicy(request);
         requireCurrentProductLine(request.productLine());
@@ -71,8 +61,7 @@ public class TradingFeeService {
         FeeScheduleResponse response = new FeeScheduleResponse(feeScheduleId, request.productLine(), request.userId(),
                 request.instrumentId(), request.makerFeeRatePpm(), request.takerFeeRatePpm(),
                 request.sourceType() == null ? com.surprising.trading.api.model.TradingApiModels.FeeScheduleSourceType.USER_OVERRIDE
-                        : request.sourceType(),
-                request.tierCode(), request.reason(),
+                        : request.sourceType(), request.tierCode(), request.reason(),
                 request.status() == null ? FeeScheduleStatus.ACTIVE : request.status(),
                 request.effectiveTime() == null ? now : request.effectiveTime(), request.expireTime(),
                 previous == null || previous.createdAt() == null ? now : previous.createdAt(), now);
@@ -81,11 +70,9 @@ public class TradingFeeService {
         coreImporter.importPolicy(response);
         return response;
     }
-
     public FeeScheduleResponse disableSchedule(long feeScheduleId) {
         return disableSchedule(feeScheduleId, currentProductLine());
     }
-
     public FeeScheduleResponse disableSchedule(long feeScheduleId, ProductLine productLine) {
         Guards.rejectIf(feeScheduleId <= 0, "feeScheduleId must be positive");
         requireCurrentProductLine(productLine);
@@ -110,39 +97,30 @@ public class TradingFeeService {
         Guards.rejectStateIf(feeScheduleSnapshotCache == null || !feeScheduleSnapshotCache.initialized(productLine), "费率 JVM 快照尚未初始化: " + productLine);
         List<FeeScheduleResponse> schedules = feeScheduleSnapshotCache.schedules(productLine);
         long sequence = schedules.stream().mapToLong(FeeScheduleResponse::feeScheduleId).max().orElse(0L);
-        return new FeeScheduleSnapshotResponse(productLine, sequence,
-                Integer.toHexString(schedules.hashCode()), schedules);
+        return new FeeScheduleSnapshotResponse(productLine, sequence, Integer.toHexString(schedules.hashCode()), schedules);
     }
-
     public FeeScheduleQueryResponse querySchedules(ProductLine productLine, long userId, String instrumentId,
                                                    FeeScheduleStatus status, FeeSchedulePageQuery query) {
         requireCurrentProductLine(productLine);
         return orderFeeRepository.querySchedulesPage(productLine, userId, instrumentId, status, query);
     }
-
     private void validateSchedulePolicy(FeeScheduleUpsertRequest request) {
         Guards.rejectIf(request.makerFeeRatePpm() > request.takerFeeRatePpm(), "makerFeeRatePpm cannot exceed takerFeeRatePpm");
         Instant effectiveTime = request.effectiveTime();
         Instant expireTime = request.expireTime();
         Guards.rejectIf(effectiveTime != null && expireTime != null && !expireTime.isAfter(effectiveTime), "expireTime must be after effectiveTime");
     }
-
     private long currentVersion(String instrumentId) {
         InstrumentRule rule = instrumentRuleLookup.currentRule(instrumentId)
                 .orElseThrow(() -> new IllegalStateException("instrument not found: " + instrumentId));
         return rule.changeId();
     }
-
     private void requireCurrentProductLine(ProductLine requested) {
         Guards.rejectStateIf(properties == null || properties.getKafka() == null, "交易费率服务未配置产品线");
         ProductLineConfiguration.requireSame(properties.getProductLine(), requested, "trading fee");
     }
-
     private ProductLine currentProductLine() {
-        if (properties == null || properties.getKafka() == null
-                || properties.getProductLine() == null) {
-            throw new IllegalStateException("交易费率服务未配置产品线");
-        }
+        Guards.rejectStateIf(properties == null || properties.getKafka() == null || properties.getProductLine() == null, "交易费率服务未配置产品线");
         return properties.getProductLine();
     }
 }

@@ -30,15 +30,10 @@ public final class UserAccountSnapshot {
     private final Map<String, CorePositionState> positions;
     @Getter
     private final CorePositionMode positionMode;
-
     public UserAccountSnapshot(ProductLine productLine, long userId, long revision, Map<String, AssetBalance> balances,
-                               Map<Long, OrderFundsReservation.Snapshot> reservations,
-                               Map<String, CorePositionState> positions,
+                               Map<Long, OrderFundsReservation.Snapshot> reservations, Map<String, CorePositionState> positions,
                                CorePositionMode positionMode) {
-        if (productLine == null || userId <= 0 || revision < 0 || balances == null || reservations == null
-                || positions == null || positionMode == null) {
-            throw new IllegalArgumentException("invalid user state");
-        }
+        CoreGuards.rejectIf(productLine == null || userId <= 0 || revision < 0 || balances == null || reservations == null || positions == null || positionMode == null, "invalid user state");
         validateEntries(balances, reservations, positions);
         validateLocks(balances, reservations, positions);
         this.productLine = productLine;
@@ -49,9 +44,7 @@ public final class UserAccountSnapshot {
         this.positions = StateMapSupport.freezeSorted(positions);
         this.positionMode = positionMode;
     }
-
-    private static void validateEntries(Map<String, AssetBalance> balances,
-                                        Map<Long, OrderFundsReservation.Snapshot> reservations,
+    private static void validateEntries(Map<String, AssetBalance> balances, Map<Long, OrderFundsReservation.Snapshot> reservations,
                                         Map<String, CorePositionState> positions) {
         balances.forEach((asset, balance) -> {
             CoreGuards.rejectIf(balance != null && !asset.equals(balance.asset()), "balance key does not match asset");
@@ -63,9 +56,7 @@ public final class UserAccountSnapshot {
             CoreGuards.rejectIf(position != null && !key.equals(position.key()), "position key does not match position identity");
         });
     }
-
-    private static void validateLocks(Map<String, AssetBalance> balances,
-                                      Map<Long, OrderFundsReservation.Snapshot> reservations,
+    private static void validateLocks(Map<String, AssetBalance> balances, Map<Long, OrderFundsReservation.Snapshot> reservations,
                                       Map<String, CorePositionState> positions) {
         if (reservations.isEmpty() && positions.isEmpty()) return;
         Map<String, Long> locks = new HashMap<>();
@@ -82,7 +73,6 @@ public final class UserAccountSnapshot {
             CoreGuards.rejectStateIf(balance == null || units > balance.lockedUnits(), "reservation locks exceed balance asset=" + asset);
         });
     }
-
     @Override
     public boolean equals(Object value) {
         if (this == value) return true;
@@ -91,12 +81,10 @@ public final class UserAccountSnapshot {
                 && balances.equals(other.balances) && reservations.equals(other.reservations)
                 && positions.equals(other.positions) && positionMode == other.positionMode;
     }
-
     @Override
     public int hashCode() {
         return Objects.hash(productLine, userId, revision, balances, reservations, positions, positionMode);
     }
-
     @Override
     public String toString() {
         return "UserAccountSnapshot[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision

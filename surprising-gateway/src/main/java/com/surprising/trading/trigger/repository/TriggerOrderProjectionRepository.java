@@ -16,7 +16,6 @@ import org.springframework.stereotype.Repository;
 public class TriggerOrderProjectionRepository {
     private final JpaSqlOperations jdbc;
     public TriggerOrderProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public Optional<CoreTriggerOrderStateView> get(ProductLine product, Long userId, long triggerId) {
         Guards.rejectIf(product == null || triggerId <= 0 || userId != null && userId <= 0, "invalid trigger query identity");
         try {
@@ -27,9 +26,7 @@ public class TriggerOrderProjectionRepository {
                     "created_at_epoch_ms DESC,trigger_order_id DESC", this::decode, args.toArray()).stream().findFirst();
         } catch (DataAccessException unavailable) { throw unavailable(unavailable); }
     }
-
     public record Page(List<CoreTriggerOrderStateView> orders, String nextCursor, boolean hasMore, String sort) {}
-
     public Page search(ProductLine product, Long userId, String instrumentId, CoreTriggerOrderStatus status,
                        Long triggerId, int limit, AdminCursorPage.Cursor after, boolean ascending) {
         String ordering = ascending ? "createdAt.asc" : "createdAt.desc";
@@ -56,7 +53,6 @@ public class TriggerOrderProjectionRepository {
             return new Page(page, next, more, ordering);
         } catch (DataAccessException unavailable) { throw unavailable(unavailable); }
     }
-
     private CoreTriggerOrderStateView decode(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         try {
             var values = CoreTriggerOrderCodec.decodeList(rs.getBytes("raw_trigger_state"));
@@ -71,11 +67,9 @@ public class TriggerOrderProjectionRepository {
             return v;
         } catch (RuntimeException invalid) { throw new ReadViewUnavailableException("TRIGGER_READ_VIEW_INVALID", invalid); }
     }
-
     private static ReadViewUnavailableException unavailable(Exception cause) {
         return new ReadViewUnavailableException("TRIGGER_READ_VIEW_UNAVAILABLE", cause);
     }
-
     private <T> List<T> readAssociated(ProductLine product, String sql, String orderBy,
             com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper, Object... values) {
         return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);

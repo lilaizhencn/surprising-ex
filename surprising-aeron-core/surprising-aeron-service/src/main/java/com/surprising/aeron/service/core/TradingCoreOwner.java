@@ -25,37 +25,29 @@ public final class TradingCoreOwner {
     @Getter
     private final OwnerIngressRing ingress = new OwnerIngressRing();
     private final CoreRuntimeConfiguration configuration;
-
     private final ResponseSink responseSink;
     private final TradingRealtimeBoundary realtimeBoundary;
     private final com.surprising.aeron.service.export.CoreProjectionExporter projectionExporter;
     private final com.surprising.aeron.service.export.CoreProjectionTap projectionTap;
-
     public @FunctionalInterface
     interface ResponseSink {
         void offer(long sessionId, CoreMessageHeader header, CoreResponse response, long committedSequence);
     }
-
     private final ProductLine productLine;
     private final LaneTopology startupTopology;
     private TradingCore state;
     private OwnerLogContext logContext;
-
     private final TradingCore.MatchingCommitHandler matchingCommitHandler;
-
     private static final int DEADLINE_CHECK_MASK = 0x3FF;
     private int deadlineCheckCounter;
-
     public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink) {
         this(productLine, responseSink, CoreConfiguration.standaloneLaneTopology(),
                 CoreRuntimeConfiguration.standalone(), RealtimeConfiguration.standalone());
     }
-
     public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink, LaneTopology startupTopology,
             CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration) {
         this(productLine, responseSink, startupTopology, configuration, realtimeConfiguration, null);
     }
-
     public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink, LaneTopology startupTopology,
             CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration,
             com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
@@ -73,7 +65,6 @@ public final class TradingCoreOwner {
         commandPipeline = new OrderCommandQueue.PipelineState(configuration.ownerCommandWindow());
         matchingCommitHandler = commandPipeline::completeControlMatching;
     }
-
     public void start(OwnerLogContext logContext) {
         this.logContext = logContext;
         if (state == null) state = new TradingCore(productLine, startupTopology, configuration);
@@ -87,12 +78,10 @@ public final class TradingCoreOwner {
         }
         realtimeBoundary.start(logContext.role(), logContext.position(), state);
     }
-
     private void retainPendingPreparation() {
         var next = ingress.first();
         commandPipeline.retainPendingPreparation(next == null ? null : next.command());
     }
-
     private void progressCommands() {
         state.bindOwner();
         OrderCommandQueue.IngressWindow window = commandPipeline.commandWindow();
@@ -159,11 +148,9 @@ public final class TradingCoreOwner {
         }
         if (!commandPipeline.hasCommittingHead() && window.size() != 0) beginCommandCommit();
     }
-
     private void beginCapture(long position, long timestamp) {
         if (realtimeBoundary.enabled()) realtimeBoundary.beginCapture(state, position, timestamp);
     }
-
     private void beginCommandCommit() {
         commandPipeline.beginHeadCommit();
         var last = commandPipeline.committingHead();
@@ -171,7 +158,6 @@ public final class TradingCoreOwner {
         if (projectionTap != null) projectionTap.beginPipelinedCommit();
         commandPipeline.startProgressDeadline();
     }
-
     private int pollCommandCommitBatch(boolean advanceMatching, int maxBatch) {
         int committedCount = 0;
         OrderCommandQueue.IngressWindow window = commandPipeline.commandWindow();
@@ -213,7 +199,6 @@ public final class TradingCoreOwner {
         if (window.size() == 0 && realtimeBoundary.enabled()) progressRealtimeReads(System.nanoTime());
         return committedCount;
     }
-
     private boolean pollControl() {
         OwnerIngressRing.Entry activeControl = commandPipeline.activeControl();
         var request = activeControl.command();
@@ -252,18 +237,10 @@ public final class TradingCoreOwner {
         commandPipeline.recordControlProgress();
         return true;
     }
-
     private void checkProgressDeadline() {
-        if (Thread.currentThread().isInterrupted()) {
-            throw new IllegalStateException("asynchronous command progress interrupted: "
-                    + stalledCommandDiagnostics());
-        }
-        if ((deadlineCheckCounter++ & DEADLINE_CHECK_MASK) == 0
-                && System.nanoTime() - commandPipeline.progressDeadline() >= 0) {
-            throw new IllegalStateException("asynchronous command progress timed out: " + stalledCommandDiagnostics());
-        }
+        CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "asynchronous command progress interrupted: " + stalledCommandDiagnostics());
+        CoreGuards.rejectStateIf((deadlineCheckCounter++ & DEADLINE_CHECK_MASK) == 0 && System.nanoTime() - commandPipeline.progressDeadline() >= 0, "asynchronous command progress timed out: " + stalledCommandDiagnostics());
     }
-
     String stalledCommandDiagnostics() {
         var window = commandPipeline.commandWindow();
         var head = window == null || window.size() == 0 ? null : window.get(0);
@@ -287,7 +264,6 @@ public final class TradingCoreOwner {
                 + " localMatchingWork=" + state.matchingProgress.hasLocalMatchingWork()
                 + " drainWork=" + state.matchingProgress.hasDrainWork();
     }
-
     private void finishSnapshotPrefix(long deadline) {
         while (hasCommandIngress() || commandPipeline.hasActiveControl()
                 || commandPipeline.commandWindow().size() != 0) {
@@ -295,17 +271,11 @@ public final class TradingCoreOwner {
             idleCommand(deadline);
         }
     }
-
     public int pendingCommandCount() { return ingress.size() + commandPipeline.commandWindow().size(); }
-
     private boolean hasCommandIngress() { return ingress.first() != null; }
-
     int commandWindowSize() { return commandPipeline.commandWindow().size(); }
-
     public int commandWindowHighWaterMark() { return commandPipeline.commandWindowHighWaterMark(); }
-
     OrderCommandQueue.IngressWindow commandWindow() { return commandPipeline.commandWindow(); }
-
     private void idleCommand(long deadline) {
         if (Thread.currentThread().isInterrupted() || System.nanoTime() >= deadline) {
             // 这是运行时故障，不是复制的业务拒绝，也不能转换成延迟完成。
@@ -314,44 +284,33 @@ public final class TradingCoreOwner {
         }
         Thread.onSpinWait();
     }
-
     public byte[] captureSnapshot(long snapshotId) { return captureSnapshot(snapshotId, snapshotDeadline()); }
-
     byte[] captureSnapshot(long snapshotId, long deadlineNanos) {
         return captureSnapshotSections(snapshotId, deadlineNanos).toByteArray();
     }
-
     public SectionedCoreSnapshotCodec.SectionedSnapshot captureSnapshotSections(long snapshotId) {
         return captureSnapshotSections(snapshotId, snapshotDeadline());
     }
-
     private long snapshotDeadline() {
-        return Math.addExact(System.nanoTime(),
-                java.util.concurrent.TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds()));
+        return Math.addExact(System.nanoTime(), java.util.concurrent.TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds()));
     }
-
     private SectionedCoreSnapshotCodec.SectionedSnapshot captureSnapshotSections(long snapshotId, long deadlineNanos) {
         finishSnapshotPrefix(deadlineNanos);
         state.assertClusterCallbackComplete();
         state.snapshots.beginSnapshot(snapshotId, deadlineNanos);
         while (true) {
             SectionedCoreSnapshotCodec.SectionedSnapshot snapshot = state.snapshots.pollSnapshotSections(
-                    logContext == null ? 0 : logContext.timestamp(),
-                    logContext == null ? 0 : logContext.position(),
-                    System.nanoTime());
+                    logContext == null ? 0 : logContext.timestamp(), logContext == null ? 0 : logContext.position(), System.nanoTime());
             if (snapshot != null) return snapshot;
             Thread.onSpinWait();
         }
     }
-
     public void roleChange(Cluster.Role newRole) {
         if (projectionExporter != null) projectionExporter.setLeader(newRole == Cluster.Role.LEADER);
         realtimeBoundary.roleChange(newRole);
         log.info("Aeron core role-change productLine={} role={}", productLine, newRole);
     }
-
     private int progressRealtimeReads(long nowNs) { return realtimeBoundary.poll(state, logContext.timestamp(), nowNs); }
-
     public void terminate() {
         log.info("Aeron core command-window productLine={} {}", productLine, commandPipeline.terminationSummary());
         this.logContext = null;
@@ -366,13 +325,11 @@ public final class TradingCoreOwner {
             state = null;
         }
     }
-
     boolean ownerCompletionAvailable() {
         return state != null && (state.accountBook.hasMatchingNotifications()
                 || state.matcherPipeline().hasMatchingCompletions()
                 || state.hasCompletedLaneCommit());
     }
-
     public int pollCommands() {
         long before = commandPipeline.commandProgress();
         long matchingBefore = state.pendingMatching().dispatchRevision();
@@ -391,46 +348,36 @@ public final class TradingCoreOwner {
             retainPendingPreparation();
         }
     }
-
     public void finishCommands() { finishSnapshotPrefix(snapshotDeadline()); }
-
     public TradingCore state() {
         CoreGuards.rejectStateIf(state == null, "clustered service is not started");
         return state;
     }
-
     public void attachRealtime(RealtimeOutbox outbox, TradingRealtimeBoundary.StateCapture capture) {
         realtimeBoundary.attach(outbox, capture, state);
     }
-
     public void releaseResponse(CoreResponse response) { if (state != null) state.releaseResponse(response); }
-
     void restoreSnapshot(byte[] snapshot) {
         replaceState(SectionedCoreSnapshotCodec.decodePassive(snapshot, productLine, configuration, startupTopology));
     }
-
     public void restoreSnapshot(com.surprising.aeron.service.snapshot.SectionedCoreSnapshotRecovery recovery) {
         CoreGuards.rejectIf(recovery == null, "snapshot recovery is null");
         replaceState(recovery.decodePassive(productLine, configuration, startupTopology));
     }
-
     private void replaceState(TradingCore restored) {
         state.close();
         state = restored;
         if (projectionTap != null) projectionTap.attach(state);
         realtimeBoundary.rebindState(state);
     }
-
     private void offerResponse(long sessionId, CoreMessage request, CoreResponse response) {
         publishResponse(responseSink, sessionId, request, response, state.committedCoreSequence());
     }
-
     public static void publishResponse(ResponseSink sink, long sessionId, CoreMessage request,
                                 CoreResponse response, long committedSequence) {
         CoreMessageHeader header = request.responseHeader(responseType(request.header()));
         sink.offer(sessionId, header, response, committedSequence);
     }
-
     static CoreMessageType responseType(CoreMessageHeader requestHeader) {
         return switch (requestHeader.messageType()) {
             case USER_STATE_QUERY -> CoreMessageType.USER_STATE_RESULT;

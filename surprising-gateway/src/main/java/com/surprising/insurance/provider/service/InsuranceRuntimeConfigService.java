@@ -18,8 +18,7 @@ public class InsuranceRuntimeConfigService {
     public Map<String, Object> update(String admin, long expectedVersion, Boolean enabled, Long scanDelayMs, Integer batchSize, String reason) {
         var all = settings.current().settings();
         var old = all.insurance();
-        var next = new LifecycleBusinessSettings.Insurance(
-                LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
+        var next = new LifecycleBusinessSettings.Insurance(LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
                 LifecycleSettingsSnapshot.coalesce(scanDelayMs, old.scanDelayMs()),
                 LifecycleSettingsSnapshot.coalesce(batchSize, old.batchSize()));
         settings.save(new LifecycleBusinessSettings(all.funding(), all.liquidation(), next, all.adl()), expectedVersion, admin, reason);

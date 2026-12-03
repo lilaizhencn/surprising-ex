@@ -26,21 +26,14 @@ public class CandleQueryService {
     private final CandlestickProperties properties;
     private final CandleHotCache hotCache;
     private final LongAdder databaseFallbacks = new LongAdder();
-
     public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties) {
         this(candleQueryRepository, properties, null, null);
     }
-
-    public CandleQueryService(CandleQueryRepository candleQueryRepository,
-                              CandlestickProperties properties,
-                              CandleHotCache hotCache) {
+    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache) {
         this(candleQueryRepository, properties, hotCache, null);
     }
-
     @Autowired
-    public CandleQueryService(CandleQueryRepository candleQueryRepository,
-                              CandlestickProperties properties,
-                              CandleHotCache hotCache,
+    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache,
                               MeterRegistry meterRegistry) {
         this.candleQueryRepository = candleQueryRepository;
         this.properties = properties;
@@ -52,7 +45,6 @@ public class CandleQueryService {
                     .register(meterRegistry);
         }
     }
-
     public CandleQueryResponse query(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
         String normalizedSymbol = CandleKey.normalizeSymbol(instrumentId);
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
@@ -78,8 +70,7 @@ public class CandleQueryService {
         CandleResponse previous = actualCandles.isEmpty() || actualCandles.getFirst().openTime().isAfter(firstOpen)
                 ? candleQueryRepository.findBefore(normalizedSymbol, firstOpen).orElse(null) : null;
         return new CandleQueryResponse(normalizedSymbol, candlePeriod.code(), safeLimit,
-                fillNoTradePeriods(actualCandles, previous, firstOpen, candlePeriod,
-                        endTime.isBefore(now) ? endTime : now, safeLimit));
+                fillNoTradePeriods(actualCandles, previous, firstOpen, candlePeriod, endTime.isBefore(now) ? endTime : now, safeLimit));
     }
 
     /** 只在已有真实成交之后补齐无成交周期；价格沿用真实收盘价，成交量与笔数为零。 */
@@ -104,16 +95,13 @@ public class CandleQueryService {
             Instant close = period.closeTime(open);
             BigDecimal price = previous.closePrice();
             CandleResponse carried = new CandleResponse(previous.instrumentId(), period.code(), open, close,
-                    price, price, price, price, BigDecimal.ZERO, BigDecimal.ZERO, 0,
-                    null, null, null, null,
-                    close.isAfter(through) ? CandleStatus.PARTIAL : CandleStatus.CLOSED,
-                    previous.updatedAt());
+                    price, price, price, price, BigDecimal.ZERO, BigDecimal.ZERO, 0, null, null, null, null,
+                    close.isAfter(through) ? CandleStatus.PARTIAL : CandleStatus.CLOSED, previous.updatedAt());
             result.add(carried);
             previous = carried;
         }
         return List.copyOf(result);
     }
-
     public Optional<CandleResponse> latest(String instrumentId, String period) {
         String normalizedSymbol = CandleKey.normalizeSymbol(instrumentId);
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
@@ -124,16 +112,10 @@ public class CandleQueryService {
         databaseFallbacks.increment();
         return candleQueryRepository.findLatest(normalizedSymbol, candlePeriod.code());
     }
-
-    private List<CandleResponse> loadPersistedRange(String instrumentId,
-                                                    String period,
-                                                    Instant startTime,
-                                                    Instant endTime,
-                                                    int limit) {
+    private List<CandleResponse> loadPersistedRange(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
         databaseFallbacks.increment();
         return candleQueryRepository.findRange(instrumentId, period, startTime, endTime, limit);
     }
-
     private void validateRange(Instant startTime, Instant endTime) {
         Guards.rejectIf(startTime == null || endTime == null, "startTime and endTime are required");
         Guards.rejectIf(!startTime.isBefore(endTime), "startTime must be before endTime");

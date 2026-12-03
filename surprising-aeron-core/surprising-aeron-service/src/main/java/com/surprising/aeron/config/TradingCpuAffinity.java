@@ -16,24 +16,18 @@ public final class TradingCpuAffinity {
     private final boolean enabled;
     private final boolean parkOnIdle;
     private final int[] cpus;
-
     public TradingCpuAffinity(boolean enabled, int owner, int matcher, int lane0, int lane1) {
         this(enabled, false, owner, matcher, lane0, lane1);
     }
-
     private TradingCpuAffinity(boolean enabled, boolean parkOnIdle, int owner, int matcher, int lane0, int lane1) {
         this.enabled = enabled;
         this.parkOnIdle = parkOnIdle;
         this.cpus = new int[]{owner, matcher, lane0, lane1};
     }
-
     public static TradingCpuAffinity disabled() { return DISABLED; }
-
     public static TradingCpuAffinity parked() { return PARKED; }
-
     public boolean enabled() { return enabled; }
     public boolean parkOnIdle() { return parkOnIdle; }
-
     public void validateConfiguration(LaneTopology topology) {
         if (!enabled) return;
         if (isMac()) {
@@ -45,19 +39,15 @@ public final class TradingCpuAffinity {
         validateAllowedCpus(cpus, Affinity.getAffinity());
         CoreGuards.rejectIf(topology.matchingEngineCount() != 1 || topology.accountLaneCount() != 2, "CPU affinity requires one Matcher and two Account Lanes");
     }
-
     public Binding owner() { return bind(0, "Owner"); }
-
     public Binding matcher(int shard) {
         CoreGuards.rejectIf(enabled && !isMac() && shard != 0, "CPU affinity supports only Matcher 0");
         return bind(1, "Matcher " + shard);
     }
-
     public Binding accountLane(int lane) {
         CoreGuards.rejectIf(enabled && !isMac() && (lane < 0 || lane > 1), "CPU affinity supports only Account Lanes 0 and 1");
         return bind(lane + 2, "Account Lane " + lane);
     }
-
     private Binding bind(int index, String role) {
         if (!enabled || isMac()) return UNBOUND;
         requireLinux();
@@ -77,7 +67,6 @@ public final class TradingCpuAffinity {
         LOG.info("Trading CPU affinity role={} thread={} cpu={}", role, Thread.currentThread().getName(), cpus[index]);
         return new Binding(previous);
     }
-
     static void validateCpuIds(int[] cpus) {
         for (int i = 0; i < cpus.length; i++) {
             CoreGuards.rejectIf(cpus[i] < 0, "trading CPU ID must be non-negative");
@@ -85,19 +74,15 @@ public final class TradingCpuAffinity {
                 CoreGuards.rejectIf(cpus[j] == cpus[i], "trading CPU IDs must be distinct");
         }
     }
-
     static void validateAllowedCpus(int[] cpus, BitSet allowed) {
         for (int cpu : cpus)
             CoreGuards.rejectIf(!allowed.get(cpu), "trading CPU " + cpu + " is outside allowed mask " + allowed);
     }
-
     private static boolean isMac() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac"); }
-
     private static void requireLinux() {
         if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("linux"))
             throw new IllegalStateException("Trading CPU affinity requires Linux; macOS explicitly skips binding");
     }
-
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class Binding implements AutoCloseable {
         private final BitSet previous;

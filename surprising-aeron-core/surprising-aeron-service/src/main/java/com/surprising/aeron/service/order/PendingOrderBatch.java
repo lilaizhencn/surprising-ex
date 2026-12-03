@@ -15,8 +15,7 @@ import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
-import java.util.function.IntFunction;
+import java.util.function.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -30,13 +29,11 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     }
     public Decision decision(int index) { return preparedDecisions[index]; }
     final Decision[] preparedDecisions;
-
     public ResolvedPlaceOrder resolvedOrderSlot(int index) {
         var slot = preparedOrders[index];
         if (slot == null) preparedOrders[index] = slot = new ResolvedPlaceOrder();
         return slot;
     }
-
     public Order captureAdmittedOrder(int index, Order order) {
         OrderBatchItem item = items.get(index);
         item.captureAdmittedOrder(order);
@@ -69,7 +66,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     private final ResponseSlotPool responseSlotPool;
     private ResponseSlotPool.Slot preparedResponseSlot;
     PendingOrderBatch previousBatch, nextBatch;
-
     @Override public void prepareResponse() {
         for (OrderBatchItem item : items) if (!item.laneResultPrepared || item.status == null) return;
         if (preparedResponseSlot != null) {
@@ -92,11 +88,8 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             responseOrder.clear();
         }
     }
-
     void transferPreparedResponseOwnership() { preparedResponseSlot = null; }
-
     boolean hasPreparedResponseSlot() { return preparedResponseSlot != null; }
-
     public int size() { return items.size(); }
     public long orderId(int index) { return items.get(index).orderId; }
     public long originalOrderId(int index) { return items.get(index).originalOrderId; }
@@ -104,13 +97,11 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     public ResponseStatus status(int index) { return items.get(index).status; }
     public CoreResultCode resultCode(int index) { return items.get(index).resultCode; }
     private final OrderSource responseOrder = new OrderSource();
-
     public com.surprising.aeron.protocol.CoreOrderStateSource order(int index) {
         OrderBatchItem item = items.get(index);
         responseOrder.set(item.resultOrder, item.resultOrderSymbol);
         return item.resultOrder == null ? null : responseOrder;
     }
-
     public int executionCount(int index) { return items.get(index).executionCount; }
     public void writeExecutions(int index, java.nio.ByteBuffer output) {
         OrderBatchItem item = items.get(index);
@@ -122,7 +113,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
                     .putLong(event.price()).putLong(event.size());
         }
     }
-
     @Getter
     OrderBatchKind kind;
     DecodedOrderCommand decodedCommand;
@@ -172,7 +162,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     long[] preparedCancellationOrderIds;
     final ArrayList<String> preparedSymbols;
     final Decision[] preparedContextDecisions;
-
     long observedSettlementLaneMask;
     long actualLaneMask;
     // 顺序路径同一时刻只有一个子项等待账户发布，直接持有其事件，不复制执行状态。
@@ -195,24 +184,19 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             new OrderBatchProcessor.PipelinedPlaceBatchSubmission();
     final OrderBatchProcessor.CancelBatchChunkSubmission cancelBatchChunkSubmission =
             new OrderBatchProcessor.CancelBatchChunkSubmission();
-
     private static final byte COMMIT_WAITING = 0;
     private static final byte COMMIT_PREDISPATCHED = 1;
     private static final byte COMMITTING = 2;
-
     boolean canPredispatch() { return commitState == COMMIT_WAITING; }
     public boolean commitStarted() { return commitState == COMMITTING; }
-
     void markPredispatched() {
         CoreGuards.rejectStateIf(!canPredispatch(), "batch Lane work already owned");
         commitState = COMMIT_PREDISPATCHED;
     }
-
     void beginCommit() {
         CoreGuards.rejectStateIf(commitStarted(), "batch commit already started");
         commitState = COMMITTING;
     }
-
     private boolean has(int bit) { return (lifecycleFlags & bit) != 0; }
     private void set(int bit, boolean value) {
         if (value) lifecycleFlags |= bit; else lifecycleFlags &= ~bit;
@@ -233,7 +217,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     void laneContextInitialized(boolean value) { set(LANE_CONTEXT_INITIALIZED, value); }
     public boolean activated() { return has(ACTIVATED); }
     public void activated(boolean value) { set(ACTIVATED, value); }
-
     public PendingOrderBatch(int requestedCapacity, ResponseSlotPool responseSlotPool) {
         int capacity = Math.max(1, requestedCapacity);
         this.responseSlotPool = java.util.Objects.requireNonNull(responseSlotPool, "response slot pool");
@@ -249,21 +232,17 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         preparedSymbols = new ArrayList<>(capacity);
         preparedContextDecisions = new Decision[capacity];
     }
-
     PendingOrderBatch initialize(OrderBatchKind kind, long clusterTimestamp, long clusterPosition) {
         this.kind = java.util.Objects.requireNonNull(kind, "batch kind");
         this.clusterTimestamp = clusterTimestamp;
         this.clusterPosition = clusterPosition;
         return this;
     }
-
     int capacity() { return preparedOrders.length; }
-
     void clearPreparedDecisionCache() {
         java.util.Arrays.fill(preparedContextDecisions, 0, preparedSymbols.size(), null);
         preparedSymbols.clear();
     }
-
     public void addItem(long orderId, long originalOrderId, long replacementOrderId, Object command) {
         int index = items.size();
         OrderBatchItem item = itemSlots[index];
@@ -271,7 +250,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         else item.initialize(orderId, originalOrderId, replacementOrderId, command);
         items.add(item);
     }
-
     void clear() {
         int preparedCount = items.size();
         for (OrderBatchItem item : items) item.clear();
@@ -321,18 +299,15 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         clusterTimestamp = 0;
         clusterPosition = 0;
     }
-
     public boolean hasPendingLaneWork() {
         return laneCommitEvent != null || settlementEvent != null && !settlementsCollected();
     }
-
     public boolean laneWorkComplete() {
         if (itemSettlementEvent != null && !itemSettlementEvent.complete()) return false;
         if (laneCommitEvent != null && !laneCommitEvent.complete()) return false;
         if (settlementEvent != null && !settlementsCollected() && !settlementEvent.complete()) return false;
         return true;
     }
-
     void collectChangedOrderIds(OrderBatchItem item, long takerUserId, OrderMatchingResult matchingResult) {
         changedUserIds.add(takerUserId);
         boolean recordOrders = kind == OrderBatchKind.PLACE || matchingResult.accepted();
@@ -355,7 +330,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             if (cancellation.accepted()) runtimeChangedOrderIds.add(cancellation.orderId());
         }
     }
-
     public int itemCount() { return items.size(); }
 
     /** 顺序批量下单中一个当前项的准入和冻结任务。Owner 只推进原账本及控制邮箱，Lane 计算并冻结，订单租约保留在原批次槽。任务可复用，但必须等 Lane 释放并由控制调度器发布结果。 */
@@ -374,12 +348,9 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         private boolean accountDispatched;
         public void prepare(com.surprising.aeron.service.core.AccountBook accountBook,
                 com.surprising.aeron.service.core.identity.IdIndex identities,
-                long sequence, long userId, UUID commandId, com.surprising.aeron.protocol.PlaceOrderCommand command,
-                Decision decision,
+                long sequence, long userId, UUID commandId, com.surprising.aeron.protocol.PlaceOrderCommand command, Decision decision,
                 PendingOrderBatch source, int sourceIndex) {
-            if (accountBook == null || identities == null || sequence <= 0 || userId <= 0
-                    || commandId == null || command == null || decision == null || source == null || sourceIndex < 0)
-                throw new IllegalArgumentException("invalid batch place reservation");
+            CoreGuards.rejectIf(accountBook == null || identities == null || sequence <= 0 || userId <= 0 || commandId == null || command == null || decision == null || source == null || sourceIndex < 0, "invalid batch place reservation");
             accountBook.assertOwner();
             CoreGuards.rejectStateIf(!completed, "Account Lane still owns this batch reservation");
             clear();

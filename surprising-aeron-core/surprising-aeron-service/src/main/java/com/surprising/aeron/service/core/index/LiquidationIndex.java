@@ -17,9 +17,7 @@ public final class LiquidationIndex {
     private final Map<LiquidationKey, NavigableSet<Long>> activeIds = new TreeMap<>();
     private final NavigableSet<Long> allActiveIds = new TreeSet<>();
     private final LongObjectHashMap<LiquidationRoute> keysById = new LongObjectHashMap<>();
-
     public LiquidationIndex(TradingCoreState state) { rebuild(state); }
-
     public NavigableSet<Long> activeIds() { return allActiveIds; }
 
     /** 强平路由的不可变用户、标的、方向及未结束/可执行标志，不保留资金和持仓正文。 */
@@ -28,13 +26,11 @@ public final class LiquidationIndex {
         LiquidationKey key() { return new LiquidationKey(userId, instrumentId, positionSide); }
     }
     public LiquidationRoute route(long id) { return keysById.get(id); }
-
     public boolean hasUnresolved(String instrumentId) {
         for (LiquidationRoute route : keysById.values())
             if (route.unresolved() && (instrumentId == null || route.instrumentId().equals(instrumentId))) return true;
         return false;
     }
-
     public void apply(long liquidationId, RiskScanner.LiquidationOrder after, IdIndex identities) {
         LiquidationRoute previous = keysById.remove(liquidationId);
         if (previous != null && previous.unresolved()) remove(liquidationId, previous.key());
@@ -46,24 +42,20 @@ public final class LiquidationIndex {
             if (current.unresolved()) add(liquidationId, current.key());
         }
     }
-
     public void rebuild(TradingCoreState state) {
         activeIds.clear();
         allActiveIds.clear();
         keysById.clear();
         state.riskState().liquidations().values().forEach(this::add);
     }
-
     private static boolean isActive(CoreLiquidationState value) {
         return value != null && value.status() != CoreLiquidationState.Status.COMPLETED
                 && value.status() != CoreLiquidationState.Status.CANCELED;
     }
-
     private static boolean isActive(RiskScanner.LiquidationOrder value) {
         return value != null && value.status() != CoreLiquidationState.Status.COMPLETED
                 && value.status() != CoreLiquidationState.Status.CANCELED;
     }
-
     private void add(CoreLiquidationState value) {
         LiquidationKey key = new LiquidationKey(value.userId(), value.instrumentId(), value.positionSide());
         keysById.put(value.liquidationId(), new LiquidationRoute(value.userId(), value.instrumentId(),
@@ -71,12 +63,10 @@ public final class LiquidationIndex {
                 || value.status() == CoreLiquidationState.Status.ORDERED));
         if (isActive(value)) add(value.liquidationId(), key);
     }
-
     private void add(long liquidationId, LiquidationKey key) {
         allActiveIds.add(liquidationId);
         activeIds.computeIfAbsent(key, ignored -> new TreeSet<>()).add(liquidationId);
     }
-
     private void remove(long liquidationId, LiquidationKey key) {
         allActiveIds.remove(liquidationId);
         NavigableSet<Long> ids = activeIds.get(key);

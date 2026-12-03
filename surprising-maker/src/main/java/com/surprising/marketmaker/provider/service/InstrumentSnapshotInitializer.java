@@ -28,11 +28,8 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
     private final InstrumentRpcApi instrumentRpcApi;
     private final MakerQuoteWakeups wakeups;
     private final ObjectProvider<MarketMakerService> marketMakerServiceProvider;
-
-    public InstrumentSnapshotInitializer(MarketMakerProperties properties,
-                                          InstrumentRpcApi instrumentRpcApi,
-                                          InstrumentSnapshotCache snapshotCache,
-                                          MakerQuoteWakeups wakeups,
+    public InstrumentSnapshotInitializer(MarketMakerProperties properties, InstrumentRpcApi instrumentRpcApi,
+                                          InstrumentSnapshotCache snapshotCache, MakerQuoteWakeups wakeups,
                                           ObjectProvider<MarketMakerService> marketMakerServiceProvider) {
         super(instrumentRpcApi, snapshotCache);
         this.properties = properties;
@@ -40,7 +37,6 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
         this.wakeups = wakeups;
         this.marketMakerServiceProvider = marketMakerServiceProvider;
     }
-
     @Override
     protected Set<ProductLine> productLines() {
         var lines = new java.util.LinkedHashSet<ProductLine>();
@@ -53,7 +49,6 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
         }
         return java.util.Collections.unmodifiableSet(lines);
     }
-
     @Override
     protected String serviceName() { return "做市服务"; }
 
@@ -70,7 +65,6 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
             }
         }
     }
-
     private void refreshProductLine(ProductLine productLine) {
         InstrumentSnapshotResponse snapshot = instrumentRpcApi.snapshot(productLine);
         if (snapshot == null || snapshot.instruments() == null) return;

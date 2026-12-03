@@ -27,7 +27,6 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
     public GatewayBearerFilter(AuthService auth, com.surprising.gateway.provider.config.GatewayProperties properties) {
         this.auth = auth; this.properties = properties;
     }
-
     @Override protected void doFilterInternal(HttpServletRequest original, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         HttpServletRequest request = original;
@@ -78,7 +77,6 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
         }
         chain.doFilter(request, response);
     }
-
     private static boolean isPublicAuthOrLegalPath(String uri) {
         return uri != null && (uri.equals("/api/v1/auth/csrf")
                 || uri.equals("/api/v1/auth/login")

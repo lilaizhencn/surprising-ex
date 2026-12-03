@@ -4,8 +4,7 @@ import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,11 +20,9 @@ public class TelegramWebAppInitDataVerifier {
     private static final Logger log = LoggerFactory.getLogger(TelegramWebAppInitDataVerifier.class);
     private static final Duration MAX_AUTH_AGE = Duration.ofHours(24);
     private final ObjectMapper objectMapper;
-
     public TelegramWebAppInitDataVerifier(ObjectMapper objectMapper) {
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
     }
-
     public record VerifiedUser(long telegramId, String firstName, String lastName, String username, String languageCode) {
         public String getDisplayName() {
             if (firstName != null && lastName != null) return firstName + " " + lastName;
@@ -33,7 +30,6 @@ public class TelegramWebAppInitDataVerifier {
             return Objects.requireNonNullElse(username, "Telegram User ") + telegramId;
         }
     }
-
     public Optional<VerifiedUser> verify(String initData, String botToken) {
         if (Guards.isBlank(initData) || Guards.isBlank(botToken)) return Optional.empty();
         try {
@@ -67,7 +63,6 @@ public class TelegramWebAppInitDataVerifier {
             return Optional.empty();
         }
     }
-
     private static boolean isFreshAuthDate(String raw) {
         if (raw == null) return false;
         try {

@@ -21,7 +21,6 @@ public class GoogleLoginController {
         this.properties = properties;
         this.clients = clients;
     }
-
     @GetMapping("/config")
     public ResponseEntity<Config> config() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Config(properties.enabled(),

@@ -13,11 +13,8 @@ import java.net.InetAddress;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -30,33 +27,27 @@ import org.springframework.stereotype.Component;
 @EnableConfigurationProperties(AeronRegistryProperties.class)
 public class AeronNodeRegistrationService implements SmartInitializingSingleton, DisposableBean, ClusterRoleChangeListener {
     private static final Logger log = LoggerFactory.getLogger(AeronNodeRegistrationService.class);
-
     private final ClusterTopology topology;
     private final AeronRegistryProperties properties;
     private final AtomicReference<Cluster.Role> currentRole = new AtomicReference<>(Cluster.Role.FOLLOWER);
     private final AtomicBoolean registered = new AtomicBoolean(false);
-
     private NamingService namingService;
     private ScheduledExecutorService retryExecutor;
     private volatile boolean closed = false;
-
     public AeronNodeRegistrationService(ClusterTopology topology, AeronRegistryProperties properties) {
         this.topology = topology;
         this.properties = properties;
     }
-
     @Override
     public void afterSingletonsInstantiated() {
         if (!properties.enabled()) {
-            log.info("Aeron node Nacos registration is disabled productLine={} nodeId={}",
-                    topology.productLine(), topology.nodeId());
+            log.info("Aeron node Nacos registration is disabled productLine={} nodeId={}", topology.productLine(), topology.nodeId());
             return;
         }
         CoreGuards.rejectStateIf(properties.serverAddr().isBlank(), "Nacos server address is required when Aeron node registration is enabled");
         initNamingService();
         registerWithRetry();
     }
-
     private synchronized void initNamingService() {
         if (namingService != null || closed) return;
         try {
@@ -68,7 +59,6 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
             log.warn("Failed to initialize Nacos NamingService (will retry on background): {}", e.getMessage());
         }
     }
-
     @Override
     public void onRoleChanged(Cluster.Role newRole) {
         Cluster.Role prev = currentRole.getAndSet(newRole);
@@ -76,7 +66,6 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
                 topology.productLine(), topology.nodeId(), prev, newRole);
         if (properties.enabled() && !closed) doRegister();
     }
-
     private void registerWithRetry() {
         if (!doRegister()) {
             if (retryExecutor == null) {
@@ -89,13 +78,11 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
             retryExecutor.schedule(this::retryTask, 3, TimeUnit.SECONDS);
         }
     }
-
     private void retryTask() {
         if (closed || registered.get()) return;
         if (namingService == null) initNamingService();
         if (!doRegister() && !closed) retryExecutor.schedule(this::retryTask, 5, TimeUnit.SECONDS);
     }
-
     private synchronized boolean doRegister() {
         if (namingService == null || closed) return false;
         try {
@@ -111,7 +98,6 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
             return false;
         }
     }
-
     private Instance buildInstance() {
         ProductLine productLine = topology.productLine();
         int nodeId = topology.nodeId();
@@ -136,7 +122,6 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         instance.setMetadata(metadata);
         return instance;
     }
-
     private String resolveHost() {
         if (!properties.advertisedIp().isEmpty()) return properties.advertisedIp();
         String host = topology.hostname();
@@ -147,7 +132,6 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         }
         return host;
     }
-
     @Override
     public synchronized void destroy() {
         closed = true;

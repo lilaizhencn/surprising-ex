@@ -10,52 +10,16 @@ import java.util.List;
  */
 public interface MarketMakerRunEventRepository {
     void record(MarketMakerRunEventWrite event);
-
-    CursorPage<MarketMakerRunEventRecord> findPage(ProductLine productLine,
-                                                   String strategyId,
-                                                   String instrumentId,
-                                                   Long accountId,
-                                                   String eventType,
-                                                   MarketMakerRunEventPageQuery query);
-
-    record MarketMakerRunEventWrite(
-            String strategyId,
-            ProductLine productLine,
-            String instrumentId,
-            Long accountId,
-            String nodeId,
-            long cycleSequence,
-            String eventType,
-            long submittedOrders,
-            long canceledOrders,
-            long rejectedOrders,
-            String skippedReason,
-            String errorMessage,
-            Instant createdAt) {
+    CursorPage<MarketMakerRunEventRecord> findPage(ProductLine productLine, String strategyId, String instrumentId, Long accountId,
+                                                   String eventType, MarketMakerRunEventPageQuery query);
+    record MarketMakerRunEventWrite(String strategyId, ProductLine productLine, String instrumentId, Long accountId, String nodeId,
+            long cycleSequence, String eventType, long submittedOrders, long canceledOrders, long rejectedOrders, String skippedReason,
+            String errorMessage, Instant createdAt) {
     }
-
-    record MarketMakerRunEventRecord(
-            long eventId,
-            String strategyId,
-            ProductLine productLine,
-            String instrumentId,
-            Long accountId,
-            String nodeId,
-            long cycleSequence,
-            String eventType,
-            long submittedOrders,
-            long canceledOrders,
-            long rejectedOrders,
-            String skippedReason,
-            String errorMessage,
-            Instant createdAt) {
+    record MarketMakerRunEventRecord(long eventId, String strategyId, ProductLine productLine, String instrumentId, Long accountId,
+            String nodeId, long cycleSequence, String eventType, long submittedOrders, long canceledOrders, long rejectedOrders,
+            String skippedReason, String errorMessage, Instant createdAt) {
     }
-
-    record CursorPage<T>(
-            List<T> items,
-            String nextCursor,
-            boolean hasMore,
-            String sort,
-            int limit) {
+    record CursorPage<T>(List<T> items, String nextCursor, boolean hasMore, String sort, int limit) {
     }
 }

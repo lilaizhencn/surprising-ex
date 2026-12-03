@@ -36,19 +36,14 @@ public class ResolvedPlaceOrder {
     private long makerFeeRatePpm;
     @Getter
     private long takerFeeRatePpm;
-
     public ResolvedPlaceOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
                               long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks,
-                              long indexPriceTicks, long forwardPriceTicks,
-                              ReservationKind reservationKind, String reservationAsset,
+                              long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind, String reservationAsset,
                               long makerFeeRatePpm, long takerFeeRatePpm) {
         initializeResolvedOrder(intent, instrument, symbolId, matchingPriceTicks, reservationPriceTicks,
-                markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset,
-                makerFeeRatePpm, takerFeeRatePpm);
+                markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset, makerFeeRatePpm, takerFeeRatePpm);
     }
-
     public void clear() { clearResolvedOrder(); }
-
     public final void initializeResolvedOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
             long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks,
             long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind,
@@ -77,16 +72,12 @@ public class ResolvedPlaceOrder {
         this.takerFeeRatePpm = takerFeeRatePpm;
         resolved = true;
     }
-
     public final void initializeOrderIntent(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId) {
-        if (this.intent != null || intent == null || instrument == null || symbolId < 0
-                || !intent.instrumentId().equals(instrument.instrumentId()))
-            throw new IllegalArgumentException("invalid order routing input");
+        CoreGuards.rejectIf(this.intent != null || intent == null || instrument == null || symbolId < 0 || !intent.instrumentId().equals(instrument.instrumentId()), "invalid order routing input");
         this.intent = intent;
         this.instrument = instrument;
         this.symbolId = symbolId;
     }
-
     public final void clearResolvedOrder() {
         intent = null;
         instrument = null;
@@ -98,7 +89,6 @@ public class ResolvedPlaceOrder {
         makerFeeRatePpm = takerFeeRatePpm = 0;
         resolved = false;
     }
-
     public final boolean resolvedOrderInitialized() { return resolved; }
     public long orderId() { return intent.orderId(); }
     public String instrumentId() { return intent.instrumentId(); }

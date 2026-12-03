@@ -16,17 +16,14 @@ import org.springframework.stereotype.Service;
 public class OrderAdminService {
     private final OrderService orderService;
     private final OrderQueryService orderQueryService;
-
     @Autowired
     public OrderAdminService(OrderService orderService, OrderQueryService orderQueryService) {
         this.orderService = orderService;
         this.orderQueryService = orderQueryService;
     }
-
     public AdminCancelOrderResult adminCancelOrder(long orderId, String reason) {
         return adminCancelOrder(orderId, reason, null);
     }
-
     public AdminCancelOrderResult adminCancelOrder(long orderId, String reason, ProductLine productLine) {
         OrderService.requireOrderId(orderId);
         ProductLine resolved = productLine == null ? orderQueryService.currentProductLine() : productLine;
@@ -39,11 +36,9 @@ public class OrderAdminService {
                 canceled.status(), requested, requested ? "cancel requested" : "order is already "
                 + canceled.status().name(), canceled);
     }
-
     public AdminCancelOrdersResponse adminCancelOrders(AdminBatchCancelOrdersRequest request) {
         return adminCancelOrders(request, null);
     }
-
     public AdminCancelOrdersResponse adminCancelOrders(AdminBatchCancelOrdersRequest request, ProductLine productLine) {
         Long userId = request == null ? null : request.userId();
         Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
@@ -75,13 +70,10 @@ public class OrderAdminService {
         int canceledCount = (int) results.stream().filter(AdminCancelOrderResult::cancelRequested).count();
         return new AdminCancelOrdersResponse(selected.size(), canceledCount, selected.size() - canceledCount, results);
     }
-
     public AdminCancelOrdersPreviewResponse adminCancelPreview(Long userId, String instrumentId, int limit) {
         return adminCancelPreview(userId, instrumentId, limit, null);
     }
-
-    public AdminCancelOrdersPreviewResponse adminCancelPreview(
-            Long userId, String instrumentId, int limit, ProductLine productLine) {
+    public AdminCancelOrdersPreviewResponse adminCancelPreview(Long userId, String instrumentId, int limit, ProductLine productLine) {
         Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         String normalizedInstrumentId = Guards.isBlank(instrumentId) ? null : OrderService.normalizeInstrumentId(instrumentId);
@@ -92,16 +84,13 @@ public class OrderAdminService {
         return new AdminCancelOrdersPreviewResponse(userId, normalizedInstrumentId, orders.size(), orders.size(),
                 quantity, buys, orders.size() - buys, orders);
     }
-
     public AdminCancelOrdersResponse adminCancelByInstrument(AdminCancelByInstrumentRequest request) {
         return adminCancelByInstrument(request, null);
     }
-
     public AdminCancelOrdersResponse adminCancelByInstrument(AdminCancelByInstrumentRequest request, ProductLine productLine) {
         Guards.requireNonNull(request, "request is required");
         String instrumentId = OrderService.normalizeInstrumentId(request.instrumentId());
-        return adminCancelOrders(new AdminBatchCancelOrdersRequest(null, instrumentId, request.limit(), request.reason()),
-                productLine);
+        return adminCancelOrders(new AdminBatchCancelOrdersRequest(null, instrumentId, request.limit(), request.reason()), productLine);
     }
 
     /**
@@ -117,18 +106,15 @@ public class OrderAdminService {
                 .filter(item -> item.success() && item.order() != null && cancelSucceeded(item.order().status()))
                 .count();
     }
-
     public boolean hasLifecycleActiveOrders(String instrumentId) {
         return !orderQueryService.lifecycleOpenOrders(OrderService.normalizeInstrumentId(instrumentId), 1).isEmpty();
     }
-
     private static String adminCancelReason(String reason) {
         if (Guards.isBlank(reason)) { return "admin cancel"; }
         String normalized = reason.trim();
         if (normalized.length() > 500) { normalized = normalized.substring(0, 500); }
         return "admin cancel: " + normalized;
     }
-
     private static boolean cancelSucceeded(OrderStatus status) {
         return status == OrderStatus.CANCEL_REQUESTED || status == OrderStatus.CANCELED;
     }

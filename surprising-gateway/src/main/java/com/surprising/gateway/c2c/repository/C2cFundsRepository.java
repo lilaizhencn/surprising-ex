@@ -39,9 +39,7 @@ public class C2cFundsRepository {
                 """, id, transferId(id), ownerType, ownerId, purpose, sourceUserId, targetUserId, asset, units);
         var intent = jdbc.queryForObject(INTENT_SELECT + " WHERE owner_type=? AND owner_id=? AND purpose=?",
                 Intent.class, ownerType, ownerId, purpose);
-        if (intent.sourceUserId() != sourceUserId || intent.targetUserId() != targetUserId
-                || !intent.asset().equals(asset) || intent.amountUnits() != units)
-            throw new IllegalStateException("C2C 原资金意图参数冲突，不能重新扣款或改收款人");
+        Guards.rejectStateIf(intent.sourceUserId() != sourceUserId || intent.targetUserId() != targetUserId || !intent.asset().equals(asset) || intent.amountUnits() != units, "C2C 原资金意图参数冲突，不能重新扣款或改收款人");
         return intent;
     }
     public Intent find(String ownerType, UUID ownerId, String purpose) {

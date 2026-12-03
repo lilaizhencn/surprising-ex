@@ -9,8 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 /** 法币提供方的 HTTP 请求与响应协议边界，不持有汇率业务缓存。 */
 @Component
@@ -18,7 +17,6 @@ public class FiatRateClient {
     private final IndexPriceProperties properties;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
-
     public FiatRateClient(IndexPriceProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
@@ -27,7 +25,6 @@ public class FiatRateClient {
                 .proxy(properties.getHttp().proxySelector())
                 .build();
     }
-
     public FiatRateSnapshot fetch(String baseCurrency, IndexPriceProperties.Fiat fiat) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(fiat.getBaseUrl() + fiat.getPath()
                     .replace("{base}", baseCurrency)))
@@ -44,8 +41,7 @@ public class FiatRateClient {
             JsonNode value = root.path("rates").path(currency);
             if (!value.isNull() && !value.asString().isBlank()) rates.put(currency, value.asString());
         }
-        return new FiatRateSnapshot(root.path("provider").asString(fiat.getProvider()),
-                root.hasNonNull("time_last_update_unix")
+        return new FiatRateSnapshot(root.path("provider").asString(fiat.getProvider()), root.hasNonNull("time_last_update_unix")
                         ? Instant.ofEpochSecond(root.path("time_last_update_unix").asLong()) : Instant.now(),
                 java.util.Collections.unmodifiableMap(rates));
     }

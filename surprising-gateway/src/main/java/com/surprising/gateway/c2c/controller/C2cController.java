@@ -30,7 +30,6 @@ public class C2cController {
     public record AdEdit(String revision,String price,String minFiat,String maxFiat,String terms,int minCompleted) {}
     public record PaymentSave(UUID accountId,String revision,String fiat,String methodCode,C2cPaymentAccountInput.Details details,C2cVerification verification) {}
     public record PaymentDisable(String revision,C2cVerification verification) {}
-
     private final C2cAccessService access;
     private final C2cAdService ads;
     private final C2cOrderService orders;
@@ -39,16 +38,13 @@ public class C2cController {
     private final C2cQuickQuoteService quickQuotes;
     private final C2cPaymentAccountService payments;
     private final ObjectMapper json;
-
     public C2cController(C2cAccessService access,C2cAdService ads,C2cOrderService orders,C2cSubmissionService submissions,
                          C2cQueryService queries,C2cQuickQuoteService quickQuotes,C2cPaymentAccountService payments,ObjectMapper json) {
         this.access=access;this.ads=ads;this.orders=orders;this.submissions=submissions;
         this.queries=queries;this.quickQuotes=quickQuotes;this.payments=payments;this.json=json;
     }
-
     @GetMapping("/markets")
     public Map<String,Object> markets() { return queries.markets(); }
-
     @GetMapping("/ads")
     public Map<String,Object> offers(@RequestHeader(value="Authorization",required=false) String authorization,
             @RequestParam UUID marketId,@RequestParam(defaultValue="BUY") String side,@RequestParam(required=false) String amount,
@@ -66,19 +62,15 @@ public class C2cController {
         return queries.offers(new C2cOfferFilter(marketId,side(side),parsedAmount,methodCode,merchantId,vipOnly,minCompleted,
                 minCompletionRate,maxPaymentSeconds,choice(C2cOfferFilter.Sort.class,sort,"排序方式无效"),limit,offset),viewer);
     }
-
     @GetMapping("/ads/{id}")
     public Map<String,Object> offer(@PathVariable UUID id) { access.requireNewTrading();return queries.offer(id); }
-
     @GetMapping("/merchants/{userId}")
     public Map<String,Object> merchant(@PathVariable long userId) { return queries.merchant(userId); }
-
     @GetMapping("/me/ads")
     public Map<String,Object> myAds(@RequestHeader(value="Authorization",required=false) String authorization,@RequestParam(defaultValue="100") int limit) {
         var user=access.user(authorization);requirePage(limit,0,100,"分页数量无效");
         return Map.of("items",queries.myAds(user.userId(),limit));
     }
-
     @PostMapping("/ads")
     public Map<String,Object> publish(@RequestHeader(value="Authorization",required=false) String authorization,@RequestBody PublishRequest request) {
         var user=access.user(authorization);requireKey(request.requestKey());
@@ -90,25 +82,21 @@ public class C2cController {
         var codes=C2cVerification.orEmpty(request.verification());
         return submissions.publish(user,authorization,request.requestKey(),hash,payload,codes.emailCode(),codes.totpCode());
     }
-
     @PostMapping("/ads/{id}/status")
     public Map<String,Object> adStatus(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody AdAction request) {
         var user=access.user(authorization);var codes=C2cVerification.orEmpty(request.verification());
         return queries.ownAdView(ads.status(user,authorization,id,revision(request.revision()),request.action(),codes.emailCode(),codes.totpCode()));
     }
-
     @PatchMapping("/ads/{id}")
     public Map<String,Object> edit(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody AdEdit request) {
         var user=access.user(authorization);
         return queries.ownAdView(ads.edit(user,id,revision(request.revision()),request.price(),request.minFiat(),request.maxFiat(),request.terms(),request.minCompleted()));
     }
-
     @PostMapping("/quotes")
     public Map<String,Object> quote(@RequestHeader(value="Authorization",required=false) String authorization,@RequestBody QuoteRequest request) {
         var user=access.user(authorization);access.requireNewTrading();
         return queries.quoteView(orders.quote(user,request.adId(),request.amountType(),request.amount(),request.paymentAccountId()));
     }
-
     @PostMapping("/quotes/quick")
     public Map<String,Object> quick(@RequestHeader(value="Authorization",required=false) String authorization,@RequestBody QuickQuoteRequest request) {
         var user=access.user(authorization);access.requireNewTrading();
@@ -118,12 +106,10 @@ public class C2cController {
         require(side!=C2cOfferFilter.Side.SELL || request.paymentAccountId()!=null,"请先选择本人已审核收款账号");
         return queries.quoteView(quickQuotes.quote(user,new C2cQuickQuoteSpec(request.marketId(),side,C2cMoney.decimal(request.amount()),request.methodCode(),request.paymentAccountId())));
     }
-
     @GetMapping("/quotes/{id}")
     public Map<String,Object> quote(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id) {
         return queries.quoteView(orders.ownedQuote(access.user(authorization).userId(),id));
     }
-
     @PostMapping("/orders")
     public Map<String,Object> create(@RequestHeader(value="Authorization",required=false) String authorization,@RequestBody OrderRequest request) {
         var user=access.user(authorization);requireKey(request.requestKey());
@@ -131,7 +117,6 @@ public class C2cController {
         var codes=C2cVerification.orEmpty(request.verification());
         return submissions.create(user,authorization,request.requestKey(),request.quoteId(),Sha256Digests.hex(request.quoteId().toString()),codes.emailCode(),codes.totpCode());
     }
-
     @GetMapping("/orders")
     public Map<String,Object> orders(@RequestHeader(value="Authorization",required=false) String authorization,
             @RequestParam(defaultValue="ONGOING") String state,@RequestParam(required=false) UUID marketId,
@@ -141,58 +126,48 @@ public class C2cController {
         return queries.myOrders(user.userId(),new C2cUserOrderFilter(choice(C2cUserOrderFilter.Scope.class,state,"订单查询条件无效"),
                 marketId,choice(C2cUserOrderFilter.Side.class,side,"订单查询条件无效"),orderId,limit,offset));
     }
-
     @GetMapping("/orders/{id}")
     public Map<String,Object> order(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id) {
         return queries.order(access.user(authorization).userId(),id);
     }
-
     @PostMapping("/orders/{id}/paid")
     public Map<String,Object> paid(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody PaidRequest request) {
         var user=access.user(authorization);orders.paid(user,id,request.proofId());return queries.order(user.userId(),id);
     }
-
     @PostMapping("/orders/{id}/release")
     public Map<String,Object> release(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody C2cVerification verification) {
         var user=access.user(authorization);var codes=C2cVerification.orEmpty(verification);
         orders.release(user,authorization,id,codes.emailCode(),codes.totpCode());return queries.order(user.userId(),id);
     }
-
     @PostMapping("/orders/{id}/cancel")
     public Map<String,Object> cancel(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody Reason request) {
         var user=access.user(authorization);orders.cancel(user,id,request.reason());return queries.order(user.userId(),id);
     }
-
     @PostMapping("/orders/{id}/appeal")
     public Map<String,Object> appeal(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody Reason request) {
         var user=access.user(authorization);
         return Map.of("appealId",orders.appeal(user,id,request.reason()).toString(),"order",queries.order(user.userId(),id));
     }
-
     @GetMapping("/submissions/{key}")
     public Map<String,Object> submission(@RequestHeader(value="Authorization",required=false) String authorization,
             @PathVariable String key,@RequestParam String kind,@RequestParam String requestHash) {
         var user=access.user(authorization);requireIdentity(key,kind,requestHash);
         return queries.submission(user.userId(),key,kind,requestHash);
     }
-
     @PostMapping("/submissions/{key}/stop")
     public Map<String,Object> stop(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable String key,@RequestBody SubmissionIdentity request) {
         var user=access.user(authorization);requireIdentity(key,request.kind(),request.requestHash());
         return submissions.stop(user.userId(),key,request.kind(),request.requestHash());
     }
-
     @GetMapping("/payment-accounts")
     public Map<String,Object> paymentAccounts(@RequestHeader(value="Authorization",required=false) String authorization) {
         return Map.of("items",payments.list(access.user(authorization).userId()).stream().map(C2cViews::paymentAccount).toList());
     }
-
     @GetMapping("/payment-accounts/{id}")
     public Map<String,Object> paymentAccount(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id) {
         var account=payments.get(access.user(authorization).userId(),id,false);
         var view=new LinkedHashMap<>(C2cViews.paymentAccount(account));view.put("details",payments.details(account));return view;
     }
-
     @PostMapping("/payment-accounts")
     public Map<String,Object> savePaymentAccount(@RequestHeader(value="Authorization",required=false) String authorization,@RequestBody PaymentSave request) {
         var user=access.user(authorization);var d=request.details();
@@ -205,13 +180,11 @@ public class C2cController {
         return C2cViews.paymentAccount(payments.saveVerified(user,request.accountId(),version(request.revision(),true,"版本必须为十进制字符串"),
                 request.fiat(),request.methodCode(),C2cPaymentFormats.input(d),codes.emailCode(),codes.totpCode()));
     }
-
     @PostMapping("/payment-accounts/{id}/disable")
     public Map<String,Object> disablePaymentAccount(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody PaymentDisable request) {
         var user=access.user(authorization);var codes=C2cVerification.orEmpty(request.verification());
         payments.disableVerified(user,id,revision(request.revision()),codes.emailCode(),codes.totpCode());return Map.of("disabled",true);
     }
-
     public static C2cAdPublish publishParameters(Publish request) {
         require(request.marketId()!=null,"请选择交易市场");
         var side=choice(C2cAdPublish.Side.class,request.side(),"广告方向无效");
@@ -230,7 +203,6 @@ public class C2cController {
         return new C2cAdPublish(request.marketId(),side,price,quantity,low,high,methods,accounts,request.paymentWindowSeconds(),
                 request.terms()==null?"":request.terms().trim(),request.minCompleted());
     }
-
     private static void requireKey(String key) { require(key!=null && key.matches("[A-Za-z0-9_-]{16,80}"),"请提供稳定的原请求标识"); }
     private static void requireIdentity(String key,String kind,String hash) {
         requireKey(key);

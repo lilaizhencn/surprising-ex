@@ -4,8 +4,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.*;
 import java.time.Duration;
 import lombok.Getter;
 import lombok.Setter;
@@ -23,11 +22,8 @@ public class FundingProperties {
     private volatile Settlement settlement = new Settlement();
     @Valid
     private volatile Coordination coordination = new Coordination();
-
     public ProductLine getProductLine() { return kafka.getProductLine(); }
-
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-
     @Getter
     public static class Kafka {
         @Setter
@@ -39,7 +35,6 @@ public class FundingProperties {
         public String getFundingRateTopic() { return ProductTopicNames.of(productLine).fundingRateTopic(); }
         public boolean isFundingProductLine() { return productLine.isFundingProduct(); }
     }
-
     @Getter
     @Setter
     public static class Calculation {
@@ -48,7 +43,6 @@ public class FundingProperties {
         private Duration maxMarkAge = Duration.ofSeconds(10);
         private Duration maxRateAge = Duration.ofSeconds(5);
     }
-
     @Getter
     public static class Settlement {
         @Setter
@@ -68,7 +62,6 @@ public class FundingProperties {
             this.maxPagesPerRun = maxPagesPerRun;
         }
     }
-
     @Getter
     @Setter
     public static class Coordination {

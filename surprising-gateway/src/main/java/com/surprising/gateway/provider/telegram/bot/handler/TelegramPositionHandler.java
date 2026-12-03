@@ -23,17 +23,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramPositionHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramPositionHandler.class);
-
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;
-
     public TelegramPositionHandler(GatewayProductServices products, TelegramAuthHandler authHandler, TelegramBotClient botClient) {
         this.products = products;
         this.authHandler = authHandler;
         this.botClient = botClient;
     }
-
     public void renderPositions(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);
         List<PositionResponse> active = new ArrayList<>();
@@ -59,8 +56,7 @@ public class TelegramPositionHandler {
                         .append("• 开仓名义价值: <code>$").append(pf.format(qty.multiply(entry))).append("</code>\n")
                         .append("────────────────────────────\n");
                 String key = p.instrumentId() + ":" + p.marginMode();
-                markup.addRow(cb("⚡ 市价全平 100%", "pos:confirm_close:" + key + ":100"),
-                        cb("⚖️ 平半仓 50%", "pos:confirm_close:" + key + ":50"));
+                markup.addRow(cb("⚡ 市价全平 100%", "pos:confirm_close:" + key + ":100"), cb("⚖️ 平半仓 50%", "pos:confirm_close:" + key + ":50"));
             }
             markup.addRow(cb("🔄 刷新持仓", "menu:positions"), cb("⚡ 快捷交易", "menu:trade"));
         }
@@ -68,7 +64,6 @@ public class TelegramPositionHandler {
         markup.addRow(backMain());
         render(botClient, chatId, messageId, sb.toString(), markup.build());
     }
-
     public void renderConfirmClose(long chatId, long messageId, TelegramUser tgUser,
                                    String instrumentId, String marginModeStr, String percent) {
         String pct = (Guards.hasText(percent)) ? percent : "100";
@@ -82,8 +77,7 @@ public class TelegramPositionHandler {
 
                 <i>点击确认后，系统将立即以撮合市价撮合成交，请核对后确认。</i>""".formatted(DIV_LONG, instrumentId, marginModeStr, actionName);
         botClient.editMessageText(chatId, messageId, text, singleRowKb(
-                cb("✅ 确认平仓", "pos:do_close:" + instrumentId + ":" + marginModeStr + ":" + pct),
-                cb("❌ 取消返回", "menu:positions")));
+                cb("✅ 确认平仓", "pos:do_close:" + instrumentId + ":" + marginModeStr + ":" + pct), cb("❌ 取消返回", "menu:positions")));
     }
 
     public void executeClosePosition(long chatId, long messageId, TelegramUser tgUser,
@@ -108,16 +102,13 @@ public class TelegramPositionHandler {
                     🪙 <b>标的合约:</b> <code>%s</code>
                     ⚡ <b>委托类型:</b> %s
                     🆔 <b>委托编号:</b> <code>%s</code>
-                    状态: 🟢 撮合核心已受理成交""".formatted(
-                    DIV_LONG, instrumentId, "50".equals(percent) ? "平半仓 (50%)" : "市价全平 (100%)", clientOrderId);
+                    状态: 🟢 撮合核心已受理成交""".formatted(DIV_LONG, instrumentId, "50".equals(percent) ? "平半仓 (50%)" : "市价全平 (100%)", clientOrderId);
             botClient.editMessageText(chatId, messageId, text, kb(row(cb("📈 查看最新持仓", "menu:positions")), row(backMain())));
         } else {
-            botClient.editMessageText(chatId, messageId,
-                    "❌ <b>平仓未完成:</b> " + errMsg(errorMsg, "未找到对应活跃仓位或交易核心暂不可用。") + "\n\n请核对仓位状态后重试。",
+            botClient.editMessageText(chatId, messageId, "❌ <b>平仓未完成:</b> " + errMsg(errorMsg, "未找到对应活跃仓位或交易核心暂不可用。") + "\n\n请核对仓位状态后重试。",
                     kb(row(cb("📈 返回持仓", "menu:positions")), row(backMain())));
         }
     }
-
     private List<PositionResponse> loadActivePositions(long userId, ProductLine line) {
         try {
             PositionQueryResponse res = products.service(line, AccountService.class).positions(userId);

@@ -7,8 +7,7 @@ import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 
 /** 原请求先持久接收，再进入实际业务事务；调用方事务须暂停，避免接收/拒绝随业务失败一起回滚。 */
 @Service
@@ -19,7 +18,6 @@ public class C2cSubmissionService {
     private final C2cOrderService orders;
     private final C2cAccessService access;
     private final C2cQueryService queries;
-
     public C2cSubmissionService(C2cSubmissions submissions,C2cAdService ads,C2cOrderService orders,C2cAccessService access,C2cQueryService queries) {
         this.submissions=submissions;this.ads=ads;this.orders=orders;this.access=access;this.queries=queries;
     }

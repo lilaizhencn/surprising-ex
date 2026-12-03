@@ -36,17 +36,12 @@ public class FundingService {
     private final FundingAeronGateway aeron;
     private final String nodeId;
     private final AeronLifecycleRetry lifecycleRetry = new AeronLifecycleRetry();
-    public FundingService(FundingProperties properties,
-                          FundingLeaseRepository leaseRepository,
-                          FundingSequenceRepository sequenceRepository,
-                          FundingRateInputRepository rateInputRepository,
-                          FundingRateRepository rateRepository,
-                          FundingSettlementRateRepository settlementRepository,
-                          FundingPaymentRepository paymentRepository,
-                          LatestFundingRateCache latestFundingRateCache,
+    public FundingService(FundingProperties properties, FundingLeaseRepository leaseRepository,
+                          FundingSequenceRepository sequenceRepository, FundingRateInputRepository rateInputRepository,
+                          FundingRateRepository rateRepository, FundingSettlementRateRepository settlementRepository,
+                          FundingPaymentRepository paymentRepository, LatestFundingRateCache latestFundingRateCache,
                           @Qualifier("fundingKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
-                          FundingAeronGateway aeron,
-                          FundingSettlementProjectionRepository settlementProjection,
+                          FundingAeronGateway aeron, FundingSettlementProjectionRepository settlementProjection,
                           LatestMarkPriceCache markPriceCache) {
         this.settlementProjection = settlementProjection;
         this.markPriceCache = markPriceCache;
@@ -63,7 +58,6 @@ public class FundingService {
         Guards.rejectIf(!properties.getKafka().isFundingProductLine(), "funding provider requires a funding ProductLine");
         this.nodeId = resolveNodeId(properties.getCoordination().getNodeId());
     }
-
     public void publishRates() {
         if (!properties.getCalculation().isEnabled()) return;
         Instant now = Instant.now();
@@ -74,15 +68,12 @@ public class FundingService {
             long fundingRate = FundingMath.clampRate(rawRate, input.fundingRateFloorPpm(), input.fundingRateCapPpm());
             Instant fundingTime = FundingTime.nextFundingTime(now, input.fundingIntervalHours());
             FundingRateResponse rate = new FundingRateResponse(input.instrumentId(), sequence, fundingRate,
-                    input.premiumRatePpm(), input.interestRatePpm(), fundingTime, input.fundingIntervalHours(),
-                    "PREDICTED", now);
+                    input.premiumRatePpm(), input.interestRatePpm(), fundingTime, input.fundingIntervalHours(), "PREDICTED", now);
             latestFundingRateCache.update(rate);
             kafkaTemplate.send(properties.getKafka().getFundingRateTopic(), rate.instrumentId(), fundingRateEvent(rate));
         }
     }
-
     private final java.util.concurrent.atomic.AtomicBoolean settling = new java.util.concurrent.atomic.AtomicBoolean();
-
     public SettlementCycle settleDueRates() {
         if (!settling.compareAndSet(false, true)) return SettlementCycle.disabled();
         try {
@@ -91,7 +82,6 @@ public class FundingService {
             settling.set(false);
         }
     }
-
     private SettlementCycle settleDueRatesInternal() {
         if (!properties.getSettlement().isEnabled()) return SettlementCycle.disabled();
         Instant now = Instant.now();
@@ -166,11 +156,7 @@ public class FundingService {
         Guards.rejectIf(settlementId <= 0, "funding time must produce a positive settlement id");
         return new CoreFundingSettlement(settlementId, settlementRepository.reserve(rate, settlementId));
     }
-
-    private CoreFundingProgressView decodeProgressOrQuery(
-            String instrumentId,
-            CoreFundingSettlement settlement,
-            CoreResponse response) {
+    private CoreFundingProgressView decodeProgressOrQuery(String instrumentId, CoreFundingSettlement settlement, CoreResponse response) {
         CoreResponse effective = response;
         if (effective == null || effective.data().length == 0) {
             try {
@@ -195,50 +181,41 @@ public class FundingService {
         }
         return progress;
     }
-
     public FundingRateResponse latestRate(String instrumentId) {
         return latestFundingRateCache.requireFresh(normalizeSymbol(instrumentId));
     }
-
     public FundingRateQueryResponse rateHistory(String instrumentId, FundingPageQuery query) {
         var page = rateRepository.historyPage(instrumentId, query);
         return new FundingRateQueryResponse(page.items().size(), page.items(),
                 page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-
     public FundingSettlementResponse latestSettlement(String instrumentId) {
         return settlementProjection.latestCore(normalizeSymbol(instrumentId))
                 .orElseThrow(() -> new java.util.NoSuchElementException("funding settlement not found for instrumentId: " + instrumentId));
     }
-
     public FundingPaymentQueryResponse payments(long userId, String instrumentId, FundingPageQuery query) {
         var page = paymentRepository.corePage(userId, instrumentId, query);
         return new FundingPaymentQueryResponse(page.items().size(), page.items(),
                 page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-
     private boolean ownsSymbol(String instrumentId) {
         return !properties.getCoordination().isEnabled()
                 || leaseRepository.acquire(instrumentId, nodeId, properties.getCoordination().getLeaseDuration());
     }
-
     private PerpFundingRateEvent fundingRateEvent(FundingRateResponse rate) {
         return new PerpFundingRateEvent(rate.instrumentId(),
                 new BigDecimal(FundingTime.rateDecimalString(rate.fundingRatePpm())), rate.fundingTime(),
                 rate.fundingIntervalHours(), rate.sequence(), rate.eventTime());
     }
-
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(java.util.Locale.ROOT);
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
-
     public record SettlementCycle(boolean enabled, int dueRates, int settledRates, int pages, int failedRates) {
         static SettlementCycle disabled() { return new SettlementCycle(false, 0, 0, 0, 0); }
     }
-
     private String resolveNodeId(String configured) {
         return Guards.isBlank(configured) ? "funding-" + UUID.randomUUID() : configured.trim();
     }

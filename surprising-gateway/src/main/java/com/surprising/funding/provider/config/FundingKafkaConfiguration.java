@@ -2,8 +2,7 @@ package com.surprising.funding.provider.config;
 
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 
@@ -14,7 +13,6 @@ public class FundingKafkaConfiguration {
             @Qualifier("gatewaySharedJsonProducerFactory") ProducerFactory<String, Object> shared) {
         return KafkaBootstrapServers.nonDisposableDelegate(shared);
     }
-
     @Bean
     public KafkaTemplate<String, Object> fundingKafkaTemplate(
             @Qualifier("fundingProducerFactory") ProducerFactory<String, Object> fundingProducerFactory) {

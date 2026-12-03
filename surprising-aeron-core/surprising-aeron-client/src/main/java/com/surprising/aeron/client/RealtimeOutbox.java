@@ -22,19 +22,16 @@ public final class RealtimeOutbox {
     // Only the single consumer publishes this while waiting; the producer never waits.
     private volatile Thread waitingConsumer;
     private final LongAdder dropped = new LongAdder();
-
     public RealtimeOutbox(int capacity, int maxBytes) {
         CoreGuards.rejectIf(capacity < 2 || maxBytes < 64, "invalid realtime capacity");
         slots = new byte[capacity][];
         mask = (capacity & (capacity - 1)) == 0 ? capacity - 1 : -1;
         this.maxBytes = maxBytes;
     }
-
     public void begin() {
         CoreGuards.rejectStateIf(active, "realtime batch already active");
         staged = tail; stagedBytes = 0; failed = false; active = true;
     }
-
     public boolean stage(byte[] bytes) {
         CoreGuards.rejectStateIf(!active, "no realtime batch");
         if (failed) return false;
@@ -61,7 +58,6 @@ public final class RealtimeOutbox {
         stagedBytes += bytes.length;
         return true;
     }
-
     public void commit() {
         if (!active) return;
         if (failed) { abort(); return; }
@@ -69,7 +65,6 @@ public final class RealtimeOutbox {
         Thread consumer = waitingConsumer;
         if (consumer != null && head != tail) LockSupport.unpark(consumer);
     }
-
     public void abort() {
         if (!active) return;
         for (long i = tail; i < staged; i++) {
@@ -79,7 +74,6 @@ public final class RealtimeOutbox {
         staged = tail;
         active = false;
     }
-
     public byte[] poll() {
         long h = head;
         if (h == tail) return null;
@@ -90,7 +84,6 @@ public final class RealtimeOutbox {
         head = h + 1;
         return bytes;
     }
-
     void awaitData(long timeoutNanos) {
         if (head != tail) return;
         waitingConsumer = Thread.currentThread();
@@ -100,7 +93,6 @@ public final class RealtimeOutbox {
             waitingConsumer = null;
         }
     }
-
     public boolean active() { return active && !failed; }
     public long droppedBatches() { return dropped.sum(); }
     public long size() { return tail - head; }

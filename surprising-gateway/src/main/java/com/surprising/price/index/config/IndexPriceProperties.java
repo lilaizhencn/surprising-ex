@@ -4,8 +4,7 @@ import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
@@ -35,11 +34,8 @@ public class IndexPriceProperties {
     @Setter
     private PriceAuditProperties audit = new PriceAuditProperties();
     private List<String> requiredInstrumentIds = List.of();
-
     public ProductLine getProductLine() { return kafka.getProductLine(); }
-
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
         this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream()
                 .filter(value -> Guards.hasText(value))
@@ -47,7 +43,6 @@ public class IndexPriceProperties {
                 .distinct()
                 .toList();
     }
-
     @Getter
     public static class Kafka {
         @Setter
@@ -65,7 +60,6 @@ public class IndexPriceProperties {
         public String getPriceEventsTopic() { return productTopics().priceEventsTopic(); }
         private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
     }
-
     @Getter
     @Setter
     public static class Calculation {
@@ -81,7 +75,6 @@ public class IndexPriceProperties {
         private int scale = 18;
         private Duration conversionCacheTtl = Duration.ofSeconds(30);
     }
-
     @Getter
     @Setter
     public static class Http {
@@ -98,7 +91,6 @@ public class IndexPriceProperties {
             return ProxySelector.of(new InetSocketAddress(proxyHost, proxyPort));
         }
     }
-
     @Getter
     @Setter
     public static class WebSocket {
@@ -110,7 +102,6 @@ public class IndexPriceProperties {
         private Duration reconnectMaxDelay = Duration.ofSeconds(30);
         private Duration healthCheckInterval = Duration.ofSeconds(5);
     }
-
     @Getter
     @Setter
     public static class Fiat {
@@ -126,7 +117,6 @@ public class IndexPriceProperties {
                 "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
         private StableCoin stableCoin = new StableCoin();
     }
-
     @Getter
     @Setter
     public static class StableCoin {
@@ -140,7 +130,6 @@ public class IndexPriceProperties {
         private String parser = "COINBASE_TICKER";
         private BigDecimal fallbackRate = BigDecimal.ONE;
     }
-
     @Getter
     @Setter
     public static class SymbolConfig {
@@ -148,7 +137,6 @@ public class IndexPriceProperties {
         private int minValidSources = 0;
         private List<SourceConfig> sources = new ArrayList<>();
     }
-
     @Getter
     @Setter
     public static class SourceConfig {

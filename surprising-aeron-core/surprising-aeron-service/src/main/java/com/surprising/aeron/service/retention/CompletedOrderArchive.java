@@ -19,75 +19,56 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class CompletedOrderArchive implements AccountBook.TerminalOrderSink, AutoCloseable {
     // 两份内存身份由当前产品 Owner 管理，快照输出为独立字节。
-
     static final int MAX_COMPLETED_ORDERS = 65_536;
     private static final int VERSION = 4;
     private static final int MAX_CLIENT_ID_BYTES = 256;
     private final CompletedOrderStore completedOrders;
     private final FundsCommandIndex fundsCommands;
-
     public CompletedOrderArchive() { this(new CompletedOrderStore(), new FundsCommandIndex()); }
-
     public void activate() { fundsCommands.bindOwner(); }
-
     @Override
     public void accept(long orderId, long userId, String clientOrderId) {
         completedOrders.putIfAbsent(orderId, userId, normalizeClientId(clientOrderId));
     }
-
     @Override
     public void acceptBatch(AccountPartitionCommit.Delta delta) {
         for (int index = 0; index < delta.terminalOrderCount(); index++) {
             accept(delta.terminalOrderId(index), delta.terminalOrderUser(index), delta.terminalOrderClient(index));
         }
     }
-
     @Override
     public void completeSequence() { trimCompletedOrders(); }
-
     private void trimCompletedOrders() { completedOrders.trim(MAX_COMPLETED_ORDERS); }
-
     public boolean containsOrder(long orderId, long userId, String clientOrderId) {
         CoreGuards.rejectIf(orderId <= 0, "invalid terminal order key");
         if (completedOrders.contains(orderId)) return true;
         String client = normalizeClientId(clientOrderId);
         return !client.isEmpty() && completedOrders.containsClient(userId, client);
     }
-
     public boolean orderIdInUse(long orderId) {
         CoreGuards.rejectIf(orderId <= 0, "invalid terminal order key");
         return completedOrders.contains(orderId);
     }
-
     public int completedCount() { return completedOrders.size(); }
-
     public CommandFingerprint fundsCommand(long msb, long lsb) { return fundsCommands.get(msb, lsb); }
-
     public FundsCommandIndex.Match fundsCommandMatch(long msb, long lsb, CommandFingerprint fingerprint) {
         return fundsCommands.match(msb, lsb, fingerprint);
     }
-
     public CommandFingerprint fundsCommand(UUID commandId) {
         if (commandId == null) return null;
         return fundsCommand(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits());
     }
-
     public void retainFundsCommand(long msb, long lsb, CommandFingerprint fingerprint) {
         fundsCommands.put(msb, lsb, fingerprint);
     }
-
     public void reserveFundsCommandIdentity() { fundsCommands.reserveNext(); }
-
     public void retainFundsCommand(UUID commandId, CommandFingerprint fingerprint) {
         CoreGuards.rejectIf(commandId == null, "commandId is required");
         retainFundsCommand(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(), fingerprint);
     }
-
     public void assertHealthy() { fundsCommands.assertHealthy(); }
-
     @Override
     public void close() { fundsCommands.close(); }
-
     public byte[] encode() {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -101,7 +82,6 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
             throw new IllegalStateException("failed to encode terminal retention", exception);
         }
     }
-
     public static CompletedOrderArchive decode(byte[] encoded) {
         CoreGuards.rejectIf(encoded == null, "terminal retention payload is required");
         try {
@@ -128,7 +108,6 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
             throw new IllegalArgumentException("invalid terminal retention payload", exception);
         }
     }
-
     private static CompletedOrderStore readCompletedOrders(DataInputStream input) throws IOException {
         int count = input.readInt();
         CoreGuards.rejectIf(count < 0 || count > MAX_COMPLETED_ORDERS, "invalid terminal retention count");
@@ -144,7 +123,6 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
         }
         return completedOrders;
     }
-
     private static String normalizeClientId(String clientId) {
         String normalized = Objects.requireNonNullElse(clientId, "");
         // 较长的恢复或内部文本仍执行完整 UTF-8 长度校验，不截断原身份。

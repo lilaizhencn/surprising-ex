@@ -17,8 +17,7 @@ public class KycDocumentRepository {
                               long fileSize, String sha256, String objectKey, Instant now) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO gateway_user_kyc_documents (user_id, document_type, original_filename, content_type, file_size, sha256, object_key, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'UPLOADED', ?) RETURNING """ + " " + COLS,
-                KycDocument.class, userId, documentType, originalFilename, contentType, fileSize, sha256, objectKey, now);
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'UPLOADED', ?) RETURNING """ + " " + COLS, KycDocument.class, userId, documentType, originalFilename, contentType, fileSize, sha256, objectKey, now);
     }
     public List<KycDocument> findForUser(long userId) {
         return jdbcTemplate.query(

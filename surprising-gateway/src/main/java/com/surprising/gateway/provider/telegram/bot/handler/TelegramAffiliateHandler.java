@@ -30,15 +30,11 @@ public class TelegramAffiliateHandler {
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
     private final TelegramAffiliateViewRenderer viewRenderer;
-
     @Autowired
     public TelegramAffiliateHandler(@Autowired(required = false) AffiliateService affiliateService,
                                     @Autowired(required = false) AffiliateRepository affiliateRepository,
-                                    TelegramAuthHandler authHandler,
-                                    TelegramSessionService sessionService,
-                                    TelegramQrCodeService qrCodeService,
-                                    TelegramBotClient botClient,
-                                    TelegramBotProperties properties) {
+                                    TelegramAuthHandler authHandler, TelegramSessionService sessionService,
+                                    TelegramQrCodeService qrCodeService, TelegramBotClient botClient, TelegramBotProperties properties) {
         this.affiliateService = affiliateService;
         this.affiliateRepository = affiliateRepository;
         this.authHandler = authHandler;
@@ -47,7 +43,6 @@ public class TelegramAffiliateHandler {
         this.properties = properties;
         this.viewRenderer = new TelegramAffiliateViewRenderer(affiliateService, authHandler, qrCodeService, botClient);
     }
-
     public String getOrCreateInviteCode(long userId) {
         if (affiliateService != null) {
             try {
@@ -70,30 +65,25 @@ public class TelegramAffiliateHandler {
         }
         return "SURP" + String.format(Locale.ROOT, "%06d", userId % 1000000);
     }
-
     public String buildTelegramDeepLink(String inviteCode) {
         String botName = (properties != null && Guards.hasText(properties.getUsername()))
                 ? properties.getUsername() : "surprising_ex_bot";
         return "https://t.me/" + botName + "?start=aff_" + inviteCode;
     }
-
     public String buildRegistrationInviteLink(String inviteCode) {
         String baseUrl = (properties != null && Guards.hasText(properties.getWebappUrl()))
                 ? properties.getWebappUrl().trim().replaceAll("/+$", "") : "https://app.surprising.exchange";
         return baseUrl + "/auth/register?invite=" + URLEncoder.encode(inviteCode, StandardCharsets.UTF_8);
     }
-
     public void renderKolDashboard(long chatId, Long messageId, TelegramUser tgUser) {
         String inviteCode = getOrCreateInviteCode(authHandler.resolveUserId(tgUser));
         viewRenderer.renderKolDashboard(chatId, messageId, tgUser, inviteCode, buildTelegramDeepLink(inviteCode));
     }
-
     public void renderHierarchy(long chatId, Long messageId, TelegramUser tgUser) { viewRenderer.renderHierarchy(chatId, messageId, tgUser); }
     public void renderTeamMembers(long chatId, Long messageId, TelegramUser tgUser) { viewRenderer.renderTeamMembers(chatId, messageId, tgUser); }
     public void renderMemberDetail(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
         viewRenderer.renderMemberDetail(chatId, messageId, tgUser, memberUserId);
     }
-
     public void executeSetShare(long chatId, long messageId, TelegramUser tgUser, long memberUserId, int ppm) {
         long userId = authHandler.resolveUserId(tgUser);
         String errorMsg = null;
@@ -112,12 +102,10 @@ public class TelegramAffiliateHandler {
                     "已成功将 UID %d 的分成比例设为 %.1f%%！", memberUserId, ppm / 10000.0), true);
             renderMemberDetail(chatId, messageId, tgUser, memberUserId);
         } else {
-            botClient.editMessageText(chatId, messageId,
-                    "❌ <b>设置分成比例未成功:</b> " + errMsg(errorMsg, "该用户尚未接受邀请或不是直属下级") + "\n\n请核对后重试。",
+            botClient.editMessageText(chatId, messageId, "❌ <b>设置分成比例未成功:</b> " + errMsg(errorMsg, "该用户尚未接受邀请或不是直属下级") + "\n\n请核对后重试。",
                     singleRowKb(cb("👥 返回成员列表", "kol:members")));
         }
     }
-
     public void startCustomShareInput(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
         startStep(sessionService, tgUser.id(), TelegramSessionState.Step.KOL_AWAITING_CUSTOM_SHARE,
                 Map.of("targetMemberId", memberUserId), 5);
@@ -147,7 +135,6 @@ public class TelegramAffiliateHandler {
         sessionService.clearState(tgUser.id());
         executeSetShare(chatId, 0L, tgUser, memberUserId, pct * 10000);
     }
-
     public void renderCreateCustomInvitation(long chatId, Long messageId, TelegramUser tgUser) {
         String text = """
                 ➕ <b>创建指定返现比例的专属邀请码</b>
@@ -188,8 +175,7 @@ public class TelegramAffiliateHandler {
         String shareText = "🔥 Surprising 顶级交易体验！点击专属通道，立享 " + pctStr + " 手续费返现！";
         render(botClient, chatId, messageId, text, kb(
                 row(url("🚀 一键分享到 TG 群组", TelegramAffiliateViewRenderer.shareUrl(deepLink, shareText))),
-                row(cb("🖼 生成此码海报", "kol:poster"), cb("➕ 继续创建新码", "kol:create_code")),
-                row(cb("📊 返回推广看板", "kol:dashboard"))));
+                row(cb("🖼 生成此码海报", "kol:poster"), cb("➕ 继续创建新码", "kol:create_code")), row(cb("📊 返回推广看板", "kol:dashboard"))));
     }
 
     public void renderReferralPoster(long chatId, TelegramUser tgUser) {
@@ -197,7 +183,6 @@ public class TelegramAffiliateHandler {
         String code = getOrCreateInviteCode(userId);
         viewRenderer.renderReferralPoster(chatId, userId, code, buildRegistrationInviteLink(code), buildTelegramDeepLink(code));
     }
-
     public void handleDeepLinkInvitation(long chatId, TelegramUser tgUser, String inviteCode) {
         long userId = authHandler.resolveUserId(tgUser);
         boolean acceptOk = false;

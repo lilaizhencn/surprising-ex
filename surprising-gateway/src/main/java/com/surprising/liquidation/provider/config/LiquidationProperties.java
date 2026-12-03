@@ -9,13 +9,11 @@ public class LiquidationProperties {
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     private volatile Coordinator coordinator = new Coordinator();
     private volatile Execution execution = new Execution();
-
     public void setProductLine(ProductLine value) {
         productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value;
     }
     public void setCoordinator(Coordinator value) { coordinator = value == null ? new Coordinator() : value; }
     public void setExecution(Execution value) { execution = value == null ? new Execution() : value; }
-
     @Getter
     public static class Coordinator {
         private long delayMs = 25;
@@ -39,7 +37,6 @@ public class LiquidationProperties {
             maxWorkBytes = value;
         }
     }
-
     @Getter
     public static class Execution {
         private boolean enabled = true;

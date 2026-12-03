@@ -2,6 +2,7 @@ package com.surprising.trading.order.controller;
 
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.OrderDomainModels.*;
 import com.surprising.trading.order.service.OrderBusinessSettingsService;
 import java.util.HashSet;
@@ -9,30 +10,20 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 @RestController
 @RequestMapping("/api/v1/instruments/admin/order-settings")
 public class OrderBusinessSettingsController {
     public record Update(OrderBusinessSettings settings, Long expectedVersion, String reason) { }
-
     private final OrderBusinessSettingsService settings;
     private final ObjectMapper json;
-
     public OrderBusinessSettingsController(OrderBusinessSettingsService settings, ObjectMapper json) {
         this.settings = settings;
         this.json = json;
     }
-
     @GetMapping
     public OrderSettingsSnapshot current(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -40,7 +31,6 @@ public class OrderBusinessSettingsController {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         return settings.current(productLine);
     }
-
     @PostMapping
     public OrderSettingsSnapshot save(
             @RequestParam("productLine") ProductLine productLine,
@@ -59,7 +49,6 @@ public class OrderBusinessSettingsController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid order settings: " + ex.getMessage(), ex);
         }
     }
-
     private Update parse(JsonNode body) {
         requireKeys(body, Set.of("settings", "expectedVersion", "reason"));
         var value = body.get("settings");
@@ -74,16 +63,11 @@ public class OrderBusinessSettingsController {
             var name = entry.getKey();
             var field = entry.getValue();
             boolean flag = name.equals("enabled") || name.equals("limitPriceProtectionEnabled");
-            if (flag ? !field.isBoolean() : !field.isIntegralNumber() || !field.canConvertToLong()
-                    || (name.equals("claimBatchSize") && !field.canConvertToInt()))
-                throw new IllegalArgumentException(name + " has invalid type");
+            Guards.rejectIf(flag ? !field.isBoolean() : !field.isIntegralNumber() || !field.canConvertToLong() || (name.equals("claimBatchSize") && !field.canConvertToInt()), name + " has invalid type");
         }
-        if (!body.get("expectedVersion").isIntegralNumber() || !body.get("expectedVersion").canConvertToLong()
-                || !body.get("reason").isString())
-            throw new IllegalArgumentException("version and reason have invalid types");
+        Guards.rejectIf(!body.get("expectedVersion").isIntegralNumber() || !body.get("expectedVersion").canConvertToLong() || !body.get("reason").isString(), "version and reason have invalid types");
         return json.treeToValue(body, Update.class);
     }
-
     private void requireKeys(JsonNode node, Set<String> expected) {
         if (node == null || !node.isObject() || !new HashSet<>(node.propertyNames()).equals(expected))
             throw new IllegalArgumentException("complete settings required; unknown keys rejected");

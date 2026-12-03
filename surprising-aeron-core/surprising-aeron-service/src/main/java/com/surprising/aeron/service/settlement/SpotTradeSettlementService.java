@@ -13,8 +13,7 @@ import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 
 /** 下单步骤 4.4 的现货结算。构造约定：只提供静态现货结算入口，不允许单独创建工具实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -23,10 +22,7 @@ public final class SpotTradeSettlementService {
                           AccountBook accountBook, CoreInstrument instrument,
                           int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
                           long commitTimestamp, long commitPosition) {
-        if (plan == null || systemFundsChange == null || laneId < 0
-                || laneId >= accountBook.topology().accountLaneCount()) {
-            throw new IllegalArgumentException("invalid spot matcher settlement plan");
-        }
+        CoreGuards.rejectIf(plan == null || systemFundsChange == null || laneId < 0 || laneId >= accountBook.topology().accountLaneCount(), "invalid spot matcher settlement plan");
         Order localTaker = lane.order(takerOrderId);
         SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
         accumulator.reset(accountBook, lane, instrument, baseAssetId, quoteAssetId, commitTimestamp, commitPosition);
@@ -52,7 +48,6 @@ public final class SpotTradeSettlementService {
             releaseTerminalReservation(accountBook, lane, takerOrderId);
         }
     }
-
     static Order applyFill(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument, Order order,
                            long fillPriceTicks, long fillQuantitySteps, boolean taker,
                            int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
@@ -101,8 +96,7 @@ public final class SpotTradeSettlementService {
                 CoreGuards.rejectStateIf(reservation == null || reservation.userId() != order.userId(), "runtime spot reservation is missing");
                 cursor = free.pollFirst();
                 if (cursor == null) cursor = new SpotFillCursor();
-                cursor.reset(order, reservation, balanceState(order.userId(), baseAssetId),
-                        balanceState(order.userId(), quoteAssetId));
+                cursor.reset(order, reservation, balanceState(order.userId(), baseAssetId), balanceState(order.userId(), quoteAssetId));
                 cursors.put(orderId, cursor);
             }
             cursor.apply(price, quantity, taker, systemFunds);
@@ -208,13 +202,11 @@ public final class SpotTradeSettlementService {
                 } else {
                     reservationDebit = baseUnits;
                     base.locked = Math.subtractExact(base.locked, baseUnits);
-                    quote.available = applyQuoteProceeds(
-                            quote.available, quote.locked, quoteUnits, feeDelta, quoteAssetId, systemFunds);
+                    quote.available = applyQuoteProceeds(quote.available, quote.locked, quoteUnits, feeDelta, quoteAssetId, systemFunds);
                 }
                 CoreGuards.rejectStateIf(base.available < 0 || base.locked < 0 || quote.available < 0 || quote.locked < 0, "runtime spot fill balance would become negative");
                 consumed = Math.addExact(consumed, reservationDebit);
-                long maxConsumed = Math.addExact(originalReservation.consumedUnits(),
-                        originalReservation.reservedUnits());
+                long maxConsumed = Math.addExact(originalReservation.consumedUnits(), originalReservation.reservedUnits());
                 CoreGuards.rejectStateIf(consumed > maxConsumed, "runtime spot reservation was over-consumed");
                 executed = Math.addExact(executed, quantity);
                 remaining = Math.subtractExact(remaining, quantity);
@@ -247,7 +239,6 @@ public final class SpotTradeSettlementService {
             }
         }
     }
-
     private static long applyQuoteProceeds(long available, long locked, long quoteUnits, long feeDelta,
                                            int quoteAssetId, SystemFundsChange systemFundsChange) {
         if (feeDelta >= 0) {
@@ -258,9 +249,7 @@ public final class SpotTradeSettlementService {
         return netQuoteDelta >= 0 ? creditAvailable(available, locked, netQuoteDelta, quoteAssetId, systemFundsChange)
                 : Math.addExact(available, netQuoteDelta);
     }
-
-    static long creditAvailable(long available, long locked, long creditUnits,
-                                int assetId, SystemFundsChange systemFundsChange) {
+    static long creditAvailable(long available, long locked, long creditUnits, int assetId, SystemFundsChange systemFundsChange) {
         CoreGuards.rejectIf(creditUnits < 0, "spot credit units must be non-negative");
         if (creditUnits == 0) return available;
         long maxAvailable = Long.MAX_VALUE - locked;
@@ -270,7 +259,6 @@ public final class SpotTradeSettlementService {
         if (overflow > 0) systemFundsChange.addClearing(assetId, overflow);
         return available + credited;
     }
-
     static void releaseTerminalReservation(AccountBook accountBook, AccountPartition lane, long orderId) {
         TradeSettlement.releaseCanceledReservation(accountBook, lane, lane.order(orderId));
     }

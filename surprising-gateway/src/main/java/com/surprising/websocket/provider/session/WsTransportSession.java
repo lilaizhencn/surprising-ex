@@ -10,15 +10,10 @@ import java.util.List;
  */
 public interface WsTransportSession {
     String id();
-
     String clientIp();
-
     default String browserSessionToken() { return null; }
-
     boolean isOpen();
-
     boolean sendText(String payload);
-
     default boolean sendBatch(List<String> payloads) {
         if (Guards.isEmpty(payloads)) { return true; }
         for (String payload : payloads) {
@@ -26,7 +21,6 @@ public interface WsTransportSession {
         }
         return true;
     }
-
     default boolean supportsZeroCopyFrames() { return false; }
 
     /**
@@ -36,12 +30,8 @@ public interface WsTransportSession {
     default boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
         return sendBatch(fallbackPayloads);
     }
-
     default int queuedMessages() { return 0; }
-
     default int queueCapacity() { return 0; }
-
     void close(WsCloseStatus status);
-
     default void close() { close(WsCloseStatus.NORMAL); }
 }

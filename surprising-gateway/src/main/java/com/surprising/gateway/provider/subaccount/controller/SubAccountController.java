@@ -18,12 +18,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class SubAccountController {
     private final SubAccountService subAccountService;
     private final AuthService authService;
-
     public SubAccountController(SubAccountService subAccountService, AuthService authService) {
         this.subAccountService = subAccountService;
         this.authService = authService;
     }
-
     @PostMapping("/create")
     public SubAccountRecord create(@CurrentUser long userId,
                                    @Valid @RequestBody CreateSubAccountRequest request) {
@@ -35,10 +33,8 @@ public class SubAccountController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/list")
     public List<SubAccountRecord> list(@CurrentUser long userId) { return subAccountService.listSubAccounts(userId); }
-
     @PostMapping("/transfer")
     public SubAccountTransferResponse transfer(@CurrentUser long userId,
                                                @Valid @RequestBody SubAccountTransferRequest request) {
@@ -64,7 +60,6 @@ public class SubAccountController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/{subUserId}/assets")
     public ProductBalanceQueryResponse assets(@CurrentUser long userId,
                                               @PathVariable long subUserId,
@@ -77,7 +72,6 @@ public class SubAccountController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/{subUserId}/status")
     public SubAccountRecord updateStatus(@CurrentUser long userId,
                                          @PathVariable long subUserId,

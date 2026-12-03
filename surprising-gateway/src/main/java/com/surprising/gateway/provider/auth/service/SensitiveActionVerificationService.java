@@ -22,13 +22,9 @@ public class SensitiveActionVerificationService {
     private final GatewayAuthChallengeRepository challengeRepository;
     private final EmailMessageSender sender;
     private final TotpService totpService;
-
-    public SensitiveActionVerificationService(GatewayProperties properties,
-                                              AuthPersistenceService persistence,
-                                              UserSecurityService securityService,
-                                              GatewayAuthChallengeRepository challengeRepository,
-                                              EmailMessageSender sender,
-                                              TotpService totpService) {
+    public SensitiveActionVerificationService(GatewayProperties properties, AuthPersistenceService persistence,
+                                              UserSecurityService securityService, GatewayAuthChallengeRepository challengeRepository,
+                                              EmailMessageSender sender, TotpService totpService) {
         this.properties = properties;
         this.persistence = persistence;
         this.securityService = securityService;
@@ -36,7 +32,6 @@ public class SensitiveActionVerificationService {
         this.sender = sender;
         this.totpService = totpService;
     }
-
     @Transactional
     public IssuedChallenge issue(long userId, String sceneCode, String requestIp, Instant now) {
         String normalizedScene = normalizeScene(sceneCode);
@@ -54,7 +49,6 @@ public class SensitiveActionVerificationService {
                 "Your security verification code is " + code + ". It expires in 10 minutes. If you did not request this, ignore this email.");
         return new IssuedChallenge(challenge.challengeId(), destination, expiresAt);
     }
-
     @Transactional
     public boolean verify(long userId, String sceneCode, String emailCode, String totpCode, Instant now) {
         String normalizedScene = normalizeScene(sceneCode);
@@ -81,29 +75,23 @@ public class SensitiveActionVerificationService {
         }
         return challengeRepository.consume(challenge.challengeId(), userId, now);
     }
-
     private String digest(String code, String sceneCode, String destination) {
-        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(
-                properties.getSecurity().getVerificationCodePepper() + "|"
+        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(properties.getSecurity().getVerificationCodePepper() + "|"
                         + PURPOSE + "|" + sceneCode + "|" + destination + "|" + code);
     }
-
     private boolean isEnabled(long userId, String sceneCode) {
         return MANDATORY_SCENES.contains(sceneCode) || securityService.isSceneEnabled(userId, sceneCode);
     }
-
     private String normalizeScene(String sceneCode) {
         String normalized = sceneCode == null ? "" : sceneCode.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(normalized.isBlank(), "security scene is required");
         return normalized;
     }
-
     private String normalizeEmail(String email) {
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         Guards.rejectIf(normalized.length() > 254 || !normalized.contains("@"), "email verification is unavailable for this account");
         return normalized;
     }
-
     public record IssuedChallenge(long challengeId, String destination, Instant expiresAt) {
     }
 }

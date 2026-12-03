@@ -27,18 +27,14 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 @Accessors(fluent = true, chain = false)
 public final class OrderCheckService {
     final TradingCore owner;
-
     LongObjectHashMap<PendingLifecycleRanges> pendingLifecycleScopes;
     private final java.util.ArrayDeque<PendingLifecycleRanges> lifecycleRangePool = new java.util.ArrayDeque<>();
-
     final List<QueuedTriggerMatching> queuedMatching = new ArrayList<>();
-
     private long[] batchScopeUsers = new long[8];
     private String[] batchScopeSymbols = new String[8];
     private int batchScopeCount;
     private final PrimitiveLongChangeSet batchChangedUsers = new PrimitiveLongChangeSet();
     private final PrimitiveLongChangeSet batchChangedOrders = new PrimitiveLongChangeSet();
-
     @NoArgsConstructor
     static final class QueuedTriggerMatching {
         @Getter
@@ -47,8 +43,7 @@ public final class OrderCheckService {
         private Order order;
         @Getter
         private com.surprising.aeron.model.CoreTriggerOrderState trigger;
-        public QueuedTriggerMatching(CoreMessage command, Order order,
-                com.surprising.aeron.model.CoreTriggerOrderState trigger) {
+        public QueuedTriggerMatching(CoreMessage command, Order order, com.surprising.aeron.model.CoreTriggerOrderState trigger) {
             set(command, order, trigger);
         }
         public void set(CoreMessage command, Order order, com.surprising.aeron.model.CoreTriggerOrderState trigger) {
@@ -62,10 +57,8 @@ public final class OrderCheckService {
             this.trigger = null;
         }
     }
-
     private final QueuedTriggerMatching[] queuedMatchingPool = new QueuedTriggerMatching[64];
     private int queuedPoolIndex;
-
     public QueuedTriggerMatching borrowQueuedMatching(CoreMessage command, Order order,
             com.surprising.aeron.model.CoreTriggerOrderState trigger) {
         QueuedTriggerMatching entry;
@@ -81,7 +74,6 @@ public final class OrderCheckService {
         queuedMatching.add(entry);
         return entry;
     }
-
     public void clearQueuedMatching() {
         for (int i = 0; i < queuedMatching.size(); i++) {
             QueuedTriggerMatching q = queuedMatching.get(i);
@@ -90,7 +82,6 @@ public final class OrderCheckService {
         queuedMatching.clear();
         queuedPoolIndex = 0;
     }
-
     public void appendQueuedMatching(long clusterTimestamp, long clusterPosition) {
         if (queuedMatching.isEmpty()) return;
         for (int i = 0; i < queuedMatching.size(); i++) {
@@ -111,19 +102,14 @@ public final class OrderCheckService {
         queuedMatching.clear();
         queuedPoolIndex = 0;
     }
-
     OrderCommand newPendingMatching(long sequence, OrderCommand.Operation operation, CoreMessage command) {
         return owner.pendingMatching().acquire(sequence, operation, command, owner.fingerprints().of(command),
                 List.of(), owner.decodeMatchingCommand(command), null);
     }
-
-    OrderCommand newPendingMatching(long sequence, OrderCommand.Operation operation,
-                                   CoreMessage command, CommandFingerprint fingerprint,
+    OrderCommand newPendingMatching(long sequence, OrderCommand.Operation operation, CoreMessage command, CommandFingerprint fingerprint,
                                    DecodedOrderCommand decodedCommand) {
-        return owner.pendingMatching().acquire(sequence, operation, command, fingerprint, List.of(),
-                decodedCommand, null);
+        return owner.pendingMatching().acquire(sequence, operation, command, fingerprint, List.of(), decodedCommand, null);
     }
-
     public CoreResponse beginMatching(CoreMessage message, long clusterTimestamp, long clusterPosition,
                                        TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint) {
         OrderCommand.Operation operation = matchingOperation(message.header().messageType());
@@ -132,7 +118,6 @@ public final class OrderCheckService {
         }
         return prepareMatching(message, clusterTimestamp, clusterPosition, sourceKey, operation, fingerprint, null);
     }
-
     static OrderCommand.Operation matchingOperation(CoreMessageType messageType) {
         return switch (messageType) {
             case PLACE_ORDER, PLACE_ORDER_BATCH -> OrderCommand.Operation.PLACE;
@@ -145,7 +130,6 @@ public final class OrderCheckService {
             default -> throw new IllegalArgumentException("not a matching command");
         };
     }
-
     CoreResponse prepareMatching(CoreMessage message, long clusterTimestamp, long clusterPosition,
                                          TradingCore.SourceKey sourceKey, OrderCommand.Operation operation,
                                          CommandFingerprint fingerprint, OrderCommand deferredPending) {
@@ -169,8 +153,7 @@ public final class OrderCheckService {
                     CoreResultCode.fromRejectionCode(exception.code()), deferredPending);
             return owner.finishFactContext(response);
         } catch (ArithmeticException | IllegalArgumentException exception) {
-            CoreResponse response = rejectMatching(message, sourceKey, effectiveFingerprint,
-                    exception instanceof ArithmeticException
+            CoreResponse response = rejectMatching(message, sourceKey, effectiveFingerprint, exception instanceof ArithmeticException
                     ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND, deferredPending);
             return owner.finishFactContext(response);
         }
@@ -200,14 +183,12 @@ public final class OrderCheckService {
                     CoreResultCode.fromRejectionCode(exception.code()), deferredPending);
             return owner.finishFactContext(response);
         } catch (ArithmeticException | IllegalArgumentException exception) {
-            CoreResponse response = rejectMatching(message, sourceKey, effectiveFingerprint,
-                    exception instanceof ArithmeticException
+            CoreResponse response = rejectMatching(message, sourceKey, effectiveFingerprint, exception instanceof ArithmeticException
                     ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND, deferredPending);
             return owner.finishFactContext(response);
         }
         OrderCommand pending = deferredPending == null
-                ? owner.pendingMatching().acquire(sequence, operation, message, effectiveFingerprint,
-                        List.of(), decodedCommand, null)
+                ? owner.pendingMatching().acquire(sequence, operation, message, effectiveFingerprint, List.of(), decodedCommand, null)
                 : deferredPending.withPreMatchingCancellations(List.of()).withOrderCheck(null);
         pending.establishCommitFence(clusterTimestamp, clusterPosition);
         if (deferredPending == null) {
@@ -226,10 +207,8 @@ public final class OrderCheckService {
         owner.matchingFlow.submitMatching(pending);
         return message.matchingPendingResponse(com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, sequence);
     }
-
     CoreResponse deferMatching(CoreMessage message, long clusterTimestamp, long clusterPosition,
-                                       TradingCore.SourceKey sourceKey, OrderCommand.Operation operation,
-                                       CommandFingerprint fingerprint) {
+                                       TradingCore.SourceKey sourceKey, OrderCommand.Operation operation, CommandFingerprint fingerprint) {
         DecodedOrderCommand decodedCommand;
         try {
             decodedCommand = owner.decodeMatchingCommand(message);
@@ -246,24 +225,19 @@ public final class OrderCheckService {
         owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
         return message.matchingPendingResponse(com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, sequence);
     }
-
     private CoreResponse rejectMatching(CoreMessage message, TradingCore.SourceKey sourceKey,
-                                        CommandFingerprint effectiveFingerprint, CoreResultCode resultCode,
-                                        OrderCommand deferredPending) {
+                                        CommandFingerprint effectiveFingerprint, CoreResultCode resultCode, OrderCommand deferredPending) {
         return deferredPending != null ? recordRejectedDeferredMatching(deferredPending, resultCode)
                 : owner.matchingFlow.recordRejectedMatching(message, sourceKey, effectiveFingerprint, resultCode);
     }
-
     CoreResponse recordRejectedDeferredMatching(OrderCommand pending, CoreResultCode resultCode) {
         owner.matchingFlow.commitMatchingSequence(pending.sequence());
         owner.commandResultLog().storeOwnedResult(pending.command().header().commandIdMsb(), pending.command().header().commandIdLsb(), pending.fingerprint(),
-                ResponseStatus.REJECTED, resultCode, pending.sequence(),
-                TradingCore.EMPTY_RESPONSE_DATA);
+                ResponseStatus.REJECTED, resultCode, pending.sequence(), TradingCore.EMPTY_RESPONSE_DATA);
         owner.matchingFlow.removePendingMatching(pending.sequence());
         return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, resultCode,
                 pending.sequence(), TradingCore.EMPTY_RESPONSE_DATA);
     }
-
     void validatePendingCancel(CoreMessage message, DecodedOrderCommand decodedCommand) {
         var command = decodedCommand.cancelOrder();
         var order = owner.activeOrderIndex().activeOrderRoute(command.orderId());
@@ -274,7 +248,6 @@ public final class OrderCheckService {
         owner.resultBuilder.setSingleChangedUser(message.header().userId());
         owner.resultBuilder.setSingleChangedOrder(command.orderId());
     }
-
     com.surprising.aeron.service.order.ReplaceOrderCheckEvent dispatchReplaceOrderCheck(
             CoreMessage message, DecodedOrderCommand decodedCommand, boolean amend, long sequence) {
         long originalOrderId = amend ? decodedCommand.amendOrder().originalOrderId()
@@ -289,11 +262,9 @@ public final class OrderCheckService {
         owner.resultBuilder.setSingleChangedUser(message.header().userId());
         owner.resultBuilder.setSingleChangedOrder(originalOrderId);
         return owner.accountBook().dispatchReplaceOrderCheck(sequence, message.header().userId(), originalOrderId,
-                amend ? decodedCommand.amendOrder() : null, amend ? null : decodedCommand.replaceOrder(),
-                decision,
+                amend ? decodedCommand.amendOrder() : null, amend ? null : decodedCommand.replaceOrder(), decision,
                 owner.matchingAdapter().matcherShardId(instrumentId), owner.identities());
     }
-
     void validatePendingLiquidation(DecodedOrderCommand decodedCommand) {
         var command = decodedCommand.liquidation();
         var route = owner.liquidationIndex().route(command.liquidationId());
@@ -302,14 +273,12 @@ public final class OrderCheckService {
         owner.resultBuilder.commandChangedOrderIds = owner.activeOrderIndex().page(route.userId(), route.instrumentId(),
                 command.cursorOrderId(), command.maxOrders()).orderIds();
     }
-
     void validatePendingLiquidationBatch(DecodedOrderCommand decodedCommand) {
         var command = decodedCommand.liquidationBatch();
         if (command.riskScanContinuation() != null) {
             var control = owner.accountBook().riskScanControl();
             if (!control.enabled() || command.maxRiskScanUsers() > control.scanBatchSize()) {
-                throw new CoreStateRejectedException("INVALID_COMMAND",
-                        "risk scan continuation exceeds current control");
+                throw new CoreStateRejectedException("INVALID_COMMAND", "risk scan continuation exceeds current control");
             }
             var scan = owner.accountBook().firstRiskIncompleteScan();
             var continuation = command.riskScanContinuation();
@@ -333,8 +302,7 @@ public final class OrderCheckService {
             for (int scopeIndex = 0; scopeIndex < batchScopeCount; scopeIndex++) {
                 if (batchScopeUsers[scopeIndex] == liquidation.userId()
                         && batchScopeSymbols[scopeIndex].equals(liquidationSymbol)) {
-                    throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS",
-                            "liquidation batch contains overlapping scopes");
+                    throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "liquidation batch contains overlapping scopes");
                 }
             }
             if (batchScopeCount == batchScopeUsers.length) {
@@ -344,8 +312,7 @@ public final class OrderCheckService {
             }
             batchScopeUsers[batchScopeCount] = liquidation.userId();
             batchScopeSymbols[batchScopeCount++] = liquidationSymbol;
-            ensureLifecycleScopeAvailable(liquidation.userId(), liquidationSymbol,
-                    false, action.liquidationId(), true, false);
+            ensureLifecycleScopeAvailable(liquidation.userId(), liquidationSymbol, false, action.liquidationId(), true, false);
             batchChangedUsers.add(liquidation.userId());
             if (remaining > 0) {
                 ActiveOrderIndex.LifecycleOrderChunk chunk = owner.activeOrderIndex().lifecycleOrders(liquidation.userId(), liquidationSymbol,
@@ -357,7 +324,6 @@ public final class OrderCheckService {
         owner.resultBuilder.commandChangedUserIds = batchChangedUsers.toImmutableList();
         owner.resultBuilder.commandChangedOrderIds = batchChangedOrders.toImmutableList();
     }
-
     void validatePendingSettlement(DecodedOrderCommand decodedCommand) {
         var command = decodedCommand.settlement();
         var instrument = owner.accountBook().instrument(command.instrumentId());
@@ -384,38 +350,31 @@ public final class OrderCheckService {
             owner.resultBuilder.addLifecycleChanges(orderChunk.orders());
         } else owner.resultBuilder.commandChangedOrderIds = List.of();
     }
-
-    void rejectLifecycleOverlap(CoreMessage message, OrderCommand.Operation operation,
-                                        DecodedOrderCommand decodedCommand) {
+    void rejectLifecycleOverlap(CoreMessage message, OrderCommand.Operation operation, DecodedOrderCommand decodedCommand) {
         if (operation == OrderCommand.Operation.LIQUIDATION) {
             var command = decodedCommand.liquidation();
             var route = owner.liquidationIndex().route(command.liquidationId());
-            ensureLifecycleScopeAvailable(route == null ? 0 : route.userId(),
-                    route == null ? "" : route.instrumentId(), false,
+            ensureLifecycleScopeAvailable(route == null ? 0 : route.userId(), route == null ? "" : route.instrumentId(), false,
                     command.liquidationId(), true, false);
         } else if (operation == OrderCommand.Operation.SETTLEMENT) {
             var command = decodedCommand.settlement();
             ensureLifecycleScopeAvailable(0, command.instrumentId(), true, command.settlementId(), true, false);
-        } else ensureLifecycleScopeAvailable(message.header().userId(),
-                matchingSymbol(operation, decodedCommand), false, 0, false, true);
+        } else ensureLifecycleScopeAvailable(message.header().userId(), matchingSymbol(operation, decodedCommand), false, 0, false, true);
     }
-
     private void ensureLifecycleScopeAvailable(long userId, String instrumentId, boolean settlement,
             long lifecycleId, boolean lifecycle, boolean orderChanging) {
         if (instrumentId.isBlank()) return;
         if (lifecycle) {
             owner.pendingMatching().forEach(pending -> {
                 if (pendingLifecycleConflicts(userId, instrumentId, settlement, pending)) {
-                    throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS",
-                            "matching lifecycle scope is in progress");
+                    throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "matching lifecycle scope is in progress");
                 }
             });
         } else if (!pendingLifecycleScopes.isEmpty()) {
             int permanentSymbolId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
             for (PendingLifecycleRanges scopes : pendingLifecycleScopes.values())
                 if (scopes.conflicts(permanentSymbolId, userId, settlement))
-                    throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS",
-                            "matching lifecycle scope is in progress");
+                    throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "matching lifecycle scope is in progress");
         }
         Integer candidateSymbolId = owner.identities().findSymbolId(instrumentId);
         if (candidateSymbolId != null && owner.accountBook().systemFunds().fundingProgress(candidateSymbolId) != null) {
@@ -433,12 +392,10 @@ public final class OrderCheckService {
                     && owner.accountBook().systemFunds().lifecycleProgress(candidateSymbolId).settlementId()
                     == lifecycleId;
             if (settlementProgress && !settlementContinuation || liquidationActive) {
-                throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS",
-                        "matching lifecycle scope is in progress");
+                throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "matching lifecycle scope is in progress");
             }
         }
     }
-
     private boolean hasCommittedLiquidationConflict(long userId, int symbolId, long excludedId) {
         for (long id : owner.liquidationIndex().activeIds()) {
             if (id == excludedId) continue;
@@ -449,32 +406,26 @@ public final class OrderCheckService {
         }
         return false;
     }
-
     boolean pendingLifecycleConflicts(long userId, String instrumentId, boolean settlement, OrderCommand pending) {
         if (instrumentId.isBlank()) return false;
         if (pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH) {
             for (var action : pending.decodedCommand().liquidationBatch().actions())
-                if (sameScope(userId, instrumentId, settlement,
-                        action.userId(), action.instrumentId(), false)) return true;
+                if (sameScope(userId, instrumentId, settlement, action.userId(), action.instrumentId(), false)) return true;
             return false;
         }
         if (pending.operation() == OrderCommand.Operation.SETTLEMENT)
-            return sameScope(userId, instrumentId, settlement, 0,
-                    pending.decodedCommand().settlement().instrumentId(), true);
+            return sameScope(userId, instrumentId, settlement, 0, pending.decodedCommand().settlement().instrumentId(), true);
         if (pending.operation() == OrderCommand.Operation.LIQUIDATION) {
             var route = owner.liquidationIndex().route(pending.decodedCommand().liquidation().liquidationId());
-            return route != null && sameScope(userId, instrumentId, settlement,
-                    route.userId(), route.instrumentId(), false);
+            return route != null && sameScope(userId, instrumentId, settlement, route.userId(), route.instrumentId(), false);
         }
         return sameScope(userId, instrumentId, settlement,
                 pending.command().header().userId(), matchingSymbol(pending.operation(), pending.decodedCommand()), false);
     }
-
     private static boolean sameScope(long leftUser, String leftSymbol, boolean leftSettlement,
             long rightUser, String rightSymbol, boolean rightSettlement) {
         return leftSymbol.equals(rightSymbol) && (leftSettlement || rightSettlement || leftUser == rightUser);
     }
-
     void registerPendingLifecycle(OrderCommand pending) {
         PendingLifecycleRanges ranges;
         switch (pending.operation()) {
@@ -497,14 +448,12 @@ public final class OrderCheckService {
         }
         if (ranges.count != 0) pendingLifecycleScopes.put(pending.sequence(), ranges);
     }
-
     private PendingLifecycleRanges borrowLifecycleRanges(int capacity) {
         PendingLifecycleRanges ranges = lifecycleRangePool.pollFirst();
         if (ranges == null) return new PendingLifecycleRanges(capacity);
         ranges.ensureCapacity(capacity);
         return ranges;
     }
-
     void releasePendingLifecycle(long sequence) {
         PendingLifecycleRanges ranges = pendingLifecycleScopes.remove(sequence);
         if (ranges == null) return;
@@ -544,7 +493,6 @@ public final class OrderCheckService {
             return false;
         }
     }
-
     String matchingSymbol(OrderCommand.Operation operation, DecodedOrderCommand decodedCommand) {
         return switch (operation) {
             case PLACE -> decodedCommand.placeOrder().instrumentId();
@@ -576,7 +524,6 @@ public final class OrderCheckService {
             }
         };
     }
-
     String pendingLifecycleSymbol(OrderCommand pending) {
         if (pending.operation() == OrderCommand.Operation.SETTLEMENT) {
             return pending.decodedCommand().settlement().instrumentId();
@@ -588,7 +535,6 @@ public final class OrderCheckService {
         var liquidation = owner.liquidationIndex().route(pending.decodedCommand().liquidation().liquidationId());
         return liquidation == null ? "" : liquidation.instrumentId();
     }
-
     public int queuedMatchingCount() { return queuedMatching.size(); }
     public void initializeLifecycleScopes() {
         pendingLifecycleScopes = new LongObjectHashMap<>();
@@ -601,17 +547,13 @@ public final class OrderCheckService {
         }
         pendingLifecycleScopes.clear();
     }
-
     private static final long PPM = 1_000_000L;
-
     public static long requiredReservation(AccountBook accountBook, IdIndex identities, long userId,
             ResolvedPlaceOrder order, long openInterestSteps) {
         return requiredReservation(accountBook, identities, userId, order, openInterestSteps, 0);
     }
-
     public static long requiredReservation(AccountBook accountBook, IdIndex identities, long userId,
-            ResolvedPlaceOrder order, long openInterestSteps,
-            long excludedOrderId) {
+            ResolvedPlaceOrder order, long openInterestSteps, long excludedOrderId) {
         CoreGuards.rejectIf(accountBook == null || identities == null || order == null || userId <= 0, "invalid runtime order admission input");
         AccountPartition lane = accountBook.accountLaneForUser(userId);
         int symbolId = identities.symbolId(order.instrumentId());
@@ -619,44 +561,31 @@ public final class OrderCheckService {
         long positionKey = identities.findPositionKeyValue(userId, order.instrument(), order.positionSide());
         var settlement = accountBook.systemFunds().settlementStatus(symbolId);
         Order excluded = excludedOrderId == 0 ? null : lane.order(excludedOrderId);
-        return requiredReservation(accountBook, lane, userId, order, openInterestSteps,
-                excluded, clientKey, positionKey,
+        return requiredReservation(accountBook, lane, userId, order, openInterestSteps, excluded, clientKey, positionKey,
                 settlement.lifecycleSettled(), settlement.fundingInProgress(), null);
     }
-
-    public static long requiredReservationPrepared(
-            AccountBook accountBook, AccountPartition lane, long userId, ResolvedPlaceOrder order,
-            long openInterestSteps,
-            long clientKey, long positionKey,
-            boolean lifecycleSettled, boolean fundingInProgress) {
+    public static long requiredReservationPrepared(AccountBook accountBook, AccountPartition lane, long userId, ResolvedPlaceOrder order,
+            long openInterestSteps, long clientKey, long positionKey, boolean lifecycleSettled, boolean fundingInProgress) {
         CoreGuards.rejectIf(accountBook == null || order == null || userId <= 0, "invalid primitive prepared runtime order admission input");
         return requiredReservation(accountBook, lane, userId, order, openInterestSteps,
                 null, clientKey, positionKey, lifecycleSettled, fundingInProgress, null);
     }
-
     public static long requiredReplacementReservationPrepared(
-            AccountBook accountBook, AccountPartition lane, long userId, ResolvedPlaceOrder order,
-            long openInterestSteps, Order original,
+            AccountBook accountBook, AccountPartition lane, long userId, ResolvedPlaceOrder order, long openInterestSteps, Order original,
             long clientKey, long positionKey, boolean lifecycleSettled, boolean fundingInProgress) {
         return requiredReservation(accountBook, lane, userId, order, openInterestSteps,
                 original, clientKey, positionKey, lifecycleSettled, fundingInProgress, null);
     }
-
     public static long requiredReservationForQuery(AccountBook accountBook, AccountPartition lane, long userId,
             ResolvedPlaceOrder order, long openInterestSteps, int symbolId, long clientKey, long positionKey,
             com.surprising.aeron.service.treasury.SystemFunds.SettlementStatus settlementStatus) {
-        if (lane == null || accountBook.topology().accountLaneId(userId) != lane.laneId()
-                || order == null || settlementStatus == null)
-            throw new IllegalStateException("preflight query requires its owning Lane scope");
+        CoreGuards.rejectStateIf(lane == null || accountBook.topology().accountLaneId(userId) != lane.laneId() || order == null || settlementStatus == null, "preflight query requires its owning Lane scope");
         CoreGuards.rejectIf(symbolId != order.symbolId(), "preflight symbol route mismatch");
         return requiredReservation(accountBook, lane, userId, order, openInterestSteps, null, clientKey,
                 positionKey, settlementStatus.lifecycleSettled(), settlementStatus.fundingInProgress(), order.instrument());
     }
-
-    private static long requiredReservation(
-            AccountBook accountBook, AccountPartition lane, long userId, ResolvedPlaceOrder order,
-            long openInterestSteps, Order excluded,
-            long clientKey, long positionKey,
+    private static long requiredReservation(AccountBook accountBook, AccountPartition lane, long userId, ResolvedPlaceOrder order,
+            long openInterestSteps, Order excluded, long clientKey, long positionKey,
             boolean lifecycleSettled, boolean fundingInProgress, CoreInstrument queryInstrument) {
         lane.assertOwner();
         lane.requireAlgoChildOrderCheck(userId, order);
@@ -688,15 +617,12 @@ public final class OrderCheckService {
         OrderCheckSummary orderCheckSummary = lane.orderCheckSummary(order.symbolId(), userId,
                 order.positionSide(), order.side(), conflictingMode);
         validatePositionIdentity(positionMode, position, order, orderCheckSummary, conflictingMode, excluded);
-        validateReduceOnly(instrument.contractType().productLine().isDerivative(), position, order,
-                orderCheckSummary, userId, excluded);
+        validateReduceOnly(instrument.contractType().productLine().isDerivative(), position, order, orderCheckSummary, userId, excluded);
         long leverage = effectiveLeverage(lane, instrument, order, userId);
-        validateRiskLimits(instrument, position, order, orderCheckSummary, userId,
-                openInterestSteps, excluded, leverage);
+        validateRiskLimits(instrument, position, order, orderCheckSummary, userId, openInterestSteps, excluded, leverage);
         return ProductTradingRules.forProductLine(instrument.contractType().productLine())
                 .reservationUnits(instrument, position, order, leverage, orderCheckSummary.pendingQuantity());
     }
-
     private static void validateReservation(boolean derivative, CoreInstrument instrument, ResolvedPlaceOrder order) {
         String asset = order.reservationAsset();
         if (asset == null) throw rejected("INVALID_RESERVATION_ASSET", "reservation asset is required");
@@ -718,7 +644,6 @@ public final class OrderCheckService {
         }
         if (order.matchingPriceTicks() <= 0) throw rejected("INVALID_ORDER_PRICE", "matching price must be positive");
     }
-
     private static void validatePositionIdentity(CorePositionMode mode, Position position, ResolvedPlaceOrder order,
             OrderCheckSummary orderCheckSummary, CoreMarginMode conflictingMode, Order excluded) {
         if ((mode == CorePositionMode.ONE_WAY && order.positionSide().hedgeSide())
@@ -745,7 +670,6 @@ public final class OrderCheckService {
             throw rejected("POSITION_MODE_MISMATCH", "hedge side and direction are inconsistent");
         }
     }
-
     private static void validateReduceOnly(boolean derivative, Position position, ResolvedPlaceOrder order,
             OrderCheckSummary orderCheckSummary, long userId, Order excluded) {
         if (!order.reduceOnly()) return;
@@ -765,7 +689,6 @@ public final class OrderCheckService {
             throw rejected("REDUCE_ONLY_CAPACITY_EXCEEDED", "reduce-only quantity exceeds position capacity");
         }
     }
-
     private static void validateRiskLimits(CoreInstrument instrument, Position position,
             ResolvedPlaceOrder order, OrderCheckSummary orderCheckSummary, long userId, long openInterestSteps,
             Order excluded, long leverage) {
@@ -789,8 +712,7 @@ public final class OrderCheckService {
         if (instrument.usesOpenInterestForUserLimit()) {
             long openInterestNotional = openInterestSteps == 0 ? 0
                     : CoreContractMath.riskNotionalUnits(instrument, openInterestSteps, riskPriceTicks);
-            scaledLimit = CoreArithmetic.scaledFloorCapped(
-                    openInterestNotional, instrument.userOpenInterestLimitRatePpm(), PPM,
+            scaledLimit = CoreArithmetic.scaledFloorCapped(openInterestNotional, instrument.userOpenInterestLimitRatePpm(), PPM,
                     instrument.userOpenInterestLimitFloorUnits(), instrument.maxPositionNotionalUnits());
         }
         if (projectedNotional > scaledLimit) {
@@ -802,9 +724,7 @@ public final class OrderCheckService {
             throw rejected("LEVERAGE_EXCEEDS_RISK_BRACKET", "configured leverage exceeds risk bracket");
         }
     }
-
-    private static long effectiveLeverage(AccountPartition lane, CoreInstrument instrument,
-            ResolvedPlaceOrder order, long userId) {
+    private static long effectiveLeverage(AccountPartition lane, CoreInstrument instrument, ResolvedPlaceOrder order, long userId) {
         if (!instrument.contractType().productLine().isDerivative() || instrument.contractType().isOption()) return 0;
         if (lane.leverageValuesEmpty()) return instrument.maxLeveragePpm();
         var lookup = lane.leverageLookup();
@@ -814,7 +734,6 @@ public final class OrderCheckService {
         finally { lookup.clear(); }
         return configured == null ? instrument.maxLeveragePpm() : configured;
     }
-
     private static CoreStateRejectedException rejected(String code, String message) {
         return new CoreStateRejectedException(code, message);
     }
@@ -837,23 +756,18 @@ public final class OrderCheckService {
             return this;
         }
     }
-
     public static ResolvedPlaceOrder resolve(AccountBook accountBook, IdIndex identities,
                                              long userId, PlaceOrderCommand intent, long clusterTimestamp) {
         CoreGuards.rejectIf(accountBook == null || identities == null || intent == null || userId <= 0 || clusterTimestamp <= 0, "invalid order decision input");
         accountBook.assertOwner();
         CoreInstrument instrument = requireInstrument(accountBook.instrument(intent.instrumentId()));
         int symbolId = requireSymbolId(identities, instrument);
-        return resolveValues(null, instrument, symbolId, accountBook.markPrice(symbolId),
-                accountBook.feePolicyBook(), userId,
+        return resolveValues(null, instrument, symbolId, accountBook.markPrice(symbolId), accountBook.feePolicyBook(), userId,
                 clusterTimestamp, accountBook.systemFunds().lifecycleSettlement(symbolId) != 0, intent, false);
     }
-
     public static void prepare(PlaceOrderCheckEvent target, AccountBook accountBook,
                                IdIndex identities, long userId, PlaceOrderCommand intent, long clusterTimestamp) {
-        if (target == null || accountBook == null || identities == null || intent == null
-                || userId <= 0 || clusterTimestamp <= 0)
-            throw new IllegalArgumentException("invalid order decision input");
+        CoreGuards.rejectIf(target == null || accountBook == null || identities == null || intent == null || userId <= 0 || clusterTimestamp <= 0, "invalid order decision input");
         accountBook.assertOwner();
         CoreInstrument instrument = requireInstrument(accountBook.instrument(intent.instrumentId()));
         int symbolId = requireSymbolId(identities, instrument);
@@ -864,37 +778,30 @@ public final class OrderCheckService {
         }
         target.prepareDecision(intent, instrument, symbolId, accountBook.markPrice(symbolId), accountBook.feePolicyBook(), clusterTimestamp);
     }
-
     public static void resolvePrepared(PlaceOrderCheckEvent target, MarkPrice mark,
                                        FeePolicyBook policies, long userId, long clusterTimestamp, boolean lifecycleSettled) {
         resolveValues(target, target.instrument(), target.symbolId(), mark, policies, userId,
                 clusterTimestamp, lifecycleSettled, target.intent(), true);
     }
-
-    public record Context(CoreInstrument instrument, int symbolId, MarkPrice mark,
-                          FeePolicyBook policies, long clusterTimestamp,
+    public record Context(CoreInstrument instrument, int symbolId, MarkPrice mark, FeePolicyBook policies, long clusterTimestamp,
                           com.surprising.aeron.service.treasury.SystemFunds.SettlementStatus settlementStatus) {
         public boolean lifecycleSettled() { return settlementStatus.lifecycleSettled(); }
         public boolean fundingInProgress() { return settlementStatus.fundingInProgress(); }
     }
-
     public static <T extends ResolvedPlaceOrder> T resolveInto(T target, Context context, long userId, PlaceOrderCommand intent) {
         CoreGuards.rejectIf(target == null || context == null || intent == null, "invalid order decision input");
         resolveValues(target, context.instrument(), context.symbolId(), context.mark(), context.policies(), userId,
                 context.clusterTimestamp(), context.lifecycleSettled(), intent, false);
         return target;
     }
-
     public static ResolvedPlaceOrder resolve(Context context, long userId, PlaceOrderCommand intent) {
         CoreGuards.rejectIf(context == null || intent == null, "invalid order decision input");
         return resolveValues(null, context.instrument(), context.symbolId(), context.mark(), context.policies(), userId,
                 context.clusterTimestamp(), context.lifecycleSettled(), intent, false);
     }
-
     public static Context context(AccountBook accountBook, IdIndex identities, String instrumentId, long clusterTimestamp) {
         return context(accountBook, identities, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId), clusterTimestamp);
     }
-
     public static Context context(AccountBook accountBook, IdIndex identities, int instrumentId, long clusterTimestamp) {
         accountBook.assertOwner();
         CoreInstrument instrument = requireInstrument(accountBook.instrument(instrumentId));
@@ -902,18 +809,15 @@ public final class OrderCheckService {
         return new Context(instrument, symbolId, accountBook.markPrice(symbolId),
                 accountBook.feePolicyBook(), clusterTimestamp, accountBook.systemFunds().settlementStatus(symbolId));
     }
-
     private static CoreInstrument requireInstrument(CoreInstrument instrument) {
         if (instrument == null) throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument state is missing");
         return instrument;
     }
-
     private static int requireSymbolId(IdIndex identities, CoreInstrument instrument) {
         int symbolId = identities.findSymbolIdValue(instrument.instrumentIdValue());
         CoreGuards.rejectStateIf(symbolId < 0, "instrument instrumentId identity is missing");
         return symbolId;
     }
-
     public static Context queryContext(AccountBook accountBook, IdIndex identities, String instrumentId, long clusterTimestamp) {
         Context source = context(accountBook, identities, instrumentId, clusterTimestamp);
         CoreInstrument instrument = source.instrument().captureForQuery();
@@ -925,7 +829,6 @@ public final class OrderCheckService {
         return new Context(instrument, source.symbolId(), captured, source.policies(), source.clusterTimestamp(),
                 source.settlementStatus());
     }
-
     private static ResolvedPlaceOrder resolveValues(ResolvedPlaceOrder target, CoreInstrument instrument, int symbolId,
                                                     MarkPrice mark, FeePolicyBook policies, long userId,
                                                     long clusterTimestamp, boolean lifecycleSettled,
@@ -963,16 +866,13 @@ public final class OrderCheckService {
         long takerFee = fee == null ? instrument.takerFeeRatePpm() : fee.takerFeeRatePpm();
         if (target == null) {
             return new ResolvedPlaceOrder(intent, instrument, symbolId, matchingPriceTicks, reservationPriceTicks,
-                    markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset,
-                    makerFee, takerFee);
+                    markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset, makerFee, takerFee);
         }
         if (!preparedRoute) target.clearResolvedOrder();
         target.initializeResolvedOrder(intent, instrument, symbolId, matchingPriceTicks, reservationPriceTicks,
-                markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset,
-                makerFee, takerFee);
+                markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset, makerFee, takerFee);
         return target;
     }
-
     private static void requireLimitPriceBand(PlaceOrderCommand intent, CoreInstrument instrument, long markPriceTicks) {
         if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT
                 || intent.orderType() != CoreOrderType.LIMIT || !instrument.orderProtection().limitPriceProtectionEnabled()) return;
@@ -980,7 +880,6 @@ public final class OrderCheckService {
         if (intent.side() == CoreOrderSide.BUY ? intent.limitPriceTicks() > boundary : intent.limitPriceTicks() < boundary)
             throw new CoreStateRejectedException("INVALID_COMMAND", "limit price exceeds configured mark price band");
     }
-
     private static void requireFreshMark(MarkPrice mark, CoreInstrument instrument, long clusterTimestamp) {
         if (mark == null || mark.instrument() != instrument) {
             throw new CoreStateRejectedException("MARK_PRICE_MISSING", "current instrument mark price is required");
@@ -990,12 +889,10 @@ public final class OrderCheckService {
             throw new CoreStateRejectedException("STALE_MARK_PRICE", "mark price is outside the Core freshness bound");
         }
     }
-
     private static long protectedPrice(CoreOrderSide side, long markPriceTicks, long slippagePpm) {
         long factor = side == CoreOrderSide.BUY ? 1_000_000L + slippagePpm : 1_000_000L - slippagePpm;
         return Math.max(1, scalePpm(markPriceTicks, factor, side == CoreOrderSide.BUY));
     }
-
     private static long reservationPrice(PlaceOrderCommand intent, CoreInstrument instrument,
                                          long markPriceTicks, long matchingPriceTicks) {
         if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT) {
@@ -1014,11 +911,9 @@ public final class OrderCheckService {
         }
         return intent.limitPriceTicks();
     }
-
     private static long boundedMark(long markPriceTicks, long factor, boolean ceiling) {
         return Math.max(1, scalePpm(markPriceTicks, factor, ceiling));
     }
-
     public static long scalePpm(long value, long factor, boolean ceiling) {
         long whole = Math.multiplyExact(value / PPM, factor);
         long remainderProduct = Math.multiplyExact(value % PPM, factor);

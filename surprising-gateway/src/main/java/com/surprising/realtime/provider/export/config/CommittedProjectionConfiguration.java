@@ -4,10 +4,7 @@ import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.realtime.provider.export.repository.CommittedOrderRepository;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import javax.sql.DataSource;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -33,12 +30,10 @@ public class CommittedProjectionConfiguration {
             throw failure;
         }
     }
-
     @Bean
     public static PersistenceExceptionTranslationPostProcessor committedProjectionExceptionTranslation() {
         return new PersistenceExceptionTranslationPostProcessor();
     }
-
     @Bean
     public TransactionTemplate committedProjectionTransactions(PlatformTransactionManager transactions) {
         return new TransactionTemplate(transactions);

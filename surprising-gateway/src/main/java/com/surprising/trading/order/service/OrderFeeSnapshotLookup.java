@@ -15,30 +15,22 @@ public class OrderFeeSnapshotLookup {
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache instrumentSnapshotCache;
     private final FeeScheduleSnapshotCache feeScheduleSnapshotCache;
-
-    public OrderFeeSnapshotLookup(TradingOrderProperties properties,
-                                  InstrumentSnapshotCache instrumentSnapshotCache,
+    public OrderFeeSnapshotLookup(TradingOrderProperties properties, InstrumentSnapshotCache instrumentSnapshotCache,
                                   FeeScheduleSnapshotCache feeScheduleSnapshotCache) {
         this.properties = properties;
         this.instrumentSnapshotCache = instrumentSnapshotCache;
         this.feeScheduleSnapshotCache = feeScheduleSnapshotCache;
     }
-
-    public Optional<OrderFeeSnapshot> lookup(ProductLine requestedProductLine,
-                                             long userId,
-                                             String instrumentId,
-                                             long instrumentChangeId,
+    public Optional<OrderFeeSnapshot> lookup(ProductLine requestedProductLine, long userId, String instrumentId, long instrumentChangeId,
                                              Instant now) {
         ProductLine productLine = requestedProductLine == null
                 ? properties.getProductLine() : requestedProductLine;
         var instrument = instrumentSnapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId), instrumentChangeId);
         if (instrument.isEmpty()) { return Optional.empty(); }
         var value = instrument.get();
-        Optional<FeeScheduleResponse> schedule = feeScheduleSnapshotCache.effective(
-                productLine, userId, instrumentId, now);
+        Optional<FeeScheduleResponse> schedule = feeScheduleSnapshotCache.effective(productLine, userId, instrumentId, now);
         if (schedule.isEmpty()) {
-            return Optional.of(new OrderFeeSnapshot(productLine, value.makerFeeRatePpm(), value.takerFeeRatePpm(),
-                    "INSTRUMENT"));
+            return Optional.of(new OrderFeeSnapshot(productLine, value.makerFeeRatePpm(), value.takerFeeRatePpm(), "INSTRUMENT"));
         }
         FeeScheduleResponse selected = schedule.get();
         String scope = selected.instrumentId() == null ? "GLOBAL" : "SYMBOL";

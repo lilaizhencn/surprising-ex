@@ -29,7 +29,6 @@ public final class LifecycleMaintenanceScheduling extends DynamicIntervalSchedul
             addJob(separateScheduler, funding::settleDueRates, () -> properties.getSettlement().getSettleDelayMs());
         }
     }
-
     @EventListener
     public void settingsInstalled(LifecycleSettingsSnapshot settings) { refreshJobs(); }
 }

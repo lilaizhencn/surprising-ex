@@ -5,10 +5,7 @@ import com.surprising.websocket.provider.service.*;
 import com.surprising.websocket.provider.session.WsCloseStatus;
 import jakarta.annotation.PreDestroy;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -19,15 +16,12 @@ public final class WebSocketSessionAuthorizationTask implements AutoCloseable {
     private final WebSocketSessionAuthorization authorization;
     private final ThreadPoolExecutor checks;
     private final Set<String> checking = ConcurrentHashMap.newKeySet();
-
-    public WebSocketSessionAuthorizationTask(SubscriptionRegistry registry,
-            WebSocketSessionAuthorization authorization,
+    public WebSocketSessionAuthorizationTask(SubscriptionRegistry registry, WebSocketSessionAuthorization authorization,
             @org.springframework.beans.factory.annotation.Qualifier("websocketAuthorizationChecks") ThreadPoolExecutor checks) {
         this.registry = registry;
         this.authorization = authorization;
         this.checks = checks;
     }
-
     @Scheduled(fixedDelay = 1000)
     public void revalidateSessions() {
         if (checks.isShutdown()) return;
@@ -51,7 +45,6 @@ public final class WebSocketSessionAuthorizationTask implements AutoCloseable {
             }
         }
     }
-
     @PreDestroy
     @Override public void close() {
         checks.shutdownNow();

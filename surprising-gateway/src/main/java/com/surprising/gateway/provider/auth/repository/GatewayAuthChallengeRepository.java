@@ -15,16 +15,14 @@ public class GatewayAuthChallengeRepository {
                                 String codeHash, Instant expiresAt, String requestIp, Instant now) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO gateway_auth_challenges (user_id, purpose, channel, destination, code_hash, expires_at, attempts, request_ip, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, 0, CAST(? AS inet), ?) RETURNING """ + " " + COLS, AuthChallenge.class,
-                userId, purpose, channel, destination, codeHash, expiresAt, requestIp, now);
+                VALUES (?, ?, ?, ?, ?, ?, 0, CAST(? AS inet), ?) RETURNING """ + " " + COLS, AuthChallenge.class, userId, purpose, channel, destination, codeHash, expiresAt, requestIp, now);
     }
     public Optional<AuthChallenge> findActive(long userId, String purpose, String destination, Instant now) {
         return jdbcTemplate.queryOptional("""
                 SELECT """ + " " + COLS + """
                   FROM gateway_auth_challenges
                  WHERE user_id = ? AND purpose = ? AND destination = ? AND consumed_at IS NULL AND expires_at > ?
-                 ORDER BY created_at DESC, challenge_id DESC LIMIT 1""",
-                AuthChallenge.class, userId, purpose, destination, now);
+                 ORDER BY created_at DESC, challenge_id DESC LIMIT 1""", AuthChallenge.class, userId, purpose, destination, now);
     }
     public Optional<AuthChallenge> findActive(long challengeId, long userId, String purpose, Instant now) {
         return jdbcTemplate.queryOptional(

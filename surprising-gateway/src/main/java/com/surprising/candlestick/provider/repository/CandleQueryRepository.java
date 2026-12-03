@@ -20,7 +20,6 @@ public class CandleQueryRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public CandleQueryRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public List<CandleResponse> findRange(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
         if (candlePeriod != CandlePeriod.M1) return findRollupRange(instrumentId, candlePeriod, startTime, endTime, limit);
@@ -35,7 +34,6 @@ public class CandleQueryRepository {
                 "SELECT " + SELECT_COLUMNS + " FROM market_candles WHERE instrument_id = ? AND period = '1m' AND status = 'CLOSED' AND close_time <= ? ORDER BY open_time DESC LIMIT 1",
                 ROW_MAPPER, instrumentId, Timestamp.from(before));
     }
-
     public Optional<CandleResponse> findLatest(String instrumentId, String period) {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
         if (candlePeriod != CandlePeriod.M1) return findLatestRollup(instrumentId, candlePeriod);
@@ -43,7 +41,6 @@ public class CandleQueryRepository {
                 "SELECT " + SELECT_COLUMNS + " FROM market_candles WHERE instrument_id = ? AND period = ? AND status = 'CLOSED' ORDER BY open_time DESC LIMIT 1",
                 ROW_MAPPER, instrumentId, period);
     }
-
     private List<CandleResponse> findRollupRange(String instrumentId, CandlePeriod period, Instant startTime, Instant endTime, int limit) {
         long bucketSeconds = period.duration().toSeconds();
         Instant inputStart = period.floor(startTime);
@@ -54,13 +51,11 @@ public class CandleQueryRepository {
                 Timestamp.from(inputStart), Timestamp.from(inputEnd), period.code(), bucketSeconds, bucketSeconds,
                 Timestamp.from(startTime), Timestamp.from(endTime), limit);
     }
-
     private Optional<CandleResponse> findLatestRollup(String instrumentId, CandlePeriod period) {
         long bucketSeconds = period.duration().toSeconds();
         return jdbcTemplate.queryOptional(rollupSql("", "ORDER BY open_time DESC LIMIT 1"), ROW_MAPPER,
                 bucketSeconds, bucketSeconds, instrumentId, period.code(), bucketSeconds, bucketSeconds);
     }
-
     private static String rollupSql(String minuteBounds, String ordering) {
         return """
                 WITH bucketed AS (

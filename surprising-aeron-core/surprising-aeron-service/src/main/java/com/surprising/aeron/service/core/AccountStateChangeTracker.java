@@ -16,15 +16,12 @@ import com.surprising.aeron.support.collection.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongConsumer;
 import org.eclipse.collections.api.map.primitive.LongLongMap;
-import org.eclipse.collections.impl.set.mutable.primitive.IntHashSet;
-import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
+import org.eclipse.collections.impl.set.mutable.primitive.*;
 
 /** 状态变更追踪缓冲、实时捕获、事实索引同步与提交清理协作器。 */
 final class AccountStateChangeTracker {
     private final AccountBook book;
-
     AccountStateChangeTracker(AccountBook book) { this.book = book; }
-
     void flushPublishedChanges(int laneId, PrimitiveLongChangeSet changedUsers, PrimitiveLongChangeSet changedOrders) {
         AccountPartitionCommit.Delta changes = book.laneDeltas[laneId];
         changes.recordControlChanges(book, laneId);
@@ -32,7 +29,6 @@ final class AccountStateChangeTracker {
         changes.publishTriggersToOwner(book);
         changes.drainTo(book, changedUsers, changedOrders);
     }
-
     LongLongMap metadataOrderUsers(Iterable<Long> orderIds) {
         book.assertOwner();
         book.metadataOrderUsers.clear();
@@ -46,7 +42,6 @@ final class AccountStateChangeTracker {
         if (book.bizIndex != null) book.metadataOrderUsers.forEachKeyValue(book.captureActiveMetadataUser);
         return book.metadataOrderUsers;
     }
-
     CompletableFuture<TradingRealtimeBoundary.UserSnapshot> realtimeSnapshot(long userId) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
@@ -62,19 +57,16 @@ final class AccountStateChangeTracker {
         if (!accepted) result.completeExceptionally(new IllegalStateException("realtime snapshot Lane mailbox is full"));
         return result;
     }
-
     void captureUserMetadata(UserAccount value) {
         if (book.realtimeCapture == null) return;
         try { book.realtimeCapture.metadata(value); }
         catch (RuntimeException failure) { book.realtimeCapture.failed(); }
     }
-
     void captureReservation(OrderFundsReservation value) {
         if (book.realtimeCapture == null) return;
         try { book.realtimeCapture.reservation(value); }
         catch (RuntimeException failure) { book.realtimeCapture.failed(); }
     }
-
     void captureRealtimeChanges(TradingRealtimeBoundary.StateCapture capture) {
         book.assertOwner();
         if (capture == null || !capture.active()) return;
@@ -91,25 +83,21 @@ final class AccountStateChangeTracker {
             });
         } catch (RuntimeException failure) { capture.failed(); }
     }
-
     void acceptChangedUserIds(LongConsumer consumer) {
         book.assertOwner();
         CoreGuards.rejectIf(consumer == null, "changed user consumer is required");
         book.changedUsers.forEach(consumer::accept);
     }
-
     void markBalanceChanged(long userId) {
         book.assertOwner();
         book.markBalancesChanged();
         book.markUserChanged(userId);
     }
-
     void markReservationChanged(long orderId) {
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) book.changedReservations.add(orderId);
         else book.laneDelta(lane.laneId()).putReservation(orderId, lane.reservation(orderId));
     }
-
     void changedOrder(long orderId) {
         if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
             CoreGuards.rejectStateIf(!book.changedOrders.containsKey(orderId), "order change requires a collected Lane receipt: " + orderId);
@@ -117,13 +105,11 @@ final class AccountStateChangeTracker {
         }
         changedOrder(orderId, book.order(orderId));
     }
-
     void changedOrder(long orderId, Order order) {
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) book.changedOrders.put(orderId, order);
         else book.laneDelta(lane.laneId()).putOrder(orderId, order);
     }
-
     void changedPosition(long positionKey) {
         if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
             CoreGuards.rejectStateIf(!book.changedPositions.containsKey(positionKey), "position change requires a collected Lane receipt: " + positionKey);
@@ -131,13 +117,11 @@ final class AccountStateChangeTracker {
         }
         changedPosition(positionKey, book.position(positionKey));
     }
-
     void changedPosition(long positionKey, Position position) {
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) book.changedPositions.put(positionKey, position);
         else book.laneDelta(lane.laneId()).putPosition(positionKey, position);
     }
-
     void applyChangedIndexes() {
         book.assertOwner();
         CoreGuards.rejectStateIf(book.bizIndex == null, "fact indexes are not bound");
@@ -168,12 +152,10 @@ final class AccountStateChangeTracker {
         if (!book.changedCancelAllAfterTimers.isEmpty())
             for (var key : book.changedCancelAllAfterTimers) book.bizIndex.timers().apply(key, book.cancelAllAfterTimer(key));
     }
-
     private void applyChangedOrderIndexes(StateChangeBuffer<Order> orders) {
         for (int index = 0; index < orders.size(); index++)
             book.bizIndex.activeOrders().apply(orders.keyAt(index), orders.valueAt(index), book.indexIdentities);
     }
-
     void clearCommittedChanges(IdIndex identities) {
         book.assertOwner();
         CoreGuards.rejectIf(identities == null, "runtime identities are required");
@@ -194,16 +176,13 @@ final class AccountStateChangeTracker {
         book.changedPositions.clear();
         clearChangedKeys();
     }
-
     private void releaseRetiredPositionIdentities(IdIndex identities, StateChangeBuffer<Position> positions) {
         for (int index = 0; index < positions.size(); index++)
             if (positions.valueAt(index) == null) releaseRetiredPositionIdentity(identities, positions.keyAt(index));
     }
-
     void releaseRetiredPositionIdentity(IdIndex identities, long positionKey) {
         if (!book.riskPositionIdentities.contains(positionKey)) identities.releasePositionKey(positionKey);
     }
-
     void retainDirectPositionIdentity(AccountPartition lane, IdIndex identities, CoreInstrument instrument, Order order) {
         if (!book.productLine.isDerivative()) return;
         TradeSettlementChanges changes = lane.matcherSettlementChanges();
@@ -211,12 +190,10 @@ final class AccountStateChangeTracker {
         long key = order.positionIdentityKey();
         var output = changes.laneDelta(lane.laneId()).positions();
         if (output.indexOf(key) >= 0) return;
-        long retained = identities.retainPositionInLane(
-                lane, key, order.userId(), instrument.instrumentId(), order.positionSide());
+        long retained = identities.retainPositionInLane(lane, key, order.userId(), instrument.instrumentId(), order.positionSide());
         CoreGuards.rejectStateIf(retained != key, "position identity changed during retention");
         output.put(key, lane.position(key));
     }
-
     void validateControlFunds(boolean externalAdjustment) {
         book.assertOwner();
         if (book.ledgerControl != null) {
@@ -237,19 +214,16 @@ final class AccountStateChangeTracker {
             book.controlFundsValidated = true;
         }
     }
-
     void appendControlAccountFunds(FundsTotal target) {
         for (int laneIndex = 0; laneIndex < book.accountRollback.balancePatchCount(); laneIndex++) {
             AccountTransactionRollback.BalancePatches patches = book.accountRollback.balancePatch(laneIndex);
             appendBalanceFundsDelta(patches, target);
         }
     }
-
     static void prepareBalanceFundsDelta(AccountTransactionRollback.BalancePatches patches, FundsTotal accumulator) {
         accumulator.clear();
         appendBalanceFundsDelta(patches, accumulator);
     }
-
     static void appendBalanceFundsDelta(AccountTransactionRollback.BalancePatches balances, FundsTotal accumulator) {
         for (int index = 0; index < balances.size(); index++) {
             long userId = balances.userId(index);
@@ -259,15 +233,12 @@ final class AccountStateChangeTracker {
             long beforeLocked = balances.presentBefore(index) ? balances.lockedBefore(index) : 0;
             long afterAvailable = balances.presentAfter(index) ? balances.availableAfter(index) : 0;
             long afterLocked = balances.presentAfter(index) ? balances.lockedAfter(index) : 0;
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId,
-                    TradeSettlementPosting.Subledger.AVAILABLE,
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId, TradeSettlementPosting.Subledger.AVAILABLE,
                     Math.subtractExact(afterAvailable, beforeAvailable));
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId,
-                    TradeSettlementPosting.Subledger.LOCKED,
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId, TradeSettlementPosting.Subledger.LOCKED,
                     Math.subtractExact(afterLocked, beforeLocked));
         }
     }
-
     void clearChangedKeys() {
         book.assertOwner();
         book.balancesChanged = false;
@@ -295,14 +266,12 @@ final class AccountStateChangeTracker {
             book.controlFundsValidated = false;
         }
     }
-
     static void clearChanged(LongHashSet values) {
         if (values.isEmpty()) return;
         boolean compact = values.size() >= AccountBook.CHANGE_KEY_COMPACTION_THRESHOLD;
         values.clear();
         if (compact) values.compact();
     }
-
     static void clearChanged(IntHashSet values) {
         if (values.isEmpty()) return;
         boolean compact = values.size() >= AccountBook.CHANGE_KEY_COMPACTION_THRESHOLD;

@@ -26,33 +26,26 @@ public final class NettyWsTransportSession implements WsTransportSession {
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final Queue<Runnable> inboundQueue = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean inboundDraining = new AtomicBoolean(false);
-
     public NettyWsTransportSession(Channel channel, String clientIp, String browserSessionToken) {
         this.channel = channel;
         this.id = channel.id().asLongText();
         this.clientIp = clientIp;
         this.browserSessionToken = browserSessionToken;
     }
-
     @Override
     public String id() { return id; }
-
     @Override
     public String clientIp() { return clientIp; }
-
     @Override
     public String browserSessionToken() { return browserSessionToken; }
-
     @Override
     public boolean isOpen() { return !closed.get() && channel.isActive(); }
-
     @Override
     public boolean sendText(String payload) {
         if (!isOpen() || !channel.isWritable()) { return false; }
         channel.writeAndFlush(new TextWebSocketFrame(payload), channel.voidPromise());
         return true;
     }
-
     @Override
     public boolean sendBatch(List<String> payloads) {
         if (Guards.isEmpty(payloads)) { return true; }
@@ -65,10 +58,8 @@ public final class NettyWsTransportSession implements WsTransportSession {
         channel.flush();
         return true;
     }
-
     @Override
     public boolean supportsZeroCopyFrames() { return true; }
-
     @Override
     public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
         if (Guards.isEmpty(sharedFrames)) { return true; }
@@ -83,13 +74,10 @@ public final class NettyWsTransportSession implements WsTransportSession {
         channel.flush();
         return true;
     }
-
     @Override
     public int queuedMessages() { return channel.isActive() && !channel.isWritable() ? 1 : 0; }
-
     @Override
     public int queueCapacity() { return 1; }
-
     @Override
     public void close(WsCloseStatus status) {
         if (!closed.compareAndSet(false, true)) { return; }
@@ -102,7 +90,6 @@ public final class NettyWsTransportSession implements WsTransportSession {
             channel.close();
         }
     }
-
     void markClosed() { closed.set(true); }
 
     /** Executes inbound tasks sequentially on a virtual thread without holding any idle threads. */
@@ -110,7 +97,6 @@ public final class NettyWsTransportSession implements WsTransportSession {
         inboundQueue.add(task);
         if (inboundDraining.compareAndSet(false, true)) { Thread.startVirtualThread(this::drainInbound); }
     }
-
     private void drainInbound() {
         try {
             while (true) {

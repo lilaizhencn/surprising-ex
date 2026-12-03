@@ -32,7 +32,6 @@ public class CandleRollupAccumulator {
     // One replaceable minute tail, owned and restored with this rollup's RocksDB value.
     // Its cumulative quantities are excluded from the folded totals until the minute advances.
     private CandleUpdatedEvent activeMinute;
-
     public static CandleRollupAccumulator create(String instrumentId, CandlePeriod period, Instant openTime) {
         CandleRollupAccumulator value = new CandleRollupAccumulator();
         value.instrumentId = instrumentId;
@@ -41,7 +40,6 @@ public class CandleRollupAccumulator {
         value.closeTime = period.closeTime(openTime);
         return value;
     }
-
     public void add(CandleUpdatedEvent minute) {
         Guards.rejectStateIf(complete, "closed candle rollup is immutable");
         if (firstMinute == null || minute.openTime().isBefore(firstMinute)) {
@@ -63,24 +61,19 @@ public class CandleRollupAccumulator {
         tradeCount += minute.tradeCount();
         if (updatedAt == null || minute.eventTime().isAfter(updatedAt)) { updatedAt = minute.eventTime(); }
     }
-
     public void close() { complete = true; }
-
     public CandleUpdatedEvent event(Instant emittedAt) {
         if (activeMinute != null) {
             boolean empty = firstMinute == null;
-            return new CandleUpdatedEvent(instrumentId, period, openTime, closeTime,
-                    empty ? activeMinute.openPrice() : openPrice,
+            return new CandleUpdatedEvent(instrumentId, period, openTime, closeTime, empty ? activeMinute.openPrice() : openPrice,
                     empty ? activeMinute.highPrice() : highPrice.max(activeMinute.highPrice()),
                     empty ? activeMinute.lowPrice() : lowPrice.min(activeMinute.lowPrice()),
                     activeMinute.closePrice(), baseVolume.add(activeMinute.baseVolume()),
                     quoteVolume.add(activeMinute.quoteVolume()), Math.addExact(tradeCount, activeMinute.tradeCount()),
                     empty ? activeMinute.firstTradeId() : firstTradeId, activeMinute.lastTradeId(),
                     empty ? activeMinute.firstSequence() : firstSequence, activeMinute.lastSequence(),
-                    complete ? CandleStatus.CLOSED : CandleStatus.PARTIAL,
-                    updatedAt == null || activeMinute.eventTime().isAfter(updatedAt)
-                            ? activeMinute.eventTime() : updatedAt,
-                    emittedAt, null, null);
+                    complete ? CandleStatus.CLOSED : CandleStatus.PARTIAL, updatedAt == null || activeMinute.eventTime().isAfter(updatedAt)
+                            ? activeMinute.eventTime() : updatedAt, emittedAt, null, null);
         }
         return new CandleUpdatedEvent(instrumentId, period, openTime, closeTime, openPrice, highPrice, lowPrice, closePrice,
                 baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence,

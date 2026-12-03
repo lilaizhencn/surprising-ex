@@ -25,14 +25,10 @@ public class InstrumentCoreSyncService {
     private record Attempt(long lastChangeId, CoreOrderProtection protection, RegisterInstrumentCommand configuration,
                            UUID commandId, boolean outcomeUnknown, boolean applied, long retryAfterNanos, String error) { }
     public record SyncState(String productLine, String instrumentId, String state, String error, long appliedChangeId) { }
-
-    public InstrumentCoreSyncService(InstrumentSnapshotCache cache,
-            OrderAeronGateway gateway, TradingOrderProperties properties) {
+    public InstrumentCoreSyncService(InstrumentSnapshotCache cache, OrderAeronGateway gateway, TradingOrderProperties properties) {
         this.cache=cache; this.gateway=gateway; this.line=properties.getProductLine(); this.properties=properties;
     }
-
     private final java.util.concurrent.atomic.AtomicBoolean reconciling = new java.util.concurrent.atomic.AtomicBoolean();
-
     public void reconcile() {
         if (!cache.initialized(line) || !reconciling.compareAndSet(false, true)) return;
         try {
@@ -64,7 +60,6 @@ public class InstrumentCoreSyncService {
             reconciling.set(false);
         }
     }
-
     private void applyConfiguration(long lastChangeId, CoreOrderProtection protection,
                                     RegisterInstrumentCommand configuration, Attempt previous) {
         String error=null;
@@ -91,7 +86,6 @@ public class InstrumentCoreSyncService {
         attempts.put(configuration.instrumentId(),new Attempt(lastChangeId, protection, configuration, id, outcomeUnknown, applied,
                 System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5),error));
     }
-
     public SyncState state(String instrumentId, ProductLine requestedLine) {
         Guards.rejectIf(requestedLine!=line, "product line mismatch");
         var instrument = cache.current(line, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)).orElse(null);
@@ -109,19 +103,14 @@ public class InstrumentCoreSyncService {
                 applied?"APPLIED":currentAttempt && attempt.error()!=null?"BLOCKED":"PENDING",
                 currentAttempt?attempt.error():null, applied?instrument.lastChangeId():0);
     }
-
     RegisterInstrumentCommand command(InstrumentResponse value) {
         return command(value, properties.getRisk().protection());
     }
-
     private RegisterInstrumentCommand command(InstrumentResponse value, CoreOrderProtection protection) {
         long settleScale=value.contractType().isInverse()
-                ?cache.scale(line,value.settleAsset()).orElseThrow(
-                        ()->new IllegalStateException("settlement asset scale is missing")):1L;
-        return command(value,settleScale,
-                value.contractType() == ContractType.SPOT ? null : protection);
+                ?cache.scale(line,value.settleAsset()).orElseThrow(()->new IllegalStateException("settlement asset scale is missing")):1L;
+        return command(value,settleScale, value.contractType() == ContractType.SPOT ? null : protection);
     }
-
     private static RegisterInstrumentCommand command(InstrumentResponse value,long settleScale, CoreOrderProtection protection) {
         boolean option=value.contractType().isOption();
         long strike=option && value.strikePriceUnits()!=null?value.strikePriceUnits()/value.priceTickUnits():0;
@@ -143,15 +132,13 @@ public class InstrumentCoreSyncService {
         }
         CoreInstrumentRiskLimits riskLimits = value.contractType() == ContractType.SPOT ? null : new CoreInstrumentRiskLimits(
                         value.initialMarginRatePpm(), option?0:value.maxLeveragePpm(), value.maxPositionNotionalUnits(),
-                        value.userOpenInterestLimitRatePpm(), value.userOpenInterestLimitFloorUnits(),
-                        value.riskLimitBrackets().stream()
+                        value.userOpenInterestLimitRatePpm(), value.userOpenInterestLimitFloorUnits(), value.riskLimitBrackets().stream()
                                 .map(b -> new CoreRiskLimitBracket(
                                         b.notionalCapUnits(), option?0:b.maxLeveragePpm(), b.initialMarginRatePpm(),
                                         b.maintenanceMarginRatePpm(), option?b.optionMarginFactorPpm():0)).toList());
         return new RegisterInstrumentCommand(
                 Integer.toString(value.instrumentId()), value.baseAsset(), value.quoteAsset(), value.settleAsset(),
-                value.notionalMultiplierUnits(), value.contractType().isInverse()?value.priceTickUnits():1L,
-                settleScale, riskLimits,
+                value.notionalMultiplierUnits(), value.contractType().isInverse()?value.priceTickUnits():1L, settleScale, riskLimits,
                 value.makerFeeRatePpm(), value.takerFeeRatePpm(),
                 (value.contractType().isDelivery() || option) && value.expiryTime()!=null?value.expiryTime().toEpochMilli():0,
                 option && value.optionType()!=null?value.optionType().ordinal():-1, strike, value.status().ordinal(),
@@ -159,7 +146,6 @@ public class InstrumentCoreSyncService {
                 supportedTimeInForce, value.contractType() == ContractType.SPOT ? value.quantityStepUnits() : 1L,
                 value.contractType() == ContractType.SPOT ? null : protection);
     }
-
     private static String error(RuntimeException failure) {
         return failure.getMessage()==null?failure.getClass().getSimpleName():failure.getMessage();
     }

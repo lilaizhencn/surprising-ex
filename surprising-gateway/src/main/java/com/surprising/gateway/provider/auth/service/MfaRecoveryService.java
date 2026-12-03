@@ -22,7 +22,6 @@ public class MfaRecoveryService {
     private static final Pattern SIX_DIGIT_PATTERN = Pattern.compile("\\d{6}");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
     private static final Pattern PHONE_PATTERN = Pattern.compile("\\+[1-9][0-9]{6,14}");
-
     private final AuthPersistenceService users;
     private final GatewayAuthChallengeRepository challenges;
     private final LoginVerificationService loginVerification;
@@ -35,14 +34,11 @@ public class MfaRecoveryService {
     private final ObjectProvider<SmsMessageSender> sms;
     private final AdminAuditRepository audit;
     private final SecurityNotificationService notifications;
-
     public MfaRecoveryService(AuthPersistenceService users, GatewayAuthChallengeRepository challenges,
-                              LoginVerificationService loginVerification,
-                              MfaRecoveryRepository recovery, ComplianceKycRepository kyc,
+                              LoginVerificationService loginVerification, MfaRecoveryRepository recovery, ComplianceKycRepository kyc,
                               KycDocumentService documents, PasswordHasher passwords,
                               GatewayProperties properties, EmailMessageSender email,
-                              ObjectProvider<SmsMessageSender> sms, AdminAuditRepository audit,
-                              SecurityNotificationService notifications) {
+                              ObjectProvider<SmsMessageSender> sms, AdminAuditRepository audit, SecurityNotificationService notifications) {
         this.users = users; this.challenges = challenges; this.loginVerification = loginVerification;
         this.recovery = recovery;
         this.kyc = kyc; this.documents = documents; this.passwords = passwords;
@@ -50,7 +46,6 @@ public class MfaRecoveryService {
         this.audit = audit;
         this.notifications = notifications;
     }
-
     @Transactional
     public RecoveryChallenge issue(long userId, String currentPassword, String requestIp, Instant now) {
         requirePassword(userId, currentPassword);
@@ -79,11 +74,9 @@ public class MfaRecoveryService {
         var challenge = challenges.create(userId, PURPOSE, channel, destination,
                 digest(code, userId, destination), now.plusSeconds(300), requestIp, now);
         try {
-            if (simulated) return new RecoveryChallenge(challenge.challengeId(), channel,
-                    mask(destination), challenge.expiresAt(), true);
+            if (simulated) return new RecoveryChallenge(challenge.challengeId(), channel, mask(destination), challenge.expiresAt(), true);
             if ("EMAIL".equals(channel)) {
-                email.send(destination, "Surprising MFA recovery code",
-                        "Your MFA recovery code is " + code + ". It expires in 5 minutes.");
+                email.send(destination, "Surprising MFA recovery code", "Your MFA recovery code is " + code + ". It expires in 5 minutes.");
             } else {
                 SmsMessageSender sender = sms.getIfAvailable();
                 Guards.rejectStateIf(sender == null, "SMS recovery is not configured");
@@ -95,7 +88,6 @@ public class MfaRecoveryService {
         }
         return new RecoveryChallenge(challenge.challengeId(), channel, mask(destination), challenge.expiresAt(), false);
     }
-
     @Transactional(noRollbackFor = IllegalArgumentException.class)
     public MfaRecoveryRepository.RecoveryRequest submit(long userId, RecoverySubmission request, Instant now) {
         requirePassword(userId, request.currentPassword());
@@ -108,8 +100,7 @@ public class MfaRecoveryService {
         Guards.rejectIf(reason.length() < 8 || reason.length() > 500, "explain how you lost access to the authenticator");
         String expected = digest(request.code(), userId, challenge.destination());
         if (request.code() == null || !SIX_DIGIT_PATTERN.matcher(request.code()).matches()
-                || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                        expected, challenge.codeHash())) {
+                || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, challenge.codeHash())) {
             challenges.incrementAttempts(challenge.challengeId(), userId, now);
             throw new IllegalArgumentException("recovery code is invalid");
         }
@@ -118,17 +109,12 @@ public class MfaRecoveryService {
         }
         return recovery.create(userId, reason, now);
     }
-
     public MfaRecoveryRepository.RecoveryRequest status(long userId) { return recovery.latestForUser(userId); }
-
     public List<MfaRecoveryRepository.RecoveryRequest> pending() { return recovery.pending(); }
-
     @Transactional
-    public MfaRecoveryRepository.RecoveryRequest decide(long requestId, JwtPrincipal administrator,
-                                                        boolean approved, String reason,
+    public MfaRecoveryRepository.RecoveryRequest decide(long requestId, JwtPrincipal administrator, boolean approved, String reason,
                                                         String userAgent, String ipAddress, Instant now) {
-        MfaRecoveryRepository.RecoveryRequest request = recovery.decide(requestId, administrator.userId(),
-                approved, reason, now);
+        MfaRecoveryRepository.RecoveryRequest request = recovery.decide(requestId, administrator.userId(), approved, reason, now);
         if (approved) {
             users.disableMfa(request.userId(), now);
             users.recordSecurityChange(request.userId(), now);
@@ -142,35 +128,26 @@ public class MfaRecoveryService {
                 .ifPresent(address -> notifications.mfaRecoveryDecision(request, address));
         return request;
     }
-
     private void requireRecoveryEligible(long userId) {
         var credential = users.mfaCredential(userId).orElse(null);
         Guards.rejectStateIf(credential == null || !credential.enabled(), "Authenticator recovery is only available for an enrolled account");
         var profile = kyc.find(userId);
-        if (profile == null || !"VERIFIED".equalsIgnoreCase(profile.status())
-                || documents.findForUser(userId).isEmpty()) {
-            throw new IllegalStateException("Complete verified KYC before requesting authenticator recovery");
-        }
+        Guards.rejectStateIf(profile == null || !"VERIFIED".equalsIgnoreCase(profile.status()) || documents.findForUser(userId).isEmpty(), "Complete verified KYC before requesting authenticator recovery");
     }
-
     private void requirePassword(long userId, String password) {
         var credential = users.credential(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
         Guards.rejectIf(!passwords.matches(password, credential.passwordHash()), "current password is invalid");
     }
-
     private String digest(String code, long userId, String destination) {
         String payload = properties.getSecurity().getVerificationCodePepper() + "|" + PURPOSE + "|"
                 + userId + "|" + destination + "|" + code;
         return com.surprising.gateway.provider.support.Sha256Digests.base64Url(payload);
     }
-
     private String mask(String destination) {
         int at = destination.indexOf('@');
         return at > 0 ? destination.substring(0, 1) + "***" + destination.substring(at)
                 : "***" + destination.substring(Math.max(0, destination.length() - 4));
     }
-
-    public record RecoveryChallenge(long challengeId, String channel, String destination, Instant expiresAt,
-                                    boolean simulated) {}
+    public record RecoveryChallenge(long challengeId, String channel, String destination, Instant expiresAt, boolean simulated) {}
     public record RecoverySubmission(long challengeId, String currentPassword, String code, String reason) {}
 }

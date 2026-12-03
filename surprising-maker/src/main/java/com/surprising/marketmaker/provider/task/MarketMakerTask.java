@@ -4,8 +4,7 @@ import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
 import com.surprising.marketmaker.provider.service.MarketMakerService;
 import jakarta.annotation.PreDestroy;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -23,19 +22,16 @@ public class MarketMakerTask {
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicBoolean running = new AtomicBoolean();
     private final java.util.Map<String, java.util.List<java.util.concurrent.Future<?>>> startedStrategies = new java.util.concurrent.ConcurrentHashMap<>();
-
     public MarketMakerTask(MarketMakerService service, MarketMakerProperties properties, MakerQuoteWakeups wakeups) {
         this.service = service;
         this.properties = properties;
         this.wakeups = wakeups;
     }
-
     @EventListener(ApplicationReadyEvent.class)
     public void start() {
         if (!running.compareAndSet(false, true)) return;
         refreshStrategies();
     }
-
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1000)
     public void refreshStrategies() {
         if (!running.get()) return;
@@ -56,7 +52,6 @@ public class MarketMakerTask {
             return true;
         });
     }
-
     private java.util.concurrent.Future<?> startWorker(MarketMakerProperties.Strategy strategy, boolean taking) {
         return workers.submit(() -> {
             while (running.get() && !Thread.currentThread().isInterrupted()) {
@@ -87,7 +82,6 @@ public class MarketMakerTask {
             }
         });
     }
-
     @PreDestroy
     public void stop() {
         running.set(false);

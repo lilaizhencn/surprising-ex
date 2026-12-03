@@ -18,7 +18,6 @@ public class UserDeviceTokenEntity {
     @Column(name = "last_active_at") private Instant lastActiveAt;
     @Column(name = "created_at") private Instant createdAt;
     @Column(name = "updated_at") private Instant updatedAt;
-
     UserDeviceToken toModel() {
         return new UserDeviceToken(tokenId, userId, deviceToken, platform, deviceName, locale, enabled, lastActiveAt, createdAt, updatedAt);
     }

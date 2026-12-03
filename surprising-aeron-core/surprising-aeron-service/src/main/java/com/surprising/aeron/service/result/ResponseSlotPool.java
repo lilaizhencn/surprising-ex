@@ -2,8 +2,7 @@ package com.surprising.aeron.service.result;
 
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.core.TradingCore;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLongArray;
+import java.util.concurrent.atomic.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -11,11 +10,9 @@ import lombok.experimental.Accessors;
 public final class ResponseSlotPool {
     static final int DEFAULT_SLOT_COUNT = 512;
     static final int DEFAULT_SLOT_BYTES = 64 * 1024;
-
     private static final int TRANSPORT_SHIFT = 32;
     private static final long TRANSPORT_UNIT = 1L << TRANSPORT_SHIFT;
     private static final long LEDGER_MASK = 0xFFFFFFFFL;
-
     private final byte[][] slots;
     private final AtomicLongArray slotStates;
     private final Slot[] slotDescriptors;
@@ -24,11 +21,9 @@ public final class ResponseSlotPool {
     private final boolean isPowerOfTwo;
     private final int slotMask;
     private final AtomicInteger allocateCursor = new AtomicInteger();
-
     private final int identityMask;
     private final byte[][] identityKeys;
     private final int[] identityTable;
-
     private static final Slot EMPTY_SLOT = new Slot(TradingCore.EMPTY_RESPONSE_DATA, false, -1);
 
     /** 一次响应编码可使用的数组描述符，保存池归属和槽号。 */
@@ -49,20 +44,16 @@ public final class ResponseSlotPool {
             return writer.clear();
         }
 }
-
     public ResponseSlotPool() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()); }
-
     public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
         this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES);
     }
-
     private static int defaultSlotCount(int configuredWindow) {
         int required = Math.max(DEFAULT_SLOT_COUNT, Math.max(64, configuredWindow) + 256);
         int slots = DEFAULT_SLOT_COUNT;
         while (slots < required) slots <<= 1;
         return slots;
     }
-
     public ResponseSlotPool(int slotCount, int slotBytes) {
         CoreGuards.rejectIf(slotCount <= 0 || slotBytes <= 0, "invalid response slot pool");
         this.slotCount = slotCount;
@@ -89,20 +80,17 @@ public final class ResponseSlotPool {
             identityTable[probe] = index;
         }
     }
-
     byte[] acquire(int requiredLength) {
         if (requiredLength == 0) return TradingCore.EMPTY_RESPONSE_DATA;
         int index = claimPooledSlot(requiredLength);
         return index < 0 ? new byte[requiredLength] : slots[index];
     }
-
     public Slot acquireSlot(int requiredLength) {
         if (requiredLength == 0) return EMPTY_SLOT;
         int index = claimPooledSlot(requiredLength);
         if (index < 0) return new Slot(new byte[requiredLength], false, -1);
         return slotDescriptors[index];
     }
-
     private int claimPooledSlot(int requiredLength) {
         CoreGuards.rejectIf(requiredLength < 0, "negative response length");
         if (requiredLength > slotBytes) return -1;
@@ -116,7 +104,6 @@ public final class ResponseSlotPool {
         }
         return -1;
     }
-
     private int findSlotIndex(byte[] storage) {
         if (storage == null) return -1;
         int mask = identityMask;
@@ -129,19 +116,16 @@ public final class ResponseSlotPool {
             probe = (probe + 1) & mask;
         }
     }
-
     public void release(Slot slot) {
         if (slot == null || !slot.槽池Backed || slot.slotIndex < 0) return;
         releaseSlot(slot.slotIndex);
     }
-
     public void release(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         releaseSlot(index);
     }
-
     private void releaseSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
@@ -151,14 +135,12 @@ public final class ResponseSlotPool {
             if (slotStates.compareAndSet(index, state, next)) return;
         }
     }
-
     public void retain(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         retainSlot(index);
     }
-
     private void retainSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
@@ -166,14 +148,12 @@ public final class ResponseSlotPool {
             if (slotStates.compareAndSet(index, state, state + TRANSPORT_UNIT)) return;
         }
     }
-
     void retainLedger(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         retainLedgerSlot(index);
     }
-
     private void retainLedgerSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
@@ -181,14 +161,12 @@ public final class ResponseSlotPool {
             if (slotStates.compareAndSet(index, state, state + 1L)) return;
         }
     }
-
     void releaseLedger(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         releaseLedgerSlot(index);
     }
-
     private void releaseLedgerSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
@@ -198,7 +176,6 @@ public final class ResponseSlotPool {
             if (slotStates.compareAndSet(index, state, next)) return;
         }
     }
-
     void clear() {
         for (int index = 0; index < slotCount; index++) slotStates.set(index, 0L);
     }

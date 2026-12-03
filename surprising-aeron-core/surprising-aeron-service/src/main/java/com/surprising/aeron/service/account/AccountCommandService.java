@@ -16,8 +16,7 @@ import com.surprising.aeron.support.math.CoreContractMath;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.Objects;
-import java.util.function.BooleanSupplier;
-import java.util.function.IntFunction;
+import java.util.function.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -34,7 +33,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     private static final byte KIND_LEVERAGE = 4;
     private static final byte KIND_POSITION_MODE = 5;
     private static final byte KIND_POSITION_MARGIN = 6;
-
     private byte kind;
     private AccountBook accountBook;
     private long userId;
@@ -42,24 +40,18 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     private boolean completed;
     @Getter
     private boolean stateChanged;
-
     private int assetId;
     private long deltaUnits;
-
     private TransferFundsCommand transferCommand;
     private boolean changedOnLane;
     private long transferId;
     private boolean transferRemoved;
-
     private CoreLeverageKey leverageKey;
     private UpdateLeverageCommand leverageCommand;
     private int symbolId;
-
     private UpdatePositionModeCommand positionModeCommand;
-
     private long positionKey;
     private AdjustPositionMarginCommand positionMarginCommand;
-
     public AccountCommandService prepareBalanceAdjustment(AccountBook accountBook, IdIndex identities,
                                                           long userId, String asset, long deltaUnits) {
         CoreGuards.rejectIf(accountBook == null || identities == null || CoreGuards.isBlank(asset) || userId <= 0, "invalid account balance adjustment");
@@ -74,7 +66,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
         return this;
     }
-
     public AccountCommandService prepareTransferOut(AccountBook accountBook, IdIndex identities,
                                                     long userId, TransferFundsCommand command) {
         CoreGuards.rejectIf(accountBook == null || identities == null || command == null || userId <= 0, "transfer inputs are required");
@@ -94,7 +85,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
         return this;
     }
-
     public AccountCommandService prepareTransferCompletion(AccountBook accountBook, long userId, long transferId) {
         CoreGuards.rejectIf(accountBook == null || userId <= 0 || transferId <= 0, "invalid transfer completion");
         accountBook.assertOwner();
@@ -110,7 +100,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (!this.completed) accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
         return this;
     }
-
     public AccountCommandService prepareLeverageChange(AccountBook accountBook, IdIndex identities,
                                                        long userId, UpdateLeverageCommand command) {
         clear();
@@ -122,9 +111,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
         return this;
     }
-
-    public AccountCommandService preparePositionModeChange(AccountBook accountBook, long userId,
-                                                           UpdatePositionModeCommand command) {
+    public AccountCommandService preparePositionModeChange(AccountBook accountBook, long userId, UpdatePositionModeCommand command) {
         CoreGuards.rejectIf(accountBook == null || userId <= 0 || command == null, "invalid account position mode change");
         accountBook.assertOwner();
         clear();
@@ -135,7 +122,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
         return this;
     }
-
     public AccountCommandService preparePositionMarginAdjustment(AccountBook accountBook, IdIndex identities,
                                                                  long userId, AdjustPositionMarginCommand command) {
         clear();
@@ -148,7 +134,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
         return this;
     }
-
     public void clear() {
         kind = 0;
         accountBook = null;
@@ -169,7 +154,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         positionKey = 0;
         positionMarginCommand = null;
     }
-
     @Override public Object apply(int laneId) {
         return switch (kind) {
             case KIND_BALANCE -> {
@@ -192,8 +176,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 yield null;
             }
             case KIND_LEVERAGE -> {
-                changedOnLane = updateAccountLeverage(
-                        accountBook, accountBook.accountLane(laneId), leverageKey, symbolId,
+                changedOnLane = updateAccountLeverage(accountBook, accountBook.accountLane(laneId), leverageKey, symbolId,
                         leverageCommand.leveragePpm(), leverageCommand.repriceCrossMargin());
                 yield null;
             }
@@ -208,7 +191,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             default -> throw new IllegalStateException("unknown account control task kind: " + kind);
         };
     }
-
     @Override public boolean getAsBoolean() {
         accountBook.assertOwner();
         if (completed) return true;
@@ -254,7 +236,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         completed = true;
         return true;
     }
-
     private static void adjustAccountBalance(AccountBook accountBook, long userId, int assetId, long deltaUnits) {
         AccountBalance current = accountBook.balance(userId, assetId);
         long currentAvailable = current == null ? 0 : current.availableUnits();
@@ -268,9 +249,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (initialBalance != null) accountBook.putBalance(initialBalance);
         else accountBook.replaceBalance(userId, assetId, nextAvailable, current.lockedUnits());
     }
-
-    private static TransferFundsCommand prepareTransferOut(AccountBook accountBook, long userId,
-                                                           TransferFundsCommand command) {
+    private static TransferFundsCommand prepareTransferOut(AccountBook accountBook, long userId, TransferFundsCommand command) {
         validateTransferSource(accountBook, userId, command);
         TransferFundsCommand existing = accountBook.pendingTransfer(command.transferId());
         if (existing != null) {
@@ -282,7 +261,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             throw new CoreStateRejectedException("PENDING_TRANSFER_CAPACITY_FULL", "pending transfer runtime capacity is full");
         return command;
     }
-
     private static void validateTransferSource(AccountBook accountBook, long userId, TransferFundsCommand command) {
         CoreGuards.rejectIf(accountBook == null || command == null || userId <= 0, "invalid runtime transfer out");
         accountBook.assertOwner();
@@ -290,7 +268,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (accountBook.productLine() != command.sourceProductLine())
             throw new CoreStateRejectedException("PRODUCT_LINE_MISMATCH", "transfer source product line mismatch");
     }
-
     private static void debitTransferAccount(AccountBook accountBook, long userId, int assetId, long amountUnits) {
         AccountBalance balance = accountBook.balance(userId, assetId);
         if (balance == null || balance.availableUnits() < amountUnits)
@@ -301,7 +278,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.setUserState(userId, userRevision, user.positionMode());
         accountBook.replaceBalance(userId, assetId, nextAvailable, balance.lockedUnits());
     }
-
     public static boolean completeTransfer(AccountBook accountBook, long userId, long transferId) {
         CoreGuards.rejectIf(accountBook == null || userId <= 0 || transferId <= 0, "invalid runtime transfer completion");
         accountBook.assertOwner();
@@ -309,9 +285,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.incrementCommandRevision();
         return true;
     }
-
-    public static boolean updateAccountPositionMode(AccountBook accountBook, long userId,
-                                                    UpdatePositionModeCommand command) {
+    public static boolean updateAccountPositionMode(AccountBook accountBook, long userId, UpdatePositionModeCommand command) {
         if (!accountBook.productLine().isDerivative())
             throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "position mode requires derivative product line");
         UserAccount current = accountBook.user(userId);
@@ -320,13 +294,10 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (accountBook.hasOpenAccountExposure(userId))
             throw new CoreStateRejectedException("POSITION_MODE_SWITCH_BLOCKED", "open positions or orders block position mode update");
         Math.incrementExact(accountBook.revision());
-        accountBook.setUserState(userId, current == null ? 1 : Math.incrementExact(current.revision()),
-                command.positionMode());
+        accountBook.setUserState(userId, current == null ? 1 : Math.incrementExact(current.revision()), command.positionMode());
         return true;
     }
-
-    static CoreLeverageKey leverageKey(AccountBook accountBook, IdIndex identities,
-                                       long userId, UpdateLeverageCommand command) {
+    static CoreLeverageKey leverageKey(AccountBook accountBook, IdIndex identities, long userId, UpdateLeverageCommand command) {
         accountBook.assertOwner();
         CoreGuards.rejectIf(userId <= 0 || command == null || identities == null, "invalid runtime leverage update");
         if (!accountBook.productLine().isDerivative())
@@ -343,13 +314,11 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             if (command.leveragePpm() > instrument.maxLeveragePpm())
                 throw new CoreStateRejectedException("LEVERAGE_EXCEEDS_INSTRUMENT_LIMIT", "leverage exceeds instrument maximum");
         }
-        long minimumRate = Math.max(instrument.initialMarginRatePpm(),
-                CoreContractMath.riskBracket(instrument, 0).initialMarginRatePpm());
+        long minimumRate = Math.max(instrument.initialMarginRatePpm(), CoreContractMath.riskBracket(instrument, 0).initialMarginRatePpm());
         if (CoreContractMath.initialMarginRateFromLeverage(command.leveragePpm()) < minimumRate)
             throw new CoreStateRejectedException("LEVERAGE_EXCEEDS_INSTRUMENT_LIMIT", "leverage exceeds instrument maximum");
         return new CoreLeverageKey(userId, instrument.instrumentId(), command.marginMode());
     }
-
     static boolean updateAccountLeverage(AccountBook accountBook, AccountPartition lane, CoreLeverageKey key,
                                          int symbolId, long leveragePpm, boolean repriceCrossMargin) {
         if (repriceCrossMargin) return lowerCrossLeverage(accountBook, key, symbolId, leveragePpm, lane);
@@ -361,7 +330,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.putLeverage(key, leveragePpm);
         return true;
     }
-
     private static boolean lowerCrossLeverage(AccountBook accountBook, CoreLeverageKey key,
             int symbolId, long leveragePpm, AccountPartition lane) {
         if (key.marginMode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS)
@@ -433,9 +401,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.putLeverage(key, leveragePpm);
         return true;
     }
-
-    static long positionMarginKey(AccountBook accountBook, IdIndex identities,
-                                  long userId, AdjustPositionMarginCommand command) {
+    static long positionMarginKey(AccountBook accountBook, IdIndex identities, long userId, AdjustPositionMarginCommand command) {
         CoreGuards.rejectIf(accountBook == null || identities == null || command == null || userId <= 0, "invalid runtime position margin adjustment");
         accountBook.assertOwner();
         if (command.amountUnits() == 0)
@@ -445,9 +411,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (instrument == null) throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument does not exist");
         return identities.positionKey(userId, instrument, command.positionSide());
     }
-
-    static int adjustAccountPositionMargin(AccountBook accountBook, long userId, long positionKey,
-                                           AdjustPositionMarginCommand command) {
+    static int adjustAccountPositionMargin(AccountBook accountBook, long userId, long positionKey, AdjustPositionMarginCommand command) {
         Position position = accountBook.position(positionKey);
         if (position == null || position.signedQuantitySteps() == 0
                 || position.marginMode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.ISOLATED || position.positionSide() != command.positionSide())
@@ -481,7 +445,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.setUserState(userId, userRevision, user.positionMode());
         return position.assetId();
     }
-
     @RequiredArgsConstructor
     public static final class Dispatcher {
         private static final int CACHE_LINE_LONGS = 16;
@@ -569,9 +532,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         }
         public Object result(int laneId) {
             owner.assertOwner();
-            if (tasks == null || laneId < 0 || laneId >= tasks.length || (requiredLaneMask & (1L << laneId)) == 0
-                    || pending || completedMask() != requiredLaneMask)
-                throw new IllegalStateException("Lane result is not ready");
+            CoreGuards.rejectStateIf(tasks == null || laneId < 0 || laneId >= tasks.length || (requiredLaneMask & (1L << laneId)) == 0 || pending || completedMask() != requiredLaneMask, "Lane result is not ready");
             return tasks[laneId].result;
         }
         private long completedMask() {

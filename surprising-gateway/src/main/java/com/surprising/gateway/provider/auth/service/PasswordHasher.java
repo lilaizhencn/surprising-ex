@@ -14,15 +14,12 @@ public class PasswordHasher {
     private static final int ITERATIONS = 600_000;
     private static final int KEY_LENGTH_BITS = 256;
     private static final int SALT_LENGTH_BYTES = 16;
-
     private final java.util.concurrent.Semaphore hashes;
     private final String dummyHash;
-
     public PasswordHasher(com.surprising.gateway.provider.config.GatewayLimitProperties limits) {
         hashes = new java.util.concurrent.Semaphore(limits.getConcurrentPasswordHashes());
         dummyHash = hash(java.util.UUID.randomUUID().toString());
     }
-
     public String hash(String password) {
         Guards.rejectIf(password == null || password.length() < 8 || password.length() > 128, "password length must be 8-128");
         byte[] salt = new byte[SALT_LENGTH_BYTES];
@@ -31,7 +28,6 @@ public class PasswordHasher {
         return FORMAT + "$" + ITERATIONS + "$" + Base64.getEncoder().encodeToString(salt)
                 + "$" + Base64.getEncoder().encodeToString(derived);
     }
-
     public boolean matches(String password, String storedHash) {
         if (password == null || password.length() > 128) { return false; }
         boolean missing = storedHash == null;
@@ -47,7 +43,6 @@ public class PasswordHasher {
             return !missing && matches;
         } catch (IllegalArgumentException invalidHash) { return false; }
     }
-
     private byte[] derive(String password, byte[] salt, int iterations) {
         if (!hashes.tryAcquire()) throw new com.surprising.gateway.provider.service.GatewayRequestLimits.Rejection(
                 com.surprising.gateway.provider.service.GatewayRequestLimits.Reason.GATEWAY_BUSY, "PASSWORD", 1000);

@@ -18,7 +18,6 @@ public class CommittedPortfolioHistoryService {
     private final PortfolioCashFlowRepository cashFlows;
     private final PortfolioEquityRepository equities;
     private final CommittedBalanceAdjustmentRepository balanceAdjustments;
-
     public CommittedPortfolioHistoryService(PortfolioCutoffRepository cutoffs,
             PortfolioCashFlowRepository cashFlows, PortfolioEquityRepository equities,
             CommittedBalanceAdjustmentRepository balanceAdjustments,
@@ -32,7 +31,6 @@ public class CommittedPortfolioHistoryService {
         if (flows.isEmpty()) return;
         transaction.executeWithoutResult(tx -> persistFacts(flows));
     }
-
     private void persistFacts(List<CommittedBalanceFlow> flows) {
         balanceAdjustments.persist(flows);
         // PostgreSQL's rewritten multi-row UPSERT cannot affect one key twice.
@@ -45,7 +43,6 @@ public class CommittedPortfolioHistoryService {
         }
         if (!unique.isEmpty()) cashFlows.persist(unique.values());
     }
-
     public boolean contains(ProductLine product, long cutoff) { return cutoffs.contains(product, cutoff); }
 
     /** Call only after earlier cash-flow batches commit. Metadata and all user rows publish atomically. */
@@ -67,6 +64,5 @@ public class CommittedPortfolioHistoryService {
             cashFlows.prune(product, opening - 86_400_000);
         });
     }
-
     private record FlowIdentity(ProductLine product, UUID commandId, long userId) {}
 }

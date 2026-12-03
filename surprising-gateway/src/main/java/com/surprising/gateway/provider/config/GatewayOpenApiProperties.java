@@ -10,7 +10,6 @@ import lombok.Setter;
 
 public final class GatewayOpenApiProperties {
     private GatewayOpenApiProperties() {}
-
     @Getter
     public static class BinanceApi {
         @Setter private boolean enabled = true;
@@ -39,7 +38,6 @@ public final class GatewayOpenApiProperties {
                     .orElseThrow(() -> new IllegalArgumentException("symbol scale is not configured: " + symbol));
         }
     }
-
     @Getter @Setter
     public static class SymbolScale {
         private int priceScale;

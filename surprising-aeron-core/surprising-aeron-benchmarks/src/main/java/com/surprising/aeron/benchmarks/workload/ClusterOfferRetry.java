@@ -2,27 +2,21 @@ package com.surprising.aeron.benchmarks.workload;
 
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreResponse;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.function.Supplier;
 
 /** Workload-side retry for offers known not to have entered the Cluster Log. */
 public final class ClusterOfferRetry {
     private ClusterOfferRetry() { }
-
-    public static CompletableFuture<CoreResponse> submit(
-            Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry) {
+    public static CompletableFuture<CoreResponse> submit(Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry) {
         return submit(operation, onRetry, TimeUnit.SECONDS.toNanos(10));
     }
-
     public static CompletableFuture<CoreResponse> submit(
             Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry, long timeoutNanos) {
         CompletableFuture<CoreResponse> result = new CompletableFuture<>();
         attempt(operation, onRetry, System.nanoTime() + timeoutNanos, result);
         return result;
     }
-
     private static void attempt(Supplier<CompletableFuture<CoreResponse>> operation,
                                 Runnable onRetry, long deadline, CompletableFuture<CoreResponse> result) {
         if (result.isDone()) return;

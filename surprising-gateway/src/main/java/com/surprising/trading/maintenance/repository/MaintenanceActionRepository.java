@@ -9,9 +9,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MaintenanceActionRepository {
     private final JpaSqlOperations jdbc;
-
     public MaintenanceActionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void addAction(MaintenanceTask t, String key, String request) {
         jdbc.update("INSERT INTO trading_maintenance_action(task_id,action_key,request_json) VALUES(?,?,?) ON CONFLICT DO NOTHING",t.taskId(),key,request);
     }

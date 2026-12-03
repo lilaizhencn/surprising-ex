@@ -9,17 +9,13 @@ import java.util.Map;
 final class TradingCoreHashSupport {
     private static final long HASH_OFFSET_BASIS = TradingCore.ExecutionState.HASH_OFFSET_BASIS;
     private static final long HASH_PRIME = TradingCore.ExecutionState.HASH_PRIME;
-
     private TradingCoreHashSupport() {}
-
-    static long canonicalBusinessStateHash(long base, Map<Long, CoreFeePolicyState> policies,
-            Map<Long, TransferFundsCommand> transfers) {
+    static long canonicalBusinessStateHash(long base, Map<Long, CoreFeePolicyState> policies, Map<Long, TransferFundsCommand> transfers) {
         long feePolicyHash = computeFeePolicyHash(policies);
         if (feePolicyHash != 0) base = mix(base, feePolicyHash);
         long transferHash = computeTransferHash(transfers);
         return transferHash == 0 ? base : mix(base, transferHash);
     }
-
     static long computeTransferHash(Map<Long, TransferFundsCommand> transfers) {
         if (transfers.isEmpty()) return 0;
         long digest = HASH_OFFSET_BASIS;
@@ -38,7 +34,6 @@ final class TradingCoreHashSupport {
         }
         return digest;
     }
-
     static long computeFeePolicyHash(Map<Long, CoreFeePolicyState> policies) {
         if (policies.isEmpty()) return 0;
         long digest = HASH_OFFSET_BASIS;
@@ -56,7 +51,6 @@ final class TradingCoreHashSupport {
         }
         return digest;
     }
-
     static long mixText(long hash, String value) {
         if (value == null || value.isEmpty()) return mix(hash, 0);
         int length = value.length();
@@ -121,7 +115,6 @@ final class TradingCoreHashSupport {
         }
         return result;
     }
-
     static long mix(long hash, long value) {
         long result = hash;
         for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
@@ -130,7 +123,6 @@ final class TradingCoreHashSupport {
         }
         return result;
     }
-
     static long sourceSequenceDigest(Map<TradingCore.SourceKey, Long> sequences) {
         long digest = 0;
         for (Map.Entry<TradingCore.SourceKey, Long> entry : sequences.entrySet()) {
@@ -138,7 +130,6 @@ final class TradingCoreHashSupport {
         }
         return digest;
     }
-
     static long sourceSequenceDigest(TradingCore.SourceKey key, long sequence) {
         long digest = HASH_OFFSET_BASIS;
         digest = mix(digest, key.source().wireCode());

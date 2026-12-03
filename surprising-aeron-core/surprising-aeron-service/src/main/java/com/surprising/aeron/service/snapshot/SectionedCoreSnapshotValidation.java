@@ -40,13 +40,10 @@ final class SectionedCoreSnapshotValidation {
             throw new ProtocolException("invalid snapshot sequence or position");
         }
         return new HeaderManifest(productLine, snapshotId, projectionSequence, accountLaneDigest,
-                clusterTimestamp, clusterPosition, appliedCommandCount,
-                businessStateHash, globalFundsHash, sourceSequenceDigest);
+                clusterTimestamp, clusterPosition, appliedCommandCount, businessStateHash, globalFundsHash, sourceSequenceDigest);
     }
-
     static void validatePairing(HeaderManifest manifest, Map<TradingCore.SourceKey, Long> sourceSequences,
-            OrderBookSnapshot matcherSnapshot,
-            TradingCoreState tradingState,
+            OrderBookSnapshot matcherSnapshot, TradingCoreState tradingState,
             Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers) {
         requireMatch(manifest.productLine() == matcherSnapshot.productLine()
@@ -58,14 +55,11 @@ final class SectionedCoreSnapshotValidation {
                 && manifest.businessStateHash() == matcherSnapshot.coreBusinessStateHash(), "business state hash");
         requireMatch(manifest.globalFundsHash()
                 == com.surprising.aeron.service.snapshot.state.FundsStateHash.compute(tradingState), "funds hash");
-        requireMatch(manifest.sourceSequenceDigest() == TradingCore.sourceSequenceDigest(sourceSequences),
-                "source sequence digest");
+        requireMatch(manifest.sourceSequenceDigest() == TradingCore.sourceSequenceDigest(sourceSequences), "source sequence digest");
     }
-
     static void validateAccountLanes(HeaderManifest manifest, List<AccountLaneSnapshot> lanes) {
         requireMatch(manifest.accountLaneDigest() == accountLaneDigest(lanes), "account lane hash");
     }
-
     static long accountLaneDigest(List<AccountLaneSnapshot> lanes) {
         CoreGuards.rejectIf(lanes == null, "account lanes are required");
         long hash = 0xcbf29ce484222325L;
@@ -80,16 +74,13 @@ final class SectionedCoreSnapshotValidation {
         }
         return hash;
     }
-
     private static long mix(long hash, long value) { return (hash ^ value) * 0x100000001b3L; }
-
     private static void requireMatch(boolean matches, String field) {
         if (!matches) throw new ProtocolException("snapshot " + field + " mismatch");
     }
 
     /** 从固定元数据段读取的内部清单，额外保留投影水位与 Lane 摘要供恢复核对。 */
     record HeaderManifest(ProductLine productLine, long snapshotId, long projectionSequence, long accountLaneDigest,
-            long clusterTimestamp, long clusterPosition, long appliedCommandCount,
-            long businessStateHash, long globalFundsHash,
+            long clusterTimestamp, long clusterPosition, long appliedCommandCount, long businessStateHash, long globalFundsHash,
             long sourceSequenceDigest) {}
 }

@@ -8,20 +8,15 @@ import java.util.function.Supplier;
  */
 public final class AeronLifecycleRetry {
     private static final AeronLifecycleRetry SHARED = new AeronLifecycleRetry();
-
     private final int maxAttempts;
     private final long baseDelayMillis;
-
     public AeronLifecycleRetry() { this(20, 25L); }
-
     public static AeronLifecycleRetry shared() { return SHARED; }
-
     public AeronLifecycleRetry(int maxAttempts, long baseDelayMillis) {
         CoreGuards.rejectIf(maxAttempts < 1 || baseDelayMillis < 1, "invalid lifecycle retry bounds");
         this.maxAttempts = maxAttempts;
         this.baseDelayMillis = baseDelayMillis;
     }
-
     public <T> T execute(Supplier<T> operation) {
         RuntimeException last = null;
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
@@ -40,7 +35,6 @@ public final class AeronLifecycleRetry {
         }
         throw last == null ? new IllegalStateException("lifecycle operation did not execute") : last;
     }
-
     private static boolean isLifecycleBusy(Throwable exception) {
         for (Throwable current = exception; current != null; current = current.getCause()) {
             if (current.getMessage() != null && current.getMessage().contains("LIFECYCLE_IN_PROGRESS")) return true;

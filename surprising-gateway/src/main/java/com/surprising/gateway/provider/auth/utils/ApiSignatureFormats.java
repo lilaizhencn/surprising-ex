@@ -10,7 +10,6 @@ import java.util.Objects;
 /** API签名原文字节编码，不读取请求或验证业务权限。 */
 public final class ApiSignatureFormats {
     private ApiSignatureFormats() {}
-
     public static String websocketRequest(String challenge, String apiKey, long timestamp) {
         return "WS\n/ws/v1\n" + challenge + "\n" + apiKey + "\n" + timestamp;
     }
@@ -33,12 +32,10 @@ public final class ApiSignatureFormats {
         }
         return sb.toString();
     }
-
     public static String canonicalRequest(String method, String path, java.util.Map<String, String[]> parameterMap, byte[] body) {
         String hash = com.surprising.gateway.provider.support.Sha256Digests.hex(body == null ? new byte[0] : body);
         return method.toUpperCase(Locale.ROOT) + "\n" + path + "\n" + canonicalParameters(parameterMap) + "\n" + hash;
     }
-
     public static String canonicalParameters(java.util.Map<String, String[]> parameterMap) {
         List<String> parameters = new ArrayList<>();
         parameterMap.entrySet().stream()
@@ -56,7 +53,6 @@ public final class ApiSignatureFormats {
                 });
         return String.join("&", parameters);
     }
-
     private static String encodeParameter(String key, String value) {
         return java.net.URLEncoder.encode(key, StandardCharsets.UTF_8)
                 + "=" + java.net.URLEncoder.encode(value, StandardCharsets.UTF_8);

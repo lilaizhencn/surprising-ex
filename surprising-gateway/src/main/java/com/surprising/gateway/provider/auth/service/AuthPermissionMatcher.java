@@ -9,7 +9,6 @@ import java.util.List;
 final class AuthPermissionMatcher {
     private AuthPermissionMatcher() {
     }
-
     static boolean matches(List<String> permissions, String required) {
         if (Guards.isEmpty(permissions)) { return false; }
         if (permissions.contains("*") || permissions.contains(required)) { return true; }
@@ -23,7 +22,6 @@ final class AuthPermissionMatcher {
         }
         return false;
     }
-
     private static boolean wildcardMatches(String pattern, String required) {
         int pi = 0;
         int ri = 0;
@@ -48,7 +46,6 @@ final class AuthPermissionMatcher {
         while (pi < pLen && pattern.charAt(pi) == '*') { pi++; }
         return pi == pLen;
     }
-
     private static boolean isPermissionTokenChar(char c) {
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
     }

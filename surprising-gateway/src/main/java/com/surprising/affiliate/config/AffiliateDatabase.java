@@ -7,13 +7,9 @@ import org.springframework.stereotype.Component;
 @Component
 public final class AffiliateDatabase {
   private final JpaSqlOperations jpa;
-
-  public AffiliateDatabase(
-    JpaSqlOperations applicationJpa,
-    AffiliateProperties properties
+  public AffiliateDatabase(JpaSqlOperations applicationJpa, AffiliateProperties properties
   ) {
     this.jpa = applicationJpa.withQueryTimeout(properties.getQueryTimeoutSeconds());
   }
-
   public JpaSqlOperations jdbc() { return jpa; }
 }

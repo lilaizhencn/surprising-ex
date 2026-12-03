@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStrategyOverrideStore {
     private final Map<String, MarketMakerStrategyDefinition> definitions = new ConcurrentHashMap<>();
     private final Map<String, StrategyConfigOverride> overrides = new ConcurrentHashMap<>();
-
     public InMemoryMarketMakerStrategyOverrideStore(MarketMakerProperties properties) {
         for (var s : properties.getStrategies()) {
             var definition = new MarketMakerStrategyDefinition(s.getStrategyId(), s.getProductLine(), s.isEnabled(),
@@ -29,7 +28,6 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
             Guards.rejectIf(definitions.putIfAbsent(key, definition) != null, "duplicate maker strategy ID");
         }
     }
-
     @Override public List<MarketMakerStrategyDefinition> definitions() { return List.copyOf(definitions.values()); }
     @Override public MarketMakerStrategyDefinition saveDefinition(
             MarketMakerStrategyDefinition d) {

@@ -79,8 +79,7 @@ public final class AdlService {
                 }
                 case TARGET -> {
                     if (accountBook.currentLaneOwns(command.targetUserId()))
-                        clearingUnits = applyAdlTarget(command, accountBook, liquidation, instrument, mark,
-                                positionKey, settleAssetId);
+                        clearingUnits = applyAdlTarget(command, accountBook, liquidation, instrument, mark, positionKey, settleAssetId);
                     if (accountBook.currentLaneOwns(liquidation.userId()) && accountBook.currentLaneOwns(command.targetUserId()))
                         completeAdlLiquidation(command, accountBook);
                 }
@@ -136,10 +135,8 @@ public final class AdlService {
             ledger.setClearingPnl(settleAssetId, nextClearing);
         }
     }
-
     private static long applyAdlTarget(ExecuteAdlCommand command, AccountBook accountBook,
-            RiskScanner.LiquidationOrder liquidation, CoreInstrument instrument, MarkPrice mark,
-            long positionKey, int settleAssetId) {
+            RiskScanner.LiquidationOrder liquidation, CoreInstrument instrument, MarkPrice mark, long positionKey, int settleAssetId) {
         Position position = accountBook.position(positionKey);
         if (position == null || position.marginMode() != command.marginMode()
                 || position.signedQuantitySteps() != command.expectedSignedQuantitySteps()
@@ -162,8 +159,7 @@ public final class AdlService {
         AccountBalance balance = accountBook.balance(command.targetUserId(), settleAssetId);
         if (balance == null) throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
         long closeCashDelta = instrument.contractType().isOption()
-                ? OptionContractMath.optionMarketValueUnits(instrument,
-                position.signedQuantitySteps() > 0 ? command.closeQuantitySteps()
+                ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps() > 0 ? command.closeQuantitySteps()
                         : Math.negateExact(command.closeQuantitySteps()), mark.markPriceTicks())
                 : coverCapacity;
         long targetCashDelta = Math.subtractExact(closeCashDelta, command.coveredUnits());
@@ -183,7 +179,6 @@ public final class AdlService {
         accountBook.advanceUserRevision(command.targetUserId());
         return clearingUnits;
     }
-
     private static void completeAdlLiquidation(ExecuteAdlCommand command, AccountBook accountBook) {
         RiskScanner.LiquidationOrder current = accountBook.liquidation(command.liquidationId());
         long nextDeficit = Math.subtractExact(current.deficitUnits(), command.coveredUnits());
@@ -192,8 +187,7 @@ public final class AdlService {
         RiskScanner.LiquidationOrder nextLiquidation = new RiskScanner.LiquidationOrder(current.liquidationId(), current.userId(),
                 current.symbolId(), current.marginMode(), current.positionSide(), current.instrument(),
                 current.triggerPriceSequence(), current.signedQuantitySteps(), current.closeQuantitySteps(),
-                nextDeficit, current.executionPriceTicks(), current.liquidationFeeRatePpm(),
-                current.liquidationFeeUnits(), nextStatus, 0);
+                nextDeficit, current.executionPriceTicks(), current.liquidationFeeRatePpm(), current.liquidationFeeUnits(), nextStatus, 0);
         accountBook.replaceLiquidation(nextLiquidation);
     }
 }

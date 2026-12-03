@@ -10,12 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NotificationPreferenceService {
     private final NotificationPreferenceRepository repository;
-
     public NotificationPreferenceService(NotificationPreferenceRepository repository) { this.repository = repository; }
-
     @Transactional(readOnly = true)
     public NotificationPreference getPreference(long userId) { return repository.findByUserId(userId); }
-
     @Transactional
     public NotificationPreference updatePreference(NotificationPreference preference) {
         repository.upsert(preference, Instant.now());
@@ -30,7 +27,6 @@ public class NotificationPreferenceService {
         var pref = repository.findByUserId(userId);
         return isChannelEnabled(pref, category, channel);
     }
-
     public boolean isChannelEnabled(NotificationPreference pref, String category, String channel) {
         boolean isPush = "PUSH".equalsIgnoreCase(channel);
         boolean isInApp = "IN_APP".equalsIgnoreCase(channel);

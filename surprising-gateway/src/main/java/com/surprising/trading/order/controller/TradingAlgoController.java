@@ -8,16 +8,8 @@ import com.surprising.trading.order.service.AlgoOrderService;
 import java.util.NoSuchElementException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -26,10 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class TradingAlgoController {
     private final AlgoOrderService algoOrderService;
-
     @Autowired
     public TradingAlgoController(AlgoOrderService algoOrderService) { this.algoOrderService = algoOrderService; }
-
     @PostMapping("/api/v1/trading/orders/algo")
     public AlgoOrderResponse placeAlgo(@RequestBody PlaceAlgoOrderRequest request) {
         try {
@@ -38,7 +28,6 @@ public class TradingAlgoController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/trading/orders/algo/cancel")
     public AlgoOrderResponse cancelAlgo(@RequestBody CancelAlgoOrderRequest request) {
         try {
@@ -49,7 +38,6 @@ public class TradingAlgoController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/trading/orders/algo/cancel-open")
     public AlgoOrderBatchResponse cancelOpenAlgo(@RequestBody CancelOpenAlgoOrdersRequest request) {
         try {
@@ -58,7 +46,6 @@ public class TradingAlgoController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/api/v1/trading/orders/algo/open")
     public AlgoOrderQueryResponse openAlgoOrders(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -77,7 +64,6 @@ public class TradingAlgoController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/api/v1/trading/orders/algo/submission")
     public ResponseEntity<AlgoOrderSubmissionResponse> algoSubmission(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -87,9 +73,7 @@ public class TradingAlgoController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             Guards.rejectIf(userId <= 0, "userId must be positive");
-            if (Guards.isBlank(clientAlgoOrderId) || clientAlgoOrderId.trim().length() > 64) {
-                throw new IllegalArgumentException("clientAlgoOrderId is required and must be at most 64 characters");
-            }
+            Guards.rejectIf(Guards.isBlank(clientAlgoOrderId) || clientAlgoOrderId.trim().length() > 64, "clientAlgoOrderId is required and must be at most 64 characters");
             var result = algoOrderService.submission(userId, clientAlgoOrderId.trim());
             return ResponseEntity.status("TERMINAL".equals(result.outcome()) ? HttpStatus.OK : HttpStatus.ACCEPTED)
                     .cacheControl(CacheControl.noStore()).body(result);
@@ -99,7 +83,6 @@ public class TradingAlgoController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "committed algo creation result is unavailable", ex);
         }
     }
-
     @GetMapping("/api/v1/trading/orders/algo/{algoOrderId}")
     public AlgoOrderResponse getAlgo(
             @RequestParam(value = "userId", required = false) Long queryUserId,

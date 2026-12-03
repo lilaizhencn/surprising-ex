@@ -4,8 +4,7 @@ import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
@@ -25,13 +24,9 @@ public class MarkPriceProperties {
     @Setter
     private PriceAuditProperties audit = new PriceAuditProperties();
     private Aeron aeron = new Aeron();
-
     public void setAeron(Aeron aeron) { this.aeron = aeron == null ? new Aeron() : aeron; }
-
     public ProductLine getProductLine() { return kafka.getProductLine(); }
-
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-
     @Getter
     public static class Aeron {
         private List<String> hostnames = List.of("localhost", "localhost", "localhost");
@@ -58,19 +53,12 @@ public class MarkPriceProperties {
             this.clientConnections = clientConnections;
         }
     }
-
     public String bookTickerTopic() { return productTopics().bookTickerTopic(); }
-
     public String matchTradesTopic() { return productTopics().matchTradesTopic(); }
-
     public String fundingRateTopic() { return productTopics().fundingRateTopic(); }
-
     public boolean isFundingRateExpected() { return kafka.productLine.isFundingProduct(); }
-
     public String priceEventsTopic() { return productTopics().priceEventsTopic(); }
-
     private ProductTopicNames productTopics() { return ProductTopicNames.of(kafka.productLine); }
-
     @Getter
     public static class Kafka {
         @Setter
@@ -85,7 +73,6 @@ public class MarkPriceProperties {
         }
         public String getGroupId() { return ProductTopicNames.of(productLine).consumerGroup("mark-price"); }
     }
-
     @Getter
     @Setter
     public static class Calculation {

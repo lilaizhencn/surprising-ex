@@ -12,14 +12,9 @@ import com.surprising.aeron.service.risk.*;
 import com.surprising.aeron.service.settlement.*;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import java.util.NavigableSet;
-import org.agrona.collections.Int2ObjectHashMap;
-import org.agrona.collections.Long2LongHashMap;
-import org.agrona.collections.Long2ObjectHashMap;
+import org.agrona.collections.*;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
-import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** 账户分片的活跃订单敞口统计、预留待完成计数、持仓分组索引及用户分页游标。从活跃订单增量维护准入需要的数量和模式条数，避免逐次扫描订单。 */
@@ -39,7 +34,6 @@ public final class AccountExposureIndex {
     private final java.util.ArrayDeque<OrderCheckAggregate> emptyAggregates = new java.util.ArrayDeque<>();
     private final OrderCheckSummary summary = new OrderCheckSummary();
     int symbolId;
-
     AccountExposureIndex(AccountPartition lane, int initialEntityCapacity) {
         this.lane = lane;
         this.activeOrderIdsByUser = new LongObjectHashMap<>(initialEntityCapacity);
@@ -48,16 +42,13 @@ public final class AccountExposureIndex {
         this.pendingReservationSequences = new Long2LongHashMap(initialEntityCapacity, 0.65f, 0, false);
         this.pendingReservationCountsByUser = new LongIntHashMap(initialEntityCapacity);
     }
-
-    public OrderCheckSummary inspect(long userId, CorePositionSide positionSide,
-            CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
+    public OrderCheckSummary inspect(long userId, CorePositionSide positionSide, CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(userId);
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(symbolId);
         return aggregate == null ? summary.set(0, 0, 0)
                 : summary.set(aggregate.pending(positionSide, side), aggregate.reduceOnly(side),
                 aggregate.marginMode(positionSide, conflictingMarginMode));
     }
-
     void updateInPlace(Order order, boolean previousActive, long previousRemaining) {
         boolean nextActive = active(order);
         if (previousActive && nextActive) {
@@ -70,7 +61,6 @@ public final class AccountExposureIndex {
         if (previousActive) update(order, -1, previousRemaining);
         if (nextActive) update(order, 1, order.remainingQuantitySteps());
     }
-
     void replace(Order previous, Order replacement) {
         if (active(previous) && active(replacement)
                 && previous.userId() == replacement.userId() && previous.symbolId() == replacement.symbolId()
@@ -85,9 +75,7 @@ public final class AccountExposureIndex {
         if (active(previous)) update(previous, -1);
         if (active(replacement)) update(replacement, 1);
     }
-
     private void update(Order order, int direction) { update(order, direction, order.remainingQuantitySteps()); }
-
     private void update(Order order, int direction, long remainingQuantity) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(order.userId());
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(order.symbolId());
@@ -108,18 +96,15 @@ public final class AccountExposureIndex {
             removeUnusedUser(order.userId());
         }
     }
-
     void removeUnusedUser(long userId) {
         var bySymbol = summariesByUser.get(userId);
         if (bySymbol != null && bySymbol.isEmpty() && !lane.hasUserId(userId)) summariesByUser.remove(userId);
     }
-
     void replaceActiveOrder(Order previous, Order replacement) {
         if (active(previous) && active(replacement) && previous.userId() == replacement.userId()) return;
         if (active(previous)) removeActiveOrder(previous.userId(), previous.orderId());
         if (active(replacement)) addActiveOrder(replacement.userId(), replacement.orderId());
     }
-
     void addActiveOrder(long userId, long orderId) {
         var orderIds = activeOrderIdsByUser.get(userId);
         if (orderIds == null) {
@@ -128,12 +113,10 @@ public final class AccountExposureIndex {
         }
         orderIds.add(orderId);
     }
-
     void removeActiveOrder(long userId, long orderId) {
         var orderIds = activeOrderIdsByUser.get(userId);
         CoreGuards.rejectStateIf(orderIds == null || !orderIds.remove(orderId), "active order index is missing");
     }
-
     void addReservationId(long userId, long orderId) {
         var ids = reservationIdsByUser.get(userId);
         if (ids == null) {
@@ -142,12 +125,10 @@ public final class AccountExposureIndex {
         }
         ids.add(orderId);
     }
-
     void removeReservationId(long userId, long orderId) {
         var ids = reservationIdsByUser.get(userId);
         if (ids != null) ids.remove(orderId);
     }
-
     void setPendingReservedUnits(long userId, int assetId, long units) {
         LongLongHashMap users = pendingReservedUnitsByAsset.get(assetId);
         if (units == 0) {
@@ -160,14 +141,12 @@ public final class AccountExposureIndex {
             users.put(userId, units);
         }
     }
-
     void clearPendingReservations() {
         pendingReservationSequences.clear();
         pendingReservationCountsByUser.clear();
         pendingReservedUnitsByAsset.clear();
         totalPendingReservations = 0;
     }
-
     static boolean active(Order order) { return order != null && !order.status().terminal(); }
 
     /** 单个用户、单个合约的活跃订单统计。 */
@@ -284,17 +263,14 @@ final class LaneColdState {
     static final java.lang.invoke.VarHandle METRIC_SETTLEMENTS = metricField("matcherSettlementOperations");
     static final java.lang.invoke.VarHandle OWNER;
     static final long[] EMPTY_METRIC_OPERATIONS = new long[com.surprising.aeron.protocol.CoreLaneMetricsView.OPERATION_TYPE_COUNT];
-
     static {
         try { OWNER = java.lang.invoke.MethodHandles.lookup().findVarHandle(AccountPartition.class, "owner", Thread.class); }
         catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
     }
-
     private static java.lang.invoke.VarHandle metricField(String name) {
         try { return java.lang.invoke.MethodHandles.lookup().findVarHandle(AccountPartition.class, name, long.class); }
         catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
     }
-
     private final AccountPartition lane;
     final LongObjectHashMap<RiskScanner.LiquidationOrder> liquidations = new LongObjectHashMap<>();
     final LongObjectHashMap<IntObjectHashMap<LongObjectHashMap<Long>>> activeLiquidationIndex =
@@ -329,12 +305,10 @@ final class LaneColdState {
     final org.agrona.concurrent.OneToOneConcurrentArrayQueue<Order> retiredOrders =
             new org.agrona.concurrent.OneToOneConcurrentArrayQueue<>(4_096);
     final java.util.ArrayDeque<Order> reusableOrders = new java.util.ArrayDeque<>();
-
     LaneColdState(AccountPartition lane) {
         this.lane = lane;
         this.advanceUserRevision = this.lane::advanceUserRevision;
     }
-
     void clear() {
         liquidations.clear();
         activeLiquidationIndex.clear();

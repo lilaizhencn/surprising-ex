@@ -2,8 +2,7 @@ package com.surprising.gateway.provider.notification.service;
 
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
 import com.surprising.trading.api.utils.Guards;
-import java.time.Instant;
-import java.time.ZoneId;
+import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
@@ -23,16 +22,11 @@ public class DeviceLoginAlertService {
             .withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DAY_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd")
             .withZone(ZoneId.systemDefault());
-
     private final GatewayLoginLogRepository loginLogRepository;
     private final PushDispatcher pushDispatcher;
     private final ObjectMapper objectMapper;
-
     @org.springframework.beans.factory.annotation.Autowired
-    public DeviceLoginAlertService(
-            GatewayLoginLogRepository loginLogRepository,
-            PushDispatcher pushDispatcher,
-            ObjectMapper objectMapper) {
+    public DeviceLoginAlertService(GatewayLoginLogRepository loginLogRepository, PushDispatcher pushDispatcher, ObjectMapper objectMapper) {
         this.loginLogRepository = loginLogRepository;
         this.pushDispatcher = pushDispatcher;
         this.objectMapper = com.surprising.gateway.provider.support.JsonMappers.orDefault(objectMapper);
@@ -68,7 +62,6 @@ public class DeviceLoginAlertService {
             log.error("Failed to check new device login for userId={}: {}", userId, e.getMessage(), e);
         }
     }
-
     private static String simplifyUserAgent(String userAgent) {
         if (Guards.isBlank(userAgent)) return "未知设备";
         String ua = userAgent.toLowerCase();

@@ -15,21 +15,14 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import org.agrona.DirectBuffer;
-import org.agrona.concurrent.BackoffIdleStrategy;
-import org.agrona.concurrent.IdleStrategy;
-import org.agrona.concurrent.UnsafeBuffer;
+import org.agrona.concurrent.*;
 
 public final class SurprisingAeronClient implements AeronClientPool.Session, EgressListener {
     private static final int AERON_EGRESS_POLL_LIMIT = 10;
     private static final AtomicLong MEDIA_DRIVER_SEQUENCE = new AtomicLong();
-
     private final ProductLine productLine;
     private final Duration responseTimeout;
     private final MediaDriver mediaDriver;
@@ -43,9 +36,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
     private UnsafeBuffer ingressBuffer = new UnsafeBuffer(new byte[CoreProtocol.HEADER_LENGTH]);
     private volatile RuntimeException sessionFailure;
     private boolean closed;
-
-    private SurprisingAeronClient(ProductLine productLine, Duration responseTimeout, MediaDriver mediaDriver,
-            boolean closeMediaDriver,
+    private SurprisingAeronClient(ProductLine productLine, Duration responseTimeout, MediaDriver mediaDriver, boolean closeMediaDriver,
             AeronCluster cluster, Thread ioOwner) {
         this.productLine = Objects.requireNonNull(productLine, "productLine");
         this.responseTimeout = Objects.requireNonNull(responseTimeout, "responseTimeout");
@@ -55,13 +46,10 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         this.ioOwner = ioOwner;
         this.keepAliveExecutor = closeMediaDriver ? startKeepAlive() : null;
     }
-
     SurprisingAeronClient(ProductLine productLine, Duration responseTimeout, ClusterOperations cluster) {
         this(productLine, responseTimeout, cluster, null);
     }
-
-    SurprisingAeronClient(ProductLine productLine, Duration responseTimeout,
-                          ClusterOperations cluster, Thread ioOwner) {
+    SurprisingAeronClient(ProductLine productLine, Duration responseTimeout, ClusterOperations cluster, Thread ioOwner) {
         this.productLine = Objects.requireNonNull(productLine, "productLine");
         this.responseTimeout = Objects.requireNonNull(responseTimeout, "responseTimeout");
         this.mediaDriver = null;
@@ -70,11 +58,9 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         this.ioOwner = ioOwner;
         this.keepAliveExecutor = null;
     }
-
     public static SurprisingAeronClient connect(ProductLine productLine, List<String> hostnames) {
         return connect(productLine, hostnames, "localhost", Duration.ofSeconds(5));
     }
-
     public static SurprisingAeronClient connect(ProductLine productLine, List<String> hostnames, String egressHostname,
             Duration responseTimeout) {
         CoreGuards.rejectIf(responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero(), "responseTimeout must be positive");
@@ -83,8 +69,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         try {
             // Keep connect and cleanup on one owner. A timeout must close the Aeron client
             // before its driver; cancelling a separate connector races these lifetimes.
-            connection = new AsyncConnection(productLine, hostnames, egressHostname,
-                    responseTimeout, mediaDriver, true);
+            connection = new AsyncConnection(productLine, hostnames, egressHostname, responseTimeout, mediaDriver, true);
             long deadline = System.nanoTime() + responseTimeout.toNanos();
             IdleStrategy connectIdle = new BackoffIdleStrategy();
             while (System.nanoTime() < deadline) {
@@ -93,8 +78,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
                 if (connected != null) return connected;
                 connectIdle.idle();
             }
-            throw new io.aeron.exceptions.TimeoutException(
-                    "timed out connecting to Aeron Cluster productLine=" + productLine);
+            throw new io.aeron.exceptions.TimeoutException("timed out connecting to Aeron Cluster productLine=" + productLine);
         } catch (RuntimeException | Error failure) {
             try {
                 if (connection != null) connection.close();
@@ -103,19 +87,13 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             throw failure;
         }
     }
-
-    static AsyncConnection connectAsync(ProductLine productLine, List<String> hostnames, String egressHostname,
-            Duration responseTimeout,
+    static AsyncConnection connectAsync(ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout,
             MediaDriver mediaDriver) {
         CoreGuards.rejectIf(responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero(), "responseTimeout must be positive");
         return new AsyncConnection(productLine, hostnames, egressHostname, responseTimeout, mediaDriver);
     }
-
-    private static AeronCluster.Context clusterContext(ProductLine productLine, List<String> hostnames,
-            String egressHostname,
-            Duration responseTimeout,
-            MediaDriver mediaDriver,
-            EgressListener egressListener) {
+    private static AeronCluster.Context clusterContext(ProductLine productLine, List<String> hostnames, String egressHostname,
+            Duration responseTimeout, MediaDriver mediaDriver, EgressListener egressListener) {
         return new AeronCluster.Context().clientName("surprising-" + productLine.name().toLowerCase())
                 .messageTimeoutNs(responseTimeout.toNanos())
                 .newLeaderTimeoutNs(responseTimeout.toNanos())
@@ -125,12 +103,10 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
                 .ingressChannel("aeron:udp")
                 .ingressEndpoints(ProductLineClusterLayout.ingressEndpoints(productLine, hostnames));
     }
-
     static MediaDriver newMediaDriver() {
         return newMediaDriver("surprising-aeron-client-" + ProcessHandle.current().pid()
                 + '-' + MEDIA_DRIVER_SEQUENCE.incrementAndGet());
     }
-
     public static MediaDriver newMediaDriver(String aeronDirectoryName) {
         MediaDriver.Context context = new MediaDriver.Context().threadingMode(clientThreadingMode())
                 .driverTimeoutMs(60_000L)
@@ -139,25 +115,21 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         if (CoreGuards.hasText(aeronDirectoryName)) context.aeronDirectoryName(aeronDirectoryName);
         return MediaDriver.launchEmbedded(context);
     }
-
     public static Duration pooledConnectionTimeout() {
         Duration timeout = Duration.ofMillis(Long.getLong("surprising.aeron.client.connect-timeout-ms", 30_000L));
         CoreGuards.rejectIf(timeout.isZero() || timeout.isNegative(), "Aeron connect timeout must be positive");
         return timeout;
     }
-
     static ThreadingMode clientThreadingMode() {
         String configured = System.getProperty("surprising.aeron.client.threading-mode", "SHARED");
         if (configured.isBlank()) configured = "SHARED";
         try {
             return ThreadingMode.valueOf(configured.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "surprising.aeron.client.threading-mode must be a valid Aeron ThreadingMode: " + configured,
+            throw new IllegalArgumentException("surprising.aeron.client.threading-mode must be a valid Aeron ThreadingMode: " + configured,
                     exception);
         }
     }
-
     public CoreResponse submit(CoreMessage message) {
         long deadline = System.nanoTime() + responseTimeout.toNanos();
         idleStrategy.reset();
@@ -175,7 +147,6 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         }
         throw resultUnknown(message, "timed out waiting for committed command result");
     }
-
     @Override
     public long offer(CoreMessage message) {
         if (ioOwner != null) { requireIoOwner(); return offerToCluster(message); }
@@ -186,7 +157,6 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             clientLock.unlock();
         }
     }
-
     private long offerToCluster(CoreMessage message) {
         ensureOpen();
         CoreGuards.rejectIf(message.header().productLine() != productLine, "client and message product line differ");
@@ -197,13 +167,11 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         CoreMessageCodec.encode(message, ingressBuffer.byteArray());
         return cluster.offer(ingressBuffer, 0, encodedLength);
     }
-
     private static int grownCapacity(int currentCapacity, int requiredCapacity) {
         int capacity = Math.max(currentCapacity, CoreProtocol.HEADER_LENGTH);
         while (capacity < requiredCapacity) { capacity = Math.multiplyExact(capacity, 2); }
         return capacity;
     }
-
     @Override
     public int pollEgress(int fragmentLimit) {
         if (ioOwner != null) { requireIoOwner(); return pollClusterEgress(fragmentLimit); }
@@ -214,7 +182,6 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             clientLock.unlock();
         }
     }
-
     private int pollClusterEgress(int fragmentLimit) {
         ensureOpen();
         CoreGuards.rejectIf(fragmentLimit <= 0, "fragmentLimit must be positive");
@@ -229,9 +196,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         }
         return workCount;
     }
-
     private CoreResponse takeResponse(long correlationId) { return responses.remove(correlationId); }
-
     @Override
     public void drainResponses(java.util.function.BiConsumer<Long, CoreResponse> consumer) {
         if (responses.isEmpty()) return;
@@ -244,10 +209,8 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             consumer.accept(correlationId, response);
         }
     }
-
     @Override
     public RuntimeException sessionFailure() { return sessionFailure; }
-
     @Override
     public boolean keepAlive() {
         if (ioOwner != null) { requireIoOwner(); return keepClusterAlive(); }
@@ -258,13 +221,9 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             clientLock.unlock();
         }
     }
-
     private boolean keepClusterAlive() { ensureOpen(); return cluster.sendKeepAlive(); }
-
     @Override
-    public void onMessage(long clusterSessionId, long timestamp, DirectBuffer buffer, int offset,
-            int length,
-            Header header) {
+    public void onMessage(long clusterSessionId, long timestamp, DirectBuffer buffer, int offset, int length, Header header) {
         try {
             if (buffer == null || length < CoreProtocol.HEADER_LENGTH) {
                 throw new ProtocolException("message shorter than fixed header");
@@ -303,10 +262,8 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
                 throw new ProtocolException("response payload is shorter than fixed response");
             }
             ResponseStatus status = ResponseStatus.fromWireCode(buffer.getInt(payloadOffset, ByteOrder.LITTLE_ENDIAN));
-            ResponseStatus commandStatus = ResponseStatus.fromWireCode(
-                    buffer.getInt(payloadOffset + 4, ByteOrder.LITTLE_ENDIAN));
-            CoreResultCode resultCode = CoreResultCode.fromWireCode(
-                    buffer.getInt(payloadOffset + 8, ByteOrder.LITTLE_ENDIAN));
+            ResponseStatus commandStatus = ResponseStatus.fromWireCode(buffer.getInt(payloadOffset + 4, ByteOrder.LITTLE_ENDIAN));
+            CoreResultCode resultCode = CoreResultCode.fromWireCode(buffer.getInt(payloadOffset + 8, ByteOrder.LITTLE_ENDIAN));
             long committedCoreSequence = buffer.getLong(payloadOffset + 12, ByteOrder.LITTLE_ENDIAN);
             long appliedCommandCount = buffer.getLong(payloadOffset + 20, ByteOrder.LITTLE_ENDIAN);
             int dataLength = buffer.getInt(payloadOffset + 28, ByteOrder.LITTLE_ENDIAN);
@@ -320,21 +277,17 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             sessionFailure = new IllegalStateException("failed to decode Aeron Cluster egress response", exception);
         }
     }
-
     @Override
-    public void onSessionEvent(long correlationId, long clusterSessionId, long leadershipTermId, int leaderMemberId,
-            EventCode code,
+    public void onSessionEvent(long correlationId, long clusterSessionId, long leadershipTermId, int leaderMemberId, EventCode code,
             String detail) {
         if (code != EventCode.OK) {
             sessionFailure = new IllegalStateException("Aeron session event " + code + ": " + detail);
         }
     }
-
     @Override
     public void onNewLeader(long clusterSessionId, long leadershipTermId, int leaderMemberId, String ingressEndpoints) {
         sessionFailure = null;
     }
-
     @Override
     public void close() {
         if (ioOwner != null) { requireIoOwner(); closeCluster(); return; }
@@ -345,7 +298,6 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             clientLock.unlock();
         }
     }
-
     private void closeCluster() {
         if (closed) return;
         closed = true;
@@ -356,7 +308,6 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             if (closeMediaDriver) mediaDriver.close();
         }
     }
-
     private ScheduledExecutorService startKeepAlive() {
         ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "surprising-aeron-client-keepalive-" + productLine.topicSegment());
@@ -370,30 +321,24 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         }, 1, 1, TimeUnit.SECONDS);
         return executor;
     }
-
     private void pollAndCheckSession() {
         pollEgress(AERON_EGRESS_POLL_LIMIT);
         if (sessionFailure != null) throw sessionFailure;
     }
-
     private ResultUnknownException resultUnknown(CoreMessage message, String detail) {
         return new ResultUnknownException(message.header().commandId(), detail
                 + "; retry or query with the same commandId=" + message.header().commandId());
     }
-
     private void requireIoOwner() {
         CoreGuards.rejectStateIf(Thread.currentThread() != ioOwner, "pooled Aeron client I/O belongs to its dispatcher");
     }
-
     private void ensureOpen() { if (closed) throw new IllegalStateException("Aeron client is closed"); }
-
     interface ClusterOperations {
         long offer(DirectBuffer buffer, int offset, int length);
         int pollEgress();
         boolean sendKeepAlive();
         void close();
     }
-
     private record AeronClusterOperations(AeronCluster cluster) implements ClusterOperations {
         @Override
         public long offer(DirectBuffer buffer, int offset, int length) { return cluster.offer(buffer, offset, length); }
@@ -404,7 +349,6 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         @Override
         public void close() { cluster.close(); }
     }
-
     static final class AsyncConnection implements AeronClientPool.Session, EgressListener {
         private final ProductLine productLine;
         private final Duration responseTimeout;
@@ -413,15 +357,12 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         private final boolean closeMediaDriver;
         private final AtomicBoolean closed = new AtomicBoolean();
         private volatile SurprisingAeronClient client;
-        private AsyncConnection(ProductLine productLine, List<String> hostnames, String egressHostname,
-                Duration responseTimeout,
+        private AsyncConnection(ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout,
                 MediaDriver mediaDriver) {
             this(productLine, hostnames, egressHostname, responseTimeout, mediaDriver, false);
         }
-        private AsyncConnection(ProductLine productLine, List<String> hostnames, String egressHostname,
-                Duration responseTimeout,
-                MediaDriver mediaDriver,
-                boolean closeMediaDriver) {
+        private AsyncConnection(ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout,
+                MediaDriver mediaDriver, boolean closeMediaDriver) {
             this.productLine = Objects.requireNonNull(productLine, "productLine");
             this.responseTimeout = Objects.requireNonNull(responseTimeout, "responseTimeout");
             this.mediaDriver = Objects.requireNonNull(mediaDriver, "mediaDriver");
@@ -481,8 +422,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             }
         }
         @Override
-        public void onMessage(long clusterSessionId, long timestamp, DirectBuffer buffer, int offset, int length,
-                              Header header) {
+        public void onMessage(long clusterSessionId, long timestamp, DirectBuffer buffer, int offset, int length, Header header) {
             SurprisingAeronClient current = client;
             if (current != null) current.onMessage(clusterSessionId, timestamp, buffer, offset, length, header);
         }
@@ -495,8 +435,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             }
         }
         @Override
-        public void onNewLeader(long clusterSessionId, long leadershipTermId, int leaderMemberId,
-                                String ingressEndpoints) {
+        public void onNewLeader(long clusterSessionId, long leadershipTermId, int leaderMemberId, String ingressEndpoints) {
             SurprisingAeronClient current = client;
             if (current != null) {
                 current.onNewLeader(clusterSessionId, leadershipTermId, leaderMemberId, ingressEndpoints);

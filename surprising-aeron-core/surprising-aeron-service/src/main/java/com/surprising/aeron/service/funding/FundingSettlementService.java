@@ -23,8 +23,7 @@ import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FundingSettlementService {
     public static FundingWork prepare(FundingWork reuse, ApplyFundingCommand command,
-            Iterable<Long> indexedUserIds, AccountBook accountBook,
-            IdIndex identities) {
+            Iterable<Long> indexedUserIds, AccountBook accountBook, IdIndex identities) {
         CoreGuards.rejectIf(command == null || indexedUserIds == null || accountBook == null || identities == null, "invalid perpetual funding apply");
         accountBook.assertOwner();
         if (!accountBook.productLine().isFundingProduct()) {
@@ -84,12 +83,10 @@ public final class FundingSettlementService {
         private LaneFundingResult[] laneResults;
         private final ArrayList<CoreFundingPaymentView> payments = new ArrayList<>();
         private FundingWork(ApplyFundingCommand command, AccountBook accountBook,
-                CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark,
-                Iterable<Long> indexedUserIds) {
+                CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
             reset(command, accountBook, instrument, symbolId, settleAssetId, fundingMark, indexedUserIds);
         }
-        private FundingWork reset(ApplyFundingCommand command,
-                AccountBook accountBook, CoreInstrument instrument, int symbolId,
+        private FundingWork reset(ApplyFundingCommand command, AccountBook accountBook, CoreInstrument instrument, int symbolId,
                 int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
             initializeLedgerCommand(accountBook);
             this.command = command;
@@ -173,7 +170,6 @@ public final class FundingSettlementService {
                     complete ? 0 : userPage.nextCursorUserId(), userPage.userIds().size()));
         }
     }
-
     private static LaneFundingResult applyLane(ApplyFundingCommand command, LongArrayList selectedUserIds,
                                                AccountBook accountBook, CoreInstrument instrument,
                                                int symbolId, int settleAssetId, long markPriceTicks) {
@@ -221,8 +217,7 @@ public final class FundingSettlementService {
                 if (amount != 0) {
                     long notional = PerpetualContractMath.notionalUnits(instrument.contractType(),
                             position.signedQuantitySteps(), markPriceTicks,
-                            instrument.notionalMultiplierUnits(), instrument.priceTickUnits(),
-                            instrument.settleScaleUnits());
+                            instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
                     payments.add(new CoreFundingPaymentView(command.settlementId(), userId, instrument.instrumentId(),
                             position.marginMode(), position.positionSide(), instrument.settleAsset(),
                             position.signedQuantitySteps(), notional, command.fundingRatePpm(), amount));

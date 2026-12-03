@@ -5,11 +5,9 @@ import com.surprising.aeron.service.core.TradingCore;
 
 /** 独立基准边界等待适配器，不进入生产服务包。 */
 public final class BenchmarkMatchingAwait {
-    public static com.surprising.aeron.service.matcher.OrderMatchingResult awaitMatchingResult(
-            TradingCore state, long sequence) {
+    public static com.surprising.aeron.service.matcher.OrderMatchingResult awaitMatchingResult(TradingCore state, long sequence) {
         return awaitMatchingResult(state, sequence, TradingCore.Limits.MATCHING_AWAIT_TIMEOUT_NANOS);
     }
-
     public static com.surprising.aeron.service.matcher.OrderMatchingResult awaitMatchingResult(
             TradingCore state, long sequence, long timeoutNanos) {
         if (state.fatalFailure() != null) return null;
@@ -39,8 +37,7 @@ public final class BenchmarkMatchingAwait {
         }
         return null;
     }
-    public static com.surprising.aeron.service.matcher.OrderMatchingResult takeMatchingResult(
-            TradingCore owner, long sequence) {
+    public static com.surprising.aeron.service.matcher.OrderMatchingResult takeMatchingResult(TradingCore owner, long sequence) {
         if (owner.fatalFailure() != null) return null;
         OrderCommand pending = owner.pendingMatching().get(sequence);
         if (pending == null) return null;
@@ -53,7 +50,6 @@ public final class BenchmarkMatchingAwait {
         if (direct != null && direct.direct()) return direct.ready() ? direct.directResult() : null;
         return pending.takeMatchingCompletion();
     }
-
     private static boolean placeOrderCheckOutstanding(OrderCommand pending) {
         var batch = pending.orderBatch;
         return batch != null && batch.placeBatchOrderCheckEvent != null && !pending.isMatchingSubmitted();

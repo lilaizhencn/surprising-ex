@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 public class TelegramUpdateDispatcher {
     private static final Logger log = LoggerFactory.getLogger(TelegramUpdateDispatcher.class);
     private static final Set<String> QUICK_SYMBOLS = Set.of("btc", "eth", "sol", "doge", "xrp");
-
     @FunctionalInterface private interface CbAction { void run(long chatId, long msgId, TelegramUser user); }
     @FunctionalInterface private interface PrefixAction { void run(long chatId, long msgId, TelegramUser user, String data, String[] parts); }
     @FunctionalInterface private interface TextAction { void run(long chatId, TelegramUser user, String text); }
@@ -27,7 +26,6 @@ public class TelegramUpdateDispatcher {
             return false;
         }
     }
-
     private final TelegramBotClient botClient;
     private final TelegramSessionService sessionService;
     private final TelegramAuthHandler authHandler;
@@ -41,7 +39,6 @@ public class TelegramUpdateDispatcher {
     private final Map<String, CbAction> exactCallbacks;
     private final List<PrefixRoute> prefixCallbacks;
     private final List<TextRoute> textRoutes;
-
     public TelegramUpdateDispatcher(TelegramBotClient botClient, TelegramSessionService sessionService,
                                     TelegramAuthHandler authHandler, TelegramAssetHandler assetHandler,
                                     TelegramMarketHandler marketHandler, TelegramPositionHandler positionHandler,
@@ -59,14 +56,11 @@ public class TelegramUpdateDispatcher {
         this.affiliateHandler = affiliateHandler;
         this.marketHandler = marketHandler;
         this.chats = chats;
-        this.exactCallbacks = Map.ofEntries(
-                Map.entry("menu:main", authHandler::renderMainMenu),
+        this.exactCallbacks = Map.ofEntries(Map.entry("menu:main", authHandler::renderMainMenu),
                 Map.entry("menu:assets", assetHandler::renderAssets),
                 Map.entry("menu:market", (c, m, u) -> marketHandler.renderMarketOverview(c, m, "BTC-USDT")),
-                Map.entry("menu:positions", positionHandler::renderPositions),
-                Map.entry("menu:orders", orderHandler::renderOpenOrders),
-                Map.entry("menu:trade", tradeHandler::renderTradeCenter),
-                Map.entry("menu:deposit", depositHandler::renderChainSelection),
+                Map.entry("menu:positions", positionHandler::renderPositions), Map.entry("menu:orders", orderHandler::renderOpenOrders),
+                Map.entry("menu:trade", tradeHandler::renderTradeCenter), Map.entry("menu:deposit", depositHandler::renderChainSelection),
                 Map.entry("menu:withdraw", withdrawHandler::renderChainSelection),
                 Map.entry("menu:transfer", transferHandler::renderDirectionSelection),
                 Map.entry("menu:settings", settingsHandler::renderSettings),
@@ -112,7 +106,6 @@ public class TelegramUpdateDispatcher {
                 new TextRoute(List.of("/kol", "/affiliate"), Set.of("🤝 邀请返佣", "🤝 Referral (KOL)", "🤝 Рефералы (KOL)", "邀请", "Referral"), (c, u, t) -> affiliateHandler.renderKolDashboard(c, null, u)),
                 new TextRoute(List.of("/settings"), Set.of("⚙️ 设置", "⚙️ Settings", "⚙️ Настройки", "安全设置", "Settings"), (c, u, t) -> settingsHandler.renderSettings(c, null, u)));
     }
-
     public void dispatch(TelegramUpdate update) {
         if (update == null) return;
         try {
@@ -124,7 +117,6 @@ public class TelegramUpdateDispatcher {
             if (chatId != null) botClient.sendMessage(chatId, "⚠️ 处理请求时发生异常，请稍后重试或联系客服。", null);
         }
     }
-
     private void handleCallbackQuery(TelegramCallbackQuery cq) {
         String data = cq.data();
         if (data == null) return;
@@ -141,7 +133,6 @@ public class TelegramUpdateDispatcher {
             if (data.startsWith(route.prefix())) { route.action().run(chatId, msgId, tgUser, data, parts); return; }
         }
     }
-
     private void handleMessage(TelegramMessage msg) {
         String text = msg.text();
         if (text == null || msg.from() == null || msg.chat() == null) return;
@@ -161,7 +152,6 @@ public class TelegramUpdateDispatcher {
         }
         authHandler.sendWelcomeAndMainMenu(chatId, tgUser);
     }
-
     private boolean handleSessionInput(long chatId, TelegramUser tgUser, String text) {
         var opt = sessionService.getState(tgUser.id());
         if (opt.isEmpty()) return false;
@@ -179,13 +169,11 @@ public class TelegramUpdateDispatcher {
         }
         return true;
     }
-
     private void rememberChat(TelegramUser user, long chatId) {
         if (user == null || chats == null) return;
         try { chats.rememberChat(String.valueOf(user.id()), chatId); }
         catch (RuntimeException ex) { log.warn("Failed to remember Telegram chat for subject {}: {}", user.id(), ex.getMessage()); }
     }
-
     private static String secondToken(String text) {
         String[] parts = text.split("\\s+");
         return parts.length > 1 ? parts[1] : "BTC-USDT";

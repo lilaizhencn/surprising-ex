@@ -10,7 +10,6 @@ public final class LaneThread extends Thread {
     @Accessors(fluent = true, chain = false)
     @Getter
     private final AccountPartition lane;
-
     public LaneThread(String name, Runnable target, AccountPartition lane) {
         super(null, target, Objects.requireNonNull(name, "name"), 0, false);
         this.lane = Objects.requireNonNull(lane, "lane");

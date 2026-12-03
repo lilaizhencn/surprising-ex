@@ -35,11 +35,8 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
     private UserAccount userBeforeSlot;
     private RuntimeException rejection;
     private volatile boolean completed;
-
-    public PlaceBatchCheckEvent prepare(long coreSequence, long userId, UUID commandId, ResolvedPlaceOrder[] orders,
-            long[] clientKeys,
-            Order[] admittedOrders,
-            int itemCount, int laneId, int matcherShard,
+    public PlaceBatchCheckEvent prepare(long coreSequence, long userId, UUID commandId, ResolvedPlaceOrder[] orders, long[] clientKeys,
+            Order[] admittedOrders, int itemCount, int laneId, int matcherShard,
             AccountBook accountBook, TradeSettlementChanges changes, IdIndex identities, PendingOrderBatch source, long timestamp, long position) {
         if (timestamp < 0 || position < 0 || coreSequence <= 0 || userId <= 0 || commandId == null || orders == null
                 || source == null || identities == null || clientKeys == null || admittedOrders == null || itemCount <= 0
@@ -69,7 +66,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         completed = false;
         return this;
     }
-
     public void execute(AccountPartition lane) {
         CoreGuards.rejectStateIf(lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId), "place batch admission reached the wrong Account Lane");
         UserAccount currentUser = lane.user(userId);
@@ -87,28 +83,23 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                     int assetId = accountBook.productLine().isDerivative() ? decision.settleAssetId()
                             : order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
                             ? decision.quoteAssetId() : decision.baseAssetId();
-                    long key = IdIndex.clientKeyValue(
-                            identities.prepareClientKeyInLane(lane, userId, order.clientOrderId()));
+                    long key = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, userId, order.clientOrderId()));
                     clientKeys[index] = key;
-                    long positionKey = identities.findPositionKeyValueInLane(
-                            lane, userId, order.instrument(), order.positionSide());
+                    long positionKey = identities.findPositionKeyValueInLane(lane, userId, order.instrument(), order.positionSide());
                     if (accountBook.productLine().isDerivative() && positionKey != 0) {
                         var position = lane.position(positionKey);
                         if (position != null && position.signedQuantitySteps() != 0
                                 && (position.signedQuantitySteps() > 0) != (order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
-                            var summary = lane.orderCheckSummary(symbolId, userId,
-                                    order.positionSide(), order.side(), order.marginMode());
+                            var summary = lane.orderCheckSummary(symbolId, userId, order.positionSide(), order.side(), order.marginMode());
                             if (summary.reduceOnlyQuantity() > 0 && Math.addExact(Math.addExact(summary.pendingQuantity(), summary.reduceOnlyQuantity()), order.quantitySteps())
                                     > Math.absExact(position.signedQuantitySteps()))
                                 throw new CoreStateRejectedException("CLOSE_CAPACITY_REQUIRES_ORDERED_ADMISSION", "close commitments require ordered cancellation");
                         }
                     }
                     long requiredReservation = OrderCheckService.requiredReservationPrepared(
-                            accountBook, lane, userId, order, decision.openInterestSteps(),
-                            key, positionKey,
+                            accountBook, lane, userId, order, decision.openInterestSteps(), key, positionKey,
                             decision.context().lifecycleSettled(), decision.context().fundingInProgress());
-                    accountBook.placeOrderInLane(lane, userId, order, commandId,
-                            requiredReservation, clientKeys[index], symbolId, assetId,
+                    accountBook.placeOrderInLane(lane, userId, order, commandId, requiredReservation, clientKeys[index], symbolId, assetId,
                             coreSequence, null, timestamp, position);
                     Order live = lane.order(order.orderId());
                     admittedOrders[index] = source.captureAdmittedOrder(index, live);
@@ -120,8 +111,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                 accountBook.exitMatcherSettlementScope(lane, changes);
             }
         } catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
-            accountBook.rollbackPlaceBatchOrderCheckInLane(
-                    lane, userId, coreSequence, orders, clientKeys, admittedCount, userBefore);
+            accountBook.rollbackPlaceBatchOrderCheckInLane(lane, userId, coreSequence, orders, clientKeys, admittedCount, userBefore);
             for (int i = 0; i < itemCount; i++) {
                 if (clientKeys[i] != 0 && orders[i] != null && orders[i].hasIntent()) {
                     identities.rollbackClientKeyInLane(lane, userId, orders[i].clientOrderId(), clientKeys[i]);
@@ -136,7 +126,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         completed = true;
         completionRuntime.publishAccountOrderCheckReadyShard(matcherShard);
     }
-
     public void clear() {
         CoreGuards.rejectStateIf(!complete() || changes != null, "cannot recycle an incomplete place batch admission");
         source = null;
@@ -152,7 +141,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         admittedCount = 0;
         matcherShard = 0;
     }
-
     public boolean complete() { return completed; }
     public RuntimeException rejection() {
         CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete");
@@ -170,7 +158,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         changes = null;
         return value;
     }
-
     public void copyBalanceBeforeTo(AccountTransactionRollback.BalancePatches target) {
         CoreGuards.rejectStateIf(!complete() || changes == null || target == null, "place batch admission changes are unavailable");
         changes.copyBalanceBeforeTo(target);

@@ -16,8 +16,7 @@ import lombok.NoArgsConstructor;
 public final class LiquidationQueries {
     public static CoreLiquidationWorkView workPage(ProductLine productLine,
             CoreLiquidationWorkView.Query query, long[] ids, CoreLiquidationActionView[] actionReceipts,
-            CoreLiquidationWorkView.Resolution[] resolutionReceipts, CoreRiskScanContinuation continuation,
-            boolean sourceComplete) {
+            CoreLiquidationWorkView.Resolution[] resolutionReceipts, CoreRiskScanContinuation continuation, boolean sourceComplete) {
         ArrayList<CoreLiquidationActionView> actions = new ArrayList<>();
         ArrayList<CoreLiquidationWorkView.Resolution> resolutions = new ArrayList<>();
         long cursor = query.afterLiquidationId();
@@ -39,9 +38,7 @@ public final class LiquidationQueries {
         }
         return new CoreLiquidationWorkView(productLine, cursor, complete, continuation, actions, resolutions);
     }
-
-    public static CoreLiquidationWorkView insuranceRecommendations(CoreLiquidationWorkView work,
-                                                                  java.util.Map<Long, Long> allocations) {
+    public static CoreLiquidationWorkView insuranceRecommendations(CoreLiquidationWorkView work, java.util.Map<Long, Long> allocations) {
         ArrayList<CoreLiquidationWorkView.Resolution> resolutions = new ArrayList<>(work.resolutions().size());
         for (var value : work.resolutions()) resolutions.add(new CoreLiquidationWorkView.Resolution(
                 value.liquidationId(), value.userId(), value.instrumentId(), value.asset(), value.marginMode(), value.positionSide(),
@@ -50,7 +47,6 @@ public final class LiquidationQueries {
         return new CoreLiquidationWorkView(work.productLine(), work.nextCursorLiquidationId(), work.complete(),
                 work.riskScanContinuation(), work.actions(), resolutions);
     }
-
     public static CoreRiskScanContinuation continuation(AccountBook accountBook, IdIndex identities,
             CoreLiquidationWorkView.Purpose purpose) {
         if (purpose != CoreLiquidationWorkView.Purpose.EXECUTION) return null;

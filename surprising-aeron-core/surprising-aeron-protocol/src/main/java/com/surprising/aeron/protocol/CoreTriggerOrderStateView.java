@@ -4,36 +4,13 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.Objects;
 
-public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId,
-        String clientTriggerOrderId,
-        String ocoGroupId,
-        String instrumentId,
-        CoreOrderSide side,
-        CoreTriggerOrderType triggerType,
-        CoreTriggerCondition triggerCondition,
-        long triggerPriceTicks,
-        long activationPriceTicks,
-        long callbackRatePpm,
-        long highestPriceTicks,
-        long lowestPriceTicks,
-        long activatedAtEpochMillis,
-        CoreOrderType orderType,
-        CoreTimeInForce timeInForce,
-        long priceTicks,
-        long quantitySteps,
-        CoreMarginMode marginMode,
-        CorePositionSide positionSide,
-        CoreTriggerOrderStatus status,
-        long placedOrderId,
-        long triggerSequence,
-        long triggeredPriceTicks,
-        String rejectReason,
-        long expiresAtEpochMillis,
-        long triggeredAtEpochMillis,
-        long createdAtEpochMillis,
-        long updatedAtEpochMillis,
-        long revision,
-        CoreTriggerPriceSource priceSource) {
+public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId, String clientTriggerOrderId,
+        String ocoGroupId, String instrumentId, CoreOrderSide side, CoreTriggerOrderType triggerType, CoreTriggerCondition triggerCondition,
+        long triggerPriceTicks, long activationPriceTicks, long callbackRatePpm, long highestPriceTicks, long lowestPriceTicks,
+        long activatedAtEpochMillis, CoreOrderType orderType, CoreTimeInForce timeInForce, long priceTicks, long quantitySteps,
+        CoreMarginMode marginMode, CorePositionSide positionSide, CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence,
+        long triggeredPriceTicks, String rejectReason, long expiresAtEpochMillis, long triggeredAtEpochMillis, long createdAtEpochMillis,
+        long updatedAtEpochMillis, long revision, CoreTriggerPriceSource priceSource) {
     public CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId,
                                      String clientTriggerOrderId, String ocoGroupId, String instrumentId,
                                      CoreOrderSide side, CoreTriggerOrderType triggerType,
@@ -43,8 +20,7 @@ public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine product
                                      CoreTimeInForce timeInForce, long priceTicks, long quantitySteps,
                                      CoreMarginMode marginMode, CorePositionSide positionSide,
                                      CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence,
-                                     long triggeredPriceTicks, String rejectReason,
-                                     long expiresAtEpochMillis, long triggeredAtEpochMillis,
+                                     long triggeredPriceTicks, String rejectReason, long expiresAtEpochMillis, long triggeredAtEpochMillis,
                                      long createdAtEpochMillis, long updatedAtEpochMillis, long revision) {
         this(triggerOrderId, productLine, userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType,
                 triggerCondition, triggerPriceTicks, activationPriceTicks, callbackRatePpm, highestPriceTicks,
@@ -53,7 +29,6 @@ public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine product
                 rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis,
                 updatedAtEpochMillis, revision, CoreTriggerPriceSource.MARK);
     }
-
     public CoreTriggerOrderStateView {
         clientTriggerOrderId = Objects.requireNonNullElse(clientTriggerOrderId, "");
         ocoGroupId = Objects.requireNonNullElse(ocoGroupId, "");

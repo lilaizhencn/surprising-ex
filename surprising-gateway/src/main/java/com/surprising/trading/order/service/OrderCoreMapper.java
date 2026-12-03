@@ -17,11 +17,9 @@ import java.util.List;
 final class OrderCoreMapper {
     private OrderCoreMapper() {
     }
-
     static OrderResponse toOrder(CoreOrderStateView view) {
         return view == null ? null : requireOrder(view, "order query returned no order");
     }
-
     static OrderResponse requireOrder(CoreOrderStateView view, String message) {
         Guards.rejectStateIf(view == null, message);
         return new OrderResponse(view.orderId(), view.userId(), emptyToNullStatic(view.clientOrderId()), view.instrumentId(),
@@ -33,19 +31,16 @@ final class OrderCoreMapper {
                 Instant.ofEpochMilli(view.createdAtEpochMillis()), Instant.ofEpochMilli(view.updatedAtEpochMillis()),
                 view.cumulativeFeeUnits(), view.getExecutedValueTicks(), view.getAveragePriceTicks());
     }
-
     static OrderResponse requireLocalOrder(CoreOrderStateView view, ProductLine productLine) {
         Guards.rejectStateIf(view == null, "lifecycle order query returned a missing order");
         Guards.rejectStateIf(view.productLine() != productLine, "lifecycle order product line does not match local core");
         return requireOrder(view, "lifecycle order missing");
     }
-
     static CoreOrderStateView commandOrder(CoreResponse response, long orderId) {
         CoreCommandResultView result = requireCommandResult(response);
         return result.orders().stream().filter(value -> value.orderId() == orderId).findFirst()
                 .orElseThrow(() -> new IllegalStateException("command response is missing order: " + orderId));
     }
-
     static CoreCommandResultView requireCommandResult(CoreResponse response) {
         if (response != null && response.status() == ResponseStatus.REJECTED) {
             throw new OrderCommandRejectedException(response.resultCode());
@@ -54,17 +49,13 @@ final class OrderCoreMapper {
         Guards.rejectStateIf(data == null || data.length == 0, "command response is missing result payload");
         return CoreCommandResultCodec.decode(data);
     }
-
     static CoreResponse terminalResponse(OrderService.CommandExecution execution) {
         if (execution.outcome() instanceof CoreCommandOutcome.Terminal terminal) { return terminal.response(); }
         if (execution.outcome() instanceof CoreCommandOutcome.ResultUnknown unknown) {
-            throw new com.surprising.aeron.client.ResultUnknownException(unknown.originalCommandId(),
-                    "Aeron command result is unknown");
+            throw new com.surprising.aeron.client.ResultUnknownException(unknown.originalCommandId(), "Aeron command result is unknown");
         }
-        throw new CoreCommandOutcome.NotAcceptedException(
-                (CoreCommandOutcome.NotAccepted) execution.outcome());
+        throw new CoreCommandOutcome.NotAcceptedException((CoreCommandOutcome.NotAccepted) execution.outcome());
     }
-
     static OrderCommandResult decodeResult(OrderService.CommandKind kind, List<Long> prospectiveIds, byte[] data) {
         if (data == null || data.length == 0) { return null; }
         return switch (kind) {
@@ -82,8 +73,7 @@ final class OrderCoreMapper {
                         .filter(value -> value.orderId() == prospectiveIds.getFirst()).findFirst().orElse(null);
                 CoreOrderStateView replacement = result.orders().stream()
                         .filter(value -> value.orderId() == prospectiveIds.getLast()).findFirst().orElse(null);
-                yield new AmendOrderResponse(optionalOrder(original),
-                        optionalOrder(replacement), true, "order amended");
+                yield new AmendOrderResponse(optionalOrder(original), optionalOrder(replacement), true, "order amended");
             }
             case PLACE_BATCH, CANCEL_BATCH -> {
                 CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(data);
@@ -107,17 +97,13 @@ final class OrderCoreMapper {
             }
         };
     }
-
     static OrderResponse optionalOrder(CoreOrderStateView view) {
         return view == null ? null : requireOrder(view, "order result is missing");
     }
-
     static void requireBatchKey(String batchKey) { requireClientKey(batchKey, "batchKey"); }
-
     static void requireBatchListSize(List<?> requests, int maximum, String field) {
         Guards.rejectIf(Guards.isEmpty(requests) || requests.size() > maximum, field + " size must be in [1, " + maximum + "]");
     }
-
     static long requireSingleUser(List<?> requests) {
         long userId = userId(requests.getFirst());
         if (userId <= 0L || requests.stream().anyMatch(request -> userId(request) != userId)) {
@@ -125,7 +111,6 @@ final class OrderCoreMapper {
         }
         return userId;
     }
-
     static long userId(Object request) {
         return switch (request) {
             case PlaceOrderRequest value -> value.userId();
@@ -134,19 +119,16 @@ final class OrderCoreMapper {
             default -> throw new IllegalArgumentException("unsupported order batch request");
         };
     }
-
     static OrderStatus status(CoreOrderStateView view) {
         if ("OPEN".equals(view.status())) {
             return view.executedQuantitySteps() == 0 ? OrderStatus.ACCEPTED : OrderStatus.PARTIALLY_FILLED;
         }
         return OrderStatus.valueOf(view.status());
     }
-
     static String requireClientKey(String key, String name) {
         Guards.requireNonBlank(key, name + " is required");
         return key;
     }
-
     static String emptyToNullStatic(String value) { return Guards.isEmpty(value) ? null : value; }
     static CoreOrderSide side(OrderSide value) { return CoreOrderSide.valueOf(value.name()); }
     static CoreMarginMode marginMode(MarginMode value) { return CoreMarginMode.valueOf(value.name()); }

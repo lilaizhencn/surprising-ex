@@ -26,7 +26,6 @@ public class IndexPriceComponentRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public IndexPriceComponentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) return;
         List<Object[]> batch = new ArrayList<>();
@@ -40,20 +39,16 @@ public class IndexPriceComponentRepository {
         }
         if (!batch.isEmpty()) jdbcTemplate.batchUpdate(INSERT_SQL, batch);
     }
-
     public List<IndexComponentSnapshot> find(String instrumentId, long sequence) {
         return jdbcTemplate.query("""
                 SELECT source, source_symbol, price, bid_price, ask_price,
                        configured_weight, effective_weight, status, reason, source_time, received_at, latency_millis
-                  FROM price_index_components WHERE instrument_id = ? AND sequence = ? ORDER BY source ASC""",
-                (rs, rowNum) -> new IndexComponentSnapshot(
-                        rs.getString("source"), rs.getString("source_symbol"), rs.getBigDecimal("price"),
+                  FROM price_index_components WHERE instrument_id = ? AND sequence = ? ORDER BY source ASC""", (rs, rowNum) -> new IndexComponentSnapshot(rs.getString("source"), rs.getString("source_symbol"), rs.getBigDecimal("price"),
                         rs.getBigDecimal("bid_price"), rs.getBigDecimal("ask_price"),
                         rs.getBigDecimal("configured_weight"), rs.getBigDecimal("effective_weight"),
                         SourceStatus.valueOf(rs.getString("status")), rs.getString("reason"),
                         JpaSqlOperations.toInstant(rs, "source_time"), JpaSqlOperations.toInstant(rs, "received_at"),
-                        JpaSqlOperations.getNullableLong(rs, "latency_millis"), null),
-                instrumentId, sequence);
+                        JpaSqlOperations.getNullableLong(rs, "latency_millis"), null), instrumentId, sequence);
     }
 
     public int deleteByKeys(List<TickKey> keys) {

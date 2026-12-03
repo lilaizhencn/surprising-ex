@@ -22,14 +22,10 @@ public final class RichArticle {
             .addAttributes("img", "src", "alt", "title")
             .addAttributes("audio", "src").addAttributes("video", "src")
             .addEnforcedAttribute("a", "rel", "noopener noreferrer nofollow"));
-
     private RichArticle() { }
     public record Article(String html, String text, List<UUID> mediaIds) { }
-
     public static Article clean(String value) { return clean(value,12_000); }
-
     public static Article cleanLegal(String value) { return clean(value,60_000); }
-
     private static Article clean(String value,int maxTextLength) {
         Guards.rejectIf(Guards.isBlank(value) || value.length() > MAX_HTML_LENGTH, "article HTML must contain 1 to 64000 characters");
         Document document = CLEANER.clean(Jsoup.parseBodyFragment(value));

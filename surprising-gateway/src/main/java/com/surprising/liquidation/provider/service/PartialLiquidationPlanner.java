@@ -23,12 +23,8 @@ public class PartialLiquidationPlanner {
      * @param brackets 风险限额梯度列表
      * @return 本次需平仓的数量（steps）
      */
-    public long calculateReductionSteps(long currentQuantitySteps,
-                                        long markPriceTicks,
-                                        long notionalMultiplierUnits,
-                                        long priceTickUnits,
-                                        long settleScale,
-                                        List<RiskLimitBracket> brackets) {
+    public long calculateReductionSteps(long currentQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits,
+                                        long settleScale, List<RiskLimitBracket> brackets) {
         if (currentQuantitySteps <= 0 || markPriceTicks <= 0 || Guards.isEmpty(brackets)) return currentQuantitySteps;
         // 计算当前持仓的总名义价值 notional
         long currentNotional = calculateNotional(currentQuantitySteps, markPriceTicks,
@@ -55,15 +51,13 @@ public class PartialLiquidationPlanner {
         long targetCap = lowerBracket.notionalCapUnits();
         if (targetCap >= currentNotional) { return currentQuantitySteps; }
         // 计算目标持仓数量 targetSteps
-        long unitNotional = calculateNotional(1L, markPriceTicks,
-                notionalMultiplierUnits, priceTickUnits, settleScale);
+        long unitNotional = calculateNotional(1L, markPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScale);
         if (unitNotional <= 0) { return currentQuantitySteps; }
         long targetSteps = targetCap / unitNotional;
         if (targetSteps >= currentQuantitySteps) { return currentQuantitySteps; }
         long reduction = currentQuantitySteps - targetSteps;
         return Math.max(1L, reduction);
     }
-
     private long calculateNotional(long quantitySteps, long priceTicks,
                                   long notionalMultiplierUnits, long priceTickUnits, long settleScale) {
         if (priceTickUnits <= 0 || settleScale <= 0) { return quantitySteps * priceTicks; }

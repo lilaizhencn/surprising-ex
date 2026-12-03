@@ -19,21 +19,17 @@ public class TelegramAuthHandler {
     private final TelegramI18nService i18n;
     private final TelegramBotSecurityService securityService;
     private final ConcurrentHashMap<Long, Long> languageLoadedAt = new ConcurrentHashMap<>();
-
     public TelegramAuthHandler(TelegramIdentityService identities, TelegramBotClient botClient,
-                               TelegramBotProperties properties, TelegramI18nService i18n,
-                               TelegramBotSecurityService securityService) {
+                               TelegramBotProperties properties, TelegramI18nService i18n, TelegramBotSecurityService securityService) {
         this.identities = identities;
         this.botClient = botClient;
         this.properties = properties;
         this.i18n = i18n;
         this.securityService = securityService;
     }
-
     public long registerUser(TelegramUser user) {
         return identities.registerOrLogin(String.valueOf(user.id()), user.getDisplayName());
     }
-
     public long resolveUserId(TelegramUser tgUser) {
         long userId = identities.resolve(String.valueOf(tgUser.id()), tgUser.getDisplayName());
         long now = System.nanoTime();
@@ -50,7 +46,6 @@ public class TelegramAuthHandler {
         if (languageLoadedAt.size() > 100_000) languageLoadedAt.clear();
         return userId;
     }
-
     public void sendWelcomeAndMainMenu(long chatId, TelegramUser tgUser) {
         long userId = resolveUserId(tgUser);
         Locale loc = i18n.resolveLocale(tgUser);
@@ -62,7 +57,6 @@ public class TelegramAuthHandler {
         botClient.sendMessage(chatId, text, buildInlineKeyboard(loc));
         botClient.sendMessage(chatId, i18n.t("menu.bottom_nav_hint", loc), buildReplyKeyboard(loc));
     }
-
     public void renderMainMenu(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = resolveUserId(tgUser);
         Locale loc = i18n.resolveLocale(tgUser);
@@ -72,7 +66,6 @@ public class TelegramAuthHandler {
                 + i18n.t("menu.intro", loc);
         render(botClient, chatId, messageId, text, buildInlineKeyboard(loc));
     }
-
     public TelegramReplyKeyboardMarkup buildReplyKeyboard(Locale loc) {
         return TelegramReplyKeyboardMarkup.builder()
                 .addRow(btn(loc, "menu.btn.assets"), btn(loc, "menu.btn.market"))
@@ -81,18 +74,14 @@ public class TelegramAuthHandler {
                 .addRow(btn(loc, "menu.btn.kol"), TelegramKeyboardButton.webApp(i18n.t("menu.open_miniapp_btn", loc), properties.getWebappUrl()))
                 .build();
     }
-
     public TelegramInlineKeyboardMarkup buildInlineKeyboard(Locale loc) {
-        return kb(
-                row(cb(i18n.t("menu.btn.assets", loc), "menu:assets"), cb(i18n.t("menu.btn.positions", loc), "menu:positions")),
+        return kb(row(cb(i18n.t("menu.btn.assets", loc), "menu:assets"), cb(i18n.t("menu.btn.positions", loc), "menu:positions")),
                 row(cb(i18n.t("menu.btn.market", loc), "menu:market"), cb(i18n.t("menu.btn.orders", loc), "menu:orders"), cb(i18n.t("menu.btn.trade", loc), "menu:trade")),
                 row(cb(i18n.t("menu.btn.deposit", loc), "menu:deposit"), cb(i18n.t("menu.btn.withdraw", loc), "menu:withdraw"), cb(i18n.t("menu.btn.transfer", loc), "menu:transfer")),
                 row(cb(i18n.t("menu.btn.kol", loc), "kol:dashboard"), cb(i18n.t("menu.btn.settings", loc), "menu:settings")),
                 row(webApp(i18n.t("menu.open_miniapp_btn", loc), properties.getWebappUrl())));
     }
-
     private TelegramKeyboardButton btn(Locale loc, String key) { return TelegramKeyboardButton.text(i18n.t(key, loc)); }
-
     private static String escapeHtml(String text) {
         return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }

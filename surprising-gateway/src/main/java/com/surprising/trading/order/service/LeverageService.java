@@ -17,19 +17,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class LeverageService {
     private static final long MIN_LEVERAGE_PPM = 1_000_000L;
-
     private final InstrumentSnapshotRuleLookup instrumentRuleLookup;
     private final OrderAeronGateway aeron;
     private final ValkeyUserQueries realtimeQueries;
-
     @org.springframework.beans.factory.annotation.Autowired
-    public LeverageService(InstrumentSnapshotRuleLookup instrumentRuleLookup,
-                           OrderAeronGateway aeron, ValkeyUserQueries realtimeQueries) {
+    public LeverageService(InstrumentSnapshotRuleLookup instrumentRuleLookup, OrderAeronGateway aeron, ValkeyUserQueries realtimeQueries) {
         this.instrumentRuleLookup = instrumentRuleLookup;
         this.aeron = aeron;
         this.realtimeQueries = realtimeQueries;
     }
-
     public LeverageSettingResponse set(LeverageSettingRequest request) {
         Guards.requireNonNull(request, "leverage setting request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
@@ -46,15 +42,12 @@ public class LeverageService {
                 TradingCommandCodec.encodeUpdateLeverage(new UpdateLeverageCommand(instrumentId,
                         CoreMarginMode.valueOf(marginMode.name()), request.leveragePpm(), request.repriceCrossMargin())));
         return new LeverageSettingResponse(request.userId(), productLine, instrumentId, marginMode,
-                request.leveragePpm(), rule.maxLeveragePpm(),
-                OrderLeverageMath.initialMarginRateFromLeveragePpm(request.leveragePpm()),
+                request.leveragePpm(), rule.maxLeveragePpm(), OrderLeverageMath.initialMarginRateFromLeveragePpm(request.leveragePpm()),
                 "USER", updatedAt);
     }
-
     public LeverageSettingResponse get(long userId, String instrumentId, MarginMode marginMode) {
         return get(userId, instrumentId, marginMode, null);
     }
-
     public LeverageSettingResponse get(long userId, String instrumentId, MarginMode marginMode, ProductLine productLine) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalizedSymbol = normalizeSymbol(instrumentId);
@@ -62,10 +55,7 @@ public class LeverageService {
         InstrumentRule rule = instrumentRuleLookup.currentRule(normalizedSymbol)
                 .orElseThrow(() -> new IllegalStateException("instrument not found: " + normalizedSymbol));
         ProductLine resolvedProductLine = productLine(rule, productLine);
-        if (!"TRADING".equals(rule.status())
-                && !(resolvedProductLine.isDeliveryProduct() && ("SETTLING".equals(rule.status()) || "CLOSED".equals(rule.status())))) {
-            throw new IllegalStateException("instrument is not trading: " + normalizedSymbol);
-        }
+        Guards.rejectStateIf(!"TRADING".equals(rule.status()) && !(resolvedProductLine.isDeliveryProduct() && ("SETTLING".equals(rule.status()) || "CLOSED".equals(rule.status()))), "instrument is not trading: " + normalizedSymbol);
         var account = realtimeQueries.require(resolvedProductLine, userId, null).account();
         if (account == null || account.productLine() != resolvedProductLine || account.userId() != userId) {
             throw new ReadViewUnavailableException("READ_VIEW_ACCOUNT_UNAVAILABLE");
@@ -77,14 +67,12 @@ public class LeverageService {
                 normalizedSymbol, normalizedMarginMode, configured.leveragePpm(), rule.maxLeveragePpm(),
                 OrderLeverageMath.initialMarginRateFromLeveragePpm(configured.leveragePpm()), "USER", Instant.EPOCH);
     }
-
     private InstrumentRule tradingRule(String instrumentId) {
         InstrumentRule rule = instrumentRuleLookup.currentRule(instrumentId)
                 .orElseThrow(() -> new IllegalStateException("instrument not found: " + instrumentId));
         Guards.rejectStateIf(!"TRADING".equals(rule.status()), "instrument is not trading: " + instrumentId);
         return rule;
     }
-
     private ProductLine productLine(InstrumentRule rule, ProductLine requestedProductLine) {
         ProductLine instrumentProductLine = ProductLine.requireContractTypeCode(rule.contractType().name());
         Guards.rejectIf(requestedProductLine != null && requestedProductLine != instrumentProductLine, "productLine does not match instrument contractType");
@@ -92,19 +80,14 @@ public class LeverageService {
     }
 
     /** 快照中没有用户覆盖时使用当前 Instrument 规则计算默认杠杆。 */
-    private LeverageSettingResponse instrumentDefault(long userId,
-                                                       ProductLine productLine,
-                                                       String instrumentId,
-                                                       MarginMode marginMode,
+    private LeverageSettingResponse instrumentDefault(long userId, ProductLine productLine, String instrumentId, MarginMode marginMode,
                                                        InstrumentRule rule) {
         long leveragePpm = Math.min(OrderLeverageMath.leveragePpmFromInitialMarginRate(
                 rule.initialMarginRatePpm()), rule.maxLeveragePpm());
-        long effectiveRate = Math.max(rule.initialMarginRatePpm(),
-                OrderLeverageMath.initialMarginRateFromLeveragePpm(leveragePpm));
+        long effectiveRate = Math.max(rule.initialMarginRatePpm(), OrderLeverageMath.initialMarginRateFromLeveragePpm(leveragePpm));
         return new LeverageSettingResponse(userId, productLine, instrumentId, marginMode, leveragePpm,
                 rule.maxLeveragePpm(), effectiveRate, "INSTRUMENT_DEFAULT", Instant.EPOCH);
     }
-
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();

@@ -10,8 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.core.env.StandardEnvironment;
 
 /** 接收 surprising.aeron 下的启动配置，并把它们组装成一个节点可直接使用的配置对象。 */
@@ -32,22 +31,17 @@ public class CoreConfiguration {
     private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
     @Setter
     private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
-
     @Bean
     public LaneTopology laneTopology() { return createLaneTopology(); }
-
     private LaneTopology createLaneTopology() {
         return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize,
                 matchingCompletionCapacity, accountLaneQueueCapacity);
     }
-
     public static LaneTopology standaloneLaneTopology() {
         return Binder.get(new StandardEnvironment()).bind("surprising.aeron", Bindable.of(CoreConfiguration.class))
                 .orElseGet(CoreConfiguration::new).createLaneTopology();
     }
-
     private final CpuAffinity cpuAffinity = new CpuAffinity();
-
     @Setter
     @Getter
     public static final class CpuAffinity {
@@ -57,27 +51,21 @@ public class CoreConfiguration {
         private int lane0Cpu = -1;
         private int lane1Cpu = -1;
     }
-
     @Bean
     public TradingCpuAffinity tradingCpuAffinity() {
         return new TradingCpuAffinity(cpuAffinity.enabled, cpuAffinity.ownerCpu,
                 cpuAffinity.matcherCpu, cpuAffinity.lane0Cpu, cpuAffinity.lane1Cpu);
     }
-
     private String productLine;
     @Setter
     private int nodeId;
     private String hostnames = "localhost,localhost,localhost";
     private Path dataDir = Path.of("data/aeron");
-
     public void setProductLine(String productLine) {
         this.productLine = productLine == null ? null : productLine.trim();
     }
-
     public void setHostnames(String hostnames) { if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim(); }
-
     public void setDataDir(Path dataDir) { if (dataDir != null) this.dataDir = dataDir; }
-
     @Bean
     public ClusterTopology clusterTopology() {
         CoreGuards.rejectStateIf(CoreGuards.isBlank(productLine), "surprising.aeron.product-line is required");

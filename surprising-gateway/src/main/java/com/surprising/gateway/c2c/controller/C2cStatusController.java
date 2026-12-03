@@ -15,11 +15,9 @@ public class C2cStatusController {
     private final boolean runtimeEnabled;
     private final C2cMarketService markets;
     private final GatewayProductServices products;
-
     public C2cStatusController(@Value("${surprising.c2c.enabled:false}") boolean runtimeEnabled,C2cMarketService markets,GatewayProductServices products) {
         this.runtimeEnabled=runtimeEnabled;this.markets=markets;this.products=products;
     }
-
     @GetMapping("/status")
     public Map<String,Object> status() {
         boolean business=runtimeEnabled && markets.configuration().enabled();

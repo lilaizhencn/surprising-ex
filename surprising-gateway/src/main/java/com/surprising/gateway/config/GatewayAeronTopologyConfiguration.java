@@ -4,8 +4,7 @@ import com.surprising.aeron.client.topology.*;
 import com.surprising.trading.api.utils.Guards;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 
 /**
  * Gateway 在显式开启时才从 Nacos 发现 Aeron 集群拓扑。
@@ -17,10 +16,7 @@ public class GatewayAeronTopologyConfiguration {
     @ConditionalOnProperty(name = "surprising.aeron.topology.nacos.enabled", havingValue = "true")
     public AeronClusterTopologyProvider aeronClusterTopologyProvider(
             @Value("${spring.cloud.nacos.discovery.server-addr:${surprising.nacos.server-addr:}}") String nacosAddr) {
-        if (Guards.isBlank(nacosAddr)) {
-            throw new IllegalStateException(
-                    "Nacos server address is required when Aeron topology discovery is enabled");
-        }
+        Guards.rejectStateIf(Guards.isBlank(nacosAddr), "Nacos server address is required when Aeron topology discovery is enabled");
         return new NacosAeronClusterTopologyProvider(nacosAddr);
     }
 }

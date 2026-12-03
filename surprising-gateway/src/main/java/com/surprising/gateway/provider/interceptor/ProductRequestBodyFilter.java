@@ -24,14 +24,12 @@ public final class ProductRequestBodyFilter extends OncePerRequestFilter {
             Pattern.compile("/api/v1/admin/announcements(?:/[0-9]+)?");
     private static final Pattern LEGAL_REVISION_SAVE_PATH =
             Pattern.compile("/api/v1/admin/legal/revisions(?:/[0-9]+)?");
-
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String type = request.getContentType();
         return BODYLESS_METHODS.contains(request.getMethod())
                 || (type != null && (type.startsWith("multipart/") || type.startsWith("application/x-www-form-urlencoded")));
     }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
@@ -47,7 +45,6 @@ public final class ProductRequestBodyFilter extends OncePerRequestFilter {
         request.setAttribute(CachedRequestBody.BODY, body);
         chain.doFilter(new CachedBodyHttpServletRequest(request, body), response);
     }
-
     private static final class CachedBodyHttpServletRequest extends HttpServletRequestWrapper {
         private final byte[] body;
         private CachedBodyHttpServletRequest(HttpServletRequest request, byte[] body) {
@@ -63,7 +60,6 @@ public final class ProductRequestBodyFilter extends OncePerRequestFilter {
             return new BufferedReader(new InputStreamReader(getInputStream(), charset));
         }
     }
-
     private static final class ByteArrayServletInputStream extends ServletInputStream {
         private final ByteArrayInputStream input;
         private ByteArrayServletInputStream(byte[] body) { this.input = new ByteArrayInputStream(body); }

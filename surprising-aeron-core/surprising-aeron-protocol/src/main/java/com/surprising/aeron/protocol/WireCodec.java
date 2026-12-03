@@ -6,7 +6,6 @@ import java.util.Arrays;
 /** 包内共享的零依赖小端序二进制读写器，收敛各 Codec 重复的边界校验与编解码逻辑。 */
 final class WireCodec {
     private WireCodec() {}
-
     static final class Writer {
         private byte[] output;
         private int offset;
@@ -91,7 +90,6 @@ final class WireCodec {
             output = Arrays.copyOf(output, Math.max(required, doubled));
         }
     }
-
     static final class Reader {
         private final byte[] input;
         private final int limit;

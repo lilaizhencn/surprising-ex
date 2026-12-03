@@ -12,32 +12,24 @@ public final class AccountHistoryRequestBinding {
         String token = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
         Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), "unsupported sort: " + sort);
         try {
-            return new AccountHistoryPageQuery(limit,
-                    AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
+            return new AccountHistoryPageQuery(limit, AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
         } catch (java.time.DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor",invalid); }
     }
-
     public static String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
-
     private static final java.util.regex.Pattern REF_PATTERN = java.util.regex.Pattern.compile("[A-Z0-9_:-]{2,80}");
-
     public static String optionalReferenceType(String value) { return optionalIdentifier(value, "referenceType"); }
-
     public static String optionalAdjustmentKind(String value) { return optionalIdentifier(value, "adjustmentKind"); }
-
     private static String optionalIdentifier(String value, String fieldName) {
         if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
         Guards.rejectIf(!REF_PATTERN.matcher(normalized).matches(), "invalid " + fieldName + ": " + value);
         return normalized;
     }
-
     public static String optionalReferenceId(String value) {
         if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim();
         Guards.rejectIf(normalized.length() > 200, "referenceId is too long");
         return normalized;
     }
-
     private static String normalizeAsset(String asset) { return AccountInputBinding.asset(asset); }
 }

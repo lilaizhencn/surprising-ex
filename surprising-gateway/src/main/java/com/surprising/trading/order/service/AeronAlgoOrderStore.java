@@ -20,12 +20,10 @@ public class AeronAlgoOrderStore {
     private static final AlgoOrderStatus[] ALGO_ORDER_STATUSES = AlgoOrderStatus.values();
     private final OrderAeronGateway aeron;
     private final TradingOrderProperties properties;
-
     public AeronAlgoOrderStore(OrderAeronGateway aeron, TradingOrderProperties properties) {
         this.aeron = aeron;
         this.properties = properties;
     }
-
     public CoreAlgoOrderView create(AlgoOrderRecord record) {
         var command = new CoreAlgoOrderCommand.Create(record.algoOrderId(), text(record.clientAlgoOrderId()),
                 record.instrumentId(), record.algoType().ordinal(), CoreOrderSide.valueOf(record.side().name()),
@@ -38,26 +36,22 @@ public class AeronAlgoOrderStore {
                 record.userId(), CoreAlgoOrderCodec.encodeCommand(command));
         return get(record.userId(), record.algoOrderId());
     }
-
     public void update(AlgoOrderRecord record, long expectedRevision, long appendedChildOrderId) {
         UUID commandId = UUID.nameUUIDFromBytes(("ALGO:" + record.algoOrderId() + ':'
                 + Math.incrementExact(expectedRevision)).getBytes(StandardCharsets.UTF_8));
         aeron.command(CoreMessageType.UPSERT_ALGO_ORDER, commandId, record.userId(),
                 CoreAlgoOrderCodec.encodeCommand(updateCommand(record, expectedRevision, appendedChildOrderId)));
     }
-
     public CoreAlgoOrderView tryClaim(CoreAlgoOrderView current, AlgoOrderRecord claimed) {
         boolean applied = aeron.tryCommand(CoreMessageType.UPSERT_ALGO_ORDER, UUID.randomUUID(), claimed.userId(),
                 CoreAlgoOrderCodec.encodeCommand(updateCommand(claimed, current.revision(), 0)));
         return applied ? aeron.algoOrder(claimed.userId(), claimed.algoOrderId()) : null;
     }
-
     private static CoreAlgoOrderCommand.Update updateCommand(AlgoOrderRecord value, long revision, long appendedChild) {
         return new CoreAlgoOrderCommand.Update(value.algoOrderId(), revision, value.status().ordinal(),
                 value.currentOrderId() == null ? 0 : value.currentOrderId(), text(value.rejectReason()),
                 epoch(value.nextSliceAt()), epoch(value.updatedAt()), appendedChild);
     }
-
     public CoreAlgoOrderView get(long userId, long id) {
         CoreAlgoOrderView value = aeron.algoOrder(userId, id);
         Guards.rejectStateIf(value == null, "算法单不存在: " + id);
@@ -91,7 +85,6 @@ public class AeronAlgoOrderStore {
                 record.currentOrderId(), record.rejectReason(),
                 record.startAt(), record.nextSliceAt(), record.createdAt(), record.updatedAt());
     }
-
     private static long epoch(Instant value) { return value == null ? 0 : value.toEpochMilli(); }
     private static Instant instant(long value) { return value == 0 ? null : Instant.ofEpochMilli(value); }
     private static String text(String value) { return Objects.requireNonNullElse(value, ""); }

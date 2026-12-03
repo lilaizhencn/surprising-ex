@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 
 public final class CoreOrderPreflightCodec {
     private CoreOrderPreflightCodec() {}
-
     public static byte[] encode(CoreOrderPreflightView view) {
         int assetLength = CoreStateQueryCodec.utf8Length(view.reservationAsset());
         CoreGuards.rejectIf(assetLength == 0 || assetLength > 64, "invalid reservation asset");
@@ -16,7 +15,6 @@ public final class CoreOrderPreflightCodec {
         CoreStateQueryCodec.writeUtf8Bytes(buffer, view.reservationAsset());
         return buffer.putLong(view.reservedUnits()).array();
     }
-
     public static CoreOrderPreflightView decode(byte[] payload) {
         if (payload == null || payload.length < Short.BYTES + 1 + Long.BYTES) {
             throw new ProtocolException("truncated order preflight result");

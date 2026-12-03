@@ -5,8 +5,7 @@ import io.aeron.CommonContext;
 import io.aeron.driver.MediaDriver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 
 @Configuration(proxyBeanMethods = false)
@@ -20,7 +19,6 @@ public class MarketMakerConfiguration {
         properties.getEngine().setNodeId(infrastructure.getNodeId());
         return properties;
     }
-
     @Bean(name = "makerMediaDriver", destroyMethod = "close")
     MediaDriver makerMediaDriver(Environment env) {
         boolean aeronEnabled = env.getProperty("surprising.market-maker.aeron.enabled", Boolean.class, true);

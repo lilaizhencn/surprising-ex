@@ -39,16 +39,12 @@ public class GatewaySecurityConfiguration {
         return web -> web.httpFirewall(firewall).requestRejectedHandler((request, response, error) ->
                 GatewaySecurityErrors.write(response, 400, "INVALID_REQUEST_PATH"));
     }
-
     @Bean
     public SecurityFilterChain gatewaySecurity(HttpSecurity http, AuthService auth, GatewayProperties properties,
-            AdminIpWhitelistFilter addresses, AdminPermissionFilter permissions,
-            ObjectProvider<GatewayApiKeyService> apiKeyProvider,
-            ObjectProvider<AdminApprovalService> approvalProvider,
-            ObjectProvider<GatewayProductSelection> productSelectionProvider,
+            AdminIpWhitelistFilter addresses, AdminPermissionFilter permissions, ObjectProvider<GatewayApiKeyService> apiKeyProvider,
+            ObjectProvider<AdminApprovalService> approvalProvider, ObjectProvider<GatewayProductSelection> productSelectionProvider,
             @Qualifier("gatewayCorsSource") CorsConfigurationSource cors) throws Exception {
-        var directAccess = new GatewayDirectAccessFilter(
-                properties, auth, apiKeyProvider, approvalProvider, productSelectionProvider);
+        var directAccess = new GatewayDirectAccessFilter(properties, auth, apiKeyProvider, approvalProvider, productSelectionProvider);
         var csrf = new com.surprising.gateway.provider.auth.controller.BrowserCsrfTokens(properties);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .securityContext(context -> context.requireExplicitSave(true))
@@ -83,8 +79,7 @@ public class GatewaySecurityConfiguration {
                                 "/api/v1/c2c/merchants/{id}", "/api/v1/c2c/help", "/api/v1/affiliate/preview", "/api/v1/announcements/**", "/api/v1/content/media/{mediaId}").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/challenge", "/api/v1/auth/google/login", "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/login/verify",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/logout",
-                                "/api/v1/auth/telegram/start", "/api/v1/auth/telegram/complete",
-                                "/api/v1/auth/telegram/webapp/login",
+                                "/api/v1/auth/telegram/start", "/api/v1/auth/telegram/complete", "/api/v1/auth/telegram/webapp/login",
                                 "/api/v1/telegram/bot/webhook",
                                 "/api/v1/compliance/kyc/webhooks/{provider}", "/api/v1/internal/wallet/webhooks/custody").permitAll()
                         .requestMatchers(HttpMethod.GET, "/ws/v1").permitAll()
@@ -113,7 +108,6 @@ public class GatewaySecurityConfiguration {
         return com.surprising.gateway.provider.auth.support.BrowserSessionCookies.sessionToken(request) != null
                 || "cookie".equals(request.getHeader("X-Auth-Transport"));
     }
-
     @Bean public FilterRegistrationBean<AdminIpWhitelistFilter> adminIpRegistration(AdminIpWhitelistFilter filter) {
         var registration = new FilterRegistrationBean<>(filter); registration.setEnabled(false); return registration;
     }

@@ -13,9 +13,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedAlgoRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedAlgoRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persist(ProductLine product, Collection<CoreAlgoOrderView> values, long sequence) {
         if (values.isEmpty()) return;
         jdbc.batchUpdate("""

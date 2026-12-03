@@ -10,10 +10,8 @@ import java.math.RoundingMode;
  */
 public final class PublicTradeDecimals {
     public static final int DISPLAY_SCALE = 18;
-
     private PublicTradeDecimals() {
     }
-
     public static void validate(PublicTradeEvent event) {
         if (event == null || Guards.isBlank(event.instrumentId())
                 || Guards.isBlank(event.tradeId())
@@ -23,7 +21,6 @@ public final class PublicTradeDecimals {
             throw new IllegalArgumentException("canonical public trade is invalid");
         }
     }
-
     public static BigDecimal toDecimal(long steps, long unitSize, long scaleUnits) {
         Guards.rejectIf(unitSize <= 0 || scaleUnits <= 0, "instrument scale values must be positive");
         return BigDecimal.valueOf(steps)

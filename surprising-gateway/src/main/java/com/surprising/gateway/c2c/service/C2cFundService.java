@@ -22,7 +22,6 @@ public class C2cFundService {
         this.products = products;
         this.markets = markets;
     }
-
     public C2cFundsRepository.Intent resume(UUID id) {
         var intent = intents.get(id);
         while (!intent.terminal()) {

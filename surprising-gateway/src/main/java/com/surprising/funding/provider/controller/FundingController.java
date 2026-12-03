@@ -7,13 +7,7 @@ import com.surprising.funding.provider.service.*;
 import com.surprising.trading.api.utils.*;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -21,18 +15,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class FundingController {
     private final FundingService fundingService;
     private final FundingRuntimeConfigService runtimeConfigService;
-
-    public FundingController(FundingService fundingService,
-                             FundingRuntimeConfigService runtimeConfigService) {
+    public FundingController(FundingService fundingService, FundingRuntimeConfigService runtimeConfigService) {
         this.fundingService = fundingService;
         this.runtimeConfigService = runtimeConfigService;
     }
-
     @GetMapping("/rates/latest")
     public FundingRateResponse latestRate(@RequestParam String instrumentId) {
         return fundingService.latestRate(instrumentId);
     }
-
     @GetMapping("/rates/history")
     public FundingRateQueryResponse rateHistory(@RequestParam String instrumentId,
                                                 @RequestParam(defaultValue = "100") int limit) {
@@ -42,7 +32,6 @@ public class FundingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/settlements/latest")
     public FundingSettlementResponse latestSettlement(@RequestParam String instrumentId) {
         try {
@@ -51,7 +40,6 @@ public class FundingController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/payments")
     public FundingPaymentQueryResponse payments(@RequestParam long userId,
                                                 @RequestParam(required = false) String instrumentId,
@@ -66,13 +54,11 @@ public class FundingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/admin/rates/latest")
     public FundingRateResponse adminLatestRate(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                @RequestParam String instrumentId) {
         return latestRate(instrumentId);
     }
-
     @GetMapping("/admin/rates/history")
     public FundingRateQueryResponse adminRateHistory(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -86,13 +72,11 @@ public class FundingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/admin/settlements/latest")
     public FundingSettlementResponse adminLatestSettlement(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                            @RequestParam String instrumentId) {
         return latestSettlement(instrumentId);
     }
-
     @GetMapping("/admin/payments")
     public FundingPaymentQueryResponse adminPayments(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -103,19 +87,16 @@ public class FundingController {
             @RequestParam(required = false) String sort) {
         return payments(userId, instrumentId, limit, cursor, sort);
     }
-
     @GetMapping("/admin/runtime-config")
     public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
         return runtimeConfigService.current();
     }
-
     @PostMapping("/admin/run-cycle")
     public FundingService.SettlementCycle runCycle(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
         requireAdmin(adminUserId);
         return fundingService.settleDueRates();
     }
-
     @PostMapping("/admin/runtime-config")
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @RequestBody RuntimeConfigUpdate request) {
@@ -124,15 +105,9 @@ public class FundingController {
                     || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
             Guards.rejectIf(request.paymentPageSize() != null || request.reconcileBatchSize() != null, "paymentPageSize and reconcileBatchSize are not runtime business controls");
-            return runtimeConfigService.update(
-                    adminUserId, request.expectedVersion(),
-                    request.calculationEnabled(),
-                    request.settlementEnabled(),
-                    request.coordinationEnabled(),
-                    request.calculationPublishDelayMs(),
-                    request.settleDelayMs(),
-                    request.settlementBatchSize(),
-                    request.maxPagesPerRun(),
+            return runtimeConfigService.update(adminUserId, request.expectedVersion(), request.calculationEnabled(),
+                    request.settlementEnabled(), request.coordinationEnabled(), request.calculationPublishDelayMs(),
+                    request.settleDelayMs(), request.settlementBatchSize(), request.maxPagesPerRun(),
                     request.maxMarkAgeMs(), request.maxRateAgeMs(), request.leaseDurationMs(), request.reason().trim());
         } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
@@ -140,34 +115,23 @@ public class FundingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
-    public record RuntimeConfigUpdate(
-            Boolean calculationEnabled,
-            Boolean settlementEnabled,
-            Boolean coordinationEnabled,
-            Long calculationPublishDelayMs,
-            Long settleDelayMs,
-            Integer settlementBatchSize,
-            Integer paymentPageSize,
-            Integer maxPagesPerRun,
-            Integer reconcileBatchSize,
+    public record RuntimeConfigUpdate(Boolean calculationEnabled, Boolean settlementEnabled, Boolean coordinationEnabled,
+            Long calculationPublishDelayMs, Long settleDelayMs, Integer settlementBatchSize, Integer paymentPageSize,
+            Integer maxPagesPerRun, Integer reconcileBatchSize,
             Long expectedVersion, Long maxMarkAgeMs, Long maxRateAgeMs, Long leaseDurationMs, String reason) {
     }
-
     private static FundingPageQuery pageQuery(int limit, String cursor, String sort, String field) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         String token = Guards.isBlank(sort) ? field + ".desc" : sort.trim();
         Guards.rejectIf(!token.equals(field + ".asc") && !token.equals(field + ".desc"), "unsupported sort: " + sort);
         return new FundingPageQuery(limit, token.endsWith(".desc"), AdminCursorPage.decodeCursor(cursor));
     }
-
     private static String instrumentId(String value) {
         Guards.requireNonBlank(value, "instrumentId is required");
         String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
         return normalized;
     }
-
     private void requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");

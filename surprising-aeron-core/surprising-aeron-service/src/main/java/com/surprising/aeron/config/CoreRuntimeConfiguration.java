@@ -37,20 +37,16 @@ public record CoreRuntimeConfiguration(
                 : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull)
                         .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
-
     private static void requireRange(String name, int value, int min, int max) {
         CoreGuards.rejectIf(value < min || value > max, "surprising.aeron." + name + " must be in [" + min + "," + max + "]");
     }
-
     public static CoreRuntimeConfiguration standalone() {
         return Binder.get(new StandardEnvironment())
                 .bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class));
     }
-
     public CoreRuntimeConfiguration withSelfTradeAllowedUsers(java.util.Set<Long> users) {
         return new CoreRuntimeConfiguration(laneCompletionSpins, maxPendingMatching, snapshotTimeoutSeconds,
-                ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots,
-                matcherGroupSize, matcherGroupNanos, laneInitialEntities,
+                ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots, matcherGroupSize, matcherGroupNanos, laneInitialEntities,
                 snapshot, users);
     }
 

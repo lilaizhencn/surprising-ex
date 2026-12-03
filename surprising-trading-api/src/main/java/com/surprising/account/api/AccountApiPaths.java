@@ -9,7 +9,6 @@ public final class AccountApiPaths {
     public static final String TRANSFER_IN_PATH = ACCOUNT_ADMIN_BASE_PATH + "/transfers/in";
     public static final String TRANSFER_COMPLETE_PATH = ACCOUNT_ADMIN_BASE_PATH + "/transfers/complete";
     public static final String TRANSFER_PENDING_PATH = ACCOUNT_ADMIN_BASE_PATH + "/transfers/pending";
-
     private AccountApiPaths() {
     }
 }

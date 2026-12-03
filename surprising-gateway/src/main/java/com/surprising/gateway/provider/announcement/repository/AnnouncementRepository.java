@@ -38,7 +38,6 @@ public class AnnouncementRepository {
     private final JpaSqlOperations jdbc;
 
     public AnnouncementRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public AdminRows listAdmin(String status, String query, int offset, int limit) {
         String state = blankToNull(status), phrase = blankToNull(query), like = phrase == null ? null : "%" + phrase + "%";
         String where = " WHERE (?::text IS NULL OR a.status = ?) AND (?::text IS NULL OR EXISTS (SELECT 1 FROM gateway_announcement_translations t WHERE t.announcement_id = a.announcement_id AND (t.title ILIKE ? OR t.summary ILIKE ? OR t.body ILIKE ?)))";
@@ -47,10 +46,8 @@ public class AnnouncementRepository {
                 BASE_ROW, state, state, phrase, like, like, like, limit, offset);
         return new AdminRows(count == null ? 0 : count, rows);
     }
-
     public Optional<BaseRow> find(long id) { return jdbc.queryOptional("SELECT * FROM gateway_announcements WHERE announcement_id=?", BASE_ROW, id); }
     public boolean lockForReading(long id) { return jdbc.queryOptional("SELECT announcement_id FROM gateway_announcements WHERE announcement_id=? FOR SHARE", Long.class, id).isPresent(); }
-
     public long create(Content r, long actorId, Instant now) {
         Long id = jdbc.queryForObject(
                 "INSERT INTO gateway_announcements (category, status, priority, starts_at, expires_at, version, created_by, updated_by, created_at, updated_at) VALUES (?, 'DRAFT', ?, ?, ?, 1, ?, ?, ?, ?) RETURNING announcement_id",
@@ -58,25 +55,20 @@ public class AnnouncementRepository {
         Guards.rejectStateIf(id == null, "announcement ID was not generated");
         return id;
     }
-
     public boolean update(long id, Content r, long expectedVersion, long actorId, Instant now) {
         return jdbc.update("UPDATE gateway_announcements SET category = ?, priority = ?, starts_at = ?, expires_at = ?, status = CASE WHEN status = 'WITHDRAWN' THEN 'DRAFT' ELSE status END, version = version + 1, updated_by = ?, updated_at = ? WHERE announcement_id = ? AND version = ?",
                 r.category(), r.priority(), r.startsAt(), r.expiresAt(), actorId, now, id, expectedVersion) == 1;
     }
-
     public boolean publish(long id, long expectedVersion, long actorId, Instant now) {
         return jdbc.update("UPDATE gateway_announcements SET status = 'PUBLISHED', version = version + 1, updated_by = ?, updated_at = ? WHERE announcement_id = ? AND version = ? AND status IN ('DRAFT','PUBLISHED')", actorId, now, id, expectedVersion) == 1;
     }
-
     public boolean withdraw(long id, long expectedVersion, long actorId, Instant now) {
         return jdbc.update("UPDATE gateway_announcements SET status = 'WITHDRAWN', version = version + 1, updated_by = ?, updated_at = ? WHERE announcement_id = ? AND version = ? AND status <> 'WITHDRAWN'", actorId, now, id, expectedVersion) == 1;
     }
-
     public List<ClientRow> listClient(ClientFilter f, Long userId, int offset, int limit, Instant now) {
         return jdbc.query(CLIENT_SELECT + " ORDER BY a.priority DESC, a.starts_at DESC, a.announcement_id DESC LIMIT ? OFFSET ?",
                 CLIENT_ROW, f.locale(), f.baseLocale(), userId, now, now, f.productLine(), f.productLine(), f.platform(), f.placement(), limit, offset);
     }
-
     public int countClient(ClientFilter f, Long userId, boolean unreadOnly, Instant now) {
         String unread = unreadOnly ? " AND ?::bigint IS NOT NULL AND NOT EXISTS (SELECT 1 FROM gateway_announcement_reads ur WHERE ur.announcement_id = a.announcement_id AND ur.user_id = ?)" : "";
         Object[] args = unreadOnly ? new Object[]{now, now, f.productLine(), f.productLine(), f.platform(), f.placement(), userId, userId}
@@ -84,18 +76,15 @@ public class AnnouncementRepository {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM gateway_announcements a " + CLIENT_WHERE + unread, Integer.class, args);
         return count == null ? 0 : count;
     }
-
     public Optional<ClientRow> findClient(long id, ClientFilter f, Long userId, Instant now) {
         return jdbc.queryOptional(CLIENT_SELECT + " AND a.announcement_id = ? LIMIT 1",
                 CLIENT_ROW, f.locale(), f.baseLocale(), userId, now, now, f.productLine(), f.productLine(), f.platform(), f.placement(), id);
     }
-
     private static BaseRow baseRow(ResultSet rs) throws SQLException {
         return new BaseRow(rs.getLong("announcement_id"), rs.getString("category"), rs.getString("status"),
                 rs.getInt("priority"), JpaSqlOperations.toInstant(rs, "starts_at"), JpaSqlOperations.toInstant(rs, "expires_at"),
                 rs.getLong("version"), rs.getLong("created_by"), rs.getLong("updated_by"),
                 JpaSqlOperations.toInstant(rs, "created_at"), JpaSqlOperations.toInstant(rs, "updated_at"));
     }
-
     private static String blankToNull(String v) { return Guards.isBlank(v) ? null : v.trim(); }
 }

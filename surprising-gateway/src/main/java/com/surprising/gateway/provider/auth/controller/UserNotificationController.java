@@ -6,21 +6,14 @@ import com.surprising.gateway.provider.auth.service.UserNotificationService;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class UserNotificationController {
     private final UserNotificationService notifications;
-
     public UserNotificationController(UserNotificationService notifications) { this.notifications = notifications; }
-
     @GetMapping
     public List<NotificationView> list(
             @CurrentUser long userId,
@@ -33,12 +26,10 @@ public class UserNotificationController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/unread-count")
     public Map<String, Object> unreadCount(@CurrentUser long userId) {
         return Map.of("unreadCount", notifications.countUnread(userId));
     }
-
     @PostMapping("/{notificationId}/read")
     public NotificationView markRead(
             @CurrentUser long userId,
@@ -50,7 +41,6 @@ public class UserNotificationController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/read-all")
     public int markAllRead(@CurrentUser long userId) { return notifications.markAllRead(userId); }
 }

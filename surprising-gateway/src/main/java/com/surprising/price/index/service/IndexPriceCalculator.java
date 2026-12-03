@@ -6,8 +6,7 @@ import com.surprising.price.index.model.SourceQuote;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,11 +15,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class IndexPriceCalculator {
     private final IndexPriceProperties properties;
-
     public IndexPriceCalculator(IndexPriceProperties properties) { this.properties = properties; }
-
-    public IndexPriceEvent calculate(String instrumentId, long sequence, int symbolMinValidSources,
-                                     List<SourceQuote> quotes, Instant now) {
+    public IndexPriceEvent calculate(String instrumentId, long sequence, int symbolMinValidSources, List<SourceQuote> quotes, Instant now) {
         List<SourceQuote> freshnessChecked = quotes.stream()
                 .map(quote -> staleAware(quote, now))
                 .toList();
@@ -69,7 +65,6 @@ public class IndexPriceCalculator {
                 sequence, status, weightedComponents.size(), validCount, configuredWeightTotal(quotes), now, weightedComponents,
                 optionReference(freshnessChecked, weightedComponents));
     }
-
     private com.surprising.price.api.model.PriceApiModels.OptionPriceReference optionReference(
             List<SourceQuote> quotes, List<IndexComponentSnapshot> components) {
         if (properties.getProductLine() != com.surprising.product.api.ProductLine.OPTION) return null;
@@ -86,7 +81,6 @@ public class IndexPriceCalculator {
         }
         return new com.surprising.price.api.model.PriceApiModels.OptionPriceReference(premium, forward, expiry);
     }
-
     private SourceQuote optionOutlierAware(SourceQuote quote, BigDecimal premiumMedian, BigDecimal forwardMedian) {
         if (!quote.healthy()) return quote;
         var reference = quote.optionReference();
@@ -98,13 +92,11 @@ public class IndexPriceCalculator {
                 quote.configuredWeight(), SourceStatus.OUTLIER, reason, quote.sourceTime(), quote.receivedAt(),
                 quote.latencyMillis(), quote.transport(), reference);
     }
-
     private boolean outside(BigDecimal price, BigDecimal median) {
         return median == null || median.signum() <= 0 || price.subtract(median).abs()
                 .divide(median, properties.getCalculation().getScale(), RoundingMode.HALF_UP)
                 .compareTo(properties.getCalculation().getOutlierThreshold()) > 0;
     }
-
     private SourceQuote staleAware(SourceQuote quote, Instant now) {
         if (!quote.healthy() || quote.sourceTime() == null) { return quote; }
         if (Duration.between(quote.sourceTime(), now).compareTo(properties.getCalculation().getMaxSourceAge()) > 0) {
@@ -114,7 +106,6 @@ public class IndexPriceCalculator {
         }
         return quote;
     }
-
     private SourceQuote outlierAware(SourceQuote quote, BigDecimal median) {
         if (!quote.healthy() || median == null || median.signum() <= 0) { return quote; }
         BigDecimal deviation = quote.price().subtract(median).abs()
@@ -127,13 +118,11 @@ public class IndexPriceCalculator {
         }
         return quote;
     }
-
     private IndexComponentSnapshot toComponent(SourceQuote quote, BigDecimal effectiveWeight) {
         return new IndexComponentSnapshot(quote.source(), quote.sourceSymbol(), quote.price(), quote.bidPrice(),
                 quote.askPrice(), quote.configuredWeight(), effectiveWeight, quote.status(), quote.reason(),
                 quote.sourceTime(), quote.receivedAt(), quote.latencyMillis(), quote.transport());
     }
-
     private BigDecimal median(List<BigDecimal> values) {
         if (values.isEmpty()) { return null; }
         List<BigDecimal> sorted = values.stream().sorted(Comparator.naturalOrder()).toList();
@@ -142,7 +131,6 @@ public class IndexPriceCalculator {
         return sorted.get(middle - 1).add(sorted.get(middle))
                 .divide(BigDecimal.valueOf(2), properties.getCalculation().getScale(), RoundingMode.HALF_UP);
     }
-
     private BigDecimal configuredWeightTotal(List<SourceQuote> quotes) {
         return quotes.stream()
                 .map(SourceQuote::configuredWeight)

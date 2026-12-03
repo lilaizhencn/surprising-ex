@@ -11,13 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -27,13 +21,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminTradingMaintenanceController {
     private static final Pattern ADMIN_PATTERN = Pattern.compile("[1-9][0-9]{0,18}");
     private static final Pattern DECIMAL_INT_PATTERN = Pattern.compile("0|[1-9][0-9]*");
-
     private final MaintenanceService maintenanceService;
-
     public AdminTradingMaintenanceController(MaintenanceService maintenanceService) {
         this.maintenanceService = maintenanceService;
     }
-
     @GetMapping("/api/v1/admin/trading/orders/maintenance/preview")
     public MaintenanceService.Preview maintenancePreview(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -48,7 +39,6 @@ public class AdminTradingMaintenanceController {
         nonnegative(afterUserId, "invalid user cursor");
         return maintenanceService.preview(instrumentId, userId, afterUserId);
     }
-
     @GetMapping("/api/v1/admin/trading/orders/maintenance")
     public List<MaintenanceTask> maintenanceList(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -59,7 +49,6 @@ public class AdminTradingMaintenanceController {
         nonnegative(beforeId, "invalid cursor");
         return maintenanceService.list(beforeId);
     }
-
     @PostMapping("/api/v1/admin/trading/orders/maintenance")
     public MaintenanceTask maintenanceCreate(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -78,7 +67,6 @@ public class AdminTradingMaintenanceController {
         return maintenanceService.create(verifiedAdmin, new MaintenanceCommand(request.requestId(),
                 request.instrumentId(), userId, request.mode(), priceTicks, request.reason().trim()));
     }
-
     @GetMapping("/api/v1/admin/trading/orders/maintenance/{id}/actions")
     public List<MaintenanceAction> maintenanceActions(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -90,7 +78,6 @@ public class AdminTradingMaintenanceController {
         positiveId(id);
         return maintenanceService.actions(id, Objects.requireNonNullElse(afterKey, ""));
     }
-
     @PostMapping("/api/v1/admin/trading/orders/maintenance/{id}/release")
     public MaintenanceTask maintenanceRelease(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -101,7 +88,6 @@ public class AdminTradingMaintenanceController {
         positiveId(id);
         return maintenanceService.release(id);
     }
-
     @PostMapping("/api/v1/admin/trading/orders/maintenance/{id}/retry")
     public MaintenanceTask maintenanceRetry(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -112,7 +98,6 @@ public class AdminTradingMaintenanceController {
         positiveId(id);
         return maintenanceService.retry(id);
     }
-
     @GetMapping("/api/v1/admin/trading/orders/maintenance/{id}")
     public MaintenanceTask maintenanceGet(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -123,7 +108,6 @@ public class AdminTradingMaintenanceController {
         positiveId(id);
         return maintenanceService.get(id);
     }
-
     private void authorizeMaintenance(String admin, String header, ProductLine productLine) {
         if (admin == null || !ADMIN_PATTERN.matcher(admin).matches()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "trusted admin identity is required");
@@ -132,7 +116,6 @@ public class AdminTradingMaintenanceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "explicit matching product line is required");
         }
     }
-
     private static long parseDecimalLong(String value) {
         if (Guards.isBlank(value)) { return 0; }
         if (!DECIMAL_INT_PATTERN.matcher(value).matches()) {
@@ -144,15 +127,12 @@ public class AdminTradingMaintenanceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "identifiers and prices exceed 64-bit range", ex);
         }
     }
-
     private static void positiveId(long id) {
         if (id <= 0) { badRequest("maintenance task id must be positive"); }
     }
-
     private static void nonnegative(long value, String message) {
         if (value < 0) { badRequest(message); }
     }
-
     private static void badRequest(String message) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }

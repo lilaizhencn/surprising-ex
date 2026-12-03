@@ -29,18 +29,15 @@ public final class OptionQuoteService {
     private final Clock clock;
     // 每合约仅保留一个不可变源事件；Kafka 写、HTTP 读，过期/结束条目由 prune 清除。
     private final ConcurrentHashMap<String, MarkPricePublishedEvent> latest = new ConcurrentHashMap<>();
-
     @Autowired
     public OptionQuoteService(InstrumentSnapshotCache instruments, CandlestickProperties properties) {
         this(instruments, Clock.systemUTC());
         Guards.rejectIf(properties.getProductLine() != ProductLine.OPTION, "option market view requires OPTION product");
     }
-
     public OptionQuoteService(InstrumentSnapshotCache instruments, Clock clock) {
         this.instruments = instruments;
         this.clock = clock;
     }
-
     @EventListener
     public void onPrice(PricePublishedEvent publication) {
         if (publication == null || publication.eventType() != PriceEventType.MARK_PRICE
@@ -50,12 +47,9 @@ public final class OptionQuoteService {
         var mark = publication.markPrice();
         accept(InstrumentIds.parse(mark.result().instrumentId()), mark);
     }
-
     public void accept(int instrumentId, MarkPricePublishedEvent publication) {
         var mark = publication.result();
-        if (mark.productLine() != ProductLine.OPTION || mark.sequence() <= 0 || mark.instrumentChangeId() <= 0
-                || !Integer.toString(instrumentId).equals(mark.instrumentId()))
-            throw new IllegalArgumentException("option price identity mismatch");
+        Guards.rejectIf(mark.productLine() != ProductLine.OPTION || mark.sequence() <= 0 || mark.instrumentChangeId() <= 0 || !Integer.toString(instrumentId).equals(mark.instrumentId()), "option price identity mismatch");
         var instrument = instruments.current(ProductLine.OPTION, instrumentId).orElse(null);
         if (!active(instrument, clock.instant())) return;
         latest.compute(mark.instrumentId(), (id, previous) -> previous == null
@@ -63,7 +57,6 @@ public final class OptionQuoteService {
                 || mark.instrumentChangeId() == previous.result().instrumentChangeId() && mark.sequence() > previous.result().sequence()
                 ? publication : previous);
     }
-
     public OptionQuote quote(int id) {
         String instrumentId = Integer.toString(id);
         if (!instruments.initialized(ProductLine.OPTION)) throw unavailable();
@@ -117,7 +110,6 @@ public final class OptionQuoteService {
                 intrinsic, mark.eventTime(), validUntil, Long.toString(mark.sequence()),
                 "BLACK_76_ZERO_RATE_ACT_365", BigDecimal.ONE, "PER_UNDERLYING_UNIT", greeks);
     }
-
     public void prune() {
         var now = clock.instant();
         latest.forEach((id, value) -> {
@@ -126,7 +118,6 @@ public final class OptionQuoteService {
                     || instrument.changeId() > value.result().instrumentChangeId()) latest.remove(id, value);
         });
     }
-
     private static boolean active(InstrumentResponse instrument, Instant now) {
         return instrument != null && instrument.contractType() == ContractType.VANILLA_OPTION
                 && instrument.status() != null && java.util.Set.of(InstrumentStatus.PRE_TRADING, InstrumentStatus.TRADING,

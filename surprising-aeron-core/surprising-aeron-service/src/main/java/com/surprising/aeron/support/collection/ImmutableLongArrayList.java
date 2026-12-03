@@ -17,12 +17,10 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         implements RandomAccess, com.surprising.aeron.support.collection.PrimitiveLongView {
     private static final ImmutableLongArrayList EMPTY = new ImmutableLongArrayList(new long[0]);
     private final long[] values;
-
     public static ImmutableLongArrayList takeOwnership(long[] values) {
         if (values == null || values.length == 0) return EMPTY;
         return new ImmutableLongArrayList(values);
     }
-
     public static ImmutableLongArrayList empty() { return EMPTY; }
 
     /** 短期命令页或结果的只追加构建器，保存 long 数组及有效长度。 */
@@ -45,27 +43,19 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
             return takeOwnership(size == values.length ? values : Arrays.copyOf(values, size));
         }
     }
-
     public long valueAt(int index) { return values[index]; }
-
     @Override public int primitiveSize() { return values.length; }
     @Override public long primitiveValueAt(int index) { return values[index]; }
-
     public boolean containsLong(long value) {
         for (long candidate : values) if (candidate == value) return true;
         return false;
     }
-
     public long[] toPrimitiveArray() { return values.clone(); }
-
     public void forEachLong(LongConsumer consumer) { for (long value : values) consumer.accept(value); }
-
     @Override
     public Long get(int index) { return values[index]; }
-
     @Override
     public int size() { return values.length; }
-
     @Override
     public boolean contains(Object value) {
         if (!(value instanceof Long number)) return false;
@@ -73,17 +63,14 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         for (long candidate : values) if (candidate == expected) return true;
         return false;
     }
-
     @Override
     public Object[] toArray() {
         Long[] boxed = new Long[values.length];
         for (int index = 0; index < values.length; index++) boxed[index] = values[index];
         return boxed;
     }
-
     @Override
     public <T> T[] toArray(T[] destination) { return super.toArray(destination); }
-
     @Override
     public boolean containsAll(Collection<?> collection) {
         for (Object value : collection) if (!contains(value)) return false;

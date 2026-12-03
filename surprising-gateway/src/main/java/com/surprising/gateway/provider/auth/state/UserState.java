@@ -24,17 +24,13 @@ public record UserState(long userId, String username, String email, String displ
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey) {
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, false, null, null, null);
     }
-
     public UserState(long userId, String username, String email, String displayName, Instant createdAt,
                      String status, List<String> roles, List<String> permissions,
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound) {
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, telegramBound, null, null, null);
     }
-
     public boolean subAccountFrozen() { return "FROZEN".equalsIgnoreCase(subAccountStatus); }
-
     public boolean subAccountReadOnly() { return "READONLY".equalsIgnoreCase(subAccountPermissions); }
-
     Map<String, String> toFields() {
         var fields = new HashMap<String, String>();
         if (username != null) fields.put("username", username);
@@ -54,7 +50,6 @@ public record UserState(long userId, String username, String email, String displ
         fields.put("subAccountParentUserId", subAccountParentUserId == null || subAccountParentUserId <= 0 ? "" : Long.toString(subAccountParentUserId));
         return fields;
     }
-
     static UserState fromFields(long userId, Map<String, String> fields) {
         String status=fields.get("status");
         Guards.rejectIf(status==null || !Set.of("NORMAL","FROZEN","TRADE_DISABLED","WITHDRAW_DISABLED").contains(status), "invalid user auth state");
@@ -69,15 +64,12 @@ public record UserState(long userId, String username, String email, String displ
                 new LinkedHashSet<>(split(fields.get("blockedDevices"))), "1".equals(fields.get("hasApiKey")), "1".equals(fields.get("telegramBound")),
                 subStatus, subPermissions, parseParent(fields.get("subAccountParentUserId")));
     }
-
     private static Long parseParent(String value) {
         if (Guards.isBlank(value)) return null;
         long parent = Long.parseLong(value);
         return parent > 0 ? parent : null;
     }
-
     private static String emptyToNull(String value) { return Guards.isBlank(value) ? null : value; }
-
     private static List<String> split(String value) {
         if (Guards.isEmpty(value)) return List.of();
         return Arrays.asList(value.split(","));

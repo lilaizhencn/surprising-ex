@@ -35,9 +35,7 @@ public final class CommandResultLog {
     private int size;
     private long commandResultBytes;
     private long nextResultRetentionSequence;
-
     public CommandResultLog(LinkedHashMap<UUID, StoredResult> results) { this(results, null); }
-
     public CommandResultLog(LinkedHashMap<UUID, StoredResult> results, ResponseSlotPool responseSlotPool) {
         this.responseSlotPool = responseSlotPool;
         for (int index = 0; index < TABLE_CAPACITY; index++) {
@@ -51,32 +49,24 @@ public final class CommandResultLog {
         commandResultBytes = commandResultLogBytes(results);
         nextResultRetentionSequence = nextRetentionSequence(results);
     }
-
     public boolean isEmpty() { return size == 0; }
-
     public StoredResult get(long most, long least) {
         if (size == 0) return null;
         return results[locate(most, least)];
     }
-
     public StoredResult get(UUID id) {
         if (id == null) return null;
         return get(id.getMostSignificantBits(), id.getLeastSignificantBits());
     }
-
-    public CoreResponse duplicateResponse(StoredResult duplicate, CommandFingerprint fingerprint,
-                                   long appliedCommandCount) {
+    public CoreResponse duplicateResponse(StoredResult duplicate, CommandFingerprint fingerprint, long appliedCommandCount) {
         if (!duplicate.fingerprint.equals(fingerprint)) {
             return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
                     CoreResultCode.IDEMPOTENCY_CONFLICT, appliedCommandCount, EMPTY_RESPONSE_DATA);
         }
         if (responseSlotPool != null) responseSlotPool.retain(duplicate.responseDataUnsafe());
-        return CoreResponse.owned(ResponseStatus.DUPLICATE,
-                duplicate.status(), duplicate.resultCode(), duplicate.appliedCommandCount(),
-                duplicate.responseDataUnsafe(),
-                duplicate.responseDataOffsetUnsafe(), duplicate.responseDataLength());
+        return CoreResponse.owned(ResponseStatus.DUPLICATE, duplicate.status(), duplicate.resultCode(), duplicate.appliedCommandCount(),
+                duplicate.responseDataUnsafe(), duplicate.responseDataOffsetUnsafe(), duplicate.responseDataLength());
     }
-
     public Map<UUID, StoredResult> entries() {
         ArrayList<Integer> slots = new ArrayList<>(size);
         for (int slot = 0; slot < TABLE_CAPACITY; slot++) if (results[slot] != null) slots.add(slot);
@@ -85,7 +75,6 @@ public final class CommandResultLog {
         for (int slot : slots) snapshot.put(new UUID(commandIdMost[slot], commandIdLeast[slot]), results[slot]);
         return Collections.unmodifiableMap(snapshot);
     }
-
     static long commandResultLogBytes(Map<UUID, StoredResult> results) {
         long bytes = 0;
         for (Map.Entry<UUID, StoredResult> entry : results.entrySet()) {
@@ -93,11 +82,9 @@ public final class CommandResultLog {
         }
         return bytes;
     }
-
     static long resultEntryBytes(StoredResult result) {
         return Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, result.responseDataLength());
     }
-
     static long nextRetentionSequence(Map<UUID, StoredResult> results) {
         long next = 1;
         for (StoredResult result : results.values()) {
@@ -105,38 +92,27 @@ public final class CommandResultLog {
         }
         return next;
     }
-
     public static void validateResultLedger(Map<UUID, StoredResult> results) {
         CoreGuards.rejectIf(results == null || results.size() > MAX_IDEMPOTENCY_RESULTS, "invalid result ledger count");
         long bytes = commandResultLogBytes(results);
         long previousRetentionSequence = 0;
         for (Map.Entry<UUID, StoredResult> entry : results.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null
-                    || entry.getValue().retentionSequence() <= previousRetentionSequence) {
-                throw new IllegalArgumentException("invalid result ledger retention metadata");
-            }
+            CoreGuards.rejectIf(entry.getKey() == null || entry.getValue() == null || entry.getValue().retentionSequence() <= previousRetentionSequence, "invalid result ledger retention metadata");
             previousRetentionSequence = entry.getValue().retentionSequence();
         }
         CoreGuards.rejectIf(bytes > MAX_RESULT_LEDGER_BYTES, "result ledger exceeds byte bound");
     }
-
     public void storeOwnedResult(UUID commandId, CommandFingerprint fingerprint, ResponseStatus status,
-                          CoreResultCode resultCode, long appliedCommandCount,
-                          byte[] responseData) {
+                          CoreResultCode resultCode, long appliedCommandCount, byte[] responseData) {
         java.util.Objects.requireNonNull(commandId, "command id");
         storeOwnedResult(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(),
-                fingerprint, status, resultCode, appliedCommandCount, responseData, 0,
-                responseData == null ? 0 : responseData.length);
+                fingerprint, status, resultCode, appliedCommandCount, responseData, 0, responseData == null ? 0 : responseData.length);
     }
-
     public void storeOwnedResult(long commandIdMsb, long commandIdLsb, CommandFingerprint fingerprint, ResponseStatus status,
-                          CoreResultCode resultCode, long appliedCommandCount,
-                          byte[] responseData) {
-        storeOwnedResult(commandIdMsb, commandIdLsb, fingerprint, status, resultCode, appliedCommandCount,
-                responseData, 0,
+                          CoreResultCode resultCode, long appliedCommandCount, byte[] responseData) {
+        storeOwnedResult(commandIdMsb, commandIdLsb, fingerprint, status, resultCode, appliedCommandCount, responseData, 0,
                 responseData == null ? 0 : responseData.length);
     }
-
     public void storeOwnedResult(long commandIdMsb, long commandIdLsb, CommandFingerprint fingerprint, ResponseStatus status,
                           CoreResultCode resultCode, long appliedCommandCount,
                           byte[] responseData, int responseOffset, int responseLength) {
@@ -186,7 +162,6 @@ public final class CommandResultLog {
             remove(oldest);
         }
     }
-
     private void put(UUID id, StoredResult value) {
         int slot = locate(id.getMostSignificantBits(), id.getLeastSignificantBits());
         CoreGuards.rejectStateIf(freeRecordCount == 0, "result commit ring is full");
@@ -198,7 +173,6 @@ public final class CommandResultLog {
         enqueueRetentionSlot(slot);
         size++;
     }
-
     private int locate(long most, long least) {
         int slot = hash(most, least);
         while (results[slot] != null) {
@@ -207,7 +181,6 @@ public final class CommandResultLog {
         }
         return slot;
     }
-
     private int oldestSlot(long protectedMost, long protectedLeast) {
         for (int offset = 0; offset < RETENTION_CAPACITY && retentionHead + offset < retentionTail; offset++) {
             int slot = retentionSlots[(retentionHead + offset) & (RETENTION_CAPACITY - 1)];
@@ -217,7 +190,6 @@ public final class CommandResultLog {
         }
         return -1;
     }
-
     private void remove(int slot) {
         StoredResult removed = results[slot];
         if (responseSlotPool != null && removed != null) responseSlotPool.releaseLedger(removed.responseDataUnsafe());
@@ -244,7 +216,6 @@ public final class CommandResultLog {
         freeRecordSlots[freeRecordCount++] = removed.ringSlot;
         advanceRetentionHead();
     }
-
     private void enqueueRetentionSlot(int slot) {
         advanceRetentionHead();
         if (retentionTail - retentionHead >= RETENTION_CAPACITY) compactRetentionQueue();
@@ -252,13 +223,11 @@ public final class CommandResultLog {
         retentionSlots[position & (RETENTION_CAPACITY - 1)] = slot;
         retentionPositions[slot] = position;
     }
-
     private void advanceRetentionHead() {
         while (retentionHead < retentionTail && retentionSlots[retentionHead & (RETENTION_CAPACITY - 1)] < 0) {
             retentionHead++;
         }
     }
-
     private void compactRetentionQueue() {
         int count = 0;
         int pending = retentionTail - retentionHead;
@@ -271,7 +240,6 @@ public final class CommandResultLog {
         }
         retentionTail = retentionHead + count;
     }
-
     private static int hash(long most, long least) {
         long value = most * 0x9E3779B97F4A7C15L + least;
         value ^= value >>> 33;
@@ -302,22 +270,17 @@ public final class CommandResultLog {
             resultCode = null;
             responseData = TradingCore.EMPTY_RESPONSE_DATA;
         }
-        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
-                     long appliedCommandCount,
+        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
                      byte[] responseData, long retentionSequence) {
             this(fingerprint, status, resultCode, appliedCommandCount, responseData, retentionSequence, false);
         }
-        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
-                     long appliedCommandCount,
+        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
                      byte[] responseData, long retentionSequence, boolean ownedResponseData) {
             this(fingerprint, status, resultCode, appliedCommandCount,
-                    responseData, 0, responseData == null ? 0 : responseData.length, retentionSequence,
-                    ownedResponseData);
+                    responseData, 0, responseData == null ? 0 : responseData.length, retentionSequence, ownedResponseData);
         }
-        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
-                     long appliedCommandCount,
-                     byte[] responseData, int responseOffset, int responseLength,
-                     long retentionSequence, boolean ownedResponseData) {
+        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
+                     byte[] responseData, int responseOffset, int responseLength, long retentionSequence, boolean ownedResponseData) {
             this.ringSlot = -1;
             if (fingerprint == null || status == null || resultCode == null || appliedCommandCount < 0
                     || retentionSequence < 0 || responseOffset < 0
@@ -329,10 +292,8 @@ public final class CommandResultLog {
             set(fingerprint, status, resultCode, appliedCommandCount,
                     responseData, responseOffset, responseLength, retentionSequence, ownedResponseData);
         }
-        private void set(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
-                          long appliedCommandCount,
-                          byte[] responseData, int responseOffset, int responseLength,
-                          long retentionSequence, boolean ownedResponseData) {
+        private void set(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
+                          byte[] responseData, int responseOffset, int responseLength, long retentionSequence, boolean ownedResponseData) {
             if (fingerprint == null || status == null || resultCode == null || appliedCommandCount < 0
                     || retentionSequence < 0 || responseOffset < 0
                     || responseLength < 0 || responseData == null
@@ -355,16 +316,14 @@ public final class CommandResultLog {
                 this.responseOffset = responseOffset;
                 this.responseLength = responseLength;
             } else {
-                this.responseData = java.util.Arrays.copyOfRange(normalized, responseOffset,
-                        responseOffset + responseLength);
+                this.responseData = java.util.Arrays.copyOfRange(normalized, responseOffset, responseOffset + responseLength);
                 this.responseOffset = 0;
                 this.responseLength = responseLength;
             }
             this.retentionSequence = retentionSequence;
         }
         private void copyFrom(StoredResult other) {
-            set(other.fingerprint, other.status, other.resultCode, other.appliedCommandCount,
-                    other.responseData, other.responseOffset,
+            set(other.fingerprint, other.status, other.resultCode, other.appliedCommandCount, other.responseData, other.responseOffset,
                     other.responseLength, other.retentionSequence, true);
         }
         public CommandFingerprint fingerprint() { return fingerprint.immutableValue(); }

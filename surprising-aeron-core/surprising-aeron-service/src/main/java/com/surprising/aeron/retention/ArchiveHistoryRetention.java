@@ -21,17 +21,14 @@ public final class ArchiveHistoryRetention {
     public static final int TRADING_SERVICE_ID = 0;
     private static final int EXPORT_CHECKPOINT_MAGIC = 0x54584331;
     private static final int EXPORT_CHECKPOINT_HASH_BYTES = 32;
-
     private ArchiveHistoryRetention() {}
-
     public record Snapshot(long logPosition, long timestampMillis, int serviceId, boolean valid) {}
 
     /**
      * @param exportedLogPosition durable trade-export cursor, or {@code null} when that cursor is unknown
      * @return the command-log position that may be purged up to, or {@code -1} when nothing may be removed
      */
-    public static long commandLogPurgePosition(List<Snapshot> snapshots, Long exportedLogPosition,
-                                               long nowMillis, Duration retention) {
+    public static long commandLogPurgePosition(List<Snapshot> snapshots, Long exportedLogPosition, long nowMillis, Duration retention) {
         if (exportedLogPosition == null || exportedLogPosition <= 0 || retention == null || retention.isZero()
                 || retention.isNegative() || nowMillis < 0) {
             return -1;
@@ -45,7 +42,6 @@ public final class ArchiveHistoryRetention {
         if (purgePosition > newestRecoverable) purgePosition = newestRecoverable;
         return purgePosition > 0 ? purgePosition : -1;
     }
-
     public static long readExportLogPosition(Path checkpoint) throws IOException {
         ByteBuffer header = ByteBuffer.allocate(4096).order(ByteOrder.BIG_ENDIAN);
         try (FileChannel channel = FileChannel.open(checkpoint, StandardOpenOption.READ)) {
@@ -79,20 +75,17 @@ public final class ArchiveHistoryRetention {
             return position;
         }
     }
-
     private static long newestCompleteSnapshot(List<Snapshot> snapshots) {
         return completeSnapshots(snapshots).stream().max(Comparator.comparingLong(Snapshot::logPosition))
                 .map(Snapshot::logPosition)
                 .orElse(-1L);
     }
-
     private static long newestPositionAtOrBefore(List<Snapshot> snapshots, long cutoffMillis) {
         return completeSnapshots(snapshots).stream().filter(snapshot -> snapshot.timestampMillis() <= cutoffMillis)
                 .max(Comparator.comparingLong(Snapshot::logPosition))
                 .map(Snapshot::logPosition)
                 .orElse(-1L);
     }
-
     private static List<Snapshot> completeSnapshots(List<Snapshot> snapshots) {
         Map<Long, List<Snapshot>> byPosition = new HashMap<>();
         for (Snapshot snapshot : snapshots) {

@@ -14,15 +14,12 @@ public final class MarketInputs {
     private final org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<CoreInstrument> instruments;
     private final org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<MarkPrice> marks;
     final java.util.Map<String, Integer> assetIds;
-
     private MarketInputs(org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<CoreInstrument> instruments,
-            org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<MarkPrice> marks,
-            java.util.Map<String, Integer> assetIds) {
+            org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<MarkPrice> marks, java.util.Map<String, Integer> assetIds) {
         this.instruments = instruments;
         this.marks = marks;
         this.assetIds = java.util.Map.copyOf(assetIds);
     }
-
     public static MarketInputs capture(AccountBook accountBook, IdIndex identities, Iterable<String> instrumentIds) {
         var instruments = new org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<CoreInstrument>();
         var marks = new org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap<MarkPrice>();
@@ -38,7 +35,6 @@ public final class MarketInputs {
         }
         return new MarketInputs(instruments, marks, assets);
     }
-
     CoreInstrument instrument(int symbolId) { return instruments.get(symbolId); }
     MarkPrice mark(int symbolId) { return marks.get(symbolId); }
 }

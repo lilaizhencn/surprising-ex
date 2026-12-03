@@ -5,8 +5,7 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import java.util.Arrays;
 import lombok.Getter;
 import lombok.experimental.Accessors;
-import org.agrona.collections.Long2LongHashMap;
-import org.agrona.collections.Long2ObjectHashMap;
+import org.agrona.collections.*;
 import org.eclipse.collections.api.block.procedure.primitive.LongProcedure;
 import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
@@ -35,16 +34,12 @@ public final class ClientOrderIdRegistry {
     private Long2LongHashMap unlinkingClientOrders;
     private long unlinkingOrderId;
     private final LongProcedure unlinkClientOrder = this::unlinkClientOrder;
-
     public ClientOrderIdRegistry(AccountPartition lane) { this(lane, 16); }
-
     public ClientOrderIdRegistry(AccountPartition lane, int initialEntityCapacity) {
         this.lane = java.util.Objects.requireNonNull(lane, "lane");
         this.clientOrderIndex = new LongObjectHashMap<>(initialEntityCapacity);
     }
-
     private void assertOwner() { lane.assertOwner(); }
-
     public long prepare(long key, long userId, String name, boolean retain) {
         assertOwner();
         int row = row(key);
@@ -56,20 +51,17 @@ public final class ClientOrderIdRegistry {
         insert(key, userId, name, 1);
         return -key;
     }
-
     public long find(long key, long userId, String name) {
         assertOwner();
         int row = row(key);
         return row >= 0 && users[row] == userId && names[row].equals(name) ? key : 0;
     }
-
     public String name(long key, long userId) {
         assertOwner();
         int row = row(key);
         CoreGuards.rejectIf(row < 0 || users[row] != userId, "unknown runtime client key: " + userId + '/' + key);
         return names[row];
     }
-
     public void rollback(long key, long userId, String name) {
         assertOwner();
         int row = row(key);
@@ -77,13 +69,11 @@ public final class ClientOrderIdRegistry {
         requireIdentity(row, userId, name);
         releaseRow(key, row);
     }
-
     public void release(long key, long userId) {
         assertOwner();
         int row = row(key);
         if (row >= 0 && users[row] == userId) releaseRow(key, row);
     }
-
     public void releaseOrderClientIdentities(IdIndex identities, long orderId, long userId) {
         assertOwner();
         CoreGuards.rejectStateIf(releasingClientIdentities != null, "nested terminal client identity release");
@@ -92,11 +82,9 @@ public final class ClientOrderIdRegistry {
         try { clientKeysByOrderId.forEach(orderId, releaseClientIdentity); }
         finally { releasingClientIdentities = null; releasingClientUser = 0; }
     }
-
     private void releaseClientIdentity(long clientKey) {
         releasingClientIdentities.releaseClientKeyInLane(lane, releasingClientUser, clientKey);
     }
-
     public void removeClientOrdersForOrder(long userId, long orderId) {
         assertOwner();
         CoreGuards.rejectStateIf(unlinkingClientOrders != null, "nested client order unlink");
@@ -109,17 +97,13 @@ public final class ClientOrderIdRegistry {
         }
         clientKeysByOrderId.remove(orderId);
     }
-
     private void unlinkClientOrder(long clientKey) {
         if (unlinkingClientOrders.get(clientKey) == unlinkingOrderId) unlinkingClientOrders.remove(clientKey);
     }
-
     private void requireIdentity(int row, long userId, String name) {
         CoreGuards.rejectStateIf(users[row] != userId || !names[row].equals(name), "deterministic client identity collision");
     }
-
     private int row(long key) { return (int) rowsByKey.get(key) - 1; }
-
     private void insert(long key, long userId, String name, long count) {
         CoreGuards.rejectIf(key <= 0 || userId <= 0 || CoreGuards.isBlank(name) || count <= 0, "invalid client identity");
         CoreGuards.rejectStateIf(rowsByKey.containsKey(key), "duplicate imported client identity");
@@ -140,7 +124,6 @@ public final class ClientOrderIdRegistry {
         references[row] = count;
         publishedCount++;
     }
-
     private void releaseRow(long key, int row) {
         CoreGuards.rejectStateIf(references[row] <= 0, "client identity released twice");
         if (--references[row] != 0) return;

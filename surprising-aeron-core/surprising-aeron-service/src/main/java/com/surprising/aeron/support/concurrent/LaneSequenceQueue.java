@@ -8,7 +8,6 @@ public final class LaneSequenceQueue {
     private long consumerCursor, observedProducer;
     private final PaddedSequence producerSequence = new PaddedSequence();
     private final PaddedSequence consumerSequence = new PaddedSequence();
-
     public LaneSequenceQueue(int requestedCapacity) {
         CoreGuards.rejectIf(requestedCapacity <= 0, "ready queue capacity must be positive");
         int capacity = 1;
@@ -16,7 +15,6 @@ public final class LaneSequenceQueue {
         sequences = new long[capacity];
         indexMask = capacity - 1;
     }
-
     public void publish(long coreSequence) {
         CoreGuards.rejectIf(coreSequence <= 0, "core sequence must be positive");
         long next = producerSequence.value;
@@ -24,7 +22,6 @@ public final class LaneSequenceQueue {
         sequences[(int) next & indexMask] = coreSequence;
         producerSequence.value = next + 1;
     }
-
     public long poll() {
         long next = consumerCursor;
         if (!hasPending()) return 0;
@@ -36,15 +33,12 @@ public final class LaneSequenceQueue {
         consumerSequence.value = consumerCursor;
         return coreSequence;
     }
-
     private boolean hasPending() {
         if (consumerCursor < observedProducer) return true;
         observedProducer = producerSequence.value;
         return consumerCursor < observedProducer;
     }
-
     boolean hasCapacity() { return producerSequence.value - consumerSequence.value < sequences.length; }
-
     int capacity() { return sequences.length; }
 
     /** 保存已发布或已消费位置的 volatile 游标槽。 */

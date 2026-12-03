@@ -30,7 +30,6 @@ public class MarketSummaryService {
     private record WindowKey(ProductLine productLine, int instrumentId) {}
     private record MinuteSlot(BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close,
                               BigDecimal volume, BigDecimal quoteVolume) {}
-
     private static final class DayWindow {
         private final ReentrantLock lock = new ReentrantLock();
         private final NavigableMap<Long, MinuteSlot> slots = new TreeMap<>();
@@ -43,8 +42,7 @@ public class MarketSummaryService {
                 long startMinute = currentMinute - Math.max(0, samples.size() - 1);
                 for (int i = 0; i < samples.size(); i++) {
                     Sample s = samples.get(i);
-                    slots.put(startMinute + i, new MinuteSlot(
-                            s.open(), s.high(), s.low(), s.close(), s.volume(), s.quoteVolume()));
+                    slots.put(startMinute + i, new MinuteSlot(s.open(), s.high(), s.low(), s.close(), s.volume(), s.quoteVolume()));
                 }
                 evictBefore(currentMinute - DAY_MINUTES);
                 initialized = true;
@@ -95,11 +93,8 @@ public class MarketSummaryService {
             while (!slots.isEmpty() && slots.firstKey() < minMinuteInclusive) { slots.pollFirstEntry(); }
         }
     }
-
     public MarketSummaryService(MarketSummaryRepository repository) { this.repository = repository; }
-
-    public Map<Integer, Summary> summaries(com.surprising.product.api.ProductLine productLine,
-                                           List<Integer> instrumentIds, Instant now) {
+    public Map<Integer, Summary> summaries(com.surprising.product.api.ProductLine productLine, List<Integer> instrumentIds, Instant now) {
         if (instrumentIds.isEmpty()) return Map.of();
         var ids = instrumentIds.stream().distinct().sorted().toList();
         var cached = cachedSummaries.get(productLine);
@@ -135,8 +130,7 @@ public class MarketSummaryService {
             return;
         }
         DayWindow window = dayWindows.computeIfAbsent(new WindowKey(productLine, instrumentId), ignored -> new DayWindow());
-        window.upsert(openTimeMillis, open, high, low, close,
-                Objects.requireNonNullElse(volume, BigDecimal.ZERO),
+        window.upsert(openTimeMillis, open, high, low, close, Objects.requireNonNullElse(volume, BigDecimal.ZERO),
                 Objects.requireNonNullElse(quoteVolume, BigDecimal.ZERO));
     }
 
@@ -150,7 +144,6 @@ public class MarketSummaryService {
         }
         return window.summarize(now.toEpochMilli());
     }
-
     static Summary summarize(List<Sample> rows) {
         BigDecimal open = rows.getFirst().open();
         BigDecimal close = rows.getLast().close();

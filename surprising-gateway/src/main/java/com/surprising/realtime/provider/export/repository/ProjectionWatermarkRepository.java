@@ -10,9 +10,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProjectionWatermarkRepository {
     private final JpaSqlOperations jdbc;
-
     public ProjectionWatermarkRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void advanceWatermark(ProductLine product, long exportSequence) {
         jdbc.update("INSERT INTO projection_watermarks(product_line,last_export_sequence) VALUES (?,?) ON CONFLICT (product_line) DO UPDATE SET last_export_sequence=EXCLUDED.last_export_sequence,updated_at=now() WHERE projection_watermarks.last_export_sequence < EXCLUDED.last_export_sequence",
                 product, exportSequence);

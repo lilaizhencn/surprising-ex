@@ -9,23 +9,14 @@ public interface OrderResultTarget {
     long resultOrderId(int index);
     long resultOriginalOrderId(int index);
     void resultOrder(int index, Order order, String instrumentId);
-
     default boolean captureUnchangedResults() { return false; }
-
     default boolean resultPrepared(int index) { return false; }
-
     void prepareResponse();
-
     default void matcherResult(int index, boolean accepted) { }
-
     byte[] preparedResponse();
-
     int preparedResponseLength();
-
     default boolean includeTerminalAfterImage() { return false; }
-
-    static void capture(OrderResultTarget target, AccountPartitionCommit.Delta changes,
-                        IdIndex identities, AccountPartition lane) {
+    static void capture(OrderResultTarget target, AccountPartitionCommit.Delta changes, IdIndex identities, AccountPartition lane) {
         for (int i = 0; i < target.resultCount(); i++) {
             long id = target.resultOrderId(i);
             long original = target.resultOriginalOrderId(i);
@@ -43,7 +34,6 @@ public interface OrderResultTarget {
         if (target.captureUnchangedResults()) captureUnchanged(target, identities, lane);
         target.prepareResponse();
     }
-
     static void captureUnchanged(OrderResultTarget target, IdIndex identities, AccountPartition lane) {
         for (int index = 0; index < target.resultCount(); index++) {
             if (target.resultPrepared(index)) continue;
@@ -55,7 +45,6 @@ public interface OrderResultTarget {
             target.resultOrder(index, order, order == null ? null : identities.instrumentId(order.symbolId()));
         }
     }
-
     static void captureFinal(OrderResultTarget target, IdIndex identities, AccountPartition lane) {
         for (int index = 0; index < target.resultCount(); index++) {
             Order order = lane.order(target.resultOrderId(index));

@@ -12,11 +12,9 @@ import org.agrona.DirectBuffer;
 /** 按字节片段接收 v30 快照的内部状态机：先封套，再逐个段头/负载，边接收边更新非页尾 CRC。它不自行调度线程，也不承诺接收异常后可回滚复用。 */
 public final class SectionedCoreSnapshotRecovery {
     private final int maximumSnapshotBytes;
-
     public SectionedCoreSnapshotRecovery() {
         this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes());
     }
-
     public SectionedCoreSnapshotRecovery(int maximumSnapshotBytes) {
         if (maximumSnapshotBytes < SectionedCoreSnapshotCodec.ENVELOPE_LENGTH
                 + SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
@@ -26,7 +24,6 @@ public final class SectionedCoreSnapshotRecovery {
         }
         this.maximumSnapshotBytes = maximumSnapshotBytes;
     }
-
     private final byte[] envelope = new byte[SectionedCoreSnapshotCodec.ENVELOPE_LENGTH];
     private final byte[] sectionHeader = new byte[SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH];
     private byte[][] payloads;
@@ -39,7 +36,6 @@ public final class SectionedCoreSnapshotRecovery {
     private boolean modeKnown;
     private boolean complete;
     private int sectionCount;
-
     public void accept(DirectBuffer source, int offset, int length) {
         if (source == null || offset < 0 || length < 0 || offset > source.capacity() - length) {
             throw new ProtocolException("invalid snapshot fragment");
@@ -80,45 +76,31 @@ public final class SectionedCoreSnapshotRecovery {
             if (payloadPosition == payload.length) endSection();
         }
     }
-
     public TradingCore decode(ProductLine expectedProductLine) {
         return decode(expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone());
     }
-
-    public TradingCore decode(ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
-        return decode(expectedProductLine, configuration,
-                com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
+    public TradingCore decode(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
+        return decode(expectedProductLine, configuration, com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
     }
-
-    public TradingCore decode(ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+    public TradingCore decode(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         return components(expectedProductLine, configuration, deploymentTopology)
                 .restore(expectedProductLine, configuration, true);
     }
-
-    public TradingCore decodePassive(ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
-        return decodePassive(expectedProductLine, configuration,
-                com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
+    public TradingCore decodePassive(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
+        return decodePassive(expectedProductLine, configuration, com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
     }
-
-    public TradingCore decodePassive(ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+    public TradingCore decodePassive(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         return components(expectedProductLine, configuration, deploymentTopology)
                 .restore(expectedProductLine, configuration, false);
     }
-
     public CoreSnapshotManifest manifest(ProductLine expectedProductLine) {
-        var components = components(expectedProductLine,
-                com.surprising.aeron.config.CoreRuntimeConfiguration.standalone(),
+        var components = components(expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone(),
                 com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
         try { return components.manifest(expectedProductLine); }
         finally { components.retention().close(); }
     }
-
     private void selectMode() {
         ByteBuffer buffer = ByteBuffer.wrap(envelope).order(ByteOrder.LITTLE_ENDIAN);
         if (buffer.getInt() != SectionedCoreSnapshotCodec.MAGIC) throw new ProtocolException("invalid snapshot magic");
@@ -136,7 +118,6 @@ public final class SectionedCoreSnapshotRecovery {
         checksum.update(envelope, 0, envelope.length);
         modeKnown = true;
     }
-
     private void beginSection() {
         ByteBuffer buffer = ByteBuffer.wrap(sectionHeader).order(ByteOrder.LITTLE_ENDIAN);
         int sectionId = buffer.getInt();
@@ -161,7 +142,6 @@ public final class SectionedCoreSnapshotRecovery {
         payloadPosition = 0;
         if (sectionIndex < sectionCount - 1) checksum.update(sectionHeader, 0, sectionHeader.length);
     }
-
     private void endSection() {
         if (sectionIndex == sectionCount - 1) {
             long storedChecksum = ByteBuffer.wrap(payloads[sectionIndex]).order(ByteOrder.LITTLE_ENDIAN).getLong();
@@ -173,7 +153,6 @@ public final class SectionedCoreSnapshotRecovery {
         payloadPosition = 0;
         Arrays.fill(sectionHeader, (byte) 0);
     }
-
     private SectionedCoreSnapshotParser.Components components(ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
@@ -186,22 +165,18 @@ public final class SectionedCoreSnapshotRecovery {
             throw new ProtocolException("invalid snapshot component: " + exception.getMessage(), exception);
         }
     }
-
     private void ensureComplete() {
         CoreGuards.rejectStateIf(totalLength == 0, "incomplete Aeron core snapshot");
         if (!complete || sectionIndex != sectionCount) {
             throw new ProtocolException("snapshot is truncated or incomplete");
         }
     }
-
     private void ensureTotalCapacity(int additionalLength) {
         if (additionalLength < 0 || totalLength > maximumSnapshotBytes - additionalLength) {
             throw new ProtocolException("core snapshot exceeds maximum size");
         }
     }
-
-    private static int copy(DirectBuffer source, int sourceOffset, int available,
-                            byte[] destination, int destinationOffset) {
+    private static int copy(DirectBuffer source, int sourceOffset, int available, byte[] destination, int destinationOffset) {
         int copied = Math.min(available, destination.length - destinationOffset);
         source.getBytes(sourceOffset, destination, destinationOffset, copied);
         return copied;

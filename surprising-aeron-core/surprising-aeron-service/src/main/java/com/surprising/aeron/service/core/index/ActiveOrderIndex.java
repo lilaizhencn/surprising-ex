@@ -15,8 +15,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.Getter;
 import lombok.experimental.Accessors;
-import org.agrona.collections.Long2ObjectHashMap;
-import org.agrona.collections.LongHashSet;
+import org.agrona.collections.*;
 
 /** Owner 持有的活跃订单路由索引，只收录 OPEN 订单的订单号、用户和标的，不持有账户 Lane 的权威订单正文。路由对象和查询暂存均不能跨索引修改长期借用。 */
 public final class ActiveOrderIndex {
@@ -52,7 +51,6 @@ public final class ActiveOrderIndex {
     }
     // Owner 独占的有界页筛选暂存，不按全订单深度分配。
     private long[] pageScratch;
-
     public ActiveOrderIndex(TradingCoreState state) {
         for (CoreOrderState order : state.orders().values()) {
             if (!isActive(order)) continue;
@@ -61,9 +59,7 @@ public final class ActiveOrderIndex {
             applyRoute(order.orderId(), order.userId(), order.instrumentId());
         }
     }
-
     public IndexedOrder activeOrderRoute(long orderId) { return ordersById.get(orderId); }
-
     public Page page(long userId, String instrumentId, long beforeOrderId, int limit) {
         CoreGuards.rejectIf(beforeOrderId < 0 || limit < 1 || limit > MAX_PAGE_SIZE, "invalid active-order page");
         String normalizedSymbol = CoreGuards.isBlank(instrumentId) ? null : InstrumentId.requireValid(instrumentId);
@@ -125,7 +121,6 @@ public final class ActiveOrderIndex {
         long nextCursor = size > limit ? result[count - 1] : 0;
         return new Page(ImmutableLongArrayList.takeOwnership(result), nextCursor);
     }
-
     public LifecycleOrderChunk lifecycleOrders(long userId, String instrumentId, long cursorOrderId, int maxOrders) {
         Page page = page(userId, instrumentId, cursorOrderId, maxOrders);
         ArrayList<CancellationOrder> selected = new ArrayList<>(page.orderIds().size());
@@ -149,13 +144,10 @@ public final class ActiveOrderIndex {
             CoreGuards.rejectIf(orderIds == null || nextCursorOrderId < 0, "invalid page");
         }
     }
-
     public void apply(long orderId, Order after, IdIndex identities) {
         Order current = after != null && after.status() == CoreOrderStatus.OPEN ? after : null;
-        applyRoute(orderId, current == null ? 0 : current.userId(),
-                current == null ? null : identities.instrumentId(current.symbolId()));
+        applyRoute(orderId, current == null ? 0 : current.userId(), current == null ? null : identities.instrumentId(current.symbolId()));
     }
-
     private void applyRoute(long orderId, long userId, String instrumentId) {
         if (instrumentId == null) {
             IndexedOrder previous = ordersById.remove(orderId);
@@ -185,31 +177,26 @@ public final class ActiveOrderIndex {
         }
         previous.reset(orderId, userId, instrumentId);
     }
-
     private static boolean isActive(CoreOrderState order) {
         return order != null && order.status() == CoreOrderStatus.OPEN;
     }
-
     private void add(IndexedOrder order) {
         ordersById.put(order.orderId(), order);
         add(idsByUser, order.userId(), order.orderId());
         add(idsBySymbol, order.instrumentId(), order.orderId());
     }
-
     private void remove(Long2ObjectHashMap<LongHashSet> values, long key, long id) {
         LongHashSet ids = values.get(key);
         if (ids == null) return;
         ids.remove(id);
         if (ids.isEmpty()) { values.remove(key); recycleMembership(ids); }
     }
-
     private <K> void remove(Map<K, LongHashSet> values, K key, long id) {
         LongHashSet ids = values.get(key);
         if (ids == null) return;
         ids.remove(id);
         if (ids.isEmpty()) { values.remove(key); recycleMembership(ids); }
     }
-
     private <K> void add(Map<K, LongHashSet> values, K key, long id) {
         LongHashSet ids = values.get(key);
         if (ids == null) {
@@ -218,7 +205,6 @@ public final class ActiveOrderIndex {
         }
         ids.add(id);
     }
-
     private void add(Long2ObjectHashMap<LongHashSet> values, long key, long id) {
         LongHashSet ids = values.get(key);
         if (ids == null) {
@@ -227,12 +213,10 @@ public final class ActiveOrderIndex {
         }
         ids.add(id);
     }
-
     private LongHashSet membership() {
         LongHashSet ids = recycledMemberships.pollFirst();
         return ids == null ? new LongHashSet(INITIAL_SYMBOL_INDEX_CAPACITY, 0.65f, false) : ids;
     }
-
     private void recycleMembership(LongHashSet ids) {
         if (ids.capacity() <= MAX_RECYCLED_MEMBERSHIP_CAPACITY
                 && recycledMemberships.size() < MAX_RECYCLED_MEMBERSHIPS) recycledMemberships.addFirst(ids);

@@ -21,32 +21,25 @@ import org.slf4j.LoggerFactory;
  */
 public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyProvider, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(NacosAeronClusterTopologyProvider.class);
-
     private final NamingService namingService;
     private final boolean ownsNamingService;
     private final String serviceName;
     private final String group;
-
     public NacosAeronClusterTopologyProvider(String serverAddr) {
         this(serverAddr, "surprising-aeron-core", "DEFAULT_GROUP");
     }
-
     public NacosAeronClusterTopologyProvider(String serverAddr, String serviceName, String group) {
         this(createNamingService(serverAddr), true, serviceName, group);
     }
-
     public NacosAeronClusterTopologyProvider(NamingService namingService) {
         this(namingService, false, "surprising-aeron-core", "DEFAULT_GROUP");
     }
-
-    NacosAeronClusterTopologyProvider(NamingService namingService, boolean ownsNamingService, String serviceName,
-            String group) {
+    NacosAeronClusterTopologyProvider(NamingService namingService, boolean ownsNamingService, String serviceName, String group) {
         this.namingService = Objects.requireNonNull(namingService, "namingService");
         this.ownsNamingService = ownsNamingService;
         this.serviceName = (CoreGuards.isBlank(serviceName)) ? "surprising-aeron-core" : serviceName.trim();
         this.group = (CoreGuards.isBlank(group)) ? "DEFAULT_GROUP" : group.trim();
     }
-
     private static NamingService createNamingService(String serverAddr) {
         CoreGuards.rejectStateIf(CoreGuards.isBlank(serverAddr), "Nacos server address is required for Aeron topology discovery");
         try {
@@ -57,7 +50,6 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
             throw new IllegalStateException("Failed to create Nacos NamingService for Aeron topology: " + e.getMessage(), e);
         }
     }
-
     @Override
     public List<String> lookupHostnames(ProductLine productLine) {
         Objects.requireNonNull(productLine, "productLine");
@@ -83,12 +75,10 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         log.debug("Resolved Aeron cluster hostnames from Nacos productLine={} hostnames={}", productLine, hostnames);
         return hostnames;
     }
-
     private String failureMessage(ProductLine productLine) {
         return "Failed to resolve Aeron cluster topology from Nacos for productLine="
                 + productLine + " (serviceName=" + serviceName + ", group=" + group + ")";
     }
-
     private int extractNodeId(Instance instance) {
         if (instance.getMetadata() != null) {
             String nodeIdStr = instance.getMetadata().get("nodeId");
@@ -100,7 +90,6 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         }
         return 0;
     }
-
     @Override
     public void close() {
         if (ownsNamingService && namingService != null) {

@@ -29,17 +29,13 @@ public class TotpService {
     private static final int CODE_MODULUS = 1_000_000;
     private static final int GCM_NONCE_BYTES = 12;
     private static final int GCM_TAG_BITS = 128;
-
     private final GatewayProperties properties;
-
     public TotpService(GatewayProperties properties) { this.properties = properties; }
-
     public String newSecret() {
         byte[] bytes = new byte[SECRET_BYTES];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(bytes);
         return base32Encode(bytes);
     }
-
     public String provisioningUri(String username, String secret) {
         String issuer = properties.getSecurity().getIssuer();
         String label = issuer + ":" + username;
@@ -49,21 +45,16 @@ public class TotpService {
                 + "&algorithm=SHA1&digits=" + DIGITS
                 + "&period=" + PERIOD_SECONDS;
     }
-
     public String qrCodeDataUrl(String provisioningUri) {
         try {
-            var hints = java.util.Map.of(EncodeHintType.CHARACTER_SET, "UTF-8",
-                    EncodeHintType.MARGIN, 1);
-            var matrix = new QRCodeWriter().encode(provisioningUri, BarcodeFormat.QR_CODE,
-                    256, 256, hints);
+            var hints = java.util.Map.of(EncodeHintType.CHARACTER_SET, "UTF-8", EncodeHintType.MARGIN, 1);
+            var matrix = new QRCodeWriter().encode(provisioningUri, BarcodeFormat.QR_CODE, 256, 256, hints);
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             MatrixToImageWriter.writeToStream(matrix, "PNG", output);
             return "data:image/png;base64," + Base64.getEncoder().encodeToString(output.toByteArray());
         } catch (Exception ex) { throw new IllegalStateException("failed to render authenticator QR code", ex); }
     }
-
     public boolean verify(String secret, String code, Instant now) { return matchingStep(secret, code, now) >= 0; }
-
     public long matchingStep(String secret, String code, Instant now) {
         String normalized = normalizeCode(code);
         if (normalized == null) return -1;
@@ -75,7 +66,6 @@ public class TotpService {
         }
         return -1;
     }
-
     public String encryptSecret(String secret) {
         try {
             byte[] nonce = new byte[GCM_NONCE_BYTES];
@@ -89,7 +79,6 @@ public class TotpService {
             return Base64.getEncoder().encodeToString(buffer.array());
         } catch (Exception ex) { throw new IllegalStateException("failed to encrypt mfa secret", ex); }
     }
-
     public String decryptSecret(String ciphertext) {
         try {
             byte[] combined = Base64.getDecoder().decode(ciphertext);
@@ -103,9 +92,7 @@ public class TotpService {
             throw ex;
         } catch (Exception ex) { throw new IllegalStateException("failed to decrypt mfa secret", ex); }
     }
-
     public String code(String secret, Instant now) { return code(secret, now.getEpochSecond() / PERIOD_SECONDS); }
-
     private String code(String secret, long counter) {
         try {
             byte[] hash = com.surprising.gateway.provider.support.Sha256Digests.hmac(
@@ -118,7 +105,6 @@ public class TotpService {
             return String.format(Locale.ROOT, "%06d", binary % CODE_MODULUS);
         } catch (Exception ex) { throw new IllegalArgumentException("invalid mfa secret", ex); }
     }
-
     private SecretKeySpec encryptionKey() {
         try {
             String configured = properties.getSecurity().getMfaSecretEncryptionKey();
@@ -129,13 +115,11 @@ public class TotpService {
             return new SecretKeySpec(digest, "AES");
         } catch (Exception ex) { throw new IllegalStateException("failed to derive mfa encryption key", ex); }
     }
-
     private String normalizeCode(String code) {
         if (code == null) { return null; }
         String normalized = code.trim().replace(" ", "");
         return normalized.matches("\\d{6}") ? normalized : null;
     }
-
     private static String base32Encode(byte[] bytes) {
         StringBuilder output = new StringBuilder((bytes.length * 8 + 4) / 5);
         int buffer = 0;
@@ -151,7 +135,6 @@ public class TotpService {
         if (bitsLeft > 0) { output.append(BASE32_ALPHABET.charAt((buffer << (5 - bitsLeft)) & 0x1f)); }
         return output.toString();
     }
-
     private static byte[] base32Decode(String value) {
         String normalized = value == null ? "" : value.trim().replace("=", "").replace(" ", "")
                 .toUpperCase(Locale.ROOT);
@@ -171,7 +154,6 @@ public class TotpService {
         }
         return Arrays.copyOf(output.array(), output.position());
     }
-
     private static String urlEncode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }

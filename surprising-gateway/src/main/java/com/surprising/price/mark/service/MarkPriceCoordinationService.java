@@ -15,23 +15,18 @@ public class MarkPriceCoordinationService {
     private final PriceLeaseRepository leaseRepository;
     private final PriceSequenceRepository sequenceRepository;
     private final MarkPriceEncodingService encodingService;
-
-    public MarkPriceCoordinationService(PriceLeaseRepository leaseRepository,
-                                        PriceSequenceRepository sequenceRepository,
+    public MarkPriceCoordinationService(PriceLeaseRepository leaseRepository, PriceSequenceRepository sequenceRepository,
                                         MarkPriceEncodingService encodingService) {
         this.leaseRepository = leaseRepository;
         this.sequenceRepository = sequenceRepository;
         this.encodingService = encodingService;
     }
-
     public long nextSequence(String module, String instrumentId) {
         return sequenceRepository.next(module, instrumentId);
     }
-
     public boolean acquireLease(String module, String instrumentId, String ownerId, Duration leaseDuration) {
         return leaseRepository.acquire(module, instrumentId, ownerId, leaseDuration);
     }
-
     public MarkPriceEncoding currentEncoding(String instrumentId) {
         return encodingService.currentEncoding(instrumentId);
     }

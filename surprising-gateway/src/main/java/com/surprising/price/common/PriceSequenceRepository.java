@@ -9,11 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PriceSequenceRepository {
     private final ObjectProvider<EntityManager> entityManagerProvider;
-
     public PriceSequenceRepository(ObjectProvider<EntityManager> entityManagerProvider) {
         this.entityManagerProvider = entityManagerProvider;
     }
-
     @Transactional
     public long next(String module, String instrumentId) {
         EntityManager entityManager = entityManagerProvider.getObject();

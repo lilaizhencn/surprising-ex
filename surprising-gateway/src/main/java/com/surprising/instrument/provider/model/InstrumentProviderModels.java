@@ -9,14 +9,7 @@ public final class InstrumentProviderModels {
 
     /** Service聚合的可见合约及其真实行情；HTTP字段展平留在Controller。 */
     public record InstrumentCatalog(InstrumentQueryResponse instruments, Map<Integer, MarketSummaryRows.Summary> summaries) {}
-
-    public record InstrumentOutboxRecord(
-            long id,
-            String topic,
-            String eventKey,
-            String eventType,
-            String payload,
-            Instant nextAttemptAt) {
+    public record InstrumentOutboxRecord(long id, String topic, String eventKey, String eventType, String payload, Instant nextAttemptAt) {
     }
 
     /** 已在Controller解析的分页条件；SQL列名由Repository持有。 */

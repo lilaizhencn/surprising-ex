@@ -13,8 +13,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,8 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -41,35 +39,27 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     private final MediaDriver mediaDriver;
     private final Map<ProductLine, AeronClientPool> pools = new ConcurrentHashMap<>();
     private final Map<ProductLine, Boolean> unavailable = new ConcurrentHashMap<>();
-
     @Autowired
-    public MakerAeronTradingGateway(
-            Environment env,
+    public MakerAeronTradingGateway(Environment env,
             @Autowired(required = false) @Qualifier("makerMediaDriver") MediaDriver mediaDriver) {
         this.enabled = env.getProperty("surprising.market-maker.aeron.enabled", Boolean.class, true);
-        String rawHosts = env.getProperty("AERON_CLUSTER_HOSTNAMES",
-                env.getProperty("AERON_HOSTNAMES",
+        String rawHosts = env.getProperty("AERON_CLUSTER_HOSTNAMES", env.getProperty("AERON_HOSTNAMES",
                         env.getProperty("surprising.aeron.hostnames", "127.0.0.1")));
         this.hostnames = parseHostnames(rawHosts);
-        this.egressHostname = env.getProperty("AERON_EGRESS_HOSTNAME",
-                env.getProperty("surprising.aeron.egress-hostname", "127.0.0.1"));
-        this.responseTimeout = Duration.ofMillis(
-                env.getProperty("surprising.market-maker.aeron.response-timeout-ms", Long.class, 3000L));
-        this.clientConnections = Math.max(1,
-                env.getProperty("surprising.market-maker.aeron.client-connections", Integer.class, 1));
+        this.egressHostname = env.getProperty("AERON_EGRESS_HOSTNAME", env.getProperty("surprising.aeron.egress-hostname", "127.0.0.1"));
+        this.responseTimeout = Duration.ofMillis(env.getProperty("surprising.market-maker.aeron.response-timeout-ms", Long.class, 3000L));
+        this.clientConnections = Math.max(1, env.getProperty("surprising.market-maker.aeron.client-connections", Integer.class, 1));
         this.mediaDriver = this.enabled && !this.hostnames.isEmpty() ? mediaDriver : null;
         if (this.enabled && this.mediaDriver == null) {
             log.warn("做市商直连 Aeron 网关未就绪: hosts={} mediaDriver=null", this.hostnames);
         }
     }
-
     public boolean isReady(ProductLine productLine) {
         if (!enabled || mediaDriver == null || productLine == null || Boolean.TRUE.equals(unavailable.get(productLine))) {
             return false;
         }
         return poolFor(productLine) != null;
     }
-
     public OrderBookSnapshotResponse orderBook(ProductLine productLine, String instrumentId, int depth) {
         AeronClientPool pool = requirePool(productLine);
         byte[] payload = CoreStateQueryCodec.encodeOrderBookQuery(new CoreOrderBookQuery(instrumentId, depth));
@@ -90,11 +80,9 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         asks.sort(Comparator.comparingLong(OrderBookLevel::priceTicks));
         return new OrderBookSnapshotResponse(instrumentId, view.exportSequence(), depth, bids, asks, Instant.now());
     }
-
     public List<OrderResponse> openOrders(ProductLine productLine, long userId, String instrumentId, int limit) {
         AeronClientPool pool = requirePool(productLine);
-        byte[] payload = CoreStateQueryCodec.encodeOpenOrdersQuery(
-                new CoreOpenOrdersQuery(instrumentId, 0L, limit));
+        byte[] payload = CoreStateQueryCodec.encodeOpenOrdersQuery(new CoreOpenOrdersQuery(instrumentId, 0L, limit));
         CoreResponse response = pool.query(CoreMessageType.USER_OPEN_ORDERS_QUERY, UUID.randomUUID(), userId, payload);
         if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) {
             return List.of();
@@ -103,7 +91,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         CoreOpenOrdersView view = CoreStateQueryCodec.decodeOpenOrders(response.data());
         return view.orders().stream().map(MakerAeronTradingGateway::toOrderResponse).toList();
     }
-
     public CoreUserStateView userState(ProductLine productLine, long userId) {
         AeronClientPool pool = requirePool(productLine);
         CoreResponse response = pool.query(CoreMessageType.USER_STATE_QUERY, UUID.randomUUID(), userId, new byte[0]);
@@ -113,7 +100,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron user state query failed: " + response.resultCode());
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
-
     public OrderCommandReceipt place(ProductLine productLine, PlaceOrderRequest request) {
         AeronClientPool pool = requirePool(productLine);
         long orderId = stableOrderId(productLine, request.userId(), request.clientOrderId());
@@ -130,10 +116,8 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                 .or(() -> decoded.orders().stream().findFirst())
                 .map(MakerAeronTradingGateway::toOrderResponse)
                 .orElse(null);
-        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED",
-                null, List.of(orderId), order, null);
+        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED", null, List.of(orderId), order, null);
     }
-
     public OrderCommandReceipt placeBatch(ProductLine productLine, BatchPlaceOrderRequest request) {
         AeronClientPool pool = requirePool(productLine);
         long userId = request.orders().getFirst().userId();
@@ -156,10 +140,8 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                 .toList();
         int completed = (int) items.stream().filter(OrderBatchItemResponse::success).count();
         OrderBatchResponse result = new OrderBatchResponse(items.size(), completed, items.size() - completed, items);
-        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED",
-                null, prospectiveIds, result, null);
+        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED", null, prospectiveIds, result, null);
     }
-
     public OrderCommandReceipt amendBatch(ProductLine productLine, BatchAmendOrdersRequest request) {
         AeronClientPool pool = requirePool(productLine);
         long userId = request.orders().getFirst().userId();
@@ -168,14 +150,8 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         for (AmendOrderRequest item : request.orders()) {
             long replacementOrderId = stableOrderId(productLine, item.userId(), "replace:" + item.newClientOrderId());
             prospectiveIds.add(replacementOrderId);
-            commands.add(new AmendOrderCommand(
-                    item.orderId(),
-                    replacementOrderId,
-                    item.newClientOrderId(),
-                    item.priceTicks(),
-                    item.quantitySteps(),
-                    item.timeInForce() == null ? null : toCoreTimeInForce(item.timeInForce()),
-                    item.postOnly()));
+            commands.add(new AmendOrderCommand(item.orderId(), replacementOrderId, item.newClientOrderId(), item.priceTicks(),
+                    item.quantitySteps(), item.timeInForce() == null ? null : toCoreTimeInForce(item.timeInForce()), item.postOnly()));
         }
         UUID commandId = stableCommandId(productLine, userId, "amend-batch", request.batchKey());
         byte[] payload = TradingOrderBatchCodec.encodeAmendOrderBatch(new AmendOrderBatchCommand(commands));
@@ -185,16 +161,13 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(response.data());
         List<AmendOrderBatchItemResponse> items = batch.items().stream()
                 .map(item -> new AmendOrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
-                        item.resultCode().name(),
-                        item.order() == null ? null : new AmendOrderResponse(
+                        item.resultCode().name(), item.order() == null ? null : new AmendOrderResponse(
                                 null, toOrderResponse(item.order()), true, item.resultCode().name())))
                 .toList();
         int completed = (int) items.stream().filter(AmendOrderBatchItemResponse::success).count();
         AmendOrderBatchResponse result = new AmendOrderBatchResponse(items.size(), completed, items.size() - completed, items);
-        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED",
-                null, prospectiveIds, result, null);
+        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED", null, prospectiveIds, result, null);
     }
-
     public OrderCommandReceipt cancelBatch(ProductLine productLine, BatchCancelOrdersRequest request) {
         AeronClientPool pool = requirePool(productLine);
         long userId = request.orders().getFirst().userId();
@@ -212,16 +185,13 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                 .toList();
         int completed = (int) items.stream().filter(OrderBatchItemResponse::success).count();
         OrderBatchResponse result = new OrderBatchResponse(items.size(), completed, items.size() - completed, items);
-        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED",
-                null, prospectiveIds, result, null);
+        return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED", null, prospectiveIds, result, null);
     }
-
     private AeronClientPool requirePool(ProductLine productLine) {
         AeronClientPool pool = poolFor(productLine);
         Guards.rejectStateIf(pool == null, "Aeron direct pool unavailable for " + productLine);
         return pool;
     }
-
     private AeronClientPool poolFor(ProductLine productLine) {
         if (!enabled || mediaDriver == null || productLine == null || Boolean.TRUE.equals(unavailable.get(productLine))) {
             return null;
@@ -237,7 +207,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
             }
         });
     }
-
     private static CoreResponse terminalAppliedResponse(CoreCommandOutcome outcome) {
         if (outcome instanceof CoreCommandOutcome.Terminal terminal
                 && terminal.response().commandStatus() == ResponseStatus.APPLIED) {
@@ -245,7 +214,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         }
         return null;
     }
-
     private static OrderCommandReceipt failedReceipt(UUID commandId, List<Long> prospectiveIds, CoreCommandOutcome outcome) {
         if (outcome instanceof CoreCommandOutcome.Terminal terminal) {
             CoreResponse response = terminal.response();
@@ -258,23 +226,15 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         }
         return new OrderCommandReceipt(commandId, "RESULT_UNKNOWN", "RESULT_UNKNOWN", "RESULT_UNKNOWN", null, prospectiveIds, null, null);
     }
-
     private static PlaceOrderCommand toPlaceCommand(long orderId, PlaceOrderRequest request) {
-        return new PlaceOrderCommand(
-                orderId,
-                request.instrumentId(),
-                request.side() == OrderSide.BUY ? CoreOrderSide.BUY : CoreOrderSide.SELL,
-                request.priceTicks(),
-                request.quantitySteps(),
+        return new PlaceOrderCommand(orderId, request.instrumentId(),
+                request.side() == OrderSide.BUY ? CoreOrderSide.BUY : CoreOrderSide.SELL, request.priceTicks(), request.quantitySteps(),
                 Boolean.TRUE.equals(request.reduceOnly()),
                 request.marginMode() == MarginMode.ISOLATED ? CoreMarginMode.ISOLATED : CoreMarginMode.CROSS,
                 toCorePositionSide(request.positionSide()),
                 request.orderType() == OrderType.MARKET ? CoreOrderType.MARKET : CoreOrderType.LIMIT,
-                toCoreTimeInForce(request.timeInForce()),
-                Boolean.TRUE.equals(request.postOnly()),
-                request.clientOrderId());
+                toCoreTimeInForce(request.timeInForce()), Boolean.TRUE.equals(request.postOnly()), request.clientOrderId());
     }
-
     private static CorePositionSide toCorePositionSide(PositionSide side) {
         if (side == null) return CorePositionSide.NET;
         return switch (side) {
@@ -283,50 +243,28 @@ public class MakerAeronTradingGateway implements AutoCloseable {
             case NET -> CorePositionSide.NET;
         };
     }
-
     private static CoreTimeInForce toCoreTimeInForce(TimeInForce tif) {
         return tif == null ? CoreTimeInForce.GTC : CoreTimeInForce.valueOf(tif.name());
     }
-
     private static OrderResponse toOrderResponse(CoreOrderStateView view) {
-        return new OrderResponse(
-                view.orderId(),
-                view.userId(),
-                view.clientOrderId(),
-                view.instrumentId(),
+        return new OrderResponse(view.orderId(), view.userId(), view.clientOrderId(), view.instrumentId(),
                 view.side() == CoreOrderSide.BUY ? OrderSide.BUY : OrderSide.SELL,
-                view.orderType() == CoreOrderType.MARKET ? OrderType.MARKET : OrderType.LIMIT,
-                toApiTimeInForce(view.timeInForce()),
-                view.priceTicks(),
-                view.quantitySteps(),
-                view.executedQuantitySteps(),
-                view.remainingQuantitySteps(),
+                view.orderType() == CoreOrderType.MARKET ? OrderType.MARKET : OrderType.LIMIT, toApiTimeInForce(view.timeInForce()),
+                view.priceTicks(), view.quantitySteps(), view.executedQuantitySteps(), view.remainingQuantitySteps(),
                 view.marginMode() == CoreMarginMode.ISOLATED ? MarginMode.ISOLATED : MarginMode.CROSS,
-                toApiPositionSide(view.positionSide()),
-                view.makerFeeRatePpm(),
-                view.takerFeeRatePpm(),
-                view.reduceOnly(),
-                view.postOnly(),
-                toApiOrderStatus(view),
-                null,
-                Instant.ofEpochMilli(view.createdAtEpochMillis()),
-                Instant.ofEpochMilli(view.updatedAtEpochMillis()),
-                view.cumulativeFeeUnits(),
-                "0",
-                "0");
+                toApiPositionSide(view.positionSide()), view.makerFeeRatePpm(), view.takerFeeRatePpm(), view.reduceOnly(), view.postOnly(),
+                toApiOrderStatus(view), null, Instant.ofEpochMilli(view.createdAtEpochMillis()),
+                Instant.ofEpochMilli(view.updatedAtEpochMillis()), view.cumulativeFeeUnits(), "0", "0");
     }
-
     private static OrderStatus toApiOrderStatus(CoreOrderStateView view) {
         if ("OPEN".equals(view.status())) {
             return view.executedQuantitySteps() == 0 ? OrderStatus.ACCEPTED : OrderStatus.PARTIALLY_FILLED;
         }
         return OrderStatus.valueOf(view.status());
     }
-
     private static TimeInForce toApiTimeInForce(CoreTimeInForce tif) {
         return tif == null ? TimeInForce.GTC : TimeInForce.valueOf(tif.name());
     }
-
     private static PositionSide toApiPositionSide(CorePositionSide side) {
         if (side == null) return PositionSide.NET;
         return switch (side) {
@@ -335,24 +273,20 @@ public class MakerAeronTradingGateway implements AutoCloseable {
             case NET -> PositionSide.NET;
         };
     }
-
     private static long stableOrderId(ProductLine productLine, long userId, String clientKey) {
         byte[] digest = sha256("order:" + productLine.name() + ":" + userId + ":" + clientKey);
         long value = ByteBuffer.wrap(digest).getLong() & Long.MAX_VALUE;
         return value == 0L ? 1L : value;
     }
-
     private static UUID stableCommandId(ProductLine productLine, long userId, String kind, String key) {
         return UUID.nameUUIDFromBytes(("maker-cmd:" + productLine.name() + ":" + userId + ":" + kind + ":" + key)
                 .getBytes(StandardCharsets.UTF_8));
     }
-
     private static byte[] sha256(String input) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
-
     private static List<String> parseHostnames(String raw) {
         if (Guards.isBlank(raw)) return List.of();
         return java.util.Arrays.stream(raw.split(","))
@@ -360,7 +294,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                 .filter(s -> !s.isEmpty())
                 .toList();
     }
-
     @PreDestroy
     @Override
     public void close() {

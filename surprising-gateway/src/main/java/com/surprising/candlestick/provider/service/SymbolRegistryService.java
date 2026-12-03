@@ -6,8 +6,7 @@ import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Set;
-import org.springframework.context.event.ContextRefreshedEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.context.event.*;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,18 +17,14 @@ public class SymbolRegistryService {
     private final CandlestickProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
     private volatile Set<String> enabledSymbols = Set.of();
-
-    public SymbolRegistryService(CandlestickProperties properties,
-                                 InstrumentSnapshotCache snapshotCache) {
+    public SymbolRegistryService(CandlestickProperties properties, InstrumentSnapshotCache snapshotCache) {
         this.properties = properties;
         this.snapshotCache = snapshotCache;
     }
-
     @EventListener(ContextRefreshedEvent.class)
     public void onApplicationReady() {
         if (snapshotCache.initialized(properties.getProductLine())) { refresh(); }
     }
-
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {
         if (event != null && event.productLine() == properties.getProductLine()
@@ -53,7 +48,6 @@ public class SymbolRegistryService {
                 .map(CandleKey::normalizeSymbol)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
-
     public boolean isEnabled(String instrumentId) {
         return enabledSymbols.contains(CandleKey.normalizeSymbol(instrumentId));
     }

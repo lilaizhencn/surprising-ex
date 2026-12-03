@@ -19,7 +19,6 @@ import org.springframework.stereotype.Service;
 public class WalletFundingService {
     private static final long CATALOG_NANOS = TimeUnit.SECONDS.toNanos(5);
     private record CatalogCache(Map<String, List<FundingAsset>> byOperation, long loadedAt) {}
-
     private final AssetRepository assets;
     private final AssetNetworkRepository networks;
     private final CustodyWalletClient custody;
@@ -27,30 +26,24 @@ public class WalletFundingService {
     private final LongSupplier nanoTime;
     private final ReentrantLock catalogLock = new ReentrantLock();
     private volatile CatalogCache catalogCache;
-
     public WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody) {
         this(assets, networks, custody, null);
     }
-
     @Autowired
     public WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody,
                                 @Autowired(required = false) UserDepositAddressRepository addressRepository) {
         this(assets, networks, custody, addressRepository, System::nanoTime);
     }
-
     WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody,
                          UserDepositAddressRepository addressRepository, LongSupplier nanoTime) {
         this.assets = assets; this.networks = networks; this.custody = custody;
         this.addressRepository = addressRepository; this.nanoTime = nanoTime;
     }
-
     public List<Map<String, Object>> custodyChains() { return custody.chains(); }
-
     public Map<String, Object> createChainAddress(long userId, String chain, Long requestedVersion) {
         long version = requestedVersion == null ? 1L : requestedVersion;
         return resolveOrCreateChainAddress(userId, chain, version, version, addressRepository, custody);
     }
-
     public static Map<String, Object> resolveOrCreateChainAddress(long userId, String chain, long cacheVersion, Long custodyVersion,
                                                                   UserDepositAddressRepository addressRepository, CustodyWalletClient walletClient) {
         if (addressRepository != null) {
@@ -68,7 +61,6 @@ public class WalletFundingService {
         }
         return response;
     }
-
     private static String resolveChainFamily(CustodyWalletClient walletClient, String chain) {
         try {
             var chains = walletClient.chains();
@@ -80,7 +72,6 @@ public class WalletFundingService {
         } catch (RuntimeException ex) { log.warn("Failed to resolve custody chain family for {}, defaulting to generic", chain, ex); }
         return "generic";
     }
-
     public List<FundingAsset> catalog(String operation) {
         Guards.rejectIf(!Set.of("deposit", "withdraw").contains(operation), "invalid funding operation");
         var current = catalogCache;
@@ -99,7 +90,6 @@ public class WalletFundingService {
             return refreshed.get(operation);
         } finally { catalogLock.unlock(); }
     }
-
     private static List<FundingAsset> buildCatalog(String op, List<Asset> assets, List<Network> routes, List<Map<String, Object>> chains) {
         boolean deposit = "deposit".equals(op);
         return assets.stream()
@@ -119,7 +109,6 @@ public class WalletFundingService {
                             asset.logoUrl(), asset.displayDecimals(), asset.sortOrder(), List.copyOf(supported));
                 }).filter(a -> !a.networks().isEmpty()).toList();
     }
-
     public DepositAddress depositAddress(long userId, String assetCode, String networkCode) {
         Guards.rejectIf(userId <= 0, "authenticated user required");
         var asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.depositEnabled())
@@ -144,7 +133,6 @@ public class WalletFundingService {
         if (addressRepository != null) addressRepository.save(userId, route.networkCode(), family, addr, memo, 1L);
         return new DepositAddress(asset.asset(), route.networkCode(), addr, memo);
     }
-
     public void validateNetwork(int assetId, NetworkRequest request) {
         Guards.requireNonNull(request, "network configuration is required");
         if (!Boolean.TRUE.equals(request.enabled()) || (!request.depositEnabled() && !request.withdrawalEnabled())) return;
@@ -156,14 +144,12 @@ public class WalletFundingService {
                 throw new IllegalArgumentException("network or asset is not enabled in custody for " + op);
         }
     }
-
     private static boolean supports(Map<String, Object> chain, String asset, String network, String operation) {
         return network.equals(chain.get("chain")) && Boolean.TRUE.equals(chain.get("enabled"))
                 && "ACTIVE".equals(chain.get("status"))
                 && Boolean.TRUE.equals(chain.get("deposit".equals(operation) ? "scanEnabled" : "withdrawalEnabled"))
                 && chain.get("assetSymbols") instanceof Collection<?> symbols && symbols.contains(asset);
     }
-
     public record FundingAsset(String asset, String displayName, String aliasName, String assetType,
                                String logoUrl, int displayDecimals, int sortOrder, List<FundingNetwork> networks) {
         public FundingAsset(String asset, String displayName, String logoUrl, List<FundingNetwork> networks) {

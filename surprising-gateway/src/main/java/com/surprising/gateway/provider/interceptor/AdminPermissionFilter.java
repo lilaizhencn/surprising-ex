@@ -2,15 +2,12 @@ package com.surprising.gateway.provider.interceptor;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.AuthService;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
+import org.springframework.http.*;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -24,14 +21,10 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
     private static final Pattern C2C_ORDER_CHAT = Pattern.compile("/c2c/orders/[^/]+/chat(?:/.*)?");
     private static final Pattern C2C_APPEAL_DECISION = Pattern.compile("/c2c/appeals/[^/]+/decision");
     private static final Pattern C2C_AD_CLOSE = Pattern.compile("/c2c/ads/[^/]+/close");
-
     private final AuthService authService;
-
     public AdminPermissionFilter(AuthService authService) { this.authService = authService; }
-
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String permission = permissionCode(request);
         if (permission == null) {
@@ -56,7 +49,6 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
         }
         filterChain.doFilter(request, response);
     }
-
     String permissionCode(HttpServletRequest request) {
         String uri = request.getRequestURI();
         if (uri == null || !(uri.equals("/api/v1/admin") || uri.startsWith(ADMIN_PREFIX))) { return null; }

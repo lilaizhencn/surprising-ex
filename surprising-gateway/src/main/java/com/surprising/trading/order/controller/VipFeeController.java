@@ -11,17 +11,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/trading/fees/vip")
 public class VipFeeController {
     private final VipTierService vipTierService;
-
     public VipFeeController(VipTierService vipTierService) { this.vipTierService = vipTierService; }
-
     @GetMapping("/levels")
     public List<VipTierDefinition> levels() { return vipTierService.getVipTiers(); }
-
     @GetMapping("/my-status")
     public UserVipStatusResponse myStatus(@OperatingUser long userId) {
         return vipTierService.getUserVipStatus(userId);
     }
-
     @PostMapping("/evaluate")
     public UserVipStatusResponse evaluate(@OperatingUser long userId,
                                           @RequestParam(required = false) ProductLine productLine) {

@@ -20,14 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -36,15 +29,12 @@ import tools.jackson.databind.ObjectMapper;
 @RequestMapping("/api/v1/instruments")
 public class InstrumentController {
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE_REF = new TypeReference<>() {};
-
     private final InstrumentService instrumentService;
     private final ObjectMapper objectMapper;
-
     public InstrumentController(InstrumentService instrumentService, ObjectMapper objectMapper) {
         this.instrumentService = instrumentService;
         this.objectMapper = objectMapper;
     }
-
     @GetMapping("/default")
     public InstrumentResponse defaultInstrument(
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
@@ -57,13 +47,11 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
         } catch (InstrumentOperationException error) { throw httpError(error); }
     }
-
     @GetMapping("/asset-scales")
     public Map<String, String> assetScales() {
         return instrumentService.assetScales().entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> Long.toString(entry.getValue())));
     }
-
     @GetMapping("/latest")
     public InstrumentResponse latest(
             @RequestParam("instrumentId") int instrumentId,
@@ -75,7 +63,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (InstrumentOperationException ex) { throw httpError(ex); }
     }
-
     @GetMapping("/list")
     public Object list(
             @RequestParam(value = "type", required = false) InstrumentType type,
@@ -117,7 +104,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/day-summary")
     public Object daySummary(
             @RequestParam("instrumentId") int instrumentId,
@@ -131,7 +117,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/admin/upsert")
     public InstrumentResponse upsert(
             @RequestBody InstrumentUpsertRequest request,
@@ -149,7 +134,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
         }
     }
-
     @GetMapping("/admin/list")
     public InstrumentQueryResponse adminList(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -167,7 +151,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/admin/{instrumentId}/settlement")
     public InstrumentResponse closeForSettlement(
             @PathVariable("instrumentId") int instrumentId,
@@ -187,7 +170,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (InstrumentOperationException ex) { throw httpError(ex); }
     }
-
     @GetMapping("/admin/{instrumentId}/changes")
     public List<InstrumentChangeEntry> changes(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -198,7 +180,6 @@ public class InstrumentController {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         return instrumentService.changes(instrumentId, productLine, beforeId, limit);
     }
-
     @PostMapping("/admin/{instrumentId}/status")
     public InstrumentResponse updateStatus(
             @PathVariable("instrumentId") int instrumentId,
@@ -219,7 +200,6 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
         }
     }
-
     @GetMapping("/admin/{instrumentId}")
     public InstrumentResponse adminLatest(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -233,18 +213,15 @@ public class InstrumentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (InstrumentOperationException ex) { throw httpError(ex); }
     }
-
     private void requireAudit(String operator, String reason) {
         Guards.rejectIf(Guards.isBlank(operator) || Guards.isBlank(reason) || reason.length() > 1000, "administrator and change reason (1-1000 characters) are required");
     }
-
     private static ResponseStatusException httpError(InstrumentOperationException error) {
         return new ResponseStatusException(switch (error.reason()) {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
         }, error.getMessage(), error);
     }
-
     private static InstrumentPageQuery pageQuery(int limit, String cursor, String sort) {
         String token = Guards.isBlank(sort) ? "symbol.asc" : sort.trim();
         var order = Arrays.stream(InstrumentPageQuery.Sort.values()).filter(value -> value.token().equals(token))
@@ -261,18 +238,13 @@ public class InstrumentController {
         }
         return new InstrumentPageQuery(Math.max(1, Math.min(limit, 1000)), order, decoded);
     }
-
     private ProductLine requiredProductLine(String queryValue, String headerValue) {
         ProductLine value = productLine(queryValue, headerValue);
         Guards.requireNonNull(value, "productLine is required for instrument identity");
         return value;
     }
-
     private ProductLine productLine(String queryValue, String headerValue) {
-        if (Guards.hasText(queryValue) && Guards.hasText(headerValue)
-                && productLine(queryValue, null) != productLine(null, headerValue)) {
-            throw new IllegalArgumentException("productLine query and header disagree");
-        }
+        Guards.rejectIf(Guards.hasText(queryValue) && Guards.hasText(headerValue) && productLine(queryValue, null) != productLine(null, headerValue), "productLine query and header disagree");
         String value = Guards.hasText(queryValue) ? queryValue : headerValue;
         if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim();

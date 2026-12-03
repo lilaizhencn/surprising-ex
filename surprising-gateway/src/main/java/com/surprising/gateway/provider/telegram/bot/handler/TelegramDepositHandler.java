@@ -16,13 +16,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramDepositHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramDepositHandler.class);
-
     private final CustodyWalletClient walletClient;
     private final TelegramAuthHandler authHandler;
     private final TelegramQrCodeService qrCodeService;
     private final TelegramBotClient botClient;
     private final TelegramI18nService i18n;
-
     public TelegramDepositHandler(CustodyWalletClient walletClient, TelegramAuthHandler authHandler,
                                   TelegramQrCodeService qrCodeService, TelegramBotClient botClient, TelegramI18nService i18n) {
         this.walletClient = walletClient;
@@ -31,7 +29,6 @@ public class TelegramDepositHandler {
         this.botClient = botClient;
         this.i18n = i18n;
     }
-
     public void renderChainSelection(long chatId, Long messageId, TelegramUser tgUser) {
         Locale loc = locale(i18n, tgUser);
         String text = t(i18n, "deposit.title", loc, "deposit.title") + "\n" + DIV + "\n"
@@ -39,10 +36,8 @@ public class TelegramDepositHandler {
                 + "• <b>USDT - TRC20 (Tron)</b>\n• <b>USDT - ERC20 (Ethereum)</b>\n• <b>BTC (Bitcoin)</b>\n";
         render(botClient, chatId, messageId, text, kb(
                 row(cb("🟢 USDT - TRC20", "deposit:get:TRON"), cb("🔵 USDT - ERC20", "deposit:get:ETHEREUM")),
-                row(cb("🟠 BTC (Bitcoin)", "deposit:get:BITCOIN")),
-                row(cb(t(i18n, "menu.btn.back", loc, "menu.btn.back"), "menu:main"))));
+                row(cb("🟠 BTC (Bitcoin)", "deposit:get:BITCOIN")), row(cb(t(i18n, "menu.btn.back", loc, "menu.btn.back"), "menu:main"))));
     }
-
     public void handleGetAddress(long chatId, Long messageId, TelegramUser tgUser, String chain) {
         long userId = authHandler.resolveUserId(tgUser);
         Locale loc = locale(i18n, tgUser);

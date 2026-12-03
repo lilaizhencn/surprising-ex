@@ -17,12 +17,10 @@ public class AdlRuntimeConfigService {
                 "maxDeleveragesPerDeficit", value.maxDeleveragesPerDeficit(), "candidateMultiplier", value.candidateMultiplier())));
     }
     public Map<String, Object> update(String admin, long expectedVersion, Boolean enabled, Long scanDelayMs,
-            Integer batchSize, Integer maxDeleveragesPerDeficit,
-            Integer candidateMultiplier, String reason) {
+            Integer batchSize, Integer maxDeleveragesPerDeficit, Integer candidateMultiplier, String reason) {
         var all = settings.current().settings();
         var old = all.adl();
-        var next = new LifecycleBusinessSettings.Adl(
-                LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
+        var next = new LifecycleBusinessSettings.Adl(LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
                 LifecycleSettingsSnapshot.coalesce(scanDelayMs, old.scanDelayMs()),
                 LifecycleSettingsSnapshot.coalesce(batchSize, old.batchSize()),
                 LifecycleSettingsSnapshot.coalesce(maxDeleveragesPerDeficit, old.maxDeleveragesPerDeficit()),

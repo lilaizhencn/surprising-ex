@@ -15,21 +15,18 @@ import org.springframework.stereotype.Component;
 public class WithdrawalValuationClient {
     private final GatewayProperties properties;
     private final ExchangeRateService exchangeRateService;
-
     public WithdrawalValuationClient(GatewayProperties properties,
                                      @Autowired(required = false) ExchangeRateService exchangeRateService) {
         this.properties = properties;
         this.exchangeRateService = exchangeRateService;
     }
-
     public BigDecimal toUsdt(String asset, BigDecimal amount) {
         Guards.rejectIf(Guards.isBlank(asset) || amount == null || amount.signum() <= 0, "asset and positive amount are required");
         if (exchangeRateService == null) {
             throw new ValuationUnavailableException("withdrawal valuation service is unavailable");
         }
         try {
-            ExchangeRateConvertResponse response = exchangeRateService.convert(
-                    amount, CurrencyFormats.normalize(asset), "USDT");
+            ExchangeRateConvertResponse response = exchangeRateService.convert(amount, CurrencyFormats.normalize(asset), "USDT");
             if (response == null || response.convertedAmount() == null) {
                 throw new ValuationUnavailableException("withdrawal valuation response is empty");
             }
@@ -47,7 +44,6 @@ public class WithdrawalValuationClient {
             throw new ValuationUnavailableException("withdrawal valuation is unavailable", ex);
         }
     }
-
     public static class ValuationUnavailableException extends IllegalStateException {
         public ValuationUnavailableException(String message) { super(message); }
         public ValuationUnavailableException(String message, Throwable cause) { super(message, cause); }

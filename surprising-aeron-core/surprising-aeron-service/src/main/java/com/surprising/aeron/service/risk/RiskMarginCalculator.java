@@ -13,8 +13,7 @@ import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RiskMarginCalculator {
-    public static void applyMarkPriceRuntime(ApplyMarkPriceCommand command, AccountBook accountBook,
-                                             IdIndex identities) {
+    public static void applyMarkPriceRuntime(ApplyMarkPriceCommand command, AccountBook accountBook, IdIndex identities) {
         CoreGuards.rejectIf(command == null || accountBook == null || identities == null, "invalid perpetual risk apply");
         CoreInstrument instrument = accountBook.requireInstrument(command.instrumentId());
         int symbolId = identities.symbolId(instrument.instrumentIdValue());
@@ -33,37 +32,26 @@ public final class RiskMarginCalculator {
         boolean disabled = !accountBook.riskScanControl().enabled();
         var progress = !disabled && currentScan != null && !currentScan.riskComplete()
                 ? currentScan.laneProgress() : java.util.List.<com.surprising.aeron.model.CoreStateModels.RiskLaneProgress>of();
-        RiskScanner.State nextScan = new RiskScanner.State(symbolId, accountLaneId,
-                command.priceSequence(), scanStart, disabled,
-                true, 0, 0, 0, 0, 0, 0, 0, 0,
-                currentScan == null ? 0 : currentScan.lastScheduledRevision(), progress);
+        RiskScanner.State nextScan = new RiskScanner.State(symbolId, accountLaneId, command.priceSequence(), scanStart, disabled,
+                true, 0, 0, 0, 0, 0, 0, 0, 0, currentScan == null ? 0 : currentScan.lastScheduledRevision(), progress);
         accountBook.setMarketRevision(Math.incrementExact(accountBook.revision()));
         accountBook.putRiskScan(nextScan);
         accountBook.setMetadata(accountBook.productLine(), Math.incrementExact(accountBook.revision()));
     }
-
-    private static void requireOptionRiskPrices(CoreInstrument instrument, long indexPriceTicks,
-                                               long forwardPriceTicks) {
+    private static void requireOptionRiskPrices(CoreInstrument instrument, long indexPriceTicks, long forwardPriceTicks) {
         if (instrument.contractType().isOption() && (indexPriceTicks <= 0 || forwardPriceTicks <= 0)) {
-            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING",
-                    "option mark requires index and same-expiry forward prices");
+            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING", "option mark requires index and same-expiry forward prices");
         }
     }
-
     public static boolean canLiquidate(com.surprising.instrument.api.model.InstrumentApiModels.ContractType type, long quantity) {
         return quantity != 0 && !(type.isOption() && quantity > 0);
     }
-
     public record Snapshot(long userId, int symbolId, CorePositionSide positionSide,
                                   long priceSequence, long equityUnits, long unrealizedPnlUnits,
                                   long maintenanceMarginUnits, long marginRatioPpm) {
     public Snapshot {
-        if (userId <= 0 || symbolId < 0 || positionSide == null || priceSequence <= 0
-                || maintenanceMarginUnits < 0 || marginRatioPpm < 0) {
-            throw new IllegalArgumentException("invalid runtime risk snapshot");
-        }
+        CoreGuards.rejectIf(userId <= 0 || symbolId < 0 || positionSide == null || priceSequence <= 0 || maintenanceMarginUnits < 0 || marginRatioPpm < 0, "invalid runtime risk snapshot");
     }
-
     public CoreRiskStatus status() { return CoreRiskStatus.of(marginRatioPpm); }
 }
 }

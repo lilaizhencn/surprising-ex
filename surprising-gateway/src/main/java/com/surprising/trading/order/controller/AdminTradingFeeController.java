@@ -16,13 +16,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -31,19 +25,15 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class AdminTradingFeeController {
     private static final Pattern TIER_CODE_PATTERN = Pattern.compile("[A-Z0-9][A-Z0-9_-]{0,31}");
-
     private final TradingFeeService tradingFeeService;
     private final VipTierService vipTierService;
-
     public AdminTradingFeeController(TradingFeeService tradingFeeService) { this(tradingFeeService, null); }
-
     @Autowired
     public AdminTradingFeeController(TradingFeeService tradingFeeService,
                                      @Autowired(required = false) VipTierService vipTierService) {
         this.tradingFeeService = tradingFeeService;
         this.vipTierService = vipTierService;
     }
-
     @GetMapping("/api/v1/admin/trading/fees/vip/levels")
     public List<Map<String, Object>> vipLevels(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
@@ -65,7 +55,6 @@ public class AdminTradingFeeController {
             return row;
         }).toList();
     }
-
     @GetMapping("/api/v1/admin/trading/fees/vip/status")
     public VipTierService.AdminUserVipStatus vipStatus(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -83,7 +72,6 @@ public class AdminTradingFeeController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/admin/trading/fees/vip/override")
     public Map<String, Object> overrideVip(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -101,33 +89,16 @@ public class AdminTradingFeeController {
             ProductLine productLine = request.productLine() != null
                     ? request.productLine()
                     : TradingControllerSupport.productLine(queryProductLine, headerProductLine);
-            VipTierService.AdminUserVipStatus updated = vipTierService.overrideUserVip(
-                    request.userId(),
-                    level,
-                    request.makerFeeRatePpm(),
-                    request.takerFeeRatePpm(),
-                    request.makerFeeDiscountPpm(),
-                    request.takerFeeDiscountPpm(),
-                    request.reason(),
-                    productLine);
+            VipTierService.AdminUserVipStatus updated = vipTierService.overrideUserVip(request.userId(), level, request.makerFeeRatePpm(),
+                    request.takerFeeRatePpm(), request.makerFeeDiscountPpm(), request.takerFeeDiscountPpm(), request.reason(), productLine);
             return Map.of("ok", true, "status", updated);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
-    public record AdminVipOverrideRequest(
-            long userId,
-            Integer vipLevel,
-            Integer manualLevel,
-            ProductLine productLine,
-            Long makerFeeRatePpm,
-            Long takerFeeRatePpm,
-            Long makerFeeDiscountPpm,
-            Long takerFeeDiscountPpm,
-            String reason
+    public record AdminVipOverrideRequest(long userId, Integer vipLevel, Integer manualLevel, ProductLine productLine, Long makerFeeRatePpm,
+            Long takerFeeRatePpm, Long makerFeeDiscountPpm, Long takerFeeDiscountPpm, String reason
     ) {}
-
     @GetMapping("/api/v1/admin/trading/fees/effective")
     public EffectiveTradingFeeResponse effectiveFee(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -140,7 +111,6 @@ public class AdminTradingFeeController {
         return TradingControllerSupport.effectiveFee(tradingFeeService, userId, instrumentId,
                 instrumentChangeId, headerProductLine, queryProductLine);
     }
-
     @PostMapping("/api/v1/admin/trading/fees/schedules")
     public FeeScheduleResponse upsertFeeSchedule(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -161,7 +131,6 @@ public class AdminTradingFeeController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/api/v1/admin/trading/fees/schedules")
     public FeeScheduleQueryResponse queryFeeSchedules(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -175,15 +144,12 @@ public class AdminTradingFeeController {
             @RequestParam(value = "sort", required = false) String sort) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         try {
-            return tradingFeeService.querySchedules(
-                    TradingControllerSupport.productLine(queryProductLine, headerProductLine),
-                    userId, TradingControllerSupport.normalizeOptionalSymbol(instrumentId), status,
-                    feePage(limit, cursor, sort));
+            return tradingFeeService.querySchedules(TradingControllerSupport.productLine(queryProductLine, headerProductLine),
+                    userId, TradingControllerSupport.normalizeOptionalSymbol(instrumentId), status, feePage(limit, cursor, sort));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/api/v1/admin/trading/fees/schedules/{feeScheduleId}/disable")
     public FeeScheduleResponse disableFeeSchedule(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -200,7 +166,6 @@ public class AdminTradingFeeController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     private static FeeScheduleUpsertRequest bindSchedule(FeeScheduleUpsertRequest request) {
         Guards.requireNonNull(request, "fee schedule request is required");
         Guards.rejectIf(request.feeScheduleId() == null || request.feeScheduleId() <= 0, "feeScheduleId must be positive");
@@ -210,16 +175,12 @@ public class AdminTradingFeeController {
         validateFeeRate(request.makerFeeRatePpm(), "makerFeeRatePpm");
         validateFeeRate(request.takerFeeRatePpm(), "takerFeeRatePpm");
         Guards.requireNonBlank(request.reason(), "reason is required");
-        if (Guards.hasText(request.tierCode())
-                && !TIER_CODE_PATTERN.matcher(request.tierCode().trim().toUpperCase()).matches()) {
-            throw new IllegalArgumentException("invalid tierCode: " + request.tierCode());
-        }
+        Guards.rejectIf(Guards.hasText(request.tierCode()) && !TIER_CODE_PATTERN.matcher(request.tierCode().trim().toUpperCase()).matches(), "invalid tierCode: " + request.tierCode());
         return new FeeScheduleUpsertRequest(request.feeScheduleId(), request.productLine(), request.userId(), symbol,
                 request.makerFeeRatePpm(), request.takerFeeRatePpm(), request.sourceType(),
                 Guards.isBlank(request.tierCode()) ? null : request.tierCode().trim(),
                 request.reason().trim(), request.status(), request.effectiveTime(), request.expireTime());
     }
-
     private static FeeSchedulePageQuery feePage(int limit, String cursor, String sort) {
         String token = Guards.isBlank(sort) ? FeeSchedulePageQuery.Order.UPDATED_DESC.token() : sort.trim();
         FeeSchedulePageQuery.Order order = Arrays.stream(FeeSchedulePageQuery.Order.values())
@@ -230,7 +191,6 @@ public class AdminTradingFeeController {
                     AdminCursorPage.decodeCursor(cursor), order);
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
-
     private static void validateFeeRate(long feeRatePpm, String field) {
         Guards.rejectIf(feeRatePpm < -1_000_000L || feeRatePpm > 1_000_000L, field + " must be within +/- 100%");
     }

@@ -10,7 +10,6 @@ public record MaintenanceCommand(UUID requestId, String instrumentId,
                                  @JsonFormat(shape = JsonFormat.Shape.STRING) long userId, Mode mode,
                                  @JsonFormat(shape = JsonFormat.Shape.STRING) long priceTicks, String reason) {
     public enum Mode { CANCEL, MARKET, LIMIT, SETTLEMENT }
-
     public void validate(ProductLine line) {
         if (line == ProductLine.SPOT && mode != Mode.CANCEL) {
             throw new IllegalArgumentException("spot supports cancellation only; balances are not positions");

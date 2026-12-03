@@ -9,12 +9,7 @@ import java.util.List;
 
 public final class MakerModels {
     private MakerModels() {}
-
-    public record DesiredQuote(
-            OrderSide side,
-            int level,
-            long priceTicks,
-            long quantitySteps) {
+    public record DesiredQuote(OrderSide side, int level, long priceTicks, long quantitySteps) {
     }
 
     /** One third-party taker print, already scaled into this instrument's ticks and steps. */
@@ -66,31 +61,14 @@ public final class MakerModels {
             return value;
         }
     }
-
-    public record QuotePlan(
-            long anchorPriceTicks,
-            long signedPositionSteps,
-            List<DesiredQuote> quotes,
-            int suppressedDuplicateQuotes) {
+    public record QuotePlan(long anchorPriceTicks, long signedPositionSteps, List<DesiredQuote> quotes, int suppressedDuplicateQuotes) {
     }
-
-    public record ReferenceOrderBookLevel(
-            long priceTicks,
-            long quantitySteps) {
+    public record ReferenceOrderBookLevel(long priceTicks, long quantitySteps) {
     }
-
-    public record ReferenceOrderBookSnapshot(
-            String source,
-            String transport,
-            String instrumentId,
-            List<ReferenceOrderBookLevel> bids,
-            List<ReferenceOrderBookLevel> asks,
-            Instant receivedAt) {
-        public ReferenceOrderBookSnapshot(String source,
-                                          String instrumentId,
-                                          List<ReferenceOrderBookLevel> bids,
-                                          List<ReferenceOrderBookLevel> asks,
-                                          Instant receivedAt) {
+    public record ReferenceOrderBookSnapshot(String source, String transport, String instrumentId, List<ReferenceOrderBookLevel> bids,
+            List<ReferenceOrderBookLevel> asks, Instant receivedAt) {
+        public ReferenceOrderBookSnapshot(String source, String instrumentId, List<ReferenceOrderBookLevel> bids,
+                                          List<ReferenceOrderBookLevel> asks, Instant receivedAt) {
             this(source, "REST", instrumentId, bids, asks, receivedAt);
         }
         public ReferenceOrderBookSnapshot {
@@ -113,21 +91,10 @@ public final class MakerModels {
             return bestBid > 0 && bestAsk > bestBid ? bestAsk - bestBid : 0L;
         }
     }
-
-    public record StrategyConfigOverride(String strategyId,
-                                         ProductLine productLine,
-                                         Boolean enabled,
-                                         Long baseQuantitySteps,
-                                         MarginMode marginMode,
-                                         Long spreadTicks,
-                                         Long levelSpacingTicks,
-                                         Long maxInventorySteps,
-                                         Long maxInventorySkewPpm,
-                                         Integer orderLevels,
-                                         String updatedByAdminUserId,
-                                         String reason,
-                                         Instant updatedAt,
-                                         long version) {
+    public record StrategyConfigOverride(String strategyId, ProductLine productLine, Boolean enabled, Long baseQuantitySteps,
+                                         MarginMode marginMode, Long spreadTicks, Long levelSpacingTicks, Long maxInventorySteps,
+                                         Long maxInventorySkewPpm, Integer orderLevels, String updatedByAdminUserId, String reason,
+                                         Instant updatedAt, long version) {
         public boolean hasParameterOverride() {
             return enabled != null
                     || baseQuantitySteps != null

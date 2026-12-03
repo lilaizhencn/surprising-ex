@@ -9,9 +9,7 @@ import org.springframework.stereotype.Service;
 @Service("markPricePublicTradeEventMapper")
 public class PublicTradeEventMapper {
     private final MarkPriceEncodingService encodingService;
-
     public PublicTradeEventMapper(MarkPriceEncodingService encodingService) { this.encodingService = encodingService; }
-
     public PerpTradeEvent toPerpTradeEvent(PublicTradeEvent event) {
         PublicTradeDecimals.validate(event);
         MarkPriceEncoding encoding = encodingService.currentEncoding(event.instrumentId());

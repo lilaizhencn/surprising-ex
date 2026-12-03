@@ -29,10 +29,8 @@ public final class ClusterServiceEgress {
     private final EgressFactory egressFactory;
     private Cluster cluster;
     private boolean closeRequests;
-
     private long epoch;
     private long leadershipTermId;
-
     @FunctionalInterface
     public interface EgressFactory {
         SessionEgress open(Cluster cluster, ClientSession session);
@@ -43,19 +41,15 @@ public final class ClusterServiceEgress {
         long offer(long leadershipTermId, long timestamp, DirectBuffer source, int offset, int length);
         void close();
     }
-
     public ClusterServiceEgress() { this(SessionResponsePublication::new); }
-
     public ClusterServiceEgress(EgressFactory egressFactory) {
         this.egressFactory = Objects.requireNonNull(egressFactory);
     }
-
     public void start(Cluster cluster) {
         this.cluster = Objects.requireNonNull(cluster);
         epoch = 0;
         leadershipTermId = 0;
     }
-
     public TransportSession transportSession(ClientSession session) {
         TransportSession transport = sessions.get(session.id());
         if (transport == null) {
@@ -65,14 +59,12 @@ public final class ClusterServiceEgress {
         }
         return transport;
     }
-
     public void closeSession(ClientSession session) {
         if (session == null) return;
         deferred.remove(session.id());
         TransportSession transport = sessions.remove(session.id());
         if (transport != null) transport.disconnect();
     }
-
     public void flushSessionClosures() {
         if (!closeRequests) return;
         closeRequests = false;
@@ -80,7 +72,6 @@ public final class ClusterServiceEgress {
             if (session.closeRequested && !session.actual.isClosing()) session.actual.close();
         });
     }
-
     public long onRoleChange(Cluster.Role role) {
         long next = ++epoch;
         deferred.clear();
@@ -90,9 +81,7 @@ public final class ClusterServiceEgress {
         });
         return next;
     }
-
     public void leadershipTerm(long termId) { leadershipTermId = termId; }
-
     public void publishResponse(TradingCoreOwner processor, long sessionId, CoreMessageHeader header, CoreResponse response,
             long committedSequence, long ownerEpoch) {
         try {
@@ -114,9 +103,7 @@ public final class ClusterServiceEgress {
             if (processor != null) processor.releaseResponse(response);
         }
     }
-
     public int drainResponses() { return deferred.size() == 0 ? 0 : deferred.poll(System.nanoTime(), 256); }
-
     public void clear() {
         deferred.clear();
         sessions.forEachValue(TransportSession::disconnect);

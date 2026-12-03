@@ -4,29 +4,13 @@ import java.util.List;
 
 public final class VipTierModels {
     private VipTierModels() {}
-
-    public record VipTierDefinition(
-            int tierLevel,
-            String tierCode,
-            long min30DayVolumeUsd,
-            long minAssetBalanceUsd,
-            long makerFeeRatePpm,
+    public record VipTierDefinition(int tierLevel, String tierCode, long min30DayVolumeUsd, long minAssetBalanceUsd, long makerFeeRatePpm,
             long takerFeeRatePpm
     ) {}
-
-    public record UserVipStatusResponse(
-            long userId,
-            int currentTierLevel,
-            String currentTierCode,
-            long makerFeeRatePpm,
-            long takerFeeRatePpm,
-            long rolling30DayVolumeUsd,
-            long nextTierMinVolumeUsd,
-            long volumeNeededForNextTier
+    public record UserVipStatusResponse(long userId, int currentTierLevel, String currentTierCode, long makerFeeRatePpm,
+            long takerFeeRatePpm, long rolling30DayVolumeUsd, long nextTierMinVolumeUsd, long volumeNeededForNextTier
     ) {}
-
-    public static final List<VipTierDefinition> VIP_TIERS = List.of(
-            new VipTierDefinition(0, "VIP0", 0L, 0L, 200L, 500L),
+    public static final List<VipTierDefinition> VIP_TIERS = List.of(new VipTierDefinition(0, "VIP0", 0L, 0L, 200L, 500L),
             new VipTierDefinition(1, "VIP1", 100_000L, 10_000L, 180L, 450L),
             new VipTierDefinition(2, "VIP2", 1_000_000L, 50_000L, 150L, 400L),
             new VipTierDefinition(3, "VIP3", 5_000_000L, 100_000L, 120L, 350L),

@@ -12,8 +12,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
-import java.time.Instant;
-import java.time.LocalDate;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -27,14 +26,7 @@ import javax.sql.DataSource;
 import org.hibernate.Session;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.dao.IncorrectResultSizeDataAccessException;
-import org.springframework.dao.QueryTimeoutException;
-import org.springframework.dao.TransientDataAccessResourceException;
-import org.springframework.dao.UncategorizedDataAccessException;
+import org.springframework.dao.*;
 import org.springframework.stereotype.Component;
 
 /**
@@ -51,75 +43,57 @@ public class JpaSqlOperations {
     public interface RowMapper<T> {
         T mapRow(ResultSet rs, int rowNum) throws SQLException;
     }
-
     @FunctionalInterface
     public interface RowCallbackHandler {
         void processRow(ResultSet rs) throws SQLException;
     }
-
     @FunctionalInterface
     public interface ParameterizedBatchSetter<T> {
         void setValues(PreparedStatement ps, T argument) throws SQLException;
     }
-
     @FunctionalInterface
     public interface BatchSetter {
         void setValues(PreparedStatement ps, int index) throws SQLException;
         default int getBatchSize() { return 0; }
     }
-
     @FunctionalInterface
     public interface ConnectionWork<T> {
         T doInConnection(Connection connection) throws SQLException;
     }
-
     @FunctionalInterface
     public interface PreparedStatementCreator {
         PreparedStatement createPreparedStatement(Connection connection) throws SQLException;
     }
-
     private EntityManager entityManager;
-
     private final DataSource fallbackDataSource;
     private final int queryTimeoutSeconds;
-
     @Autowired
-    public JpaSqlOperations(ObjectProvider<EntityManager> entityManagerProvider,
-                            ObjectProvider<DataSource> dataSourceProvider) {
+    public JpaSqlOperations(ObjectProvider<EntityManager> entityManagerProvider, ObjectProvider<DataSource> dataSourceProvider) {
         this.entityManager = entityManagerProvider.getIfAvailable();
         this.fallbackDataSource = dataSourceProvider.getIfAvailable();
         this.queryTimeoutSeconds = 0;
     }
-
     public JpaSqlOperations() {
         this.fallbackDataSource = null;
         this.queryTimeoutSeconds = 0;
     }
-
     public JpaSqlOperations(DataSource dataSource) { this(null, Objects.requireNonNull(dataSource, "dataSource"), 0); }
-
     private JpaSqlOperations(EntityManager entityManager, DataSource fallbackDataSource, int queryTimeoutSeconds) {
         this.entityManager = entityManager;
         this.fallbackDataSource = fallbackDataSource;
         this.queryTimeoutSeconds = queryTimeoutSeconds;
     }
-
     public DataSource getDataSource() { return fallbackDataSource; }
-
     public int getQueryTimeout() { return queryTimeoutSeconds; }
-
     public static JpaSqlOperations forEntityManager(EntityManager entityManager) {
         return new JpaSqlOperations(Objects.requireNonNull(entityManager, "entityManager"), null, 0);
     }
-
     public static JpaSqlOperations forDataSource(DataSource dataSource) {
         return new JpaSqlOperations(null, Objects.requireNonNull(dataSource, "dataSource"), 0);
     }
-
     public JpaSqlOperations withQueryTimeout(int seconds) {
         return new JpaSqlOperations(this.entityManager, this.fallbackDataSource, Math.max(0, seconds));
     }
-
     public <T> T execute(ConnectionWork<T> work) {
         if (entityManager != null) {
             try {
@@ -143,7 +117,6 @@ public class JpaSqlOperations {
         }
         throw new IllegalStateException("JpaSqlOperations has neither EntityManager nor DataSource");
     }
-
     public void execute(String sql) {
         execute(conn -> {
             try (PreparedStatement ps = prepare(conn, sql)) {
@@ -152,7 +125,6 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public int update(String sql, Object... args) {
         return execute(conn -> {
             try (PreparedStatement ps = prepare(conn, sql)) {
@@ -161,7 +133,6 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public int update(PreparedStatementCreator psc) {
         return execute(conn -> {
             try (PreparedStatement ps = psc.createPreparedStatement(conn)) {
@@ -170,7 +141,6 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public int[] batchUpdate(String sql, List<Object[]> batchArgs) {
         if (Guards.isEmpty(batchArgs)) { return new int[0]; }
         return execute(conn -> {
@@ -183,9 +153,7 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public int[] batchUpdate(String sql, BatchSetter setter) { return batchUpdate(sql, setter.getBatchSize(), setter); }
-
     public int[] batchUpdate(String sql, int batchSize, BatchSetter setter) {
         if (batchSize <= 0) { return new int[0]; }
         return execute(conn -> {
@@ -198,7 +166,6 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public <T> int[][] batchUpdate(String sql, Collection<T> batchArgs, int batchSize, ParameterizedBatchSetter<T> setter) {
         if (Guards.isEmpty(batchArgs)) { return new int[0][]; }
         int effectiveBatch = batchSize <= 0 ? batchArgs.size() : batchSize;
@@ -216,7 +183,6 @@ public class JpaSqlOperations {
             return chunks.toArray(int[][]::new);
         });
     }
-
     public void query(String sql, RowCallbackHandler handler, Object... args) {
         execute(conn -> {
             try (PreparedStatement ps = prepare(conn, sql)) {
@@ -228,14 +194,12 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public Map<String, Object> queryForMap(String sql, Object... args) {
         List<Map<String, Object>> rows = queryForList(sql, args);
         if (rows.isEmpty()) { throw new EmptyResultDataAccessException(1); }
         if (rows.size() > 1) { throw new IncorrectResultSizeDataAccessException(1, rows.size()); }
         return rows.get(0);
     }
-
     public List<Map<String, Object>> queryForList(String sql, Object... args) {
         return query(sql, (rs, rowNum) -> {
             var meta = rs.getMetaData();
@@ -247,7 +211,6 @@ public class JpaSqlOperations {
             return row;
         }, args);
     }
-
     public <T> List<T> query(String sql, RowMapper<T> rowMapper, Object... args) {
         return execute(conn -> {
             try (PreparedStatement ps = prepare(conn, sql)) {
@@ -261,78 +224,61 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public <T> T queryForObject(String sql, RowMapper<T> rowMapper, Object... args) {
         List<T> rows = query(sql, rowMapper, args);
         if (rows.isEmpty()) { throw new EmptyResultDataAccessException(1); }
         if (rows.size() > 1) { throw new IncorrectResultSizeDataAccessException(1, rows.size()); }
         return rows.get(0);
     }
-
     public final <T> Optional<T> queryOptional(String sql, RowMapper<T> rowMapper, Object... args) {
         List<T> rows = query(sql, rowMapper, args);
         return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
     }
-
     public final <T> List<T> query(String sql, Class<T> recordType, Object... args) {
         return query(sql, mapperFor(recordType), args);
     }
-
     public final <T> Optional<T> queryOptional(String sql, Class<T> recordType, Object... args) {
         return queryOptional(sql, mapperFor(recordType), args);
     }
-
     public <T> T queryForObject(String sql, Class<T> requiredType, Object... args) {
         return queryForObject(sql, mapperFor(requiredType), args);
     }
-
     public <T> List<T> queryForList(String sql, Class<T> elementType, Object... args) {
         return query(sql, mapperFor(elementType), args);
     }
-
     public final <T> List<T> query(String namedSql, Map<String, ?> params, Class<T> recordType) {
         return queryNamed(namedSql, params, mapperFor(recordType));
     }
-
     public final <T> Optional<T> queryOptional(String namedSql, Map<String, ?> params, Class<T> recordType) {
         List<T> rows = queryNamed(namedSql, params, mapperFor(recordType));
         return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
     }
-
     public <T> List<T> query(String namedSql, Map<String, ?> params, RowMapper<T> rowMapper) {
         return queryNamed(namedSql, params, rowMapper);
     }
-
     public <T> List<T> queryForList(String namedSql, Map<String, ?> params, Class<T> elementType) {
         return queryNamedForList(namedSql, params, elementType);
     }
-
     public <T> T queryForObject(String namedSql, Map<String, ?> params, Class<T> requiredType) {
         return queryNamedForObject(namedSql, params, requiredType);
     }
-
     public int update(String namedSql, Map<String, ?> params) { return updateNamed(namedSql, params); }
-
     public <T> List<T> queryNamed(String namedSql, Map<String, ?> params, RowMapper<T> rowMapper) {
         ParsedNamedSql parsed = parseNamedSql(namedSql, params);
         return query(parsed.sql(), rowMapper, parsed.args());
     }
-
     public <T> List<T> queryNamedForList(String namedSql, Map<String, ?> params, Class<T> elementType) {
         ParsedNamedSql parsed = parseNamedSql(namedSql, params);
         return queryForList(parsed.sql(), elementType, parsed.args());
     }
-
     public <T> T queryNamedForObject(String namedSql, Map<String, ?> params, Class<T> requiredType) {
         ParsedNamedSql parsed = parseNamedSql(namedSql, params);
         return queryForObject(parsed.sql(), requiredType, parsed.args());
     }
-
     public int updateNamed(String namedSql, Map<String, ?> params) {
         ParsedNamedSql parsed = parseNamedSql(namedSql, params);
         return update(parsed.sql(), parsed.args());
     }
-
     public void advisoryLock(long lockId) {
         execute(conn -> {
             try (PreparedStatement ps = prepare(conn, "SELECT pg_advisory_xact_lock(?)")) {
@@ -342,7 +288,6 @@ public class JpaSqlOperations {
             }
         });
     }
-
     public void advisoryLock(String lockKey) {
         execute(conn -> {
             try (PreparedStatement ps = prepare(conn, "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")) {
@@ -352,17 +297,14 @@ public class JpaSqlOperations {
             }
         });
     }
-
     private PreparedStatement prepare(Connection conn, String sql) throws SQLException {
         PreparedStatement ps = conn.prepareStatement(sql);
         applyTimeout(ps);
         return ps;
     }
-
     private void applyTimeout(PreparedStatement ps) throws SQLException {
         if (queryTimeoutSeconds > 0) { ps.setQueryTimeout(queryTimeoutSeconds); }
     }
-
     private static void bindArgs(PreparedStatement ps, Object... args) throws SQLException {
         if (args == null) return;
         for (int i = 0; i < args.length; i++) {
@@ -379,7 +321,6 @@ public class JpaSqlOperations {
             }
         }
     }
-
     private static final ClassValue<RowMapper<?>> RECORD_MAPPERS = new ClassValue<>() {
         @Override
         protected RowMapper<?> computeValue(Class<?> type) {
@@ -423,31 +364,24 @@ public class JpaSqlOperations {
             };
         }
     };
-
     @SuppressWarnings("unchecked")
     public static Instant toInstant(Timestamp ts) { return ts == null ? null : ts.toInstant(); }
-
     public static Instant toInstant(ResultSet rs, String column) throws SQLException {
         return toInstant(rs.getTimestamp(column));
     }
-
     public static Long getNullableLong(ResultSet rs, String column) throws SQLException {
         Object val = rs.getObject(column);
         return val == null ? null : ((Number) val).longValue();
     }
-
     public static Integer getNullableInt(ResultSet rs, String column) throws SQLException {
         Object val = rs.getObject(column);
         return val == null ? null : ((Number) val).intValue();
     }
-
     public static <E extends Enum<E>> E getEnum(ResultSet rs, String column, Class<E> enumType) throws SQLException {
         String val = rs.getString(column);
         return Guards.isBlank(val) ? null : Enum.valueOf(enumType, val.trim());
     }
-
     public static <T> RowMapper<T> mapperFor(Class<T> type) { return (RowMapper<T>) RECORD_MAPPERS.get(type); }
-
     private static String toSnakeCase(String name) {
         StringBuilder sb = new StringBuilder(name.length() + 4);
         for (int i = 0; i < name.length(); i++) {
@@ -461,7 +395,6 @@ public class JpaSqlOperations {
         }
         return sb.toString();
     }
-
     private static Object defaultPrimitive(Class<?> type) {
         if (!type.isPrimitive()) return null;
         if (type == long.class) return 0L;
@@ -473,7 +406,6 @@ public class JpaSqlOperations {
         if (type == byte.class) return (byte) 0;
         return '\0';
     }
-
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static <T> T readColumn(ResultSet rs, int index, Class<T> type) throws SQLException {
         Object val = rs.getObject(index);
@@ -498,9 +430,7 @@ public class JpaSqlOperations {
         if (type.isEnum()) { return (T) Enum.valueOf((Class<? extends Enum>) type, val.toString().trim()); }
         return rs.getObject(index, type);
     }
-
     private record ParsedNamedSql(String sql, Object[] args) {}
-
     private static ParsedNamedSql parseNamedSql(String sql, Map<String, ?> params) {
         StringBuilder out = new StringBuilder(sql.length());
         List<Object> args = new ArrayList<>();
@@ -545,7 +475,6 @@ public class JpaSqlOperations {
         }
         return new ParsedNamedSql(out.toString(), args.toArray());
     }
-
     private static DataAccessException translate(SQLException ex) {
         String state = ex.getSQLState();
         if ("23505".equals(state)) { return new DuplicateKeyException(ex.getMessage(), ex); }

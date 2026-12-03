@@ -11,20 +11,16 @@ public final class CoreLiquidationWorkCodec {
     private static final int MAX_ACTIONS = 1_000;
     private static final int MAX_TEXT_BYTES = 64;
     private static final CoreLiquidationWorkView.Purpose[] PURPOSES = CoreLiquidationWorkView.Purpose.values();
-
     private CoreLiquidationWorkCodec() {}
-
     public static byte[] encodeQuery(ProductLine productLine, CoreLiquidationWorkView.Purpose purpose,
                                      long afterLiquidationId, int maxItems, int maxBytes) {
         return encodeQuery(new CoreLiquidationWorkView.Query(productLine, purpose, afterLiquidationId, maxItems, maxBytes));
     }
-
     public static byte[] encodeQuery(CoreLiquidationWorkView.Query query) {
         return new Writer(22).intValue(VERSION).byteValue(ProductLineWireCode.encode(query.productLine()))
                 .byteValue(query.purpose().ordinal()).longValue(query.afterLiquidationId())
                 .intValue(query.maxItems()).intValue(query.maxBytes()).toByteArray();
     }
-
     public static CoreLiquidationWorkView.Query decodeQuery(byte[] encoded) {
         Reader reader = new Reader(encoded);
         reader.version(VERSION);
@@ -38,7 +34,6 @@ public final class CoreLiquidationWorkCodec {
             return new CoreLiquidationWorkView.Query(productLine, PURPOSES[purposeCode], cursor, maxItems, maxBytes);
         } catch (IllegalArgumentException e) { throw new ProtocolException(e.getMessage()); }
     }
-
     public static byte[] encodeWork(CoreLiquidationWorkView work) {
         CoreGuards.rejectIf(work.actions().size() + work.resolutions().size() > MAX_ACTIONS, "too many liquidation work items");
         Writer w = new Writer(emptyWorkLength(work.riskScanContinuation())
@@ -68,30 +63,25 @@ public final class CoreLiquidationWorkCodec {
         }
         return w.toByteArray();
     }
-
     public static int emptyWorkLength(CoreRiskScanContinuation continuation) {
         int length = Integer.BYTES * 3 + Byte.BYTES * 3 + Long.BYTES;
         return continuation == null ? length
                 : Math.addExact(length, textLength(continuation.instrumentId()) + Long.BYTES * 2);
     }
-
     public static int actionLength(CoreLiquidationActionView action) {
         return Math.addExact(Long.BYTES * 7 + Integer.BYTES * 2,
                 Math.addExact(textLength(action.instrumentId()), textLength(action.status())));
     }
-
     public static int resolutionLength(CoreLiquidationWorkView.Resolution resolution) {
         return Math.addExact(Long.BYTES * 6 + Integer.BYTES * 2 + Byte.BYTES,
                 Math.addExact(textLength(resolution.instrumentId()), textLength(resolution.asset())));
     }
-
     private static int textLength(String value) {
         CoreGuards.rejectIf(value == null, "invalid text");
         int bytes = CoreStateQueryCodec.utf8Length(value);
         CoreGuards.rejectIf(bytes < 1 || bytes > MAX_TEXT_BYTES, "invalid text");
         return Integer.BYTES + bytes;
     }
-
     public static CoreLiquidationWorkView decodeWork(byte[] encoded) {
         Reader reader = new Reader(encoded);
         reader.version(VERSION);
@@ -108,8 +98,7 @@ public final class CoreLiquidationWorkCodec {
         int count = reader.count("liquidation action", MAX_ACTIONS);
         List<CoreLiquidationActionView> actions = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            actions.add(new CoreLiquidationActionView(reader.positiveLong("liquidationId"),
-                    reader.positiveLong("userId"), reader.text(),
+            actions.add(new CoreLiquidationActionView(reader.positiveLong("liquidationId"), reader.positiveLong("userId"), reader.text(),
                     CoreMarginMode.fromWireCode(reader.intValue()), CorePositionSide.fromWireCode(reader.intValue()),
                     reader.positiveLong("triggerPriceSequence"), reader.nonZeroLong("signedQuantitySteps"),
                     reader.positiveLong("closeQuantitySteps"), reader.positiveLong("markPriceTicks"),

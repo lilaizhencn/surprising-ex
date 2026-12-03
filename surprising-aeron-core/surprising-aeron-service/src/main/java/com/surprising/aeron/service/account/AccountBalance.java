@@ -14,7 +14,6 @@ public final class AccountBalance {
     private long availableUnits;
     @Getter
     private long lockedUnits;
-
     public AccountBalance(long userId, int assetId, long availableUnits, long lockedUnits) {
         CoreGuards.rejectIf(userId <= 0 || assetId < 0 || availableUnits < 0 || lockedUnits < 0, "invalid runtime balance");
         this.userId = userId;
@@ -22,13 +21,11 @@ public final class AccountBalance {
         this.availableUnits = availableUnits;
         this.lockedUnits = lockedUnits;
     }
-
     public void replace(long nextAvailableUnits, long nextLockedUnits) {
         CoreGuards.rejectIf(nextAvailableUnits < 0 || nextLockedUnits < 0, "invalid runtime balance");
         availableUnits = nextAvailableUnits;
         lockedUnits = nextLockedUnits;
     }
-
     public void reserve(long units) {
         CoreGuards.rejectIf(units <= 0 || availableUnits < units, "insufficient runtime balance");
         long nextLockedUnits = Math.addExact(lockedUnits, units);
@@ -36,7 +33,6 @@ public final class AccountBalance {
         availableUnits = nextAvailableUnits;
         lockedUnits = nextLockedUnits;
     }
-
     public void release(long units) {
         CoreGuards.rejectIf(units < 0 || lockedUnits < units, "invalid runtime release");
         long nextAvailableUnits = Math.addExact(availableUnits, units);
@@ -44,7 +40,6 @@ public final class AccountBalance {
         lockedUnits = nextLockedUnits;
         availableUnits = nextAvailableUnits;
     }
-
     public void credit(long units) {
         CoreGuards.rejectIf(units < 0, "invalid runtime credit");
         availableUnits = Math.addExact(availableUnits, units);

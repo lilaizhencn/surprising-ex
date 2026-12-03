@@ -24,15 +24,11 @@ public class GatewayApiKeyService {
     private final com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding currentClient;
     private final com.surprising.gateway.provider.auth.state.AuthState authState;
     private com.surprising.gateway.provider.subaccount.repository.SubAccountRepository subAccountRepository;
-
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setSubAccountRepository(com.surprising.gateway.provider.subaccount.repository.SubAccountRepository subAccountRepository) {
         this.subAccountRepository = subAccountRepository;
     }
-
-    public GatewayApiKeyService(GatewayApiKeyRepository repository,
-                                AuthService authService,
-                                TotpService totpService,
+    public GatewayApiKeyService(GatewayApiKeyRepository repository, AuthService authService, TotpService totpService,
                                 SensitiveActionVerificationService verificationService,
                                 com.surprising.gateway.provider.config.GatewayProperties properties,
                                 com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding currentClient,
@@ -45,15 +41,11 @@ public class GatewayApiKeyService {
         this.clientIpResolver = new ClientIpResolver(properties);
         this.currentClient = currentClient;
     }
-
-    public CreatedApiKey create(String authorization, String label, String permissions,
-                                String ipAllowlist,
+    public CreatedApiKey create(String authorization, String label, String permissions, String ipAllowlist,
                                 String emailCode, String totpCode, String requestIp) {
         return create(authorization, label, permissions, ipAllowlist, null, emailCode, totpCode, requestIp);
     }
-
-    public CreatedApiKey create(String authorization, String label, String permissions,
-                                String ipAllowlist, Long subUserId,
+    public CreatedApiKey create(String authorization, String label, String permissions, String ipAllowlist, Long subUserId,
                                 String emailCode, String totpCode, String requestIp) {
         requireWriteIp(permissions, ipAllowlist);
         JwtPrincipal principal = authService.authenticateBearer(authorization);
@@ -66,11 +58,9 @@ public class GatewayApiKeyService {
         String apiKey = "sx_" + randomToken(24);
         String secret = randomToken(32);
         GatewayApiKeyRepository.ApiKeyRecord record = repository.create(
-                UUID.randomUUID(), targetUserId, apiKey, totpService.encryptSecret(secret),
-                label, permissions, ipAllowlist, Instant.now());
+                UUID.randomUUID(), targetUserId, apiKey, totpService.encryptSecret(secret), label, permissions, ipAllowlist, Instant.now());
         return new CreatedApiKey(view(record), secret);
     }
-
     public List<ApiKeyView> list(String authorization) {
         JwtPrincipal principal = authService.authenticateBearer(authorization);
         List<Long> ownerIds = managedUserIds(principal.userId());
@@ -79,9 +69,7 @@ public class GatewayApiKeyService {
                 : repository.listForUsers(ownerIds);
         return rows.stream().map(this::view).toList();
     }
-
-    public void revoke(String authorization, String apiKey, String emailCode, String totpCode,
-                       String requestIp) {
+    public void revoke(String authorization, String apiKey, String emailCode, String totpCode, String requestIp) {
         JwtPrincipal principal = authService.authenticateBearer(authorization);
         requireSecurity(principal.userId(), emailCode, totpCode);
         List<Long> ownerIds = managedUserIds(principal.userId());
@@ -90,7 +78,6 @@ public class GatewayApiKeyService {
                 : repository.revokeForUsers(ownerIds, apiKey, Instant.now());
         Guards.rejectIf(!ok, "active api key not found");
     }
-
     public void update(String authorization, String apiKey, String label, String permissions, String ipAllowlist,
                                   String emailCode, String totpCode, String requestIp) {
         requireWriteIp(permissions, ipAllowlist);
@@ -107,7 +94,6 @@ public class GatewayApiKeyService {
                 : repository.updateForUsers(ownerIds, apiKey, label, permissions, ipAllowlist);
         Guards.rejectIf(!ok, "active api key not found");
     }
-
     private void requireSubAccountKeyPermissions(long parentUserId, long subUserId, String permissions) {
         Guards.requireNonNull(subAccountRepository, "sub-account service is unavailable");
         var relation = subAccountRepository.findRelation(parentUserId, subUserId)
@@ -116,7 +102,6 @@ public class GatewayApiKeyService {
         var scopes = Set.of(permissions.split(","));
         Guards.rejectIf("READONLY".equalsIgnoreCase(relation.permissions()) && (scopes.contains("TRADE") || scopes.contains("WITHDRAW")), "sub-account is read-only");
     }
-
     private List<Long> managedUserIds(long parentUserId) {
         if (subAccountRepository == null) return List.of(parentUserId);
         var subs = subAccountRepository.listByParent(parentUserId);
@@ -126,17 +111,13 @@ public class GatewayApiKeyService {
         for (var sub : subs) ids.add(sub.subUserId());
         return ids;
     }
-
     public long authenticate(ApiKeyAuthenticationRequest request, String requiredPermission) {
         var record = requireAccess(request.apiKey(), request.ipAddress(), requiredPermission);
         long now = System.currentTimeMillis();
         long window = request.recvWindow();
         Guards.rejectIf(window < 1 || window > 60_000 || request.timestamp() < now - window || request.timestamp() > now + window, "request timestamp is outside recvWindow");
         String expected = sign(totpService.decryptSecret(record.secretCiphertext()), request.canonical());
-        if (!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                expected, request.signature().toLowerCase(Locale.ROOT))) {
-            throw new IllegalArgumentException("invalid api signature");
-        }
+        Guards.rejectIf(!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals( expected, request.signature().toLowerCase(Locale.ROOT)), "invalid api signature");
         currentClient.authenticated(record.userId(), record.apiKey());
         return record.userId();
     }
@@ -160,39 +141,27 @@ public class GatewayApiKeyService {
         }
         return record;
     }
-
     public String sign(String secret, String canonicalQuery) {
         return com.surprising.gateway.provider.support.Sha256Digests.hmacSha256Hex(secret, canonicalQuery);
     }
-
     private void requireSecurity(long userId, String emailCode, String totpCode) {
         Guards.rejectIf(!verificationService.verify(userId, "SECURITY_SETTINGS", emailCode, totpCode, Instant.now()), "security verification is required or invalid");
     }
-
     private ApiKeyView view(GatewayApiKeyRepository.ApiKeyRecord record) {
         return new ApiKeyView(record.apiKey(), record.label(), record.permissions(), record.status(),
                 splitIpAllowlist(record.ipAllowlist()), record.createdAt(), null, record.revokedAt(), record.userId());
     }
-
     private List<String> splitIpAllowlist(String value) {
         if (Guards.isBlank(value)) { return List.of(); }
         return List.of(value.split(","));
     }
-
     private void requireIpAllowlist(String value, String remoteAddress) {
         if (Guards.isBlank(value)) { return; }
-        if (Guards.isBlank(remoteAddress)
-                || !clientIpResolver.isAllowed(remoteAddress, splitIpAllowlist(value))) {
-            throw new IllegalArgumentException("api key IP address is not allowed");
-        }
+        Guards.rejectIf(Guards.isBlank(remoteAddress) || !clientIpResolver.isAllowed(remoteAddress, splitIpAllowlist(value)), "api key IP address is not allowed");
     }
-
     private static void requireWriteIp(String permissions, String ipAllowlist) {
         var scopes = Set.of(permissions.split(","));
-        if ((scopes.contains("TRADE") || scopes.contains("WITHDRAW"))
-                && (Guards.isBlank(ipAllowlist))) {
-            throw new IllegalArgumentException("IP allowlist is required for TRADE or WITHDRAW permission");
-        }
+        Guards.rejectIf((scopes.contains("TRADE") || scopes.contains("WITHDRAW")) && (Guards.isBlank(ipAllowlist)), "IP allowlist is required for TRADE or WITHDRAW permission");
         if (scopes.contains("TRADE") || scopes.contains("WITHDRAW")) {
             for (String rule : ipAllowlist.split(",")) {
                 int slash = rule.indexOf('/');
@@ -200,13 +169,11 @@ public class GatewayApiKeyService {
             }
         }
     }
-
     private void requirePermission(String permissions, String required) {
         if (Guards.isBlank(required)) return;
         Set<String> values = Set.of(permissions.split(","));
         Guards.rejectIf(!values.contains(required.toUpperCase(Locale.ROOT)), "api key permission is insufficient");
     }
-
     private String randomToken(int bytes) {
         byte[] value = new byte[bytes];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(value);

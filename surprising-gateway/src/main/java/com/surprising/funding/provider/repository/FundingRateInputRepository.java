@@ -21,18 +21,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class FundingRateInputRepository {
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000L);
-
     private final FundingProperties properties;
     private final LatestMarkPriceCache markPriceCache;
     private final InstrumentSnapshotCache snapshotCache;
-
     @Autowired
     public FundingRateInputRepository(FundingProperties properties, LatestMarkPriceCache markPriceCache, InstrumentSnapshotCache snapshotCache) {
         this.properties = properties;
         this.markPriceCache = markPriceCache;
         this.snapshotCache = snapshotCache;
     }
-
     public List<FundingRateInput> find(Duration maxMarkAge) {
         List<MarkPriceEvent> markPrices = markPriceCache.freshSnapshots(maxMarkAge);
         if (markPrices.isEmpty()) return List.of();

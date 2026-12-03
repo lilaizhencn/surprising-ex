@@ -10,7 +10,6 @@ import java.util.List;
 public final class CoreMaintenanceCodec {
     private static final CoreInstrumentMaintenance.Mode[] MODES = CoreInstrumentMaintenance.Mode.values();
     private static final int STATE_BYTES = Long.BYTES * 2 + Integer.BYTES;
-
     private CoreMaintenanceCodec() { }
     public record Command(String instrumentId, long expectedTaskId, CoreInstrumentMaintenance state) {
         public Command { instrumentId = CoreMaintenanceCodec.instrumentId(instrumentId); if (expectedTaskId < 0 || state == null) throw new IllegalArgumentException("invalid maintenance command"); }

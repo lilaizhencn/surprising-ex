@@ -17,15 +17,9 @@ import java.util.random.RandomGenerator;
  */
 final class MakerSimulatedTradeSupport {
     private MakerSimulatedTradeSupport() {}
-
-    static List<PlaceOrderRequest> externalPrintOrders(MarketMakerProperties.Trade trade,
-                                                       MarketMakerProperties.Strategy strategy,
-                                                       String instrumentId,
-                                                       long accountId,
-                                                       InstrumentResponse instrument,
-                                                       OrderBookSnapshotResponse book,
-                                                       long position,
-                                                       List<ExternalTrade> prints,
+    static List<PlaceOrderRequest> externalPrintOrders(MarketMakerProperties.Trade trade, MarketMakerProperties.Strategy strategy,
+                                                       String instrumentId, long accountId, InstrumentResponse instrument,
+                                                       OrderBookSnapshotResponse book, long position, List<ExternalTrade> prints,
                                                        Supplier<String> clientOrderIdSupplier) {
         if (!instrument.marketOrderEnabled() || Guards.isEmpty(prints)) return List.of();
         RandomGenerator fullSweep = new RandomGenerator() {
@@ -34,10 +28,8 @@ final class MakerSimulatedTradeSupport {
             @Override
             public int nextInt(int bound) { return Math.max(0, bound - 1); }
         };
-        TradeTarget buyTarget = tradeTarget(OrderSide.BUY, book, trade.getSlippageTicks(),
-                trade.getMaxSweepLevels(), fullSweep);
-        TradeTarget sellTarget = tradeTarget(OrderSide.SELL, book, trade.getSlippageTicks(),
-                trade.getMaxSweepLevels(), fullSweep);
+        TradeTarget buyTarget = tradeTarget(OrderSide.BUY, book, trade.getSlippageTicks(), trade.getMaxSweepLevels(), fullSweep);
+        TradeTarget sellTarget = tradeTarget(OrderSide.SELL, book, trade.getSlippageTicks(), trade.getMaxSweepLevels(), fullSweep);
         long buyAvailable = buyTarget.availableQuantitySteps();
         long sellAvailable = sellTarget.availableQuantitySteps();
         long threshold = trade.getInventoryThresholdSteps();
@@ -64,8 +56,7 @@ final class MakerSimulatedTradeSupport {
                     ? (buy ? buyTarget.priceTicks() : sellTarget.priceTicks())
                     : 0L;
             requests.add(new PlaceOrderRequest(accountId, clientOrderIdSupplier.get(), instrumentId, print.takerSide(),
-                    OrderType.MARKET, TimeInForce.IOC, priceTicks, quantity, strategy.getMarginMode(),
-                    PositionSide.NET, false, false));
+                    OrderType.MARKET, TimeInForce.IOC, priceTicks, quantity, strategy.getMarginMode(), PositionSide.NET, false, false));
             if (buy) {
                 buyAvailable -= quantity;
                 buyCopies++;
@@ -76,22 +67,13 @@ final class MakerSimulatedTradeSupport {
         }
         return requests;
     }
-
-    static List<PlaceOrderRequest> simulatedOrders(MarketMakerProperties.Trade trade,
-                                                   MarketMakerProperties.Strategy strategy,
-                                                   String instrumentId,
-                                                   long accountId,
-                                                   InstrumentResponse instrument,
-                                                   OrderBookSnapshotResponse book,
-                                                   MarkPriceResponse mark,
-                                                   long position,
-                                                   RandomGenerator random,
-                                                   Supplier<String> clientOrderIdSupplier) {
+    static List<PlaceOrderRequest> simulatedOrders(MarketMakerProperties.Trade trade, MarketMakerProperties.Strategy strategy,
+                                                   String instrumentId, long accountId, InstrumentResponse instrument,
+                                                   OrderBookSnapshotResponse book, MarkPriceResponse mark, long position,
+                                                   RandomGenerator random, Supplier<String> clientOrderIdSupplier) {
         if (!instrument.marketOrderEnabled()) return List.of();
-        TradeTarget buyTarget = tradeTarget(OrderSide.BUY, book, trade.getSlippageTicks(),
-                trade.getMaxSweepLevels(), random);
-        TradeTarget sellTarget = tradeTarget(OrderSide.SELL, book, trade.getSlippageTicks(),
-                trade.getMaxSweepLevels(), random);
+        TradeTarget buyTarget = tradeTarget(OrderSide.BUY, book, trade.getSlippageTicks(), trade.getMaxSweepLevels(), random);
+        TradeTarget sellTarget = tradeTarget(OrderSide.SELL, book, trade.getSlippageTicks(), trade.getMaxSweepLevels(), random);
         long buyAvailable = buyTarget.availableQuantitySteps();
         long sellAvailable = sellTarget.availableQuantitySteps();
         long threshold = trade.getInventoryThresholdSteps();
@@ -122,14 +104,12 @@ final class MakerSimulatedTradeSupport {
                     ? (side == OrderSide.BUY ? buyTarget.priceTicks() : sellTarget.priceTicks())
                     : 0L;
             requests.add(new PlaceOrderRequest(accountId, clientOrderIdSupplier.get(), instrumentId, side,
-                    OrderType.MARKET, TimeInForce.IOC, priceTicks, quantity, strategy.getMarginMode(),
-                    PositionSide.NET, false, false));
+                    OrderType.MARKET, TimeInForce.IOC, priceTicks, quantity, strategy.getMarginMode(), PositionSide.NET, false, false));
             if (side == OrderSide.BUY) buyAvailable -= quantity;
             else sellAvailable -= quantity;
         }
         return requests;
     }
-
     static long markPriceTicks(InstrumentResponse instrument, MarkPriceResponse markPrice) {
         if (instrument == null || markPrice == null || instrument.priceTickUnits() <= 0
                 || markPrice.markPriceUnits() <= 0) {
@@ -137,22 +117,18 @@ final class MakerSimulatedTradeSupport {
         }
         return (markPrice.markPriceUnits() + instrument.priceTickUnits() / 2L) / instrument.priceTickUnits();
     }
-
     static long bestBid(OrderBookSnapshotResponse orderBook) {
         return firstValidPrice(orderBook == null ? null : orderBook.bids());
     }
-
     static long bestAsk(OrderBookSnapshotResponse orderBook) {
         return firstValidPrice(orderBook == null ? null : orderBook.asks());
     }
-
     static long midPriceTicks(OrderBookSnapshotResponse orderBook) {
         long bestBid = bestBid(orderBook);
         long bestAsk = bestAsk(orderBook);
         if (bestBid > 0 && bestAsk > 0) return (bestBid + bestAsk) / 2L;
         return bestBid > 0 ? bestBid : bestAsk;
     }
-
     private static long firstValidPrice(List<OrderBookLevel> levels) {
         if (levels == null) return 0L;
         for (OrderBookLevel level : levels) {
@@ -160,11 +136,7 @@ final class MakerSimulatedTradeSupport {
         }
         return 0L;
     }
-
-    private static TradeTarget tradeTarget(OrderSide side,
-                                          OrderBookSnapshotResponse orderBook,
-                                          long slippageTicks,
-                                          int maxSweepLevels,
+    private static TradeTarget tradeTarget(OrderSide side, OrderBookSnapshotResponse orderBook, long slippageTicks, int maxSweepLevels,
                                           RandomGenerator random) {
         List<OrderBookLevel> levels = side == OrderSide.BUY
                 ? orderBook == null ? List.of() : orderBook.asks()
@@ -191,11 +163,9 @@ final class MakerSimulatedTradeSupport {
                 ? new TradeTarget(Math.addExact(targetPriceTicks, slippage), cumulativeQuantity)
                 : new TradeTarget(Math.max(1L, targetPriceTicks - slippage), cumulativeQuantity);
     }
-
     private static long tradeQuantity(long minimum, long maximum, RandomGenerator random) {
         long range = maximum - minimum + 1;
         return minimum + Math.min(random.nextLong(range), random.nextLong(range));
     }
-
     private record TradeTarget(long priceTicks, long availableQuantitySteps) {}
 }

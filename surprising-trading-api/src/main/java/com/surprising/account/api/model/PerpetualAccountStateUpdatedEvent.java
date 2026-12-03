@@ -3,6 +3,7 @@ package com.surprising.account.api.model;
 import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 
@@ -14,32 +15,15 @@ import java.util.List;
  * 快照，数据库只异步投影该完整状态。任何列表为空都表示该类状态确实为空，不能把事件缺失解释成
  * 零余额或零持仓。</p>
  */
-public record PerpetualAccountStateUpdatedEvent(
-        int schemaVersion,
-        long eventId,
-        long accountRevision,
-        ProductLine productLine,
-        long userId,
-        String accountType,
-        List<Balance> balances,
-        List<Deficit> deficits,
-        List<Position> positions,
-        List<PositionMargin> positionMargins,
-        List<OrderLock> orderLocks,
-        PositionMode positionMode,
-        Instant eventTime) {
+public record PerpetualAccountStateUpdatedEvent(int schemaVersion, long eventId, long accountRevision, ProductLine productLine, long userId,
+        String accountType, List<Balance> balances, List<Deficit> deficits, List<Position> positions, List<PositionMargin> positionMargins,
+        List<OrderLock> orderLocks, PositionMode positionMode, Instant eventTime) {
     public static final int CURRENT_SCHEMA_VERSION = 1;
-
     public PerpetualAccountStateUpdatedEvent {
-        if (schemaVersion != CURRENT_SCHEMA_VERSION) {
-            throw new IllegalArgumentException("unsupported account state schemaVersion: "
-                    + schemaVersion);
-        }
-        if (eventId <= 0L || accountRevision <= 0L) {
-            throw new IllegalArgumentException("eventId and accountRevision must be positive");
-        }
-        if (productLine == null) { throw new IllegalArgumentException("productLine is required"); }
-        if (userId <= 0L) { throw new IllegalArgumentException("userId must be positive"); }
+        Guards.rejectIf(schemaVersion != CURRENT_SCHEMA_VERSION, "unsupported account state schemaVersion: " + schemaVersion);
+        Guards.rejectIf(eventId <= 0L || accountRevision <= 0L, "eventId and accountRevision must be positive");
+        Guards.rejectIf(productLine == null, "productLine is required");
+        Guards.rejectIf(userId <= 0L, "userId must be positive");
         accountType = requireText(accountType, "accountType");
         AccountType accountTypeValue;
         try {
@@ -47,93 +31,65 @@ public record PerpetualAccountStateUpdatedEvent(
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("unsupported accountType: " + accountType, ex);
         }
-        if (accountTypeValue.productLine().orElse(null) != productLine) {
-            throw new IllegalArgumentException("accountType 与 productLine 不匹配: "
-                    + accountType + " / " + productLine);
-        }
+        Guards.rejectIf(accountTypeValue.productLine().orElse(null) != productLine, "accountType 与 productLine 不匹配: " + accountType + " / " + productLine);
         balances = copyRequired(balances, "balances");
         deficits = copyRequired(deficits, "deficits");
         positions = copyRequired(positions, "positions");
         positionMargins = copyRequired(positionMargins, "positionMargins");
         orderLocks = copyRequired(orderLocks, "orderLocks");
         positionMode = PositionMode.defaultIfNull(positionMode);
-        if (eventTime == null) { throw new IllegalArgumentException("eventTime is required"); }
+        Guards.rejectIf(eventTime == null, "eventTime is required");
     }
-
     public String partitionKey() { return productLine.name() + ":" + userId; }
-
     public record Balance(String asset, long availableUnits, long lockedUnits) {
         public Balance {
             asset = normalizeAsset(asset);
-            if (availableUnits < 0L || lockedUnits < 0L) {
-                throw new IllegalArgumentException("account balance units must not be negative");
-            }
+            Guards.rejectIf(availableUnits < 0L || lockedUnits < 0L, "account balance units must not be negative");
         }
     }
-
     public record Deficit(String asset, long deficitUnits, long reservedUnits) {
         public Deficit {
             asset = normalizeAsset(asset);
-            if (deficitUnits < 0L || reservedUnits < 0L || reservedUnits > deficitUnits) {
-                throw new IllegalArgumentException("invalid account deficit units");
-            }
+            Guards.rejectIf(deficitUnits < 0L || reservedUnits < 0L || reservedUnits > deficitUnits, "invalid account deficit units");
         }
     }
-
-    public record Position(String instrumentId,
-                           MarginMode marginMode,
-                           PositionSide positionSide,
-                           long signedQuantitySteps,
-                           long entryPriceTicks,
-                           long entryValueTicks,
-                           long realizedPnlUnits,
-                           Instant updatedAt) {
+    public record Position(String instrumentId, MarginMode marginMode, PositionSide positionSide, long signedQuantitySteps,
+                           long entryPriceTicks, long entryValueTicks, long realizedPnlUnits, Instant updatedAt) {
         public Position {
             instrumentId = normalizeSymbol(instrumentId);
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
             if (signedQuantitySteps == 0L) {
-                if (entryPriceTicks != 0L || entryValueTicks != 0L) {
-                    throw new IllegalArgumentException("flat position fields are invalid");
-                }
+                Guards.rejectIf(entryPriceTicks != 0L || entryValueTicks != 0L, "flat position fields are invalid");
             } else if (entryPriceTicks <= 0L || entryValueTicks <= 0L) {
                 throw new IllegalArgumentException("open position fields are incomplete");
             }
-            if (updatedAt == null) { throw new IllegalArgumentException("position updatedAt is required"); }
+            Guards.rejectIf(updatedAt == null, "position updatedAt is required");
         }
     }
-
-    public record PositionMargin(String instrumentId,
-                                 String asset,
-                                 MarginMode marginMode,
-                                 PositionSide positionSide,
-                                 long marginUnits) {
+    public record PositionMargin(String instrumentId, String asset, MarginMode marginMode, PositionSide positionSide, long marginUnits) {
         public PositionMargin {
             instrumentId = normalizeSymbol(instrumentId);
             asset = normalizeAsset(asset);
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
-            if (marginUnits < 0L) { throw new IllegalArgumentException("position margin units must not be negative"); }
+            Guards.rejectIf(marginUnits < 0L, "position margin units must not be negative");
         }
     }
-
     public record OrderLock(String asset, long lockedUnits) {
         public OrderLock {
             asset = normalizeAsset(asset);
-            if (lockedUnits < 0L) { throw new IllegalArgumentException("order lock units must not be negative"); }
+            Guards.rejectIf(lockedUnits < 0L, "order lock units must not be negative");
         }
     }
-
     private static <T> List<T> copyRequired(List<T> values, String field) {
-        if (values == null) { throw new IllegalArgumentException(field + " is required"); }
+        Guards.rejectIf(values == null, field + " is required");
         return List.copyOf(values);
     }
-
     private static String requireText(String value, String field) {
-        if (value == null || value.isBlank()) { throw new IllegalArgumentException(field + " is required"); }
+        Guards.rejectIf(value == null || value.isBlank(), field + " is required");
         return value.trim().toUpperCase();
     }
-
     private static String normalizeAsset(String value) {
         String normalized = requireText(value, "asset");
         if (!normalized.matches("[A-Z0-9]{2,20}")) {
@@ -141,12 +97,9 @@ public record PerpetualAccountStateUpdatedEvent(
         }
         return normalized;
     }
-
     private static String normalizeSymbol(String value) {
         String normalized = requireText(value, "instrumentId");
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + value);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
         return normalized;
     }
 }

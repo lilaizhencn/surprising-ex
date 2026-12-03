@@ -10,7 +10,6 @@ public record TelegramInlineKeyboardMarkup(
         @JsonProperty("inline_keyboard") List<List<TelegramInlineKeyboardButton>> inlineKeyboard
 ) {
     public static Builder builder() { return new Builder(); }
-
     public static class Builder {
         private final List<List<TelegramInlineKeyboardButton>> rows = new ArrayList<>();
         public Builder addRow(TelegramInlineKeyboardButton... buttons) {

@@ -38,7 +38,6 @@ public class C2cAttachmentService {
         this.orders=orders;this.payments=payments;this.storage=storage;this.transactions=new TransactionTemplate(transactions);
         this.limits=limits;this.scanner=scanner;
     }
-
     public Map<String,Object> upload(long user,UUID id,String purpose,UUID order,UUID conversation,String name,String mime,byte[] bytes) {
         storage.ensureEnabled();
         validateBytes(mime,bytes,"PAYMENT_QR".equals(purpose));
@@ -51,7 +50,6 @@ public class C2cAttachmentService {
         }
         return confirm(user,id);
     }
-
     public Map<String,Object> presign(long user,UUID id,String purpose,UUID order,UUID conversation,String name,String mime,int bytes,String hash) {
         storage.ensureEnabled();
         var admitted=admit(user,id,purpose,order,conversation,name,mime,bytes,hash);
@@ -95,7 +93,6 @@ public class C2cAttachmentService {
             return attachments.find(id).orElseThrow();
         });
     }
-
     public Map<String,Object> own(long user,UUID id) {
         var attachment=attachments.find(id).orElse(null);
         if(attachment==null) return Map.of("attachmentId",id.toString(),"status","UNKNOWN");

@@ -11,13 +11,10 @@ import org.springframework.stereotype.Service;
 public class AccountOpenInterestSnapshotService {
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
-
-    public AccountOpenInterestSnapshotService(AccountProperties properties,
-                                              AccountAeronGateway aeron) {
+    public AccountOpenInterestSnapshotService(AccountProperties properties, AccountAeronGateway aeron) {
         this.properties = properties;
         this.aeron = aeron;
     }
-
     public OpenInterestSnapshotResponse snapshot(ProductLine productLine) {
         ProductLineConfiguration.requireSame(properties.getProductLine(), productLine, "account open interest");
         var state = aeron.openInterest();

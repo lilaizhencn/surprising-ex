@@ -15,7 +15,6 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
     private final long openInterest;
     private final com.surprising.aeron.protocol.PlaceOrderCommand command;
     private final com.surprising.aeron.service.order.OrderCheckService.Context context;
-
     PreflightQuery(TradingCore owner, long commandCount, long userId, com.surprising.aeron.protocol.PlaceOrderCommand command,
             com.surprising.aeron.service.order.OrderCheckService.Context context) {
         this.owner = owner;
@@ -25,7 +24,6 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
             this.openInterest = owner.accountBook().ledgerOrderCheckOpenInterest(command.instrumentId());
         } else this.openInterest = 0;
     }
-
     @Override public void execute(AccountPartition lane) {
         CoreResponse response;
         try { response = owner.accountBook().readAccountLane(lane, this); }
@@ -35,7 +33,6 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
         catch (IllegalArgumentException failure) { response = rejected(CoreResultCode.INVALID_COMMAND); }
         complete(CoreQueryService.QueryResult.encoded(response));
     }
-
     @Override public CoreResponse apply(AccountPartition lane) {
         var order = com.surprising.aeron.service.order.OrderCheckService.resolve(context, userId, command);
         long reserved = com.surprising.aeron.service.order.OrderCheckService.requiredReservationForQuery(
@@ -46,7 +43,6 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
         return new CoreResponse(ResponseStatus.OK, commandCount, com.surprising.aeron.protocol.CoreOrderPreflightCodec.encode(
                 new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderPreflightView(order.reservationAsset(), reserved)));
     }
-
     private CoreResponse rejected(CoreResultCode code) {
         return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, code, commandCount);
     }

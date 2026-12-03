@@ -22,22 +22,17 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public final class CoreQueryService {
     final TradingCore owner;
-
     private final Map<UUID, CompletableFuture<QueryResult>> pendingQueries = new java.util.HashMap<>();
-
     final LinkedHashMap<String, BookBootstrapSession> bookBootstrapSessions = new LinkedHashMap<>();
-
     public static boolean accountQuery(CoreMessageType type) {
         return type == CoreMessageType.USER_STATE_QUERY || type == CoreMessageType.USER_STATE_HASH_QUERY
                 || type == CoreMessageType.ORDER_STATE_QUERY || type == CoreMessageType.ORDER_STATE_HASH_QUERY
                 || type == CoreMessageType.CLIENT_ORDER_STATE_QUERY || type == CoreMessageType.USER_OPEN_ORDERS_QUERY
                 || type == CoreMessageType.ALGO_ORDER_QUERY;
     }
-
     public static boolean riskAccountQuery(CoreMessageType type) {
         return type == CoreMessageType.RISK_STATE_QUERY || type == CoreMessageType.ADL_CANDIDATE_QUERY;
     }
-
     public CoreResponse routeQuery(CoreMessage message, long clusterTimestamp) {
         CoreMessageType type = message.header().messageType();
         if (type == CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY) {
@@ -115,7 +110,6 @@ public final class CoreQueryService {
             return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
         } catch (IllegalArgumentException exception) { return owner.rejected(CoreResultCode.INVALID_COMMAND); }
     }
-
     public CoreResponse beginPendingTransferQuery(CoreMessage message, int limit) {
         var page = owner.accountBook().pendingTransferRoutes(limit);
         if (page.ids().length == 0) {
@@ -140,7 +134,6 @@ public final class CoreQueryService {
         owner.accountBook().completePendingTransferPage(page);
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
-
     public CoreResponse beginPreflightQuery(CoreMessage message, long timestamp) {
         var command = TradingCommandCodec.decodePlaceOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), null);
         long userId = message.header().userId();
@@ -163,14 +156,12 @@ public final class CoreQueryService {
         }
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
-
     public CoreResponse beginRiskAccountQuery(CoreMessage message) {
         var query = RiskAccountQuery.prepare(owner, message);
         registerQuery(message, query);
         query.dispatchAccounts();
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
-
     public CoreResponse beginAccountQuery(CoreMessage message) {
         var type = message.header().messageType();
         if (type == CoreMessageType.ALGO_ORDER_QUERY) return beginAlgoAccountQuery(message);
@@ -209,7 +200,6 @@ public final class CoreQueryService {
         var query = new AccountQuery(owner, owner.appliedCommandCount(), type, userId, orderId, clientName, laneMask, openOrderIds, null);
         return dispatchAccountQuery(message, laneMask, query);
     }
-
     public CoreResponse beginTriggerQuery(CoreMessage message) {
         var requested = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeQuery(message.payloadUnsafe());
         int requestedInstrument = requested.instrumentId().isEmpty() ? 0
@@ -242,13 +232,11 @@ public final class CoreQueryService {
         }
         if (selected.isEmpty()) return new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(),
                 com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(List.of()));
-        var query = new AccountQuery(owner, owner.appliedCommandCount(), message.header().messageType(),
-                0, 0, null, laneMask, null, null);
+        var query = new AccountQuery(owner, owner.appliedCommandCount(), message.header().messageType(), 0, 0, null, laneMask, null, null);
         query.triggerPage = new TriggerQueryPage(selected.toArray(), users.toArray(),
                 new com.surprising.aeron.protocol.CoreTriggerOrderStateView[selected.size()]);
         return dispatchAccountQuery(message, laneMask, query);
     }
-
     private CoreResponse beginAlgoAccountQuery(CoreMessage message) {
         var requested = com.surprising.aeron.protocol.CoreAlgoOrderCodec.decodeQuery(message.payloadUnsafe());
         var ids = requested.algoOrderId() == 0
@@ -273,7 +261,6 @@ public final class CoreQueryService {
                 0, 0, null, laneMask, null, page);
         return dispatchAccountQuery(message, laneMask, query);
     }
-
     private CoreResponse dispatchAccountQuery(CoreMessage message, long laneMask, AccountQuery query) {
         registerQuery(message, query);
         try {
@@ -287,15 +274,12 @@ public final class CoreQueryService {
         }
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
-
     static CoreResponse missingAccountResponse(CoreMessageType type, long commandCount) {
         if (type == CoreMessageType.USER_STATE_HASH_QUERY || type == CoreMessageType.ORDER_STATE_HASH_QUERY)
             return new CoreResponse(ResponseStatus.OK, commandCount, CoreStateQueryCodec.encodeStateHash(0));
         return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.ENTITY_NOT_FOUND, commandCount);
     }
-
     private LiquidationWorkQuery deferredLiquidationWorkQuery;
-
     public CoreResponse beginLiquidationWorkQuery(CoreMessage message, CoreLiquidationWorkView.Query requested) {
         if (deferredLiquidationWorkQuery != null) return owner.rejected(CoreResultCode.MATCHING_REJECTED);
         var candidates = requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE
@@ -314,7 +298,6 @@ public final class CoreQueryService {
         else deferredLiquidationWorkQuery = query;
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
-
     public CoreResponse queryLedger(CoreMessageType type, com.surprising.aeron.protocol.CoreMaintenanceCodec.Query page,
             com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance maintenance) {
         long commandCount = owner.appliedCommandCount();
@@ -342,8 +325,7 @@ public final class CoreQueryService {
                 }
                 encoded = com.surprising.aeron.protocol.CoreMaintenanceCodec.encodePage(
                         new com.surprising.aeron.protocol.CoreMaintenanceCodec.Page(maintenance, users, more));
-            } else encoded = CoreStateQueryCodec.encodeTreasuryState(
-                    OperationalQueries.systemFundsAssets(ledger, owner.identities()));
+            } else encoded = CoreStateQueryCodec.encodeTreasuryState(OperationalQueries.systemFundsAssets(ledger, owner.identities()));
             response = new CoreResponse(ResponseStatus.OK, commandCount, encoded);
         } catch (QueryTooLargeException failure) {
             response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
@@ -352,7 +334,6 @@ public final class CoreQueryService {
         }
         return response;
     }
-
     public CoreResponse beginBookQuery(CoreMessage message) {
         CoreGuards.rejectIf(message.payloadLength() == 0, "single-instrumentId book query payload is required");
         var query = CoreStateQueryCodec.decodeOrderBookQuery(message.payloadUnsafe());
@@ -369,7 +350,6 @@ public final class CoreQueryService {
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING,
                 owner.appliedCommandCount());
     }
-
     public CoreResponse beginBookBootstrapQuery(CoreMessage message) {
         CoreOrderBookBootstrapQuery query = CoreStateQueryCodec.decodeOrderBookBootstrapQuery(message.payloadUnsafe());
         if (!query.snapshotId().isEmpty()) {
@@ -397,17 +377,12 @@ public final class CoreQueryService {
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING,
                 owner.appliedCommandCount());
     }
-
     private void registerQuery(CoreMessage message, CompletableFuture<QueryResult> query) {
         CoreGuards.rejectIf(pendingQueries.putIfAbsent(message.header().commandId(), query) != null, "query is already pending");
     }
-
     public boolean hasPendingQueries() { return !pendingQueries.isEmpty(); }
-
     public boolean hasPendingQuery(UUID commandId) { return pendingQueries.containsKey(commandId); }
-
     public void clearPendingQueries() { pendingQueries.clear(); deferredLiquidationWorkQuery = null; }
-
     public CoreResponse takeQueryResult(UUID commandId) {
         var query = pendingQueries.get(commandId);
         if (query == null) return null;
@@ -440,7 +415,6 @@ public final class CoreQueryService {
         bookBootstrapSessions.put(session.snapshotId(), session);
         return bootstrapPageResponse(session, completed.bootstrapQuery());
     }
-
     CoreResponse bootstrapPageResponse(BookBootstrapSession session, CoreOrderBookBootstrapQuery query) {
         if (!query.symbolCursor().isEmpty() && !session.symbols().containsKey(query.symbolCursor())) {
             return owner.rejected(CoreResultCode.BOOK_BOOTSTRAP_CURSOR_INVALID);
@@ -464,7 +438,6 @@ public final class CoreQueryService {
         byte[] encoded = CoreStateQueryCodec.encodeOrderBookBootstrapPage(page);
         return boundedBookResponse(levels.size(), encoded);
     }
-
     CoreResponse boundedBookResponse(int levelCount, byte[] encoded) {
         if (levelCount > TradingCore.Limits.MAX_BOOK_RESPONSE_LEVELS || encoded.length > TradingCore.Limits.MAX_BOOK_RESPONSE_BYTES) {
             return owner.rejected(CoreResultCode.BOOK_QUERY_RESPONSE_TOO_LARGE);
@@ -474,9 +447,7 @@ public final class CoreQueryService {
 
     /** 已完成查询的交接结果：可直接携带已编码响应，也可携带单币对盘口层级或多币对初始化快照，Owner 消费时选择对应协议。 */
     record QueryResult(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels, String snapshotId,
-            CoreOrderBookBootstrapQuery bootstrapQuery,
-            OrderBookDepthSnapshot bootstrapSnapshot,
-            CoreResponse encodedResponse) {
+            CoreOrderBookBootstrapQuery bootstrapQuery, OrderBookDepthSnapshot bootstrapSnapshot, CoreResponse encodedResponse) {
         QueryResult(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels, String snapshotId,
                            CoreOrderBookBootstrapQuery bootstrapQuery, OrderBookDepthSnapshot bootstrapSnapshot) {
             this(levels, snapshotId, bootstrapQuery, bootstrapSnapshot, null);
@@ -485,8 +456,7 @@ public final class CoreQueryService {
         static QueryResult single(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels) {
             return new QueryResult(List.copyOf(levels), "", null, null);
         }
-        static QueryResult bootstrap(String snapshotId, CoreOrderBookBootstrapQuery query,
-                OrderBookDepthSnapshot snapshot) {
+        static QueryResult bootstrap(String snapshotId, CoreOrderBookBootstrapQuery query, OrderBookDepthSnapshot snapshot) {
             return new QueryResult(List.of(), snapshotId, query, snapshot);
         }
     }
@@ -494,8 +464,7 @@ public final class CoreQueryService {
     /** 多币对盘口初始化的分页会话，固定快照编号、导出水位、深度和按币对文本排序的只读层级映射，后续页不能混入另一份快照。 */
     record BookBootstrapSession(String snapshotId, long exportSequence, int depth,
             NavigableMap<String, List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView>> symbols) {
-        static BookBootstrapSession create(String snapshotId, long exportSequence, int depth,
-                OrderBookDepthSnapshot snapshot) {
+        static BookBootstrapSession create(String snapshotId, long exportSequence, int depth, OrderBookDepthSnapshot snapshot) {
             NavigableMap<String, List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView>> grouped = new TreeMap<>();
             for (String instrumentId : snapshot.symbols()) grouped.put(instrumentId, new ArrayList<>());
             for (com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView level : snapshot.levels()) {
@@ -504,8 +473,7 @@ public final class CoreQueryService {
                 levels.add(level);
             }
             grouped.replaceAll((instrumentId, levels) -> List.copyOf(levels));
-            return new BookBootstrapSession(snapshotId, exportSequence, depth,
-                    Collections.unmodifiableNavigableMap(grouped));
+            return new BookBootstrapSession(snapshotId, exportSequence, depth, Collections.unmodifiableNavigableMap(grouped));
         }
     }
 }

@@ -1,8 +1,7 @@
 package com.surprising.funding.provider.repository;
 
 import com.surprising.jpa.JpaSqlOperations;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import org.springframework.stereotype.Repository;
 
 /** 仅负责 price_symbol_leases 表。 */
@@ -10,9 +9,7 @@ import org.springframework.stereotype.Repository;
 public class FundingLeaseRepository {
     private static final String RATE_MODULE = "funding-rate";
     private final JpaSqlOperations jdbcTemplate;
-
     public FundingLeaseRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public boolean acquire(String instrumentId, String ownerId, Duration leaseDuration) {
         Instant now = Instant.now();
         return jdbcTemplate.queryOptional("""

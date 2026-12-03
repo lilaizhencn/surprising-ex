@@ -33,11 +33,8 @@ public class TelegramQrCodeService {
             return TelegramAffiliatePosterRenderer.renderPng(inviteCode.trim(), inviteLink.trim(), rebateRatePercent, userId, qrImage);
         } catch (Exception e) { throw new IllegalStateException("Failed to generate invitation poster", e); }
     }
-
     private static BitMatrix encodeMatrix(String text, int width, int height, int margin) throws Exception {
-        return new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, width, height, Map.of(
-                EncodeHintType.CHARACTER_SET, "UTF-8",
-                EncodeHintType.MARGIN, margin,
-                EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M));
+        return new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, width, height, Map.of(EncodeHintType.CHARACTER_SET, "UTF-8",
+                EncodeHintType.MARGIN, margin, EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M));
     }
 }

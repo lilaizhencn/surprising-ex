@@ -14,13 +14,10 @@ public final class OwnerIngressRing {
     private final Entry[] entries = new Entry[CAPACITY];
     private volatile long producedEntries;
     private volatile long consumedEntries;
-
     public OwnerIngressRing() {
         for (int i = 0; i < entries.length; i++) entries[i] = new Entry();
     }
-
-    public boolean offer(CoreMessage command, long sessionId, long timestamp, long position,
-                         CommandFingerprint fingerprint) {
+    public boolean offer(CoreMessage command, long sessionId, long timestamp, long position, CommandFingerprint fingerprint) {
         if (producedEntries - consumedEntries >= CAPACITY) return false;
         Entry entry = entries[(int) producedEntries & MASK];
         entry.command = command;
@@ -32,21 +29,17 @@ public final class OwnerIngressRing {
         producedEntries++;
         return true;
     }
-
     public Entry first() {
         if (consumedEntries >= producedEntries) return null;
         return entries[(int) consumedEntries & MASK];
     }
-
     public int size() { return (int) Math.max(0L, producedEntries - consumedEntries); }
-
     public void remove() {
         CoreGuards.rejectStateIf(consumedEntries >= producedEntries, "empty owner ingress");
         Entry entry = entries[(int) consumedEntries & MASK];
         entry.clear();
         consumedEntries++;
     }
-
     public void discard() {
         Entry entry;
         while ((entry = first()) != null) {

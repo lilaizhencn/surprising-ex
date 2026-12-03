@@ -31,7 +31,6 @@ public class C2cMerchantBondService {
     private final C2cMerchantRepository merchants;
     private final C2cAdsRepository ads;
     private final C2cOrdersRepository orders;
-
     public C2cMerchantBondService(C2cFundsRepository funds,C2cMarketService markets,C2cAccessService access,C2cAdminAccessService admin,
                              GatewayProductServices products,GatewayUserRepository users,AssetRepository assets,
                              C2cConfigurationRepository configuration,C2cMerchantBondPolicyRepository policies,
@@ -40,7 +39,6 @@ public class C2cMerchantBondService {
         this.assets=assets;this.configuration=configuration;this.policies=policies;this.bonds=bonds;
         this.merchants=merchants;this.ads=ads;this.orders=orders;
     }
-
     public Map<String,Object> policy() {
         return policies.find().map(this::policyView).orElse(Map.of("configured",false,"revision","0"));
     }
@@ -48,7 +46,6 @@ public class C2cMerchantBondService {
         return Map.of("configured",true,"asset",policy.asset(),"amountUnits",Long.toString(policy.amountUnits()),
                 "amount",C2cViews.quantity(policy.amountUnits(),policy.assetScale()),"revision",Long.toString(policy.revision()));
     }
-
     @Transactional
     public Map<String,Object> configure(String authorization,C2cAdminRequest request,byte[] body,C2cBondPolicyChange input) {
         var actor=admin.write(authorization,request,body);configuration.lockExclusive();
@@ -60,13 +57,11 @@ public class C2cMerchantBondService {
         long units=C2cMoney.quantityUnits(input.amount().toPlainString(),asset.scaleUnits());
         policies.save(input.asset(),units,actor.userId());admin.audit(actor,request,body);return policy();
     }
-
     public Map<String,Object> mine(long userId) {return mine(userId,null);}
     public Map<String,Object> mine(long userId,UUID requestId) {
         var result=new LinkedHashMap<String,Object>();result.put("policy",policy());
         result.put("bond",bonds.latest(userId,requestId).map(this::view).orElse(null));return result;
     }
-
     @Transactional
     public Map<String,Object> deposit(JwtPrincipal user,String authorization,C2cBondDeposit input) {
         lockUser(user.userId());
@@ -84,7 +79,6 @@ public class C2cMerchantBondService {
         funds.createOrGet("MERCHANT",id,"MERCHANT_BOND",user.userId(),markets.configuration().escrowUserId(),policy.asset(),policy.amountUnits());
         return mine(user.userId(),input.requestId());
     }
-
     @Transactional
     public Map<String,Object> withdraw(JwtPrincipal user,UUID id) {
         lockUser(user.userId());
@@ -101,7 +95,6 @@ public class C2cMerchantBondService {
         funds.createOrGet("MERCHANT",id,"MERCHANT_BOND_REFUND",markets.configuration().escrowUserId(),user.userId(),bond.asset(),bond.amountUnits());
         bonds.updateStatus(id,"REFUND_PENDING");return mine(user.userId(),bond.requestId());
     }
-
     @Transactional
     public void confirm() {
         for(var confirmation:bonds.lockConfirmable(32)) {

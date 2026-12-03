@@ -4,9 +4,7 @@ import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.model.TradingApiModels.OrderBookSnapshotResponse;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -15,11 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class TradingMarketController {
     private final MatchingMarketDataService marketDataService;
-
     public TradingMarketController(MatchingMarketDataService marketDataService) {
         this.marketDataService = marketDataService;
     }
-
     @GetMapping("/api/v1/trading/market/orderbook")
     public OrderBookSnapshotResponse orderBook(
             @RequestParam("instrumentId") String instrumentId,

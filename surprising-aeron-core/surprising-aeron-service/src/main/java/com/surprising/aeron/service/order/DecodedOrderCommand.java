@@ -15,7 +15,6 @@ public final class DecodedOrderCommand {
     private boolean commandSlot;
     private String routedSymbol;
     private int routedShard;
-
     public int matcherShard(com.surprising.aeron.service.matcher.OrderBookEngine adapter, String instrumentId) {
         if (!instrumentId.equals(routedSymbol)) {
             routedShard = adapter.matcherShardId(instrumentId);
@@ -23,15 +22,12 @@ public final class DecodedOrderCommand {
         }
         return routedShard;
     }
-
     private DecodedOrderCommand(Object value) { bindValue(value); }
-
     public static DecodedOrderCommand commandSlot() {
         var result = new DecodedOrderCommand(null);
         result.commandSlot = true;
         return result;
     }
-
     public void decodeInto(CoreMessage message) {
         CoreGuards.rejectStateIf(!commandSlot, "decoded command is not a window slot");
         clearCommandSlot();
@@ -65,7 +61,6 @@ public final class DecodedOrderCommand {
             bindValue(replaceSlot);
         } else bindValue(decodeRawPayload(message));
     }
-
     public void clearCommandSlot() {
         CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable decoded command");
         clearValues();
@@ -79,22 +74,16 @@ public final class DecodedOrderCommand {
         if (amendBatchSlot != null) amendBatchSlot.clearCommandSlot();
         if (replaceSlot != null) replaceSlot.clearCommandSlot();
     }
-
     public boolean isDecoded() { return value != null; }
-
     private void clearValues() { value = null; }
-
     private void bindValue(Object value) { this.value = value; }
-
     private <T> T required(Class<T> type) {
         CoreGuards.rejectStateIf(!type.isInstance(value), "decoded matching command type mismatch");
         return type.cast(value);
     }
-
     public static DecodedOrderCommand decode(CoreMessage message) {
         return new DecodedOrderCommand(decodeRawPayload(message));
     }
-
     private static Object decodeRawPayload(CoreMessage message) {
         return switch (message.header().messageType()) {
             case PLACE_ORDER -> TradingCommandCodec.decodePlaceOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), null);
@@ -113,7 +102,6 @@ public final class DecodedOrderCommand {
             default -> message;
         };
     }
-
     public PlaceOrderCommand placeOrder() { return required(PlaceOrderCommand.class); }
     public PlaceOrderBatchCommand placeOrderBatch() { return required(PlaceOrderBatchCommand.class); }
     public CancelOrderCommand cancelOrder() { return required(CancelOrderCommand.class); }

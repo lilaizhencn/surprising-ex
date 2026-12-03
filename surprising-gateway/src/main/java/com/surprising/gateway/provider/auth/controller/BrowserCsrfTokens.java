@@ -3,8 +3,7 @@ package com.surprising.gateway.provider.auth.controller;
 import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.*;
 import java.util.Map;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -16,11 +15,9 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  */
 public final class BrowserCsrfTokens implements CsrfTokenRepository {
     private final Map<String, CookieCsrfTokenRepository> repositories;
-
     public BrowserCsrfTokens(GatewayProperties properties) {
         repositories = Map.of("web", repository(properties, "web"), "admin", repository(properties, "admin"));
     }
-
     private static CookieCsrfTokenRepository repository(GatewayProperties properties, String client) {
         var repository = new CookieCsrfTokenRepository();
         repository.setCookieName(BrowserSessionCookies.csrfCookieName(client));
@@ -33,14 +30,12 @@ public final class BrowserCsrfTokens implements CsrfTokenRepository {
         });
         return repository;
     }
-
     private CookieCsrfTokenRepository repository(HttpServletRequest request) {
         String client = BrowserSessionCookies.client(request);
         var repository = client == null ? null : repositories.get(client);
         Guards.requireNonNull(repository, "browser client is required");
         return repository;
     }
-
     @Override public CsrfToken generateToken(HttpServletRequest request) { return repository(request).generateToken(request); }
     @Override public CsrfToken loadToken(HttpServletRequest request) { return repository(request).loadToken(request); }
     @Override public void saveToken(CsrfToken token, HttpServletRequest request, HttpServletResponse response) {

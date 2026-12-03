@@ -4,18 +4,15 @@ import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.risk.RiskScanner;
-import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 
 /** 强平状态在 AccountPartition 中的活动索引维护操作。 */
 public final class LiquidationIndexOps {
     private LiquidationIndexOps() {}
-
     public static boolean active(RiskScanner.LiquidationOrder liquidation) {
         return liquidation.status() != CoreLiquidationState.Status.COMPLETED
                 && liquidation.status() != CoreLiquidationState.Status.CANCELED;
     }
-
     public static void indexActiveLiquidation(AccountPartition lane, RiskScanner.LiquidationOrder liquidation) {
         if (!active(liquidation)) return;
         IntObjectHashMap<LongObjectHashMap<Long>> bySymbol = lane.activeLiquidations(liquidation.userId());
@@ -32,7 +29,6 @@ public final class LiquidationIndexOps {
         CoreGuards.rejectStateIf(current != null && current != liquidation.liquidationId(), "multiple active runtime liquidations for one position");
         bySide.put(liquidation.positionSide().ordinal(), liquidation.liquidationId());
     }
-
     public static void removeActiveLiquidation(AccountPartition lane, RiskScanner.LiquidationOrder liquidation) {
         if (!active(liquidation)) return;
         IntObjectHashMap<LongObjectHashMap<Long>> bySymbol = lane.activeLiquidations(liquidation.userId());

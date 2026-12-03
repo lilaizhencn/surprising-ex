@@ -14,9 +14,7 @@ import org.springframework.stereotype.Service;
 public class InstrumentSnapshotRuleLookup {
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
-
-    public InstrumentSnapshotRuleLookup(TradingOrderProperties properties,
-                                        InstrumentSnapshotCache snapshotCache) {
+    public InstrumentSnapshotRuleLookup(TradingOrderProperties properties, InstrumentSnapshotCache snapshotCache) {
         this.properties = properties;
         this.snapshotCache = snapshotCache;
     }
@@ -25,7 +23,6 @@ public class InstrumentSnapshotRuleLookup {
         Guards.rejectStateIf(!snapshotCache.initialized(productLine), "下单合约 JVM 快照尚未就绪");
         return snapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)).map(this::toRule);
     }
-
     private InstrumentRule toRule(InstrumentResponse value) {
         return new InstrumentRule(Integer.toString(value.instrumentId()), value.changeId(), value.status().name(), value.instrumentType(),
                 value.contractType(), value.baseAsset(), value.quoteAsset(), value.settleAsset(),

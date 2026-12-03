@@ -4,7 +4,6 @@ public final class ReplaceOrderCommand {
     private long originalOrderId;
     private PlaceOrderCommand replacement;
     private final boolean commandSlot;
-
     public ReplaceOrderCommand(long originalOrderId, PlaceOrderCommand replacement) {
         commandSlot = false;
         assign(originalOrderId, replacement == null ? null : replacement.immutableValue());

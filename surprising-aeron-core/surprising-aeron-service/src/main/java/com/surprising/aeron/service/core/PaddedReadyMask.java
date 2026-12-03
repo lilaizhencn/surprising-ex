@@ -10,25 +10,21 @@ public final class PaddedReadyMask {
     private static final VarHandle CELLS = MethodHandles.arrayElementVarHandle(long[].class);
     private final long[] cells;
     private final int bitCount;
-
     public PaddedReadyMask(int bitCount) {
         CoreGuards.rejectIf(bitCount <= 0 || bitCount > Long.SIZE, "ready bit count must be in [1,64]");
         this.bitCount = bitCount;
         cells = new long[Math.multiplyExact(bitCount, STRIDE)];
     }
-
     private int offset(int bitIndex) {
         CoreGuards.rejectIf(bitIndex < 0 || bitIndex >= bitCount, "ready bit is outside its topology");
         return bitIndex * STRIDE;
     }
-
     public boolean setBit(int bitIndex) {
         int offset = offset(bitIndex);
         if ((long) CELLS.getAcquire(cells, offset) != 0) return false;
         CELLS.setRelease(cells, offset, 1L);
         return true;
     }
-
     public long get() {
         long ready = 0;
         for (int bit = 0; bit < bitCount; bit++) {
@@ -36,7 +32,6 @@ public final class PaddedReadyMask {
         }
         return ready;
     }
-
     public long getAndClear() {
         long ready = 0;
         for (int bit = 0; bit < bitCount; bit++) {

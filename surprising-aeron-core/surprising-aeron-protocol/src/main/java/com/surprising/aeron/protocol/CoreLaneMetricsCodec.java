@@ -8,9 +8,7 @@ public final class CoreLaneMetricsCodec {
     private static final int FIXED_INT_COUNT = 12;
     private static final int LANE_LONG_COUNT = 5 + CoreLaneMetricsView.OPERATION_TYPE_COUNT * 4;
     private static final int LANE_INT_COUNT = 3;
-
     private CoreLaneMetricsCodec() {}
-
     public static byte[] encode(CoreLaneMetricsView view) {
         int laneCount = view.accountLaneCount();
         int capacity = Math.addExact(Math.addExact(Math.multiplyExact(FIXED_INT_COUNT, Integer.BYTES), Long.BYTES),
@@ -90,11 +88,7 @@ public final class CoreLaneMetricsCodec {
         public void writeOperations(int lane, long[] completed, long[] samples, long[] total, long[] max) {
             checkLane(lane);
             int count = CoreLaneMetricsView.OPERATION_TYPE_COUNT;
-            if (completed == null || samples == null || total == null || max == null
-                    || completed.length != count || samples.length != count
-                    || total.length != count || max.length != count) {
-                throw new IllegalArgumentException("invalid Lane operation counters");
-            }
+            CoreGuards.rejectIf(completed == null || samples == null || total == null || max == null || completed.length != count || samples.length != count || total.length != count || max.length != count, "invalid Lane operation counters");
             for (int operation = 0; operation < count; operation++) {
                 buffer.putLong(operationOffset(lane, operation, 0), completed[operation]);
                 buffer.putLong(operationOffset(lane, operation, 1), samples[operation]);
@@ -105,10 +99,7 @@ public final class CoreLaneMetricsCodec {
         }
         public void addOperation(int lane, int operation, long completed, long samples, long total, long max) {
             checkLane(lane);
-            if (operation < 0 || operation >= CoreLaneMetricsView.OPERATION_TYPE_COUNT
-                    || (operationsWritten & (1L << lane)) == 0) {
-                throw new IllegalStateException("Lane operation counters must be written first");
-            }
+            CoreGuards.rejectStateIf(operation < 0 || operation >= CoreLaneMetricsView.OPERATION_TYPE_COUNT || (operationsWritten & (1L << lane)) == 0, "Lane operation counters must be written first");
             int c = operationOffset(lane, operation, 0);
             int s = operationOffset(lane, operation, 1);
             int t = operationOffset(lane, operation, 2);
@@ -140,7 +131,6 @@ public final class CoreLaneMetricsCodec {
             CoreGuards.rejectIf(depth < 0 || capacity <= 0 || depth > capacity || highWater < depth || highWater > capacity, "invalid Lane queue metrics");
         }
     }
-
     public static CoreLaneMetricsView decode(byte[] payload) {
         if (payload == null) throw new ProtocolException("Core Lane metrics payload is required");
         ByteBuffer buffer = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
@@ -185,25 +175,20 @@ public final class CoreLaneMetricsCodec {
             throw new ProtocolException("invalid Core Lane metrics payload", exception);
         }
     }
-
     private static void put(ByteBuffer buffer, long[] values) { for (long value : values) buffer.putLong(value); }
-
     private static void put(ByteBuffer buffer, int[] values) { for (int value : values) buffer.putInt(value); }
-
     private static long[] readLongs(ByteBuffer buffer, int count) {
         requireRemaining(buffer, Math.multiplyExact(count, Long.BYTES));
         long[] values = new long[count];
         for (int index = 0; index < count; index++) values[index] = buffer.getLong();
         return values;
     }
-
     private static int[] readInts(ByteBuffer buffer, int count) {
         requireRemaining(buffer, Math.multiplyExact(count, Integer.BYTES));
         int[] values = new int[count];
         for (int index = 0; index < count; index++) values[index] = buffer.getInt();
         return values;
     }
-
     private static void requireRemaining(ByteBuffer buffer, int length) {
         if (length < 0 || buffer.remaining() < length) {
             throw new ProtocolException("truncated Core Lane metrics payload");

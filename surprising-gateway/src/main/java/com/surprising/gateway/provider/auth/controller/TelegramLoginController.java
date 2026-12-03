@@ -6,23 +6,17 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import org.springframework.http.CacheControl;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/auth/telegram")
 public class TelegramLoginController {
     private final AuthClientMetadataBinding clients;
-
     private final TelegramLoginService login;
-
     public TelegramLoginController(TelegramLoginService login, AuthClientMetadataBinding clients) { this.login = login; this.clients = clients; }
-
     @GetMapping("/config")
     public ResponseEntity<Config> config() { return noStore().body(new Config(login.enabled())); }
-
     @PostMapping("/start")
     public ResponseEntity<TelegramLoginService.Started> start(@RequestHeader("X-Device-Id") String deviceId,
             @RequestBody(required = false) Start request) {
@@ -30,7 +24,6 @@ public class TelegramLoginController {
             return noStore().body(login.start(deviceId, request != null && Boolean.TRUE.equals(request.returnToApp())));
         } catch (IllegalStateException failure) { throw unavailable(); }
     }
-
     @GetMapping(value = "/callback", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> callback(@RequestParam(required = false) String state,
             @RequestParam(required = false) String code, @RequestParam(required = false) String error) {
@@ -62,7 +55,6 @@ public class TelegramLoginController {
                         + "border-radius:12px;text-decoration:none}p{line-height:1.6}</style>"
                         + "<h1>" + title + "</h1><p>" + message + "</p>" + returnLink + "</html>");
     }
-
     @PostMapping("/complete")
     public ResponseEntity<?> complete(@Valid @RequestBody Complete request,
             @RequestHeader("X-Device-Id") String deviceId, HttpServletRequest http) {
@@ -71,17 +63,13 @@ public class TelegramLoginController {
             return result == null ? noStore().body(new Pending(true)) : noStore().body(result);
         } catch (IllegalStateException failure) { throw unavailable(); }
     }
-
     private com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException unavailable() {
         return new com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException(
-                login.enabled() ? 403 : 503,
-                login.enabled() ? "Telegram login is not permitted" : "Telegram login is not configured");
+                login.enabled() ? 403 : 503, login.enabled() ? "Telegram login is not permitted" : "Telegram login is not configured");
     }
-
     private static ResponseEntity.BodyBuilder noStore() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore());
     }
-
     @PostMapping("/webapp/login")
     public ResponseEntity<?> loginWebApp(@RequestBody WebAppLoginRequest request, HttpServletRequest http) {
         if (request == null || Guards.isBlank(request.initData())) {
@@ -93,7 +81,6 @@ public class TelegramLoginController {
             return noStore().body(result);
         } catch (IllegalStateException failure) { throw unavailable(); }
     }
-
     public record Start(Boolean returnToApp) {}
     public record Config(boolean enabled) {}
     public record Pending(boolean pending) {}

@@ -10,8 +10,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -19,12 +18,10 @@ import tools.jackson.databind.ObjectMapper;
 public class CustodyWithdrawalReconciliationService {
     private static final Set<String> FAILED_STATUSES = Set.of("FAILED", "REJECTED", "CANCELLED");
     private static final Set<String> SKIP_SUBMIT_STATUSES = Set.of("COMPLETED", "REFUNDED", "REJECTED", "FAILED_PENDING");
-
     private final CustodyWithdrawalStateService states;
     private final CustodyWalletClient walletClient;
     private final CustodyWithdrawalRefundService refundService;
     private final ObjectMapper objectMapper;
-
     public CustodyWithdrawalReconciliationService(CustodyWithdrawalRepository repository, CustodyWithdrawalStateService states,
                                                   CustodyWalletClient walletClient, CustodyWithdrawalRefundService refundService,
                                                   ObjectMapper objectMapper) {
@@ -33,7 +30,6 @@ public class CustodyWithdrawalReconciliationService {
         this.refundService = refundService;
         this.objectMapper = JsonMappers.orDefault(objectMapper);
     }
-
     public void reconcile(WithdrawalRecord record) {
         if (Guards.isBlank(record.externalReference())) return;
         List<Map<String, Object>> matches = walletClient.withdrawalsByExternalReference(
@@ -53,7 +49,6 @@ public class CustodyWithdrawalReconciliationService {
             states.markSubmitted(record.withdrawalId(), response, walletId);
         }
     }
-
     private boolean matchesRecord(WithdrawalRecord r, Map<String, Object> w) {
         String walletId = stringValue(w.get("withdrawalId"), stringValue(w.get("id"), null));
         String chain = stringValue(w.get("chain"), stringValue(w.get("chainId"), null));

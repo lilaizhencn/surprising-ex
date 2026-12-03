@@ -8,42 +8,14 @@ import java.util.List;
 import java.util.Set;
 
 /** 完整价格业务规则；构造时验证领域不变量，因此数据库损坏也不能安装到运行状态。 */
-public record PriceBusinessSettings(
-        long indexPollDelayMs,
-        long indexMaxSourceAgeMs,
-        BigDecimal indexOutlierThreshold,
-        int indexMinValidSources,
-        int indexScale,
-        long conversionCacheTtlMs,
-        long markPublishIntervalMs,
-        long markBasisWindowMs,
-        long markMaxInputAgeMs,
-        BigDecimal markClampRatio,
-        int defaultFundingIntervalHours,
-        int markScale,
-        boolean websocketEnabled,
-        boolean restFallbackEnabled,
-        long connectionRefreshDelayMs,
-        boolean indexCoordinationEnabled,
-        long indexLeaseDurationMs,
-        boolean markCoordinationEnabled,
-        long markLeaseDurationMs,
-        boolean fiatEnabled,
-        long fiatRefreshDelayMs,
-        long fiatStaleAfterMs,
-        String fiatBaseUrl,
-        String fiatPath,
-        String fiatBaseCurrency,
-        List<String> fiatQuoteCurrencies,
-        boolean stableEnabled,
-        long stableRefreshDelayMs,
-        long stableStaleAfterMs,
-        String stableCurrency,
-        String stableFiatCurrency,
-        String stableBaseUrl,
-        String stablePath,
-        String stableParser,
-        BigDecimal stableFallbackRate) {
+public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAgeMs, BigDecimal indexOutlierThreshold,
+        int indexMinValidSources, int indexScale, long conversionCacheTtlMs, long markPublishIntervalMs, long markBasisWindowMs,
+        long markMaxInputAgeMs, BigDecimal markClampRatio, int defaultFundingIntervalHours, int markScale, boolean websocketEnabled,
+        boolean restFallbackEnabled, long connectionRefreshDelayMs, boolean indexCoordinationEnabled, long indexLeaseDurationMs,
+        boolean markCoordinationEnabled, long markLeaseDurationMs, boolean fiatEnabled, long fiatRefreshDelayMs, long fiatStaleAfterMs,
+        String fiatBaseUrl, String fiatPath, String fiatBaseCurrency, List<String> fiatQuoteCurrencies, boolean stableEnabled,
+        long stableRefreshDelayMs, long stableStaleAfterMs, String stableCurrency, String stableFiatCurrency, String stableBaseUrl,
+        String stablePath, String stableParser, BigDecimal stableFallbackRate) {
     public PriceBusinessSettings {
         range("indexPollDelayMs", indexPollDelayMs, 50, 1000);
         range("indexMaxSourceAgeMs", indexMaxSourceAgeMs, 100, 600000);
@@ -91,46 +63,11 @@ public record PriceBusinessSettings(
         }
         Guards.rejectIf(!Set.of("COINBASE_TICKER", "BINANCE_BOOK_TICKER", "OKX_TICKER", "BYBIT_TICKER").contains(stableParser), "unsupported stableParser");
     }
-
     public static PriceBusinessSettings initial() {
-        return new PriceBusinessSettings(
-                1000L,
-                5000L,
-                new BigDecimal("0.01"),
-                3,
-                18,
-                30000L,
-                1000L,
-                60000L,
-                15000L,
-                new BigDecimal("0.03"),
-                8,
-                18,
-                true,
-                false,
-                1000L,
-                true,
-                15000L,
-                true,
-                15000L,
-                false,
-                3600000L,
-                108000000L,
-                "",
-                "",
-                "USD",
-                List.of(),
-                false,
-                10000L,
-                300000L,
-                "USDT",
-                "USD",
-                "",
-                "",
-                "COINBASE_TICKER",
-                new BigDecimal("0"));
+        return new PriceBusinessSettings(1000L, 5000L, new BigDecimal("0.01"), 3, 18, 30000L, 1000L, 60000L, 15000L, new BigDecimal("0.03"),
+                8, 18, true, false, 1000L, true, 15000L, true, 15000L, false, 3600000L, 108000000L, "", "", "USD", List.of(), false, 10000L,
+                300000L, "USDT", "USD", "", "", "COINBASE_TICKER", new BigDecimal("0"));
     }
-
     private static void range(String name, long value, long min, long max) {
         Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]");
     }
@@ -146,8 +83,6 @@ public record PriceBusinessSettings(
     }
     private static void endpoint(String baseUrl, String path, String prefix) {
         var uri = URI.create(baseUrl);
-        if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null
-                || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null || !path.startsWith("/"))
-            throw new IllegalArgumentException("invalid " + prefix + " feed endpoint");
+        Guards.rejectIf(!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null || !path.startsWith("/"), "invalid " + prefix + " feed endpoint");
     }
 }

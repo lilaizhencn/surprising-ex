@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 public final class OptionQuoteController {
     private final OptionQuoteService quotes;
     public OptionQuoteController(OptionQuoteService quotes) { this.quotes = quotes; }
-
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/options/quote")
     public OptionQuote quote(@RequestParam String instrumentId,
             @RequestHeader(value = "X-Product-Line", required = false) String productLine) {

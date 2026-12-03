@@ -12,7 +12,6 @@ import lombok.Setter;
 
 public final class GatewayKycProperties {
     private GatewayKycProperties() {}
-
     @Getter
     public static class KycDocuments {
         @Setter private boolean enabled;
@@ -35,7 +34,6 @@ public final class GatewayKycProperties {
         public void setPrefix(String v) { prefix = stripSlashes(nonBlankTrim(v, "kyc")); }
         public void setMaxFileSizeBytes(long v) { maxFileSizeBytes = v <= 0 ? 15L * 1024L * 1024L : v; }
     }
-
     @Getter
     public static class Kyc {
         private String provider = "SUMSUB";
@@ -51,7 +49,6 @@ public final class GatewayKycProperties {
         public void setSumsub(Sumsub v) { sumsub = orNew(v, Sumsub::new); }
         public void setVeriff(Veriff v) { veriff = orNew(v, Veriff::new); }
     }
-
     @Getter
     public static class Sumsub {
         @Setter private String appToken = "";
@@ -77,7 +74,6 @@ public final class GatewayKycProperties {
         }
         public void setBaseUrl(String v) { baseUrl = stripTrailingSlashes(nonBlankTrim(v, "https://api.sumsub.com")); }
     }
-
     @Getter
     public static class Veriff {
         private String kycLevel = "BASIC";

@@ -7,24 +7,12 @@ import java.util.Locale;
 
 public final class WsApiModels {
     private WsApiModels() {}
-
     public enum WsChannel {
-        TRADES("trades", true),
-        DEPTH("depth", true),
-        BOOK_TICKER("bookTicker", true),
-        ACCOUNT_STATE("accountState", false),
-        CANDLES("candles", true),
-        INDEX_PRICE("index", true),
-        MARK_PRICE("mark", true),
-        FUNDING_RATE("funding", true),
-        OPEN_INTEREST("openInterest", true),
-        MARKET_LIST("marketList", true),
-        ORDERS("orders", false),
-        TRIGGER_ORDERS("triggerOrders", false),
-        EXECUTION_REPORTS("executionReports", false),
-        POSITIONS("positions", false),
-        ACCOUNT_RISK("accountRisk", false),
-        POSITION_RISK("positionRisk", false);
+        TRADES("trades", true), DEPTH("depth", true), BOOK_TICKER("bookTicker", true), ACCOUNT_STATE("accountState", false),
+        CANDLES("candles", true), INDEX_PRICE("index", true), MARK_PRICE("mark", true), FUNDING_RATE("funding", true),
+        OPEN_INTEREST("openInterest", true), MARKET_LIST("marketList", true), ORDERS("orders", false),
+        TRIGGER_ORDERS("triggerOrders", false), EXECUTION_REPORTS("executionReports", false), POSITIONS("positions", false),
+        ACCOUNT_RISK("accountRisk", false), POSITION_RISK("positionRisk", false);
         private final String code;
         private final boolean publicChannel;
         WsChannel(String code, boolean publicChannel) {
@@ -47,7 +35,6 @@ public final class WsApiModels {
             throw new IllegalArgumentException("unsupported websocket channel: " + value);
         }
     }
-
     public record WsClientCommand(
             @Size(max = 32) String op,
             @Size(max = 64) String id,
@@ -58,36 +45,15 @@ public final class WsApiModels {
             @Size(max = 32) String productLine,
             @Size(max = 4096) String token,
             Integer depth) {
-        public WsClientCommand(String op,
-                               String id,
-                               String channel,
-                               String instrumentId,
-                               String period,
-                               Long userId) {
+        public WsClientCommand(String op, String id, String channel, String instrumentId, String period, Long userId) {
             this(op, id, channel, instrumentId, period, userId, null, null, null);
         }
-        public WsClientCommand(String op,
-                               String id,
-                               String channel,
-                               String instrumentId,
-                               String period,
-                               Long userId,
-                               String productLine) {
+        public WsClientCommand(String op, String id, String channel, String instrumentId, String period, Long userId, String productLine) {
             this(op, id, channel, instrumentId, period, userId, productLine, null, null);
         }
     }
-
-    public record WsServerMessage(
-            String op,
-            String id,
-            String channel,
-            String instrumentId,
-            String period,
-            Long userId,
-            ProductLine productLine,
-            Object data,
-            String error,
-            Instant eventTime) {
+    public record WsServerMessage(String op, String id, String channel, String instrumentId, String period, Long userId,
+            ProductLine productLine, Object data, String error, Instant eventTime) {
         public static WsServerMessage ack(String id, SubscriptionTopic topic) {
             return new WsServerMessage("subscribed", id, topic.channel().code(), topic.instrumentId(), topic.period(),
                     topic.userId(), topic.productLine(), null, null, Instant.now());

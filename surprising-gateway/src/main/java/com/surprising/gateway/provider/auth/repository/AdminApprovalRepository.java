@@ -51,8 +51,7 @@ public class AdminApprovalRepository {
                 AdminApprovalResponse.class, status, approverUserId, approverUsername, reason, now, approvalId);
     }
     public Optional<AdminApprovalResponse> findForUpdate(long approvalId) {
-        return jdbcTemplate.queryOptional(
-                "SELECT " + COLS + " FROM gateway_admin_approval_requests WHERE approval_id = ? FOR UPDATE",
+        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_admin_approval_requests WHERE approval_id = ? FOR UPDATE",
                 AdminApprovalResponse.class, approvalId);
     }
 }

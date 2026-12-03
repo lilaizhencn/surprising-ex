@@ -22,9 +22,7 @@ public final class CoreInstrument {
     private volatile Configuration configuration;
     @Getter
     private volatile CoreInstrumentMaintenance maintenance;
-
-    public CoreInstrument(
-            String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
             OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance) {
@@ -32,9 +30,7 @@ public final class CoreInstrument {
                 settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
                 strikePriceTicks, maintenance, InstrumentStatus.TRADING, true, true, true, 0b11, 0b1111);
     }
-
-    public CoreInstrument(
-            String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
             OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
@@ -45,9 +41,7 @@ public final class CoreInstrument {
                 strikePriceTicks, maintenance, instrumentStatus, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
                 supportedOrderTypeMask, supportedTimeInForceMask, 1L);
     }
-
-    public CoreInstrument(
-            String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
             OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
@@ -59,9 +53,7 @@ public final class CoreInstrument {
                 supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits,
                 contractType == ContractType.SPOT ? null : CoreOrderProtection.initial());
     }
-
-    public CoreInstrument(
-            String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
             OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
@@ -80,9 +72,7 @@ public final class CoreInstrument {
         this.maintenance = Objects.requireNonNull(maintenance, "maintenance");
         validate();
     }
-
-    public CoreInstrument(
-            String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
             OptionType optionType, long strikePriceTicks) {
@@ -90,16 +80,13 @@ public final class CoreInstrument {
                 settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
                 strikePriceTicks, CoreInstrumentMaintenance.TRADING);
     }
-
     public CoreInstrument captureForQuery() { return new CoreInstrument(instrumentId, configuration, maintenance); }
-
     private CoreInstrument(String instrumentId, Configuration configuration, CoreInstrumentMaintenance maintenance) {
         this.instrumentId = instrumentId;
         this.instrumentIdValue = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         this.configuration = configuration;
         this.maintenance = maintenance;
     }
-
     public void updateConfiguration(CoreInstrument updated) {
         CoreGuards.rejectIf(updated == null || instrumentIdValue != updated.instrumentIdValue, "instrument instrumentId mismatch");
         this.configuration = updated.configuration;
@@ -114,7 +101,6 @@ public final class CoreInstrument {
     public long quantityStepUnits() { return configuration.quantityStepUnits(); }
     public long settleScaleUnits() { return configuration.settleScaleUnits(); }
     public CoreInstrumentRiskLimits riskLimits() { return configuration.riskLimits(); }
-
     public long initialMarginRatePpm() { return configuration.riskLimits().initialMarginRatePpm(); }
     public long makerFeeRatePpm() { return configuration.makerFeeRatePpm(); }
     public long takerFeeRatePpm() { return configuration.takerFeeRatePpm(); }
@@ -137,20 +123,16 @@ public final class CoreInstrument {
     public boolean reduceOnlyEnabled() { return configuration.reduceOnlyEnabled(); }
     public int supportedOrderTypeMask() { return configuration.supportedOrderTypeMask(); }
     public int supportedTimeInForceMask() { return configuration.supportedTimeInForceMask(); }
-
     public void updateMaintenance(CoreInstrumentMaintenance maintenance) {
         this.maintenance = Objects.requireNonNull(maintenance, "maintenance");
     }
-
     public void requireTrading(boolean reduceOnly) {
         InstrumentStatus status = instrumentStatus();
         if (status != InstrumentStatus.TRADING && !(status == InstrumentStatus.SETTLING && reduceOnly)) {
-            throw new CoreStateRejectedException("INSTRUMENT_NOT_TRADING",
-                    "instrument status does not allow this order");
+            throw new CoreStateRejectedException("INSTRUMENT_NOT_TRADING", "instrument status does not allow this order");
         }
         if (reduceOnly && contractType().productLine() == ProductLine.SPOT) {
-            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED",
-                    "spot assets do not support reduce-only orders");
+            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "spot assets do not support reduce-only orders");
         }
         var mode = maintenance().mode();
         if (mode != com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.TRADING
@@ -161,11 +143,9 @@ public final class CoreInstrument {
             throw new CoreStateRejectedException("REDUCE_ONLY_DISABLED", "reduce-only orders are disabled");
         }
     }
-
     public void requireOrderEnabled(com.surprising.aeron.protocol.PlaceOrderCommand command) {
         requireOrderEnabled(command.orderType(), command.timeInForce(), command.postOnly(), command.reduceOnly());
     }
-
     public void requireOrderEnabled(com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType,
                                     com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce,
                                     boolean postOnly, boolean reduceOnly) {
@@ -185,14 +165,12 @@ public final class CoreInstrument {
             throw new CoreStateRejectedException("POST_ONLY_DISABLED", "post-only orders are disabled");
         }
     }
-
     public boolean administrativeSettlement(com.surprising.aeron.protocol.CoreProtocolModels.SettleInstrumentCommand command) {
         var maintenance = maintenance();
         return maintenance.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
                 && maintenance.taskId() == command.settlementId()
                 && maintenance.settlementPriceTicks() == command.settlementPriceTicks();
     }
-
     private void validate() {
         Configuration configuration = this.configuration;
         if (configuration.baseAsset().equals(configuration.quoteAsset())) {
@@ -215,7 +193,6 @@ public final class CoreInstrument {
             }
         }
     }
-
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
@@ -223,10 +200,8 @@ public final class CoreInstrument {
         return instrumentId.equals(that.instrumentId) && configuration.equals(that.configuration)
                 && maintenance.equals(that.maintenance);
     }
-
     @Override
     public int hashCode() { return Objects.hash(instrumentId, configuration); }
-
     @Override
     public String toString() {
         Configuration current = configuration;
@@ -234,7 +209,6 @@ public final class CoreInstrument {
                 + ", baseAsset=" + current.baseAsset() + ", quoteAsset=" + current.quoteAsset()
                 + ", settleAsset=" + current.settleAsset() + ", maintenance=" + maintenance + ']';
     }
-
     public static CoreInstrument from(ProductLine productLine, RegisterInstrumentCommand command) {
         ContractType contractType = ContractType.valueOf(productLine.contractTypeCode());
         OptionType optionType = null;
@@ -244,8 +218,7 @@ public final class CoreInstrument {
             }
             optionType = OptionType.values()[command.optionTypeCode()];
         }
-        return new CoreInstrument(
-                command.instrumentId(), contractType, command.baseAsset(), command.quoteAsset(), command.settleAsset(),
+        return new CoreInstrument(command.instrumentId(), contractType, command.baseAsset(), command.quoteAsset(), command.settleAsset(),
                 command.notionalMultiplierUnits(), command.priceTickUnits(), command.settleScaleUnits(),
                 command.riskLimits(), command.makerFeeRatePpm(), command.takerFeeRatePpm(), command.expiryEpochMillis(),
                 optionType, command.strikePriceTicks(), CoreInstrumentMaintenance.TRADING,

@@ -17,15 +17,12 @@ import org.springframework.web.bind.annotation.*;
 public class UserApiKeyController {
     private final GatewayApiKeyService service;
     private final ApiKeyRequestBinding binding;
-
     public UserApiKeyController(GatewayApiKeyService service, GatewayProperties properties) {
         this.service = service;
         this.binding = new ApiKeyRequestBinding(properties);
     }
-
     @GetMapping
     public List<ApiKeyView> list(@RequestHeader("Authorization") String auth) { return service.list(auth); }
-
     @PostMapping
     public CreatedApiKey create(@RequestHeader("Authorization") String auth,
                                 @RequestHeader(value = "X-Security-Email-Code", required = false) String emailCode,
@@ -35,7 +32,6 @@ public class UserApiKeyController {
                 binding.normalizePermissions(req.permissions()), binding.normalizeIpAllowlist(req.ipAllowlist()),
                 req.subUserId(), emailCode, totpCode, httpReq.getRemoteAddr()));
     }
-
     @DeleteMapping
     public void revoke(@RequestHeader("Authorization") String auth,
                        @RequestHeader(value = "X-Security-Email-Code", required = false) String emailCode,
@@ -44,7 +40,6 @@ public class UserApiKeyController {
         runVoid(HttpStatus.BAD_REQUEST, null,
                 () -> service.revoke(auth, binding.requireApiKey(req.apiKey()), emailCode, totpCode, httpReq.getRemoteAddr()));
     }
-
     @PatchMapping
     public void update(@RequestHeader("Authorization") String auth,
                        @RequestHeader(value = "X-Security-Email-Code", required = false) String emailCode,

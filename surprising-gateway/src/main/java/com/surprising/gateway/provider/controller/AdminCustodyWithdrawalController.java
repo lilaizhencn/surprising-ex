@@ -7,14 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -22,13 +15,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminCustodyWithdrawalController {
     private final AuthService authService;
     private final CustodyWithdrawalService withdrawalService;
-
-    public AdminCustodyWithdrawalController(AuthService authService,
-                                            CustodyWithdrawalService withdrawalService) {
+    public AdminCustodyWithdrawalController(AuthService authService, CustodyWithdrawalService withdrawalService) {
         this.authService = authService;
         this.withdrawalService = withdrawalService;
     }
-
     @GetMapping
     public List<Map<String, Object>> list(
             @RequestHeader("Authorization") String authorization,
@@ -37,7 +27,6 @@ public class AdminCustodyWithdrawalController {
         authService.requireAdminPermission(authorization, "admin.wallet.read");
         return withdrawalService.adminList(status, limit);
     }
-
     @PostMapping("/{withdrawalId}/approve")
     public CustodyWithdrawalService.WithdrawalResponse approve(
             @RequestHeader("Authorization") String authorization,
@@ -45,7 +34,6 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.APPROVE);
     }
-
     @PostMapping("/{withdrawalId}/reject")
     public CustodyWithdrawalService.WithdrawalResponse reject(
             @RequestHeader("Authorization") String authorization,
@@ -53,7 +41,6 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.REJECT);
     }
-
     @PostMapping("/{withdrawalId}/retry")
     public CustodyWithdrawalService.WithdrawalResponse retry(
             @RequestHeader("Authorization") String authorization,
@@ -61,7 +48,6 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.RETRY);
     }
-
     private CustodyWithdrawalService.WithdrawalResponse execute(String authorization, UUID withdrawalId,
                                                                 ActionRequest request, Action action) {
         JwtPrincipal principal = authService.requireAdminPermission(authorization, "admin.wallet.write");
@@ -83,11 +69,9 @@ public class AdminCustodyWithdrawalController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         }
     }
-
     private enum Action {
         APPROVE, REJECT, RETRY
     }
-
     public record ActionRequest(String reason) {
     }
 }

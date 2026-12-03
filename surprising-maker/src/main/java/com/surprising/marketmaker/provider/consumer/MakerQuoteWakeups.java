@@ -5,9 +5,7 @@ import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,10 +18,8 @@ public class MakerQuoteWakeups {
     private final MarketMakerProperties properties;
     private final Map<String, Signal> signals = new ConcurrentHashMap<>();
     private final Map<String, MarketMakerProperties.Strategy> registeredStrategies = new ConcurrentHashMap<>();
-
     @Autowired
     public MakerQuoteWakeups(MarketMakerProperties properties) { this.properties = properties; }
-
     public void changed(ProductLine product, String instrumentId) {
         if (product == null || instrumentId == null) return;
         for (var strategy : registeredStrategies.values()) {
@@ -33,37 +29,29 @@ public class MakerQuoteWakeups {
             }
         }
     }
-
     public void register(MarketMakerProperties.Strategy strategy) {
         registeredStrategies.put(key(strategy), strategy);
         signals.computeIfAbsent(key(strategy), ignored -> new Signal()).wake();
     }
-
     public void unregister(String strategyKey) {
         registeredStrategies.remove(strategyKey);
         signals.remove(strategyKey);
     }
-
     public void await(MarketMakerProperties.Strategy strategy, Duration watchdog) throws InterruptedException {
         Signal signal = signals.get(key(strategy));
         if (signal != null && signal.ready.tryAcquire(watchdog.toMillis(), TimeUnit.MILLISECONDS)) {
             signal.pending.set(false);
         }
     }
-
     public void clear() {
         signals.clear();
         registeredStrategies.clear();
     }
-
     public void onMarkPriceUpdated(MarkPriceEvent event) {
         if (event != null) { changed(event.productLine(), event.instrumentId()); }
     }
-
     public void onTrade(ProductLine product, String instrumentId) { changed(product, instrumentId); }
-
     private String key(MarketMakerProperties.Strategy s) { return s.getProductLine() + ":" + s.getStrategyId(); }
-
     private static final class Signal {
         final Semaphore ready = new Semaphore(0);
         final AtomicBoolean pending = new AtomicBoolean();

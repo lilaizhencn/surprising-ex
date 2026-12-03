@@ -20,12 +20,10 @@ public class TelegramLoginService {
     private final AuthService auth;
     private final com.surprising.gateway.provider.telegram.bot.service.TelegramWebAppInitDataVerifier webAppVerifier;
     private final com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties botProperties;
-
     public TelegramLoginService(TelegramLoginFlowRepository flows, TelegramIdentityService identities, GatewayUserRepository userRows, TelegramOidcClient oidc,
                                 AuthService auth) {
         this(flows, identities, userRows, oidc, auth, null, null);
     }
-
     @org.springframework.beans.factory.annotation.Autowired
     public TelegramLoginService(TelegramLoginFlowRepository flows, TelegramIdentityService identities, GatewayUserRepository userRows, TelegramOidcClient oidc,
                                 AuthService auth,
@@ -41,9 +39,7 @@ public class TelegramLoginService {
         this.webAppVerifier = webAppVerifier;
         this.botProperties = botProperties;
     }
-
     public boolean enabled() { return oidc.enabled(); }
-
     @Transactional
     public Started start(String deviceId, boolean returnToApp) {
         requireDevice(deviceId);
@@ -79,10 +75,8 @@ public class TelegramLoginService {
             return new Callback(false, returnUrl);
         }
     }
-
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
-    public LoginResult complete(String state, String verifier, String deviceId,
-                                           AuthClientMetadata request) {
+    public LoginResult complete(String state, String verifier, String deviceId, AuthClientMetadata request) {
         requireToken(state);
         requireToken(verifier);
         requireDevice(deviceId);
@@ -99,26 +93,21 @@ public class TelegramLoginService {
         flows.consume(key);
         return login;
     }
-
     private String random() {
         byte[] value = new byte[32];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(value);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
     }
-
     public static String hash(String value) {
         return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value);
     }
-
     private static void requireToken(String value) {
         if (value == null || !value.matches("[A-Za-z0-9_-]{43}"))
             throw new IllegalArgumentException("invalid Telegram login request");
     }
-
     private static void requireDevice(String deviceId) {
         Guards.rejectIf(Guards.isBlank(deviceId) || deviceId.length() > 128, "device identifier is required");
     }
-
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public LoginResult loginWebApp(String initData, AuthClientMetadata request) {
         Guards.rejectStateIf(webAppVerifier == null || botProperties == null || !botProperties.isConfigured(), "Telegram bot token is not configured");
@@ -131,7 +120,6 @@ public class TelegramLoginService {
         userRows.updateNickname(userId, user.getDisplayName(), now);
         return auth.loginTelegram(userId, request);
     }
-
     public record Callback(boolean success, String returnUrl) {}
     public record Started(String flowId, String verifier, String authorizationUrl, Instant expiresAt) {}
 }

@@ -5,15 +5,13 @@ import com.surprising.price.index.client.ExternalSpotWebSocketManager;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.service.LatestIndexPriceCache;
 import com.surprising.price.mark.service.MarkPriceQueryService;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.*;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,21 +22,16 @@ public class MarketProbeService {
     private final ExternalSpotWebSocketManager webSocketManager;
     private final IndexPriceProperties indexPriceProperties;
     private final ConcurrentMap<String, CadenceWindows> cadenceBySymbol = new ConcurrentHashMap<>();
-
-    public MarketProbeService(LatestIndexPriceCache indexPriceCache,
-                              MarkPriceQueryService markPriceQueryService,
-                              ExternalSpotWebSocketManager webSocketManager,
-                              IndexPriceProperties indexPriceProperties) {
+    public MarketProbeService(LatestIndexPriceCache indexPriceCache, MarkPriceQueryService markPriceQueryService,
+                              ExternalSpotWebSocketManager webSocketManager, IndexPriceProperties indexPriceProperties) {
         this.indexPriceCache = indexPriceCache;
         this.markPriceQueryService = markPriceQueryService;
         this.webSocketManager = webSocketManager;
         this.indexPriceProperties = indexPriceProperties;
     }
-
     public MarketProbeSnapshot snapshot(String instrumentId) {
         return snapshot(instrumentId, SourceMode.PUBLIC_WEBSOCKET_ONLY);
     }
-
     public MarketProbeSnapshot snapshot(String instrumentId, SourceMode sourceMode) {
         Instant observedAt = Instant.now();
         IndexPriceResponse index = indexPriceCache.requireFresh(instrumentId);
@@ -57,7 +50,6 @@ public class MarketProbeService {
                 freshSourceCount >= requiredSourceQuorum && !timestampRegressed, timestampRegressed,
                 sourceHealth, indexCadence, markCadence, webSockets);
     }
-
     private int freshSourceCount(List<IndexComponentSnapshot> components, List<SourceHealth> sourceHealth,
                                  SourceMode sourceMode, Instant observedAt) {
         Duration maxAge = indexPriceProperties.getCalculation().getMaxSourceAge();
@@ -75,7 +67,6 @@ public class MarketProbeService {
                 .distinct()
                 .count();
     }
-
     private List<SourceHealth> sourceHealth(List<IndexComponentSnapshot> components,
                                              List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
         return components.stream().map(component -> webSockets.stream()
@@ -84,22 +75,15 @@ public class MarketProbeService {
                         .findFirst()
                         .map(socket -> new SourceHealth(component.source(), transportName(component.transport()),
                                 socket.connected(), socket.frameAgeMillis()))
-                        .orElseGet(() -> new SourceHealth(component.source(), transportName(component.transport()),
-                                false, Long.MAX_VALUE)))
+                        .orElseGet(() -> new SourceHealth(component.source(), transportName(component.transport()), false, Long.MAX_VALUE)))
                 .toList();
     }
-
     private String transportName(QuoteTransport transport) { return transport == null ? "MISSING" : transport.name(); }
-
     public record MarketProbeSnapshot(Instant observedAt, IndexPriceResponse index, MarkPriceResponse mark,
-                                      SourceMode sourceMode, int freshSourceCount, int requiredSourceQuorum,
-                                      boolean sourceQuorumHealthy,
-                                      boolean timestampRegressed,
-                                      List<SourceHealth> sourceHealth, CadenceSummary indexCadence,
-                                      CadenceSummary markCadence,
-                                      List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
+                                      SourceMode sourceMode, int freshSourceCount, int requiredSourceQuorum, boolean sourceQuorumHealthy,
+                                      boolean timestampRegressed, List<SourceHealth> sourceHealth, CadenceSummary indexCadence,
+                                      CadenceSummary markCadence, List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
     }
-
     public enum SourceMode {
         OKX_PUBLIC_WEBSOCKET_ONLY {
             @Override
@@ -107,8 +91,7 @@ public class MarketProbeService {
                 return "OKX".equalsIgnoreCase(component.source())
                         && component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
             }
-        },
-        PUBLIC_WEBSOCKET_ONLY {
+        }, PUBLIC_WEBSOCKET_ONLY {
             @Override
             boolean matches(IndexComponentSnapshot component) {
                 return component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
@@ -116,21 +99,17 @@ public class MarketProbeService {
         };
         abstract boolean matches(IndexComponentSnapshot component);
     }
-
     public record SourceHealth(String exchange, String transport, boolean connected, long frameAgeMillis) {
     }
-
     public record CadenceSummary(int sampleCount, Long intervalP50Millis, Long intervalP99Millis,
                                  Long jitterMillis, boolean stale, boolean timestampRegressed) {
     }
-
     private static class CadenceWindows {
         private final CadenceWindow index = new CadenceWindow();
         private final CadenceWindow mark = new CadenceWindow();
         private CadenceWindow index() { return index; }
         private CadenceWindow mark() { return mark; }
     }
-
     private static class CadenceWindow {
         private final ArrayDeque<Long> intervals = new ArrayDeque<>();
         private Instant lastEventTime;

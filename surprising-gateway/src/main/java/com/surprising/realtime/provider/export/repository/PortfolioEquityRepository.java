@@ -12,9 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 public class PortfolioEquityRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json = new ObjectMapper();
-
     public PortfolioEquityRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persist(CommittedPortfolioSnapshot s) {
         jdbc.batchUpdate("INSERT INTO portfolio_equities VALUES (?,?,?,?,?::jsonb)", s.users().entrySet(), 256, (ps, e) -> {
             ps.setString(1, s.productLine().name()); ps.setLong(2, s.asOfEpochMillis());

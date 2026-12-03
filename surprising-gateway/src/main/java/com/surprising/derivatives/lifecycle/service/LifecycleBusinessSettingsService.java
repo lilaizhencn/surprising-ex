@@ -10,14 +10,12 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.risk.provider.config.RiskProperties;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 
 /** 保存完整生命周期规则，独立提交后安装，最后发布调度刷新事件。 */
 @Service
@@ -31,7 +29,6 @@ public class LifecycleBusinessSettingsService {
     private final ApplicationEventPublisher events;
     private final java.util.concurrent.atomic.AtomicReference<LifecycleSettingsSnapshot> current =
             new java.util.concurrent.atomic.AtomicReference<>();
-
     public LifecycleBusinessSettingsService(LifecycleBusinessSettingsRepository settings, RiskProperties risk,
             @Autowired(required = false) FundingProperties funding, LiquidationProperties liquidation,
             InsuranceProperties insurance, AdlProperties adl, ApplicationEventPublisher events) {
@@ -68,7 +65,6 @@ public class LifecycleBusinessSettingsService {
         Guards.rejectStateIf(value == null, "lifecycle business settings are missing");
         installIfNewer(value);
     }
-
     private LifecycleSettingsSnapshot installIfNewer(LifecycleSettingsSnapshot value) {
         while (true) {
             var previous = current.get();
@@ -80,7 +76,6 @@ public class LifecycleBusinessSettingsService {
             }
         }
     }
-
     private void applyToProperties(LifecycleSettingsSnapshot value) {
         var settings = value.settings();
         var calculation = new FundingProperties.Calculation();

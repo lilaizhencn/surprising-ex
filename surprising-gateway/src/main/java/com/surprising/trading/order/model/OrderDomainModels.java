@@ -16,30 +16,10 @@ public final class OrderDomainModels {
     /** Controller已绑定的活动查询；beforeId=0表示首屏，不限制合法int64上界。 */
     public record ActiveOrderPageQuery(int limit, long beforeId) {
     }
-
-    public record AlgoOrderRecord(
-            long algoOrderId,
-            ProductLine productLine,
-            long userId,
-            String clientAlgoOrderId,
-            String instrumentId,
-            AlgoOrderType algoType,
-            OrderSide side,
-            long priceTicks,
-            long quantitySteps,
-            long childQuantitySteps,
-            long intervalSeconds,
-            long durationSeconds,
-            MarginMode marginMode,
-            PositionSide positionSide,
-            boolean reduceOnly,
-            TimeInForce timeInForce,
-            AlgoOrderStatus status,
-            Long currentOrderId,
-            String rejectReason,
-            Instant startAt,
-            Instant nextSliceAt,
-            Instant createdAt,
+    public record AlgoOrderRecord(long algoOrderId, ProductLine productLine, long userId, String clientAlgoOrderId, String instrumentId,
+            AlgoOrderType algoType, OrderSide side, long priceTicks, long quantitySteps, long childQuantitySteps, long intervalSeconds,
+            long durationSeconds, MarginMode marginMode, PositionSide positionSide, boolean reduceOnly, TimeInForce timeInForce,
+            AlgoOrderStatus status, Long currentOrderId, String rejectReason, Instant startAt, Instant nextSliceAt, Instant createdAt,
             Instant updatedAt) {
         public AlgoOrderRecord {
             if (algoType == AlgoOrderType.TWAP) timeInForce = TimeInForce.IOC;
@@ -65,45 +45,15 @@ public final class OrderDomainModels {
             public String token() { return field + "." + (descending ? "desc" : "asc"); }
         }
     }
-
-    public record InstrumentRule(
-            String instrumentId,
-            long changeId,
-            String status,
-            InstrumentType instrumentType,
-            ContractType contractType,
-            String baseAsset,
-            String quoteAsset,
-            String settleAsset,
-            Set<String> supportedOrderTypes,
-            Set<String> supportedTimeInForce,
-            boolean marketOrderEnabled,
-            boolean postOnlyEnabled,
-            boolean reduceOnlyEnabled,
-            long quantityStepUnits,
-            long minQuantitySteps,
-            long maxQuantitySteps,
-            long minNotionalUnits,
-            long maxNotionalUnits,
-            long notionalMultiplierUnits,
-            long maxLeveragePpm,
-            long initialMarginRatePpm) {
-        public InstrumentRule(String instrumentId,
-                              long changeId,
-                              String status,
-                              ContractType contractType,
-                              Set<String> supportedOrderTypes,
-                              Set<String> supportedTimeInForce,
-                              boolean marketOrderEnabled,
-                              boolean postOnlyEnabled,
-                              boolean reduceOnlyEnabled,
-                              long minQuantitySteps,
-                              long maxQuantitySteps,
-                              long minNotionalUnits,
-                              long maxNotionalUnits,
-                              long notionalMultiplierUnits,
-                              long maxLeveragePpm,
-                              long initialMarginRatePpm) {
+    public record InstrumentRule(String instrumentId, long changeId, String status, InstrumentType instrumentType,
+            ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, Set<String> supportedOrderTypes,
+            Set<String> supportedTimeInForce, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled,
+            long quantityStepUnits, long minQuantitySteps, long maxQuantitySteps, long minNotionalUnits, long maxNotionalUnits,
+            long notionalMultiplierUnits, long maxLeveragePpm, long initialMarginRatePpm) {
+        public InstrumentRule(String instrumentId, long changeId, String status, ContractType contractType, Set<String> supportedOrderTypes,
+                              Set<String> supportedTimeInForce, boolean marketOrderEnabled, boolean postOnlyEnabled,
+                              boolean reduceOnlyEnabled, long minQuantitySteps, long maxQuantitySteps, long minNotionalUnits,
+                              long maxNotionalUnits, long notionalMultiplierUnits, long maxLeveragePpm, long initialMarginRatePpm) {
             this(instrumentId, changeId, status, InstrumentType.PERPETUAL, contractType, "", "", "",
                     supportedOrderTypes, supportedTimeInForce, marketOrderEnabled, postOnlyEnabled,
                     reduceOnlyEnabled, 1L, minQuantitySteps, maxQuantitySteps, minNotionalUnits,
@@ -119,8 +69,7 @@ public final class OrderDomainModels {
             java.util.Objects.requireNonNull(algo, "algo settings required");
         }
         public record Algo(boolean enabled, int claimBatchSize, long scanDelayMs,
-                long minIntervalSeconds, long maxIntervalSeconds, long minDurationSeconds,
-                long maxDurationSeconds, long claimLeaseMs) {
+                long minIntervalSeconds, long maxIntervalSeconds, long minDurationSeconds, long maxDurationSeconds, long claimLeaseMs) {
             public Algo {
                 if (claimBatchSize < 1 || claimBatchSize > 1000 || scanDelayMs < 25 || scanDelayMs > 60_000
                         || minIntervalSeconds < 1 || maxIntervalSeconds < minIntervalSeconds || maxIntervalSeconds > 86_400
@@ -133,19 +82,11 @@ public final class OrderDomainModels {
             return new OrderBusinessSettings(CoreOrderProtection.initial(),new Algo(true,100,250,1,86_400,5,86_400,30_000));
         }
     }
-
-    public record OrderFeeSnapshot(
-            ProductLine productLine,
-            long makerFeeRatePpm,
-            long takerFeeRatePpm,
-            String source) {
+    public record OrderFeeSnapshot(ProductLine productLine, long makerFeeRatePpm, long takerFeeRatePpm, String source) {
         private static final long MAX_ABS_FEE_RATE_PPM = 1_000_000L;
         public OrderFeeSnapshot {
             productLine = Objects.requireNonNull(productLine, "productLine");
-            if (makerFeeRatePpm < -MAX_ABS_FEE_RATE_PPM || makerFeeRatePpm > MAX_ABS_FEE_RATE_PPM
-                    || takerFeeRatePpm < -MAX_ABS_FEE_RATE_PPM || takerFeeRatePpm > MAX_ABS_FEE_RATE_PPM) {
-                throw new IllegalArgumentException("fee rates must be within +/- 100%");
-            }
+            Guards.rejectIf(makerFeeRatePpm < -MAX_ABS_FEE_RATE_PPM || makerFeeRatePpm > MAX_ABS_FEE_RATE_PPM || takerFeeRatePpm < -MAX_ABS_FEE_RATE_PPM || takerFeeRatePpm > MAX_ABS_FEE_RATE_PPM, "fee rates must be within +/- 100%");
             source = Guards.isBlank(source) ? "INSTRUMENT" : source.trim();
         }
     }
@@ -156,12 +97,7 @@ public final class OrderDomainModels {
 
     /** core_trading_statistics_snapshot的原生持久化事实，JSON保持Core投影的原始版本与数值。 */
     public record StoredTradingMetrics(long clusterPosition, long generatedAtEpochMs, String metricsJson) {}
-
-    public record ValidationResult(
-            boolean accepted,
-            String rejectReason,
-            long instrumentChangeId,
-            InstrumentType instrumentType,
+    public record ValidationResult(boolean accepted, String rejectReason, long instrumentChangeId, InstrumentType instrumentType,
             ContractType contractType) {
         public ValidationResult {
             instrumentType = instrumentType == null ? InstrumentType.PERPETUAL : instrumentType;
@@ -174,9 +110,7 @@ public final class OrderDomainModels {
         public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType) {
             return ok(instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
-        public static ValidationResult ok(long instrumentChangeId,
-                                          InstrumentType instrumentType,
-                                          ContractType contractType) {
+        public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType, ContractType contractType) {
             return new ValidationResult(true, null, instrumentChangeId, instrumentType, contractType);
         }
         public static ValidationResult reject(String rejectReason) { return reject(rejectReason, 0L); }
@@ -186,9 +120,7 @@ public final class OrderDomainModels {
         public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType) {
             return reject(rejectReason, instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
-        public static ValidationResult reject(String rejectReason,
-                                              long instrumentChangeId,
-                                              InstrumentType instrumentType,
+        public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType,
                                               ContractType contractType) {
             return new ValidationResult(false, rejectReason, instrumentChangeId, instrumentType, contractType);
         }

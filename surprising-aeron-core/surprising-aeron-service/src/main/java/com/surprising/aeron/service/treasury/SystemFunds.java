@@ -5,8 +5,7 @@ import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.settlement.TradeSettlementPosting;
 import java.util.Arrays;
-import org.eclipse.collections.impl.map.mutable.primitive.IntLongHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.IntHashSet;
 
 /** 系统资金权威运行时。资产余额由当前账本所有者读写，首次变更保存七列前值供提交核对和回滚。币对结算进度以 volatile 单元发布只读记录，准入可以跨线程读取这些记录。待划转路由由外层既有所有权约束，本类路由方法不另做线程检查。 */
@@ -33,15 +32,12 @@ public final class SystemFunds {
     private final IntObjectHashMap<LifecycleState> patchLifecycleBefore = new IntObjectHashMap<>();
     private volatile Thread owner;
     private boolean orderBatchMutationScope;
-
     void assertOwner() {
         Thread current = Thread.currentThread();
         if (owner == null) owner = current;
         else if (owner != current) throw new IllegalStateException("treasury runtime is bound to another thread");
     }
-
     public void releaseOwnerForHandoff() { assertOwner(); owner = null; }
-
     public long fee(int assetId) { assertOwner(); return feeBalances.get(assetId); }
     public long insurance(int assetId) { assertOwner(); return insuranceBalances.get(assetId); }
     public long insuranceDeficit(int assetId) { assertOwner(); return insuranceDeficits.get(assetId); }
@@ -53,71 +49,58 @@ public final class SystemFunds {
     public FundingProgressRuntime fundingProgress(int symbolId) { return settlementStatus(symbolId).fundingProgress(); }
     public long lifecycleSettlement(int symbolId) { return settlementStatus(symbolId).lifecycleSettlementId(); }
     public LifecycleProgressRuntime lifecycleProgress(int symbolId) { return settlementStatus(symbolId).lifecycleProgress(); }
-
     public void beginOrderBatchMutationScope() {
         assertOwner();
         CoreGuards.rejectStateIf(orderBatchMutationScope, "Treasury order batch scope is already active");
         orderBatchMutationScope = true;
     }
-
     public void endOrderBatchMutationScope() { assertOwner(); orderBatchMutationScope = false; }
-
     private void rejectNonAssetOrderBatchMutation(String domain) {
         CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain);
     }
-
     public int assetLedgerEntryCount() {
         assertOwner();
         return Math.addExact(Math.addExact(Math.addExact(feeBalances.size(), insuranceBalances.size()),
                         Math.addExact(insuranceDeficits.size(), liquidationFeeBalances.size())),
-                Math.addExact(Math.addExact(fundingResidualBalances.size(), roundingResidualBalances.size()),
-                        clearingPnlBalances.size()));
+                Math.addExact(Math.addExact(fundingResidualBalances.size(), roundingResidualBalances.size()), clearingPnlBalances.size()));
     }
-
     public void setFee(int assetId, long units) {
         assertOwner();
         captureAssetBefore(assetId);
         setSigned(feeBalances, assetId, units);
     }
-
     public void setInsurance(int assetId, long units, long deficit) {
         assertOwner();
         captureAssetBefore(assetId);
         setSigned(insuranceBalances, assetId, units);
         setSigned(insuranceDeficits, assetId, deficit);
     }
-
     public void adjustInsurance(int assetId, long deltaUnits) {
         assertOwner();
         long units = Math.addExact(insurance(assetId), deltaUnits);
         captureAssetBefore(assetId);
         setSigned(insuranceBalances, assetId, units);
     }
-
     public void setLiquidationFee(int assetId, long units) {
         assertOwner();
         captureAssetBefore(assetId);
         setSigned(liquidationFeeBalances, assetId, units);
     }
-
     public void setFundingResidual(int assetId, long units) {
         assertOwner();
         captureAssetBefore(assetId);
         setSigned(fundingResidualBalances, assetId, units);
     }
-
     public void setRoundingResidual(int assetId, long units) {
         assertOwner();
         captureAssetBefore(assetId);
         setSigned(roundingResidualBalances, assetId, units);
     }
-
     public void setClearingPnl(int assetId, long units) {
         assertOwner();
         captureAssetBefore(assetId);
         setSigned(clearingPnlBalances, assetId, units);
     }
-
     public void setFundingSettlement(int symbolId, long settlementId) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury funding state");
@@ -128,7 +111,6 @@ public final class SystemFunds {
                 previous.lifecycleSettlementId(), previous.lifecycleProgress()));
         changedFundingSymbols.add(symbolId);
     }
-
     public void setFundingProgress(int symbolId, FundingProgressRuntime progress) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury funding state");
@@ -139,7 +121,6 @@ public final class SystemFunds {
                 previous.lifecycleSettlementId(), previous.lifecycleProgress()));
         changedFundingSymbols.add(symbolId);
     }
-
     public void setLifecycleSettlement(int symbolId, long settlementId) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury lifecycle state");
@@ -150,7 +131,6 @@ public final class SystemFunds {
                 previous.fundingProgress(), settlementId, null));
         changedLifecycleSymbols.add(symbolId);
     }
-
     public void setLifecycleProgress(int symbolId, LifecycleProgressRuntime progress) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury lifecycle state");
@@ -161,12 +141,10 @@ public final class SystemFunds {
                 previous.fundingProgress(), previous.lifecycleSettlementId(), progress));
         changedLifecycleSymbols.add(symbolId);
     }
-
     public boolean hasChangedValues() {
         assertOwner();
         return !assetChanges.isEmpty() || !changedFundingSymbols.isEmpty() || !changedLifecycleSymbols.isEmpty();
     }
-
     public void clearChangedKeys() {
         assertOwner();
         assetChanges.clear();
@@ -175,7 +153,6 @@ public final class SystemFunds {
         if (!patchFundingBefore.isEmpty()) patchFundingBefore.clear();
         if (!patchLifecycleBefore.isEmpty()) patchLifecycleBefore.clear();
     }
-
     public void appendFundsDelta(FundsTotal accumulator) {
         assertOwner();
         CoreGuards.rejectIf(accumulator == null, "funds accumulator is required");
@@ -197,11 +174,8 @@ public final class SystemFunds {
                     Math.subtractExact(clearingPnlBalances.get(assetId), clearingPnlBefore[index]));
         }
     }
-
     FundingState patchFundingBefore(int symbolId) { assertOwner(); return patchFundingBefore.get(symbolId); }
-
     LifecycleState patchLifecycleBefore(int symbolId) { assertOwner(); return patchLifecycleBefore.get(symbolId); }
-
     public void rollbackChangedValues() {
         assertOwner();
         for (int index = 0; index < assetChanges.size(); index++) {
@@ -220,8 +194,7 @@ public final class SystemFunds {
             FundingState before = patchFundingBefore.get(symbolId);
             SettlementStatus current = settlementStatus(symbolId);
             publishSettlementStatus(symbolId, new SettlementStatus(before == null ? 0 : before.settlementId(),
-                    before == null ? null : before.progress(), current.lifecycleSettlementId(),
-                    current.lifecycleProgress()));
+                    before == null ? null : before.progress(), current.lifecycleSettlementId(), current.lifecycleProgress()));
         }
         var lifecycleSymbols = changedLifecycleSymbols.intIterator();
         while (lifecycleSymbols.hasNext()) {
@@ -229,12 +202,10 @@ public final class SystemFunds {
             LifecycleState before = patchLifecycleBefore.get(symbolId);
             SettlementStatus current = settlementStatus(symbolId);
             publishSettlementStatus(symbolId, new SettlementStatus(current.fundingSettlementId(),
-                    current.fundingProgress(), before == null ? 0 : before.settlementId(),
-                    before == null ? null : before.progress()));
+                    current.fundingProgress(), before == null ? 0 : before.settlementId(), before == null ? null : before.progress()));
         }
         clearChangedKeys();
     }
-
     public IntLongHashMap feeBalances() { assertOwner(); return feeBalances; }
     public IntLongHashMap insuranceBalances() { assertOwner(); return insuranceBalances; }
     public IntLongHashMap insuranceDeficits() { assertOwner(); return insuranceDeficits; }
@@ -264,7 +235,6 @@ public final class SystemFunds {
         }
         return result;
     }
-
     public IntLongHashMap lifecycleSettlements() {
         assertOwner();
         IntLongHashMap result = new IntLongHashMap();
@@ -287,14 +257,12 @@ public final class SystemFunds {
         }
         return result;
     }
-
     public SettlementStatus settlementStatus(int symbolId) {
         SettlementStatusCell[] states = settlementStates;
         if (symbolId < 0 || symbolId >= states.length) return SettlementStatus.EMPTY;
         SettlementStatusCell cell = states[symbolId];
         return cell == null ? SettlementStatus.EMPTY : cell.value;
     }
-
     private void publishSettlementStatus(int symbolId, SettlementStatus value) {
         SettlementStatusCell[] states = settlementStates;
         if (symbolId >= states.length) {
@@ -323,16 +291,13 @@ public final class SystemFunds {
         public boolean lifecycleSettled() { return lifecycleSettlementId != 0; }
         public boolean fundingInProgress() { return fundingProgress != null; }
     }
-
     private static void setSigned(IntLongHashMap balances, int assetId, long units) {
         CoreGuards.rejectIf(assetId < 0, "invalid treasury asset");
         if (units == 0) balances.remove(assetId); else balances.put(assetId, units);
     }
-
     private static void restoreSigned(IntLongHashMap values, int key, long value) {
         if (value == 0) values.remove(key); else values.put(key, value);
     }
-
     private void captureAssetBefore(int assetId) {
         CoreGuards.rejectIf(assetId < 0, "invalid treasury asset");
         if (assetChanges.containsKey(assetId)) return;
@@ -355,7 +320,6 @@ public final class SystemFunds {
         roundingResidualBefore[index] = roundingResidualBalances.get(assetId);
         clearingPnlBefore[index] = clearingPnlBalances.get(assetId);
     }
-
     private void captureFundingBefore(int symbolId) {
         if (changedFundingSymbols.contains(symbolId)) return;
         SettlementStatus current = settlementStatus(symbolId);
@@ -365,7 +329,6 @@ public final class SystemFunds {
             patchFundingBefore.put(symbolId, new FundingState(settlementId, progress));
         }
     }
-
     private void captureLifecycleBefore(int symbolId) {
         if (changedLifecycleSymbols.contains(symbolId)) return;
         SettlementStatus current = settlementStatus(symbolId);
@@ -386,17 +349,13 @@ public final class SystemFunds {
     public record FundingProgressRuntime(long settlementId, CoreInstrument instrument, long fundingRatePpm,
             long nextCursorUserId, long markPriceTicks) {
         public FundingProgressRuntime {
-            if (settlementId <= 0 || instrument == null || Math.absExact(fundingRatePpm) > 1_000_000
-                    || nextCursorUserId < 0 || markPriceTicks <= 0) {
-                throw new IllegalArgumentException("invalid funding progress");
-            }
+            CoreGuards.rejectIf(settlementId <= 0 || instrument == null || Math.absExact(fundingRatePpm) > 1_000_000 || nextCursorUserId < 0 || markPriceTicks <= 0, "invalid funding progress");
         }
     }
 
     /** 到期结算的固定价格、撤单/用户游标及本页保险需求。 */
     public record LifecycleProgressRuntime(long settlementId, long settlementPriceTicks,
-            boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId,
-            long requiredInsuranceUnits) {
+            boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
         public LifecycleProgressRuntime {
             if (settlementId <= 0 || settlementPriceTicks < 0
                     || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
@@ -406,19 +365,14 @@ public final class SystemFunds {
             }
         }
     }
-
     public static final int MAX_PENDING_TRANSFERS = 131_072;
     private final java.util.NavigableMap<Long, Long> pendingTransferUsers = new java.util.TreeMap<>();
     private long pendingTransferQueryAfterId;
-
     public boolean hasPendingTransferCapacity() { return pendingTransferUsers.size() < MAX_PENDING_TRANSFERS; }
-
     public long pendingTransferUser(long transferId) { return pendingTransferUsers.getOrDefault(transferId, 0L); }
-
     public void registerPendingTransferRoute(long id, long userId) {
         CoreGuards.rejectStateIf(!hasPendingTransferCapacity() || pendingTransferUsers.putIfAbsent(id, userId) != null, "completed transfer route was not reserved");
     }
-
     public void completePendingTransferRoute(long id, long userId) {
         Long previous = pendingTransferUsers.get(id);
         CoreGuards.rejectStateIf(previous != null && previous != userId, "transfer route owner changed");
@@ -427,7 +381,6 @@ public final class SystemFunds {
 
     /** 一次待划转查询返回的编号、用户数组及 Lane 位图。 */
     public record PendingTransferRoutes(long[] ids, long[] users, long laneMask) { }
-
     public PendingTransferRoutes pendingTransferRoutes(int limit, java.util.function.LongUnaryOperator laneMaskProvider) {
         CoreGuards.rejectIf(limit <= 0 || limit > com.surprising.aeron.protocol.CorePendingTransferCodec.MAX_RESULTS, "invalid pending transfer limit");
         var tail = pendingTransferUsers.tailMap(pendingTransferQueryAfterId, false);
@@ -449,10 +402,7 @@ public final class SystemFunds {
         }
         return new PendingTransferRoutes(ids, users, laneMask);
     }
-
     public void completePendingTransferPage(long lastId) { pendingTransferQueryAfterId = lastId; }
-
     public void clearPendingTransfers() { pendingTransferUsers.clear(); pendingTransferQueryAfterId = 0; }
-
     public void restorePendingTransferRoute(long id, long userId) { pendingTransferUsers.put(id, userId); }
 }

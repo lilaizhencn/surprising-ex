@@ -13,7 +13,6 @@ public class C2cNotificationService {
     private final C2cNotificationRepository notifications;
     private final C2cSecurityGrantRepository grants;
     private final C2cQuoteRepository quotes;
-
     public C2cNotificationService(C2cPriceAlertRepository alerts, C2cNotificationRepository notifications,
                                    C2cSecurityGrantRepository grants, C2cQuoteRepository quotes) {
         this.alerts = alerts;
@@ -21,7 +20,6 @@ public class C2cNotificationService {
         this.grants = grants;
         this.quotes = quotes;
     }
-
     @Transactional
     public int processBatch() {
         var triggered = alerts.lockTriggered(32);

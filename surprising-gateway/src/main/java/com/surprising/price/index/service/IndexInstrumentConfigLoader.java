@@ -16,14 +16,11 @@ import org.springframework.stereotype.Service;
 public class IndexInstrumentConfigLoader {
     private final IndexPriceProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
-
     @org.springframework.beans.factory.annotation.Autowired
-    public IndexInstrumentConfigLoader(IndexPriceProperties properties,
-                                       InstrumentSnapshotCache snapshotCache) {
+    public IndexInstrumentConfigLoader(IndexPriceProperties properties, InstrumentSnapshotCache snapshotCache) {
         this.properties = properties;
         this.snapshotCache = snapshotCache;
     }
-
     public List<IndexPriceProperties.SymbolConfig> load() {
         var productLine = properties.getProductLine();
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "指数价格合约 JVM 快照尚未就绪");
@@ -35,7 +32,6 @@ public class IndexInstrumentConfigLoader {
                 .filter(instrumentId -> !instrumentId.getSources().isEmpty())
                 .toList();
     }
-
     private IndexPriceProperties.SymbolConfig toSymbol(InstrumentResponse instrument) {
         IndexPriceProperties.SymbolConfig config = new IndexPriceProperties.SymbolConfig();
         config.setInstrumentId(Integer.toString(instrument.instrumentId()));
@@ -44,7 +40,6 @@ public class IndexInstrumentConfigLoader {
                 : instrument.indexSources().stream().filter(IndexSourceConfig::enabled).map(this::toSource).toList());
         return config;
     }
-
     private IndexPriceProperties.SourceConfig toSource(IndexSourceConfig row) {
         IndexPriceProperties.SourceConfig source = new IndexPriceProperties.SourceConfig();
         source.setName(row.source());
@@ -68,7 +63,6 @@ public class IndexInstrumentConfigLoader {
         source.setWeight(ppm(row.weightPpm(), BigDecimal.ONE));
         return source;
     }
-
     private BigDecimal ppm(long value, BigDecimal fallback) {
         return value > 0 ? BigDecimal.valueOf(value, 6) : fallback;
     }

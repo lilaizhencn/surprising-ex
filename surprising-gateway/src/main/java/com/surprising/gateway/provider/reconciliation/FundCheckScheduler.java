@@ -13,9 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class FundCheckScheduler {
     private static final Logger log = LoggerFactory.getLogger(FundCheckScheduler.class);
-
     private final FundCheckService service;
-
     public FundCheckScheduler(FundCheckService service) { this.service = service; }
 
     /**

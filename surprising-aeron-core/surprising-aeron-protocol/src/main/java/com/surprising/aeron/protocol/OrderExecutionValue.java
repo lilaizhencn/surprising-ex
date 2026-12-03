@@ -12,8 +12,7 @@ public final class OrderExecutionValue {
         if (high < 0) return -1; // The source order explicitly has unrecorded execution history.
         long product = price * quantity;
         long nextLow = low + product;
-        return Math.addExact(Math.addExact(high, Math.multiplyHigh(price, quantity)),
-                Long.compareUnsigned(nextLow, low) < 0 ? 1 : 0);
+        return Math.addExact(Math.addExact(high, Math.multiplyHigh(price, quantity)), Long.compareUnsigned(nextLow, low) < 0 ? 1 : 0);
     }
     public static long addLow(long low, long price, long quantity) { return low + price * quantity; }
     public static BigInteger value(long high, long low) {

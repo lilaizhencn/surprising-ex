@@ -7,8 +7,7 @@ import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.*;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -20,18 +19,13 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true, chain = false)
 public final class CoreSnapshotLifecycle {
     final TradingCore owner;
-
     @Getter
     final AtomicReference<CompletionStage<OrderBookSnapshot>> inFlightMatcherSnapshot = new AtomicReference<>();
-
     @Getter
     SnapshotFence snapshotFence;
-
     @Setter
     long lastSnapshotId;
-
-    public CompletionStage<OrderBookSnapshot> captureMatcherSnapshot(
-            long snapshotId, long coreSequence, long businessStateHash,
+    public CompletionStage<OrderBookSnapshot> captureMatcherSnapshot(long snapshotId, long coreSequence, long businessStateHash,
             TradingCoreState state, Iterable<CoreOrderState> activeOrders) {
         return owner.matcherPipeline().readEachAsync(shardId ->
                         owner.matchingAdapter().captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders))
@@ -41,12 +35,9 @@ public final class CoreSnapshotLifecycle {
                     if (failure != null) owner.matchingAdapter().discardSnapshot(snapshotId);
                 }).minimalCompletionStage();
     }
-
     public byte[] snapshot() {
-        return snapshot(Math.max(Math.addExact(lastSnapshotId, 1),
-                Math.max(1, Math.addExact(owner.appliedCommandCount(), 1))));
+        return snapshot(Math.max(Math.addExact(lastSnapshotId, 1), Math.max(1, Math.addExact(owner.appliedCommandCount(), 1))));
     }
-
     public byte[] snapshot(long snapshotId) {
         if (!owner.activated()) owner.activate();
         owner.assertHealthy();
@@ -59,7 +50,6 @@ public final class CoreSnapshotLifecycle {
             java.util.concurrent.locks.LockSupport.parkNanos(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(1));
         }
     }
-
     public void beginSnapshot(long snapshotId, long deadlineNanos) {
         if (!owner.activated()) owner.activate();
         owner.assertOwner();
@@ -77,9 +67,7 @@ public final class CoreSnapshotLifecycle {
         if (inFlightMatcherSnapshot.get() != null) throw new TradingCore.SnapshotNotReadyException();
         snapshotFence = new SnapshotFence(snapshotId, deadlineNanos);
     }
-
-    public SectionedCoreSnapshotCodec.SectionedSnapshot pollSnapshotSections(
-            long clusterTimestamp, long clusterPosition, long nowNanos) {
+    public SectionedCoreSnapshotCodec.SectionedSnapshot pollSnapshotSections(long clusterTimestamp, long clusterPosition, long nowNanos) {
         owner.assertOwner();
         owner.assertHealthy();
         SnapshotFence fence = snapshotFence;
@@ -108,10 +96,7 @@ public final class CoreSnapshotLifecycle {
                 owner.matchingProgress.drainMatchingCompletions();
             }
             CoreGuards.rejectStateIf(owner.pendingMatching().inFlight() != 0, "snapshot fence contains unfinished lane or matcher work");
-            if (owner.snapshotHasPendingCommands()
-                    || owner.commits.publication.deferred() || owner.commits.publication.dirty()) {
-                throw new IllegalStateException("snapshot fence contains unfinished commands or patch work");
-            }
+            CoreGuards.rejectStateIf(owner.snapshotHasPendingCommands() || owner.commits.publication.deferred() || owner.commits.publication.dirty(), "snapshot fence contains unfinished commands or patch work");
             if (owner.accountBook().hasUnfinishedSettlementRing()) return null;
             owner.accountBook().requireSnapshotFenceReady();
             boolean acquired = owner.accountBook().accountLanesStarted() && !owner.accountBook().ownerLaneAccess();
@@ -156,7 +141,6 @@ public final class CoreSnapshotLifecycle {
             throw failure;
         }
     }
-
     public void releaseSnapshotFence() { snapshotFence = null; }
 
     /** Owner 持有的一次快照进度：记录编号、截止时间、首次物化状态、水位与 Matcher 捕获 Future。它不拥有独立线程，也不把账户或订单簿变成另一个可写权威。 */

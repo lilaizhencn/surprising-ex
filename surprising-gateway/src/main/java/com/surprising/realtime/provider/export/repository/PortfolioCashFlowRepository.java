@@ -14,9 +14,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class PortfolioCashFlowRepository {
     private final JpaSqlOperations jdbc;
-
     public PortfolioCashFlowRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persist(Collection<CommittedBalanceFlow> flows) {
         jdbc.batchUpdate("""
                 INSERT INTO portfolio_cash_flows AS old (product_line,command_id,user_id,cluster_position,occurred_at_epoch_ms,
@@ -39,7 +37,6 @@ public class PortfolioCashFlowRepository {
             s.setObject(12, t == null ? null : t.targetUserId());
         });
     }
-
     public void prune(ProductLine product, long before) {
         jdbc.update("DELETE FROM portfolio_cash_flows WHERE product_line=? AND transfer_id IS NULL AND occurred_at_epoch_ms<?", product, before);
     }

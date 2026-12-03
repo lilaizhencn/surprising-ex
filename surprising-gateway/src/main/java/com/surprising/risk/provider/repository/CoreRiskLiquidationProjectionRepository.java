@@ -15,12 +15,10 @@ import org.springframework.stereotype.Repository;
 public class CoreRiskLiquidationProjectionRepository {
     private final JpaSqlOperations jdbcTemplate;
     private final ProductLine productLine;
-
     public CoreRiskLiquidationProjectionRepository(JpaSqlOperations jdbcTemplate, RiskProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.productLine = properties.getProductLine();
     }
-
     public List<LiquidationCandidateResponse> find(LiquidationCandidateStatus status, int limit, Long afterId, boolean descending) {
         String statuses = switch (status) {
             case NEW -> "('PLANNED')";
@@ -45,7 +43,6 @@ public class CoreRiskLiquidationProjectionRepository {
             throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_INVALID", invalid);
         }
     }
-
     private static LiquidationCandidateStatus mapStatus(String value) {
         return switch (value) {
             case "ORDERED", "INSURANCE_REQUIRED", "ADL_REQUIRED" -> LiquidationCandidateStatus.PROCESSING;

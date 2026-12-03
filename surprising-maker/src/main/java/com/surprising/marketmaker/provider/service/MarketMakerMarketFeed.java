@@ -13,8 +13,7 @@ import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,11 +28,8 @@ final class MarketMakerMarketFeed {
     private final MakerAeronTradingGateway aeronGateway;
     private final ReferenceMarketProvider referenceMarketProvider;
     private final Map<String, CachedOpenOrders> openOrderSnapshots = new ConcurrentHashMap<>();
-
-    MarketMakerMarketFeed(MarketMakerProperties properties,
-                          InstrumentSnapshotCache instrumentSnapshotCache,
-                          MarketMakerMarkPriceCache markPriceCache,
-                          MakerAeronTradingGateway aeronGateway,
+    MarketMakerMarketFeed(MarketMakerProperties properties, InstrumentSnapshotCache instrumentSnapshotCache,
+                          MarketMakerMarkPriceCache markPriceCache, MakerAeronTradingGateway aeronGateway,
                           ReferenceMarketProvider referenceMarketProvider) {
         this.properties = properties;
         this.instrumentSnapshotCache = instrumentSnapshotCache;
@@ -41,16 +37,11 @@ final class MarketMakerMarketFeed {
         this.aeronGateway = aeronGateway;
         this.referenceMarketProvider = referenceMarketProvider;
     }
-
     InstrumentResponse currentInstrument(ProductLine productLine, String instrumentId) {
-        if (productLine == null || instrumentSnapshotCache == null
-                || !instrumentSnapshotCache.initialized(productLine)) {
-            throw new IllegalStateException("做市合约 JVM 快照尚未就绪: " + productLine);
-        }
+        Guards.rejectStateIf(productLine == null || instrumentSnapshotCache == null || !instrumentSnapshotCache.initialized(productLine), "做市合约 JVM 快照尚未就绪: " + productLine);
         return instrumentSnapshotCache.current(productLine, InstrumentIds.parse(instrumentId))
                 .orElseThrow(() -> new IllegalStateException("合约快照中不存在品种: " + productLine + "/" + instrumentId));
     }
-
     List<OrderResponse> openOrders(ProductLine productLine, long accountId, String instrumentId, Instant now) {
         String key = orderSnapshotKey(productLine, accountId, instrumentId);
         CachedOpenOrders cached = openOrderSnapshots.get(key);
@@ -63,7 +54,6 @@ final class MarketMakerMarketFeed {
         openOrderSnapshots.put(key, new CachedOpenOrders(orders, now));
         return orders;
     }
-
     void updateCachedOrders(ProductLine productLine, long accountId, String instrumentId,
                             List<Long> removedIds, List<OrderResponse> replacements) {
         if (removedIds.isEmpty() && replacements.isEmpty()) return;
@@ -77,15 +67,12 @@ final class MarketMakerMarketFeed {
             return new CachedOpenOrders(List.copyOf(orders), cached.refreshedAt());
         });
     }
-
     void invalidateOrderSnapshot(ProductLine productLine, long accountId, String instrumentId) {
         openOrderSnapshots.remove(orderSnapshotKey(productLine, accountId, instrumentId));
     }
-
     private String orderSnapshotKey(ProductLine productLine, long accountId, String instrumentId) {
         return productLine.name() + ":" + accountId + ":" + instrumentId;
     }
-
     MarkPriceResponse latestMarkPrice(ProductLine productLine, String instrumentId, InstrumentResponse instrument) {
         long instrumentChangeId = instrument.changeId();
         var cached = markPriceCache.fresh(instrumentId);
@@ -94,18 +81,14 @@ final class MarketMakerMarketFeed {
             ReferenceOrderBookSnapshot ref = referenceMarketProvider.snapshot(instrumentId, productLine, instrument);
             if (ref != null && ref.midPriceTicks() > 0 && instrument.priceTickUnits() > 0) {
                 long midUnits = Math.multiplyExact(ref.midPriceTicks(), instrument.priceTickUnits());
-                return new MarkPriceResponse(instrumentId, null, midUnits, null,
-                        null, null, null, null, null,
-                        BigDecimal.ZERO, null, 0L, BigDecimal.ZERO,
-                        0L, null, null, 0L, PriceStatus.HEALTHY,
+                return new MarkPriceResponse(instrumentId, null, midUnits, null, null, null, null, null, null,
+                        BigDecimal.ZERO, null, 0L, BigDecimal.ZERO, 0L, null, null, 0L, PriceStatus.HEALTHY,
                         ref.receivedAt() != null ? ref.receivedAt() : Instant.now());
             }
         }
         return toMarkPriceResponse(markPriceCache.requireFresh(instrumentId), instrumentId, instrumentChangeId);
     }
-
-    private static MarkPriceResponse toMarkPriceResponse(MarkPriceEvent event, String instrumentId,
-                                                         long instrumentChangeId) {
+    private static MarkPriceResponse toMarkPriceResponse(MarkPriceEvent event, String instrumentId, long instrumentChangeId) {
         if (event.instrumentChangeId() != instrumentChangeId) {
             throw new IllegalStateException("mark price instrument version mismatch for " + instrumentId
                     + ": expected=" + instrumentChangeId + ", actual=" + event.instrumentChangeId());
@@ -113,10 +96,8 @@ final class MarketMakerMarketFeed {
         return new MarkPriceResponse(event.instrumentId(), event.markPrice(), event.markPriceUnits(), event.indexPrice(),
                 event.price1(), event.price2(), event.lastTradePrice(), event.bestBidPrice(), event.bestAskPrice(),
                 event.fundingRate(), event.nextFundingTime(), event.timeUntilFundingSeconds(), event.basisAverage(),
-                event.basisWindowSeconds(), event.clampLow(), event.clampHigh(), event.sequence(), event.status(),
-                event.eventTime());
+                event.basisWindowSeconds(), event.clampLow(), event.clampHigh(), event.sequence(), event.status(), event.eventTime());
     }
-
     PositionResponse currentPosition(MarketMakerProperties.Strategy strategy, long accountId,
                                      String instrumentId, InstrumentResponse instrument) {
         var state = aeronGateway.userState(strategy.getProductLine(), accountId);
@@ -137,14 +118,11 @@ final class MarketMakerMarketFeed {
                         && p.positionSide().name().equals(PositionSide.NET.name()))
                 .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps)
                 .findFirst().orElse(0L);
-        return new PositionResponse(accountId, instrumentId,
-                strategy.getMarginMode(), PositionSide.NET, signed, 0L, 0L, Instant.now());
+        return new PositionResponse(accountId, instrumentId, strategy.getMarginMode(), PositionSide.NET, signed, 0L, 0L, Instant.now());
     }
-
     OrderBookSnapshotResponse fetchOrderBook(ProductLine productLine, String instrumentId, int depth) {
         return aeronGateway.orderBook(productLine, instrumentId, depth);
     }
-
     MakerQuoteInputs.Response fetchQuoteInputs(MarketMakerProperties.Strategy strategy,
                                                String instrumentId, InstrumentResponse instrument) {
         ProductLine productLine = strategy.getProductLine();
@@ -170,7 +148,6 @@ final class MarketMakerMarketFeed {
         }
         return new MakerQuoteInputs.Response(productLine, instrumentId, instrument.changeId(), accountInputs);
     }
-
     private record CachedOpenOrders(List<OrderResponse> orders, Instant refreshedAt) {
     }
 }

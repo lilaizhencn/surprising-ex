@@ -7,9 +7,7 @@ import java.nio.ByteOrder;
 public final class CoreLiquidationBatchResultCodec {
     private static final int VERSION = 1;
     private static final int LENGTH = Integer.BYTES * 7;
-
     private CoreLiquidationBatchResultCodec() {}
-
     public static byte[] encode(CoreLiquidationBatchResultView result) {
         return ByteBuffer.allocate(LENGTH).order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION)
                 .putInt(result.offeredActions())
@@ -20,7 +18,6 @@ public final class CoreLiquidationBatchResultCodec {
                 .putInt(result.riskScanContinuedUsers())
                 .array();
     }
-
     public static CoreLiquidationBatchResultView decode(byte[] encoded) {
         if (encoded == null || encoded.length != LENGTH) {
             throw new ProtocolException("invalid liquidation batch result payload");

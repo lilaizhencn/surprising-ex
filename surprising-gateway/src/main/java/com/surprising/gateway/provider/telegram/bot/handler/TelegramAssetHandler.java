@@ -20,17 +20,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramAssetHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramAssetHandler.class);
-
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;
-
     public TelegramAssetHandler(GatewayProductServices products, TelegramAuthHandler authHandler, TelegramBotClient botClient) {
         this.products = products;
         this.authHandler = authHandler;
         this.botClient = botClient;
     }
-
     public void renderAssets(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);
         Map<ProductLine, List<BalanceResponse>> productBalances = new LinkedHashMap<>();
@@ -52,10 +49,8 @@ public class TelegramAssetHandler {
         appendAccountBlock(sb, "📈 U本位永续 (USDT-M)", productBalances.get(ProductLine.LINEAR_PERPETUAL));
         appendAccountBlock(sb, "🪙 币本位永续 (Coin-M)", productBalances.get(ProductLine.INVERSE_PERPETUAL));
         sb.append("⏱ <i>更新时间: ").append(nowTime()).append("</i>");
-        render(botClient, chatId, messageId, sb.toString(), kb(
-                row(cb("🔄 刷新资产", "menu:assets"), cb("🔄 资金划转", "menu:transfer")),
-                row(cb("💳 充值", "menu:deposit"), cb("💸 提币", "menu:withdraw")),
-                row(backMain())));
+        render(botClient, chatId, messageId, sb.toString(), kb(row(cb("🔄 刷新资产", "menu:assets"), cb("🔄 资金划转", "menu:transfer")),
+                row(cb("💳 充值", "menu:deposit"), cb("💸 提币", "menu:withdraw")), row(backMain())));
     }
 
     private List<BalanceResponse> loadLineBalances(long userId, ProductLine line) {
@@ -67,7 +62,6 @@ public class TelegramAssetHandler {
             return List.of();
         }
     }
-
     private static BigDecimal estimateBalancesUsdt(List<BalanceResponse> balances) {
         BigDecimal total = BigDecimal.ZERO;
         for (BalanceResponse b : balances) {
@@ -77,7 +71,6 @@ public class TelegramAssetHandler {
         }
         return total;
     }
-
     private static void appendAccountBlock(StringBuilder sb, String title, List<BalanceResponse> list) {
         sb.append("<b>").append(title).append("</b>\n");
         if (Guards.isEmpty(list)) { sb.append("  <i>暂无资产</i>\n\n"); return; }

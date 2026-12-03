@@ -19,16 +19,12 @@ import org.springframework.stereotype.Repository;
 public class OrderFeeRepository {
     private static final RowMapper<FeeScheduleResponse> ROW_MAPPER = (rs, rowNum) -> new FeeScheduleResponse(
             rs.getLong("fee_schedule_id"), ProductLine.valueOf(rs.getString("product_line")),
-            rs.getLong("user_id"), rs.getString("instrument_id"),
-            rs.getLong("maker_fee_rate_ppm"), rs.getLong("taker_fee_rate_ppm"),
-            FeeScheduleSourceType.valueOf(rs.getString("source_type")),
-            rs.getString("tier_code"), rs.getString("reason"),
+            rs.getLong("user_id"), rs.getString("instrument_id"), rs.getLong("maker_fee_rate_ppm"), rs.getLong("taker_fee_rate_ppm"),
+            FeeScheduleSourceType.valueOf(rs.getString("source_type")), rs.getString("tier_code"), rs.getString("reason"),
             FeeScheduleStatus.valueOf(rs.getString("status")),
             JpaSqlOperations.toInstant(rs, "effective_time"), JpaSqlOperations.toInstant(rs, "expire_time"),
             JpaSqlOperations.toInstant(rs, "created_at"), JpaSqlOperations.toInstant(rs, "updated_at"));
-
     private final JpaSqlOperations jdbcTemplate;
-
     public OrderFeeRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     /** 启动恢复使用；下单热路径不得调用此方法。 */
@@ -50,8 +46,7 @@ public class OrderFeeRepository {
                   maker_fee_rate_ppm = EXCLUDED.maker_fee_rate_ppm, taker_fee_rate_ppm = EXCLUDED.taker_fee_rate_ppm,
                   source_type = EXCLUDED.source_type, tier_code = EXCLUDED.tier_code, reason = EXCLUDED.reason,
                   status = EXCLUDED.status, effective_time = EXCLUDED.effective_time, expire_time = EXCLUDED.expire_time, updated_at = EXCLUDED.updated_at
-                WHERE trading_fee_schedules.updated_at IS NULL OR trading_fee_schedules.updated_at <= EXCLUDED.updated_at""",
-                s.feeScheduleId(), s.productLine(), s.userId(), emptyToNull(s.instrumentId()), s.makerFeeRatePpm(), s.takerFeeRatePpm(),
+                WHERE trading_fee_schedules.updated_at IS NULL OR trading_fee_schedules.updated_at <= EXCLUDED.updated_at""", s.feeScheduleId(), s.productLine(), s.userId(), emptyToNull(s.instrumentId()), s.makerFeeRatePpm(), s.takerFeeRatePpm(),
                 s.sourceType() == null ? FeeScheduleSourceType.USER_OVERRIDE : s.sourceType(), emptyToNull(s.tierCode()), s.reason(),
                 s.status() == null ? FeeScheduleStatus.ACTIVE : s.status(), s.effectiveTime() == null ? now : s.effectiveTime(),
                 s.expireTime(), s.createdAt() == null ? now : s.createdAt(), now);
@@ -85,6 +80,5 @@ public class OrderFeeRepository {
         var page = AdminCursorPage.page(jdbcTemplate.query(sql, FeeScheduleResponse.class, args.toArray()), limit, sortSpec, tsExtractor, FeeScheduleResponse::feeScheduleId);
         return new FeeScheduleQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-
     private static String emptyToNull(String v) { return Guards.isBlank(v) ? null : v.trim().toUpperCase(); }
 }

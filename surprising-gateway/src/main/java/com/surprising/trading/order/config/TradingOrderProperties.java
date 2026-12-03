@@ -10,11 +10,9 @@ import lombok.Setter;
 public class TradingOrderProperties {
     @Setter
     private ProductLine productLine;
-
     public ProductLine getProductLine() {
         return productLine != null ? productLine : (kafka != null ? kafka.getProductLine() : null);
     }
-
     @Setter
     private Kafka kafka = new Kafka();
     private EventPublish eventPublish = new EventPublish();
@@ -23,13 +21,10 @@ public class TradingOrderProperties {
     @Setter
     private volatile Algo algo = new Algo();
     private Aeron aeron = new Aeron();
-
     public void setEventPublish(EventPublish eventPublish) {
         this.eventPublish = eventPublish == null ? new EventPublish() : eventPublish;
     }
-
     public void setAeron(Aeron aeron) { this.aeron = aeron == null ? new Aeron() : aeron; }
-
     @Getter
     public static class Aeron {
         private java.util.List<String> hostnames = java.util.List.of("localhost", "localhost", "localhost");
@@ -61,7 +56,6 @@ public class TradingOrderProperties {
             this.nodeId = nodeId;
         }
     }
-
     @Getter
     public static class Kafka {
         /** 结果广播消费组的实例唯一标识；每个订单节点必须使用不同值。 */
@@ -84,7 +78,6 @@ public class TradingOrderProperties {
             this.sendTimeout = sendTimeout;
         }
     }
-
     @Getter
     @Setter
     public static class Risk {
@@ -99,7 +92,6 @@ public class TradingOrderProperties {
                     limitPriceProtectionEnabled, limitPriceBandPpm, limitPriceMaxMarkAgeMs);
         }
     }
-
     @Getter
     public static class Algo {
         @Setter

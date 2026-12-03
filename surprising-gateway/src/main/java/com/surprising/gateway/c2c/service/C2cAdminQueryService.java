@@ -23,7 +23,6 @@ public class C2cAdminQueryService {
     private final C2cAppealRepository appeals;
     private final C2cReportRepository reports;
     private final C2cMarketRepository markets;
-
     public C2cAdminQueryService(C2cMerchantRepository merchants, C2cPaymentAccountRepository payments,
                                 C2cAdsRepository ads, C2cOrdersRepository orders, C2cFundsRepository funds,
                                 C2cAppealRepository appeals, C2cReportRepository reports, C2cMarketRepository markets) {
@@ -36,7 +35,6 @@ public class C2cAdminQueryService {
         this.reports = reports;
         this.markets = markets;
     }
-
     public C2cPage<C2cAdminViews.Merchant> merchants(String status, Long userId, int limit, int offset) {
         var rows = merchants.adminPage(status, userId, limit + 1, offset);
         var items = rows.stream().limit(limit).map(row -> new C2cAdminViews.Merchant(
@@ -47,7 +45,6 @@ public class C2cAdminQueryService {
                 text(row.kycExpiresAt()), text(row.createdAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     public C2cPage<C2cAdminViews.PaymentAccount> paymentAccounts(String status, Long userId, int limit, int offset) {
         var rows = payments.adminPage(status, userId, limit + 1, offset);
         var items = rows.stream().limit(limit).map(row -> new C2cAdminViews.PaymentAccount(text(row.accountId()),
@@ -55,7 +52,6 @@ public class C2cAdminQueryService {
                 Long.toString(row.revision()), row.reviewReason(), text(row.createdAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     public C2cPage<Map<String, Object>> ads(String status, Long userId, UUID market, int limit, int offset) {
         var rows = ads.adminPage(status, userId, market, limit + 1, offset);
         var pageMarkets = markets.byIds(rows.stream().limit(limit).map(C2cAd::marketId).toList())
@@ -63,7 +59,6 @@ public class C2cAdminQueryService {
         var items = rows.stream().limit(limit).map(ad -> C2cViews.ad(ad, pageMarkets.get(ad.marketId()), true)).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     public C2cPage<Map<String, Object>> orders(String status, Long userId, UUID orderId, UUID market, int limit, int offset) {
         var rows = orders.adminPage(status, userId, orderId, market, limit + 1, offset);
         var pageMarkets = markets.byIds(rows.stream().limit(limit).map(C2cOrder::marketId).toList())
@@ -71,7 +66,6 @@ public class C2cAdminQueryService {
         var items = rows.stream().limit(limit).map(order -> C2cViews.order(order, pageMarkets.get(order.marketId()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     public C2cPage<C2cAdminViews.FundIntent> funds(String status, UUID ownerId, int limit, int offset) {
         var rows = funds.adminPage(status, ownerId, limit + 1, offset);
         var items = rows.stream().limit(limit).map(row -> new C2cAdminViews.FundIntent(text(row.intentId()),
@@ -81,7 +75,6 @@ public class C2cAdminQueryService {
                 text(row.retryAfter()), text(row.updatedAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     public C2cPage<C2cAdminViews.Appeal> appeals(String status, UUID orderId, int limit, int offset) {
         var rows = appeals.adminPage(status, orderId, limit + 1, offset);
         var items = rows.stream().limit(limit).map(row -> new C2cAdminViews.Appeal(text(row.appealId()),
@@ -89,7 +82,6 @@ public class C2cAdminQueryService {
                 row.decisionReason(), text(row.approvalId()), text(row.decidedBy()), text(row.createdAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     public C2cPage<C2cAdminViews.Report> reports(String status, Long userId, int limit, int offset) {
         var rows = reports.adminPage(status, userId, limit + 1, offset);
         var items = rows.stream().limit(limit).map(row -> new C2cAdminViews.Report(text(row.reportId()),
@@ -97,6 +89,5 @@ public class C2cAdminQueryService {
                 row.status(), row.reviewReason(), text(row.createdAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-
     private static String text(Object value) { return value == null ? null : value.toString(); }
 }

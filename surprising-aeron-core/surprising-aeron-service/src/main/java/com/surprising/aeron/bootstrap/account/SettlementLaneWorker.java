@@ -5,8 +5,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.settlement.TradeSettlement;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -16,11 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 @Accessors(fluent = true, chain = false)
 public final class SettlementLaneWorker implements AutoCloseable {
     private static final int BUSY_SPIN_YIELD_THRESHOLD = 1024;
-
     private volatile long requestedHandoff;
     private volatile long completedHandoff;
     private volatile long resumedHandoff;
-
     private final java.util.function.Consumer<Throwable> failurePublisher;
     private final AccountLaneCommand[] commands;
     private final AccountLaneCommand[] orderCheckCommands;
@@ -40,28 +37,22 @@ public final class SettlementLaneWorker implements AutoCloseable {
     private volatile boolean running = true;
     private volatile boolean parked;
     private volatile boolean parkOnIdle;
-
     public void setParkOnIdle(boolean parkOnIdle) { this.parkOnIdle = parkOnIdle; }
     @Getter
     private volatile Throwable failure;
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity) {
         this(role, lane, requestedCapacity, ignored -> { });
     }
-
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
                          java.util.function.Consumer<Throwable> failurePublisher) {
         this(role, lane, requestedCapacity, failurePublisher, 1);
     }
-
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
-                         java.util.function.Consumer<Throwable> failurePublisher,
-                         int matcherShardCount) {
+                         java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount) {
         this(role, lane, requestedCapacity, failurePublisher, matcherShardCount, TradingCpuAffinity.disabled());
     }
-
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
-            java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount,
-            TradingCpuAffinity affinity) {
+            java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount, TradingCpuAffinity affinity) {
         this.failurePublisher = java.util.Objects.requireNonNull(failurePublisher);
         CoreGuards.rejectIf(CoreGuards.isBlank(role) || lane == null || requestedCapacity <= 0 || matcherShardCount <= 0, "invalid settlement lane worker");
         int capacity = 1;
@@ -80,16 +71,13 @@ public final class SettlementLaneWorker implements AutoCloseable {
         while (!started && failure == null) Thread.onSpinWait();
         assertHealthy();
     }
-
     private final AccountLaneCommand handoffCommand = lane -> {
         lane.releaseOwnerForHandoff();
         completedHandoff = requestedHandoff;
     };
-
     public void requestHandoff(long epoch) { requestedHandoff = epoch; submit(handoffCommand); }
     public boolean handoffReady(long epoch) { return completedHandoff == epoch; }
     public void resumeHandoff(long epoch) { resumedHandoff = epoch; }
-
     public long submit(AccountLaneCommand command) {
         CoreGuards.rejectIf(command == null, "settlement command is required");
         assertHealthy();
@@ -107,7 +95,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
         if (parked) java.util.concurrent.locks.LockSupport.unpark(thread);
         return next + 1;
     }
-
     public long submitOrderCheck(AccountLaneCommand command) {
         CoreGuards.rejectIf(command == null, "admission command is required");
         assertHealthy();
@@ -124,7 +111,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
         if (parked) java.util.concurrent.locks.LockSupport.unpark(thread);
         return next + 1;
     }
-
     public long publishMatcherSettlement(int matcherShard, TradeSettlement event) {
         CoreGuards.rejectIf(event == null || !event.readyForLane() || matcherShard < 0 || matcherShard >= matcherSettlementRings.length, "invalid Matcher settlement publication");
         assertHealthy();
@@ -139,22 +125,18 @@ public final class SettlementLaneWorker implements AutoCloseable {
         if (parked) java.util.concurrent.locks.LockSupport.unpark(thread);
         return position + 1;
     }
-
     public int depth() {
         long direct = 0;
         for (MatcherSettlementRing ring : matcherSettlementRings) direct += ring.depth();
         return Math.toIntExact((producerSequence.value - consumerSequence.value)
                 + (orderCheckProducerSequence.value - orderCheckConsumerSequence.value) + direct);
     }
-
     public int metricsQueueCapacity() {
         int capacity = Math.addExact(commands.length, orderCheckCommands.length);
         for (MatcherSettlementRing ring : matcherSettlementRings) capacity = Math.addExact(capacity, ring.events.length);
         return capacity;
     }
-
     public boolean hasCapacity() { return running && failure == null && depth() < commands.length; }
-
     private void run(TradingCpuAffinity configuration) {
         long next = consumerSequence.value;
         long cachedProducerSeq = producerSequence.value;
@@ -246,32 +228,26 @@ public final class SettlementLaneWorker implements AutoCloseable {
             lane.releaseOwnerForHandoff();
         }
     }
-
     private void backoffPayloadWait(int spins) {
         if (spins < BUSY_SPIN_YIELD_THRESHOLD) {
             Thread.onSpinWait();
         } else Thread.yield();
     }
-
     private void execute(AccountLaneCommand command) { command.execute(lane); }
-
     public void assertHealthy() {
         Throwable laneFailure = failure;
         if (laneFailure instanceof RuntimeException runtimeFailure) throw runtimeFailure;
         if (laneFailure instanceof Error error) throw error;
         if (laneFailure != null) throw new IllegalStateException("account lane failed", laneFailure);
     }
-
     private static boolean ready(Object command) {
         return command instanceof TradeSettlement event ? event.readyForLane()
                 : ((AccountLaneCommand) command).accountReady();
     }
-
     public boolean hasOrderCheckCapacity() {
         assertHealthy();
         return running && orderCheckProducerSequence.value - orderCheckConsumerSequence.value < orderCheckCommands.length;
     }
-
     private TradeSettlement peekMatcherSettlement() {
         TradeSettlement selected = null;
         long selectedSequence = Long.MAX_VALUE;
@@ -286,12 +262,10 @@ public final class SettlementLaneWorker implements AutoCloseable {
         }
         return selected;
     }
-
     private boolean hasMatcherSettlementWork() {
         for (MatcherSettlementRing ring : matcherSettlementRings) { if (ring.depth() != 0) return true; }
         return false;
     }
-
     private void pollMatcherSettlement(TradeSettlement expected) {
         for (MatcherSettlementRing ring : matcherSettlementRings) {
             if (ring.peek() == expected) {
@@ -301,7 +275,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
         }
         throw new IllegalStateException("Matcher settlement publication disappeared");
     }
-
     private static boolean shouldRunMatcherSettlement(TradeSettlement direct, AccountLaneCommand main) {
         if (main == null) return true;
         long mainSequence = commandSequence(main);
@@ -309,7 +282,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
         if (!ready(main)) return false;
         return direct.coreSequence() < mainSequence;
     }
-
     private static long commandSequence(AccountLaneCommand command) {
         if (command instanceof TradeSettlement event) return event.coreSequence();
         if (command instanceof com.surprising.aeron.service.core.change.AccountPartitionCommit event)
@@ -320,7 +292,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
             return event.coreSequence();
         return 0;
     }
-
     @Override
     public void close() {
         running = false;

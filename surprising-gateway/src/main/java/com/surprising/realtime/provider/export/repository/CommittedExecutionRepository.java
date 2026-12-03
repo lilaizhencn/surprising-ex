@@ -13,9 +13,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedExecutionRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedExecutionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persistExecutions(ProductLine product, List<ExecutionWrite> writes) {
         if (writes.isEmpty()) return;
         jdbc.batchUpdate("""
@@ -29,15 +27,12 @@ public class CommittedExecutionRepository {
             s.setLong(13, v.takerFeeRate()); s.setLong(14, v.makerFeeRate()); s.setLong(15, v.price()); s.setLong(16, v.quantity()); s.setLong(17, v.timestamp());
         });
     }
-
     public List<Map<String, Object>> symbolTrades(ProductLine product, long from, long position) {
         return jdbc.queryForList("SELECT instrument_id AS \"instrumentId\",count(*) AS trades,max(occurred_at_epoch_ms) AS \"lastTradeEpochMs\" FROM trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=? GROUP BY instrument_id", product, from, position);
     }
-
     public long participants(ProductLine product, long from, long position) {
         return jdbc.queryForObject("SELECT count(*) FROM (SELECT taker_user_id FROM trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=? UNION SELECT maker_user_id FROM trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=?) participants", Long.class, product, from, position, product, from, position);
     }
-
     public List<Map<String, Object>> lastPrices(ProductLine product, long from, long position) {
         return jdbc.queryForList("SELECT DISTINCT ON (instrument_id) instrument_id,price_ticks FROM trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=? ORDER BY instrument_id,occurred_at_epoch_ms DESC,export_sequence DESC,execution_index DESC", product, from, position);
     }

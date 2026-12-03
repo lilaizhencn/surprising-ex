@@ -14,14 +14,11 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFeeRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedFeeRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void baseline(ProductLine product, CoreTradeFeeObservation value) {
         jdbc.update("INSERT INTO trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
                 product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
     }
-
     public void observe(ProductLine product, CoreTradeFeeObservation value, CoreOrderStateView baseline) {
         var previous = jdbc.queryForList(
                 "SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE product_line=? AND order_id=? FOR UPDATE",
@@ -38,13 +35,11 @@ public class CommittedFeeRepository {
         if (delta != 0) {
             jdbc.update("""
                     INSERT INTO trade_fee_facts(product_line,order_id,user_id,instrument_id,asset,fee_units,cumulative_fee_units,cluster_position,occurred_at)
-                    VALUES(?,?,?,?,?,?,?,?,?)""",
-                    product, value.orderId(), value.userId(), value.instrumentId(), value.asset(),
+                    VALUES(?,?,?,?,?,?,?,?,?)""", product, value.orderId(), value.userId(), value.instrumentId(), value.asset(),
                     delta, value.cumulativeFeeUnits(), value.clusterPosition(), Instant.ofEpochMilli(value.occurredAt()));
         }
         jdbc.update("""
                 INSERT INTO trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units) VALUES(?,?,?,?)
-                ON CONFLICT(product_line,order_id) DO UPDATE SET cluster_position=EXCLUDED.cluster_position,cumulative_fee_units=EXCLUDED.cumulative_fee_units""",
-                product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
+                ON CONFLICT(product_line,order_id) DO UPDATE SET cluster_position=EXCLUDED.cluster_position,cumulative_fee_units=EXCLUDED.cumulative_fee_units""", product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
     }
 }

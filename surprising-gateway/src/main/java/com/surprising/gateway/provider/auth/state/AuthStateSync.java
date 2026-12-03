@@ -13,11 +13,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.*;
+import org.springframework.transaction.support.*;
 
 /**
  * Postgres → Valkey 的低频同步：登录、管理员改状态/角色/权限、封禁 IP/设备、API Key 增删改时，
@@ -26,17 +23,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class AuthStateSync {
     private static final Logger log = LoggerFactory.getLogger(AuthStateSync.class);
-
     private final JpaSqlOperations jdbc;
     private final AuthState state;
     private final GatewayProperties properties;
     private final TransactionTemplate write;
     private final ConcurrentHashMap<String, Runnable> pending = new ConcurrentHashMap<>();
     private volatile long retryAt;
-
     @Autowired
-    public AuthStateSync(JpaSqlOperations jdbc, AuthState state, GatewayProperties properties,
-                         PlatformTransactionManager transactions) {
+    public AuthStateSync(JpaSqlOperations jdbc, AuthState state, GatewayProperties properties, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.state = state;
         this.properties = properties;
@@ -44,7 +38,6 @@ public class AuthStateSync {
         this.write.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.write.setReadOnly(false);
     }
-
     private void synchronize(String key, Runnable action) {
         pending.put(key, action);
         try {
@@ -55,7 +48,6 @@ public class AuthStateSync {
             throw failure;
         }
     }
-
     @Scheduled(fixedDelay = 1000)
     public void retryPendingConfiguration() {
         if (System.nanoTime() < retryAt) return;
@@ -72,7 +64,6 @@ public class AuthStateSync {
             }
         }
     }
-
     private void afterCommit(Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             action.run();
@@ -82,7 +73,6 @@ public class AuthStateSync {
             @Override public void afterCommit() { action.run(); }
         });
     }
-
     public Optional<UserState> reloadUser(long userId) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             afterCommit(() -> synchronize("user:" + userId, () -> loadUser(userId)));
@@ -90,24 +80,19 @@ public class AuthStateSync {
         }
         return loadUser(userId);
     }
-
     private Optional<UserState> loadUser(long userId) {
         return write.execute(status -> Optional.ofNullable(reloadUsersLocked(List.of(userId)).get(userId)));
     }
-
     public void reloadCommittedUser(long userId) { synchronize("user:" + userId, () -> loadUser(userId)); }
-
     public void roleChanged(long roleId) {
         List<Long> userIds = jdbc.queryForList("SELECT user_id FROM gateway_user_roles WHERE role_id = ?", Long.class, roleId);
         if (!userIds.isEmpty()) afterCommit(() -> synchronize("role:" + roleId, () -> reloadUsers(userIds)));
     }
-
     private void reloadUsers(List<Long> userIds) {
         if (Guards.isEmpty(userIds)) return;
         List<Long> ordered = userIds.stream().distinct().sorted().toList();
         write.executeWithoutResult(status -> reloadUsersLocked(ordered));
     }
-
     private Map<Long, UserState> reloadUsersLocked(List<Long> userIds) {
         String in = String.join(",", Collections.nCopies(userIds.size(), "?"));
         Object[] args = userIds.toArray();
@@ -150,18 +135,15 @@ public class AuthStateSync {
             var us = new UserState(userId, (String) u[0], (String) u[1], (String) u[2], (Instant) u[3], (String) u[4],
                     rolesByUser.getOrDefault(userId, List.of("USER")), permsByUser.getOrDefault(userId, List.of()),
                     blockedIps.getOrDefault(userId, Set.of()), blockedDevices.getOrDefault(userId, Set.of()),
-                    activeApiKeyUsers.contains(userId), telegramUsers.contains(userId),
-                    (String) rel[0], (String) rel[1], (Long) rel[2]);
+                    activeApiKeyUsers.contains(userId), telegramUsers.contains(userId), (String) rel[0], (String) rel[1], (Long) rel[2]);
             state.putUser(us);
             loaded.put(userId, us);
         }
         return loaded;
     }
-
     public void apiKeyChanged(String apiKey) {
         afterCommit(() -> synchronize("apikey:" + apiKey, () -> write.executeWithoutResult(s -> loadApiKeyLocked(apiKey))));
     }
-
     private void loadApiKeyLocked(String apiKey) {
         var rows = jdbc.query("SELECT api_key_id, user_id, permissions, ip_allowlist, secret_ciphertext, status FROM gateway_api_keys WHERE api_key = ? FOR UPDATE",
                 (rs, row) -> new Object[]{rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)}, apiKey);
@@ -177,12 +159,10 @@ public class AuthStateSync {
         }
         reloadUsersLocked(List.of((Long) row[1]));
     }
-
     @EventListener(ApplicationReadyEvent.class)
     public void syncPersistentOnStart() {
         if (properties.getSecurity().isAuthPersistentSyncOnStart()) syncPersistentState();
     }
-
     public void syncPersistentState() {
         for (String after = ""; ; ) {
             var keys = jdbc.queryForList("SELECT api_key FROM gateway_api_keys WHERE api_key > ? ORDER BY api_key LIMIT 500", String.class, after);

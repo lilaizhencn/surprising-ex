@@ -12,14 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -34,17 +27,13 @@ public class AdminSubAccountController {
     private final AdminApprovalService approvalService;
     private final SubAccountService subAccountService;
     private final ObjectMapper objectMapper;
-
-    public AdminSubAccountController(AuthService authService,
-                                     AdminApprovalService approvalService,
-                                     SubAccountService subAccountService,
+    public AdminSubAccountController(AuthService authService, AdminApprovalService approvalService, SubAccountService subAccountService,
                                      ObjectMapper objectMapper) {
         this.authService = authService;
         this.approvalService = approvalService;
         this.subAccountService = subAccountService;
         this.objectMapper = objectMapper;
     }
-
     @GetMapping
     public List<Map<String, Object>> list(
             @RequestHeader("Authorization") String authorization,
@@ -62,7 +51,6 @@ public class AdminSubAccountController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/{subUserId}/status")
     public Map<String, Object> updateStatus(
             @RequestHeader("Authorization") String authorization,
@@ -70,16 +58,9 @@ public class AdminSubAccountController {
             @RequestBody byte[] body,
             HttpServletRequest request) {
         try {
-            approvalService.requireWrite(
-                    authorization,
-                    "admin.users.write",
-                    "gateway-admin",
-                    new AdminRequestMetadata(
+            approvalService.requireWrite(authorization, "admin.users.write", "gateway-admin", new AdminRequestMetadata(
                             AdminApprovalRequestBinding.reference(request.getHeader(approvalService.approvalHeaderName())),
-                            request.getMethod(),
-                            request.getRequestURI(),
-                            request.getQueryString()),
-                    body == null ? new byte[0] : body);
+                            request.getMethod(), request.getRequestURI(), request.getQueryString()), body == null ? new byte[0] : body);
             StatusUpdateRequest payload = objectMapper.readValue(body == null ? new byte[0] : body, StatusUpdateRequest.class);
             Guards.rejectIf(payload == null || Guards.isBlank(payload.status()), "status is required");
             SubAccountRecord updated = subAccountService.adminUpdateStatus(subUserId, payload.status());
@@ -92,7 +73,6 @@ public class AdminSubAccountController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
     private static Map<String, Object> mapRecord(SubAccountRecord r) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", r.id());
@@ -104,6 +84,5 @@ public class AdminSubAccountController {
         row.put("createdAt", r.createdAt());
         return row;
     }
-
     public record StatusUpdateRequest(String status) {}
 }

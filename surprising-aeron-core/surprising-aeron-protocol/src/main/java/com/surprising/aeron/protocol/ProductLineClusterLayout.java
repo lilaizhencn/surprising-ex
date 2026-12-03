@@ -14,18 +14,14 @@ public final class ProductLineClusterLayout {
     private static final int MEMBER_FACING_OFFSET = 3;
     private static final int LOG_OFFSET = 4;
     private static final int TRANSFER_OFFSET = 5;
-
     private ProductLineClusterLayout() {}
-
     public static int clusterId(ProductLine productLine) {
         return 100 + Objects.requireNonNull(productLine, "productLine").ordinal();
     }
-
     public static int port(ProductLine productLine, int memberId, int offset) {
         CoreGuards.rejectIf(memberId < 0 || memberId >= MEMBER_COUNT, "memberId must be between 0 and 2");
         return BASE_PORT + productLine.ordinal() * PORTS_PER_PRODUCT_LINE + memberId * PORTS_PER_NODE + offset;
     }
-
     public static String clusterMembers(ProductLine productLine, List<String> hostnames) {
         requireHostnames(hostnames);
         StringBuilder members = new StringBuilder();
@@ -41,7 +37,6 @@ public final class ProductLineClusterLayout {
         }
         return members.toString();
     }
-
     public static String ingressEndpoints(ProductLine productLine, List<String> hostnames) {
         requireHostnames(hostnames);
         StringBuilder endpoints = new StringBuilder();
@@ -52,7 +47,6 @@ public final class ProductLineClusterLayout {
         }
         return endpoints.toString();
     }
-
     public static void requireHostnames(List<String> hostnames) {
         if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != MEMBER_COUNT)
                 || hostnames.stream().anyMatch(host -> CoreGuards.isBlank(host))) {

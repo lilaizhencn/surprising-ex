@@ -4,7 +4,6 @@ import com.surprising.aeron.protocol.CoreGuards;
 /** 所属命令或 Lane 的系统资金差额，按资产归集费用、保险、亏空、资金费残差、舍入及清算。 */
 public final class SystemFundsChange {
     public static final int SINGLE_COMMAND_CAPACITY = 4;
-
     private final int capacity;
     private int firstAssetId;
     private long firstFeeUnits;
@@ -21,52 +20,43 @@ public final class SystemFundsChange {
     private long[] roundingResidualUnits;
     private long[] clearingUnits;
     private int size;
-
     public SystemFundsChange() { this(SINGLE_COMMAND_CAPACITY); }
-
     public SystemFundsChange(int capacity) {
         CoreGuards.rejectIf(capacity <= 0, "treasury delta capacity must be positive");
         this.capacity = capacity;
     }
-
     public void addFee(int assetId, long units) {
         int index = entry(assetId);
         if (feeUnits == null) firstFeeUnits = Math.addExact(firstFeeUnits, units);
         else feeUnits[index] = Math.addExact(feeUnits[index], units);
     }
-
     public void addInsurance(int assetId, long units) {
         int index = entry(assetId);
         if (insuranceUnits == null) firstInsuranceUnits = Math.addExact(firstInsuranceUnits, units);
         else insuranceUnits[index] = Math.addExact(insuranceUnits[index], units);
     }
-
     public void addDeficit(int assetId, long units) {
         int index = entry(assetId);
         if (deficitUnits == null) firstDeficitUnits = Math.addExact(firstDeficitUnits, units);
         else deficitUnits[index] = Math.addExact(deficitUnits[index], units);
     }
-
     public void addFundingResidual(int assetId, long units) {
         int index = entry(assetId);
         if (fundingResidualUnits == null) {
             firstFundingResidualUnits = Math.addExact(firstFundingResidualUnits, units);
         } else fundingResidualUnits[index] = Math.addExact(fundingResidualUnits[index], units);
     }
-
     public void addRoundingResidual(int assetId, long units) {
         int index = entry(assetId);
         if (roundingResidualUnits == null) {
             firstRoundingResidualUnits = Math.addExact(firstRoundingResidualUnits, units);
         } else roundingResidualUnits[index] = Math.addExact(roundingResidualUnits[index], units);
     }
-
     public void addClearing(int assetId, long units) {
         int index = entry(assetId);
         if (clearingUnits == null) firstClearingUnits = Math.addExact(firstClearingUnits, units);
         else clearingUnits[index] = Math.addExact(clearingUnits[index], units);
     }
-
     public void merge(SystemFundsChange other) {
         CoreGuards.rejectIf(other == null, "treasury delta is required");
         for (int index = 0; index < other.size; index++) {
@@ -79,7 +69,6 @@ public final class SystemFundsChange {
             addClearing(assetId, (other.clearingUnits == null ? other.firstClearingUnits : other.clearingUnits[index]));
         }
     }
-
     public void apply(SystemFunds systemFunds) {
         CoreGuards.rejectIf(systemFunds == null, "treasury is required");
         // 普通结算通常只有一个资产，先算好全部新值，再调用 setter，避免为加法预检重复读取。
@@ -112,16 +101,12 @@ public final class SystemFundsChange {
             systemFunds.setFee(assetId, Math.addExact(systemFunds.fee(assetId), feeUnits[index]));
             systemFunds.setInsurance(assetId, Math.addExact(systemFunds.insurance(assetId), insuranceUnits[index]),
                     Math.addExact(systemFunds.insuranceDeficit(assetId), deficitUnits[index]));
-            systemFunds.setFundingResidual(assetId,
-                    Math.addExact(systemFunds.fundingResidual(assetId), fundingResidualUnits[index]));
-            systemFunds.setRoundingResidual(assetId,
-                    Math.addExact(systemFunds.roundingResidual(assetId), roundingResidualUnits[index]));
+            systemFunds.setFundingResidual(assetId, Math.addExact(systemFunds.fundingResidual(assetId), fundingResidualUnits[index]));
+            systemFunds.setRoundingResidual(assetId, Math.addExact(systemFunds.roundingResidual(assetId), roundingResidualUnits[index]));
             systemFunds.setClearingPnl(assetId, Math.addExact(systemFunds.clearingPnl(assetId), clearingUnits[index]));
         }
     }
-
     public void clear() { size = 0; }
-
     private int entry(int assetId) {
         CoreGuards.rejectIf(assetId < 0, "assetId must be non-negative");
         int existing = indexOf(assetId);
@@ -147,12 +132,10 @@ public final class SystemFundsChange {
         }
         return size++;
     }
-
     private int indexOf(int assetId) {
         for (int index = 0; index < size; index++) if ((assetIds == null ? firstAssetId : assetIds[index]) == assetId) return index;
         return -1;
     }
-
     private void ensureArrays() {
         if (assetIds != null) return;
         assetIds = new int[capacity];

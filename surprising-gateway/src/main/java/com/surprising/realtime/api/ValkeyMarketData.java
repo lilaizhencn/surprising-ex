@@ -16,7 +16,6 @@ public final class ValkeyMarketData {
     private static final long MAX_AGE_MILLIS = 5_000;
     private final StringRedisTemplate redis;
     private final ValkeySnapshotRequests requests;
-
     public ValkeyMarketData(StringRedisTemplate redis) {
         this.redis = redis;
         requests = new ValkeySnapshotRequests(redis);
@@ -24,15 +23,11 @@ public final class ValkeyMarketData {
 
     /** Called only by the router after it has assembled the complete BOOK commit. */
     public void install(RealtimeFrame frame, String epoch, long now) {
-        if (frame.kind() != RealtimeFrame.Kind.BOOK || frame.userId() != 0
-                || !InstrumentIds.valid(frame.instrumentId()) || epoch == null)
-            throw new IllegalArgumentException("invalid public book");
+        Guards.rejectIf(frame.kind() != RealtimeFrame.Kind.BOOK || frame.userId() != 0 || !InstrumentIds.valid(frame.instrumentId()) || epoch == null, "invalid public book");
         String value = epoch + "\n" + now + "\n"
                 + Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame));
-        redis.opsForValue().set(key(frame.productLine(), frame.instrumentId()), value,
-                Duration.ofMillis(MAX_AGE_MILLIS));
+        redis.opsForValue().set(key(frame.productLine(), frame.instrumentId()), value, Duration.ofMillis(MAX_AGE_MILLIS));
     }
-
     public Book requireBook(ProductLine product, String instrumentId) {
         Guards.rejectIf(product == null || !InstrumentIds.valid(instrumentId), "invalid book identity");
         long now = System.currentTimeMillis();
@@ -67,14 +62,11 @@ public final class ValkeyMarketData {
             throw unavailable();
         }
     }
-
     private static ReadViewUnavailableException unavailable() {
         return new ReadViewUnavailableException("MARKET_BOOK_UNAVAILABLE");
     }
-
     private static String key(ProductLine product, String instrumentId) {
         return "rt:book:{" + product.name() + ":" + instrumentId + "}";
     }
-
     public record Book(CoreOrderBookView view, long refreshedAt) {}
 }

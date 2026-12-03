@@ -20,11 +20,9 @@ import lombok.NoArgsConstructor;
 public final class OperationalQueries {
     public static final int MAX_QUERY_ENTITIES = 10_000;
     public static final int MAX_INDEX_SCAN = 16_384;
-
     public static List<CoreTreasuryAssetView> systemFundsAssets(AccountBook accountBook, IdIndex identities) {
         return accountBook.queryLedgerAtRest(ledger -> systemFundsAssets(ledger, identities));
     }
-
     public static List<CoreTreasuryAssetView> systemFundsAssets(SystemFunds systemFunds, IdIndex identities) {
         if (systemFunds.assetLedgerEntryCount() > MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
         var ids = new org.eclipse.collections.impl.set.mutable.primitive.IntHashSet();
@@ -48,9 +46,7 @@ public final class OperationalQueries {
         views.sort(Comparator.comparing(CoreTreasuryAssetView::asset));
         return List.copyOf(views);
     }
-
-    public static CoreFundingProgressView fundingProgress(
-            AccountBook accountBook, IdIndex identities, String instrumentId) {
+    public static CoreFundingProgressView fundingProgress(AccountBook accountBook, IdIndex identities, String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         if (symbolId == null) return new CoreFundingProgressView(0, true, 0, 0);
         SystemFunds systemFunds = accountBook.systemFunds();
@@ -58,9 +54,7 @@ public final class OperationalQueries {
         return progress == null ? new CoreFundingProgressView(systemFunds.fundingSettlement(symbolId), true, 0, 0)
                 : new CoreFundingProgressView(progress.settlementId(), false, progress.nextCursorUserId(), 0);
     }
-
-    public static CoreSettlementProgressView settlementProgress(
-            AccountBook accountBook, IdIndex identities, String instrumentId) {
+    public static CoreSettlementProgressView settlementProgress(AccountBook accountBook, IdIndex identities, String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
         if (symbolId == null) return new CoreSettlementProgressView(0, true, true, 0, 0, 0, 0);
         SystemFunds systemFunds = accountBook.systemFunds();
@@ -70,7 +64,6 @@ public final class OperationalQueries {
                 : new CoreSettlementProgressView(progress.settlementId(), false, progress.ordersComplete(),
                 progress.nextCursorOrderId(), progress.nextCursorUserId(), 0, 0, progress.requiredInsuranceUnits());
     }
-
     public static CoreAlgoOrderView algoOrder(AccountBook accountBook, long algoOrderId) {
         CoreAlgoOrderState state = accountBook.algoOrder(algoOrderId);
         if (state == null) return null;
@@ -96,9 +89,7 @@ public final class OperationalQueries {
                 state.updatedAtEpochMillis(), state.revision(), state.childOrderIds(), executed, active,
                 activeCount, state.pendingClosedChildId());
     }
-
-    public static List<CoreCancelAllAfterView> cancelAllAfter(
-            AccountBook accountBook, Iterable<CoreCancelAllAfterKey> keys) {
+    public static List<CoreCancelAllAfterView> cancelAllAfter(AccountBook accountBook, Iterable<CoreCancelAllAfterKey> keys) {
         ArrayList<CoreCancelAllAfterView> result = new ArrayList<>();
         int scanned = 0;
         for (CoreCancelAllAfterKey key : keys) {

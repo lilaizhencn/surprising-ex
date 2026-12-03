@@ -61,18 +61,15 @@ public final class CandleMath {
         candle.setTradeCount(candle.getTradeCount() + 1);
         candle.setUpdatedAt(updatedAt);
     }
-
     private static boolean isBeforeFirstTrade(TradeEvent trade, CandleAccumulator candle) {
         int timeCompare = trade.tradeTime().compareTo(candle.getFirstTradeTime());
         if (timeCompare < 0) { return true; }
         return timeCompare == 0 && trade.sequence() < safeSequence(candle.getFirstSequence());
     }
-
     private static boolean isAfterLastTrade(TradeEvent trade, CandleAccumulator candle) {
         int timeCompare = trade.tradeTime().compareTo(candle.getLastTradeTime());
         if (timeCompare > 0) { return true; }
         return timeCompare == 0 && trade.sequence() >= safeSequence(candle.getLastSequence());
     }
-
     private static long safeSequence(Long sequence) { return sequence == null ? Long.MIN_VALUE : sequence; }
 }

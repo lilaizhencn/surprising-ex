@@ -5,10 +5,7 @@ import org.apache.commons.math3.special.Erf;
 /** Black-76 只读参考模型：远期价格、零贴现、ACT/365F；不参与资金或风险准入。 */
 public final class Black76Reference {
     private Black76Reference() {}
-
-    public record Greeks(double impliedVolatility, double forwardDelta, double forwardGamma,
-                  double vegaPerVolPoint, double thetaPerDay) {}
-
+    public record Greeks(double impliedVolatility, double forwardDelta, double forwardGamma, double vegaPerVolPoint, double thetaPerDay) {}
     public static Greeks infer(boolean call, double forward, double strike, double premium, double years) {
         if (!positive(forward) || !positive(strike) || !positive(premium) || !positive(years)) return null;
         double intrinsic = Math.max(call ? forward - strike : strike - forward, 0);
@@ -44,7 +41,6 @@ public final class Black76Reference {
                 || !Double.isFinite(vega) || !Double.isFinite(theta)) return null;
         return new Greeks(volatility, delta, gamma, vega, theta);
     }
-
     private static double price(boolean call, double forward, double strike, double width) {
         if (width == 0) return Math.max(call ? forward - strike : strike - forward, 0);
         double d1 = (Math.log(forward) - Math.log(strike)) / width + width / 2;
@@ -57,7 +53,6 @@ public final class Black76Reference {
         double value = forward * cdf(d1) - strike * cdf(d2);
         return call ? value : strike - forward + value;
     }
-
     private static double cdf(double value) { return 0.5 * Erf.erfc(-value / Math.sqrt(2)); }
     private static boolean positive(double value) { return Double.isFinite(value) && value > 0; }
 }

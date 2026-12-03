@@ -4,12 +4,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,33 +16,25 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 public class MarketMakerProperties {
     private volatile MarketMakerBusinessSettings businessSettings;
-
     public Engine getEngine() { return businessSettings == null ? engine : businessSettings.engine(); }
     public Quoting getQuoting() { return businessSettings == null ? quoting : businessSettings.quoting(); }
     public Risk getRisk() { return businessSettings == null ? risk : businessSettings.risk(); }
     public Trade getTrade() { return businessSettings == null ? trade : businessSettings.trade(); }
     public ReferenceMarket getReferenceMarket() { return businessSettings == null ? referenceMarket : businessSettings.referenceMarket(); }
-
     public void install(MarketMakerBusinessSettings settings) {
-        if (settings == null || settings.engine() == null || settings.quoting() == null || settings.risk() == null
-                || settings.trade() == null || settings.referenceMarket() == null)
-            throw new IllegalArgumentException("complete maker business settings are required");
+        Guards.rejectIf(settings == null || settings.engine() == null || settings.quoting() == null || settings.risk() == null || settings.trade() == null || settings.referenceMarket() == null, "complete maker business settings are required");
         settings.engine().setNodeId(getEngine().getNodeId());
         businessSettings = settings;
     }
-
     @Setter
     @jakarta.validation.constraints.NotNull
     private ProductLine productLine;
-
     @Setter
     @Valid
     private Engine engine = new Engine();
-
     @Setter
     @Valid
     private Quoting quoting = new Quoting();
-
     @Setter
     @Valid
     private Risk risk = new Risk();
@@ -66,22 +53,17 @@ public class MarketMakerProperties {
             Guards.rejectIf(!identities.add(strategy.getProductLine() + ":" + strategy.getStrategyId().toLowerCase(java.util.Locale.ROOT)), "duplicate maker strategy ID");
         }
     }
-
     @Setter
     @Valid
     private Trade trade = new Trade();
-
     @Valid
     private ReferenceMarket referenceMarket = new ReferenceMarket();
-
     @Setter
     @Valid
     private List<Strategy> strategies = new ArrayList<>();
-
     public void setReferenceMarket(ReferenceMarket referenceMarket) {
         this.referenceMarket = referenceMarket == null ? new ReferenceMarket() : referenceMarket;
     }
-
     @Getter
     @Setter
     public static class Engine {
@@ -95,7 +77,6 @@ public class MarketMakerProperties {
         @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
         private Duration tradeInterval = Duration.ZERO;
     }
-
     @Getter
     @Setter
     public static class Quoting {
@@ -162,7 +143,6 @@ public class MarketMakerProperties {
         /** Amend drifted same-level quotes atomically in place instead of cancel + re-place. */
         private boolean preferInPlaceAmend = false;
     }
-
     @Getter
     @Setter
     public static class Risk {
@@ -172,7 +152,6 @@ public class MarketMakerProperties {
         @Max(1_000_000)
         private long maxInventorySkewPpm = 800_000L;
     }
-
     @Getter
     @Setter
     public static class Trade {
@@ -196,7 +175,6 @@ public class MarketMakerProperties {
             this.accountIds = accountIds == null ? new ArrayList<>() : new ArrayList<>(accountIds);
         }
     }
-
     @Getter
     public static class ReferenceMarket {
         @Setter
@@ -279,7 +257,6 @@ public class MarketMakerProperties {
             }
         }
     }
-
     @Getter
     @Setter
     public static class Strategy {

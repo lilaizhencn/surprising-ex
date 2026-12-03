@@ -27,26 +27,18 @@ public class AdminSystemService {
     private final GatewayProperties properties;
     private final SystemHealthClient healthClient;
     private JpaSqlOperations jdbcTemplate;
-
-    public AdminSystemService(AuthService authService,
-                              GatewayProperties properties,
-                              SystemHealthClient healthClient) {
+    public AdminSystemService(AuthService authService, GatewayProperties properties, SystemHealthClient healthClient) {
         this.authService = authService;
         this.properties = properties;
         this.healthClient = healthClient;
     }
-
     @Autowired(required = false)
     public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public SystemRoutesResponse routes(String authorization) {
         authenticateAdmin(authorization);
-        return new SystemRoutesResponse(
-                Instant.now(),
-                routeResponses("public", properties.getRoutes()),
+        return new SystemRoutesResponse(Instant.now(), routeResponses("public", properties.getRoutes()),
                 routeResponses("admin", properties.getAdminRoutes()));
     }
-
     public SystemHealthResponse health(String authorization, boolean includePublicRoutes) {
         authenticateAdmin(authorization);
         Map<String, HealthTarget> targets = new LinkedHashMap<>();
@@ -62,7 +54,6 @@ public class AdminSystemService {
         long unknown = items.size() - up - down;
         return new SystemHealthResponse(Instant.now(), items.size(), up, down, unknown, items);
     }
-
     private void authenticateAdmin(String authorization) {
         try {
             authService.authenticateAdminBearer(authorization);
@@ -70,47 +61,33 @@ public class AdminSystemService {
             throw new AdminSystemUnauthorizedException(ex.getMessage(), ex);
         } catch (IllegalStateException ex) { throw new AdminSystemForbiddenException(ex.getMessage(), ex); }
     }
-
     private static final java.util.Set<String> LOCAL_SERVICES = java.util.Set.of(
             "instrument", "instrument-admin", "trading", "trading-orders", "trading-leverage",
             "trading-fees", "trading-market", "trading-trigger", "account", "account-public");
-
     private static boolean isLocalService(String service) {
         return service != null && LOCAL_SERVICES.contains(service.toLowerCase(java.util.Locale.ROOT));
     }
-
     private List<RouteResponse> routeResponses(String routeType, Map<String, BackendRoute> routes) {
         List<RouteResponse> responses = new ArrayList<>();
-        routes.forEach((service, route) -> responses.add(new RouteResponse(
-                routeType,
-                service,
-                isLocalService(service) ? "local:" : route.getBaseUrl(),
-                route.getTargetPrefix(),
-                route.isPrivateRoute(),
+        routes.forEach((service, route) -> responses.add(new RouteResponse(routeType, service,
+                isLocalService(service) ? "local:" : route.getBaseUrl(), route.getTargetPrefix(), route.isPrivateRoute(),
                 route.hasBasicAuth())));
         return responses;
     }
-
-    private void addTarget(Map<String, HealthTarget> targets,
-                           String routeType,
-                           String service,
-                           BackendRoute route) {
+    private void addTarget(Map<String, HealthTarget> targets, String routeType, String service, BackendRoute route) {
         String baseUrl = isLocalService(service)
                 ? "local:" : trimTrailingSlash(route.getBaseUrl());
         String key = baseUrl + "|" + route.hasBasicAuth();
         targets.putIfAbsent(key, new HealthTarget(routeType, service, route, baseUrl));
     }
-
     private static String trimTrailingSlash(String value) {
         Guards.requireNonBlank(value, "backend baseUrl is required");
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
-
     public Map<String, Object> overview(String authorization) {
         authenticateAdmin(authorization);
         long totalUsers = queryLong("SELECT count(*) FROM gateway_users");
-        long todayRegistrations = queryLong(
-                "SELECT count(*) FROM gateway_users WHERE created_at >= date_trunc('day', now())");
+        long todayRegistrations = queryLong("SELECT count(*) FROM gateway_users WHERE created_at >= date_trunc('day', now())");
         BigDecimal totalDepositsUsdt = queryDecimal(
                 "SELECT COALESCE(SUM(amount_units), 0) / 1000000.0 FROM account_ledger_entries WHERE amount_units > 0 AND reference_type LIKE '%DEPOSIT%'");
         BigDecimal todayWithdrawalsUsdt = queryDecimal(
@@ -123,18 +100,11 @@ public class AdminSystemService {
                     "SELECT product_line, count(*) AS total_cnt, count(*) FILTER (WHERE status = 'TRADING') AS trading_cnt FROM instruments GROUP BY product_line",
                     rs -> {
                         countsByLine.put(rs.getString("product_line"), new long[] {
-                                rs.getLong("total_cnt"),
-                                rs.getLong("trading_cnt")
+                                rs.getLong("total_cnt"), rs.getLong("trading_cnt")
                         });
                     });
         }
-        List<String> allLines = List.of(
-                "SPOT",
-                "LINEAR_PERPETUAL",
-                "INVERSE_PERPETUAL",
-                "LINEAR_DELIVERY",
-                "INVERSE_DELIVERY",
-                "OPTION");
+        List<String> allLines = List.of("SPOT", "LINEAR_PERPETUAL", "INVERSE_PERPETUAL", "LINEAR_DELIVERY", "INVERSE_DELIVERY", "OPTION");
         List<Map<String, Object>> productLines = new ArrayList<>();
         for (String line : allLines) {
             long[] cnt = countsByLine.getOrDefault(line, new long[] { 0L, 0L });
@@ -154,23 +124,16 @@ public class AdminSystemService {
         result.put("productLines", productLines);
         return result;
     }
-
     private long queryLong(String sql) {
         if (jdbcTemplate == null) { return 0L; }
         Long value = jdbcTemplate.queryForObject(sql, Long.class);
         return value != null ? value : 0L;
     }
-
     private BigDecimal queryDecimal(String sql) {
         if (jdbcTemplate == null) { return BigDecimal.ZERO; }
         BigDecimal value = jdbcTemplate.queryForObject(sql, BigDecimal.class);
         return Objects.requireNonNullElse(value, BigDecimal.ZERO);
     }
-
-    private record HealthTarget(
-            String routeType,
-            String service,
-            BackendRoute route,
-            String baseUrl) {
+    private record HealthTarget(String routeType, String service, BackendRoute route, String baseUrl) {
     }
 }

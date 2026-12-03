@@ -4,7 +4,6 @@ package com.surprising.realtime.provider.option.exception;
 public final class OptionQuoteException extends RuntimeException {
     public enum Reason { INSTRUMENT_NOT_FOUND, REFERENCE_UNAVAILABLE }
     private final Reason reason;
-
     private OptionQuoteException(Reason reason, String message) {
         super(message);
         this.reason = reason;

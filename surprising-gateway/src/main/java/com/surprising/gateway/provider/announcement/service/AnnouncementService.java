@@ -26,14 +26,12 @@ public class AnnouncementService {
     private final AdminApprovalService approvals;
     private final com.surprising.gateway.provider.content.service.ContentMediaService media;
     private final com.surprising.gateway.provider.content.service.ArticleRenderingService renderer;
-
     public AnnouncementService(AnnouncementRepository repository,AnnouncementTranslationRepository translations,
             AnnouncementTargetRepository targets,AnnouncementReadRepository reads,AnnouncementAuditRepository audit,
             AuthService auth,AdminApprovalService approvals,com.surprising.gateway.provider.content.service.ContentMediaService media,com.surprising.gateway.provider.content.service.ArticleRenderingService renderer) {
         this.repository=repository;this.translations=translations;this.targets=targets;this.reads=reads;
         this.audit=audit;this.auth=auth;this.approvals=approvals;this.media=media;this.renderer=renderer;
     }
-
     public AdminPage adminList(String authorization,String status,String query,int offset,int limit) {
         admin(authorization,"admin.announcements.read");
         var page=repository.listAdmin(status,query,offset,limit);
@@ -46,7 +44,6 @@ public class AnnouncementService {
     public List<AuditEntry> audit(String authorization,long id) {
         admin(authorization,"admin.announcements.read");requireRow(id);return audit.list(id);
     }
-
     @Transactional
     public Announcement create(String authorization,Content content) {
         var actor=admin(authorization,"admin.announcements.write");var now=Instant.now();
@@ -65,8 +62,7 @@ public class AnnouncementService {
         return auditResult(id,"UPDATE",actor,null,now);
     }
     @Transactional
-    public Announcement publish(String authorization,long id,long version,String reason,
-                               AdminRequestMetadata metadata,byte[] rawBody) {
+    public Announcement publish(String authorization,long id,long version,String reason, AdminRequestMetadata metadata,byte[] rawBody) {
         var actor=approvedActor(authorization,metadata,rawBody);var current=findAdmin(id);
         if(current.version()!=version)throw conflict("announcement was changed by another operator");
         if(current.status().equals("WITHDRAWN"))throw invalid("withdrawn announcements must be saved as a draft before publishing");
@@ -81,8 +77,7 @@ public class AnnouncementService {
         return auditResult(id,"PUBLISH",actor,reason,now);
     }
     @Transactional
-    public Announcement withdraw(String authorization,long id,long version,String reason,
-                                AdminRequestMetadata metadata,byte[] rawBody) {
+    public Announcement withdraw(String authorization,long id,long version,String reason, AdminRequestMetadata metadata,byte[] rawBody) {
         var actor=approvedActor(authorization,metadata,rawBody);requireRow(id);var now=Instant.now();
         if(!repository.withdraw(id,version,actor.userId(),now))throw conflict("announcement was changed or already withdrawn");
         return auditResult(id,"WITHDRAW",actor,reason,now);
@@ -97,7 +92,6 @@ public class AnnouncementService {
         audit.append(snapshot,action,actor.userId(),actor.username(),reason,now);
         return snapshot;
     }
-
     public ClientPage clientList(String authorization,ClientFilter filter,int offset,int limit) {
         var userId=optionalUserId(authorization);var now=Instant.now();
         var rows=repository.listClient(filter,userId,offset,limit,now);

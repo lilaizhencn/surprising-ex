@@ -7,7 +7,6 @@ import java.util.List;
 
 public final class CoreRiskQueryCodec {
     private CoreRiskQueryCodec() {}
-
     public static byte[] encode(List<CoreRiskSnapshotView> values) {
         Writer w = new Writer(4 + values.size() * 140).intValue(values.size());
         for (var v : values) {
@@ -20,7 +19,6 @@ public final class CoreRiskQueryCodec {
         }
         return w.toByteArray();
     }
-
     public static List<CoreRiskSnapshotView> decode(byte[] payload) {
         Reader r = new Reader(payload);
         int count = r.count("risk state", 10000);

@@ -12,19 +12,16 @@ public final class KycDocumentFormats {
     private static final Set<String> DOCUMENT_TYPES = Set.of(
             "DRIVING_LICENSE", "DRIVING_LICENSE_FRONT", "DRIVING_LICENSE_BACK", "RESIDENCE_PERMIT", "RESIDENCE_PERMIT_FRONT", "RESIDENCE_PERMIT_BACK", "ID_CARD", "ID_CARD_FRONT", "ID_CARD_BACK", "ID_CARD_SELFIE", "PASSPORT", "ADDRESS_PROOF", "BUSINESS_LICENSE", "FACE_IMAGE");
     private static final Set<String> CONTENT_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
-
     public static String normalizeDocumentType(String value) {
         String normalized = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!DOCUMENT_TYPES.contains(normalized), "invalid KYC document type");
         return normalized;
     }
-
     public static String normalizeContentType(String value) {
         if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim().toLowerCase(Locale.ROOT);
         return "image/jpg".equals(normalized) ? "image/jpeg" : normalized;
     }
-
     public static String detectedContentType(byte[] content) {
         if (content.length >= 5 && content[0] == '%' && content[1] == 'P' && content[2] == 'D'
                 && content[3] == 'F' && content[4] == '-') {
@@ -41,7 +38,6 @@ public final class KycDocumentFormats {
         }
         throw new IllegalArgumentException("KYC document format is not supported");
     }
-
     public static void validateImageDimensions(byte[] content, String contentType) {
         if (!contentType.startsWith("image/")) return;
         try (var input = javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(content))) {
@@ -55,7 +51,6 @@ public final class KycDocumentFormats {
             } finally { reader.dispose(); }
         } catch (java.io.IOException invalid) { throw new IllegalArgumentException("invalid KYC image"); }
     }
-
     public static String extension(String contentType) {
         Guards.rejectIf(!CONTENT_TYPES.contains(contentType), "KYC document content type is not supported");
         return switch (contentType) {
@@ -65,7 +60,6 @@ public final class KycDocumentFormats {
             default -> throw new IllegalArgumentException("KYC document content type is not supported");
         };
     }
-
     public static String safeFilename(String original, String extension) {
         String value = Guards.isBlank(original) ? "document" + extension : original;
         value = value.replace('\\', '/');

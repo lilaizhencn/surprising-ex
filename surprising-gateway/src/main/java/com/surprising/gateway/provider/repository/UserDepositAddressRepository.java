@@ -30,8 +30,7 @@ public class UserDepositAddressRepository {
                 ROW_MAPPER, userId, addressFamily, addressVersion).stream().findFirst();
     }
     public List<UserDepositAddressRecord> listByUser(long userId) {
-        return jdbcTemplate.query(
-                "SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? ORDER BY id ASC",
+        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? ORDER BY id ASC",
                 ROW_MAPPER, userId);
     }
     public UserDepositAddressRecord save(long userId, String networkCode, String addressFamily,
@@ -42,8 +41,6 @@ public class UserDepositAddressRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (user_id, network_code, address_version) DO UPDATE SET
                     address = EXCLUDED.address, memo = EXCLUDED.memo, address_family = EXCLUDED.address_family, updated_at = EXCLUDED.updated_at
-                RETURNING """ + " " + COLS,
-                ROW_MAPPER, userId, networkCode, addressFamily, address,
-                Objects.requireNonNullElse(memo, ""), addressVersion, now, now);
+                RETURNING """ + " " + COLS, ROW_MAPPER, userId, networkCode, addressFamily, address, Objects.requireNonNullElse(memo, ""), addressVersion, now, now);
     }
 }

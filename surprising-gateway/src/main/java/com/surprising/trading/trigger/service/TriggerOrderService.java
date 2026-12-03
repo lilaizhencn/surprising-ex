@@ -18,8 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
+import java.util.concurrent.*;
 import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,15 +28,11 @@ import org.springframework.stereotype.Service;
 public class TriggerOrderService {
     private final com.surprising.realtime.api.ValkeyUserQueries realtimeQueries;
     private final TriggerOrderProjectionRepository triggerProjection;
-
     private static final long MIN_TRAILING_CALLBACK_RATE_PPM = 1_000L;
     private static final long MAX_TRAILING_CALLBACK_RATE_PPM = 100_000L;
-
     private final TriggerProperties properties;
     private final TriggerOrderAeronGateway aeronGateway;
-
-    public TriggerOrderService(TriggerProperties properties,
-                               TriggerOrderAeronGateway aeronGateway,
+    public TriggerOrderService(TriggerProperties properties, TriggerOrderAeronGateway aeronGateway,
                                com.surprising.realtime.api.ValkeyUserQueries realtimeQueries,
                                TriggerOrderProjectionRepository triggerProjection) {
         this.realtimeQueries = realtimeQueries;
@@ -57,52 +52,38 @@ public class TriggerOrderService {
         }
         return orders.size();
     }
-
     public boolean hasLifecycleActiveOrders(String instrumentId) {
         return !aeronGateway.openOrders(0, normalizeSymbol(instrumentId), 0, 1).isEmpty();
     }
-
     public TriggerOrderResponse place(PlaceTriggerOrderRequest request) {
         PreparedTriggerOrder prepared = prepareTriggerOrder(request);
-        CoreTriggerOrderStateView persisted = aeronGateway.place(
-                prepared.commandId(), prepared.userId(), prepared.view());
+        CoreTriggerOrderStateView persisted = aeronGateway.place(prepared.commandId(), prepared.userId(), prepared.view());
         return TriggerOrderAeronGateway.response(persisted);
     }
-
     public CompletionStage<TriggerOrderResponse> placeAsync(PlaceTriggerOrderRequest request) {
         PreparedTriggerOrder prepared = prepareTriggerOrder(request);
         return aeronGateway.placeAsync(prepared.commandId(), prepared.userId(), prepared.view())
                 .thenApply(TriggerOrderAeronGateway::response);
     }
-
     private PreparedTriggerOrder prepareTriggerOrder(PlaceTriggerOrderRequest request) {
         PlaceTriggerOrderRequest normalized = normalize(request);
         ProductLine productLine = currentProductLine();
-        long triggerOrderId = StableOrderIdentity.triggerOrderId(productLine, normalized.userId(),
-                normalized.clientTriggerOrderId());
+        long triggerOrderId = StableOrderIdentity.triggerOrderId(productLine, normalized.userId(), normalized.clientTriggerOrderId());
         UUID commandId = submissionCommandId(normalized.userId(), normalized.clientTriggerOrderId());
-        PlaceTriggerOrderCommand view = new PlaceTriggerOrderCommand(
-                triggerOrderId,
-                normalized.clientTriggerOrderId(),
-                emptyToNull(normalized.ocoGroupId()),
-                normalized.instrumentId(),
-                CoreOrderSide.valueOf(normalized.side().name()),
+        PlaceTriggerOrderCommand view = new PlaceTriggerOrderCommand(triggerOrderId, normalized.clientTriggerOrderId(),
+                emptyToNull(normalized.ocoGroupId()), normalized.instrumentId(), CoreOrderSide.valueOf(normalized.side().name()),
                 CoreTriggerOrderType.valueOf(normalized.triggerType().name()),
                 CoreTriggerCondition.valueOf(triggerCondition(normalized.side(), normalized.triggerType()).name()),
-                normalized.triggerPriceTicks(),
-                normalized.activationPriceTicks() == null ? 0 : normalized.activationPriceTicks(),
+                normalized.triggerPriceTicks(), normalized.activationPriceTicks() == null ? 0 : normalized.activationPriceTicks(),
                 normalized.callbackRatePpm() == null ? 0 : normalized.callbackRatePpm(),
-                CoreOrderType.valueOf(normalized.orderType().name()),
-                CoreTimeInForce.valueOf(normalized.timeInForce().name()),
-                normalized.priceTicks(),
-                normalized.quantitySteps(),
+                CoreOrderType.valueOf(normalized.orderType().name()), CoreTimeInForce.valueOf(normalized.timeInForce().name()),
+                normalized.priceTicks(), normalized.quantitySteps(),
                 com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(normalized.marginMode().name()),
                 com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.valueOf(normalized.positionSide().name()),
                 normalized.expiresAt() == null ? 0 : normalized.expiresAt().toEpochMilli(),
                 com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.valueOf(normalized.priceSource().name()));
         return new PreparedTriggerOrder(commandId, normalized.userId(), view);
     }
-
     public TriggerOrderBatchResponse placeBatch(BatchPlaceTriggerOrderRequest request) {
         List<PlaceTriggerOrderRequest> orders = request == null ? List.of() : request.orders();
         requireBatchSize(orders.size(), 20, "orders");
@@ -117,7 +98,6 @@ public class TriggerOrderService {
         }
         return triggerBatchResponse(results);
     }
-
     public CompletionStage<TriggerOrderBatchResponse> placeBatchAsync(BatchPlaceTriggerOrderRequest request) {
         List<PlaceTriggerOrderRequest> orders = request == null ? List.of() : request.orders();
         requireBatchSize(orders.size(), 20, "orders");
@@ -135,7 +115,6 @@ public class TriggerOrderService {
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
                 .thenApply(ignored -> triggerBatchResponse(futures.stream().map(CompletableFuture::join).toList()));
     }
-
     private TriggerOrderBatchResponse placeAtomicBatch(List<PlaceTriggerOrderRequest> orders) {
         Guards.rejectIf(orders.size() != 2, "atomic TP/SL requires exactly two orders");
         var first = prepareTriggerOrder(orders.get(0));
@@ -184,16 +163,13 @@ public class TriggerOrderService {
         return UUID.nameUUIDFromBytes((currentProductLine().name() + ":OCO:" + userId
                 + ":" + takeProfitClientId + ":" + stopLossClientId).getBytes(StandardCharsets.UTF_8));
     }
-
     public TriggerOrderResponse get(long triggerOrderId) { return get(triggerOrderId, currentProductLine()); }
-
     public TriggerOrderResponse get(long userId, long triggerOrderId) {
         Guards.rejectIf(userId <= 0 || triggerOrderId <= 0, "userId and triggerOrderId must be positive");
         CoreTriggerOrderStateView value = requireTriggerProjection().get(currentProductLine(), userId, triggerOrderId).orElse(null);
         Guards.rejectStateIf(value == null || value.userId() != userId || value.productLine() != currentProductLine(), "trigger order not found: " + triggerOrderId);
         return TriggerOrderAeronGateway.response(value);
     }
-
     public TriggerOrderResponse get(long triggerOrderId, ProductLine productLine) {
         Guards.rejectIf(triggerOrderId <= 0, "triggerOrderId must be positive");
         ProductLine effective = productLine == null ? currentProductLine() : productLine;
@@ -202,7 +178,6 @@ public class TriggerOrderService {
         Guards.rejectStateIf(value == null || value.productLine() != effective, "trigger order not found: " + triggerOrderId);
         return TriggerOrderAeronGateway.response(value);
     }
-
     public TriggerOrderResponse cancel(CancelTriggerOrderRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0 || request.triggerOrderId() <= 0, "userId and triggerOrderId must be positive");
         CoreTriggerOrderStateView current = aeronGateway.get(request.userId(), request.triggerOrderId());
@@ -213,13 +188,11 @@ public class TriggerOrderService {
         }
         return TriggerOrderAeronGateway.response(current);
     }
-
     public CompletionStage<TriggerOrderResponse> cancelAsync(CancelTriggerOrderRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0 || request.triggerOrderId() <= 0, "userId and triggerOrderId must be positive");
         return aeronGateway.getAsync(request.userId(), request.triggerOrderId()).thenCompose(current -> {
             if (current == null || current.productLine() != currentProductLine()) {
-                return CompletableFuture.failedFuture(
-                        new IllegalStateException("trigger order not found: " + request.triggerOrderId()));
+                return CompletableFuture.failedFuture(new IllegalStateException("trigger order not found: " + request.triggerOrderId()));
             }
             if (current.status() != CoreTriggerOrderStatus.PENDING) {
                 return CompletableFuture.completedFuture(TriggerOrderAeronGateway.response(current));
@@ -229,16 +202,13 @@ public class TriggerOrderService {
                     .thenApply(TriggerOrderAeronGateway::response);
         });
     }
-
     private static String failureMessage(Throwable failure) {
         Throwable current = failure;
         while (current.getCause() != null) current = current.getCause();
         return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
     }
-
     private record PreparedTriggerOrder(UUID commandId, long userId, PlaceTriggerOrderCommand view) {
     }
-
     public TriggerOrderBatchResponse cancelBatch(BatchCancelTriggerOrdersRequest request) {
         List<CancelTriggerOrderRequest> orders = request == null ? List.of() : request.orders();
         requireBatchSize(orders.size(), 50, "orders");
@@ -252,7 +222,6 @@ public class TriggerOrderService {
         }
         return triggerBatchResponse(results);
     }
-
     public TriggerOrderBatchResponse cancelOpenOrders(CancelOpenTriggerOrdersRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0, "userId is required");
         int limit = request.limit() == null ? 1000 : request.limit();
@@ -271,7 +240,6 @@ public class TriggerOrderService {
         }
         return triggerBatchResponse(results);
     }
-
     public TriggerOrderQueryResponse openOrders(long userId, String instrumentId, OpenTriggerPageQuery query) {
         int limit = query.limit();
         String normalizedSymbol = instrumentId;
@@ -285,40 +253,32 @@ public class TriggerOrderService {
         List<TriggerOrderResponse> orders = hasMore ? values.subList(0, limit) : values;
         String next = hasMore && !orders.isEmpty()
                 ? AdminCursorPage.encodeIdCursor("trigger:", orders.getLast().triggerOrderId()) : null;
-        return new TriggerOrderQueryResponse(orders.size(), List.copyOf(orders), next, hasMore,
-                "createdAt.desc", limit);
+        return new TriggerOrderQueryResponse(orders.size(), List.copyOf(orders), next, hasMore, "createdAt.desc", limit);
     }
-
     private com.surprising.realtime.api.ValkeyUserQueries requireRealtimeQueries() {
         if (realtimeQueries == null) throw new ReadViewUnavailableException("READ_VIEW_UNAVAILABLE");
         return realtimeQueries;
     }
-
     public TriggerOrderQueryResponse adminOrders(Long userId, String instrumentId, CoreTriggerOrderStatus status,
             Long triggerOrderId, int limit, com.surprising.trading.api.utils.AdminCursorPage.Cursor cursor,
             boolean ascending, ProductLine productLine) {
         ProductLine effective = productLine == null ? currentProductLine() : productLine;
         Guards.rejectIf(effective != currentProductLine(), "product line does not match provider");
-        var page = requireTriggerProjection().search(effective, userId, instrumentId, status,
-                triggerOrderId, limit, cursor, ascending);
+        var page = requireTriggerProjection().search(effective, userId, instrumentId, status, triggerOrderId, limit, cursor, ascending);
         var values = page.orders().stream().map(TriggerOrderAeronGateway::response).toList();
         return new TriggerOrderQueryResponse(values.size(), values, page.nextCursor(), page.hasMore(), page.sort(), limit);
     }
-
     private TriggerOrderProjectionRepository requireTriggerProjection() {
         if (triggerProjection == null) throw new ReadViewUnavailableException("TRIGGER_READ_VIEW_UNAVAILABLE");
         return triggerProjection;
     }
-
     public AdminTriggerOrderTimelineResponse adminTimeline(long triggerOrderId) {
         return adminTimeline(triggerOrderId, null);
     }
-
     public AdminTriggerOrderTimelineResponse adminTimeline(long triggerOrderId, ProductLine productLine) {
         TriggerOrderResponse order = get(triggerOrderId, productLine);
         return new AdminTriggerOrderTimelineResponse(order, timelineEvents(order));
     }
-
     public void maintenance() {
         Instant now = Instant.now();
         long nowMillis = now.toEpochMilli();
@@ -339,9 +299,7 @@ public class TriggerOrderService {
             }
         });
     }
-
-    private void scanAeronOpenOrders(long userId, String instrumentId, String operation,
-                                     CoreTriggerOrderStatus status,
+    private void scanAeronOpenOrders(long userId, String instrumentId, String operation, CoreTriggerOrderStatus status,
                                      Consumer<List<CoreTriggerOrderStateView>> pageConsumer) {
         int pageSize = Math.min(1000, Math.max(1, properties.getExecution().getTriggerBatchSize()));
         int maxPages = Math.min(256, Math.max(1, properties.getExecution().getMaxTriggerScanPages()));
@@ -362,7 +320,6 @@ public class TriggerOrderService {
         log.warn("Aeron trigger scan reached page bound operation={} userId={} instrumentId={} pageSize={} maxPages={}",
                 operation, userId, instrumentId, pageSize, maxPages);
     }
-
     private PlaceTriggerOrderRequest normalize(PlaceTriggerOrderRequest request) {
         Guards.requireNonNull(request, "trigger order request is required");
         if (request.userId() <= 0) throw new IllegalArgumentException("userId must be positive");
@@ -378,56 +335,42 @@ public class TriggerOrderService {
         if (clientId.length() > 64) throw new IllegalArgumentException("clientTriggerOrderId length must be <= 64");
         String ocoId = emptyToNull(request.ocoGroupId());
         Guards.rejectIf(ocoId != null && ocoId.length() > 64, "ocoGroupId length must be <= 64");
-        if (request.expiresAt() != null && !request.expiresAt().isAfter(Instant.now())) {
-            throw new IllegalArgumentException("expiresAt must be in the future");
-        }
+        Guards.rejectIf(request.expiresAt() != null && !request.expiresAt().isAfter(Instant.now()), "expiresAt must be in the future");
         return new PlaceTriggerOrderRequest(request.userId(), clientId, ocoId, normalizeSymbol(request.instrumentId()),
                 request.side(), request.triggerType(), request.triggerPriceTicks(), request.activationPriceTicks(),
                 request.callbackRatePpm(), request.orderType(), request.timeInForce(), request.priceTicks(),
                 request.quantitySteps(), MarginMode.defaultIfNull(request.marginMode()),
                 PositionSide.defaultIfNull(request.positionSide()), request.expiresAt(), request.priceSource());
     }
-
     private void validateExecutionOrder(OrderType orderType, TimeInForce timeInForce, long priceTicks) {
         if (orderType == OrderType.MARKET) {
             Guards.rejectIf(priceTicks != 0, "market trigger execution priceTicks must be zero");
-            if (timeInForce != TimeInForce.IOC && timeInForce != TimeInForce.FOK) {
-                throw new IllegalArgumentException("market trigger execution requires IOC or FOK");
-            }
+            Guards.rejectIf(timeInForce != TimeInForce.IOC && timeInForce != TimeInForce.FOK, "market trigger execution requires IOC or FOK");
             return;
         }
         Guards.rejectIf(priceTicks <= 0, "limit trigger execution priceTicks must be positive");
         if (timeInForce == TimeInForce.GTX) throw new IllegalArgumentException("trigger execution does not support GTX");
     }
-
     private void validateTriggerPriceFields(PlaceTriggerOrderRequest request) {
         if (request.triggerType() == TriggerOrderType.TRAILING_STOP) {
             Guards.rejectIf(request.orderType() != OrderType.MARKET, "trailing stop execution requires MARKET");
             if (request.triggerPriceTicks() < 0) throw new IllegalArgumentException("triggerPriceTicks must be zero or positive");
             Guards.rejectIf(request.activationPriceTicks() != null && request.activationPriceTicks() < 0, "activationPriceTicks must be zero or positive");
-            if (request.callbackRatePpm() == null || request.callbackRatePpm() < MIN_TRAILING_CALLBACK_RATE_PPM
-                    || request.callbackRatePpm() > MAX_TRAILING_CALLBACK_RATE_PPM) {
-                throw new IllegalArgumentException("callbackRatePpm must be in [1000, 100000]");
-            }
+            Guards.rejectIf(request.callbackRatePpm() == null || request.callbackRatePpm() < MIN_TRAILING_CALLBACK_RATE_PPM || request.callbackRatePpm() > MAX_TRAILING_CALLBACK_RATE_PPM, "callbackRatePpm must be in [1000, 100000]");
             return;
         }
         Guards.rejectIf(request.triggerPriceTicks() <= 0, "triggerPriceTicks must be positive");
-        if (request.activationPriceTicks() != null || request.callbackRatePpm() != null) {
-            throw new IllegalArgumentException("activationPriceTicks and callbackRatePpm require TRAILING_STOP");
-        }
+        Guards.rejectIf(request.activationPriceTicks() != null || request.callbackRatePpm() != null, "activationPriceTicks and callbackRatePpm require TRAILING_STOP");
     }
-
     private TriggerCondition triggerCondition(OrderSide side, TriggerOrderType triggerType) {
         if (triggerType == TriggerOrderType.TAKE_PROFIT) {
             return side == OrderSide.SELL ? TriggerCondition.GREATER_OR_EQUAL : TriggerCondition.LESS_OR_EQUAL;
         }
         return side == OrderSide.SELL ? TriggerCondition.LESS_OR_EQUAL : TriggerCondition.GREATER_OR_EQUAL;
     }
-
     private List<AdminTriggerOrderTimelineEvent> timelineEvents(TriggerOrderResponse order) {
         List<AdminTriggerOrderTimelineEvent> events = new ArrayList<>();
-        events.add(new AdminTriggerOrderTimelineEvent("CREATED", TriggerOrderStatus.PENDING, null, null, null,
-                null, order.createdAt()));
+        events.add(new AdminTriggerOrderTimelineEvent("CREATED", TriggerOrderStatus.PENDING, null, null, null, null, order.createdAt()));
         if (order.status() == TriggerOrderStatus.EXPIRED) {
             events.add(new AdminTriggerOrderTimelineEvent("EXPIRED", order.status(), null, null, null,
                     "expiresAt reached", order.updatedAt()));
@@ -448,27 +391,22 @@ public class TriggerOrderService {
         }
         return events.stream().sorted(Comparator.comparing(AdminTriggerOrderTimelineEvent::eventTime)).toList();
     }
-
     private TriggerOrderBatchResponse triggerBatchResponse(List<TriggerOrderBatchItemResponse> results) {
         int completed = (int) results.stream().filter(TriggerOrderBatchItemResponse::success).count();
         return new TriggerOrderBatchResponse(results.size(), completed, results.size() - completed, results);
     }
-
     private void requireBatchSize(int size, int max, String field) {
         Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]");
     }
-
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
-
     public ProductLine currentProductLine() {
         Guards.rejectStateIf(properties.getProductLine() == null, "trigger product line is required");
         return properties.getProductLine();
     }
-
     private String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
 }

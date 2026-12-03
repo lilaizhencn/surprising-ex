@@ -4,7 +4,6 @@ import com.surprising.trading.api.utils.Guards;
 /** Lexicographic order preserves all 64-bit log positions; Lua numbers cannot. */
 public final class RealtimeVersion {
     private RealtimeVersion() {}
-
     public static String of(long sequence, int ordinal) {
         return new String(bytes(sequence, ordinal), java.nio.charset.StandardCharsets.US_ASCII);
     }
@@ -19,13 +18,11 @@ public final class RealtimeVersion {
         putDigits(value, 29, ordinal);
         return value;
     }
-
     private static void putDigits(byte[] value, int end, long number) {
         do {
             value[end--] = (byte) ('0' + number % 10);
             number /= 10;
         } while (number != 0);
     }
-
     public static String fence(long sequence) { return of(sequence, Integer.MAX_VALUE); }
 }

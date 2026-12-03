@@ -2,8 +2,7 @@ package com.surprising.gateway.provider.reconciliation;
 
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import java.time.Instant;
-import java.time.ZoneId;
+import java.time.*;
 import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,15 +13,12 @@ public class EmergencyAlertNotifier {
     private static final Logger log = LoggerFactory.getLogger(EmergencyAlertNotifier.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.of("UTC"));
-
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
-
     public EmergencyAlertNotifier(TelegramBotClient botClient, TelegramBotProperties properties) {
         this.botClient = botClient;
         this.properties = properties;
     }
-
     public void broadcastFundCheckAlert(FundCheckResult result) {
         String timeStr = TIME_FMT.format(result.executionTime());
         StringBuilder sb = new StringBuilder();
@@ -43,7 +39,6 @@ public class EmergencyAlertNotifier {
         sb.append("\n<b>处置动作:</b> 全平台 API、Web 与 Telegram 提现通道已强制关闭，请值班技术与风控人员立即登录核查！");
         sendTelegramAlert(sb.toString());
     }
-
     public void broadcastWithdrawalStoppedAlert(String reason, Instant stoppedAt) {
         String timeStr = TIME_FMT.format(stoppedAt != null ? stoppedAt : Instant.now());
         String text = "🚨 <b>【提现通道紧急熔断停机通知】</b>\n" +
@@ -53,7 +48,6 @@ public class EmergencyAlertNotifier {
                 "🛡 <b>防护动作:</b> 所有新提现请求已被全局阻断，防止资金损失风险扩大。";
         sendTelegramAlert(text);
     }
-
     public void broadcastWithdrawalResumed(String authorizedBy) {
         String timeStr = TIME_FMT.format(Instant.now());
         String text = "✅ <b>【提现通道恢复通知】</b>\n" +
@@ -63,7 +57,6 @@ public class EmergencyAlertNotifier {
                 "🟢 <b>系统状态:</b> 账目核查无误，提现熔断器已复位，充提币通道恢复正常。";
         sendTelegramAlert(text);
     }
-
     private void sendTelegramAlert(String htmlMessage) {
         log.error("[EMERGENCY BROADCAST]\n{}", htmlMessage);
         Long alertChatId = properties.getAlertChatId();

@@ -10,9 +10,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "surprising.realtime.enabled", havingValue = "true", matchIfMissing = true)
 public final class MarkPriceMarketLeaseTask {
     private final MarkPriceMarketSubscription service;
-
     public MarkPriceMarketLeaseTask(MarkPriceMarketSubscription service) { this.service = service; }
-
     @Scheduled(fixedDelay = 3000)
     public void renewSubscriptions() { service.renewSubscriptions(); }
 }

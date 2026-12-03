@@ -14,7 +14,6 @@ import org.agrona.collections.LongHashSet;
 /** Owner 线程采集当前交易活动汇总。 */
 public final class CommittedTradingActivityCapture {
     private CommittedTradingActivityCapture() {}
-
     public static CommittedTradingActivity capture(AccountBook accountBook, IdIndex identities, long now) {
         accountBook.assertOwner();
         boolean acquired = !accountBook.ownerLaneAccess();
@@ -67,7 +66,6 @@ public final class CommittedTradingActivityCapture {
             if (acquired) accountBook.releaseOwnerLaneAccess();
         }
     }
-
     private static final class Totals {
         long orders, positions, longs, shorts;
         final LongHashSet users = new LongHashSet();

@@ -15,16 +15,8 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -32,16 +24,12 @@ public class TradingController {
     private final OrderService orderService;
     private final OrderQueryService orderQueryService;
     private final CancelAllAfterService cancelAllAfterService;
-
     @Autowired
-    public TradingController(OrderService orderService,
-                             OrderQueryService orderQueryService,
-                             CancelAllAfterService cancelAllAfterService) {
+    public TradingController(OrderService orderService, OrderQueryService orderQueryService, CancelAllAfterService cancelAllAfterService) {
         this.orderService = orderService;
         this.orderQueryService = orderQueryService;
         this.cancelAllAfterService = cancelAllAfterService;
     }
-
     @GetMapping("/api/v1/trading/orders/trades")
     public ResponseEntity<TradeFillQueryResponse> ownFills(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -55,11 +43,7 @@ public class TradingController {
             @RequestParam(value = "cursor", required = false) String cursor) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
-            if (userId <= 0 || orderId != null && orderId <= 0 || limit < 1 || limit > 1000
-                    || startTime != null && startTime <= 0 || endTime != null && endTime <= 0
-                    || startTime != null && endTime != null && startTime > endTime) {
-                throw new IllegalArgumentException("invalid private fill query");
-            }
+            Guards.rejectIf(userId <= 0 || orderId != null && orderId <= 0 || limit < 1 || limit > 1000 || startTime != null && startTime <= 0 || endTime != null && endTime <= 0 || startTime != null && endTime != null && startTime > endTime, "invalid private fill query");
             instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
             if (instrumentId != null) InstrumentIds.parse(instrumentId);
             var after = Guards.isBlank(cursor) ? null : TradeReadCursors.fill(cursor);
@@ -69,7 +53,6 @@ public class TradingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
     }
-
     @GetMapping("/api/v1/trading/orders/cancellation-plan")
     public ResponseEntity<CancellationPlanResponse> cancellationPlan(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -80,7 +63,6 @@ public class TradingController {
         return TradingControllerSupport.call(() -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(orderQueryService.cancellationPlan(userId, instrumentId)));
     }
-
     @GetMapping("/api/v1/trading/orders/cancellation-batches")
     public ResponseEntity<OrderCommandReceipt> cancellationBatch(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -88,11 +70,9 @@ public class TradingController {
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
             @RequestParam("batchKey") String batchKey) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.callUnavailable(
-                () -> commandResponse(orderQueryService.cancellationBatch(userId, batchKey)),
+        return TradingControllerSupport.callUnavailable(() -> commandResponse(orderQueryService.cancellationBatch(userId, batchKey)),
                 "committed cancellation batch is unavailable");
     }
-
     @GetMapping("/api/v1/trading/orders/amendments")
     public ResponseEntity<OrderCommandReceipt> amendment(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -100,11 +80,9 @@ public class TradingController {
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
             @RequestParam("clientRequestId") String clientRequestId) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.callUnavailable(
-                () -> commandResponse(orderQueryService.amendment(userId, clientRequestId)),
+        return TradingControllerSupport.callUnavailable(() -> commandResponse(orderQueryService.amendment(userId, clientRequestId)),
                 "committed amendment result is unavailable");
     }
-
     @GetMapping("/api/v1/trading/orders/cancellations/{orderId}")
     public ResponseEntity<OrderCommandReceipt> cancellation(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -112,11 +90,9 @@ public class TradingController {
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
             @PathVariable("orderId") long orderId) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.callUnavailable(
-                () -> commandResponse(orderQueryService.cancellation(userId, orderId)),
+        return TradingControllerSupport.callUnavailable(() -> commandResponse(orderQueryService.cancellation(userId, orderId)),
                 "committed cancellation result is unavailable");
     }
-
     @GetMapping("/api/v1/trading/orders/submission")
     public ResponseEntity<OrderSubmissionResponse> submission(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -130,10 +106,8 @@ public class TradingController {
                     .cacheControl(CacheControl.noStore()).body(result);
         }, "committed submission result is unavailable");
     }
-
     @GetMapping("/api/v1/trading/orders/price-protection")
     public OrderPriceProtectionResponse priceProtection() { return orderQueryService.priceProtection(); }
-
     @GetMapping("/api/v1/trading/orders/by-client-order-id")
     public OrderResponse getByClientOrderId(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -144,36 +118,30 @@ public class TradingController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         return TradingControllerSupport.call(() -> orderQueryService.getByClientOrderId(userId, clientOrderId, minExportSequence));
     }
-
     @PostMapping("/api/v1/trading/orders/cancel-all-after")
     public CancelAllAfterResponse cancelAllAfter(@RequestBody CancelAllAfterRequest request) {
         return TradingControllerSupport.call(() -> cancelAllAfterService.set(request));
     }
-
     @PostMapping("/api/v1/trading/orders/close-position")
     public OrderResponse closePosition(@Valid @RequestBody ClosePositionRequest request) {
         return TradingControllerSupport.call(() -> orderService.closePosition(request));
     }
-
     @PostMapping("/api/v1/trading/orders/batch-cancel")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> cancelBatch(@Valid @RequestBody BatchCancelOrdersRequest request) {
         return TradingControllerSupport.callAsync(
                 () -> orderService.cancelBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.NOT_FOUND);
     }
-
     @PostMapping("/api/v1/trading/orders/batch-amend")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> amendBatch(@Valid @RequestBody BatchAmendOrdersRequest request) {
         return TradingControllerSupport.callAsync(
                 () -> orderService.amendBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.CONFLICT);
     }
-
     @PostMapping("/api/v1/trading/orders/cancel-open")
     public OrderBatchResponse cancelOpen(@RequestBody CancelOpenOrdersRequest request) {
         return TradingControllerSupport.call(() -> orderService.cancelOpenOrders(request));
     }
-
     @GetMapping("/api/v1/trading/orders/history")
     public OrderQueryResponse historyOrders(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -191,33 +159,26 @@ public class TradingController {
         return TradingControllerSupport.call(() ->
                 orderQueryService.historyOrders(userId, instrumentId, limit, orderId, startTime, endTime, cursor, minExportSequence, status));
     }
-
     @PostMapping("/api/v1/trading/orders/cancel")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> cancel(@RequestBody CancelOrderRequest request) {
         return TradingControllerSupport.callAsync(
-                () -> orderService.cancelCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
-                HttpStatus.NOT_FOUND);
+                () -> orderService.cancelCommandAsync(request).thenApply(TradingControllerSupport::commandResponse), HttpStatus.NOT_FOUND);
     }
-
     @PostMapping("/api/v1/trading/orders/batch")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> placeBatch(@Valid @RequestBody BatchPlaceOrderRequest request) {
         return TradingControllerSupport.callAsync(
                 () -> orderService.placeBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.CONFLICT);
     }
-
     @PostMapping("/api/v1/trading/orders/amend")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> amend(@Valid @RequestBody AmendOrderRequest request) {
         return TradingControllerSupport.callAsync(
-                () -> orderService.amendCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
-                HttpStatus.CONFLICT);
+                () -> orderService.amendCommandAsync(request).thenApply(TradingControllerSupport::commandResponse), HttpStatus.CONFLICT);
     }
-
     @PostMapping("/api/v1/trading/orders/test")
     public TestOrderResponse test(@Valid @RequestBody PlaceOrderRequest request) {
         return TradingControllerSupport.call(() -> orderService.test(request));
     }
-
     @GetMapping("/api/v1/trading/orders/open")
     public OrderQueryResponse openOrders(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -233,14 +194,11 @@ public class TradingController {
             return orderQueryService.openOrders(userId, activeInstrument(instrumentId), activePage(limit, cursor), minExportSequence);
         });
     }
-
     @PostMapping("/api/v1/trading/orders")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> place(@Valid @RequestBody PlaceOrderRequest request) {
         return TradingControllerSupport.callAsync(
-                () -> orderService.placeCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
-                HttpStatus.CONFLICT);
+                () -> orderService.placeCommandAsync(request).thenApply(TradingControllerSupport::commandResponse), HttpStatus.CONFLICT);
     }
-
     @GetMapping("/api/v1/trading/orders/commands/{commandId}")
     public ResponseEntity<OrderCommandReceipt> commandResult(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -248,11 +206,9 @@ public class TradingController {
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
             @PathVariable("commandId") UUID commandId) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.callUnavailable(
-                () -> commandResponse(orderQueryService.commandResult(userId, commandId)),
+        return TradingControllerSupport.callUnavailable(() -> commandResponse(orderQueryService.commandResult(userId, commandId)),
                 "committed command result is unavailable");
     }
-
     @GetMapping("/api/v1/trading/orders/{orderId}")
     public OrderResponse get(
             @RequestParam(value = "userId", required = false) Long queryUserId,

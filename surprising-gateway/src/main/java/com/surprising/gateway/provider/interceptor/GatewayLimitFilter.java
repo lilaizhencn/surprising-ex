@@ -32,7 +32,6 @@ public final class GatewayLimitFilter extends OncePerRequestFilter {
         this.limits = limits; this.requests = requests; this.addresses = new ClientIpResolver(properties); this.json = json;
         this.cors = cors;
     }
-
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         AutoCloseable admission = null;
@@ -68,12 +67,10 @@ public final class GatewayLimitFilter extends OncePerRequestFilter {
             }
         }
     }
-
     private boolean corsError(HttpServletRequest request, HttpServletResponse response) throws IOException {
         var configuration = cors.getCorsConfiguration(request);
         return configuration == null || corsProcessor.processRequest(configuration, request, response);
     }
-
     private static void releaseOnCompletion(AsyncContext context, AutoCloseable admission) {
         try {
             context.addListener(new AsyncListener() {
@@ -84,7 +81,6 @@ public final class GatewayLimitFilter extends OncePerRequestFilter {
             });
         } catch (IllegalStateException alreadyComplete) { release(admission); }
     }
-
     private static void release(AutoCloseable admission) {
         try { admission.close(); }
         catch (Exception impossible) { throw new IllegalStateException("failed to release Gateway admission", impossible); }

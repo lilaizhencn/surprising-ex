@@ -23,12 +23,10 @@ public final class InsuranceAllocationPolicy {
             .thenComparing(value -> value.instrument().instrumentId())
             .thenComparingInt(value -> value.positionSide().ordinal())
             .thenComparingLong(RiskScanner.LiquidationOrder::liquidationId);
-
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class AllocationInputs {
         private final Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset;
     }
-
     public static AllocationInputs prepareLaneAllocations(AccountBook accountBook, long[] ids,
             int[] assetIds, CoreInstrument[] instruments) {
         CoreGuards.rejectStateIf(accountBook.currentLaneCommandScope() == null, "insurance claim read requires Lane ownership");
@@ -42,7 +40,6 @@ public final class InsuranceAllocationPolicy {
         }
         return new AllocationInputs(byAsset);
     }
-
     public static Map<Long, Long> allocations(SystemFunds ledger, AllocationInputs[] laneClaims) {
         Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> merged = new HashMap<>();
         for (AllocationInputs inputs : laneClaims) if (inputs != null)
@@ -52,9 +49,7 @@ public final class InsuranceAllocationPolicy {
         merged.forEach((assetId, claims) -> allocateAsset(ledger.insurance(assetId), claims, result));
         return result;
     }
-
-    public static long resolve(RiskScanner.LiquidationOrder[] receipts, int count, long liquidationId,
-                                     int assetId, SystemFunds ledger) {
+    public static long resolve(RiskScanner.LiquidationOrder[] receipts, int count, long liquidationId, int assetId, SystemFunds ledger) {
         ArrayList<RiskScanner.LiquidationOrder> claims = new ArrayList<>();
         for (int index = 0; index < count; index++) {
             RiskScanner.LiquidationOrder value = receipts[index];
@@ -83,7 +78,6 @@ public final class InsuranceAllocationPolicy {
         int remainder = available.subtract(allocated).intValueExact();
         return targetBase + (remainder > 0 ? 1 : 0);
     }
-
     private static void allocateAsset(long availableUnits, ArrayList<RiskScanner.LiquidationOrder> claims, Map<Long, Long> result) {
         claims.sort(CLAIM_ORDER);
         BigInteger total = BigInteger.ZERO;

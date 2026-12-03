@@ -10,9 +10,7 @@ import org.springframework.stereotype.Service;
 @Service
 public final class FeePolicyCoreImporter {
     private final OrderAeronGateway aeron;
-
     public FeePolicyCoreImporter(OrderAeronGateway aeron) { this.aeron = aeron; }
-
     public void importPolicy(FeeScheduleResponse policy) {
         long revision = policy.updatedAt().toEpochMilli();
         UpsertFeePolicyCommand command = new UpsertFeePolicyCommand(
@@ -35,7 +33,6 @@ public final class FeePolicyCoreImporter {
             }
         }
     }
-
     private static int sourcePriority(FeeScheduleSourceType sourceType) {
         return switch (sourceType) {
             case RISK_OVERRIDE -> 0;

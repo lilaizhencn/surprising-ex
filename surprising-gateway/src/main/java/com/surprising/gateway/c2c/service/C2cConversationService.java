@@ -23,7 +23,6 @@ public class C2cConversationService {
                              C2cProfileRepository profiles,C2cRelationRepository relations,GatewayUserRepository users) {
         this.conversations=conversations;this.reads=reads;this.orders=orders;this.profiles=profiles;this.relations=relations;this.users=users;
     }
-
     @Transactional
     public Map<String,Object> start(long user,UUID orderId,Long target) {
         long other;

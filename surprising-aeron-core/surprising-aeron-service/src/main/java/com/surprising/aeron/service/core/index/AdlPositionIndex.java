@@ -24,10 +24,8 @@ public final class AdlPositionIndex {
     private void assertBusinessOwner() {
         CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
     }
-
     private final Map<String, LongHashSet> keysByAsset = new HashMap<>();
     private final LongObjectHashMap<IndexedPosition> positions = new LongObjectHashMap<>();
-
     public AdlPositionIndex(TradingCoreState state, IdIndex identities) {
         state.users().values().forEach(user -> user.positions().forEach((key, position) -> {
             long positionKey = identities.positionKey(user.userId(), key);
@@ -35,7 +33,6 @@ public final class AdlPositionIndex {
                     position.positionSide(), position.signedQuantitySteps());
         }));
     }
-
     public Set<PositionKey> positions(String asset, int maximumPositions) {
         assertBusinessOwner();
         LongHashSet values = keysByAsset.get(AssetBalance.normalizeAsset(asset));
@@ -45,8 +42,7 @@ public final class AdlPositionIndex {
         int[] cursor = {0};
         values.forEach(positionKey -> {
             IndexedPosition value = positions.get(positionKey);
-            if (value != null) captured[cursor[0]++] = new PositionKey(
-                    value.userId(), value.instrumentId(), value.positionSide());
+            if (value != null) captured[cursor[0]++] = new PositionKey(value.userId(), value.instrumentId(), value.positionSide());
         });
         PositionKey[] ordered = cursor[0] == captured.length ? captured : java.util.Arrays.copyOf(captured, cursor[0]);
         java.util.Arrays.sort(ordered);
@@ -54,15 +50,12 @@ public final class AdlPositionIndex {
         Collections.addAll(result, ordered);
         return Collections.unmodifiableSet(result);
     }
-
     public IndexedPosition value(long positionKey) { assertBusinessOwner(); return positions.get(positionKey); }
-
     void apply(long positionKey, IndexedPosition previous, Position.IndexValue current) {
         apply(positionKey, previous, current == null ? 0 : current.userId(),
                 current == null ? null : current.instrumentId(), current == null ? null : current.asset(),
                 current == null ? null : current.positionSide(), current == null ? 0 : current.signedQuantitySteps());
     }
-
     void apply(long positionKey, IndexedPosition previous, long userId, String instrumentId, String asset,
             com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         assertBusinessOwner();
@@ -98,7 +91,6 @@ public final class AdlPositionIndex {
         String instrumentId() { return instrumentId; }
         String asset() { return asset; }
     }
-
     private void remove(IndexedPosition position, long positionKey) {
         if (position.signedQuantitySteps() == 0) return;
         LongHashSet values = keysByAsset.get(position.asset());

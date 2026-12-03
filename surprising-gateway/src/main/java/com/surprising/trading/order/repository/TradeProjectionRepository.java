@@ -18,9 +18,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class TradeProjectionRepository {
     private final JpaSqlOperations jdbc;
-
     public TradeProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public TradeFillQueryResponse ownFills(ProductLine product, long userId, String instrumentId,
             Long orderId, Long startTime, Long endTime, int limit, TradeReadCursor.Fill after) {
         var sql = new StringBuilder("""
@@ -66,9 +64,7 @@ public class TradeProjectionRepository {
         String next = !more ? null : TradeReadCursors.encode(new TradeReadCursor.Fill(last.fill().eventTime().toEpochMilli(), last.sequence(), last.index(), last.fill().liquidityRole()));
         return new TradeFillQueryResponse(userId, product, page.size(), page.stream().map(ProjectedFill::fill).toList(), next, more, "eventTime.desc", limit);
     }
-
     private record ProjectedFill(TradeFillResponse fill, long sequence, int index) {}
-
     public AdminTradeQueryResponse search(ProductLine product, Long userId, String instrumentId,
             Long orderId, int limit, TradeReadCursor.Execution after, boolean ascending) {
         var sql = new StringBuilder("SELECT * FROM trading_trades WHERE product_line=?");
@@ -108,14 +104,12 @@ public class TradeProjectionRepository {
         String next = !more ? null : TradeReadCursors.encode(new TradeReadCursor.Execution(last.eventTime().toEpochMilli(), last.clusterPosition(), last.executionIndex()));
         return new AdminTradeQueryResponse(product, page.size(), page, next, more, ascending ? "eventTime.asc" : "eventTime.desc", limit);
     }
-
     public long sumUserVolumeUsdSince(long userId, long sinceEpochMs) {
         Number sum = jdbc.queryForObject(
                 "SELECT COALESCE(SUM((price_ticks::numeric * quantity_steps::numeric) / 10000.0), 0) FROM trading_trades WHERE (taker_user_id = ? OR maker_user_id = ?) AND occurred_at_epoch_ms >= ?",
                 Number.class, userId, userId, sinceEpochMs);
         return sum != null ? sum.longValue() : 0L;
     }
-
     private <T> List<T> readAssociated(String sql, String orderBy, JpaSqlOperations.RowMapper<T> mapper, Object... values) {
         try { return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values); }
         catch (DataAccessException unavailable) { throw new ReadViewUnavailableException("TRADE_READ_VIEW_UNAVAILABLE", unavailable); }

@@ -14,8 +14,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
@@ -23,10 +22,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 public class GatewayProductsHealth {
     @Bean("taskScheduler")
     ThreadPoolTaskScheduler gatewayScheduler() { return scheduler(4, "gateway-shared-scheduled-", true); }
-
     @Bean("gatewayProductActivationScheduler")
     ThreadPoolTaskScheduler activationScheduler() { return scheduler(1, "gateway-product-activation-", false); }
-
     private static ThreadPoolTaskScheduler scheduler(int poolSize, String prefix, boolean removeOnCancel) {
         var s = new ThreadPoolTaskScheduler();
         s.setPoolSize(poolSize);
@@ -35,20 +32,17 @@ public class GatewayProductsHealth {
         s.setAwaitTerminationSeconds(5);
         return s;
     }
-
     @Bean(name = "productCommandMediaDriver", destroyMethod = "close")
     public MediaDriver productCommandMediaDriver() {
         String dir = Path.of(System.getProperty("java.io.tmpdir"),
                 "surprising-gateway-command-" + ProcessHandle.current().pid() + "-" + UUID.randomUUID()).toString();
         return SurprisingAeronClient.newMediaDriver(dir);
     }
-
     @Bean("gatewaySharedJsonProducerFactory")
     public DefaultKafkaProducerFactory<String, Object> gatewaySharedJsonProducerFactory(
             @Value("${spring.kafka.bootstrap-servers:localhost:9092}") String defaultBootstrapServers) {
         return new DefaultKafkaProducerFactory<>(KafkaBootstrapServers.jsonProducerConfig(defaultBootstrapServers));
     }
-
     @Bean("markPriceReadiness")
     HealthIndicator prices(GatewayProductServices products) {
         return () -> {
@@ -62,7 +56,6 @@ public class GatewayProductsHealth {
             return (ready ? Health.up() : Health.outOfService()).withDetails(details).build();
         };
     }
-
     @Bean("gatewayProducts")
     HealthIndicator cores(GatewayProductServices products, GatewayProductSettings settings) {
         return () -> {

@@ -16,7 +16,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StateMapSupport {
     private static final NavigableMap<?, ?> EMPTY_SORTED = new FrozenMap<>(new TreeMap<>());
-
     @SuppressWarnings("unchecked")
     public static <K, V> NavigableMap<K, V> freezeSorted(Map<K, V> values) {
         if (values instanceof FrozenMap<?, ?>) return (NavigableMap<K, V>) values;
@@ -25,7 +24,6 @@ public final class StateMapSupport {
                 ? (NavigableMap<K, V>) navigable : new TreeMap<>(values);
         return new FrozenMap<>(sorted);
     }
-
     public static boolean isFrozen(Map<?, ?> values) { return values instanceof FrozenMap<?, ?>; }
 
     /** 保留原表身份的只读入口外壳。 */

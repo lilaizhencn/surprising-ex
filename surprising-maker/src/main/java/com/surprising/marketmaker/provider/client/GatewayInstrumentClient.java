@@ -21,12 +21,10 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class GatewayInstrumentClient implements InstrumentRpcApi {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
-
     private final String baseUrl;
     private final String internalToken;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
-
     public GatewayInstrumentClient(
             @Value("${surprising.clients.instrument.base-url:${surprising.clients.gateway.url:http://127.0.0.1:9094}}") String baseUrl,
             @Value("${surprising.market-maker.internal-service-token:}") String internalToken,
@@ -38,13 +36,11 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
                 .connectTimeout(Duration.ofSeconds(1))
                 .build();
     }
-
     @Override
     public InstrumentResponse latest(int instrumentId, ProductLine productLine) {
         return get("/internal/v1/instruments/latest?instrumentId=" + instrumentId
                 + "&productLine=" + encode(productLine.name()), InstrumentResponse.class);
     }
-
     @Override
     public InstrumentQueryResponse list(ProductLine productLine, InstrumentType type, InstrumentStatus status) {
         StringBuilder path = new StringBuilder("/internal/v1/instruments/list");
@@ -54,19 +50,15 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         if (status != null) { path.append(sep).append("status=").append(encode(status.name())); }
         return get(path.toString(), InstrumentQueryResponse.class);
     }
-
     @Override
     public InstrumentTradeEncoding tradeEncoding(ProductLine productLine, int instrumentId, long changeId) {
         return get("/internal/v1/instruments/trade-encoding?productLine=" + encode(productLine.name())
                 + "&instrumentId=" + instrumentId + "&changeId=" + changeId, InstrumentTradeEncoding.class);
     }
-
     @Override
     public InstrumentSnapshotResponse snapshot(ProductLine productLine) {
-        return get("/internal/v1/instruments/snapshot?productLine=" + encode(productLine.name()),
-                InstrumentSnapshotResponse.class);
+        return get("/internal/v1/instruments/snapshot?productLine=" + encode(productLine.name()), InstrumentSnapshotResponse.class);
     }
-
     private <T> T get(String path, Class<T> type) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(REQUEST_TIMEOUT)
@@ -83,6 +75,5 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
             throw new IllegalStateException("Instrument RPC failed path=" + path + ": " + ex.getMessage(), ex);
         }
     }
-
     private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
 }

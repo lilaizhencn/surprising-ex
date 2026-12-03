@@ -5,8 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** Valkey 中的 API Key（auth:apikey:{apiKey}）；密钥只存加密后的密文，永不过期。 */
-public record ApiKeyState(String apiKey, UUID apiKeyId, long userId, String permissions, String ipAllowlist,
-                          String secretCiphertext) {
+public record ApiKeyState(String apiKey, UUID apiKeyId, long userId, String permissions, String ipAllowlist, String secretCiphertext) {
     Map<String, String> toFields() {
         var fields = new HashMap<String, String>();
         fields.put("id", apiKeyId.toString());
@@ -16,7 +15,6 @@ public record ApiKeyState(String apiKey, UUID apiKeyId, long userId, String perm
         fields.put("secret", secretCiphertext);
         return fields;
     }
-
     static ApiKeyState fromFields(String apiKey, Map<String, String> fields) {
         return new ApiKeyState(apiKey, UUID.fromString(fields.get("id")), Long.parseLong(fields.get("uid")),
                 fields.get("permissions"), fields.get("ipAllowlist"), fields.get("secret"));

@@ -13,16 +13,13 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class OfflineReplayMain {
     private static final int MAX_MESSAGE_LENGTH = 16 * 1024 * 1024;
-
     private OfflineReplayMain() {}
-
     public static void main(String[] args) throws Exception {
         CoreGuards.rejectIf(args.length != 2, "usage: OfflineReplayMain <PRODUCT_LINE> <length-prefixed-log>");
         ProductLine productLine = ProductLine.requireExternalCode(args[0]);
         long messages = 0;
         try (TradingCore state = new TradingCore(productLine);
-                DataInputStream input = new DataInputStream(new BufferedInputStream(
-                        Files.newInputStream(Path.of(args[1]))))) {
+                DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(Path.of(args[1]))))) {
             while (true) {
                 int length;
                 try {
@@ -55,12 +52,10 @@ public final class OfflineReplayMain {
                 }
                 messages++;
             }
-            log.info("{}", String.format(java.util.Locale.ROOT,
-                    "productLine=%s messages=%d appliedCommandCount=%d stateHash=%016x%n",
+            log.info("{}", String.format(java.util.Locale.ROOT, "productLine=%s messages=%d appliedCommandCount=%d stateHash=%016x%n",
                     productLine, messages, state.appliedCommandCount(), state.stateHash()).stripTrailing());
         }
     }
-
     private static void drainMatching(TradingCore state, int pendingBefore, CoreMessage message, long position) {
         long deadline = System.nanoTime() + 30_000_000_000L;
         while (state.pendingMatching().size() > pendingBefore) {
@@ -72,7 +67,6 @@ public final class OfflineReplayMain {
             if (completed == 0) java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
         }
     }
-
     private static void drainQuery(TradingCore state, java.util.UUID queryId) {
         CoreResponse result = null;
         long deadline = System.nanoTime() + 30_000_000_000L;

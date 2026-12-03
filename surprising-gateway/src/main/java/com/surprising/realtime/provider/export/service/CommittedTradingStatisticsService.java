@@ -28,11 +28,8 @@ public class CommittedTradingStatisticsService {
     private final CommandStatisticsRepository commandStatistics;
     private final StatisticsSnapshotRepository snapshots;
     private final CommittedExecutionRepository executions;
-
     public static final List<Integer> WINDOWS = List.of(60,360,1440,10080);
-
-    public CommittedTradingStatisticsService(
-            StatisticsCursorRepository cursors, CommandStatisticsRepository commandStatistics,
+    public CommittedTradingStatisticsService(StatisticsCursorRepository cursors, CommandStatisticsRepository commandStatistics,
             StatisticsSnapshotRepository snapshots, CommittedExecutionRepository executions,
             @org.springframework.beans.factory.annotation.Qualifier("committedProjectionTransactions") TransactionTemplate transaction) {
         this.cursors = cursors; this.commandStatistics = commandStatistics;
@@ -58,7 +55,6 @@ public class CommittedTradingStatisticsService {
         commandStatistics.add(product, buckets);
         if(ordered.lastKey()>cursor)cursors.advance(product, ordered.lastKey());
     }
-
     public void publish(ProductLine product,CommittedTradingActivity activity,long position,long now) {
         transaction.executeWithoutResult(tx->{
             var storedCursors=cursors.current(product);
@@ -74,7 +70,6 @@ public class CommittedTradingStatisticsService {
             commandStatistics.prune(product,now/60000*60000-8*86400000L);
         });
     }
-
     private Map<String,Object> window(ProductLine product,CommittedTradingActivity activity,long position,long now,long from,int minutes) {
         var breakdown=commandStatistics.breakdown(product,from);
         BigInteger commands=BigInteger.ZERO,rejected=BigInteger.ZERO,submitted=BigInteger.ZERO,orderRejected=BigInteger.ZERO;

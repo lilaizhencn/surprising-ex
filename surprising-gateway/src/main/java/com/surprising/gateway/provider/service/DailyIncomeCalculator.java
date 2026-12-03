@@ -3,8 +3,7 @@ package com.surprising.gateway.provider.service;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -16,7 +15,6 @@ import java.util.Objects;
  */
 public final class DailyIncomeCalculator {
     private DailyIncomeCalculator() {}
-
     public static Income calculate(Instant start, Instant asOf, BigDecimal openingEquity,
                                    BigDecimal closingEquity, List<ExternalFlow> flows) {
         Objects.requireNonNull(start, "period start is required");
@@ -48,7 +46,6 @@ public final class DailyIncomeCalculator {
                 : income.multiply(BigDecimal.valueOf(100)).divide(weightedCapital, MathContext.DECIMAL128);
         return new Income(income, percent, netFlows);
     }
-
     public record ExternalFlow(String referenceId, Instant occurredAt, BigDecimal value) {}
     public record Income(BigDecimal amount, BigDecimal percent, BigDecimal netExternalFlows) {}
 }

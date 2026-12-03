@@ -3,8 +3,7 @@ package com.surprising.gateway.provider.support;
 import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.function.LongSupplier;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.scheduling.TaskScheduler;
@@ -13,29 +12,23 @@ import org.springframework.scheduling.TaskScheduler;
 public abstract class DynamicIntervalScheduling implements SmartLifecycle {
     private final List<Job> jobs = new ArrayList<>();
     private volatile boolean running;
-
     protected final void addJob(TaskScheduler scheduler, Runnable action, LongSupplier delayMillis) {
         jobs.add(new Job(scheduler, action, delayMillis));
     }
-
     protected final void refreshJobs() { jobs.forEach(Job::refresh); }
-
     @Override
     public synchronized void start() {
         if (running) return;
         jobs.forEach(Job::start);
         running = true;
     }
-
     @Override
     public synchronized void stop() {
         running = false;
         jobs.forEach(Job::stop);
     }
-
     @Override
     public boolean isRunning() { return running; }
-
     private static final class Job {
         private final TaskScheduler scheduler;
         private final Runnable action;

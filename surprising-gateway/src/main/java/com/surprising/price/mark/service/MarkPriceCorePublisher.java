@@ -4,19 +4,15 @@ import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand;
 import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,7 +21,6 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public final class MarkPriceCorePublisher implements AutoCloseable {
     private static final long FAILURE_LOG_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1);
-
     private final AeronClientPool clients;
     private final Transport transport;
     private final ExecutorService executor;
@@ -36,20 +31,17 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
     private final AtomicLong nextFailureLogNanos = new AtomicLong();
     private final AtomicBoolean draining = new AtomicBoolean();
     private final AtomicBoolean closed = new AtomicBoolean();
-
     MarkPriceCorePublisher(Transport transport) {
         this.clients = null;
         this.transport = Objects.requireNonNull(transport, "transport");
         this.executor = newExecutor();
     }
-
     @Autowired
     public MarkPriceCorePublisher(AeronClientPool clients) {
         this.clients = Objects.requireNonNull(clients, "clients");
         this.transport = null;
         this.executor = newExecutor();
     }
-
     public void publish(MarkPriceEvent event) {
         if (event == null || closed.get()) { return; }
         Objects.requireNonNull(event.publishedAt(), "mark price publishedAt is required");
@@ -58,9 +50,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
         publishGeneration.incrementAndGet();
         scheduleDrain();
     }
-
     int pendingCount() { return pendingBySymbol.size(); }
-
     private void scheduleDrain() {
         if (!draining.compareAndSet(false, true)) { return; }
         try {
@@ -70,7 +60,6 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
             log.error("Unable to schedule mark price Aeron publication", exception);
         }
     }
-
     private void drain() {
         long generationAtStart = publishGeneration.get();
         try {
@@ -108,20 +97,16 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
             if (publishGeneration.get() != generationAtStart && !pendingBySymbol.isEmpty()) { scheduleDrain(); }
         }
     }
-
     private boolean sendAsync(MarkPriceEvent event) {
         byte[] payload = TradingCommandCodec.encodeApplyMarkPrice(toCommand(event), event.productLine());
         UUID commandId = markPriceCommandId(event);
         if (inFlightByCommandId.putIfAbsent(commandId, event) != null) { return true; }
-        boolean queued = clients.commandOneWay(CoreMessageType.APPLY_MARK_PRICE, commandId, 0, payload,
-                orderCheckCallback);
+        boolean queued = clients.commandOneWay(CoreMessageType.APPLY_MARK_PRICE, commandId, 0, payload, orderCheckCallback);
         if (!queued) { inFlightByCommandId.remove(commandId, event); }
         return queued;
     }
-
     static ApplyMarkPriceCommand toCommand(MarkPriceEvent event) {
-        long publishedAt = Objects.requireNonNull(event.publishedAt(),
-                "mark price publishedAt is required").toEpochMilli();
+        long publishedAt = Objects.requireNonNull(event.publishedAt(), "mark price publishedAt is required").toEpochMilli();
         long last = optionalPriceTicks(event, event.lastTradePrice());
         if (event.productLine() != com.surprising.product.api.ProductLine.OPTION) {
             return new ApplyMarkPriceCommand(event.instrumentId(), event.markPriceTicks(),
@@ -131,20 +116,14 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                 priceTicks(event, event.indexPrice()), priceTicks(event, event.sameExpiryForwardPrice()),
                 event.sequence(), publishedAt, last);
     }
-
     private static long optionalPriceTicks(MarkPriceEvent event, java.math.BigDecimal price) {
         return price == null || price.signum() <= 0 ? 0 : priceTicks(event, price);
     }
-
     private static long priceTicks(MarkPriceEvent event, java.math.BigDecimal price) {
-        if (price == null || price.signum() <= 0 || event.markPrice() == null
-                || event.markPrice().signum() <= 0) {
-            throw new IllegalArgumentException("index and forward prices are required");
-        }
+        Guards.rejectIf(price == null || price.signum() <= 0 || event.markPrice() == null || event.markPrice().signum() <= 0, "index and forward prices are required");
         return price.multiply(java.math.BigDecimal.valueOf(event.markPriceTicks()))
                 .divide(event.markPrice(), 0, RoundingMode.HALF_UP).longValueExact();
     }
-
     private void onOrderCheck(UUID commandId, AeronClientPool.TryCommandResult result) {
         MarkPriceEvent event = inFlightByCommandId.remove(commandId);
         if (event == null) { return; }
@@ -155,12 +134,10 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                     event.instrumentId(), event.sequence(), result);
         }
     }
-
     private static UUID markPriceCommandId(MarkPriceEvent event) {
         return UUID.nameUUIDFromBytes(("MARK_PRICE:" + event.instrumentId() + ':' + event.sequence())
                 .getBytes(StandardCharsets.UTF_8));
     }
-
     private static ExecutorService newExecutor() {
         return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), runnable -> {
             Thread thread = new Thread(runnable, "price-mark-core-publisher");
@@ -168,13 +145,11 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
             return thread;
         }, new ThreadPoolExecutor.AbortPolicy());
     }
-
     private boolean shouldLogFailure() {
         long now = System.nanoTime();
         long next = nextFailureLogNanos.get();
         return now >= next && nextFailureLogNanos.compareAndSet(next, now + FAILURE_LOG_INTERVAL_NANOS);
     }
-
     @Override
     @PreDestroy
     public void close() {
@@ -191,7 +166,6 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
         }
         if (transport != null) { transport.close(); }
     }
-
     @FunctionalInterface
     interface Transport {
         boolean trySend(MarkPriceEvent event);

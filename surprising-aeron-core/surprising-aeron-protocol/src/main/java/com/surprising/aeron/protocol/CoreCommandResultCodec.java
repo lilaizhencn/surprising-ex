@@ -9,21 +9,17 @@ public final class CoreCommandResultCodec {
     private static final int VERSION = 5;
     private static final int EXECUTION_LENGTH = Long.BYTES * 6;
     private static final int MAX_ITEMS = 100_000;
-
     private CoreCommandResultCodec() {}
-
     public static byte[] encode(CoreCommandResultView result) {
         CoreGuards.rejectIf(result == null, "command result is required");
         return encode(result.orders(), result.executions());
     }
-
     public static byte[] encode(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions) {
         int length = encodedLength(orders, executions);
         byte[] result = new byte[length];
         encodeInto(orders, executions, result, 0);
         return result;
     }
-
     public static int encodedLength(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions) {
         CoreGuards.rejectIf(orders == null || executions == null, "command result fields are required");
         CoreGuards.rejectIf(orders.size() > MAX_ITEMS || executions.size() > MAX_ITEMS, "command result is too large");
@@ -35,7 +31,6 @@ public final class CoreCommandResultCodec {
         length = Math.addExact(length, Integer.BYTES);
         return Math.addExact(length, Math.multiplyExact(executions.size(), EXECUTION_LENGTH));
     }
-
     public static int encodeInto(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions,
                                  byte[] destination, int offset) {
         CoreGuards.rejectIf(destination == null || offset < 0, "command result fields are required");
@@ -51,25 +46,21 @@ public final class CoreCommandResultCodec {
                 .putLong(e.takerUserId()).putLong(e.makerUserId()).putLong(e.priceTicks()).putLong(e.quantitySteps()));
         return length;
     }
-
     public static byte[] encodeSingleOrder(CoreOrderStateSource order) {
         byte[] result = new byte[encodedSingleOrderLength(order)];
         encodeSingleOrderInto(order, result, 0);
         return result;
     }
-
     public static int encodedSingleOrderLength(CoreOrderStateSource order) {
         CoreGuards.rejectIf(order == null, "command result order is required");
         return Math.addExact(Integer.BYTES * 5, CoreStateQueryCodec.encodedOrderStateLength(order));
     }
-
     public static int encodeSingleOrderInto(CoreOrderStateSource order, byte[] destination, int offset) {
         CoreGuards.rejectIf(order == null || destination == null || offset < 0, "command result fields are required");
         int length = encodedSingleOrderLength(order);
         CoreGuards.rejectIf(offset > destination.length - length, "command result destination is too small");
         return encodeSingleOrderInto(order, ByteBuffer.wrap(destination, offset, length));
     }
-
     public static int encodeSingleOrderInto(CoreOrderStateSource order, ByteBuffer buffer) {
         int length = encodedSingleOrderLength(order);
         CoreGuards.rejectIf(buffer == null || buffer.isReadOnly() || buffer.remaining() < length, "command result destination is too small or not writable");
@@ -79,7 +70,6 @@ public final class CoreCommandResultCodec {
         buffer.putInt(0);
         return length;
     }
-
     public static CoreCommandResultView decode(byte[] encoded) {
         if (encoded == null) throw new ProtocolException("command result is required");
         ByteBuffer buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
@@ -107,7 +97,6 @@ public final class CoreCommandResultCodec {
         }
         return new CoreCommandResultView(orderViews, executions);
     }
-
     private static void requireRemaining(ByteBuffer buffer, int length) {
         if (buffer.remaining() < length) throw new ProtocolException("truncated command result");
     }

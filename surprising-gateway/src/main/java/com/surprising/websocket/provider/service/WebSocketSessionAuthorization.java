@@ -15,13 +15,11 @@ public final class WebSocketSessionAuthorization {
     private final SubscriptionRegistry registry;
     private final WebSocketAuthenticator authenticator;
     private final java.util.Optional<C2cChatRealtime> chat;
-
     public WebSocketSessionAuthorization(SubscriptionRegistry registry, WebSocketAuthenticator authenticator, java.util.Optional<C2cChatRealtime> chat) {
         this.registry = registry;
         this.authenticator = authenticator;
         this.chat = chat;
     }
-
     public void revalidate(ClientConnection connection) {
         String token = connection.accessToken();
         String apiKey = connection.apiKey();

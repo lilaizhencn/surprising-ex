@@ -6,8 +6,7 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.LongSupplier;
-import java.util.function.Supplier;
+import java.util.function.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +20,6 @@ public class AuthState {
     public static final String INVALIDATE_CHANNEL = "auth:invalidate";
     private static final Logger log = LoggerFactory.getLogger(AuthState.class);
     private static final int MAX_LOCAL_ENTRIES = 100_000;
-
     private final AuthStateBackend backend;
     private final GatewayProperties properties;
     private final LongSupplier clock;
@@ -29,19 +27,16 @@ public class AuthState {
     private final LocalCache<UserState> users = new LocalCache<>();
     private final LocalCache<ApiKeyState> apiKeys = new LocalCache<>();
     private final LocalCache<Long> telegramIds = new LocalCache<>();
-
     @Autowired
     public AuthState(AuthStateBackend backend, GatewayProperties properties) {
         this(backend, properties, System::currentTimeMillis);
     }
-
     public AuthState(AuthStateBackend backend, GatewayProperties properties, LongSupplier clock) {
         this.backend = backend;
         this.properties = properties;
         this.clock = clock;
         backend.subscribe(INVALIDATE_CHANNEL, this::onInvalidate);
     }
-
     public SessionState session(long sessionId) {
         String key = sessionKey(sessionId);
         SessionState state = lookup(sessions, key, () -> {
@@ -66,19 +61,15 @@ public class AuthState {
             return state;
         }
     }
-
     public void startSession(SessionState state, Duration ttl) {
         String key = sessionKey(state.sessionId());
         backend.hashPut(key, state.toFields(), ttl);
         sessions.remove(key);
     }
-
     public void replaceSession(SessionState state, Duration ttl) {
         putAndBroadcast(sessions, sessionKey(state.sessionId()), state.toFields(), ttl, "session:" + state.sessionId());
     }
-
     public boolean sessionExists(long sessionId) { return backend.exists(sessionKey(sessionId)); }
-
     public void endSessions(Collection<Long> sessionIds) {
         if (sessionIds.isEmpty()) return;
         backend.delete(sessionIds.stream().map(AuthState::sessionKey).toArray(String[]::new));
@@ -87,7 +78,6 @@ public class AuthState {
             broadcast("session:" + sid);
         }
     }
-
     public UserState user(long userId) {
         String key = userKey(userId);
         return lookup(users, key, () -> {
@@ -95,16 +85,12 @@ public class AuthState {
             return f.isEmpty() ? null : UserState.fromFields(userId, f);
         });
     }
-
     public void putUser(UserState state) {
         Duration ttl = (state.hasApiKey() || state.telegramBound()) ? null : properties.getSecurity().getSessionTtl();
         putAndBroadcast(users, userKey(state.userId()), state.toFields(), ttl, "user:" + state.userId());
     }
-
     public void deleteUser(long userId) { deleteAndBroadcast(users, userKey(userId), "user:" + userId); }
-
     public boolean userExists(long userId) { return backend.exists(userKey(userId)); }
-
     public ApiKeyState apiKey(String apiKey) {
         String key = apiKeyKey(apiKey);
         return lookup(apiKeys, key, () -> {
@@ -112,15 +98,11 @@ public class AuthState {
             return f.isEmpty() ? null : ApiKeyState.fromFields(apiKey, f);
         });
     }
-
     public void putApiKey(ApiKeyState state) {
         putAndBroadcast(apiKeys, apiKeyKey(state.apiKey()), state.toFields(), null, "apikey:" + state.apiKey());
     }
-
     public void deleteApiKey(String apiKey) { deleteAndBroadcast(apiKeys, apiKeyKey(apiKey), "apikey:" + apiKey); }
-
     public boolean apiKeyExists(String apiKey) { return backend.exists(apiKeyKey(apiKey)); }
-
     public Long telegramUserId(String subject) {
         Guards.requireNonBlank(subject, "telegram subject is required");
         String key = telegramKey(subject);
@@ -129,32 +111,26 @@ public class AuthState {
             return uid == null ? null : Long.parseLong(uid);
         });
     }
-
     public void putTelegramIdentity(String subject, long userId) {
         putAndBroadcast(telegramIds, telegramKey(subject), Map.of("uid", Long.toString(userId)), null, "telegram:" + subject);
     }
-
     public void deleteTelegramIdentity(String subject) {
         deleteAndBroadcast(telegramIds, telegramKey(subject), "telegram:" + subject);
     }
-
     static String sessionKey(long sessionId) { return "auth:session:" + sessionId; }
     static String userKey(long userId) { return "auth:user:" + userId; }
     static String apiKeyKey(String apiKey) { return "auth:apikey:" + apiKey; }
     static String telegramKey(String subject) { return "auth:telegram:" + subject; }
-
     private void putAndBroadcast(LocalCache<?> cache, String key, Map<String, String> fields, Duration ttl, String channelMsg) {
         backend.hashPut(key, fields, ttl);
         cache.remove(key);
         broadcast(channelMsg);
     }
-
     private void deleteAndBroadcast(LocalCache<?> cache, String key, String channelMsg) {
         backend.delete(key);
         cache.remove(key);
         broadcast(channelMsg);
     }
-
     private <V> V lookup(LocalCache<V> cache, String key, Supplier<V> remote) {
         long now = clock.getAsLong();
         long staleTtl = properties.getSecurity().getAuthLocalStaleTtl().toMillis();
@@ -178,7 +154,6 @@ public class AuthState {
             throw ex;
         }
     }
-
     private void broadcast(String message) {
         try {
             backend.publish(INVALIDATE_CHANNEL, message);
@@ -186,7 +161,6 @@ public class AuthState {
             log.warn("auth invalidation broadcast failed; other nodes expire local cache by TTL: {}", message);
         }
     }
-
     private void onInvalidate(String message) {
         int split = message.indexOf(':');
         if (split < 0) return;
@@ -199,7 +173,6 @@ public class AuthState {
             default -> {}
         }
     }
-
     private static final class LocalCache<V> {
         private static final class Entry<V> {
             final V value;

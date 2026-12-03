@@ -8,16 +8,12 @@ import java.util.List;
 import java.util.Map;
 
 /** WebSocket depth protocol: absolute quantities at changed prices, zero removes a level. */
-public record DepthUpdate(String updateType, String sequence, String previousSequence,
-                          int depth, List<Level> bids, List<Level> asks) {
+public record DepthUpdate(String updateType, String sequence, String previousSequence, int depth, List<Level> bids, List<Level> asks) {
     public static final int DEFAULT_DEPTH = 50;
-
     public record Level(long priceTicks, long quantitySteps, long orderCount) {}
-
     public static DepthUpdate between(CoreOrderBookView previous, CoreOrderBookView current) {
         return between(previous, current, DEFAULT_DEPTH);
     }
-
     public static DepthUpdate between(CoreOrderBookView previous, CoreOrderBookView current, int maxDepth) {
         int limit = Math.max(1, Math.min(maxDepth, DEFAULT_DEPTH));
         List<CoreBookLevelView> prevBids = topLevels(previous, CoreOrderSide.BUY, limit);
@@ -26,12 +22,9 @@ public record DepthUpdate(String updateType, String sequence, String previousSeq
         List<CoreBookLevelView> currAsks = topLevels(current, CoreOrderSide.SELL, limit);
         List<Level> bids = diffSide(prevBids, currBids, true);
         List<Level> asks = diffSide(prevAsks, currAsks, false);
-        return new DepthUpdate(previous == null ? "SNAPSHOT" : "DELTA",
-                Long.toString(current.exportSequence()),
-                previous == null ? null : Long.toString(previous.exportSequence()),
-                limit, List.copyOf(bids), List.copyOf(asks));
+        return new DepthUpdate(previous == null ? "SNAPSHOT" : "DELTA", Long.toString(current.exportSequence()),
+                previous == null ? null : Long.toString(previous.exportSequence()), limit, List.copyOf(bids), List.copyOf(asks));
     }
-
     private static List<CoreBookLevelView> topLevels(CoreOrderBookView view, CoreOrderSide side, int limit) {
         if (view == null || view.levels().isEmpty()) { return List.of(); }
         List<CoreBookLevelView> sideLevels = new ArrayList<>();
@@ -44,7 +37,6 @@ public record DepthUpdate(String updateType, String sequence, String previousSeq
                 : Comparator.comparingLong(CoreBookLevelView::priceTicks));
         return sideLevels.size() <= limit ? sideLevels : sideLevels.subList(0, limit);
     }
-
     private static List<Level> diffSide(List<CoreBookLevelView> previous, List<CoreBookLevelView> current, boolean descending) {
         if (previous.isEmpty()) {
             if (current.isEmpty()) return List.of();

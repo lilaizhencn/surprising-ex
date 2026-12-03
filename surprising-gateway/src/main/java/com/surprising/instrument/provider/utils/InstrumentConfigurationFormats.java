@@ -10,7 +10,6 @@ import java.util.Set;
 /** 配置表示格式的纯校验。HTTP入口先检查；内部安装/持久化配置复用时不依赖Controller。 */
 public final class InstrumentConfigurationFormats {
     private InstrumentConfigurationFormats() {}
-
     public static void validate(InstrumentUpsertRequest request) {
         Guards.requireNonNull(request, "instrument configuration is required");
         requireSymbol(request.symbol());
@@ -35,16 +34,11 @@ public final class InstrumentConfigurationFormats {
             }
         }
     }
-
     private static void validateSource(IndexSourceConfig source) {
         requireUrl("index source baseUrl", source.baseUrl(), Set.of("https", "http"));
         Guards.rejectIf(source.path() == null || !source.path().startsWith("/") || source.path().startsWith("//"), "index source path must start with a single slash");
-        if (Guards.isBlank(source.sourceSymbol())
-                || Guards.isBlank(source.parser()))
-            throw new IllegalArgumentException("index source symbol and parser are required");
-        if (Guards.isBlank(source.quoteCurrency())
-                || Guards.isBlank(source.targetQuoteCurrency()))
-            throw new IllegalArgumentException("index source quote currencies are required");
+        Guards.rejectIf(Guards.isBlank(source.sourceSymbol()) || Guards.isBlank(source.parser()), "index source symbol and parser are required");
+        Guards.rejectIf(Guards.isBlank(source.quoteCurrency()) || Guards.isBlank(source.targetQuoteCurrency()), "index source quote currencies are required");
         requireParser(source.parser());
         if (!source.quoteCurrency().equalsIgnoreCase(source.targetQuoteCurrency())) {
             requireUrl("conversionBaseUrl", source.conversionBaseUrl(), Set.of("https", "http"));
@@ -56,34 +50,25 @@ public final class InstrumentConfigurationFormats {
         if (source.websocketEnabled()) {
             requireParser(source.websocketParser());
             requireUrl("index source websocketUrl", source.websocketUrl(), Set.of("wss", "ws"));
-            if (Guards.isBlank(source.websocketParser())
-                    || Guards.isBlank(source.websocketSubscribeMessage()))
-                throw new IllegalArgumentException("WebSocket parser and subscription message are required");
+            Guards.rejectIf(Guards.isBlank(source.websocketParser()) || Guards.isBlank(source.websocketSubscribeMessage()), "WebSocket parser and subscription message are required");
             try { new tools.jackson.databind.ObjectMapper().readTree(source.websocketSubscribeMessage()); }
             catch (RuntimeException error) { throw new IllegalArgumentException("WebSocket subscription message must be valid JSON"); }
         }
         Guards.rejectIf(source.conversionMode() == null || !Set.of("DISCOUNT", "DISABLE").contains(source.conversionMode()), "conversionMode must be DISCOUNT or DISABLE");
-        if (source.conversionOperation() == null || !Set.of("MULTIPLY", "DIVIDE").contains(source.conversionOperation()))
-            throw new IllegalArgumentException("conversionOperation must be MULTIPLY or DIVIDE");
+        Guards.rejectIf(source.conversionOperation() == null || !Set.of("MULTIPLY", "DIVIDE").contains(source.conversionOperation()), "conversionOperation must be MULTIPLY or DIVIDE");
         Guards.requireNonBlank(source.source(), "index source name is required");
     }
-
     private static void requireParser(String parser) {
-        if (parser == null || !Set.of("BINANCE_BOOK_TICKER", "OKX_TICKER", "OKX_INDEX_TICKER",
-                "BYBIT_TICKER", "COINBASE_TICKER", "KRAKEN_TICKER", "OPTION_RISK_TICKER").contains(parser))
-            throw new IllegalArgumentException("unsupported index source parser: " + parser);
+        Guards.rejectIf(parser == null || !Set.of("BINANCE_BOOK_TICKER", "OKX_TICKER", "OKX_INDEX_TICKER", "BYBIT_TICKER", "COINBASE_TICKER", "KRAKEN_TICKER", "OPTION_RISK_TICKER").contains(parser), "unsupported index source parser: " + parser);
     }
-
     private static void requirePrecision(String name, int value) {
         Guards.rejectIf(value < 0 || value > 18, name + " must be in [0,18]");
     }
-
     private static void requireChoices(String name, List<String> values, Set<String> allowed) {
         if (Guards.isEmpty(values) || values.stream().anyMatch(v -> v == null || !allowed.contains(v))
                 || new HashSet<>(values).size() != values.size())
             throw new IllegalArgumentException(name + " must contain unique supported values: " + allowed);
     }
-
     private static void requireUrl(String name, String value, Set<String> schemes) {
         try {
             var uri = java.net.URI.create(value);
@@ -93,13 +78,11 @@ public final class InstrumentConfigurationFormats {
             throw new IllegalArgumentException(name + " must be an absolute URL using " + schemes);
         }
     }
-
     private static void requireSymbol(String symbol) {
         if (symbol == null || symbol.endsWith("-SWAP") || !symbol.matches("[A-Z0-9][A-Z0-9_-]{1,63}")) {
             throw new IllegalArgumentException("invalid symbol: " + symbol);
         }
     }
-
     private static void requirePositive(String name, long value) {
         Guards.rejectIf(value <= 0, name + " must be positive");
     }

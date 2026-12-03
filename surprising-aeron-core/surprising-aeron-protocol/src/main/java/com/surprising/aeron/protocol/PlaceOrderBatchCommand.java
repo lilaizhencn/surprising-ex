@@ -5,11 +5,9 @@ import java.util.List;
 public final class PlaceOrderBatchCommand {
     private final List<PlaceOrderCommand> orders;
     private final OrderSlots slots;
-
     public static final int WIRE_VERSION = 1;
     public static final int MAX_ORDERS = 20;
     public static final int MAX_ITEMS = MAX_ORDERS;
-
     public PlaceOrderBatchCommand(List<PlaceOrderCommand> orders) {
         slots = null;
         CoreGuards.rejectIf(orders == null || orders.isEmpty() || orders.size() > MAX_ORDERS, "invalid place order batch");
@@ -22,7 +20,6 @@ public final class PlaceOrderBatchCommand {
         }
         this.orders = List.of(array);
     }
-
     private PlaceOrderBatchCommand() { slots = new OrderSlots(); orders = slots; }
     public static PlaceOrderBatchCommand commandSlot() { return new PlaceOrderBatchCommand(); }
     public List<PlaceOrderCommand> orders() { return orders; }
@@ -54,6 +51,5 @@ public final class PlaceOrderBatchCommand {
     @Override public boolean equals(Object other) { return other instanceof PlaceOrderBatchCommand value && orders.equals(value.orders); }
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "PlaceOrderBatchCommand[orders=" + orders + "]"; }
-
     public List<PlaceOrderCommand> items() { return orders; }
 }

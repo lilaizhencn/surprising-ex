@@ -9,7 +9,6 @@ public final class CandleStores {
     public static final String ROLLUP_STORE = "candlestick-rollups";
     public static final String ROLLUP_SEEN_STORE = "candlestick-rollup-seen-minutes";
     public static final String ROLLUP_WATERMARK_STORE = "candlestick-rollup-watermarks";
-
     private CandleStores() {
     }
 }

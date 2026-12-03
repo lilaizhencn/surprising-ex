@@ -10,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class ProductLineLifecycleQaMain {
     private ProductLineLifecycleQaMain() {}
-
     public static void main(String[] args) throws Exception {
         String manifestValue = requiredProperty("surprising.aeron.lifecycle-manifest");
         System.setProperty("surprising.aeron.w4-manifest", manifestValue);
@@ -24,7 +23,6 @@ public final class ProductLineLifecycleQaMain {
         Files.write(manifest, normalized, StandardCharsets.UTF_8);
         log.info("PRODUCT_LINE_TEST=PASS path={}", manifest);
     }
-
     private static String requiredProperty(String name) {
         String value = System.getProperty(name, "").trim();
         CoreGuards.rejectIf(value.isEmpty(), "missing property: " + name);

@@ -29,7 +29,6 @@ public final class TradeSettlementPlan {
         rejectedTaker = rejected;
         return this;
     }
-
     @Getter
     private long coreSequence;
     @Getter
@@ -58,9 +57,7 @@ public final class TradeSettlementPlan {
     private int directTakerSymbolId;
     private CoreInstrument directTakerInstrument;
     private final LongHashSet directOrderKeys = new LongHashSet();
-
     public TradeSettlementPlan() { orderIds = new long[8]; preCancellationOrderIds = NO_ORDERS; matcherEvents = List.of(); }
-
     public void clearReferences() {
         matcherEvents = List.of(); completedTrigger = null; preCancellationOrderIds = NO_ORDERS;
         preCancellationSize = 0;
@@ -70,21 +67,18 @@ public final class TradeSettlementPlan {
         directTakerSymbolId = 0;
         directTakerInstrument = null;
     }
-
     void buildDirectNative(long sequence, Order taker, CoreInstrument instrument,
                            exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
         buildDirectNative(sequence, taker.orderId(), taker.userId(), taker.side(), taker.symbolId(),
                 taker.instrument(), taker.remainingQuantitySteps(), taker, result, accountBook);
     }
-
     void buildDirectNative(long sequence, long userId, ResolvedPlaceOrder taker, CoreInstrument instrument,
                            exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(userId <= 0 || taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
         buildDirectNative(sequence, taker.orderId(), userId, taker.side(), taker.symbolId(),
                 taker.instrument(), taker.quantitySteps(), null, result, accountBook);
     }
-
     private void buildDirectNative(long sequence, long orderId, long userId,
                                    com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, int symbolId,
                                    CoreInstrument takerInstrument, long remainingQuantity, Order taker,
@@ -113,10 +107,7 @@ public final class TradeSettlementPlan {
                 MatcherEvent event = matcherEvents.get(index);
                 CoreGuards.rejectIf(event == null, "missing matcher event");
                 if (event.eventType() != MatcherEventType.TRADE) continue;
-                if (event.price() <= 0 || event.size() <= 0 || event.matchedOrderId() <= 0
-                        || event.matchedOrderUid() <= 0
-                        || (event.matchedOrderUid() == activeUserId && !accountBook.selfTradeAllowed(activeUserId)))
-                    throw new IllegalStateException("invalid direct fill identity or quantity");
+                CoreGuards.rejectStateIf(event.price() <= 0 || event.size() <= 0 || event.matchedOrderId() <= 0 || event.matchedOrderUid() <= 0 || (event.matchedOrderUid() == activeUserId && !accountBook.selfTradeAllowed(activeUserId)), "invalid direct fill identity or quantity");
                 remaining = Math.subtractExact(remaining, event.size());
                 CoreGuards.rejectStateIf(remaining < 0, "fill exceeds admitted taker quantity");
                 count = addUniqueLinear(orderIds, count, event.matchedOrderId());
@@ -135,10 +126,7 @@ public final class TradeSettlementPlan {
                 MatcherEvent event = matcherEvents.get(index);
                 CoreGuards.rejectIf(event == null, "missing matcher event");
                 if (event.eventType() != MatcherEventType.TRADE) continue;
-                if (event.price() <= 0 || event.size() <= 0 || event.matchedOrderId() <= 0
-                        || event.matchedOrderUid() <= 0
-                        || (event.matchedOrderUid() == activeUserId && !accountBook.selfTradeAllowed(activeUserId)))
-                    throw new IllegalStateException("invalid direct fill identity or quantity");
+                CoreGuards.rejectStateIf(event.price() <= 0 || event.size() <= 0 || event.matchedOrderId() <= 0 || event.matchedOrderUid() <= 0 || (event.matchedOrderUid() == activeUserId && !accountBook.selfTradeAllowed(activeUserId)), "invalid direct fill identity or quantity");
                 remaining = Math.subtractExact(remaining, event.size());
                 CoreGuards.rejectStateIf(remaining < 0, "fill exceeds admitted taker quantity");
                 orderCount = addUnique(keys, orderIds, orderCount, event.matchedOrderId());
@@ -149,7 +137,6 @@ public final class TradeSettlementPlan {
             indexLaneEvents(accountBook);
         } finally { keys.clear(); }
     }
-
     private static int addUniqueLinear(long[] values, int size, long value) {
         for (int i = 0; i < size; i++) {
             if (values[i] == value) return size;
@@ -157,15 +144,12 @@ public final class TradeSettlementPlan {
         values[size] = value;
         return size + 1;
     }
-
     private static int addUnique(LongHashSet unique, long[] values, int size, long value) {
         if (!unique.add(value)) return size;
         values[size] = value;
         return size + 1;
     }
-
-    void buildDirectNativeCancellation(long sequence, long userId, long orderId,
-                                       exchange.core2.core.common.MatcherResult result,
+    void buildDirectNativeCancellation(long sequence, long userId, long orderId, exchange.core2.core.common.MatcherResult result,
                                        AccountBook accountBook) {
         CoreGuards.rejectIf(orderId <= 0 || result == null, "invalid direct cancellation fact");
         for (int index = 0; index < result.events().size(); index++) {
@@ -181,7 +165,6 @@ public final class TradeSettlementPlan {
         orderCount = accepted ? 1 : 0;
         if (orderCount != 0) orderIds[0] = orderId;
     }
-
     void prepareRejectedDirect(long sequence, long userId, long orderId, long laneMask) {
         CoreGuards.rejectIf(sequence <= 0 || userId <= 0 || orderId <= 0 || laneMask == 0, "invalid rejected direct matcher fact");
         clearReferences();
@@ -192,16 +175,13 @@ public final class TradeSettlementPlan {
         rejectedTaker = true;
         orderCount = tradeCount = 0;
     }
-
     void omitUnplacedOrder() {
         int count = 0;
         for (int index = 0; index < orderCount; index++)
             if (orderIds[index] != takerOrderId) orderIds[count++] = orderIds[index];
         orderCount = count;
     }
-
-    void validateDirectLane(AccountPartition lane, AccountBook accountBook,
-                            IdIndex identities, CoreInstrument instrument) {
+    void validateDirectLane(AccountPartition lane, AccountBook accountBook, IdIndex identities, CoreInstrument instrument) {
         if (directTakerSide == null) return;
         if (accountBook.topology().accountLaneId(activeUserId) == lane.laneId()) {
             Order taker = lane.order(takerOrderId);
@@ -223,16 +203,11 @@ public final class TradeSettlementPlan {
             accountBook.retainDirectPositionIdentity(lane, identities, instrument, maker);
         }
     }
-
     private void requireDirectOrder(Order order, long userId, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side) {
-        if (order == null || order.status() != CoreOrderStatus.OPEN || order.userId() != userId
-                || order.symbolId() != directTakerSymbolId || order.side() != side
-                || order.instrument() != directTakerInstrument)
-            throw new IllegalStateException("matcher fact does not match Lane-owned order");
+        CoreGuards.rejectStateIf(order == null || order.status() != CoreOrderStatus.OPEN || order.userId() != userId || order.symbolId() != directTakerSymbolId || order.side() != side || order.instrument() != directTakerInstrument, "matcher fact does not match Lane-owned order");
     }
     @Getter
     private com.surprising.aeron.model.CoreTriggerOrderState completedTrigger;
-
     public TradeSettlementPlan completeTrigger(com.surprising.aeron.model.CoreTriggerOrderState value) {
         if (value == null || value.userId() != activeUserId || (rejectedTaker
                 ? value.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.TRIGGER_FAILED
@@ -242,7 +217,6 @@ public final class TradeSettlementPlan {
         completedTrigger = value;
         return this;
     }
-
     public long orderId(int index) { return orderIds[index]; }
     public int matcherEventCount() { return matcherEvents.size(); }
     public MatcherEvent matcherEvent(int index) { return matcherEvents.get(index); }
@@ -253,7 +227,6 @@ public final class TradeSettlementPlan {
         preCancellationOrderIds = preCancellationStorage;
         preCancellationSize = 1;
     }
-
     void acceptedPreCancellations(long[] orderIds, int count) {
         CoreGuards.rejectIf(count < 0 || count != 0 && (orderIds == null || count > orderIds.length), "accepted cancellations are invalid");
         if (count == 0) return;
@@ -262,14 +235,12 @@ public final class TradeSettlementPlan {
         preCancellationSize += count;
         preCancellationOrderIds = preCancellationStorage;
     }
-
     private void ensurePreCancellationCapacity(int required) {
         if (required <= 0) return;
         if (preCancellationStorage == null) {
             preCancellationStorage = new long[Math.max(4, required)];
         } else if (preCancellationStorage.length < required) {
-            preCancellationStorage = java.util.Arrays.copyOf(preCancellationStorage,
-                    Math.max(required, preCancellationStorage.length * 2));
+            preCancellationStorage = java.util.Arrays.copyOf(preCancellationStorage, Math.max(required, preCancellationStorage.length * 2));
         }
     }
     public int preCancellationCount() { return preCancellationSize; }
@@ -292,17 +263,14 @@ public final class TradeSettlementPlan {
         }
         return this;
     }
-
     int firstMatcherEvent(int laneId) {
         if (laneEventsIndexed && laneId != takerLaneId) return makerLaneHeads[laneId];
         return matcherEvents.isEmpty() ? -1 : 0;
     }
-
     int nextMatcherEvent(int index, int laneId) {
         if (laneEventsIndexed && laneId != takerLaneId) return makerLaneNext[index];
         return index + 1 < matcherEvents.size() ? index + 1 : -1;
     }
-
     public boolean matcherEventTouchesLane(int index, int laneId, AccountBook accountBook) {
         if (laneEventsIndexed && laneId != takerLaneId) return true;
         MatcherEvent event = matcherEvents.get(index);

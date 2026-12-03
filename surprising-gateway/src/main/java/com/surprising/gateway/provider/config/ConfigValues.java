@@ -8,7 +8,6 @@ import java.util.function.Supplier;
 
 final class ConfigValues {
     private ConfigValues() {}
-
     static String nonNull(String v) { return Objects.requireNonNullElse(v, ""); }
     static String nonBlank(String v, String def) { return Guards.isBlank(v) ? def : v; }
     static String nonBlankTrim(String v, String def) { return Guards.isBlank(v) ? def : v.trim(); }

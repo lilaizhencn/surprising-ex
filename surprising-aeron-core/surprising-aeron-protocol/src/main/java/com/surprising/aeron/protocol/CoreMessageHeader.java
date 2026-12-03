@@ -19,36 +19,20 @@ public final class CoreMessageHeader {
     private long submittedAtEpochMillis;
     private long correlationId;
     private UUID cachedCommandId;
-
-    public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb,
-        ProductLine productLine,
-        CommandSource source,
-        long sourceId,
-        long sourceSequence,
-        long userId,
-        long submittedAtEpochMillis,
-        long correlationId) {
+    public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
+        CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         decoderOwner = null;
         assign(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId,
                 submittedAtEpochMillis, correlationId);
     }
-
-    public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, UUID commandId, ProductLine productLine,
-        CommandSource source,
-        long sourceId,
-        long sourceSequence,
-        long userId,
-        long submittedAtEpochMillis,
-        long correlationId) {
+    public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, UUID commandId, ProductLine productLine, CommandSource source,
+        long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         this(schemaVersion, messageType, Objects.requireNonNull(commandId, "commandId").getMostSignificantBits(), commandId.getLeastSignificantBits(), productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
         this.cachedCommandId = commandId;
     }
-
     CoreMessageHeader(CoreMessage decoderOwner) { this.decoderOwner = decoderOwner; }
-
     void assign(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
-            CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis,
-            long correlationId) {
+            CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         CoreGuards.rejectIf(schemaVersion <= 0, "schemaVersion must be positive");
         Objects.requireNonNull(messageType, "messageType");
         Objects.requireNonNull(productLine, "productLine");
@@ -68,7 +52,6 @@ public final class CoreMessageHeader {
         this.correlationId = correlationId;
         this.cachedCommandId = null;
     }
-
     void assign(int schemaVersion, CoreMessageType messageType, UUID commandId, ProductLine productLine, CommandSource source,
             long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         Objects.requireNonNull(commandId, "commandId");
@@ -76,7 +59,6 @@ public final class CoreMessageHeader {
                 productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
         this.cachedCommandId = commandId;
     }
-
     public int schemaVersion() { return schemaVersion; }
     public WireMessageKind kind() { return messageType.kind(); }
     public CoreMessageType messageType() { return messageType; }
@@ -98,7 +80,6 @@ public final class CoreMessageHeader {
     public long userId() { return userId; }
     public long submittedAtEpochMillis() { return submittedAtEpochMillis; }
     public long correlationId() { return correlationId; }
-
     public CoreMessageHeader immutableValue() {
         if (decoderOwner == null) return this;
         CoreMessageHeader copy = new CoreMessageHeader(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine,
@@ -106,70 +87,41 @@ public final class CoreMessageHeader {
         copy.cachedCommandId = this.cachedCommandId;
         return copy;
     }
-
     void clearDecoderReferences() {
         messageType = null; commandIdMsb = 0L; commandIdLsb = 0L; productLine = null;
         source = null; cachedCommandId = null;
     }
-
-    public static CoreMessageHeader command(CoreMessageType messageType, long commandIdMsb, long commandIdLsb,
-            ProductLine productLine,
-            CommandSource source,
-            long sourceId,
-            long sourceSequence,
-            long userId,
-            long submittedAtEpochMillis,
-            long correlationId) {
+    public static CoreMessageHeader command(CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
+            CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         CoreGuards.rejectIf(messageType.kind() != WireMessageKind.COMMAND, "not a command type: " + messageType);
         return new CoreMessageHeader(CoreProtocol.SCHEMA_VERSION, messageType, commandIdMsb, commandIdLsb, productLine,
                 source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
-
-    public static CoreMessageHeader command(CoreMessageType messageType, UUID commandId, ProductLine productLine,
-            CommandSource source,
-            long sourceId,
-            long sourceSequence,
-            long userId,
-            long submittedAtEpochMillis,
-            long correlationId) {
+    public static CoreMessageHeader command(CoreMessageType messageType, UUID commandId, ProductLine productLine, CommandSource source,
+            long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         Objects.requireNonNull(commandId, "commandId");
         CoreMessageHeader header = command(messageType, commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(),
                 productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
         header.cachedCommandId = commandId;
         return header;
     }
-
-    public static CoreMessageHeader query(CoreMessageType messageType, long queryIdMsb, long queryIdLsb,
-            ProductLine productLine,
-            CommandSource source,
-            long sourceId,
-            long sourceSequence,
-            long userId,
-            long submittedAtEpochMillis,
-            long correlationId) {
+    public static CoreMessageHeader query(CoreMessageType messageType, long queryIdMsb, long queryIdLsb, ProductLine productLine,
+            CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         CoreGuards.rejectIf(messageType.kind() != WireMessageKind.QUERY, "not a query type: " + messageType);
         return new CoreMessageHeader(CoreProtocol.SCHEMA_VERSION, messageType, queryIdMsb, queryIdLsb, productLine, source,
                 sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
-
-    public static CoreMessageHeader query(CoreMessageType messageType, UUID queryId, ProductLine productLine,
-            CommandSource source,
-            long sourceId,
-            long sourceSequence,
-            long userId,
-            long submittedAtEpochMillis,
-            long correlationId) {
+    public static CoreMessageHeader query(CoreMessageType messageType, UUID queryId, ProductLine productLine, CommandSource source,
+            long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         Objects.requireNonNull(queryId, "queryId");
         return query(messageType, queryId.getMostSignificantBits(), queryId.getLeastSignificantBits(),
                 productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
-
     public CoreMessageHeader response(CoreMessageType responseType) {
         CoreGuards.rejectIf(responseType.kind() != WireMessageKind.RESPONSE, "not a response type: " + responseType);
         return new CoreMessageHeader(schemaVersion, responseType, commandIdMsb, commandIdLsb, productLine, source, sourceId,
                 sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
-
     @Override public boolean equals(Object other) {
         return other instanceof CoreMessageHeader value && schemaVersion == value.schemaVersion
                 && messageType == value.messageType
@@ -183,11 +135,9 @@ public final class CoreMessageHeader {
                 && submittedAtEpochMillis == value.submittedAtEpochMillis
                 && correlationId == value.correlationId;
     }
-
     @Override public int hashCode() {
         return Objects.hash(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine,
                 source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
-
     @Override public String toString() { return "CoreMessageHeader[messageType=" + messageType + ", commandIdMsb=" + commandIdMsb + ", commandIdLsb=" + commandIdLsb + ", productLine=" + productLine + ", sourceSequence=" + sourceSequence + "]"; }
 }

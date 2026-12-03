@@ -18,17 +18,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramMarketHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramMarketHandler.class);
-
     private final MatchingMarketDataService marketDataService;
     private final TelegramBotClient botClient;
-
     @Autowired
-    public TelegramMarketHandler(@Autowired(required = false) MatchingMarketDataService marketDataService,
-                                 TelegramBotClient botClient) {
+    public TelegramMarketHandler(@Autowired(required = false) MatchingMarketDataService marketDataService, TelegramBotClient botClient) {
         this.marketDataService = marketDataService;
         this.botClient = botClient;
     }
-
     public void renderMarketOverview(long chatId, Long messageId, String symbol) {
         String sym = normalizeSymbol(symbol);
         MarketSnapshot snap = fetchMarketSnapshot(sym);
@@ -43,12 +39,10 @@ public class TelegramMarketHandler {
                 ⏱ <i>更新时间: %s (UTC+8)</i>
                 """.formatted(sym, DIV_LONG, formatUsd(priceFmt, snap.lastPrice),
                 formatUsd(priceFmt, snap.bid1), formatUsd(priceFmt, snap.ask1), statusLine, DIV_LONG, nowTime());
-        render(botClient, chatId, messageId, text, kb(
-                row(cb("BTC", "market:view:BTC-USDT"), cb("ETH", "market:view:ETH-USDT"),
+        render(botClient, chatId, messageId, text, kb(row(cb("BTC", "market:view:BTC-USDT"), cb("ETH", "market:view:ETH-USDT"),
                         cb("SOL", "market:view:SOL-USDT"), cb("DOGE", "market:view:DOGE-USDT"), cb("XRP", "market:view:XRP-USDT")),
                 row(cb("📖 查看买卖5档盘口", "market:depth:" + sym), cb("🔄 刷新行情", "market:view:" + sym)),
-                row(cb("🟢 快捷买入/做多", "trade:fast:" + sym + ":BUY"), cb("🔴 快捷卖出/做空", "trade:fast:" + sym + ":SELL")),
-                row(backMain())));
+                row(cb("🟢 快捷买入/做多", "trade:fast:" + sym + ":BUY"), cb("🔴 快捷卖出/做空", "trade:fast:" + sym + ":SELL")), row(backMain())));
     }
 
     public void renderOrderBookDepth(long chatId, Long messageId, String symbol) {
@@ -71,25 +65,20 @@ public class TelegramMarketHandler {
         }
         render(botClient, chatId, messageId, sb.toString(), kb(
                 row(cb("📊 切换行情概览", "market:view:" + sym), cb("🔄 刷新盘口", "market:depth:" + sym)),
-                row(cb("🟢 闪电买多", "trade:fast:" + sym + ":BUY"), cb("🔴 闪电做空", "trade:fast:" + sym + ":SELL")),
-                row(backMain())));
+                row(cb("🟢 闪电买多", "trade:fast:" + sym + ":BUY"), cb("🔴 闪电做空", "trade:fast:" + sym + ":SELL")), row(backMain())));
     }
-
     private static void appendDepthRow(StringBuilder sb, String side, int idx, DepthLevel lvl,
                                        DecimalFormat pf, DecimalFormat qf, BigDecimal max) {
         int blocks = max == null || max.compareTo(BigDecimal.ZERO) <= 0 ? 1
                 : Math.min(6, Math.max(1, (int) Math.round(lvl.quantity.divide(max, 2, RoundingMode.HALF_UP).doubleValue() * 6)));
         sb.append(String.format("%s%d  %10s  %10s  %s\n", side, idx, pf.format(lvl.price), qf.format(lvl.quantity), "█".repeat(blocks)));
     }
-
     private static String formatUsd(DecimalFormat pf, BigDecimal v) { return v == null ? "—" : "$" + pf.format(v); }
-
     private static String normalizeSymbol(String raw) {
         if (Guards.isBlank(raw)) return "BTC-USDT";
         String s = raw.trim().toUpperCase().replace("/", "-");
         return s.contains("-") ? s : s + "-USDT";
     }
-
     private MarketSnapshot fetchMarketSnapshot(String symbol) {
         MarketSnapshot snap = new MarketSnapshot();
         if (marketDataService == null) return snap;
@@ -108,7 +97,6 @@ public class TelegramMarketHandler {
         }
         return snap;
     }
-
     private static void appendLevels(List<OrderBookLevel> src, List<DepthLevel> dst, MarketSnapshot snap) {
         if (src == null) return;
         for (OrderBookLevel l : src) {
@@ -118,7 +106,6 @@ public class TelegramMarketHandler {
             if (q.compareTo(snap.maxDepthQty) > 0) snap.maxDepthQty = q;
         }
     }
-
     private record DepthLevel(BigDecimal price, BigDecimal quantity) {}
     private static class MarketSnapshot {
         BigDecimal lastPrice, bid1, ask1, maxDepthQty = BigDecimal.ZERO;

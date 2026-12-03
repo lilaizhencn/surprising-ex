@@ -10,9 +10,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name="surprising.c2c.enabled",havingValue="true")
 public final class C2cSettlementTask {
     private final C2cSettlementService service;
-
     public C2cSettlementTask(C2cSettlementService service) { this.service = service; }
-
     @Scheduled(fixedDelayString="${surprising.c2c.settlement-delay-ms:5000}",scheduler="c2cSettlementScheduler")
     public void settle() { service.settle(); }
 }

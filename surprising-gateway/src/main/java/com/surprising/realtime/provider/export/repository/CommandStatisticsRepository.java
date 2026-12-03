@@ -13,9 +13,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommandStatisticsRepository {
     private final JpaSqlOperations jdbc;
-
     public CommandStatisticsRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void add(ProductLine product, Map<CommandStatisticsBucket, Long> buckets) {
         jdbc.batchUpdate("""
                 INSERT INTO trading_command_stats VALUES (?,?,?,?,?,?,?)
@@ -26,19 +24,15 @@ public class CommandStatisticsRepository {
             s.setString(4, k.type().name()); s.setString(5, k.status().name()); s.setString(6, k.code().name()); s.setLong(7, e.getValue());
         });
     }
-
     public List<Map<String, Object>> breakdown(ProductLine product, long from) {
         return jdbc.queryForList("SELECT command_type AS \"commandType\",command_status AS \"status\",result_code AS \"resultCode\",sum(commands) AS \"commands\" FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms>=? GROUP BY command_type,command_status,result_code ORDER BY command_type,command_status,result_code", product, from);
     }
-
     public long commandUsers(ProductLine product, long from) {
         return jdbc.queryForObject("SELECT count(DISTINCT user_id) FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms>=?", Long.class, product, from);
     }
-
     public long orderUsers(ProductLine product, long from) {
         return jdbc.queryForObject("SELECT count(DISTINCT user_id) FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms>=? AND command_type IN ('PLACE_ORDER','PLACE_ORDER_BATCH')", Long.class, product, from);
     }
-
     public void prune(ProductLine product, long before) {
         jdbc.update("DELETE FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms<?", product, before);
     }

@@ -10,11 +10,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class InstrumentLifecycleTask {
     private final InstrumentLifecycleService lifecycleService;
-
     public InstrumentLifecycleTask(InstrumentLifecycleService lifecycleService) {
         this.lifecycleService = lifecycleService;
     }
-
     @Scheduled(fixedDelayString = "${surprising.instrument.lifecycle.poll-delay-ms:5000}")
     public void advanceLifecycle() { lifecycleService.advanceLifecycle(); }
 }

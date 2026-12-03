@@ -16,9 +16,7 @@ final class CompletedOrderStore {
     private String[] clients;
     private int[] buckets, next;
     private int[] clientBucketBySlot, clientPrevious;
-
     CompletedOrderStore() { this(DEFAULT_INITIAL_CAPACITY); }
-
     CompletedOrderStore(int initialCapacity) {
         int capacity = 128;
         while (capacity < initialCapacity) capacity = Math.multiplyExact(capacity, 2);
@@ -36,11 +34,9 @@ final class CompletedOrderStore {
         java.util.Arrays.fill(clientBucketBySlot, -1);
         clientPrevious = new int[capacity];
     }
-
     int size() { return size; }
     boolean contains(long id) { return entitySlot(id) >= 0; }
     boolean containsClient(long user, String client) { return clientSlot(user, client) >= 0; }
-
     boolean putIfAbsent(long id, long user, String client) {
         if (entitySlot(id) >= 0) return false;
         CoreGuards.rejectIf(id <= 0 || user <= 0 || client == null, "invalid retained terminal order");
@@ -54,7 +50,6 @@ final class CompletedOrderStore {
         indexClient(slot);
         return true;
     }
-
     void trim(int maximum) {
         while (size > maximum) {
             unlinkEntity(head);
@@ -65,9 +60,7 @@ final class CompletedOrderStore {
             size--;
         }
     }
-
     private int entityBucket(long id) { return org.agrona.collections.Hashing.hash(id, entityBuckets.length - 1); }
-
     private int entitySlot(long id) {
         if (id > maximumIndexedId) return -1;
         for (int link = entityBuckets[entityBucket(id)]; link != 0; link = entityNext[link - 1]) {
@@ -76,7 +69,6 @@ final class CompletedOrderStore {
         }
         return -1;
     }
-
     private void indexEntity(int slot) {
         int bucket = entityBucket(ids[slot]);
         entityBucketBySlot[slot] = bucket;
@@ -86,7 +78,6 @@ final class CompletedOrderStore {
         if (nextSlot != 0) entityPrevious[nextSlot - 1] = slot + 1;
         entityBuckets[bucket] = slot + 1;
     }
-
     private void unlinkEntity(int slot) {
         int previous = entityPrevious[slot], following = entityNext[slot];
         if (previous == 0) entityBuckets[entityBucketBySlot[slot]] = following;
@@ -95,7 +86,6 @@ final class CompletedOrderStore {
         entityPrevious[slot] = entityNext[slot] = 0;
         entityBucketBySlot[slot] = -1;
     }
-
     private int bucket(long user, String client) {
         int hash = 31 * Long.hashCode(user) + client.hashCode();
         hash ^= hash >>> 16;
@@ -159,7 +149,6 @@ final class CompletedOrderStore {
             indexClient(i);
         }
     }
-
     void write(DataOutputStream out) throws IOException {
         out.writeInt(size);
         for (int i = 0; i < size; i++) {

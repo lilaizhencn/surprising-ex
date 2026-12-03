@@ -22,13 +22,11 @@ public class C2cAdminInitializationService {
     private final C2cMarketService markets;
     private final GatewayProductServices products;
     private final TransactionTemplate transactions;
-
     public C2cAdminInitializationService(C2cAdminAccessService access, C2cMarketService markets, GatewayProductServices products,
                                  PlatformTransactionManager transactions) {
         this.access=access;this.markets=markets;this.products=products;
         this.transactions=new TransactionTemplate(transactions);
     }
-
     public Map<String,Object> initialize(String authorization, C2cAdminRequest request, byte[] body) {
         Accepted accepted=transactions.execute(transaction -> {
             var administrator=access.write(authorization,request,body);
@@ -48,7 +46,6 @@ public class C2cAdminInitializationService {
                 "commandsApplied","APPLIED".equals(escrow.get("status")) && "APPLIED".equals(fees.get("status")),
                 "message","请从资金核对查询确认 realtime 已同步；初始化不增加资金，也不自动开放市场");
     }
-
     private Map<String,Object> initialize(AccountCommandGateway commands, Accepted accepted, long userId, String purpose) {
         var command=new BalanceAdjustmentRequest(userId,accepted.asset(),0,
                 "c2c-initialize-v1-"+userId+"-"+accepted.asset(),"C2C internal account initialization with zero balance");

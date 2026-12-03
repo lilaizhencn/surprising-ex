@@ -14,10 +14,8 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.TimeUnit;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import java.util.concurrent.*;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.*;
 import org.springframework.context.event.EventListener;
@@ -37,11 +35,8 @@ public final class GatewayProductServices implements AutoCloseable {
     private final ConfigurableApplicationContext parent;
     private final AeronClusterTopologyProvider topologyProvider;
     private volatile boolean closed;
-
     @Autowired
-    public GatewayProductServices(
-            ConfigurableApplicationContext parent,
-            GatewayProductsProperties configuration,
+    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration,
             GatewayProductSettings settings,
             @Autowired(required = false) AeronClusterTopologyProvider topologyProvider,
             @Autowired(required = false) @Qualifier("productCommandMediaDriver") io.aeron.driver.MediaDriver commandMediaDriver) {
@@ -50,20 +45,14 @@ public final class GatewayProductServices implements AutoCloseable {
         this.settings = settings;
         this.topologyProvider = topologyProvider;
     }
-
-    public GatewayProductServices(
-            ConfigurableApplicationContext parent,
-            GatewayProductsProperties configuration,
-            GatewayProductSettings settings,
-            AeronClusterTopologyProvider topologyProvider) {
+    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration,
+            GatewayProductSettings settings, AeronClusterTopologyProvider topologyProvider) {
         this(parent, configuration, settings, topologyProvider, null);
     }
-
     public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration,
                                   GatewayProductSettings settings) {
         this(parent, configuration, settings, null);
     }
-
     public synchronized void reload() {
         if (closed) return;
         var pending = settings.list().stream()
@@ -104,7 +93,6 @@ public final class GatewayProductServices implements AutoCloseable {
         }
         errors = Collections.unmodifiableMap(failures);
     }
-
     private Runtime start(ProductLine product) {
         configuration.validate(product);
         var child = new AnnotationConfigApplicationContext();
@@ -133,7 +121,6 @@ public final class GatewayProductServices implements AutoCloseable {
             throw failure;
         }
     }
-
     private void awaitCoreReadiness(AnnotationConfigApplicationContext child) {
         var account = child.getBean(com.surprising.account.provider.service.AccountAeronGateway.class);
         long deadline = System.nanoTime() + SurprisingAeronClient.pooledConnectionTimeout().toNanos();
@@ -150,8 +137,7 @@ public final class GatewayProductServices implements AutoCloseable {
                 if (!isConnecting(failure) || System.nanoTime() - deadline >= 0) throw failure;
                 connecting = failure;
                 try {
-                    TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(25),
-                            Math.max(1, deadline - System.nanoTime())));
+                    TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(25), Math.max(1, deadline - System.nanoTime())));
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException("Product activation interrupted", interrupted);
@@ -163,19 +149,16 @@ public final class GatewayProductServices implements AutoCloseable {
             return;
         }
     }
-
     private static boolean isConnecting(RuntimeException failure) {
         Throwable cause = failure;
         while (cause instanceof CompletionException && cause.getCause() != null) cause = cause.getCause();
         return cause instanceof CoreCommandOutcome.NotAcceptedException rejected
                 && rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED;
     }
-
     private void requireActivationOpen(AnnotationConfigApplicationContext child) {
         Guards.rejectStateIf(Thread.currentThread().isInterrupted(), "Product activation interrupted");
         if (closed || !child.isActive()) throw new IllegalStateException("Product activation stopped");
     }
-
     private void awaitConsumerAssignments(AnnotationConfigApplicationContext child) {
         requireActivationOpen(child);
         var listeners = child.getBean(org.springframework.kafka.config.KafkaListenerEndpointRegistry.class)
@@ -192,7 +175,6 @@ public final class GatewayProductServices implements AutoCloseable {
             }
         }
     }
-
     public List<ProductLine> enabled() { return List.copyOf(products.keySet()); }
     public Map<ProductLine, String> errors() { return errors; }
     /** 只有数据库明确未启用的产品可按零资产展示；连接失败与初始化中不能归为零。 */
@@ -200,7 +182,6 @@ public final class GatewayProductServices implements AutoCloseable {
         return settings.list().stream().filter(setting -> !setting.enabled())
                 .map(GatewayProductSetting::productLine).toList();
     }
-
     public void requireEnabled(ProductLine product) {
         if (product == null || !products.containsKey(product))
             throw new ProductUnavailableException(product);
@@ -213,7 +194,6 @@ public final class GatewayProductServices implements AutoCloseable {
         requireEnabled(product);
         return products.get(product).mapping();
     }
-
     Map<String, Object> productProperties(ProductLine product) {
         var core = configuration.coreFor(product);
         Map<String, Object> values = new HashMap<>();
@@ -232,8 +212,7 @@ public final class GatewayProductServices implements AutoCloseable {
             values.put(prefix + ".hostnames", joinedHosts);
             values.put(prefix + ".egress-hostname", core.getEgressHostname());
             values.put(prefix + ".response-timeout", core.getResponseTimeout().toMillis() + "ms");
-            values.put(prefix + ".client-connections",
-                    "surprising.trading.trigger.aeron".equals(prefix) ? 1 : core.getClientConnections());
+            values.put(prefix + ".client-connections", "surprising.trading.trigger.aeron".equals(prefix) ? 1 : core.getClientConnections());
         }
         values.put("surprising.price.mark.aeron.hostnames", joinedHosts);
         values.put("surprising.price.mark.aeron.egress-hostname", core.getEgressHostname());
@@ -242,15 +221,13 @@ public final class GatewayProductServices implements AutoCloseable {
         String baseStateDir = env != null
                 ? env.getProperty("surprising.candlestick.stream.state-dir", "data/kafka-streams")
                 : "data/kafka-streams";
-        values.put("surprising.candlestick.stream.state-dir",
-                Path.of(baseStateDir, product.name().toLowerCase(Locale.ROOT)).toString());
+        values.put("surprising.candlestick.stream.state-dir", Path.of(baseStateDir, product.name().toLowerCase(Locale.ROOT)).toString());
         String baseMarketChannel = env != null
                 ? env.getProperty("surprising.price.mark.market-channel", "aeron:udp?endpoint=127.0.0.1:21407")
                 : "aeron:udp?endpoint=127.0.0.1:21407";
         values.put("surprising.price.mark.market-channel", perProductChannel(baseMarketChannel, product));
         return values;
     }
-
     private static String perProductChannel(String baseChannel, ProductLine product) {
         if (Guards.isBlank(baseChannel)) return baseChannel;
         int colon = baseChannel.lastIndexOf(':');
@@ -260,14 +237,12 @@ public final class GatewayProductServices implements AutoCloseable {
             return baseChannel.substring(0, colon + 1) + (port + product.ordinal());
         } catch (NumberFormatException ignored) { return baseChannel; }
     }
-
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {
         if (closed || event == null || event.productLine() == null) return;
         Runtime runtime = products.get(event.productLine());
         if (runtime != null && runtime.context().isActive()) { runtime.context().publishEvent(event); }
     }
-
     @Override @PreDestroy
     public void close() {
         closed = true;

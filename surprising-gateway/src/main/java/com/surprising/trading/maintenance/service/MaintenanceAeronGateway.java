@@ -14,13 +14,11 @@ import org.springframework.stereotype.Service;
 public class MaintenanceAeronGateway {
     private final AeronClientPool clients;
     private final OrderAeronGateway views;
-
     @Autowired
     public MaintenanceAeronGateway(AeronClientPool clients, OrderAeronGateway views) {
         this.clients = Objects.requireNonNull(clients, "clients");
         this.views = Objects.requireNonNull(views, "views");
     }
-
     public CoreMaintenanceCodec.Page maintenance(String instrumentId,long afterUserId,int limit) { return views.maintenance(instrumentId,afterUserId,limit); }
     public CoreUserStateView userState(long userId) { return views.userState(userId); }
     public CoreOrderStateView orderState(long userId,long orderId) { return views.orderState(userId,orderId); }

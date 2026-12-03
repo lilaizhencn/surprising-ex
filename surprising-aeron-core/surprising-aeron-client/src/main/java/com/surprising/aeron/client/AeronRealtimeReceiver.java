@@ -6,8 +6,7 @@ import io.aeron.Aeron;
 import io.aeron.FragmentAssembler;
 import java.nio.ByteBuffer;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.LongAdder;
+import java.util.concurrent.atomic.*;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import org.agrona.concurrent.BackoffIdleStrategy;
@@ -18,7 +17,6 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     public enum FailureKind { DECODE, HANDLER, TRANSPORT }
     /** Metadata only: no account payload or token is retained in diagnostics. */
     public record Failure(FailureKind kind, String product, String frameKind, long sequence, int ordinal) {}
-
     private final Thread worker;
     private final Consumer<RealtimeFrame> handler;
     private final Consumer<Failure> failureHandler;
@@ -32,11 +30,9 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     private final LongAdder handlerFailures = new LongAdder();
     private final LongAdder transportFailures = new LongAdder();
     private final AtomicLong nextDiagnosticNanos = new AtomicLong();
-
     public AeronRealtimeReceiver(String directory, String channel, int streamId, Consumer<RealtimeFrame> handler) {
         this(directory, channel, streamId, handler, null);
     }
-
     public AeronRealtimeReceiver(String directory, String channel, int streamId,
                                  Consumer<RealtimeFrame> handler, Consumer<Failure> failureHandler) {
         this.handler = Objects.requireNonNull(handler, "handler");
@@ -44,7 +40,6 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
         worker = Thread.ofPlatform().name("realtime-aeron-receiver").unstarted(() -> receive(directory, channel, streamId));
         worker.start();
     }
-
     private void receive(String directory, String channel, int streamId) {
         try {
             while (running) {
@@ -95,7 +90,6 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
             transportReady = false;
         }
     }
-
     public boolean ready() { return running && transportReady && !recoveryRequired; }
     public boolean recoveryRequired() { return recoveryRequired; }
     public long recoveryVersion() { return recoveryVersion; }
@@ -111,12 +105,10 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     public long handlerFailures() { return handlerFailures.sum(); }
     public long transportFailures() { return transportFailures.sum(); }
     public boolean terminated() { return !worker.isAlive(); }
-
     void transportFailed(Throwable failure) {
         transportReady = false;
         if (running) failed(FailureKind.TRANSPORT, null, failure);
     }
-
     private void failed(FailureKind kind, RealtimeFrame frame, Throwable failure) {
         switch (kind) {
             case DECODE -> decodeFailures.increment();
@@ -145,7 +137,6 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                     + failure.getClass().getSimpleName() + "; at=" + stack);
         }
     }
-
     @Override
     public void close() {
         running = false;

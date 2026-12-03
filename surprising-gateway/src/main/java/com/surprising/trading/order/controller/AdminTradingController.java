@@ -20,13 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -36,16 +30,12 @@ public class AdminTradingController {
     private final OrderQueryService orderQueryService;
     private final TriggerOrderService triggerOrderService;
     private final GridStrategyService gridStrategyService;
-
-    public AdminTradingController(OrderAdminService orderAdminService,
-                                  OrderQueryService orderQueryService,
+    public AdminTradingController(OrderAdminService orderAdminService, OrderQueryService orderQueryService,
                                   TriggerOrderService triggerOrderService) {
         this(orderAdminService, orderQueryService, triggerOrderService, null);
     }
-
     @Autowired
-    public AdminTradingController(OrderAdminService orderAdminService,
-                                  OrderQueryService orderQueryService,
+    public AdminTradingController(OrderAdminService orderAdminService, OrderQueryService orderQueryService,
                                   TriggerOrderService triggerOrderService,
                                   @Autowired(required = false) GridStrategyService gridStrategyService) {
         this.orderAdminService = orderAdminService;
@@ -53,12 +43,9 @@ public class AdminTradingController {
         this.triggerOrderService = triggerOrderService;
         this.gridStrategyService = gridStrategyService;
     }
-
-    public AdminTradingController(OrderAdminService orderAdminService,
-                                  TriggerOrderService triggerOrderService) {
+    public AdminTradingController(OrderAdminService orderAdminService, TriggerOrderService triggerOrderService) {
         this(orderAdminService, null, triggerOrderService, null);
     }
-
     @GetMapping("/api/v1/admin/trading/orders/metrics")
     public ObjectNode metrics(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -76,7 +63,6 @@ public class AdminTradingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
     }
-
     @GetMapping("/api/v1/admin/trading/orders/trades")
     public AdminTradeQueryResponse trades(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -104,7 +90,6 @@ public class AdminTradingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
     }
-
     @PostMapping("/api/v1/admin/trading/orders/cancel-by-instrument")
     public AdminCancelOrdersResponse cancelByInstrument(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -115,7 +100,6 @@ public class AdminTradingController {
         return TradingControllerSupport.call(() -> orderAdminService.adminCancelByInstrument(
                 request, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @GetMapping("/api/v1/admin/trading/orders/cancel-preview")
     public AdminCancelOrdersPreviewResponse cancelPreview(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -128,7 +112,6 @@ public class AdminTradingController {
         return TradingControllerSupport.call(() -> orderAdminService.adminCancelPreview(
                 userId, instrumentId, limit, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @GetMapping("/api/v1/admin/trading/trigger-orders")
     public TriggerOrderQueryResponse triggerOrders(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -159,7 +142,6 @@ public class AdminTradingController {
             return triggerOrderService.adminOrders(userId, instrument, state, triggerOrderId, limit, after, ascending, productLine);
         });
     }
-
     @GetMapping("/api/v1/admin/trading/trigger-orders/{triggerOrderId}/timeline")
     public AdminTriggerOrderTimelineResponse triggerOrderTimeline(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -170,7 +152,6 @@ public class AdminTradingController {
         return TradingControllerSupport.call(() -> triggerOrderService.adminTimeline(
                 triggerOrderId, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @GetMapping("/api/v1/admin/trading/trigger-orders/{triggerOrderId}")
     public TriggerOrderResponse triggerOrder(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -181,7 +162,6 @@ public class AdminTradingController {
         return TradingControllerSupport.call(() -> triggerOrderService.get(
                 triggerOrderId, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @PostMapping("/api/v1/admin/trading/orders/cancel")
     public AdminCancelOrdersResponse cancelOrders(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -192,7 +172,6 @@ public class AdminTradingController {
         return TradingControllerSupport.call(() -> orderAdminService.adminCancelOrders(
                 request, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @GetMapping("/api/v1/admin/trading/orders")
     public OrderQueryResponse orders(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -210,7 +189,6 @@ public class AdminTradingController {
                 userId, instrumentId, status, orderId, limit, cursor, sort,
                 TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @PostMapping("/api/v1/admin/trading/orders/{orderId}/cancel")
     public AdminCancelOrderResult cancelOrder(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -219,11 +197,9 @@ public class AdminTradingController {
             @PathVariable("orderId") long orderId,
             @Valid @RequestBody(required = false) AdminCancelOrderRequest request) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> orderAdminService.adminCancelOrder(
-                orderId, request == null ? null : request.reason(),
+        return TradingControllerSupport.call(() -> orderAdminService.adminCancelOrder(orderId, request == null ? null : request.reason(),
                 TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
-
     @GetMapping("/api/v1/admin/trading/grid/list")
     public List<Map<String, Object>> listGridStrategies(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -236,7 +212,6 @@ public class AdminTradingController {
                 .map(AdminTradingController::mapGridStrategy)
                 .toList();
     }
-
     @PostMapping("/api/v1/admin/trading/grid/{strategyId}/stop")
     public Map<String, Object> stopGridStrategy(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -252,7 +227,6 @@ public class AdminTradingController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     private static Map<String, Object> mapGridStrategy(GridStrategyRecord r) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("strategyId", String.valueOf(r.strategyId()));

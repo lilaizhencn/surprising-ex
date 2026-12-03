@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class TelegramBotPollingService implements SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(TelegramBotPollingService.class);
-
     private final TelegramBotProperties properties;
     private final TelegramBotClient botClient;
     private final TelegramUpdateDispatcher dispatcher;
@@ -22,7 +21,6 @@ public class TelegramBotPollingService implements SmartLifecycle {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Thread pollingThread;
     private long lastOffset = 0L;
-
     public TelegramBotPollingService(TelegramBotProperties properties, TelegramBotClient botClient,
                                      TelegramUpdateDispatcher dispatcher, TelegramSessionService sessionService) {
         this.properties = properties;
@@ -30,7 +28,6 @@ public class TelegramBotPollingService implements SmartLifecycle {
         this.dispatcher = dispatcher;
         this.sessionService = sessionService;
     }
-
     @Override
     public void start() {
         if (!properties.isConfigured()) { log.info("Telegram Bot token not configured. Bot polling disabled."); return; }
@@ -43,7 +40,6 @@ public class TelegramBotPollingService implements SmartLifecycle {
             pollingThread.start();
         }
     }
-
     private void pollLoop() {
         while (running.get() && !Thread.currentThread().isInterrupted()) {
             try {
@@ -60,15 +56,12 @@ public class TelegramBotPollingService implements SmartLifecycle {
         }
         log.info("Telegram Bot Long-Polling daemon stopped.");
     }
-
     @Scheduled(fixedRate = 60000)
     public void scheduledCleanup() { sessionService.cleanupExpired(); }
-
     @Override
     public void stop() {
         if (running.compareAndSet(true, false) && pollingThread != null) pollingThread.interrupt();
     }
-
     @Override
     public boolean isRunning() { return running.get(); }
 }

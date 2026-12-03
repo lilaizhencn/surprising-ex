@@ -9,9 +9,7 @@ import org.springframework.stereotype.Repository;
 public class FundingSequenceRepository {
     private static final String RATE_MODULE = "funding-rate";
     private final JpaSqlOperations jdbcTemplate;
-
     public FundingSequenceRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public long next(String instrumentId) {
         Long value = jdbcTemplate.queryForObject("""
                 INSERT INTO price_symbol_sequences (module, instrument_id, sequence, updated_at) VALUES (?, ?, 1, now())

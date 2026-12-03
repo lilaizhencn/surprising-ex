@@ -9,9 +9,7 @@ import com.surprising.gateway.provider.product.*;
 import com.surprising.product.api.ProductLine;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,12 +19,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class AccountAssetsController {
     private final GatewayProductSelection selection;
     private final GatewayProductServices products;
-
     public AccountAssetsController(GatewayProductSelection selection, GatewayProductServices products) {
         this.selection = selection;
         this.products = products;
     }
-
     @GetMapping("/balances")
     public ResponseEntity<BalanceQueryResponse> balances(@OperatingUser long owner,
                                          @RequestParam long userId, HttpServletRequest request) {
@@ -35,7 +31,6 @@ public class AccountAssetsController {
                 : products.service(product, AccountService.class).balances(userId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(balance);
     }
-
     @GetMapping("/product-balances")
     public ResponseEntity<ProductBalanceQueryResponse> productBalances(@OperatingUser long owner,
             @RequestParam long userId, @RequestParam AccountType accountType, HttpServletRequest request) {
@@ -46,7 +41,6 @@ public class AccountAssetsController {
                 : products.service(product, AccountService.class).productBalances(userId, accountType);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(balance);
     }
-
     private ProductLine product(long owner, long userId, HttpServletRequest request) {
         if (userId <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId must be positive");
         if (owner != userId) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user");

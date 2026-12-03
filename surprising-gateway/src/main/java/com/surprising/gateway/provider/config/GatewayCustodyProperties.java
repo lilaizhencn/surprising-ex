@@ -8,7 +8,6 @@ import lombok.Setter;
 
 public final class GatewayCustodyProperties {
     private GatewayCustodyProperties() {}
-
     @Getter
     public static class CustodyWallet {
         @Setter private boolean enabled = false;
@@ -19,7 +18,6 @@ public final class GatewayCustodyProperties {
         private Duration requestTimeout = Duration.ofSeconds(10);
         public void setRequestTimeout(Duration v) { requestTimeout = positive(v, Duration.ofSeconds(10)); }
     }
-
     @Getter
     public static class Withdrawal {
         @Setter private BigDecimal singleApprovalThresholdUsdt = new BigDecimal("10000");
@@ -29,7 +27,6 @@ public final class GatewayCustodyProperties {
         public void setValuationMaxAge(Duration v) { valuationMaxAge = positive(v, Duration.ofSeconds(30)); }
         public void setFailureReconciliationDelay(Duration v) { failureReconciliationDelay = positive(v, Duration.ofSeconds(30)); }
     }
-
     @Getter
     public static class ProductTransfer {
         private Duration reconciliationDelay = Duration.ofSeconds(5);

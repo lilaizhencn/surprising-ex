@@ -12,28 +12,19 @@ public sealed interface CoreCommandOutcome
             Objects.requireNonNull(response, "response");
         }
     }
-
     record ResultUnknown(UUID originalCommandId) implements CoreCommandOutcome {
         public ResultUnknown {
             Objects.requireNonNull(originalCommandId, "originalCommandId");
         }
     }
-
     record NotAccepted(NotAcceptedReason reason, long rawOfferResult) implements CoreCommandOutcome {
         public NotAccepted {
             Objects.requireNonNull(reason, "reason");
         }
     }
-
     enum NotAcceptedReason {
-        CLIENT_BACKPRESSURED,
-        NOT_CONNECTED,
-        ADMIN_ACTION,
-        CLOSED,
-        MAX_POSITION_EXCEEDED,
-        UNKNOWN
+        CLIENT_BACKPRESSURED, NOT_CONNECTED, ADMIN_ACTION, CLOSED, MAX_POSITION_EXCEEDED, UNKNOWN
     }
-
     final class NotAcceptedException extends RuntimeException {
         private final NotAccepted rejection;
         public NotAcceptedException(NotAccepted rejection) {
@@ -43,7 +34,6 @@ public sealed interface CoreCommandOutcome
         }
         public NotAccepted rejection() { return rejection; }
     }
-
     static NotAccepted notAccepted(long rawOfferResult) {
         NotAcceptedReason reason;
         if (rawOfferResult == Publication.BACK_PRESSURED) {

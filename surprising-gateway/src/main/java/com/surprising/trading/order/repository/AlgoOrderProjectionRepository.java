@@ -16,9 +16,7 @@ import org.springframework.stereotype.Repository;
 public class AlgoOrderProjectionRepository {
     private static final String ORDER_BY = "created_at_epoch_ms DESC,algo_order_id DESC";
     private final JpaSqlOperations jdbc;
-
     public AlgoOrderProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public List<CoreAlgoOrderView> openOrders(ProductLine product, long userId, String instrumentId, int limit) {
         var args = new ArrayList<Object>(List.of(product.name(), userId));
         var sql = new StringBuilder("SELECT * FROM trading_algo_orders WHERE product_line=? AND user_id=? AND status_code IN (0,1,2)");
@@ -27,21 +25,17 @@ public class AlgoOrderProjectionRepository {
         args.add(limit);
         return query(sql.toString(), args.toArray());
     }
-
     public CoreAlgoOrderView byId(ProductLine product, long userId, long id) {
         return one(product, userId, "algo_order_id", id);
     }
-
     public CoreAlgoOrderView byClient(ProductLine product, long userId, String key) {
         return one(product, userId, "client_algo_order_id", key);
     }
-
     private CoreAlgoOrderView one(ProductLine product, long userId, String column, Object identity) {
         var rows = query("SELECT * FROM trading_algo_orders WHERE product_line=? AND user_id=? AND " + column + "=?",
                 product.name(), userId, identity);
         return rows.isEmpty() ? null : rows.getFirst();
     }
-
     private List<CoreAlgoOrderView> query(String sql, Object... values) {
         try {
             return jdbc.query(sql + " ORDER BY " + ORDER_BY, this::decode, values);
@@ -49,7 +43,6 @@ public class AlgoOrderProjectionRepository {
             throw new ReadViewUnavailableException("ALGO_READ_VIEW_UNAVAILABLE", unavailable);
         }
     }
-
     private CoreAlgoOrderView decode(ResultSet rs, int row) throws SQLException {
         try {
             var v = CoreAlgoOrderCodec.decode(rs.getBytes("raw_algo_state"));

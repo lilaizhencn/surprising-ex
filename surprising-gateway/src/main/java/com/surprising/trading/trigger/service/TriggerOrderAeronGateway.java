@@ -31,24 +31,19 @@ public final class TriggerOrderAeronGateway {
         });
     }
     public CoreTriggerOrderStateView place(UUID id, long userId, PlaceTriggerOrderCommand view) {
-        CoreResponse response = command(CoreMessageType.PLACE_TRIGGER_ORDER, id, userId,
-                CoreTriggerOrderCodec.encodePlacement(view));
+        CoreResponse response = command(CoreMessageType.PLACE_TRIGGER_ORDER, id, userId, CoreTriggerOrderCodec.encodePlacement(view));
         return CoreTriggerOrderCodec.decodeList(response.data()).stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException("Aeron trigger placement returned no state"));
     }
-    public CompletionStage<CoreTriggerOrderStateView> placeAsync(
-            UUID id, long userId, PlaceTriggerOrderCommand view) {
-        return commandAsync(CoreMessageType.PLACE_TRIGGER_ORDER, id, userId,
-                        CoreTriggerOrderCodec.encodePlacement(view))
+    public CompletionStage<CoreTriggerOrderStateView> placeAsync(UUID id, long userId, PlaceTriggerOrderCommand view) {
+        return commandAsync(CoreMessageType.PLACE_TRIGGER_ORDER, id, userId, CoreTriggerOrderCodec.encodePlacement(view))
                 .thenApply(response -> CoreTriggerOrderCodec.decodeList(response.data()).stream().findFirst()
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Aeron trigger placement returned no state")));
+                        .orElseThrow(() -> new IllegalStateException("Aeron trigger placement returned no state")));
     }
     public List<CoreTriggerOrderStateView> placeOcoPair(UUID id, long userId, List<PlaceTriggerOrderCommand> legs) {
         return CoreTriggerOrderCodec.decodeList(command(CoreMessageType.PLACE_TRIGGER_OCO_PAIR, id,
                 userId, CoreTriggerOrderCodec.encodePlacementList(legs)).data());
     }
-
     public List<CoreTriggerOrderStateView> openOrders(long userId, String instrumentId, long before, int limit) {
         return openOrders(userId, instrumentId, before, limit, null);
     }
@@ -61,12 +56,10 @@ public final class TriggerOrderAeronGateway {
         return query(CoreMessageType.USER_OPEN_TRIGGER_ORDERS_QUERY, userId, 0, instrumentId, before, limit, status,
                 expiresBeforeEpochMillis);
     }
-
     public List<CoreTriggerOrderStateView> query(long userId, long triggerOrderId, String instrumentId, long before,
                                                   int limit, CoreTriggerOrderStatus status) {
         return query(CoreMessageType.TRIGGER_ORDER_QUERY, userId, triggerOrderId, instrumentId, before, limit, status, 0);
     }
-
     private List<CoreTriggerOrderStateView> query(CoreMessageType messageType, long userId, long triggerOrderId,
                                                    String instrumentId, long before, int limit,
                                                    CoreTriggerOrderStatus status, long expiresBeforeEpochMillis) {
@@ -76,7 +69,6 @@ public final class TriggerOrderAeronGateway {
         requireOk(response);
         return CoreTriggerOrderCodec.decodeList(response.data());
     }
-
     public List<CoreTriggerOrderStateView> expiredOrders(long epochMillis, int limit) {
         return openOrders(0, null, 0, limit, CoreTriggerOrderStatus.PENDING, epochMillis);
     }

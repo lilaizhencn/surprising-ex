@@ -16,9 +16,7 @@ public final class CancelAllAfterIndex {
     private final Long2ObjectOpenHashMap<NavigableSet<TimerKey>> idsByUser = new Long2ObjectOpenHashMap<>();
     private final NavigableSet<TimerKey> allDue = new TreeSet<>();
     private final Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> valuesByKey = new java.util.HashMap<>();
-
     public CancelAllAfterIndex(TradingCoreState state) { rebuild(state); }
-
     public List<CoreCancelAllAfterKey> query(long userId, String symbolScope, long dueAtEpochMillis, int limit,
                                              Function<CoreCancelAllAfterKey, CoreCancelAllAfterState> lookup) {
         CoreGuards.rejectIf(lookup == null, "cancel-all-after lookup is required");
@@ -41,27 +39,23 @@ public final class CancelAllAfterIndex {
         }
         return List.copyOf(result);
     }
-
     public void apply(CoreCancelAllAfterKey key, CoreCancelAllAfterState after) {
         CoreCancelAllAfterState previous = valuesByKey.remove(key);
         if (previous != null) remove(previous);
         if (after != null) add(after);
     }
-
     public void rebuild(TradingCoreState state) {
         idsByUser.clear();
         allDue.clear();
         valuesByKey.clear();
         state.cancelAllAfterTimers().values().forEach(this::add);
     }
-
     private void add(CoreCancelAllAfterState value) {
         valuesByKey.put(value.key(), value);
         TimerKey key = new TimerKey(value.triggerAtEpochMillis(), value.userId(), value.symbolScope());
         allDue.add(key);
         idsByUser.computeIfAbsent(value.userId(), ignored -> new TreeSet<>()).add(key);
     }
-
     private void remove(CoreCancelAllAfterState value) {
         valuesByKey.remove(value.key());
         TimerKey key = new TimerKey(value.triggerAtEpochMillis(), value.userId(), value.symbolScope());

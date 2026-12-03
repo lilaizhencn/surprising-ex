@@ -17,6 +17,5 @@ public record LifecycleSettingsSnapshot(long version, LifecycleBusinessSettings 
         response.putAll(sections);
         return Collections.unmodifiableMap(response);
     }
-
     public static <T> T coalesce(T update, T previous) { return update == null ? previous : update; }
 }

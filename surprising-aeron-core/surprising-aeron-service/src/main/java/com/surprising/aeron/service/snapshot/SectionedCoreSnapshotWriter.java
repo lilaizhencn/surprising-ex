@@ -17,36 +17,22 @@ import lombok.NoArgsConstructor;
 /** 把同一快照边界的运行时状态编码成有序字节片段。调用方负责冻结和输入生命周期，本类不暂停交易线程。构造约定：禁止实例化静态快照写入工具。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SectionedCoreSnapshotWriter {
-    static CoreSnapshotImage capture(TradingCore state, OrderBookSnapshot matcherSnapshot, long snapshotId,
-            long coreSequence,
-            long clusterTimestamp,
-            long clusterPosition,
-            com.surprising.aeron.service.snapshot.state.TradingCoreState snapshotState,
+    static CoreSnapshotImage capture(TradingCore state, OrderBookSnapshot matcherSnapshot, long snapshotId, long coreSequence,
+            long clusterTimestamp, long clusterPosition, com.surprising.aeron.service.snapshot.state.TradingCoreState snapshotState,
             Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
-            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers,
-            long businessStateHash) {
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers, long businessStateHash) {
         CoreGuards.rejectStateIf(!state.pendingMatching().isEmpty(), "pending matcher continuations cannot be snapshotted");
         long fundsStateHash = com.surprising.aeron.service.snapshot.state.FundsStateHash.compute(snapshotState);
         matcherSnapshot.verifyCoreManifest(state.productLine(), state.appliedCommandCount(), businessStateHash);
-        if (snapshotId != matcherSnapshot.snapshotId() || coreSequence != matcherSnapshot.coreSequence()
-                || coreSequence != state.appliedCommandCount() || clusterTimestamp < 0 || clusterPosition < 0) {
-            throw new IllegalStateException("snapshot fence and matcher manifest do not match");
-        }
+        CoreGuards.rejectStateIf(snapshotId != matcherSnapshot.snapshotId() || coreSequence != matcherSnapshot.coreSequence() || coreSequence != state.appliedCommandCount() || clusterTimestamp < 0 || clusterPosition < 0, "snapshot fence and matcher manifest do not match");
         CoreSnapshotImage image = new CoreSnapshotImage(state.productLine(), state.appliedCommandCount(),
                 state.sourceSequenceIndex().digest(), snapshotId, state.commits.publication.publishedSequence(),
-                businessStateHash, fundsStateHash,
-                clusterTimestamp, clusterPosition, matcherSnapshot, snapshotState,
-                state.lastSourceSequences(), state.commandResults(),
-                feePolicies, pendingTransfers,
-                state.completedOrderArchive().encode(),
+                businessStateHash, fundsStateHash, clusterTimestamp, clusterPosition, matcherSnapshot, snapshotState,
+                state.lastSourceSequences(), state.commandResults(), feePolicies, pendingTransfers, state.completedOrderArchive().encode(),
                 state.accountLaneSnapshots(coreSequence, snapshotState));
-        if (TradingCore.canonicalBusinessStateHash(
-                snapshotState.businessStateHash(), feePolicies, pendingTransfers) != businessStateHash) {
-            throw new IllegalStateException("snapshot rolling hash differs from immutable state audit");
-        }
+        CoreGuards.rejectStateIf(TradingCore.canonicalBusinessStateHash( snapshotState.businessStateHash(), feePolicies, pendingTransfers) != businessStateHash, "snapshot rolling hash differs from immutable state audit");
         return image;
     }
-
     public static SectionedCoreSnapshotCodec.SectionedSnapshot encode(CoreSnapshotImage image, int maximumSnapshotBytes) {
         CoreGuards.rejectIf(maximumSnapshotBytes <= 0 || maximumSnapshotBytes > SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES, "invalid snapshot byte limit");
         OrderBookSnapshot matcherSnapshot = image.matcherSnapshot();
@@ -102,7 +88,6 @@ public final class SectionedCoreSnapshotWriter {
         chunks.add(footer);
         return new SectionedCoreSnapshotCodec.SectionedSnapshot(chunks, Math.toIntExact(totalLength));
     }
-
     private static byte[] header(CoreSnapshotImage image) {
         ByteBuffer buffer = ByteBuffer.allocate(SectionedCoreSnapshotCodec.HEADER_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
                 .put((byte) ProductLineWireCode.encode(image.productLine()))
@@ -118,10 +103,8 @@ public final class SectionedCoreSnapshotWriter {
                 .putLong(image.sourceSequenceDigest());
         return buffer.array();
     }
-
     private static byte[] accountLane(AccountLaneSnapshot lane) {
-        int length = Math.addExact(Integer.BYTES * 2 + Long.BYTES * 5,
-                Math.multiplyExact(lane.userIds().size(), Long.BYTES));
+        int length = Math.addExact(Integer.BYTES * 2 + Long.BYTES * 5, Math.multiplyExact(lane.userIds().size(), Long.BYTES));
         ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(lane.laneId()).putLong(lane.revision()).putLong(lane.appliedSequence())
                 .putLong(lane.committedSequence()).putLong(lane.localStateHash())
@@ -129,11 +112,9 @@ public final class SectionedCoreSnapshotWriter {
         lane.userIds().forEach(buffer::putLong);
         return buffer.array();
     }
-
     private static byte[] sources(Map<TradingCore.SourceKey, Long> sourceSequences) {
         int count = sourceSequences.size();
-        int length = Math.toIntExact(Integer.BYTES + Math.multiplyExact(
-                (long) count, SectionedCoreSnapshotCodec.SOURCE_SEQUENCE_LENGTH));
+        int length = Math.toIntExact(Integer.BYTES + Math.multiplyExact((long) count, SectionedCoreSnapshotCodec.SOURCE_SEQUENCE_LENGTH));
         ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN).putInt(count);
         sourceSequences.forEach((sourceKey, sequence) -> {
             buffer.putInt(sourceKey.source().wireCode());
@@ -142,7 +123,6 @@ public final class SectionedCoreSnapshotWriter {
         });
         return buffer.array();
     }
-
     private static byte[] results(Map<UUID, CommandResultLog.StoredResult> commandResults) {
         long length = Integer.BYTES;
         for (CommandResultLog.StoredResult result : commandResults.values()) {
@@ -154,7 +134,6 @@ public final class SectionedCoreSnapshotWriter {
         commandResults.forEach((commandId, result) -> putResult(buffer, commandId, result));
         return buffer.array();
     }
-
     private static void putResult(ByteBuffer buffer, UUID commandId, CommandResultLog.StoredResult result) {
         buffer.putInt(resultEntryLength(result));
         buffer.putLong(commandId.getMostSignificantBits());
@@ -167,16 +146,13 @@ public final class SectionedCoreSnapshotWriter {
         buffer.putInt(result.responseDataLength());
         buffer.put(result.responseDataUnsafe(), result.responseDataOffsetUnsafe(), result.responseDataLength());
     }
-
     private static int resultEntryLength(CommandResultLog.StoredResult result) {
         return Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, result.responseDataLength());
     }
-
     private static byte[] sectionHeader(int id, int payloadLength) {
         return ByteBuffer.allocate(SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH)
                 .order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(payloadLength).array();
     }
-
     private static void requireSectionLength(int length) {
         CoreGuards.rejectIf(length <= 0 || length > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES, "invalid snapshot section length");
     }

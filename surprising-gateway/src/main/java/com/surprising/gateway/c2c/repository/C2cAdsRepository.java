@@ -3,6 +3,7 @@ package com.surprising.gateway.c2c.repository;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -107,9 +108,7 @@ public class C2cAdsRepository {
     }
     public void finishOrder(C2cAd ad, long units, boolean completed, boolean restoreStock) {
         String column = completed ? "completed_units" : restoreStock ? "available_units" : "closed_units";
-        if (jdbc.update("UPDATE c2c_ads SET reserved_units=reserved_units-?, " + column + "=" + column + "+?, updated_at=now() WHERE ad_id=? AND reserved_units>=?",
-                units, units, ad.id(), units) != 1)
-            throw new IllegalStateException("广告订单库存对账不一致");
+        Guards.rejectStateIf(jdbc.update("UPDATE c2c_ads SET reserved_units=reserved_units-?, " + column + "=" + column + "+?, updated_at=now() WHERE ad_id=? AND reserved_units>=?", units, units, ad.id(), units) != 1, "广告订单库存对账不一致");
     }
     public void closeAvailable(C2cAd ad, String status) {
         jdbc.update("UPDATE c2c_ads SET available_units=0, closed_units=closed_units+?, status=?, revision=revision+1, updated_at=now() WHERE ad_id=?",

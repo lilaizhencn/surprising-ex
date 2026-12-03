@@ -20,12 +20,10 @@ public class JwtTokenService {
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
     private static final String JWT_HEADER_B64 = URL_ENCODER.encodeToString(
             "{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
-
     private final GatewayProperties properties;
     private final ObjectMapper objectMapper;
     private volatile String cachedSecret;
     private volatile SecretKeySpec cachedSecretKey;
-
     public JwtTokenService(GatewayProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
@@ -47,13 +45,9 @@ public class JwtTokenService {
         String unsigned = JWT_HEADER_B64 + "." + base64Json(claims);
         return unsigned + "." + sign(unsigned);
     }
-
     public JwtPrincipal verifySessionToken(String token) {
         Map<String, Object> claims = verify(token);
-        if (!properties.getSecurity().getIssuer().equals(asString(claims.get("iss")))
-                || !"session".equals(asString(claims.get("typ")))) {
-            throw new IllegalArgumentException("invalid session token");
-        }
+        Guards.rejectIf(!properties.getSecurity().getIssuer().equals(asString(claims.get("iss"))) || !"session".equals(asString(claims.get("typ"))), "invalid session token");
         Instant expiresAt = Instant.ofEpochSecond(asLong(claims.get("exp")));
         Guards.rejectIf(!expiresAt.isAfter(Instant.now()), "session token expired");
         @SuppressWarnings("unchecked")
@@ -61,37 +55,26 @@ public class JwtTokenService {
                 ? values.stream().map(Object::toString).toList()
                 : List.of("USER");
         Object usernameClaim = claims.get("username");
-        return new JwtPrincipal(Long.parseLong(asString(claims.get("sub"))),
-                usernameClaim == null ? null : asString(usernameClaim),
+        return new JwtPrincipal(Long.parseLong(asString(claims.get("sub"))), usernameClaim == null ? null : asString(usernameClaim),
                 "UNKNOWN", roles, expiresAt, optionalLong(claims.get("sid")));
     }
-
     private Map<String, Object> verify(String token) {
         Guards.requireNonBlank(token, "missing access token");
         int firstDot = token.indexOf('.');
         int secondDot = firstDot < 0 ? -1 : token.indexOf('.', firstDot + 1);
-        if (firstDot <= 0 || secondDot <= firstDot + 1 || secondDot == token.length() - 1
-                || token.indexOf('.', secondDot + 1) >= 0) {
-            throw new IllegalArgumentException("invalid access token");
-        }
+        Guards.rejectIf(firstDot <= 0 || secondDot <= firstDot + 1 || secondDot == token.length() - 1 || token.indexOf('.', secondDot + 1) >= 0, "invalid access token");
         String unsigned = token.substring(0, secondDot);
-        if (!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                sign(unsigned), token.substring(secondDot + 1))) {
-            throw new IllegalArgumentException("invalid access token signature");
-        }
+        Guards.rejectIf(!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals( sign(unsigned), token.substring(secondDot + 1)), "invalid access token signature");
         String payloadPart = token.substring(firstDot + 1, secondDot);
         return objectMapper.readValue(URL_DECODER.decode(payloadPart), Map.class);
     }
-
     private String base64Json(Object value) {
         return URL_ENCODER.encodeToString(objectMapper.writeValueAsBytes(value));
     }
-
     private String sign(String unsigned) {
         return URL_ENCODER.encodeToString(com.surprising.gateway.provider.support.Sha256Digests.hmacSha256(
                 secretKeySpec(), unsigned.getBytes(StandardCharsets.UTF_8)));
     }
-
     private SecretKeySpec secretKeySpec() {
         String secret = properties.getSecurity().getJwtSecret();
         SecretKeySpec spec = cachedSecretKey;
@@ -101,16 +84,13 @@ public class JwtTokenService {
         cachedSecretKey = created;
         return created;
     }
-
     private static String asString(Object value) {
         Guards.requireNonNull(value, "missing token claim");
         return value.toString();
     }
-
     private static long asLong(Object value) {
         if (value instanceof Number number) { return number.longValue(); }
         return Long.parseLong(asString(value));
     }
-
     private static long optionalLong(Object value) { return value == null ? 0L : asLong(value); }
 }

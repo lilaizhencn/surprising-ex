@@ -26,7 +26,6 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
     private final List<ArrayList<CoreAdlCandidateView>> adlResults;
     private final CoreResultCode[] failures;
     private final AtomicLong completedLaneMask = new AtomicLong();
-
     static RiskAccountQuery prepare(TradingCore owner, CoreMessage message) {
         String asset = null;
         int limit = 0;
@@ -38,9 +37,7 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         return new RiskAccountQuery(owner, owner.appliedCommandCount(), message.header().userId(), asset, limit,
                 MarketInputs.capture(owner.accountBook(), owner.identities(), owner.accountBook().instrumentIdsForQuery()));
     }
-
-    private RiskAccountQuery(TradingCore owner, long commandCount,
-            long requestedUser, String asset, int limit, MarketInputs markets) {
+    private RiskAccountQuery(TradingCore owner, long commandCount, long requestedUser, String asset, int limit, MarketInputs markets) {
         this.owner = owner; this.commandCount = commandCount; this.requestedUser = requestedUser;
         this.asset = asset; this.limit = limit; this.markets = markets;
         int count = owner.accountBook().topology().accountLaneCount();
@@ -52,7 +49,6 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         }
         resolveRoutes();
     }
-
     private void resolveRoutes() {
         try {
             if (asset == null) {
@@ -73,15 +69,12 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
             failRoutes(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
         } catch (IllegalArgumentException failure) { failRoutes(CoreResultCode.INVALID_COMMAND); }
     }
-
     private void failRoutes(CoreResultCode code) { complete(CoreQueryService.QueryResult.encoded(rejected(code))); }
-
     boolean dispatchAccounts() {
         if (accountsDispatched) return true;
         accountsDispatched = isDone() || owner.accountBook().dispatchAccountQuery(laneMask, this);
         return accountsDispatched;
     }
-
     @Override public void execute(AccountPartition lane) {
         try { owner.accountBook().readAccountLane(lane, this); }
         catch (QueryTooLargeException failure) {
@@ -101,7 +94,6 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         } catch (IllegalArgumentException failure) { response = rejected(CoreResultCode.INVALID_COMMAND); }
         complete(CoreQueryService.QueryResult.encoded(response));
     }
-
     @Override public Void apply(AccountPartition lane) {
         var topology = owner.accountBook().topology();
         if (positionKeys == null) {
@@ -124,7 +116,6 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         }
         return null;
     }
-
     CoreResponse completedResponse() {
         for (CoreResultCode failure : failures) if (failure != null) return rejected(failure);
         byte[] encoded;
@@ -142,7 +133,6 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         } else encoded = CoreAdlQueryCodec.encodeCandidates(RiskQueries.mergeAdlCandidates(adlResults, limit));
         return new CoreResponse(ResponseStatus.OK, commandCount, encoded);
     }
-
     private CoreResponse rejected(CoreResultCode code) {
         return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, code, commandCount);
     }

@@ -8,16 +8,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 @Component
 public class SumsubKycProvider implements KycProvider {
@@ -26,11 +24,9 @@ public class SumsubKycProvider implements KycProvider {
     private final GatewayProperties properties;
     private final ObjectMapper mapper;
     private final HttpClient http;
-
     public SumsubKycProvider(GatewayProperties properties, ObjectMapper mapper) {
         this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
     }
-
     @Autowired
     public SumsubKycProvider(GatewayProperties properties, ObjectMapper mapper, HttpClient http) {
         this.properties = properties;
@@ -38,7 +34,6 @@ public class SumsubKycProvider implements KycProvider {
         this.http = http;
     }
     @Override public String code() { return "SUMSUB"; }
-
     @Override public KycProviderSession start(long userId, KycSubmissionRequest request, List<KycDocument> documents) {
         var config = properties.getKyc();
         if (config.isSimulationEnabled()) return new KycProviderSession(code(), "SIM-SUMSUB-" + userId + "-" + Instant.now().toEpochMilli(), null, null, "PENDING", true);
@@ -73,7 +68,6 @@ public class SumsubKycProvider implements KycProvider {
         } catch (IllegalArgumentException ex) { throw ex; }
         catch (Exception ex) { throw new IllegalStateException("Sumsub session creation failed", ex); }
     }
-
     @Override public KycProviderSession refreshSession(KycProfile profile, String redirectUrl) {
         var config = properties.getKyc();
         if (config.isSimulationEnabled()) return new KycProviderSession(code(), profile.providerReference(), null, null, "PENDING", true);
@@ -86,7 +80,6 @@ public class SumsubKycProvider implements KycProvider {
             return new KycProviderSession(code(), profile.providerReference(), accessToken, null, "PENDING", false);
         } catch (Exception ex) { throw new IllegalStateException("Sumsub session token refresh failed", ex); }
     }
-
     @Override public Optional<KycProviderResult> verifyCallback(Map<String, String> headers, byte[] body) {
         var config = properties.getKyc();
         if (config.isSimulationEnabled()) return Optional.empty();
@@ -133,7 +126,6 @@ public class SumsubKycProvider implements KycProvider {
         } catch (IllegalStateException ex) { throw ex; }
         catch (Exception ex) { throw new IllegalArgumentException("invalid Sumsub webhook body", ex); }
     }
-
     private JsonNode request(String method, String path, String body) throws Exception {
         var c = properties.getKyc().getSumsub();
         long ts = Instant.now().getEpochSecond();

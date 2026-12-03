@@ -9,12 +9,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AssetNetworkRepository {
     private final JpaSqlOperations jdbc;
-
     public AssetNetworkRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public List<Network> enabled() { return jdbc.query("SELECT * FROM asset_networks WHERE enabled AND (deposit_enabled OR withdrawal_enabled) ORDER BY is_default DESC, network_id ASC", Network.class); }
     public List<Network> list(int assetId) { return jdbc.query("SELECT * FROM asset_networks WHERE asset_id=? ORDER BY is_default DESC, network_id ASC", Network.class, assetId); }
     public Optional<Network> lock(int assetId, int networkId) { return jdbc.queryOptional("SELECT * FROM asset_networks WHERE asset_id=? AND network_id=? FOR UPDATE", Network.class, assetId, networkId); }
-
     public Network save(int assetId, NetworkRequest v) {
         if (Boolean.TRUE.equals(v.isDefault())) {
             jdbc.update("UPDATE asset_networks SET is_default=FALSE, revision=revision+1, updated_at=now() WHERE asset_id=? AND is_default AND (? IS NULL OR network_id <> ?)",
@@ -29,8 +27,7 @@ public class AssetNetworkRepository {
                         min_deposit,min_withdrawal,max_withdrawal,daily_max_withdrawal,withdrawal_fee,
                         auto_audit_max_amount,withdraw_precision,confirmations,unlock_confirmations,
                         estimated_arrival_minutes,address_regex,memo_regex,explorer_tx_url_template,special_tips
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *""", Network.class,
-                    assetId, v.networkCode(), v.displayName(), v.tokenStandard(), v.contractAddress(),
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *""", Network.class, assetId, v.networkCode(), v.displayName(), v.tokenStandard(), v.contractAddress(),
                     v.nativeAsset(), v.chainDecimals(), Boolean.TRUE.equals(v.enabled()),
                     Boolean.TRUE.equals(v.isDefault()), v.depositEnabled(), v.withdrawalEnabled(),
                     Boolean.TRUE.equals(v.memoRequired()), Boolean.TRUE.equals(v.internalWithdrawEnabled()),
@@ -48,8 +45,7 @@ public class AssetNetworkRepository {
                     auto_audit_max_amount=?,withdraw_precision=?,confirmations=?,unlock_confirmations=?,
                     estimated_arrival_minutes=?,address_regex=?,memo_regex=?,explorer_tx_url_template=?,special_tips=?,
                     revision=revision+1,updated_at=now()
-                 WHERE asset_id=? AND network_id=? RETURNING *""", Network.class,
-                v.displayName(), v.tokenStandard(), Boolean.TRUE.equals(v.enabled()),
+                 WHERE asset_id=? AND network_id=? RETURNING *""", Network.class, v.displayName(), v.tokenStandard(), Boolean.TRUE.equals(v.enabled()),
                 Boolean.TRUE.equals(v.isDefault()), v.depositEnabled(), v.withdrawalEnabled(),
                 Boolean.TRUE.equals(v.memoRequired()), Boolean.TRUE.equals(v.internalWithdrawEnabled()),
                 Boolean.TRUE.equals(v.autoWithdrawEnabled()), Boolean.TRUE.equals(v.maintenanceMode()),

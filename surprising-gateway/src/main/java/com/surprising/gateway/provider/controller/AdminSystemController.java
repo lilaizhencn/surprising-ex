@@ -5,11 +5,7 @@ import com.surprising.gateway.provider.model.GatewayModels.*;
 import com.surprising.gateway.provider.service.AdminSystemService;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -19,16 +15,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/admin/system")
 public class AdminSystemController {
     private final AdminSystemService adminSystemService;
-
     public AdminSystemController(AdminSystemService adminSystemService) {
         this.adminSystemService = adminSystemService;
     }
-
     @GetMapping("/routes")
     public SystemRoutesResponse routes(@RequestHeader("Authorization") String authorization) {
         return execute(() -> adminSystemService.routes(authorization));
     }
-
     @GetMapping("/health")
     public SystemHealthResponse health(
             @RequestHeader("Authorization") String authorization,
@@ -36,13 +29,11 @@ public class AdminSystemController {
             boolean includePublicRoutes) {
         return execute(() -> adminSystemService.health(authorization, includePublicRoutes));
     }
-
     @GetMapping("/overview")
     public java.util.Map<String, Object> overview(
             @RequestHeader("Authorization") String authorization) {
         return execute(() -> adminSystemService.overview(authorization));
     }
-
     private <T> T execute(Supplier<T> action) {
         try {
             return action.get();

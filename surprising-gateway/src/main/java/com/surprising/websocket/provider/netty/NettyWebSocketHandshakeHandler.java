@@ -28,15 +28,12 @@ import org.springframework.util.PatternMatchUtils;
 final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter {
     static final AttributeKey<String> ATTR_CLIENT_IP = AttributeKey.valueOf("surprising.ws.clientIp");
     static final AttributeKey<String> ATTR_BROWSER_TOKEN = AttributeKey.valueOf("surprising.ws.browserToken");
-
     private final WebSocketProperties properties;
     private final ClientIpResolver clientIpResolver;
-
     NettyWebSocketHandshakeHandler(WebSocketProperties properties, ClientIpResolver clientIpResolver) {
         this.properties = properties;
         this.clientIpResolver = clientIpResolver;
     }
-
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         if (!(msg instanceof FullHttpRequest request)) {
@@ -64,7 +61,6 @@ final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter 
         ctx.pipeline().remove(this);
         ctx.fireChannelRead(request);
     }
-
     private boolean isOriginAllowed(String origin) {
         List<String> allowed = properties.getSecurity().getAllowedOrigins();
         if (Guards.isEmpty(allowed)) { return false; }
@@ -75,20 +71,17 @@ final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter 
         }
         return false;
     }
-
     private static String remoteIp(ChannelHandlerContext ctx) {
         if (ctx.channel().remoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
             return inet.getAddress().getHostAddress();
         }
         return null;
     }
-
     private static String stripQuery(String uri) {
         if (uri == null) { return ""; }
         int query = uri.indexOf('?');
         return query >= 0 ? uri.substring(0, query) : uri;
     }
-
     private static void reject(ChannelHandlerContext ctx, FullHttpRequest request, HttpResponseStatus status) {
         ReferenceCountUtil.release(request);
         var response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status, Unpooled.EMPTY_BUFFER);

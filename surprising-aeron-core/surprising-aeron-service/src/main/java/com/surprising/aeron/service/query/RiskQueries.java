@@ -25,11 +25,8 @@ public final class RiskQueries {
                     .thenComparing(Comparator.comparingLong(CoreAdlCandidateView::unrealizedProfitUnits).reversed())
                     .thenComparingLong(CoreAdlCandidateView::userId)
                     .thenComparing(CoreAdlCandidateView::instrumentId);
-
     private static final long PPM = 1_000_000L;
-
-    public static List<CoreRiskSnapshotView> userSnapshots(AccountBook accountBook,
-            IdIndex identities, long userId, MarketInputs markets) {
+    public static List<CoreRiskSnapshotView> userSnapshots(AccountBook accountBook, IdIndex identities, long userId, MarketInputs markets) {
         CoreGuards.rejectIf(userId <= 0 || markets == null, "risk query Lane inputs are required");
         ArrayList<CoreRiskSnapshotView> result = new ArrayList<>();
         if (accountBook.positionCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN)
@@ -86,7 +83,6 @@ public final class RiskQueries {
                 .thenComparingInt(value -> value.positionSide().ordinal()));
         return List.copyOf(result);
     }
-
     public static CoreAdlCandidateView adlCandidate(AccountBook accountBook, IdIndex identities,
             long userId, long positionKey, String asset, MarketInputs markets) {
         CoreGuards.rejectIf(userId <= 0 || markets == null, "ADL query Lane inputs are required");
@@ -114,15 +110,12 @@ public final class RiskQueries {
                 position.positionSide(), position.signedQuantitySteps(), position.entryPriceTicks(),
                 mark.markPriceTicks(), mark.priceSequence(), notional, profit, margin, profitRate, leverage, priority);
     }
-
     public static void addAdlCandidate(ArrayList<CoreAdlCandidateView> candidates, CoreAdlCandidateView candidate, int limit) {
         int insertAt = java.util.Collections.binarySearch(candidates, candidate, ADL_ORDER);
         candidates.add(insertAt < 0 ? -insertAt - 1 : insertAt, candidate);
         if (candidates.size() > limit) candidates.removeLast();
     }
-
-    public static List<CoreAdlCandidateView> mergeAdlCandidates(List<? extends List<CoreAdlCandidateView>> laneCandidates,
-            int limit) {
+    public static List<CoreAdlCandidateView> mergeAdlCandidates(List<? extends List<CoreAdlCandidateView>> laneCandidates, int limit) {
         int[] cursors = new int[laneCandidates.size()];
         ArrayList<CoreAdlCandidateView> result = new ArrayList<>(limit);
         while (result.size() < limit) {
@@ -143,9 +136,7 @@ public final class RiskQueries {
         }
         return List.copyOf(result);
     }
-
-    private static long crossWalletBalance(
-            AccountBook accountBook, IdIndex identities, long userId, String asset, MarketInputs markets) {
+    private static long crossWalletBalance(AccountBook accountBook, IdIndex identities, long userId, String asset, MarketInputs markets) {
         long wallet = totalBalance(accountBook, userId, asset, markets);
         if (accountBook.reservationCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN) {
             throw new QueryTooLargeException();
@@ -168,17 +159,14 @@ public final class RiskQueries {
         CoreGuards.rejectStateIf(wallet < 0, "isolated margin exceeds wallet balance");
         return wallet;
     }
-
     private static long totalBalance(AccountBook accountBook, long userId, String asset, MarketInputs markets) {
         Integer assetId = markets.assetIds.get(asset);
         AccountBalance balance = assetId == null ? null : accountBook.balance(userId, assetId);
         return balance == null ? 0 : Math.addExact(balance.availableUnits(), balance.lockedUnits());
     }
-
     private static long ratio(long numerator, long denominator) {
         return numerator <= 0 || denominator <= 0 ? 0 : multiplyDivideCapped(numerator, PPM, denominator);
     }
-
     private static long multiplyDivideCapped(long left, long right, long divisor) {
         try {
             return Math.multiplyExact(left, right) / divisor;

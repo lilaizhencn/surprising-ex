@@ -10,13 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface UserDeviceTokenJpaRepository extends JpaRepository<UserDeviceTokenEntity, Long> {
     List<UserDeviceTokenEntity> findByUserIdAndEnabledTrueOrderByLastActiveAtDesc(long userId);
-
     List<UserDeviceTokenEntity> findTop20ByUserIdOrderByLastActiveAtDesc(long userId);
-
     @Modifying @Transactional
     @Query(value = "UPDATE gateway_user_device_tokens SET enabled = false, updated_at = :now WHERE device_token = :deviceToken AND user_id <> :userId", nativeQuery = true)
     int disableTokenForOtherUsers(@Param("now") Instant now, @Param("deviceToken") String deviceToken, @Param("userId") long userId);
-
     @Modifying @Transactional
     @Query(value = """
             INSERT INTO gateway_user_device_tokens (user_id, device_token, platform, device_name, locale, enabled, last_active_at, created_at, updated_at)

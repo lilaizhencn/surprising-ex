@@ -21,16 +21,13 @@ public class ExchangeRateRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public ExchangeRateRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void upsert(String baseCurrency, String quoteCurrency, BigDecimal rate, String provider, Instant rateTime, Instant updatedAt) {
         jdbcTemplate.update(UPSERT_SQL, baseCurrency, quoteCurrency, rate, provider, rateTime, updatedAt);
     }
-
     public Optional<ExchangeRateResponse> latest(String baseCurrency, String quoteCurrency) {
         return jdbcTemplate.queryOptional(SELECT_SQL + " WHERE base_currency = ? AND quote_currency = ?",
                 ExchangeRateResponse.class, baseCurrency, quoteCurrency);
     }
-
     public List<ExchangeRateResponse> byBaseCurrency(String baseCurrency) {
         return jdbcTemplate.query(SELECT_SQL + " WHERE base_currency = ? ORDER BY quote_currency ASC",
                 ExchangeRateResponse.class, baseCurrency);

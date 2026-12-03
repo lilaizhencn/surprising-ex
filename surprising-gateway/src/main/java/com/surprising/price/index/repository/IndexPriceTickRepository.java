@@ -26,7 +26,6 @@ public class IndexPriceTickRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public IndexPriceTickRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
@@ -46,22 +45,19 @@ public class IndexPriceTickRepository {
             public int getBatchSize() { return events.size(); }
         });
     }
-
     public List<IndexPriceTick> history(String instrumentId, Instant startTime, Instant endTime, int limit) {
         return jdbcTemplate.query("""
                 SELECT instrument_id, sequence, index_price, status, component_count, valid_component_count, event_time
                   FROM price_index_ticks
                  WHERE instrument_id = ? AND event_time >= ? AND event_time < ? AND index_price IS NOT NULL
-                 ORDER BY event_time ASC LIMIT ?""",
-                IndexPriceTick.class, instrumentId, startTime, endTime, limit);
+                 ORDER BY event_time ASC LIMIT ?""", IndexPriceTick.class, instrumentId, startTime, endTime, limit);
     }
 
     public List<TickKey> findExpiredForDeletion(Instant cutoff, int limit) {
         if (limit <= 0) return List.of();
         return jdbcTemplate.query("""
                 SELECT instrument_id, sequence FROM price_index_ticks
-                 WHERE event_time < ? ORDER BY event_time ASC, instrument_id ASC, sequence ASC LIMIT ? FOR UPDATE SKIP LOCKED""",
-                TickKey.class, cutoff, limit);
+                 WHERE event_time < ? ORDER BY event_time ASC, instrument_id ASC, sequence ASC LIMIT ? FOR UPDATE SKIP LOCKED""", TickKey.class, cutoff, limit);
     }
 
     public int deleteByKeys(List<TickKey> keys) {
@@ -80,9 +76,7 @@ public class IndexPriceTickRepository {
         for (int r : results) affected += r == Statement.SUCCESS_NO_INFO ? 1 : Math.max(0, r);
         return affected;
     }
-
     public record IndexPriceTick(String instrumentId, long sequence, BigDecimal indexPrice, PriceStatus status,
                                  int componentCount, int validComponentCount, Instant eventTime) {}
-
     public record TickKey(String instrumentId, long sequence) {}
 }

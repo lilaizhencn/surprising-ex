@@ -14,43 +14,29 @@ import org.springframework.stereotype.Service;
 public class MarkPriceQueryService {
     private final MarkPriceTickRepository tickRepository;
     private final LatestMarkPriceCache markPriceCache;
-
-    public MarkPriceQueryService(MarkPriceTickRepository tickRepository,
-                                 LatestMarkPriceCache markPriceCache) {
+    public MarkPriceQueryService(MarkPriceTickRepository tickRepository, LatestMarkPriceCache markPriceCache) {
         this.tickRepository = tickRepository;
         this.markPriceCache = markPriceCache;
     }
-
     public MarkPriceResponse latest(String instrumentId) {
         return toResponse(markPriceCache.requireFresh(normalizeSymbol(instrumentId)));
     }
-
-    public MarkPriceQueryResponse history(String instrumentId,
-                                          Instant startTime,
-                                          Instant endTime,
-                                          int limit) {
+    public MarkPriceQueryResponse history(String instrumentId, Instant startTime, Instant endTime, int limit) {
         validateRange(startTime, endTime);
         String normalized = normalizeSymbol(instrumentId);
         int safeLimit = Math.min(limit, 5000);
-        return new MarkPriceQueryResponse(
-                normalized,
-                safeLimit,
-                tickRepository.history(normalized, startTime, endTime, safeLimit));
+        return new MarkPriceQueryResponse(normalized, safeLimit, tickRepository.history(normalized, startTime, endTime, safeLimit));
     }
-
     private String normalizeSymbol(String instrumentId) {
         Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "invalid instrumentId");
         return instrumentId;
     }
-
     private MarkPriceResponse toResponse(MarkPriceEvent event) {
         return new MarkPriceResponse(event.instrumentId(), event.markPrice(), event.markPriceUnits(), event.indexPrice(),
                 event.price1(), event.price2(), event.lastTradePrice(), event.bestBidPrice(), event.bestAskPrice(),
                 event.fundingRate(), event.nextFundingTime(), event.timeUntilFundingSeconds(), event.basisAverage(),
-                event.basisWindowSeconds(), event.clampLow(), event.clampHigh(), event.sequence(), event.status(),
-                event.eventTime());
+                event.basisWindowSeconds(), event.clampLow(), event.clampHigh(), event.sequence(), event.status(), event.eventTime());
     }
-
     private void validateRange(Instant startTime, Instant endTime) {
         Guards.rejectIf(startTime == null || endTime == null || !startTime.isBefore(endTime), "invalid time range");
     }

@@ -35,7 +35,6 @@ public class CandleAccumulator {
     private Instant firstTradeTime;
     private Instant lastTradeTime;
     private Instant updatedAt;
-
     public static CandleAccumulator create(String instrumentId, CandlePeriod period, Instant openTime) {
         CandleAccumulator accumulator = new CandleAccumulator();
         accumulator.instrumentId = instrumentId;
@@ -44,7 +43,6 @@ public class CandleAccumulator {
         accumulator.closeTime = period.closeTime(openTime);
         return accumulator;
     }
-
     public CandleSnapshot snapshot(Instant now, Integer sourcePartition, Long sourceOffset) {
         CandleStatus status = closeTime != null && !closeTime.isAfter(now) ? CandleStatus.CLOSED : CandleStatus.PARTIAL;
         return new CandleSnapshot(instrumentId, period, openTime, closeTime, openPrice, highPrice, lowPrice, closePrice,

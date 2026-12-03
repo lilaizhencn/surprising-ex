@@ -18,17 +18,13 @@ public class EmailVerificationService {
     private final GatewayAuthChallengeRepository repository;
     private final EmailMessageSender sender;
     private final GatewayUserRepository users;
-
-    public EmailVerificationService(GatewayProperties properties,
-                                    GatewayAuthChallengeRepository repository,
-                                    GatewayUserRepository users,
+    public EmailVerificationService(GatewayProperties properties, GatewayAuthChallengeRepository repository, GatewayUserRepository users,
                                     EmailMessageSender sender) {
         this.properties = properties;
         this.repository = repository;
         this.sender = sender;
         this.users = users;
     }
-
     @Transactional
     public IssuedChallenge issueEmailVerification(long userId, String email, String requestIp, Instant now) {
         String destination = normalizeEmail(email);
@@ -41,7 +37,6 @@ public class EmailVerificationService {
                 "Your verification code is " + code + ". It expires in 10 minutes. If you did not request this, ignore this email.");
         return new IssuedChallenge(challenge.challengeId(), destination, expiresAt);
     }
-
     @Transactional
     public boolean verifyEmail(long userId, String email, String code, Instant now) {
         String destination = normalizeEmail(email);
@@ -60,19 +55,15 @@ public class EmailVerificationService {
         users.markEmailVerified(userId, now);
         return true;
     }
-
     private String digest(String code, String purpose, String destination) {
         String pepper = properties.getSecurity().getVerificationCodePepper();
-        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(
-                pepper + "|" + purpose + "|" + destination + "|" + code);
+        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(pepper + "|" + purpose + "|" + destination + "|" + code);
     }
-
     private String normalizeEmail(String email) {
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         Guards.rejectIf(normalized.length() > 254 || !normalized.contains("@"), "invalid email");
         return normalized;
     }
-
     public record IssuedChallenge(long challengeId, String destination, Instant expiresAt) {
     }
 }

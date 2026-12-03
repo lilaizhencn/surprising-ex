@@ -30,7 +30,6 @@ public class C2cAdminMarketService {
     private final C2cPaymentMethodRepository methods;
     private final C2cPaymentAccountRepository accounts;
     private final C2cFundsRepository funds;
-
     public C2cAdminMarketService(C2cMarketService markets,C2cQueryService queries,C2cAdminAccessService access,GatewayProductServices products,
                            C2cConfigurationRepository configuration,C2cMarketRepository marketRows,AssetRepository assets,
                            C2cAdsRepository ads,C2cPaymentMethodRepository methods,C2cPaymentAccountRepository accounts,C2cFundsRepository funds) {
@@ -42,7 +41,6 @@ public class C2cAdminMarketService {
         return Map.of("enabled",config.enabled(),"maxActiveAds",config.maxActiveAds(),"revision",Long.toString(config.revision()),
                 "markets",markets.markets(false).stream().map(C2cViews::market).toList(),"paymentMethods",queries.paymentMethods(false));
     }
-
     @Transactional
     public Map<String,Object> configure(String authorization,C2cAdminRequest request,byte[] body,C2cConfigurationChange input) {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();var current=markets.configuration();
@@ -53,7 +51,6 @@ public class C2cAdminMarketService {
         access.audit(administrator,request,body);return Map.of("enabled",input.enabled(),"maxActiveAds",input.maxActiveAds(),
                 "revision",Long.toString(current.revision()+1));
     }
-
     @Transactional
     public Map<String,Object> market(String authorization,C2cAdminRequest request,byte[] body,C2cMarketChange input) {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();
@@ -77,7 +74,6 @@ public class C2cAdminMarketService {
         }
         access.audit(administrator,request,body);return C2cViews.market(markets.market(id,false));
     }
-
     @Transactional
     public Map<String,Object> method(String authorization,C2cAdminRequest request,byte[] body,C2cPaymentMethod input) {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();
@@ -96,7 +92,6 @@ public class C2cAdminMarketService {
         access.audit(administrator,request,body);
         return C2cViews.paymentMethod(methods.find(input.code()).orElseThrow());
     }
-
     public Map<String,Object> reconciliation(String authorization) {access.read(authorization,false);return C2cViews.reconciliation(reconcile());}
     private C2cReconciliation reconcile() {
         long pending=funds.pendingCount();

@@ -23,12 +23,9 @@ public final class FeeScheduleSnapshotCache {
     private static final Comparator<FeeScheduleResponse> EFFECTIVE_ORDER =
             Comparator.comparingInt((FeeScheduleResponse value) -> sourcePriority(value.sourceType()))
                     .thenComparingInt(value -> value.instrumentId() == null ? 1 : 0)
-                    .thenComparing(FeeScheduleResponse::effectiveTime,
-                            Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(FeeScheduleResponse::effectiveTime, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(Comparator.comparingLong(FeeScheduleResponse::feeScheduleId).reversed());
-
-    private final AtomicReference<State> state = new AtomicReference<>(
-            new State(Map.of(), Set.of()));
+    private final AtomicReference<State> state = new AtomicReference<>(new State(Map.of(), Set.of()));
 
     /** 用数据库启动快照恢复指定产品线；已经收到的更新事件不会被较旧的启动数据覆盖。 */
     public void replace(ProductLine productLine, List<FeeScheduleResponse> schedules) {
@@ -80,11 +77,9 @@ public final class FeeScheduleSnapshotCache {
         });
         return result[0];
     }
-
     public boolean initialized(ProductLine productLine) {
         return productLine != null && state.get().initializedProductLines().contains(productLine);
     }
-
     public List<FeeScheduleResponse> schedules(ProductLine productLine) {
         if (productLine == null) { return List.of(); }
         return state.get().schedules().entrySet().stream()
@@ -101,10 +96,7 @@ public final class FeeScheduleSnapshotCache {
     }
 
     /** 返回当前时间适用的用户费率计划；没有覆盖时返回空值，由调用方回退到 Instrument 默认费率。 */
-    public Optional<FeeScheduleResponse> effective(ProductLine productLine,
-                                                   long userId,
-                                                   String instrumentId,
-                                                   Instant now) {
+    public Optional<FeeScheduleResponse> effective(ProductLine productLine, long userId, String instrumentId, Instant now) {
         if (!initialized(productLine) || userId <= 0 || Guards.isBlank(instrumentId)) { return Optional.empty(); }
         String normalizedSymbol = normalize(instrumentId);
         Instant effectiveAt = now == null ? Instant.now() : now;
@@ -117,14 +109,12 @@ public final class FeeScheduleSnapshotCache {
                 .sorted(EFFECTIVE_ORDER)
                 .findFirst();
     }
-
     private static FeeScheduleResponse immutable(FeeScheduleResponse value) {
         return new FeeScheduleResponse(value.feeScheduleId(), value.productLine(), value.userId(),
                 value.instrumentId() == null ? null : normalize(value.instrumentId()), value.makerFeeRatePpm(),
                 value.takerFeeRatePpm(), value.sourceType(), value.tierCode(), value.reason(), value.status(),
                 value.effectiveTime(), value.expireTime(), value.createdAt(), value.updatedAt());
     }
-
     private static int compareRevision(FeeScheduleResponse left, FeeScheduleResponse right) {
         Instant leftTime = left.updatedAt();
         Instant rightTime = right.updatedAt();
@@ -132,7 +122,6 @@ public final class FeeScheduleSnapshotCache {
         if (time != 0) { return time; }
         return Long.compare(left.feeScheduleId(), right.feeScheduleId());
     }
-
     private static int sourcePriority(FeeScheduleSourceType sourceType) {
         if (sourceType == null) { return 5; }
         return switch (sourceType) {
@@ -143,24 +132,15 @@ public final class FeeScheduleSnapshotCache {
             case VIP -> 4;
         };
     }
-
     private static String normalize(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
-
     private static void requireProductLine(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
     }
-
     private record ScheduleKey(ProductLine productLine, long feeScheduleId) {
     }
-
-    private record State(Map<ScheduleKey, FeeScheduleResponse> schedules,
-                         Set<ProductLine> initializedProductLines) {
+    private record State(Map<ScheduleKey, FeeScheduleResponse> schedules, Set<ProductLine> initializedProductLines) {
     }
-
     public enum ApplyResult {
-        APPLIED,
-        STALE,
-        CONFLICT,
-        INVALID
+        APPLIED, STALE, CONFLICT, INVALID
     }
 }

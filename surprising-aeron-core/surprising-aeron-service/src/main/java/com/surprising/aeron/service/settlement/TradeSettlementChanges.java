@@ -38,9 +38,7 @@ public final class TradeSettlementChanges {
     public final AccountTransactionRollback.BalancePatches[] balancePatches;
     final FundsTotal[] laneFundsDeltas;
     final LongLongHashMap[] userRevisionDeltas;
-
     public TradeSettlementChanges(int laneCount) { this(laneCount, -1); }
-
     public TradeSettlementChanges(int laneCount, int ringIndex) {
         this.ringIndex = ringIndex;
         laneDeltas = new AccountPartitionCommit.Delta[laneCount];
@@ -52,7 +50,6 @@ public final class TradeSettlementChanges {
         java.util.Arrays.fill(laneFundsDeltas, EMPTY_FUNDS_DELTA);
         java.util.Arrays.fill(userRevisionDeltas, EMPTY_USER_REVISIONS);
     }
-
     public void ensureActiveLanes(long laneMask) {
         while (laneMask != 0) {
             int laneId = Long.numberOfTrailingZeros(laneMask);
@@ -63,25 +60,21 @@ public final class TradeSettlementChanges {
             if (userRevisionDeltas[laneId] == EMPTY_USER_REVISIONS) userRevisionDeltas[laneId] = new LongLongHashMap();
         }
     }
-
     public void addUserRevision(int laneId, long userId, long count) {
         userRevisionDeltas[laneId].addToValue(userId, count);
     }
-
     void applyUserRevisions(int laneId, AccountPartition lane) {
         LongLongHashMap deltas = userRevisionDeltas[laneId];
         if (deltas.isEmpty()) return;
         lane.applyUserRevisions(deltas, laneDeltas[laneId]);
         deltas.clear();
     }
-
     public void ensureOrderCheckCapacity(int laneId, int expectedOrders) {
         if (expectedOrders <= 0) return;
         ensureActiveLanes(1L << laneId);
         laneDeltas[laneId].ensureOrderCheckCapacity(expectedOrders);
         laneDeltas[laneId].ensureTerminalCapacity(expectedOrders);
     }
-
     public void ensureOrderCapacity(int expectedOrders, long laneMask) {
         if (expectedOrders <= 0) return;
         activeLaneMask |= laneMask;
@@ -93,7 +86,6 @@ public final class TradeSettlementChanges {
             laneDeltas[laneId].ensureTerminalCapacity(expectedOrders);
         }
     }
-
     public void prepareLaneTerminal(int laneId, IdIndex identities, AccountPartition lane, long sequence) {
         applyUserRevisions(laneId, lane);
         AccountPartitionCommit.Delta changes = laneDeltas[laneId];
@@ -145,11 +137,9 @@ public final class TradeSettlementChanges {
         changes.preparePublication();
         AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]);
     }
-
     public void prepareOrderCheckLane(int laneId) {
         AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]);
     }
-
     public void copyBalanceBeforeTo(AccountTransactionRollback.BalancePatches target) {
         CoreGuards.rejectIf(target == null, "balance capture target is required");
         for (int laneId = 0; laneId < balancePatches.length; laneId++) {
@@ -158,7 +148,6 @@ public final class TradeSettlementChanges {
             target.mergeBefore(source);
         }
     }
-
     public void appendFundsDelta(long laneMask, FundsTotal target) {
         CoreGuards.rejectIf(target == null, "funds accumulator is required");
         long lanes = laneMask;
@@ -168,7 +157,6 @@ public final class TradeSettlementChanges {
             target.add(laneFundsDeltas[laneId]);
         }
     }
-
     public void returnRetiredOrders(AccountBook accountBook) {
         long lanes = activeLaneMask;
         while (lanes != 0) {
@@ -176,7 +164,6 @@ public final class TradeSettlementChanges {
             laneDeltas[laneId].returnRetiredOrders(accountBook.accountLane(laneId));
         }
     }
-
     public void clear() {
         directPositionIdentities = false;
         long lanes = activeLaneMask;
@@ -189,9 +176,7 @@ public final class TradeSettlementChanges {
         }
         activeLaneMask = 0;
     }
-
     public AccountPartitionCommit.Delta laneDelta(int index) { return laneDeltas[index]; }
-
     public AccountTransactionRollback.BalancePatches balancePatch(int index) { return balancePatches[index]; }
     public int balancePatchCount() { return balancePatches.length; }
 }

@@ -9,16 +9,10 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /** 快照与恢复使用的系统账本值。 */
-public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long> insuranceBalances,
-        Map<String, Long> insuranceDeficits,
-        Map<String, Long> liquidationFeeBalances,
-        Map<String, Long> fundingResidualBalances,
-        Map<String, Long> roundingResidualBalances,
-        Map<String, Long> clearingPnlBalances,
-        Map<String, Long> fundingSettlements,
-        Map<String, Long> lifecycleSettlements,
-        Map<String, FundingProgress> fundingProgress,
-        Map<String, LifecycleProgress> lifecycleProgress) {
+public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long> insuranceBalances, Map<String, Long> insuranceDeficits,
+        Map<String, Long> liquidationFeeBalances, Map<String, Long> fundingResidualBalances, Map<String, Long> roundingResidualBalances,
+        Map<String, Long> clearingPnlBalances, Map<String, Long> fundingSettlements, Map<String, Long> lifecycleSettlements,
+        Map<String, FundingProgress> fundingProgress, Map<String, LifecycleProgress> lifecycleProgress) {
     public CoreTreasuryState {
         if (feeBalances == null || insuranceBalances == null || insuranceDeficits == null
                 || liquidationFeeBalances == null || fundingResidualBalances == null
@@ -39,12 +33,10 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         fundingProgress = progresses(fundingProgress);
         lifecycleProgress = lifecycleProgresses(lifecycleProgress);
     }
-
     public static CoreTreasuryState empty() {
         return new CoreTreasuryState(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
-
     private static Map<String, Long> normalized(Map<String, Long> source) {
         if (StateMapSupport.isFrozen(source)) return source;
         Map<String, Long> result = new TreeMap<>();
@@ -55,7 +47,6 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         });
         return StateMapSupport.freezeSorted(result);
     }
-
     private static Map<String, Long> markers(Map<String, Long> source) {
         if (StateMapSupport.isFrozen(source)) return source;
         Map<String, Long> result = new TreeMap<>();
@@ -65,7 +56,6 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         });
         return StateMapSupport.freezeSorted(result);
     }
-
     private static Map<String, FundingProgress> progresses(Map<String, FundingProgress> source) {
         if (StateMapSupport.isFrozen(source)) return source;
         Map<String, FundingProgress> result = new TreeMap<>();
@@ -76,7 +66,6 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         });
         return StateMapSupport.freezeSorted(result);
     }
-
     private static Map<String, LifecycleProgress> lifecycleProgresses(Map<String, LifecycleProgress> source) {
         if (StateMapSupport.isFrozen(source)) return source;
         Map<String, LifecycleProgress> result = new TreeMap<>();
@@ -87,11 +76,9 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         });
         return StateMapSupport.freezeSorted(result);
     }
-
     private static void validateProgress(String instrumentId, FundingProgress progress) {
         CoreGuards.rejectIf(!InstrumentId.requireValid(instrumentId).equals(instrumentId) || progress == null, "invalid funding progress");
     }
-
     private static void validateLifecycleProgress(String instrumentId, LifecycleProgress progress) {
         CoreGuards.rejectIf(!InstrumentId.requireValid(instrumentId).equals(instrumentId) || progress == null, "invalid lifecycle progress");
     }
@@ -99,17 +86,13 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
     /** 资金费续页的固定费率、用户游标和计算价格。 */
     public record FundingProgress(long settlementId, long fundingRatePpm, long nextCursorUserId, long markPriceTicks) {
         public FundingProgress {
-            if (settlementId <= 0 || Math.absExact(fundingRatePpm) > 1_000_000
-                    || nextCursorUserId < 0 || markPriceTicks <= 0) {
-                throw new IllegalArgumentException("invalid funding progress");
-            }
+            CoreGuards.rejectIf(settlementId <= 0 || Math.absExact(fundingRatePpm) > 1_000_000 || nextCursorUserId < 0 || markPriceTicks <= 0, "invalid funding progress");
         }
     }
 
     /** 到期结算的固定价格、撤单/用户游标及本页保险需求。 */
     public record LifecycleProgress(long settlementId, long settlementPriceTicks,
-            boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId,
-            long requiredInsuranceUnits) {
+            boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
         public LifecycleProgress {
             if (settlementId <= 0 || settlementPriceTicks < 0
                     || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete

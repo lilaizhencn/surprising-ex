@@ -14,16 +14,13 @@ import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeSet;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
-import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** 账户实体读取、风险游标扫描与敞口查询协作器。 */
 final class AccountEntityQueries {
     private final AccountBook book;
-
     AccountEntityQueries(AccountBook book) { this.book = book; }
-
     UserAccount user(long userId) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
@@ -37,7 +34,6 @@ final class AccountEntityQueries {
             book.exitLaneCommandScope(lane);
         }
     }
-
     AccountBalance balance(long userId, int assetId) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
@@ -55,7 +51,6 @@ final class AccountEntityQueries {
             book.exitLaneCommandScope(lane);
         }
     }
-
     long nextRiskReservationId(long userId, long cursor) {
         AccountPartition lane = riskCursorLane(userId);
         var ids = lane.reservationIds(userId);
@@ -72,7 +67,6 @@ final class AccountEntityQueries {
         }
         return selected;
     }
-
     long nextRiskPositionKey(long userId, String cursor, IdIndex identities) {
         AccountPartition lane = riskCursorLane(userId);
         LongHashSet ids = lane.positionKeys(userId);
@@ -96,7 +90,6 @@ final class AccountEntityQueries {
         }
         return selected;
     }
-
     AccountPartition riskCursorLane(long userId) {
         book.assertOwner();
         book.requireAccountReadOwnership();
@@ -106,7 +99,6 @@ final class AccountEntityQueries {
         lane.assertOwner();
         return lane;
     }
-
     boolean hasOpenAccountExposure(long userId) {
         book.assertOwner();
         return book.onLane(userId, lane -> {
@@ -131,7 +123,6 @@ final class AccountEntityQueries {
             return false;
         });
     }
-
     boolean hasOpenLeverageExposure(CoreLeverageKey key, int symbolId) {
         book.assertOwner();
         return book.onLane(key.userId(), lane -> {
@@ -156,7 +147,6 @@ final class AccountEntityQueries {
             return false;
         });
     }
-
     long[] reservationIdsForUser(AccountPartition lane, long userId) {
         book.requireLaneAccess(lane, userId);
         var ids = lane.reservationIds(userId);
@@ -166,14 +156,12 @@ final class AccountEntityQueries {
         for (int index = 0; index < result.length; index++) result[index] = iterator.nextValue();
         return result;
     }
-
     NavigableSet<CoreLeverageKey> leverageKeysForUser(AccountPartition lane, long userId) {
         book.requireLaneAccess(lane, userId);
         Set<CoreLeverageKey> keys = lane.leverageKeys(userId);
         return keys == null ? Collections.emptyNavigableSet()
                 : Collections.unmodifiableNavigableSet(new TreeSet<>(keys));
     }
-
     private Order visibleOrder(AccountPartition lane, long orderId, boolean scoped) {
         Order order = lane.order(orderId);
         if (order == null || !lane.pendingReservation(orderId)) return order;
@@ -185,7 +173,6 @@ final class AccountEntityQueries {
         }
         return order;
     }
-
     private OrderFundsReservation visibleReservation(AccountPartition lane, long orderId, boolean scoped) {
         OrderFundsReservation r = lane.reservation(orderId);
         if (r == null || !lane.pendingReservation(orderId)) return r;
@@ -195,13 +182,11 @@ final class AccountEntityQueries {
         }
         return r;
     }
-
     private AccountPartition routedOrderLane(long orderId) {
         if (book.bizIndex == null) return null;
         var route = book.bizIndex.activeOrders().activeOrderRoute(orderId);
         return route == null ? null : book.accountLanes[book.topology.accountLaneId(route.userId())];
     }
-
     Order order(long orderId) {
         book.assertOwner();
         book.requireAccountReadOwnership();
@@ -219,7 +204,6 @@ final class AccountEntityQueries {
         }
         return null;
     }
-
     OrderFundsReservation reservation(long orderId) {
         book.assertOwner();
         book.requireAccountReadOwnership();
@@ -237,7 +221,6 @@ final class AccountEntityQueries {
         }
         return null;
     }
-
     Position position(long positionKey) {
         book.assertOwner();
         book.requireAccountReadOwnership();
@@ -259,7 +242,6 @@ final class AccountEntityQueries {
         }
         return null;
     }
-
     LongArrayList positionKeysForUserAndSymbolPrimitive(long userId, int symbolId) {
         AccountPartition scoped = book.currentLaneCommandScope();
         CoreGuards.rejectStateIf(scoped == null || scoped.laneId() != book.topology.accountLaneId(userId), "primitive position index access requires owning Lane scope");
@@ -267,7 +249,6 @@ final class AccountEntityQueries {
         LongArrayList keys = byUser == null ? null : byUser.get(userId);
         return keys == null ? AccountBook.EMPTY_POSITION_KEYS : keys;
     }
-
     RiskScanner.LiquidationOrder liquidation(long liquidationId) {
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return scoped.liquidation(liquidationId);
@@ -280,7 +261,6 @@ final class AccountEntityQueries {
         }
         return null;
     }
-
     RiskScanner.LiquidationOrder activeLiquidation(long userId, int symbolId, CorePositionSide positionSide) {
         book.assertOwner();
         return book.onLane(userId, lane -> {
@@ -290,12 +270,10 @@ final class AccountEntityQueries {
             return liquidationId == null ? null : lane.liquidation(liquidationId);
         });
     }
-
     boolean hasUnresolvedLiquidation(String instrumentId, int symbolId) {
         book.assertOwner();
         CoreGuards.rejectStateIf(book.currentLaneCommandScope() != null, "instrument check belongs to Core owner");
-        if (book.bizIndex != null) return book.bizIndex.liquidations().hasUnresolved(
-                symbolId < 0 ? null : instrumentId);
+        if (book.bizIndex != null) return book.bizIndex.liquidations().hasUnresolved(symbolId < 0 ? null : instrumentId);
         book.requireAccountReadOwnership();
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();

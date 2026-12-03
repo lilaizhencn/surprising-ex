@@ -36,17 +36,14 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
     private final PublicTradeEventMapper tradeEventMapper;
     private final CandleHotCache hotCache;
     private final String productKey;
-
     private ProcessorContext<String, CandleUpdatedEvent> context;
     private KeyValueStore<String, CandleAccumulator> candleStore;
     private KeyValueStore<String, CandleSnapshot> dirtyStore;
     private KeyValueStore<String, Long> closedWatermarkStore;
     private KeyValueStore<String, Long> dedupeStore;
     private KeyValueStore<String, Long> sequenceStore;
-
     public CandleAggregationProcessor(CandlestickProperties properties, PostgresCandleSink candleSink,
-                                      SymbolRegistryService symbolRegistryService,
-                                      PublicTradeEventMapper tradeEventMapper,
+                                      SymbolRegistryService symbolRegistryService, PublicTradeEventMapper tradeEventMapper,
                                       CandleHotCache hotCache) {
         this.properties = properties;
         this.candleSink = candleSink;
@@ -55,7 +52,6 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         this.hotCache = hotCache;
         this.productKey = properties.getProductLine().topicSegment();
     }
-
     @Override
     public void init(ProcessorContext<String, CandleUpdatedEvent> context) {
         this.context = context;
@@ -122,11 +118,9 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         forwardCandle(snapshot.toUpdatedEvent(now), record.timestamp());
         rememberTrade(instrumentId, trade);
     }
-
     private void forwardCandle(CandleUpdatedEvent event, long timestamp) {
         context.forward(new Record<>(event.instrumentId(), event, timestamp));
     }
-
     private void rememberTrade(String instrumentId, TradeEvent trade) {
         dedupeStore.put(dedupeKey(instrumentId, trade), trade.tradeTime().toEpochMilli());
         if (trade.sequence() >= 0) {
@@ -134,7 +128,6 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
             sequenceStore.put(key, Math.max(trade.sequence(), Optional.ofNullable(sequenceStore.get(key)).orElse(-1L)));
         }
     }
-
     private void validateRecordKey(String recordKey, String instrumentId) {
         Guards.requireNonBlank(recordKey, "Kafka record key must be the normalized instrumentId");
         String normalizedKey = CandleKey.normalizeSymbol(recordKey);
@@ -142,19 +135,15 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
             throw new IllegalArgumentException("Kafka record key must equal trade instrumentId; key=" + recordKey + ", instrumentId=" + instrumentId);
         }
     }
-
     private boolean isDuplicateOrOldTrade(String instrumentId, TradeEvent trade) {
         if (dedupeStore.get(dedupeKey(instrumentId, trade)) != null) { return true; }
         Long lastSequence = sequenceStore.get(sequenceKey(instrumentId));
         return lastSequence != null && trade.sequence() <= lastSequence;
     }
-
     private String dedupeKey(String instrumentId, TradeEvent trade) {
         return productKey + "|" + instrumentId + "|" + trade.idempotencyKey();
     }
-
     private String sequenceKey(String instrumentId) { return productKey + "|" + instrumentId; }
-
     private void flushDirtyCandles(long timestamp) {
         int maxBatchSize = properties.getFlush().getMaxBatchSize();
         List<CandleSnapshot> batch = new ArrayList<>(maxBatchSize);
@@ -203,7 +192,6 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         batch.clear();
         keys.clear();
     }
-
     private void cleanupDedupeStore(long timestamp) {
         long cutoff = timestamp - properties.getStream().getDedupeRetention().toMillis();
         int maxEntries = properties.getStream().getDedupeCleanupMaxEntries();

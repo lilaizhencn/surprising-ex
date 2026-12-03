@@ -26,11 +26,9 @@ public final class SnapshotLoader {
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities) {
         return loadSnapshot(source, identities, CoreConfiguration.standaloneLaneTopology());
     }
-
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities, LaneTopology topology) {
         return loadSnapshot(source, identities, topology, CoreRuntimeConfiguration.standalone());
     }
-
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities,
             LaneTopology topology, CoreRuntimeConfiguration configuration) {
         CoreGuards.rejectIf(source == null || identities == null, "source and identities are required");
@@ -97,8 +95,7 @@ public final class SnapshotLoader {
                         liquidation.triggerPriceSequence(), liquidation.signedQuantitySteps(),
                         liquidation.closeQuantitySteps(), liquidation.deficitUnits(),
                         liquidation.executionPriceTicks(), liquidation.liquidationFeeRatePpm(),
-                        liquidation.liquidationFeeUnits(), liquidation.status(),
-                        liquidation.nextCancelOrderId())));
+                        liquidation.liquidationFeeUnits(), liquidation.status(), liquidation.nextCancelOrderId())));
         source.riskState().markPrices().forEach((instrumentId, mark) -> accountBook.putMarkPrice(new MarkPrice(
                 identities.symbolId(instrumentId), requireInstrument(source, instrumentId), mark.markPriceTicks(),
                 mark.indexPriceTicks(), mark.forwardPriceTicks(), mark.priceSequence(),
@@ -109,8 +106,7 @@ public final class SnapshotLoader {
                         risk.priceSequence(), risk.equityUnits(), risk.unrealizedPnlUnits(),
                         risk.maintenanceMarginUnits(), risk.marginRatioPpm())));
         source.riskState().scans().forEach((instrumentId, scan) -> accountBook.putRiskScan(new RiskScanner.State(
-                identities.symbolId(instrumentId), scan.accountLaneId(), scan.priceSequence(),
-                scan.scanStartPriceSequence(),
+                identities.symbolId(instrumentId), scan.accountLaneId(), scan.priceSequence(), scan.scanStartPriceSequence(),
                 scan.riskComplete(), scan.triggerComplete(),
                 scan.triggerPhase(), scan.triggerPriceCursor(), scan.triggerOrderCursor(), scan.triggerUpperId(),
                 scan.triggerMarkPriceTicks(), scan.triggerGeneratedAtEpochMillis(), scan.triggerOcoOrderId(),
@@ -141,7 +137,6 @@ public final class SnapshotLoader {
         identities.releaseOwnerForHandoff();
         return accountBook;
     }
-
     private static void validateClientIndex(TradingCoreState source, AccountBook accountBook, IdIndex identities) {
         for (Map.Entry<ClientOrderKey, Long> entry : source.clientOrderIndex().entrySet()) {
             ClientOrderKey key = entry.getKey();
@@ -150,32 +145,24 @@ public final class SnapshotLoader {
             CoreGuards.rejectStateIf(!Long.valueOf(entry.getValue()).equals(projectedOrderId), "runtime client order projection mismatch: " + key);
         }
     }
-
     public static Order toRuntimeOrder(CoreOrderState order, IdIndex identities, CoreInstrument instrument) {
         return new Order(order.orderId(), order.productLine(), order.userId(),
-                identities.symbolId(order.instrumentId()), instrument, order.side(),
-                order.matchingPriceTicks(),
+                identities.symbolId(order.instrumentId()), instrument, order.side(), order.matchingPriceTicks(),
                 order.quantitySteps(), order.executedQuantitySteps(), order.remainingQuantitySteps(),
                 order.reduceOnly(), order.marginMode(), order.positionSide(), order.orderType(), order.timeInForce(),
                 order.postOnly(), order.clientOrderId(), order.commandId(), order.makerFeeRatePpm(),
                 order.takerFeeRatePpm(), order.cumulativeFeeUnits(), order.executedValueHigh(), order.executedValueLow(), order.createdAtEpochMillis(),
-                order.updatedAtEpochMillis(),
-                order.clusterPosition(), order.status(), order.revision());
+                order.updatedAtEpochMillis(), order.clusterPosition(), order.status(), order.revision());
     }
-
-    static OrderFundsReservation toRuntimeReservation(long userId, OrderFundsReservation.Snapshot reservation,
-                                                    IdIndex identities) {
+    static OrderFundsReservation toRuntimeReservation(long userId, OrderFundsReservation.Snapshot reservation, IdIndex identities) {
         return new OrderFundsReservation(reservation.orderId(), userId, identities.symbolId(reservation.instrumentId()),
                 reservation.kind(), identities.assetId(reservation.asset()),
-                reservation.reservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(),
-                reservation.orderQuantitySteps());
+                reservation.reservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps());
     }
-
     private static String positionKey(String instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side) {
         String normalized = InstrumentId.requireValid(instrumentId);
         return side.hedgeSide() ? normalized + ':' + side.name() : normalized;
     }
-
     private static CoreInstrument requireInstrument(TradingCoreState source, String instrumentId) {
         CoreInstrument instrument = source.instruments().get(InstrumentId.requireValid(instrumentId));
         CoreGuards.rejectStateIf(instrument == null, "instrument is not registered: " + instrumentId);

@@ -13,14 +13,11 @@ import org.springframework.stereotype.Service;
 public class FeeScheduleEventPublisher {
     private final FeeScheduleSnapshotCache snapshotCache;
     private final OrderFeeRepository projectionRepository;
-
     @Autowired
-    public FeeScheduleEventPublisher(FeeScheduleSnapshotCache snapshotCache,
-                                     OrderFeeRepository projectionRepository) {
+    public FeeScheduleEventPublisher(FeeScheduleSnapshotCache snapshotCache, OrderFeeRepository projectionRepository) {
         this.snapshotCache = snapshotCache;
         this.projectionRepository = projectionRepository;
     }
-
     public void publish(FeeScheduleResponse schedule) {
         Guards.requireNonNull(schedule, "fee schedule is required");
         FeeScheduleEventType type = schedule.status() == FeeScheduleStatus.DISABLED

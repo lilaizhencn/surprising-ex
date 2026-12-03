@@ -18,12 +18,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import org.agrona.collections.Long2LongHashMap;
-import org.agrona.collections.Long2ObjectHashMap;
+import org.agrona.collections.*;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
-import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap;
-import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
+import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** 一个账户分片的权威数据与派生索引。工作线程或受控交接后的持有者串行修改用户、余额、订单、预留和持仓。部分入口会核对或认领线程，许多直接读写方法只依赖调用方已进入命令或查询保护范围，返回的表和缓冲并非线程安全副本。 */
@@ -52,12 +49,9 @@ public final class AccountPartition {
     volatile Thread owner;
     @Getter @Setter
     TradeSettlementChanges matcherSettlementChanges;
-
     public AccountPartition(int laneId, int queueCapacity) {
-        this(laneId, queueCapacity,
-                com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().laneInitialEntities());
+        this(laneId, queueCapacity, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().laneInitialEntities());
     }
-
     public AccountPartition(int laneId, int queueCapacity, int initialEntityCapacity) {
         CoreGuards.rejectIf(initialEntityCapacity < 16, "initial entity capacity must be at least 16");
         this.userIds = new LongHashSet(initialEntityCapacity);
@@ -74,7 +68,6 @@ public final class AccountPartition {
         this.cold.localStateHash = computeStateHash();
         this.cold.localFundsHash = computeFundsHash();
     }
-
     public int orderCheckIndexCapacity() { return orderCheckOrderIndex.orderCheckIndexCapacity; }
     public void orderCheckIndexCapacity(int orderCheckIndexCapacity) { orderCheckOrderIndex.orderCheckIndexCapacity = orderCheckIndexCapacity; }
     public RiskScanner.LiquidationBatch riskLiquidationBatch() { return cold.riskLiquidationBatch; }
@@ -90,7 +83,6 @@ public final class AccountPartition {
     public void commandScopeActive(boolean commandScopeActive) { cold.commandScopeActive = commandScopeActive; }
     public boolean queryScopeActive() { return cold.queryScopeActive; }
     public void queryScopeActive(boolean queryScopeActive) { cold.queryScopeActive = queryScopeActive; }
-
     public int updateQueueHighWaterMark(int depth) {
         int current = cold.queueHighWaterMark;
         if (depth > current) {
@@ -99,29 +91,24 @@ public final class AccountPartition {
         }
         return current;
     }
-
     public CoreTriggerOrderState putTrigger(CoreTriggerOrderState value) {
         CoreTriggerOrderState previous = cold.triggerOrders.put(value.triggerOrderId(), value);
         if (previous != null && previous.userId() != value.userId()) unindexTrigger(previous);
         cold.triggerIdsByUser.getIfAbsentPut(value.userId(), LongHashSet::new).add(value.triggerOrderId());
         return previous;
     }
-
     public CoreTriggerOrderState removeTrigger(long id) {
         CoreTriggerOrderState previous = cold.triggerOrders.remove(id);
         if (previous != null) unindexTrigger(previous);
         return previous;
     }
-
     private void unindexTrigger(CoreTriggerOrderState value) {
         LongHashSet ids = cold.triggerIdsByUser.get(value.userId());
         CoreGuards.rejectStateIf(ids == null, "trigger user index is missing");
         ids.remove(value.triggerOrderId());
         if (ids.isEmpty()) cold.triggerIdsByUser.remove(value.userId());
     }
-
     public void returnRetiredOrder(Order order) { cold.retiredOrders.offer(order); }
-
     public Order preparedOrder(com.surprising.product.api.ProductLine product, long userId, ResolvedPlaceOrder intent,
             java.util.UUID commandId, int symbolId, long timestamp, long position, long retiredOwnerSequence) {
         assertOwner();
@@ -133,7 +120,6 @@ public final class AccountPartition {
         }
         return Order.preparePooled(cold.reusableOrders.pollLast(), product, userId, intent, commandId, symbolId, timestamp, position);
     }
-
     public void applyUserRevisions(LongLongHashMap revisions, AccountPartitionCommit.Delta changes) {
         assertOwner();
         CoreGuards.rejectStateIf(cold.userRevisionChanges != null, "nested Lane user revision traversal");
@@ -141,7 +127,6 @@ public final class AccountPartition {
         try { revisions.forEachKeyValue(cold.advanceUserRevision); }
         finally { cold.userRevisionChanges = null; }
     }
-
     void advanceUserRevision(long userId, long count) {
         UserAccount current = users.get(userId);
         CoreGuards.rejectStateIf(current == null, "runtime user disappeared during matcher settlement: " + userId);
@@ -150,36 +135,27 @@ public final class AccountPartition {
         users.put(userId, advanced);
         cold.userRevisionChanges.putUser(userId, advanced);
     }
-
     public void releaseOrderClientIdentities(IdIndex identities, long orderId, long userId) {
         clientIdentities.releaseOrderClientIdentities(identities, orderId, userId);
     }
-
     public void removeClientOrdersForOrder(long userId, long orderId) {
         clientIdentities.removeClientOrdersForOrder(userId, orderId);
     }
-
     public void bindWorker(Thread worker) {
         assertOwner();
         CoreGuards.rejectIf(worker == null || worker.getState() != Thread.State.NEW, "Account Lane worker must not have started");
         owner = worker;
     }
-
     public void releaseOwnerForHandoff() { assertOwner(); owner = null; }
-
     public void assertOwner() {
         Thread current = Thread.currentThread();
         Thread bound = owner;
         if (bound == null && LaneColdState.OWNER.compareAndSet(this, null, current)) return;
         CoreGuards.rejectStateIf(owner != current, "account lane " + laneId + " is bound to another thread");
     }
-
     public void recordCommandOperation() { commandOperations++; }
-
     public void recordSettlementOperation() { matcherSettlementOperations++; }
-
-    public void writeMetrics(com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder encoder,
-                      int depth, int capacity, int highWater) {
+    public void writeMetrics(com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder encoder, int depth, int capacity, int highWater) {
         long committed = observedCommittedSequence();
         long applied = Math.max(committed, observedAppliedSequence());
         encoder.writeLane(laneId, observedRevision(), applied, committed, depth, capacity, highWater, 0, 0);
@@ -189,7 +165,6 @@ public final class AccountPartition {
         long settlements = observedOperationCount(1);
         if (settlements != 0) encoder.addOperation(laneId, 1, settlements, 0, 0, 0);
     }
-
     public long observedRevision() { return (long) LaneColdState.METRIC_REVISION.getOpaque(this); }
     public long observedAppliedSequence() { return (long) LaneColdState.METRIC_APPLIED.getOpaque(this); }
     public long observedCommittedSequence() { return (long) LaneColdState.METRIC_COMMITTED.getOpaque(this); }
@@ -201,7 +176,6 @@ public final class AccountPartition {
             default -> throw new IllegalArgumentException("invalid Lane metric operation");
         };
     }
-
     public long revision() { assertOwner(); return revision; }
     public long appliedSequence() { assertOwner(); return appliedSequence; }
     public long committedSequence() { assertOwner(); return committedSequence; }
@@ -209,19 +183,16 @@ public final class AccountPartition {
     public long localFundsHash() { assertOwner(); return cold.localFundsHash; }
     public boolean owns(long userId) { assertOwner(); return userIds.contains(userId); }
     boolean hasUserId(long userId) { return userIds.contains(userId); }
-
     public void registerUser(long userId) {
         assertOwner();
         CoreGuards.rejectIf(userId <= 0, "userId must be positive");
         userIds.add(userId);
     }
-
     public void removeUser(long userId) {
         assertOwner();
         userIds.remove(userId);
         orderCheckOrderIndex.removeUnusedUser(userId);
     }
-
     public void markPendingReservation(long orderId, long coreSequence) {
         assertOwner();
         CoreGuards.rejectIf(orderId <= 0 || coreSequence <= committedSequence, "invalid pending reservation identity");
@@ -237,15 +208,12 @@ public final class AccountPartition {
         orderCheckOrderIndex.setPendingReservedUnits(reservation.userId(), reservation.assetId(), nextUnits);
         orderCheckOrderIndex.totalPendingReservations = nextTotal;
     }
-
     public void completePendingReservation(long orderId, long coreSequence) {
         pendingReservationCompletion(orderId, coreSequence, true);
     }
-
     public void requirePendingReservationCompletion(long orderId, long coreSequence) {
         pendingReservationCompletion(orderId, coreSequence, false);
     }
-
     private void pendingReservationCompletion(long orderId, long coreSequence, boolean apply) {
         assertOwner();
         long pendingSequence = orderCheckOrderIndex.pendingReservationSequences.get(orderId);
@@ -264,7 +232,6 @@ public final class AccountPartition {
         orderCheckOrderIndex.setPendingReservedUnits(reservation.userId(), reservation.assetId(), nextUnits);
         orderCheckOrderIndex.totalPendingReservations = nextTotal;
     }
-
     public void replacePendingReservation(OrderFundsReservation previous, OrderFundsReservation replacement) {
         assertOwner();
         if (!orderCheckOrderIndex.pendingReservationSequences.containsKey(previous.orderId())) return;
@@ -282,17 +249,14 @@ public final class AccountPartition {
             orderCheckOrderIndex.setPendingReservedUnits(replacement.userId(), replacement.assetId(), replacementUnits);
         }
     }
-
     public boolean pendingReservation(long orderId) {
         assertOwner();
         return orderCheckOrderIndex.pendingReservationSequences.containsKey(orderId);
     }
-
     public long pendingReservationSequence(long orderId) {
         assertOwner();
         return orderCheckOrderIndex.pendingReservationSequences.get(orderId);
     }
-
     public void updatePendingReservationInPlace(OrderFundsReservation reservation, long previousReservedUnits) {
         assertOwner();
         CoreGuards.rejectIf(reservation == null || previousReservedUnits < 0, "invalid reservation update");
@@ -302,21 +266,16 @@ public final class AccountPartition {
         CoreGuards.rejectStateIf(next < 0, "pending reservation counters are inconsistent");
         orderCheckOrderIndex.setPendingReservedUnits(reservation.userId(), reservation.assetId(), next);
     }
-
     public long pendingReservedUnits(long userId, int assetId) {
         LongLongHashMap unitsByUser = orderCheckOrderIndex.pendingReservedUnitsByAsset.get(assetId);
         return unitsByUser == null ? 0 : unitsByUser.get(userId);
     }
-
     public int pendingReservationCount(long userId) {
         assertOwner();
         return orderCheckOrderIndex.pendingReservationCountsByUser.get(userId);
     }
-
     public int pendingReservationCount() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations; }
-
     boolean hasPendingReservations() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations != 0; }
-
     public java.util.List<Long> preMatchingCancellations(long userId, int symbolId,
             com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, long matchingPrice,
             long excludedOrderId, long newOrderId, java.util.List<Long> closeCapacity) {
@@ -345,7 +304,6 @@ public final class AccountPartition {
         java.util.Arrays.sort(ids);
         return com.surprising.aeron.support.collection.ImmutableLongArrayList.takeOwnership(ids);
     }
-
     public OrderCheckSummary orderCheckSummary(int symbolId, long userId, CorePositionSide positionSide,
             CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
         assertOwner();
@@ -353,7 +311,6 @@ public final class AccountPartition {
         orderCheckOrderIndex.symbolId = symbolId;
         return orderCheckOrderIndex.inspect(userId, positionSide, side, conflictingMarginMode);
     }
-
     public void putOrder(Order order) {
         assertOwner();
         CoreGuards.rejectIf(order == null, "order is required");
@@ -362,7 +319,6 @@ public final class AccountPartition {
         orderCheckOrderIndex.replaceActiveOrder(previous, order);
         orderCheckOrderIndex.replace(previous, order);
     }
-
     public Order removeOrder(long orderId) {
         assertOwner();
         Order previous = orders.remove(orderId);
@@ -370,23 +326,19 @@ public final class AccountPartition {
         orderCheckOrderIndex.replace(previous, null);
         return previous;
     }
-
     public Order updateOrderInPlace(long orderId, long executed, long remaining, long feeUnits,
-                                    CoreOrderStatus nextStatus, long nextRevision,
-                                    long commitTimestamp, long commitPosition) {
+                                    CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
         assertOwner();
         Order order = orders.get(orderId);
         CoreGuards.rejectIf(order == null, "runtime order is not registered: " + orderId);
         boolean previousActive = AccountExposureIndex.active(order);
         long previousRemaining = order.remainingQuantitySteps();
-        order.applyFillInPlace(executed, remaining, feeUnits, nextStatus, nextRevision,
-                commitTimestamp, commitPosition);
+        order.applyFillInPlace(executed, remaining, feeUnits, nextStatus, nextRevision, commitTimestamp, commitPosition);
         if (previousActive && !AccountExposureIndex.active(order)) orderCheckOrderIndex.removeActiveOrder(order.userId(), order.orderId());
         else if (!previousActive && AccountExposureIndex.active(order)) orderCheckOrderIndex.addActiveOrder(order.userId(), order.orderId());
         orderCheckOrderIndex.updateInPlace(order, previousActive, previousRemaining);
         return order;
     }
-
     public Order updateOrderStatusInPlace(long orderId, CoreOrderStatus nextStatus, long nextRevision,
                                           long commitTimestamp, long commitPosition) {
         Order order = orders.get(orderId);
@@ -398,7 +350,6 @@ public final class AccountPartition {
         orderCheckOrderIndex.updateInPlace(order, previousActive, order.remainingQuantitySteps());
         return order;
     }
-
     public long openReduceOnlyQuantity(long userId, int symbolId, CorePositionSide positionSide,
                                 CoreOrderSide side, CoreMarginMode marginMode) {
         assertOwner();
@@ -417,15 +368,11 @@ public final class AccountPartition {
         }
         return total;
     }
-
     public void addReservationId(long userId, long orderId) { orderCheckOrderIndex.addReservationId(userId, orderId); }
-
     public void removeReservationId(long userId, long orderId) {
         orderCheckOrderIndex.removeReservationId(userId, orderId);
     }
-
     public void applied(long coreSequence) { applied(0, coreSequence); }
-
     public void applied(int shard, long coreSequence) {
         assertOwner();
         requireApplySequence(shard, coreSequence);
@@ -435,9 +382,7 @@ public final class AccountPartition {
         appliedSequence = Math.max(appliedSequence, coreSequence);
         revision = Math.incrementExact(revision);
     }
-
     void requireApplySequence(long coreSequence) { requireApplySequence(0, coreSequence); }
-
     void requireApplySequence(int shard, long coreSequence) {
         assertOwner();
         if (shard >= 0 && shard < cold.appliedSequencesByShard.length) {
@@ -454,9 +399,7 @@ public final class AccountPartition {
                     + ", committed=" + committedSequence);
         }
     }
-
     public void committed(long coreSequence) { committed(0, coreSequence); }
-
     public void committed(int shard, long coreSequence) {
         assertOwner();
         requireCommit(shard, coreSequence);
@@ -465,9 +408,7 @@ public final class AccountPartition {
         }
         committedSequence = Math.max(committedSequence, coreSequence);
     }
-
     void requireCommit(long coreSequence) { requireCommit(0, coreSequence); }
-
     void requireCommit(int shard, long coreSequence) {
         assertOwner();
         if (shard >= 0 && shard < cold.committedSequencesByShard.length) {
@@ -482,18 +423,15 @@ public final class AccountPartition {
             throw new IllegalStateException("account lane commit is out of order");
         }
     }
-
     public void readFence(long coreSequence) {
         assertOwner();
         requireReadFence(coreSequence);
         advanceReadFence(coreSequence);
     }
-
     public void requireReadFence(long coreSequence) {
         assertOwner();
         CoreGuards.rejectStateIf(coreSequence < committedSequence || appliedSequence != committedSequence, "account lane read fence crossed uncommitted work");
     }
-
     public void advanceReadFence(long coreSequence) {
         assertOwner();
         appliedSequence = coreSequence;
@@ -501,25 +439,16 @@ public final class AccountPartition {
         java.util.Arrays.fill(cold.appliedSequencesByShard, coreSequence);
         java.util.Arrays.fill(cold.committedSequencesByShard, coreSequence);
     }
-
     public void restore(long revision, long appliedSequence, long committedSequence,
                  long localStateHash, long localFundsHash, LongHashSet restoredUsers) {
         assertOwner();
-        if (revision < 0 || appliedSequence < committedSequence || committedSequence < 0
-                || localStateHash == 0 || localFundsHash == 0 || restoredUsers == null) {
-            throw new IllegalArgumentException("invalid account lane snapshot");
-        }
+        CoreGuards.rejectIf(revision < 0 || appliedSequence < committedSequence || committedSequence < 0 || localStateHash == 0 || localFundsHash == 0 || restoredUsers == null, "invalid account lane snapshot");
         restoreMetadata(revision, appliedSequence, committedSequence, localStateHash, localFundsHash);
         userIds.clear();
         userIds.addAll(restoredUsers);
     }
-
-    private void restoreMetadata(long revision, long appliedSequence, long committedSequence,
-            long localStateHash, long localFundsHash) {
-        if (revision < 0 || appliedSequence < committedSequence || committedSequence < 0
-                || localStateHash == 0 || localFundsHash == 0) {
-            throw new IllegalArgumentException("invalid account lane snapshot");
-        }
+    private void restoreMetadata(long revision, long appliedSequence, long committedSequence, long localStateHash, long localFundsHash) {
+        CoreGuards.rejectIf(revision < 0 || appliedSequence < committedSequence || committedSequence < 0 || localStateHash == 0 || localFundsHash == 0, "invalid account lane snapshot");
         this.revision = revision;
         this.appliedSequence = appliedSequence;
         this.committedSequence = committedSequence;
@@ -529,7 +458,6 @@ public final class AccountPartition {
         this.cold.localFundsHash = localFundsHash;
         orderCheckOrderIndex.clearPendingReservations();
     }
-
     public AccountLaneSnapshot snapshot(long fenceSequence) {
         assertOwner();
         requireSnapshot(fenceSequence);
@@ -541,13 +469,11 @@ public final class AccountPartition {
         return new AccountLaneSnapshot(laneId, revision, appliedSequence, committedSequence,
                 cold.localStateHash, cold.localFundsHash, usersList);
     }
-
     public void requireSnapshot(long fenceSequence) {
         assertOwner();
         CoreGuards.rejectStateIf(!orderCheckOrderIndex.pendingReservationSequences.isEmpty(), "pending reservation cannot cross snapshot fence");
         CoreGuards.rejectStateIf(fenceSequence < committedSequence || appliedSequence != committedSequence, "account lane snapshot crossed an incomplete commit");
     }
-
     public void restore(AccountLaneSnapshot snapshot) {
         assertOwner();
         CoreGuards.rejectIf(snapshot == null || snapshot.laneId() != laneId, "account lane snapshot route mismatch");
@@ -556,7 +482,6 @@ public final class AccountPartition {
         userIds.clear();
         for (int index = 0; index < snapshot.userIds().size(); index++) userIds.add(snapshot.userIds().get(index));
     }
-
     private static long mix(long hash, long value) {
         long mixed = hash;
         for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
@@ -565,7 +490,6 @@ public final class AccountPartition {
         }
         return mixed;
     }
-
     private long computeStateHash() {
         long hash = mix(0xcbf29ce484222325L, laneId);
         long userSum = 0;
@@ -589,7 +513,6 @@ public final class AccountPartition {
         hash = mix(hash, mixPrimitiveMapUnordered(cold.triggerOrders));
         return hash == 0 ? 1 : hash;
     }
-
     private <T> long mixPrimitiveMapUnordered(LongObjectHashMap<T> values) {
         long sum = 0;
         var iterator = values.keySet().longIterator();
@@ -599,7 +522,6 @@ public final class AccountPartition {
         }
         return sum;
     }
-
     private long computeFundsHash() {
         long hash = mix(0xcbf29ce484222325L, laneId);
         long userSum = 0;
@@ -622,13 +544,11 @@ public final class AccountPartition {
         hash = mix(hash, userSum);
         return hash == 0 ? 1 : hash;
     }
-
     public void rebuildLocalHashes() {
         assertOwner();
         cold.localStateHash = computeStateHash();
         cold.localFundsHash = computeFundsHash();
     }
-
     private long mixMapUnordered(Long2ObjectHashMap<?> values) {
         long sum = 0;
         var iterator = values.keySet().iterator();
@@ -638,7 +558,6 @@ public final class AccountPartition {
         }
         return sum;
     }
-
     private static long mixValue(long hash, Object value) {
         if (value == null) return mix(hash, 0);
         if (value instanceof CharSequence seq) {
@@ -653,7 +572,6 @@ public final class AccountPartition {
         }
         return mix(hash, Integer.toUnsignedLong(value.hashCode()));
     }
-
     public OrderFundsReservation reservation(long key) { return reservations.get(key); }
     public OrderFundsReservation removeReservationValue(long key) { return reservations.remove(key); }
     public UserAccount user(long key) { return users.get(key); }
@@ -714,39 +632,32 @@ public final class AccountPartition {
     public void clearTriggerIds() { cold.triggerIdsByUser.clear(); }
     public Long2LongHashMap storeUserClientOrders(long key, Long2LongHashMap value) { return clientIdentities.clientOrderIndex.put(key, value); }
     public Long2LongHashMap userClientOrders(long key) { return clientIdentities.clientOrderIndex.get(key); }
-
     public void indexPositionKey(long userId, long key) {
         LongHashSet keys = orderCheckOrderIndex.positionKeysByUser.get(userId);
         if (keys == null) { keys = new LongHashSet(16); orderCheckOrderIndex.positionKeysByUser.put(userId, keys); }
         keys.add(key);
     }
-
     public void unindexPositionKey(long userId, long key) {
         LongHashSet keys = orderCheckOrderIndex.positionKeysByUser.get(userId);
         if (keys == null) return;
         keys.remove(key);
         if (keys.isEmpty()) orderCheckOrderIndex.positionKeysByUser.remove(userId);
     }
-
     public LongObjectHashMap<UserAccount> usersSnapshot() {
         LongObjectHashMap<UserAccount> copy = new LongObjectHashMap<>(users.size());
         users.forEachKeyValue((userId, user) -> copy.put(userId, user.publicationValue()));
         return copy;
     }
-
     public LongObjectHashMap<IntObjectHashMap<AccountBalance>> balancesSnapshot() {
         return AccountBook.copyAllBalances(balances);
     }
-
     public LongObjectHashMap<org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap> clientOrdersSnapshot() {
         return AccountBook.copyClientOrderIndex(clientIdentities.clientOrderIndex);
     }
-
     public LongObjectHashMap<Position> positionsSnapshot() { return new LongObjectHashMap<>(positions); }
     public LongObjectHashMap<RiskScanner.LiquidationOrder> liquidationsSnapshot() { return new LongObjectHashMap<>(cold.liquidations); }
     public LongObjectHashMap<com.surprising.aeron.service.risk.RiskMarginCalculator.Snapshot> riskSnapshotsSnapshot() { return new LongObjectHashMap<>(cold.riskSnapshots); }
     public java.util.TreeMap<CoreLeverageKey, Long> leveragesSnapshot() { return new java.util.TreeMap<>(cold.leverages); }
-
     public void requireAlgoChildOrderCheck(long userId, com.surprising.aeron.service.order.ResolvedPlaceOrder child) {
         String key = child.clientOrderId();
         if (key == null || !key.startsWith("algo-")) return;
@@ -771,7 +682,6 @@ public final class AccountPartition {
         if (active != null && !active.status().terminal())
             throw new com.surprising.aeron.exception.CoreStateRejectedException("INVALID_ALGO_CHILD", "algo child is still active");
     }
-
     public void retireAlgoChild(IdIndex identities, Order child, AccountPartitionCommit.Delta changes) {
         assertOwner();
         String client = child.clientOrderId();

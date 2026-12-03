@@ -9,12 +9,10 @@ import com.surprising.aeron.service.treasury.*;
 /** 保险基金调整的财库控制任务，持有金额输入、回滚范围及完成状态。请求解码与提交发布由 Owner 派发入口负责。 */
 public final class InsuranceFundCommands {
     private InsuranceFundCommands() { }
-    public static AdjustmentWork prepare(AccountBook accountBook,
-            IdIndex identities, AdjustInsuranceFundCommand command) {
+    public static AdjustmentWork prepare(AccountBook accountBook, IdIndex identities, AdjustInsuranceFundCommand command) {
         accountBook.assertOwner();
         AdjustmentWork work = new AdjustmentWork();
-        work.init(accountBook, identities.assetId(command.asset()),
-                command.deltaUnits(), Math.incrementExact(accountBook.revision()));
+        work.init(accountBook, identities.assetId(command.asset()), command.deltaUnits(), Math.incrementExact(accountBook.revision()));
         return work;
     }
 

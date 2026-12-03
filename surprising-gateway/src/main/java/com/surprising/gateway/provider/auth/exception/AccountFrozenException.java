@@ -7,14 +7,11 @@ import java.time.Instant;
 public final class AccountFrozenException extends IllegalStateException {
     private final String reason;
     private final Instant frozenUntil;
-
     public AccountFrozenException(String reason, Instant frozenUntil) {
         super("user is not active");
         this.reason = Guards.isBlank(reason) ? null : reason.trim();
         this.frozenUntil = frozenUntil;
     }
-
     public String reason() { return reason; }
-
     public Instant frozenUntil() { return frozenUntil; }
 }

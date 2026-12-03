@@ -37,10 +37,7 @@ public final class CoreExportModels {
         /** 单个批撤请求的确定性结果，只有请求下标、订单身份、成功标记与结果码，不复制完整订单。 */
         public record CancelBatchItem(int index, long orderId, boolean success, String code) {
             public CancelBatchItem {
-                if (index < 0 || orderId <= 0 || CoreGuards.isBlank(code)
-                        || CoreResultCode.valueOf(code) == CoreResultCode.MATCHING_PENDING
-                        || success != (CoreResultCode.valueOf(code) == CoreResultCode.NONE))
-                    throw new IllegalArgumentException("invalid cancellation result item");
+                CoreGuards.rejectIf(index < 0 || orderId <= 0 || CoreGuards.isBlank(code) || CoreResultCode.valueOf(code) == CoreResultCode.MATCHING_PENDING || success != (CoreResultCode.valueOf(code) == CoreResultCode.NONE), "invalid cancellation result item");
             }
         }
     }
@@ -50,9 +47,7 @@ public final class CoreExportModels {
                                         SettleInstrumentCommand command, List<DeliveryCashFlow> cashFlows) {
         public CommittedDeliveryPage {
             cashFlows = cashFlows == null ? List.of() : List.copyOf(cashFlows);
-            if (product == null || !product.isDeliveryProduct() || occurredAt <= 0
-                    || command == null || cashFlows.isEmpty() || cashFlows.size() > command.maxUsers())
-                throw new IllegalArgumentException("invalid committed delivery cash page");
+            CoreGuards.rejectIf(product == null || !product.isDeliveryProduct() || occurredAt <= 0 || command == null || cashFlows.isEmpty() || cashFlows.size() > command.maxUsers(), "invalid committed delivery cash page");
             var users = new HashSet<Long>();
             for (var flow : cashFlows) if (!users.add(flow.userId()))
                 throw new IllegalArgumentException("duplicate delivery cash user");
@@ -76,10 +71,7 @@ public final class CoreExportModels {
                 throw new IllegalArgumentException("invalid committed funding page");
             payments = List.copyOf(payments);
             for (var payment : payments) {
-                if (payment.settlementId() != command.settlementId()
-                        || !payment.instrumentId().equals(command.instrumentId())
-                        || payment.fundingRatePpm() != command.fundingRatePpm())
-                    throw new IllegalArgumentException("funding payment does not belong to committed command");
+                CoreGuards.rejectIf(payment.settlementId() != command.settlementId() || !payment.instrumentId().equals(command.instrumentId()) || payment.fundingRatePpm() != command.fundingRatePpm(), "funding payment does not belong to committed command");
             }
         }
     }
@@ -99,8 +91,7 @@ public final class CoreExportModels {
 
     /** 交易活动汇总。 */
     public record CommittedTradingActivity(long openOrders, long usersWithPositions, long openPositions,
-                                           long pendingTriggers, long expiredPendingTriggers,
-                                           List<Instrument> instruments) {
+                                           long pendingTriggers, long expiredPendingTriggers, List<Instrument> instruments) {
         public CommittedTradingActivity {
             instruments = instruments == null ? List.of() : List.copyOf(instruments);
         }
@@ -112,16 +103,10 @@ public final class CoreExportModels {
 
     /** Core 异步导出到 Kafka 的已提交投影增量批次（无状态 Gateway 消费后直接落库）。 */
     public record CoreProjectionBatchEvent(ProductLine product, long exportSequence, long clusterPosition, long occurredAt,
-            List<RealtimeFrame> orderChanges,
-            List<CommittedCommandResult> commandResults,
-            List<CoreAlgoOrderView> algoChanges,
-            List<CommittedBalanceFlow> balanceFlows,
-            List<LiquidationChange> liquidationChanges,
-            List<CoreTradeFeeObservation> feeObservations,
-            List<CommittedFundingPage> fundingPages,
-            List<CommittedDeliveryPage> deliveryPages,
-            List<PortfolioCutoffEvent> portfolioCutoffs,
-            StatisticsEvent statistics
+            List<RealtimeFrame> orderChanges, List<CommittedCommandResult> commandResults, List<CoreAlgoOrderView> algoChanges,
+            List<CommittedBalanceFlow> balanceFlows, List<LiquidationChange> liquidationChanges,
+            List<CoreTradeFeeObservation> feeObservations, List<CommittedFundingPage> fundingPages,
+            List<CommittedDeliveryPage> deliveryPages, List<PortfolioCutoffEvent> portfolioCutoffs, StatisticsEvent statistics
     ) {
         public CoreProjectionBatchEvent {
             orderChanges = orderChanges == null ? List.of() : List.copyOf(orderChanges);
@@ -135,12 +120,10 @@ public final class CoreExportModels {
             portfolioCutoffs = portfolioCutoffs == null ? List.of() : List.copyOf(portfolioCutoffs);
         }
         public static String projectionTopic(ProductLine product) { return "surprising-core-projection-" + product.name(); }
-        public record PortfolioCutoffEvent(CommittedPortfolioSnapshot snapshot, long clusterPosition, long exportSequence,
-                long coveredFrom,
+        public record PortfolioCutoffEvent(CommittedPortfolioSnapshot snapshot, long clusterPosition, long exportSequence, long coveredFrom,
                 boolean opening
         ) {}
-        public record StatisticsEvent(CommittedTradingActivity activity, long clusterPosition, long exportSequence,
-                long occurredAt
+        public record StatisticsEvent(CommittedTradingActivity activity, long clusterPosition, long exportSequence, long occurredAt
         ) {}
     }
 
@@ -151,8 +134,7 @@ public final class CoreExportModels {
     public record LiquidationOrder(long liquidationId, long userId, String instrumentId, String contractTypeCode,
                                    String settleAsset, CoreMarginMode marginMode, CorePositionSide positionSide,
                                    long triggerPriceSequence, long signedQuantitySteps, long closeQuantitySteps,
-                                   long executionPriceTicks, long liquidationFeeRatePpm,
-                                   long liquidationFeeUnits, String status) {
+                                   long executionPriceTicks, long liquidationFeeRatePpm, long liquidationFeeUnits, String status) {
         public LiquidationOrder {
             if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
                     || CoreGuards.isBlank(contractTypeCode)

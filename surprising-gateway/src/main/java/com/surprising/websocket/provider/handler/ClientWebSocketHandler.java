@@ -13,7 +13,6 @@ import tools.jackson.databind.ObjectMapper;
 public class ClientWebSocketHandler {
     private final java.util.concurrent.atomic.AtomicLong nextFailureLog = new java.util.concurrent.atomic.AtomicLong();
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClientWebSocketHandler.class);
-
     private com.surprising.gateway.c2c.websocket.C2cChatRealtime c2c;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void c2c(com.surprising.gateway.c2c.websocket.C2cChatRealtime chat) {this.c2c=chat;}
@@ -26,10 +25,7 @@ public class ClientWebSocketHandler {
     private final WebSocketAuthenticator authenticator;
     private final com.surprising.gateway.provider.product.GatewayProductServices products;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
-
-    public ClientWebSocketHandler(ObjectMapper objectMapper,
-                                  SubscriptionRegistry registry,
-                                  WebSocketProperties properties,
+    public ClientWebSocketHandler(ObjectMapper objectMapper, SubscriptionRegistry registry, WebSocketProperties properties,
                                   WebSocketAuthenticator authenticator,
                                   com.surprising.gateway.provider.product.GatewayProductServices products,
                                   com.surprising.gateway.provider.service.GatewayRequestLimits limits) {
@@ -40,7 +36,6 @@ public class ClientWebSocketHandler {
         this.products = products;
         this.limits = limits;
     }
-
     public void afterConnectionEstablished(WsTransportSession session) throws Exception {
         AutoCloseable admission;
         try { admission = limits.admitSocket(); }
@@ -69,7 +64,6 @@ public class ClientWebSocketHandler {
                     ? failure.getMessage() : "websocket admission unavailable"));
         }
     }
-
     public void handleTextMessage(WsTransportSession session, String payload) {
         ClientConnection connection = connection(session);
         if (connection == null) { return; }
@@ -135,14 +129,11 @@ public class ClientWebSocketHandler {
             } else connection.send(objectMapper.writeValueAsString(WsServerMessage.error(null, ex.getMessage())));
         }
     }
-
     private record ApiKeyProof(String op, String id, String apiKey, long timestamp, String signature) {}
-
     public void afterConnectionClosed(WsTransportSession session, WsCloseStatus status) {
         if(c2c!=null)c2c.closed(session.id());
         registry.remove(session.id());
     }
-
     private void subscribe(ClientConnection connection, WsClientCommand command) {
         SubscriptionTopic topic = SubscriptionTopic.fromCommand(command, connection.authenticatedUserId());
         if (topic.userId() != null) {
@@ -162,7 +153,6 @@ public class ClientWebSocketHandler {
                     topic.instrumentId(),topic.period(),topic.userId(),topic.productLine(),view,null,java.time.Instant.now())));
         }
     }
-
     private void authenticate(ClientConnection connection, WsClientCommand command) {
         limits.checkSocketAuthentication(connection.clientIp());
         String token = Guards.hasText(command.token())
@@ -181,19 +171,16 @@ public class ClientWebSocketHandler {
         }
         connection.send(objectMapper.writeValueAsString(WsServerMessage.authenticated(command.id(), userId)));
     }
-
     private void unsubscribe(ClientConnection connection, WsClientCommand command) {
         SubscriptionTopic topic = SubscriptionTopic.fromCommand(command, connection.authenticatedUserId());
         registry.unsubscribe(connection, topic);
         connection.send(objectMapper.writeValueAsString(WsServerMessage.unack(command.id(), topic)));
     }
-
     private void logFailure(String operation, String sessionId, Exception failure) {
         long now = System.nanoTime();
         long next = nextFailureLog.get();
         if (now >= next && nextFailureLog.compareAndSet(next, now + 5_000_000_000L))
             log.warn("{} session={} error={}", operation, sessionId, failure.getClass().getSimpleName());
     }
-
     private ClientConnection connection(WsTransportSession session) { return registry.connection(session.id()); }
 }

@@ -14,52 +14,30 @@ import org.springframework.stereotype.Component;
 @Component
 public class QuotePlanner {
     private static final long ONE_PPM = 1_000_000L;
-
-    public QuotePlan plan(MarketMakerProperties.Strategy strategy,
-                          MarketMakerProperties.Quoting quoting,
-                          MarketMakerProperties.Risk risk,
-                          InstrumentResponse instrument,
-                          OrderBookSnapshotResponse orderBook,
-                          MarkPriceResponse markPrice,
+    public QuotePlan plan(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting, MarketMakerProperties.Risk risk,
+                          InstrumentResponse instrument, OrderBookSnapshotResponse orderBook, MarkPriceResponse markPrice,
                           long signedPositionSteps) {
         return plan(strategy, quoting, risk, instrument, orderBook, markPrice, signedPositionSteps, 0L, null);
     }
-
-    public QuotePlan plan(MarketMakerProperties.Strategy strategy,
-                          MarketMakerProperties.Quoting quoting,
-                          MarketMakerProperties.Risk risk,
-                          InstrumentResponse instrument,
-                          OrderBookSnapshotResponse orderBook,
-                          MarkPriceResponse markPrice,
-                          long signedPositionSteps,
-                          ReferenceOrderBookSnapshot referenceOrderBook) {
-        return plan(strategy, quoting, risk, instrument, orderBook, markPrice, signedPositionSteps, 0L,
-                referenceOrderBook);
+    public QuotePlan plan(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting, MarketMakerProperties.Risk risk,
+                          InstrumentResponse instrument, OrderBookSnapshotResponse orderBook, MarkPriceResponse markPrice,
+                          long signedPositionSteps, ReferenceOrderBookSnapshot referenceOrderBook) {
+        return plan(strategy, quoting, risk, instrument, orderBook, markPrice, signedPositionSteps, 0L, referenceOrderBook);
     }
-
-    public QuotePlan plan(MarketMakerProperties.Strategy strategy,
-                          MarketMakerProperties.Quoting quoting,
-                          MarketMakerProperties.Risk risk,
-                          InstrumentResponse instrument,
-                          OrderBookSnapshotResponse orderBook,
-                          MarkPriceResponse markPrice,
-                          long signedPositionSteps,
-                          long volatilityTicks,
-                          ReferenceOrderBookSnapshot referenceOrderBook) {
+    public QuotePlan plan(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting, MarketMakerProperties.Risk risk,
+                          InstrumentResponse instrument, OrderBookSnapshotResponse orderBook, MarkPriceResponse markPrice,
+                          long signedPositionSteps, long volatilityTicks, ReferenceOrderBookSnapshot referenceOrderBook) {
         return plan(strategy, quoting, risk, instrument, orderBook, markPrice, signedPositionSteps,
                 volatilityTicks, referenceOrderBook, instrument.makerFeeRatePpm());
     }
-
-    public QuotePlan plan(MarketMakerProperties.Strategy strategy,
-                          MarketMakerProperties.Quoting quoting, MarketMakerProperties.Risk risk,
+    public QuotePlan plan(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting, MarketMakerProperties.Risk risk,
                           InstrumentResponse instrument, OrderBookSnapshotResponse orderBook,
                           MarkPriceResponse markPrice, long signedPositionSteps, long volatilityTicks,
                           ReferenceOrderBookSnapshot referenceOrderBook, long effectiveMakerFeePpm) {
         Guards.rejectIf(effectiveMakerFeePpm < -ONE_PPM || effectiveMakerFeePpm > ONE_PPM, "invalid effective maker fee");
         long anchor = anchorPriceTicks(strategy, instrument, orderBook, markPrice, referenceOrderBook);
         int levels = orderLevels(strategy, quoting);
-        long halfSpread = Math.max(spreadTicks(strategy, quoting) / 2L,
-                volatilitySpreadTicks(quoting, volatilityTicks));
+        long halfSpread = Math.max(spreadTicks(strategy, quoting) / 2L, volatilitySpreadTicks(quoting, volatilityTicks));
         halfSpread = Math.max(halfSpread, multiplyDiv(anchor, quoting.getHalfSpreadPpm(), ONE_PPM));
         boolean linear = instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
                 || instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_DELIVERY;
@@ -79,8 +57,7 @@ public class QuotePlanner {
         long maxDeviationTicks = Math.max(1L, multiplyDiv(anchor, quoting.getMaxPriceDeviationPpm(), ONE_PPM));
         if (linear && (Math.max(effectiveMakerFeePpm, quoting.getMakerFeeReservePpm()) > 0
                 || quoting.getMinNetHalfSpreadPpm() > 0) && halfSpread > maxDeviationTicks) throw new IllegalStateException("quote price bound cannot cover required spread and maker fee");
-        long priceSkew = linear ? priceSkewTicks(strategy, quoting, risk, anchor, signedPositionSteps,
-                referenceOrderBook) : 0L;
+        long priceSkew = linear ? priceSkewTicks(strategy, quoting, risk, anchor, signedPositionSteps, referenceOrderBook) : 0L;
         long skewLimit = Math.max(0L, maxDeviationTicks - halfSpread);
         priceSkew = Math.max(-skewLimit, Math.min(skewLimit, priceSkew));
         // Tilt quotes away from adverse flow without crossing the reference-based fee/edge floor.
@@ -149,7 +126,6 @@ public class QuotePlanner {
                 : applyQuoteBudget(strategy, risk, instrument, markPrice, signedPositionSteps, sized);
         return new QuotePlan(anchor, signedPositionSteps, budgeted, suppressedDuplicateQuotes);
     }
-
     private long priceSkewTicks(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting,
             MarketMakerProperties.Risk risk, long anchor, long position, ReferenceOrderBookSnapshot reference) {
         long pressure = 0L;
@@ -167,7 +143,6 @@ public class QuotePlanner {
                 java.math.BigInteger.valueOf(maxInventory));
         return Math.subtractExact(pressure, inventory);
     }
-
     private java.math.BigInteger nearDepth(List<ReferenceOrderBookLevel> levels) {
         var total = java.math.BigInteger.ZERO;
         for (int i = 0; i < Math.min(5, levels.size()); i++) {
@@ -175,9 +150,7 @@ public class QuotePlanner {
         }
         return total;
     }
-
-    private long boundedSkew(long anchor, long ppm, java.math.BigInteger imbalance,
-            java.math.BigInteger total) {
+    private long boundedSkew(long anchor, long ppm, java.math.BigInteger imbalance, java.math.BigInteger total) {
         if (ppm == 0) return 0L;
         // Round the configured maximum up to an executable tick, then the signal to nearest tick.
         var million = java.math.BigInteger.valueOf(ONE_PPM);
@@ -191,8 +164,7 @@ public class QuotePlanner {
     /** Make the configured executable band deep enough before enforcing the existing inventory/Core limits. */
     private List<DesiredQuote> sizeLinearLiquidityBand(MarketMakerProperties.Strategy strategy,
             MarketMakerProperties.Quoting quoting, MarketMakerProperties.Risk risk,
-            InstrumentResponse instrument, long position, List<DesiredQuote> quotes,
-            ReferenceOrderBookSnapshot reference) {
+            InstrumentResponse instrument, long position, List<DesiredQuote> quotes, ReferenceOrderBookSnapshot reference) {
         long target = quoting.getLinearLiquidityTargetNotionalUnits();
         if (target == 0 || (instrument.contractType()
                 != com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
@@ -249,7 +221,6 @@ public class QuotePlanner {
         }
         return sized;
     }
-
     private long referenceDepthWeight(ReferenceOrderBookSnapshot reference, OrderSide side, int level) {
         if (reference == null || !reference.hasTwoSidedDepth()) return ONE_PPM;
         var levels = side == OrderSide.BUY ? reference.bids() : reference.asks();
@@ -347,7 +318,6 @@ public class QuotePlanner {
         sized.sort(java.util.Comparator.comparingInt(DesiredQuote::level).thenComparing(DesiredQuote::side));
         return List.copyOf(sized);
     }
-
     private long quoteCapacitySteps(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk,
             InstrumentResponse instrument, MarkPriceResponse mark, List<DesiredQuote> quotes) {
         long maxSteps = maxInventory(strategy, risk);
@@ -363,15 +333,8 @@ public class QuotePlanner {
         }
         return maxSteps;
     }
-
-    private int addQuoteIfAllowed(MarketMakerProperties.Strategy strategy,
-                                  MarketMakerProperties.Risk risk,
-                                  List<DesiredQuote> quotes,
-                                  OrderSide side,
-                                  int level,
-                                  long priceTicks,
-                                  long signedPositionSteps,
-                                  long referenceQuantitySteps) {
+    private int addQuoteIfAllowed(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk, List<DesiredQuote> quotes,
+                                  OrderSide side, int level, long priceTicks, long signedPositionSteps, long referenceQuantitySteps) {
         if (priceTicks <= 0 || !sideAllowed(side, strategy, risk, signedPositionSteps)) { return 0; }
         long quantity = adjustedQuantity(strategy, risk, side, signedPositionSteps, referenceQuantitySteps);
         if (quantity > 0) {
@@ -382,33 +345,23 @@ public class QuotePlanner {
         }
         return 0;
     }
-
-    private boolean sideAllowed(OrderSide side,
-                                MarketMakerProperties.Strategy strategy,
-                                MarketMakerProperties.Risk risk,
+    private boolean sideAllowed(OrderSide side, MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk,
                                 long signedPositionSteps) {
         long maxInventory = maxInventory(strategy, risk);
         if (side == OrderSide.BUY) { return signedPositionSteps < maxInventory; }
         return signedPositionSteps > -maxInventory;
     }
-
-    private long adjustedQuantity(MarketMakerProperties.Strategy strategy,
-                                  MarketMakerProperties.Risk risk,
-                                  OrderSide side,
-                                  long signedPositionSteps,
-                                  long referenceQuantitySteps) {
+    private long adjustedQuantity(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk, OrderSide side,
+                                  long signedPositionSteps, long referenceQuantitySteps) {
         long base = referenceQuantitySteps > 0
                 ? referenceQuantitySteps
                 : Math.max(1L, strategy.getBaseQuantitySteps());
         return inventoryAdjustedQuantity(strategy, risk, side, signedPositionSteps, base);
     }
-
-    private long inventoryAdjustedQuantity(MarketMakerProperties.Strategy strategy,
-                                           MarketMakerProperties.Risk risk,
+    private long inventoryAdjustedQuantity(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk,
                                            OrderSide side, long signedPositionSteps, long base) {
         long maxInventory = maxInventory(strategy, risk);
-        long skewPpm = Math.min(maxSkewPpm(strategy, risk),
-                multiplyDiv(Math.abs(signedPositionSteps), ONE_PPM, maxInventory));
+        long skewPpm = Math.min(maxSkewPpm(strategy, risk), multiplyDiv(Math.abs(signedPositionSteps), ONE_PPM, maxInventory));
         long scale = ONE_PPM;
         if ((side == OrderSide.BUY && signedPositionSteps > 0)
                 || (side == OrderSide.SELL && signedPositionSteps < 0)) {
@@ -418,11 +371,8 @@ public class QuotePlanner {
         }
         return scale == 0L ? 0L : Math.max(1L, multiplyDiv(base, scale, ONE_PPM));
     }
-
-    private long anchorPriceTicks(MarketMakerProperties.Strategy strategy,
-                                  InstrumentResponse instrument,
-                                  OrderBookSnapshotResponse orderBook,
-                                  MarkPriceResponse markPrice,
+    private long anchorPriceTicks(MarketMakerProperties.Strategy strategy, InstrumentResponse instrument,
+                                  OrderBookSnapshotResponse orderBook, MarkPriceResponse markPrice,
                                   ReferenceOrderBookSnapshot referenceOrderBook) {
         // Hummingbot PMM external price source: quote around the source market rather than our own fills.
         long fromReference = referenceMid(referenceOrderBook);
@@ -439,7 +389,6 @@ public class QuotePlanner {
         throw new IllegalStateException("cannot resolve quote anchor price; configuredInitialAnchor="
                 + (strategy == null ? "null" : strategy.getInitialAnchorPriceTicks()));
     }
-
     private long markToTicks(InstrumentResponse instrument, MarkPriceResponse markPrice) {
         if (instrument == null || markPrice == null || instrument.priceTickUnits() <= 0
                 || markPrice.markPriceUnits() <= 0) {
@@ -447,52 +396,43 @@ public class QuotePlanner {
         }
         return (markPrice.markPriceUnits() + instrument.priceTickUnits() / 2L) / instrument.priceTickUnits();
     }
-
     private int orderLevels(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting) {
         return strategy.getOrderLevels() != null && strategy.getOrderLevels() > 0
                 ? Math.min(strategy.getOrderLevels(), 50) : quoting.getOrderLevels();
     }
-
     private long spreadTicks(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting) {
         return strategy.getSpreadTicks() > 0
                 ? Math.max(strategy.getSpreadTicks(), quoting.getMinSpreadTicks())
                 : quoting.getMinSpreadTicks();
     }
-
     private long levelSpacingTicks(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Quoting quoting) {
         return strategy.getLevelSpacingTicks() > 0 ? strategy.getLevelSpacingTicks() : quoting.getLevelSpacingTicks();
     }
-
     private long volatilitySpreadTicks(MarketMakerProperties.Quoting quoting, long volatilityTicks) {
         if (volatilityTicks <= 0 || quoting.getVolatilitySpreadMultiplierPpm() <= 0) { return 0L; }
         long spread = multiplyDiv(volatilityTicks, quoting.getVolatilitySpreadMultiplierPpm(), ONE_PPM);
         return Math.min(Math.max(1L, spread), quoting.getMaxVolatilitySpreadTicks());
     }
-
     private long maxInventory(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk) {
         return strategy.getMaxInventorySteps() != null && strategy.getMaxInventorySteps() > 0
                 ? strategy.getMaxInventorySteps()
                 : risk.getMaxInventorySteps();
     }
-
     private long maxSkewPpm(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk) {
         return strategy.getMaxInventorySkewPpm() != null
                 ? Math.min(strategy.getMaxInventorySkewPpm(), ONE_PPM)
                 : risk.getMaxInventorySkewPpm();
     }
-
     private long bestBid(OrderBookSnapshotResponse orderBook) {
         if (orderBook == null || Guards.isEmpty(orderBook.bids())) { return 0L; }
         OrderBookLevel level = orderBook.bids().get(0);
         return level == null ? 0L : level.priceTicks();
     }
-
     private long bestAsk(OrderBookSnapshotResponse orderBook) {
         if (orderBook == null || Guards.isEmpty(orderBook.asks())) { return 0L; }
         OrderBookLevel level = orderBook.asks().get(0);
         return level == null ? 0L : level.priceTicks();
     }
-
     private long referenceDistance(ReferenceOrderBookSnapshot referenceOrderBook, OrderSide side, int level) {
         long mid = referenceMid(referenceOrderBook);
         ReferenceOrderBookLevel referenceLevel = referenceLevel(referenceOrderBook, side, level);
@@ -533,7 +473,6 @@ public class QuotePlanner {
         long scale = ONE_PPM - variation + random.nextLong(variation + 1);
         return Math.max(1L, multiplyDiv(base, scale, ONE_PPM));
     }
-
     private long averageQuantity(List<ReferenceOrderBookLevel> levels) {
         var sum = java.math.BigInteger.ZERO;
         int count = 0;
@@ -549,7 +488,6 @@ public class QuotePlanner {
         return average.compareTo(java.math.BigInteger.valueOf(Long.MAX_VALUE)) > 0
                 ? Long.MAX_VALUE : average.longValueExact();
     }
-
     private long clampQuantity(InstrumentResponse instrument, long quantity) {
         long minimum = Math.max(1L, instrument.minQuantitySteps());
         long stepUnits = Math.max(1L, instrument.quantityStepUnits());
@@ -560,15 +498,11 @@ public class QuotePlanner {
         if (maximum > 0) quantity = Math.min(quantity, maximum);
         return Math.max(minimum, quantity);
     }
-
     private long referenceQuantity(ReferenceOrderBookSnapshot referenceOrderBook, OrderSide side, int level) {
         ReferenceOrderBookLevel referenceLevel = referenceLevel(referenceOrderBook, side, level);
         return referenceLevel == null ? 0L : referenceLevel.quantitySteps();
     }
-
-    private ReferenceOrderBookLevel referenceLevel(ReferenceOrderBookSnapshot referenceOrderBook,
-                                                  OrderSide side,
-                                                  int level) {
+    private ReferenceOrderBookLevel referenceLevel(ReferenceOrderBookSnapshot referenceOrderBook, OrderSide side, int level) {
         if (referenceOrderBook == null || !referenceOrderBook.hasTwoSidedDepth() || level < 0) { return null; }
         List<ReferenceOrderBookLevel> levels = side == OrderSide.BUY
                 ? referenceOrderBook.bids()
@@ -576,13 +510,11 @@ public class QuotePlanner {
         if (level >= levels.size()) { return null; }
         return levels.get(level);
     }
-
     private long referenceMid(ReferenceOrderBookSnapshot referenceOrderBook) {
         return referenceOrderBook != null && referenceOrderBook.hasTwoSidedDepth()
                 ? referenceOrderBook.midPriceTicks()
                 : 0L;
     }
-
     private long multiplyDiv(long value, long multiplier, long divisor) {
         Guards.rejectIf(divisor <= 0, "divisor must be positive");
         return Math.multiplyExact(value, multiplier) / divisor;

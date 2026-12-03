@@ -21,23 +21,19 @@ public class C2cChatController {
     public record Send(UUID requestId,String text,UUID attachmentId) {}
     public record Read(String messageId,String eventId) {}
     public record Upload(String purpose,UUID orderId,UUID conversationId,String name,String contentType,int byteCount,String sha256) {}
-
     private final C2cAccessService access;
     private final C2cConversationService conversations;
     private final C2cMessageService messages;
     private final C2cAttachmentService attachments;
-
     public C2cChatController(C2cAccessService access,C2cConversationService conversations,C2cMessageService messages,C2cAttachmentService attachments) {
         this.access=access;this.conversations=conversations;this.messages=messages;this.attachments=attachments;
     }
-
     @PostMapping("/conversations")
     public Map<String,Object> start(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody Start req) {
         var user=access.user(auth);
         require((req.orderId()==null)!=(req.targetUserId()==null) && (req.targetUserId()==null || req.targetUserId()>0),"请选择订单或咨询对象");
         return conversations.start(user.userId(),req.orderId(),req.targetUserId());
     }
-
     @GetMapping("/conversations")
     public Map<String,Object> list(@RequestHeader(value="Authorization",required=false) String auth,
             @RequestParam(defaultValue="") String search,@RequestParam(defaultValue="30") int limit,@RequestParam(defaultValue="0") int offset) {
@@ -45,7 +41,6 @@ public class C2cChatController {
         require(search!=null && search.length()<=80,"会话查询条件无效");
         return conversations.list(user.userId(),search,limit,offset);
     }
-
     @GetMapping("/conversations/{id}/messages")
     public C2cChatViews.Page page(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,
             @RequestParam(defaultValue="0") String after,@RequestParam(required=false) String before,
@@ -53,24 +48,20 @@ public class C2cChatController {
         var user=access.user(auth);var c=parseChatCursor(after,before,afterEvent,limit,latest);
         return latest?messages.latest(user.userId(),id,limit):messages.page(user.userId(),id,c.after(),c.before(),c.afterEvent(),limit);
     }
-
     @PostMapping("/conversations/{id}/messages")
     public C2cChatViews.Message send(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@RequestBody Send req) {
         var user=access.user(auth);String text=messageText(req.text());
         requireMessage(req.requestId(),text,req.attachmentId());
         return messages.send(user.userId(),id,req.requestId(),text,req.attachmentId());
     }
-
     @GetMapping("/conversations/{id}/requests/{request}")
     public Map<String,Object> receipt(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@PathVariable UUID request) {
         return messages.receipt(access.user(auth).userId(),id,request);
     }
-
     @PostMapping("/conversations/{id}/read")
     public Map<String,Object> read(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@RequestBody Read req) {
         return messages.markRead(access.user(auth).userId(),id,C2cChatCursors.parse(req.messageId()),C2cChatCursors.parse(req.eventId()));
     }
-
     @PostMapping(value="/attachments/{id}",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String,Object> upload(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,
             @RequestParam String purpose,@RequestParam(required=false) UUID orderId,@RequestParam(required=false) UUID conversationId,@RequestParam MultipartFile file) throws IOException {
@@ -79,12 +70,10 @@ public class C2cChatController {
         uploadMetadata(id,purpose,orderId,conversationId,file.getContentType(),bytes.length);
         return attachments.upload(user.userId(),id,purpose,orderId,conversationId,name,file.getContentType(),bytes);
     }
-
     @GetMapping("/attachments/{id}")
     public Map<String,Object> attachment(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
         return attachments.own(access.user(auth).userId(),id);
     }
-
     @PostMapping("/attachments/{id}/presigned-put")
     public Map<String,Object> presign(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@RequestBody Upload req) {
         var user=access.user(auth);String name=fileName(req.name());
@@ -92,17 +81,14 @@ public class C2cChatController {
         require(req.sha256()!=null && req.sha256().matches("[a-f0-9]{64}"),"文件内容摘要无效");
         return attachments.presign(user.userId(),id,req.purpose(),req.orderId(),req.conversationId(),name,req.contentType(),req.byteCount(),req.sha256());
     }
-
     @PostMapping("/attachments/{id}/confirm")
     public Map<String,Object> confirm(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
         return attachments.confirm(access.user(auth).userId(),id);
     }
-
     @GetMapping("/attachments/{id}/content")
     public ResponseEntity<byte[]> content(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@RequestParam(required=false) UUID orderId) {
         return file(attachments.download(access.user(auth).userId(),id,orderId));
     }
-
     public static String messageText(String raw) {
         String text=raw==null?"":raw.replace("\r\n","\n").strip();
         require(text.length()<=4000 && text.codePoints().noneMatch(c->Character.isISOControl(c) && c!='\n' && c!='\t'),"消息内容无效或超过 4000 字");

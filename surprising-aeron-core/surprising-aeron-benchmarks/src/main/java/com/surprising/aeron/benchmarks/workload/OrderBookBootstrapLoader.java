@@ -6,17 +6,14 @@ import java.util.ArrayList;
 
 public final class OrderBookBootstrapLoader {
     private OrderBookBootstrapLoader() {}
-
     public static CoreOrderBookView load(Query query) {
         String snapshotId = "";
         String symbolCursor = "";
         long exportSequence = -1;
         ArrayList<CoreBookLevelView> levels = new ArrayList<>();
         while (true) {
-            byte[] encoded = query.execute(CoreMessageType.ORDER_BOOK_BOOTSTRAP_QUERY,
-                    CoreStateQueryCodec.encodeOrderBookBootstrapQuery(
-                            new CoreOrderBookBootstrapQuery(snapshotId, symbolCursor, 20,
-                                    CoreOrderBookQuery.MAX_DEPTH)));
+            byte[] encoded = query.execute(CoreMessageType.ORDER_BOOK_BOOTSTRAP_QUERY, CoreStateQueryCodec.encodeOrderBookBootstrapQuery(
+                            new CoreOrderBookBootstrapQuery(snapshotId, symbolCursor, 20, CoreOrderBookQuery.MAX_DEPTH)));
             CoreOrderBookBootstrapPage page = CoreStateQueryCodec.decodeOrderBookBootstrapPage(encoded);
             if (snapshotId.isEmpty()) {
                 snapshotId = page.snapshotId();
@@ -30,7 +27,6 @@ public final class OrderBookBootstrapLoader {
             symbolCursor = page.nextSymbolCursor();
         }
     }
-
     public @FunctionalInterface
     interface Query {
         public byte[] execute(CoreMessageType type, byte[] payload);

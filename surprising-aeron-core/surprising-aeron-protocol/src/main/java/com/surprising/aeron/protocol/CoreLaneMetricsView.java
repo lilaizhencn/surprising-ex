@@ -1,29 +1,13 @@
 package com.surprising.aeron.protocol;
 
-public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount, int matcherDispatchDepth,
-        int matcherDispatchCapacity,
-        int matcherDispatchHighWaterMark,
-        int matchingCompletionDepth,
-        int matchingCompletionCapacity,
-        int matchingCompletionHighWaterMark,
-        int commandContextDepth,
-        int commandContextCapacity,
-        int commandContextHighWaterMark,
-        long committedCoreSequence,
-        long[] accountLaneRevisions,
-        long[] accountLaneAppliedSequences,
-        long[] accountLaneCommittedSequences,
-        int[] accountLaneQueueDepths,
-        int[] accountLaneQueueCapacities,
-        int[] accountLaneQueueHighWaterMarks,
-        long[] accountLaneRejectedSubmissions,
-        long[] accountLaneOldestPendingSequences,
-        long[] accountLaneCompletedOperations,
-        long[] accountLaneLatencySamples,
-        long[] accountLaneTotalLatencyNanos,
-        long[] accountLaneMaxLatencyNanos) {
+public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount, int matcherDispatchDepth, int matcherDispatchCapacity,
+        int matcherDispatchHighWaterMark, int matchingCompletionDepth, int matchingCompletionCapacity, int matchingCompletionHighWaterMark,
+        int commandContextDepth, int commandContextCapacity, int commandContextHighWaterMark, long committedCoreSequence,
+        long[] accountLaneRevisions, long[] accountLaneAppliedSequences, long[] accountLaneCommittedSequences, int[] accountLaneQueueDepths,
+        int[] accountLaneQueueCapacities, int[] accountLaneQueueHighWaterMarks, long[] accountLaneRejectedSubmissions,
+        long[] accountLaneOldestPendingSequences, long[] accountLaneCompletedOperations, long[] accountLaneLatencySamples,
+        long[] accountLaneTotalLatencyNanos, long[] accountLaneMaxLatencyNanos) {
     public static final int OPERATION_TYPE_COUNT = 4;
-
     public CoreLaneMetricsView {
         int operationValues = Math.multiplyExact(accountLaneCount, OPERATION_TYPE_COUNT);
         if (matchingEngineCount <= 0 || accountLaneCount <= 0 || matcherDispatchDepth < 0
@@ -79,11 +63,8 @@ public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount,
         accountLaneTotalLatencyNanos = accountLaneTotalLatencyNanos.clone();
         accountLaneMaxLatencyNanos = accountLaneMaxLatencyNanos.clone();
     }
-
     private static boolean length(long[] values, int expected) { return values != null && values.length == expected; }
-
     private static boolean length(int[] values, int expected) { return values != null && values.length == expected; }
-
     @Override public long[] accountLaneRevisions() { return accountLaneRevisions.clone(); }
     @Override public long[] accountLaneAppliedSequences() { return accountLaneAppliedSequences.clone(); }
     @Override public long[] accountLaneCommittedSequences() { return accountLaneCommittedSequences.clone(); }

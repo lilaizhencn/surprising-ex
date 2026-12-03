@@ -11,7 +11,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class InstrumentProperties {
     private Lifecycle lifecycle = new Lifecycle();
     private Outbox outbox = new Outbox();
-
     @Getter
     @Setter
     public static class Lifecycle {
@@ -19,7 +18,6 @@ public class InstrumentProperties {
         private long pollDelayMs = 1000L;
         private int batchSize = 100;
     }
-
     @Getter
     @Setter
     public static class Outbox {

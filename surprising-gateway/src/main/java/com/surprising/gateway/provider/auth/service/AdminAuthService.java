@@ -16,38 +16,26 @@ public class AdminAuthService {
     private final GatewayProperties properties;
     private final AuthPersistenceService repository;
     private final AuthService authService;
-
-    public AdminAuthService(GatewayProperties properties,
-                            AuthPersistenceService repository,
-                            AuthService authService) {
+    public AdminAuthService(GatewayProperties properties, AuthPersistenceService repository, AuthService authService) {
         this.properties = properties;
         this.repository = repository;
         this.authService = authService;
     }
-
-    public AdminUserQueryResponse adminUsers(String authorizationHeader, UserQueryFilter filter,
-                                             AuthPageQuery pageQuery) {
+    public AdminUserQueryResponse adminUsers(String authorizationHeader, UserQueryFilter filter, AuthPageQuery pageQuery) {
         authService.authenticateAdminBearer(authorizationHeader);
         var page = repository.usersPage(filter, pageQuery);
-        return new AdminUserQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        return new AdminUserQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-
     public AuthenticatedUser adminUser(String authorizationHeader, long userId) {
         authService.requireAdminPermission(authorizationHeader, "admin.users.read");
         return repository.user(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
     }
-
-    public AdminSessionQueryResponse adminSessions(String authorizationHeader,
-                                                                 Long userId,
-                                                                 Boolean active,
-                                                                 AuthPageQuery pageQuery) {
+    public AdminSessionQueryResponse adminSessions(String authorizationHeader, Long userId, Boolean active, AuthPageQuery pageQuery) {
         authService.authenticateAdminBearer(authorizationHeader);
         var page = repository.sessionsPage(userId, active, pageQuery);
         return new AdminSessionQueryResponse(page.items().size(), page.items(), page.nextCursor(),
                 page.hasMore(), page.sort(), page.limit());
     }
-
     @Transactional
     public AdminSessionRevokeResponse revokeSession(String authorizationHeader, long sessionId) {
         authService.authenticateAdminBearer(authorizationHeader);
@@ -55,7 +43,6 @@ public class AdminAuthService {
         int revoked = repository.revokeSessionForAdmin(sessionId, now);
         return new AdminSessionRevokeResponse(revoked, now);
     }
-
     @Transactional
     public AdminSessionRevokeResponse revokeUserSessions(String authorizationHeader, long userId) {
         authService.authenticateAdminBearer(authorizationHeader);
@@ -64,15 +51,12 @@ public class AdminAuthService {
         int revoked = repository.revokeUserSessions(userId, now);
         return new AdminSessionRevokeResponse(revoked, now);
     }
-
     @Transactional
     public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status) {
         return updateUserStatus(authorizationHeader, userId, status, null, null);
     }
-
     @Transactional
-    public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status,
-                                              String reason, Instant frozenUntil) {
+    public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status, String reason, Instant frozenUntil) {
         authService.authenticateAdminBearer(authorizationHeader);
         Instant now = Instant.now();
         String trimmedReason = Guards.isBlank(reason) ? null : reason.trim();
@@ -83,7 +67,6 @@ public class AdminAuthService {
         if ("FROZEN".equals(updated.status())) { repository.revokeUserSessions(userId, now); }
         return updated;
     }
-
     @Transactional
     public AuthenticatedUser replaceUserRoles(String authorizationHeader, long userId, List<String> roles) {
         JwtPrincipal admin = authService.authenticateAdminBearer(authorizationHeader);
@@ -95,34 +78,27 @@ public class AdminAuthService {
         repository.revokeUserSessions(userId, now);
         return repository.user(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
     }
-
     public LoginLogQueryResponse loginLogs(String authorizationHeader, Long userId, String result, CreatedAtPageQuery query) {
         authService.authenticateAdminBearer(authorizationHeader);
         var page = repository.loginLogPage(userId, result, query);
-        return new LoginLogQueryResponse(page.items().size(), page.items(),
-                page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new LoginLogQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-
     public AdminRoleQueryResponse adminRoles(String authorizationHeader) {
         authService.requireAdminPermission(authorizationHeader, "admin.permissions.read");
         var roles = repository.roleSummaries();
         return new AdminRoleQueryResponse(roles.size(), roles);
     }
-
     public AdminPermissionQueryResponse adminPermissions(String authorizationHeader) {
         authService.requireAdminPermission(authorizationHeader, "admin.permissions.read");
         var permissions = repository.permissions();
         return new AdminPermissionQueryResponse(permissions.size(), permissions);
     }
-
     public AdminRolePermissionsResponse adminRolePermissions(String authorizationHeader, String roleCode) {
         authService.requireAdminPermission(authorizationHeader, "admin.permissions.read");
         return new AdminRolePermissionsResponse(roleCode, repository.rolePermissions(roleCode));
     }
-
     @Transactional
-    public AdminRolePermissionsResponse replaceRolePermissions(String authorizationHeader,
-                                                               String roleCode,
+    public AdminRolePermissionsResponse replaceRolePermissions(String authorizationHeader, String roleCode,
                                                                AdminRolePermissionsRequest request) {
         authService.requireAdminPermission(authorizationHeader, "admin.permissions.write");
         Guards.rejectIf("SUPER_ADMIN".equals(roleCode), "SUPER_ADMIN permissions are managed by system policy");
@@ -130,14 +106,12 @@ public class AdminAuthService {
         repository.replaceRolePermissions(roleCode, request == null ? List.of() : request.permissions(), now);
         return new AdminRolePermissionsResponse(roleCode, repository.rolePermissions(roleCode));
     }
-
     public AdminMfaStatusResponse adminMfaStatus(String authorizationHeader) {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorizationHeader);
         return repository.mfaCredential(principal.userId())
                 .map(credential -> new AdminMfaStatusResponse(credential.enabled(), credential.verifiedAt()))
                 .orElseGet(() -> new AdminMfaStatusResponse(false, null));
     }
-
     public JwtPrincipal requireAdminPermission(String authorizationHeader, String permission) {
         return authService.requireAdminPermission(authorizationHeader, permission);
     }

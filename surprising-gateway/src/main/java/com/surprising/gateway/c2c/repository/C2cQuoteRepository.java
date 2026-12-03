@@ -31,7 +31,6 @@ public class C2cQuoteRepository {
                 INSERT INTO c2c_quotes(quote_id, user_id, ad_id, ad_revision, market_revision, quantity_units, buyer_fee_units,
                     fiat_amount, price, payment_account_id, payment_account_revision, expires_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now()+?*interval '1 second')
-                """, id, userId, ad.id(), ad.revision(), market.revision(), units, fee, fiat, ad.price(),
-                account.id(), account.revision(), validSeconds);
+                """, id, userId, ad.id(), ad.revision(), market.revision(), units, fee, fiat, ad.price(), account.id(), account.revision(), validSeconds);
     }
 }

@@ -12,15 +12,11 @@ public final class ClientIpResolver {
     private static final List<String> CLIENT_IP_HEADERS = List.of(
             "CF-Connecting-IP", "True-Client-IP", "Fastly-Client-IP", "X-Azure-ClientIP", "CloudFront-Viewer-Address");
     private static final List<String> FALLBACK_CLIENT_IP_HEADERS = List.of("X-Real-IP", "X-Client-IP");
-
     private final GatewayProperties properties;
-
     public ClientIpResolver(GatewayProperties properties) { this.properties = properties; }
-
     public String resolve(HttpServletRequest request) {
         return request == null ? null : resolve(request.getRemoteAddr(), request::getHeader);
     }
-
     public String resolve(String rawRemoteAddr, Function<String, String> headerLookup) {
         String remote = literalValue(rawRemoteAddr);
         if (remote == null) return rawRemoteAddr;
@@ -38,7 +34,6 @@ public final class ClientIpResolver {
         }
         return remote;
     }
-
     private String forwardedChainClientIp(String forwarded, String remote, List<String> trusted) {
         if (Guards.isBlank(forwarded)) return null;
         String current = remote;
@@ -51,7 +46,6 @@ public final class ClientIpResolver {
         }
         return current;
     }
-
     private String directHeaderIp(String value, String header) {
         if (Guards.isBlank(value)) return null;
         String c = value.trim();
@@ -61,7 +55,6 @@ public final class ClientIpResolver {
         }
         return literalValue(c);
     }
-
     public boolean isAllowed(String clientIp, List<String> allowlist) {
         if (Guards.isEmpty(allowlist)) return false;
         InetAddress client = parseLiteral(clientIp);
@@ -70,11 +63,8 @@ public final class ClientIpResolver {
         for (String rule : allowlist) { if (matchesRule(clientBytes, parseRule(rule))) return true; }
         return false;
     }
-
     public boolean isValidRule(String rule) { return parseRule(rule) != null; }
-
     private record Cidr(byte[] bytes, int prefix) {}
-
     private Cidr parseRule(String rule) {
         if (Guards.isBlank(rule)) return null;
         String trimmed = rule.trim();
@@ -92,7 +82,6 @@ public final class ClientIpResolver {
             return prefix >= 0 && prefix <= bytes.length * 8 ? new Cidr(bytes, prefix) : null;
         } catch (NumberFormatException ex) { return null; }
     }
-
     private boolean matchesRule(byte[] clientBytes, Cidr cidr) {
         if (cidr == null || clientBytes.length != cidr.bytes.length) return false;
         int fullBytes = cidr.prefix / 8, rem = cidr.prefix % 8;
@@ -103,9 +92,7 @@ public final class ClientIpResolver {
         int mask = 0xFF << (8 - rem);
         return (clientBytes[fullBytes] & mask) == (cidr.bytes[fullBytes] & mask);
     }
-
     private String literalValue(String value) { return parseLiteral(value) == null ? null : value.trim(); }
-
     private InetAddress parseLiteral(String value) {
         if (Guards.isBlank(value)) return null;
         String c = value.trim();
@@ -123,7 +110,6 @@ public final class ClientIpResolver {
             return ipv4 == null ? null : InetAddress.getByAddress(ipv4);
         } catch (UnknownHostException ex) { return null; }
     }
-
     private static byte[] parseIpv4Bytes(String s) {
         int len = s.length();
         if (len < 7 || len > 15) return null;

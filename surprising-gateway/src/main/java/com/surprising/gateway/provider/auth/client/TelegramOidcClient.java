@@ -2,11 +2,9 @@ package com.surprising.gateway.provider.auth.client;
 
 import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.*;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -29,12 +27,9 @@ public class TelegramOidcClient {
     private final String clientId, clientSecret, redirectUri;
     private final RestClient http;
     private final NimbusJwtDecoder decoder;
-
     public TelegramOidcClient(String clientId, String clientSecret, String redirectUri) {
-        this(clientId, clientSecret, redirectUri,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+        this(clientId, clientSecret, redirectUri, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
     }
-
     @Autowired
     public TelegramOidcClient(@Value("${telegram.login.client-id:}") String clientId,
                               @Value("${telegram.login.client-secret:}") String clientSecret,
@@ -48,21 +43,18 @@ public class TelegramOidcClient {
         http = RestClient.builder().requestFactory(factory).build();
         decoder = decoder(clientId, ISSUER + "/.well-known/jwks.json", factory);
     }
-
     public static NimbusJwtDecoder decoder(String clientId, String jwksUri,
                                     org.springframework.http.client.ClientHttpRequestFactory factory) {
         var result = NimbusJwtDecoder.withJwkSetUri(jwksUri)
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
                 .restOperations(JwkRestOperations.adapt(RestClient.builder().requestFactory(factory).build()))
                 .build();
-        result.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(ISSUER), token ->
+        result.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(ISSUER), token ->
                 token.getAudience().contains(clientId) && token.getExpiresAt() != null
                         ? OAuth2TokenValidatorResult.success()
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return result;
     }
-
     public boolean enabled() {
         if (clientId.isBlank() || clientSecret.isBlank() || redirectUri.isBlank()) return false;
         try {
@@ -72,7 +64,6 @@ public class TelegramOidcClient {
                     && "/api/v1/auth/telegram/callback".equals(uri.getPath());
         } catch (IllegalArgumentException ex) { return false; }
     }
-
     public String authorizationUrl(String state, String nonce, String challenge) {
         Guards.rejectStateIf(!enabled(), "Telegram login is not configured");
         return org.springframework.web.util.UriComponentsBuilder.fromUriString(ISSUER + "/auth")
@@ -82,7 +73,6 @@ public class TelegramOidcClient {
                 .queryParam("code_challenge", challenge).queryParam("code_challenge_method", "S256")
                 .build().encode().toUriString();
     }
-
     public Profile exchange(String code, String verifier, String expectedNonce) {
         var form = new LinkedMultiValueMap<String, String>();
         form.add("grant_type", "authorization_code");
@@ -97,7 +87,6 @@ public class TelegramOidcClient {
         Guards.rejectIf(response == null || response.id_token() == null, "invalid Telegram response");
         return validate(decoder.decode(response.id_token()), expectedNonce, Instant.now());
     }
-
     public static Profile validate(Jwt token, String expectedNonce, Instant now) {
         if (expectedNonce == null || !expectedNonce.equals(token.getClaimAsString("nonce"))
                 || token.getSubject() == null || !TELEGRAM_SUBJECT.matcher(token.getSubject()).matches()
@@ -113,7 +102,6 @@ public class TelegramOidcClient {
         name = name.substring(0, name.offsetByCodePoints(0, Math.min(name.codePointCount(0, name.length()), 128)));
         return new Profile(token.getSubject(), name);
     }
-
     public record Profile(String subject, String displayName) {}
     public record TokenResponse(String id_token) {}
 }

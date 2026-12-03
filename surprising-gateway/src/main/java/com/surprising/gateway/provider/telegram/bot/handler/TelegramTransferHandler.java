@@ -19,18 +19,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramTransferHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramTransferHandler.class);
-    private static final Map<String, String> ACCOUNT_NAMES = Map.of(
-            "SPOT", "现货账户",
-            "LINEAR_PERPETUAL", "U本位合约账户",
-            "USDT_PERPETUAL", "U本位合约账户",
-            "INVERSE_PERPETUAL", "币本位合约账户",
-            "COIN_PERPETUAL", "币本位合约账户");
-
+    private static final Map<String, String> ACCOUNT_NAMES = Map.of("SPOT", "现货账户", "LINEAR_PERPETUAL", "U本位合约账户",
+            "USDT_PERPETUAL", "U本位合约账户", "INVERSE_PERPETUAL", "币本位合约账户", "COIN_PERPETUAL", "币本位合约账户");
     private final ProductTransferService transferCoordinator;
     private final TelegramAuthHandler authHandler;
     private final TelegramSessionService sessionService;
     private final TelegramBotClient botClient;
-
     public TelegramTransferHandler(ProductTransferService transferCoordinator, TelegramAuthHandler authHandler,
                                    TelegramSessionService sessionService, TelegramBotClient botClient) {
         this.transferCoordinator = transferCoordinator;
@@ -38,7 +32,6 @@ public class TelegramTransferHandler {
         this.sessionService = sessionService;
         this.botClient = botClient;
     }
-
     public void renderDirectionSelection(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());
         String text = """
@@ -52,16 +45,13 @@ public class TelegramTransferHandler {
                 • <b>币本位合约 ➔ 现货</b>
 
                 👇 请点击下方按钮选择：""".formatted(DIV);
-        render(botClient, chatId, messageId, text, kb(
-                row(cb("💳 现货 ➔ 📈 U本位合约", "transfer:dir:SPOT:LINEAR_PERPETUAL:USDT"),
+        render(botClient, chatId, messageId, text, kb(row(cb("💳 现货 ➔ 📈 U本位合约", "transfer:dir:SPOT:LINEAR_PERPETUAL:USDT"),
                         cb("📈 U本位合约 ➔ 💳 现货", "transfer:dir:LINEAR_PERPETUAL:SPOT:USDT")),
                 row(cb("💳 现货 ➔ 🪙 币本位合约", "transfer:dir:SPOT:INVERSE_PERPETUAL:BTC"),
-                        cb("🪙 币本位合约 ➔ 💳 现货", "transfer:dir:INVERSE_PERPETUAL:SPOT:BTC")),
-                row(backMain())));
+                        cb("🪙 币本位合约 ➔ 💳 现货", "transfer:dir:INVERSE_PERPETUAL:SPOT:BTC")), row(backMain())));
     }
 
-    public void startTransferAmountStep(long chatId, Long messageId, TelegramUser tgUser,
-                                        String fromAcc, String toAcc, String asset) {
+    public void startTransferAmountStep(long chatId, Long messageId, TelegramUser tgUser, String fromAcc, String toAcc, String asset) {
         startStep(sessionService, tgUser.id(), TelegramSessionState.Step.TRANSFER_AWAITING_AMOUNT,
                 Map.of("from", fromAcc, "to", toAcc, "asset", asset), 5);
         String text = """
@@ -70,14 +60,12 @@ public class TelegramTransferHandler {
                 方向: <b>%s ➔ %s</b>
                 划转币种: <b>%s</b>
 
-                请在下方聊天输入框直接回复您要划转的 <b>%s 数量</b>（例如: <code>100</code>）：""".formatted(
-                DIV, accountName(fromAcc), accountName(toAcc), asset, asset);
+                请在下方聊天输入框直接回复您要划转的 <b>%s 数量</b>（例如: <code>100</code>）：""".formatted(DIV, accountName(fromAcc), accountName(toAcc), asset, asset);
         render(botClient, chatId, messageId, text, singleRowKb(cb("❌ 取消划转", "menu:transfer")));
     }
 
     public void handleAmountInput(long chatId, TelegramUser tgUser, String amountText, TelegramSessionState state) {
-        BigDecimal amount = parsePositive(botClient, chatId, amountText,
-                "❌ 划转金额必须大于 0，请重新输入：", "❌ 金额格式无效，请输入有效数字（例如: 100）：");
+        BigDecimal amount = parsePositive(botClient, chatId, amountText, "❌ 划转金额必须大于 0，请重新输入：", "❌ 金额格式无效，请输入有效数字（例如: 100）：");
         if (amount == null) return;
         long userId = authHandler.resolveUserId(tgUser);
         String from = (String) state.getData().get("from"), to = (String) state.getData().get("to"),
@@ -105,12 +93,10 @@ public class TelegramTransferHandler {
                     状态: 🟢 立即到账""".formatted(DIV, accountName(from), accountName(to), amount.toPlainString(), asset, asset);
             botClient.sendMessage(chatId, text, kb(row(cb("💰 查看账户资产", "menu:assets"), cb("🔄 继续划转", "menu:transfer")), row(backMain())));
         } else {
-            botClient.sendMessage(chatId,
-                    "❌ <b>资金划转未完成:</b> " + errMsg(errorMsg, "账户余额不足或产品线不可用") + "\n\n请检查转出账户可用余额后重试。",
+            botClient.sendMessage(chatId, "❌ <b>资金划转未完成:</b> " + errMsg(errorMsg, "账户余额不足或产品线不可用") + "\n\n请检查转出账户可用余额后重试。",
                     kb(row(cb("🔄 重新划转", "menu:transfer")), row(backMain())));
         }
     }
-
     static AccountType parseAccountType(String raw) {
         Guards.requireNonBlank(raw, "account type is required");
         String norm = raw.trim().toUpperCase(Locale.ROOT);
@@ -119,7 +105,6 @@ public class TelegramTransferHandler {
         }
         throw new IllegalArgumentException("Unsupported account type: " + raw);
     }
-
     private static String accountName(String typeStr) {
         return typeStr == null ? "" : ACCOUNT_NAMES.getOrDefault(typeStr.toUpperCase(Locale.ROOT), typeStr);
     }

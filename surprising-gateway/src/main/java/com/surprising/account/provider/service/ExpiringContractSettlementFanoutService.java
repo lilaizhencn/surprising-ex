@@ -14,18 +14,14 @@ import org.springframework.stereotype.Service;
 public class ExpiringContractSettlementFanoutService {
     private final AccountAeronGateway aeron;
     private final AccountProperties properties;
-
     public ExpiringContractSettlementFanoutService(AccountAeronGateway aeron, AccountProperties properties) {
         this.aeron = aeron;
         this.properties = properties;
     }
-
     public int fanout(DeliverySettlementEvent event) {
-        submit(event.instrumentId(), event.settlementPriceTicks(),
-                settlementTime(event.deliveryTime(), event.eventTime()));
+        submit(event.instrumentId(), event.settlementPriceTicks(), settlementTime(event.deliveryTime(), event.eventTime()));
         return 1;
     }
-
     public int fanout(OptionExerciseEvent event) {
         var instrument = event.instrument();
         Guards.rejectIf(instrument == null || instrument.priceTickUnits() <= 0, "option exercise snapshot with price precision is required");
@@ -33,13 +29,10 @@ public class ExpiringContractSettlementFanoutService {
         Guards.rejectIf(units % instrument.priceTickUnits() != 0, "option settlement price is not aligned to its tick");
         // Core 的 strike 与价格均使用期权档位，事件的标的价格则是报价资产整数单位。
         // 只在接入边界换算；收益仍由 Core 独立计算，不能用事件现金字段覆盖交易状态。
-        submit(event.instrumentId(), units / instrument.priceTickUnits(),
-                settlementTime(event.deliveryTime(), event.eventTime()));
+        submit(event.instrumentId(), units / instrument.priceTickUnits(), settlementTime(event.deliveryTime(), event.eventTime()));
         return 1;
     }
-
-    private void submit(String instrumentId, long settlementPriceTicks,
-                        Instant settlementTime) {
+    private void submit(String instrumentId, long settlementPriceTicks, Instant settlementTime) {
         long settlementId = settlementTime.toEpochMilli();
         String identity = properties.getProductLine() + ":lifecycle:" + instrumentId.toUpperCase()
                 + ':' + settlementId + ':' + UUID.randomUUID();
@@ -73,9 +66,7 @@ public class ExpiringContractSettlementFanoutService {
             }
         }
     }
-
-    private CoreSettlementProgressView decodeProgressOrQuery(String instrumentId, long settlementId,
-                                                              CoreResponse response) {
+    private CoreSettlementProgressView decodeProgressOrQuery(String instrumentId, long settlementId, CoreResponse response) {
         CoreResponse effective = response;
         Guards.rejectStateIf(response != null && response.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED, "Aeron settlement command rejected: " + response.resultCode());
         if (effective == null || effective.data().length == 0) {
@@ -104,7 +95,6 @@ public class ExpiringContractSettlementFanoutService {
         Guards.rejectStateIf(response != null && progress.settlementId() != settlementId, "Aeron settlement command has no persisted progress");
         return progress;
     }
-
     private static Instant settlementTime(Instant deliveryTime, Instant eventTime) {
         Instant value = deliveryTime == null ? eventTime : deliveryTime;
         Guards.rejectIf(value == null || value.toEpochMilli() <= 0, "settlement time must be positive");

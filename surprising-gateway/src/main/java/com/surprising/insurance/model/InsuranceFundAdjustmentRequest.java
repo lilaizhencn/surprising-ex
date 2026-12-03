@@ -1,7 +1,6 @@
 package com.surprising.insurance.api.model;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 
 public record InsuranceFundAdjustmentRequest(
         @NotBlank @Size(max = 20) String asset,

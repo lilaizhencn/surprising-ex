@@ -7,11 +7,9 @@ public sealed interface CoreAlgoOrderCommand {
     int TWAP_TYPE_CODE = 0;
     int ICEBERG_TYPE_CODE = 1;
     long algoOrderId();
-
     record Create(long algoOrderId, String clientAlgoOrderId, String instrumentId, int algoTypeCode,
                   CoreOrderSide side, long priceTicks, long quantitySteps, long childQuantitySteps,
-                  long intervalSeconds, long durationSeconds, CoreMarginMode marginMode,
-                  CorePositionSide positionSide, boolean reduceOnly,
+                  long intervalSeconds, long durationSeconds, CoreMarginMode marginMode, CorePositionSide positionSide, boolean reduceOnly,
                   CoreTimeInForce timeInForce, long startAtEpochMillis) implements CoreAlgoOrderCommand {
         public Create {
             if (algoTypeCode == TWAP_TYPE_CODE) timeInForce = CoreTimeInForce.IOC;
@@ -26,17 +24,12 @@ public sealed interface CoreAlgoOrderCommand {
             }
         }
     }
-
     record Update(long algoOrderId, long expectedRevision, int statusCode, long currentOrderId,
                   String rejectReason, long nextSliceAtEpochMillis,
                   long updatedAtEpochMillis, long appendedChildOrderId) implements CoreAlgoOrderCommand {
         public Update {
             rejectReason = Objects.requireNonNullElse(rejectReason, "");
-            if (algoOrderId <= 0 || expectedRevision < 1 || statusCode < 0 || currentOrderId < 0
-                    || nextSliceAtEpochMillis < 0 || updatedAtEpochMillis <= 0
-                    || appendedChildOrderId < 0) {
-                throw new IllegalArgumentException("invalid algo order update");
-            }
+            CoreGuards.rejectIf(algoOrderId <= 0 || expectedRevision < 1 || statusCode < 0 || currentOrderId < 0 || nextSliceAtEpochMillis < 0 || updatedAtEpochMillis <= 0 || appendedChildOrderId < 0, "invalid algo order update");
         }
     }
 }

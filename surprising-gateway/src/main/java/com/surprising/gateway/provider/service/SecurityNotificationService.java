@@ -10,8 +10,7 @@ import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 
 /** 持久意图是未投递安全通知的唯一来源；不在认证、KYC 或裁决事务中发送结果邮件。 */
 @Service
@@ -19,19 +18,16 @@ public class SecurityNotificationService {
     private static final Logger log = LoggerFactory.getLogger(SecurityNotificationService.class);
     private final SecurityEmailNotificationRepository notifications;
     private final EmailMessageSender email;
-
     public SecurityNotificationService(SecurityEmailNotificationRepository notifications, EmailMessageSender email) {
         this.notifications = notifications;
         this.email = email;
     }
-
     public void kycResult(KycProfile profile, String recipient) {
         String body = "Your identity verification has been " + profile.status().toLowerCase(Locale.ROOT)
                 + (profile.rejectionReason() == null ? "." : ": " + profile.rejectionReason());
         notifications.enqueue("KYC:" + profile.userId() + ':' + profile.updatedAt() + ':' + profile.status(),
                 recipient, "Surprising identity verification update", body, profile.updatedAt());
     }
-
     public void mfaRecoveryDecision(RecoveryRequest request, String recipient) {
         String body = "APPROVED".equals(request.status())
                 ? "Your identity verification passed. The previous authenticator was removed. "

@@ -7,30 +7,20 @@ import com.surprising.risk.provider.service.RiskService;
 import com.surprising.risk.provider.service.RiskAeronGateway.RiskScanControlConflictException;
 import com.surprising.trading.api.utils.Guards;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/admin/risk")
 public class AdminRiskController {
     private final RiskService riskService;
-
     public AdminRiskController(RiskService riskService) { this.riskService = riskService; }
-
     @GetMapping("/rules")
     public RiskRulesResponse rules(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
         requireAdmin(adminUserId);
         return riskService.riskRules();
     }
-
     @PostMapping("/rules/{ruleCode}")
     public RiskRuleResponse updateRule(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -44,7 +34,6 @@ public class AdminRiskController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     @GetMapping("/liquidation-candidates")
     public LiquidationCandidateQueryResponse liquidationCandidates(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -61,7 +50,6 @@ public class AdminRiskController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-
     private String requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required");

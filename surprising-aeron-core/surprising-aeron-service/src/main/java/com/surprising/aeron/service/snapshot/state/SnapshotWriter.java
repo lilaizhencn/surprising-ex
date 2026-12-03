@@ -72,16 +72,12 @@ public final class SnapshotWriter {
         Map<Long, CoreOrderState> orders = new TreeMap<>();
         accountBook.ordersForSnapshot().forEachKeyValue((orderId, order) -> {
             if (accountBook.pendingReservations().pendingReservation(orderId, order.userId())) return;
-            orders.put(orderId,
-                new CoreOrderState(orderId, order.productLine(), order.userId(), identities.instrumentId(order.symbolId()),
-                        order.side(), order.matchingPriceTicks(),
-                        order.quantitySteps(),
-                        order.executedQuantitySteps(), order.reduceOnly(),
+            orders.put(orderId, new CoreOrderState(orderId, order.productLine(), order.userId(), identities.instrumentId(order.symbolId()),
+                        order.side(), order.matchingPriceTicks(), order.quantitySteps(), order.executedQuantitySteps(), order.reduceOnly(),
                         order.marginMode(), order.positionSide(), order.orderType(), order.timeInForce(),
                         order.postOnly(), order.clientOrderId(), order.commandId(), order.makerFeeRatePpm(),
                         order.takerFeeRatePpm(), order.cumulativeFeeUnits(), order.executedValueHigh(), order.executedValueLow(), order.createdAtEpochMillis(),
-                        order.updatedAtEpochMillis(),
-                        order.clusterPosition(), order.status(), order.revision()));
+                        order.updatedAtEpochMillis(), order.clusterPosition(), order.status(), order.revision()));
         });
         Map<String, CoreMarkPriceState> marks = new TreeMap<>();
         accountBook.markPricesForSnapshot().forEachKeyValue((symbolId, mark) -> {
@@ -120,8 +116,7 @@ public final class SnapshotWriter {
         accountBook.clientOrderIndexForSnapshot().forEachKeyValue((userId, entries) ->
                 entries.forEachKeyValue((clientKey, orderId) -> {
                     if (!accountBook.pendingReservations().pendingReservation(orderId, userId)) {
-                        clientIndex.put(new TradingCoreState.ClientOrderKey(
-                                userId, identities.clientOrderId(userId, clientKey)), orderId);
+                        clientIndex.put(new TradingCoreState.ClientOrderKey(userId, identities.clientOrderId(userId, clientKey)), orderId);
                     }
                 }));
         return new TradingCoreState(accountBook.productLine(),
@@ -131,7 +126,6 @@ public final class SnapshotWriter {
                 new TreeMap<>(accountBook.cancelAllAfterTimersForRuntime()), clientIndex,
                 new TreeMap<>(accountBook.triggerOrdersForRuntime()));
     }
-
     public static CoreTreasuryState writeSystemFunds(SystemFunds ledger, IdIndex identities) {
         Map<String, Long> fees = new TreeMap<>();
         ledger.feeBalances().forEachKeyValue((id, units) -> fees.put(identities.asset(id), units));
@@ -165,7 +159,6 @@ public final class SnapshotWriter {
                         value.settlementPriceTicks(), value.ordersComplete(), value.nextCursorOrderId(),
                         value.nextCursorUserId(), value.requiredInsuranceUnits())));
         return new CoreTreasuryState(fees, insurance, deficits, liquidationFees,
-                fundingResiduals, roundingResiduals, clearingPnl, funding, lifecycle,
-                fundingProgress, lifecycleProgress);
+                fundingResiduals, roundingResiduals, clearingPnl, funding, lifecycle, fundingProgress, lifecycleProgress);
     }
 }

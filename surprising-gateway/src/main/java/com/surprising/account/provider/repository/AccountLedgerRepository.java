@@ -16,9 +16,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AccountLedgerRepository {
     private final JpaSqlOperations jdbcTemplate;
-
     public AccountLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public AdminCursorPage.CursorPage<AccountLedgerEntryResponse> page(Long userId, String asset, String referenceType,
                                                                        AccountHistoryPageQuery pageQuery) {
         int safeLimit = pageQuery.limit();

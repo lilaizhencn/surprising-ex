@@ -7,22 +7,18 @@ import java.util.Objects;
 
 public final class CoreMessageCodec {
     public static final int MAX_PAYLOAD_LENGTH = 16 * 1024 * 1024;
-
     private CoreMessageCodec() {}
-
     public static byte[] encode(CoreMessage message) {
         byte[] encoded = new byte[encodedLength(message)];
         encode(message, encoded);
         return encoded;
     }
-
     public static int encodedLength(CoreMessage message) {
         Objects.requireNonNull(message, "message");
         int payloadLength = message.payloadLength();
         CoreGuards.rejectIf(payloadLength > MAX_PAYLOAD_LENGTH, "message payload is too large");
         return headerLength(message.header()) + payloadLength;
     }
-
     public static int encode(CoreMessage message, byte[] destination) {
         int encodedLength = encodedLength(message);
         CoreGuards.rejectIf(destination == null || destination.length < encodedLength, "destination is smaller than encoded message");
@@ -31,23 +27,18 @@ public final class CoreMessageCodec {
         message.copyPayloadTo(destination, headerLength(message.header()));
         return encodedLength;
     }
-
     public static int headerLength(CoreMessageHeader header) {
         Objects.requireNonNull(header, "header");
         return CoreProtocol.HEADER_LENGTH;
     }
-
     public static int encodedResponseLength(CoreMessageHeader header, CoreResponse response) {
         Objects.requireNonNull(header, "header");
         return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
     }
-
     public static int encodedResponseLength(CoreResponse response) {
         return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
     }
-
-    public static int encodeResponse(CoreMessageHeader header, CoreResponse response,
-                                     long committedCoreSequence, byte[] destination) {
+    public static int encodeResponse(CoreMessageHeader header, CoreResponse response, long committedCoreSequence, byte[] destination) {
         Objects.requireNonNull(header, "header");
         int payloadLength = CoreProtocol.responsePayloadLength(response);
         int encodedLength = Math.addExact(CoreProtocol.HEADER_LENGTH, payloadLength);
@@ -56,7 +47,6 @@ public final class CoreMessageCodec {
         CoreProtocol.encodeResponsePayload(response, committedCoreSequence, destination, CoreProtocol.HEADER_LENGTH);
         return encodedLength;
     }
-
     private static void encodeHeader(byte[] destination, CoreMessageHeader header, int payloadLength) {
         int cursor = 0;
         CoreProtocol.putInt(destination, cursor, CoreProtocol.MAGIC); cursor += Integer.BYTES;
@@ -74,7 +64,6 @@ public final class CoreMessageCodec {
         CoreProtocol.putLong(destination, cursor, header.correlationId()); cursor += Long.BYTES;
         CoreProtocol.putInt(destination, cursor, payloadLength);
     }
-
     public static CoreMessage decode(byte[] encoded) {
         if (encoded == null || encoded.length < CoreProtocol.HEADER_LENGTH) {
             throw new ProtocolException("message shorter than fixed header");

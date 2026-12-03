@@ -8,8 +8,7 @@ import com.surprising.instrument.provider.model.InstrumentProviderModels.Instrum
 import com.surprising.instrument.provider.repository.InstrumentOutboxRepository;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -21,23 +20,18 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 public class InstrumentOutboxPublisher {
     private static final Duration MINIMUM_LEASE = Duration.ofSeconds(30);
-
     @FunctionalInterface
     interface SettlementDispatcher {
         void dispatch(ProductLine productLine, Object event);
     }
-
     private final InstrumentProperties properties;
     private final InstrumentOutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
     private final SettlementDispatcher dispatcher;
     private final AtomicBoolean publishing = new AtomicBoolean(false);
-
     @Autowired
-    public InstrumentOutboxPublisher(InstrumentProperties properties,
-                                     InstrumentOutboxRepository outboxRepository,
-                                     ObjectMapper objectMapper,
-                                     ObjectProvider<GatewayProductServices> productServices) {
+    public InstrumentOutboxPublisher(InstrumentProperties properties, InstrumentOutboxRepository outboxRepository,
+                                     ObjectMapper objectMapper, ObjectProvider<GatewayProductServices> productServices) {
         this(properties, outboxRepository, objectMapper, (line, event) -> {
             var services = productServices.getIfAvailable();
             Guards.rejectStateIf(services == null, "GatewayProductServices unavailable");
@@ -51,17 +45,13 @@ public class InstrumentOutboxPublisher {
             }
         });
     }
-
-    InstrumentOutboxPublisher(InstrumentProperties properties,
-                              InstrumentOutboxRepository outboxRepository,
-                              ObjectMapper objectMapper,
+    InstrumentOutboxPublisher(InstrumentProperties properties, InstrumentOutboxRepository outboxRepository, ObjectMapper objectMapper,
                               SettlementDispatcher dispatcher) {
         this.properties = properties;
         this.outboxRepository = outboxRepository;
         this.objectMapper = objectMapper;
         this.dispatcher = dispatcher;
     }
-
     public void publishPending() {
         if (!publishing.compareAndSet(false, true)) { return; }
         try {
@@ -69,14 +59,12 @@ public class InstrumentOutboxPublisher {
             Duration timeout = properties.getOutbox().getSendTimeout();
             Duration lease = timeout.plusSeconds(5);
             if (lease.compareTo(MINIMUM_LEASE) < 0) { lease = MINIMUM_LEASE; }
-            var rows = outboxRepository.claimPending(
-                    Math.max(1, properties.getOutbox().getBatchSize()), now.plus(lease), now);
+            var rows = outboxRepository.claimPending(Math.max(1, properties.getOutbox().getBatchSize()), now.plus(lease), now);
             for (InstrumentOutboxRecord row : rows) { publish(row); }
         } finally {
             publishing.set(false);
         }
     }
-
     public void cleanupPublished() {
         int batchSize = Math.max(1, properties.getOutbox().getCleanupBatchSize());
         Instant cutoff = Instant.now().minus(properties.getOutbox().getRetention());
@@ -90,7 +78,6 @@ public class InstrumentOutboxPublisher {
             log.info("已清理 {} 条 instrument outbox 历史事件", total);
         }
     }
-
     private void publish(InstrumentOutboxRecord row) {
         try {
             switch (row.eventType()) {
@@ -108,8 +95,7 @@ public class InstrumentOutboxPublisher {
             }
             outboxRepository.markPublished(row.id(), Instant.now());
         } catch (Exception ex) {
-            log.warn("instrument outbox 结算派发失败 id={} eventType={}: {}",
-                    row.id(), row.eventType(), ex.getMessage());
+            log.warn("instrument outbox 结算派发失败 id={} eventType={}: {}", row.id(), row.eventType(), ex.getMessage());
             outboxRepository.markFailed(row.id(), ex.getMessage(), Instant.now());
         }
     }

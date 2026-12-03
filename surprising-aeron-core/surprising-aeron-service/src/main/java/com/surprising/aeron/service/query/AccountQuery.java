@@ -24,7 +24,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
     TriggerQueryPage triggerPage;
     PendingTransferQueryPage transferPage;
     private final AtomicLong completedLaneMask = new AtomicLong();
-
     AccountQuery(TradingCore owner, long commandCount, CoreMessageType type, long userId,
                          long orderId, String clientName, long laneMask, com.surprising.aeron.support.collection.ImmutableLongArrayList openOrderIds, AlgoQueryPage algoPage) {
         this.owner = owner;
@@ -36,7 +35,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         this.algoPage = algoPage;
         openOrders = openOrderIds == null ? null : new com.surprising.aeron.protocol.CoreOrderStateView[openOrderIds.size()];
     }
-
     @Override public void execute(AccountPartition lane) {
         CoreResponse response;
         try { response = owner.accountBook().readAccountLane(lane, this); }
@@ -45,8 +43,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                     CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
         }
         catch (IllegalArgumentException invalid) {
-            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.INVALID_COMMAND, commandCount);
+            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.INVALID_COMMAND, commandCount);
         }
         responses[lane.laneId()] = response;
         long bit = 1L << lane.laneId();
@@ -59,12 +56,10 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         CoreResponse completed;
         try { completed = completedResponse(); }
         catch (IllegalArgumentException invalid) {
-            completed = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.INVALID_COMMAND, commandCount);
+            completed = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.INVALID_COMMAND, commandCount);
         }
         complete(CoreQueryService.QueryResult.encoded(completed));
     }
-
     @Override public CoreResponse apply(AccountPartition lane) {
         if (transferPage != null) {
             for (int index = 0; index < transferPage.ids().length; index++) {
@@ -118,7 +113,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                 ? CoreStateQueryCodec.encodeStateHash(query.stateHash()) : CoreStateQueryCodec.encodeOrderState(query.view());
         return new CoreResponse(ResponseStatus.OK, commandCount, encoded);
     }
-
     private CoreResponse completedResponse() {
         long pending = laneMask;
         while (pending != 0) {
@@ -145,8 +139,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                             CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
                 selected.add(view);
             }
-            return new CoreResponse(ResponseStatus.OK, commandCount,
-                    com.surprising.aeron.protocol.CoreAlgoOrderCodec.encodeList(selected));
+            return new CoreResponse(ResponseStatus.OK, commandCount, com.surprising.aeron.protocol.CoreAlgoOrderCodec.encodeList(selected));
         }
         if (openOrders != null) {
             var selected = new ArrayList<com.surprising.aeron.protocol.CoreOrderStateView>(openOrders.length);

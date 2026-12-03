@@ -19,11 +19,8 @@ public class WebSocketProperties {
     private Security security = new Security();
     private Fanout fanout = new Fanout();
     private Netty netty = new Netty();
-
     public ProductLine getProductLine() { return kafka.getProductLine(); }
-
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-
     public static class Kafka {
         @Getter
         @Setter
@@ -52,7 +49,6 @@ public class WebSocketProperties {
             return ProductTopicNames.of(productLine);
         }
     }
-
     @Getter
     @Setter
     public static class Session {
@@ -60,7 +56,6 @@ public class WebSocketProperties {
         private int outboundQueueCapacity = 1000;
         private Duration sendTimeout = Duration.ofSeconds(5);
     }
-
     @Getter
     @Setter
     public static class Security {
@@ -68,7 +63,6 @@ public class WebSocketProperties {
         private int authorizationQueueCapacity = 256;
         private List<String> allowedOrigins = new ArrayList<>(List.of("*"));
     }
-
     @Getter
     @Setter
     public static class Fanout {
@@ -77,7 +71,6 @@ public class WebSocketProperties {
         private Duration markPriceMaxAge = Duration.ofSeconds(3);
         private Duration markPriceAllowedFutureSkew = Duration.ofSeconds(1);
     }
-
     @Getter
     @Setter
     public static class Netty {

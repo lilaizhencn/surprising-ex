@@ -13,12 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/compliance/por")
 public class ProofOfReservesController {
     private final ProofOfReservesService porService;
-
     public ProofOfReservesController(ProofOfReservesService porService) { this.porService = porService; }
-
     @GetMapping("/latest")
     public PorSnapshotSummary latest() { return porService.getLatestSummary(); }
-
     @GetMapping("/my-proof")
     public UserPorProofResponse myProof(@CurrentUser long userId) {
         try {
@@ -27,7 +24,6 @@ public class ProofOfReservesController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     @PostMapping("/verify")
     public VerifyPorProofResponse verify(@Valid @RequestBody VerifyPorProofRequest request) {
         return porService.verifyProof(request);

@@ -19,35 +19,27 @@ public class MarkPriceEncodingService {
     private final InstrumentSnapshotCache snapshotCache;
     private InstrumentService instrumentService;
     private com.surprising.instrument.api.client.InstrumentRpcApi instrumentRpc;
-
-    public MarkPriceEncodingService(MarkPriceProperties properties,
-                                    InstrumentSnapshotCache snapshotCache) {
+    public MarkPriceEncodingService(MarkPriceProperties properties, InstrumentSnapshotCache snapshotCache) {
         this.properties = properties == null ? new MarkPriceProperties() : properties;
         this.snapshotCache = snapshotCache;
     }
-
     @Autowired
-    public MarkPriceEncodingService(MarkPriceProperties properties,
-                                    InstrumentSnapshotCache cache,
+    public MarkPriceEncodingService(MarkPriceProperties properties, InstrumentSnapshotCache cache,
                                     @Autowired(required = false) InstrumentService instrumentService) {
         this(properties, cache);
         this.instrumentService = instrumentService;
     }
-
-    MarkPriceEncodingService(MarkPriceProperties properties,
-                             InstrumentSnapshotCache cache,
+    MarkPriceEncodingService(MarkPriceProperties properties, InstrumentSnapshotCache cache,
                              com.surprising.instrument.api.client.InstrumentRpcApi rpc) {
         this(properties, cache);
         this.instrumentRpc = rpc;
     }
-
     public MarkPriceEncoding currentEncoding(String instrumentId) {
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(properties.getProductLine()), "标记价格合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(properties.getProductLine(), com.surprising.product.api.utils.InstrumentIds.parse(instrumentId))
                 .orElseThrow(() -> notFound(instrumentId));
         return encoding(instrument);
     }
-
     public MarkPriceEncoding encoding(String instrumentId, long instrumentChangeId) {
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(properties.getProductLine()), "标记价格合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(properties.getProductLine(), com.surprising.product.api.utils.InstrumentIds.parse(instrumentId), instrumentChangeId).orElse(null);
@@ -65,7 +57,6 @@ public class MarkPriceEncodingService {
         }
         return encoding(instrument);
     }
-
     private MarkPriceEncoding encoding(com.surprising.instrument.api.model.InstrumentResponse instrument) {
         long quoteScaleUnits = snapshotCache.scale(properties.getProductLine(), instrument.quoteAsset())
                 .orElseThrow(() -> notFound(Integer.toString(instrument.instrumentId()), instrument.changeId()));
@@ -74,11 +65,9 @@ public class MarkPriceEncodingService {
         return new MarkPriceEncoding(instrument.changeId(), quoteScaleUnits, instrument.priceTickUnits(),
                 baseScaleUnits, instrument.quantityStepUnits(), instrument.expiryTime());
     }
-
     private IllegalStateException notFound(String instrumentId) {
         return new IllegalStateException("mark price encoding not found for " + instrumentId);
     }
-
     private IllegalStateException notFound(String instrumentId, long instrumentChangeId) {
         return new IllegalStateException("mark price encoding not found for " + instrumentId
                 + " version " + instrumentChangeId);

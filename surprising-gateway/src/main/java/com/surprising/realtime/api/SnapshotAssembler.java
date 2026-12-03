@@ -7,7 +7,6 @@ import java.util.*;
 public final class SnapshotAssembler {
     private static final int MAX_PARTS = 8192, MAX_BYTES = 8 * 1024 * 1024, MAX_PENDING = 32;
     private final Map<String, Pending> pending = new HashMap<>();
-
     public List<RealtimeFrame> accept(RealtimeFrame f, long now) {
         pending.values().removeIf(p -> now - p.started > 5000);
         String key =
@@ -36,7 +35,6 @@ public final class SnapshotAssembler {
         pending.remove(key);
         return List.copyOf(p.frames);
     }
-
     private static final class Pending {
         final long started;
         int bytes;

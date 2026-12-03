@@ -17,19 +17,15 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class CustodyWithdrawalWebhookHandler {
     private static final Set<String> TERMINAL_STATUSES = Set.of("COMPLETED", "REFUNDED", "REJECTED");
-
     private final CustodyWithdrawalStateService states;
     private final ObjectMapper objectMapper;
-
     @Autowired
     public CustodyWithdrawalWebhookHandler(CustodyWithdrawalStateService states, ObjectMapper objectMapper) {
         this.states = states;
         this.objectMapper = JsonMappers.orDefault(objectMapper);
     }
-
     @Transactional
     public void handleWebhook(String eventType, Map<String, Object> event) { handleWebhook(null, eventType, event); }
-
     @Transactional
     public void handleWebhook(String providerEventId, String eventType, Map<String, Object> event) {
         if (!(event.get("data") instanceof Map<?, ?> raw)) throw new IllegalArgumentException("withdrawal webhook data is invalid");
@@ -79,11 +75,9 @@ public class CustodyWithdrawalWebhookHandler {
             default -> throw new IllegalArgumentException("unsupported withdrawal webhook event type");
         }
     }
-
     private void validateWebhookData(WithdrawalRecord record, Map<String, Object> data) {
         Guards.rejectIf(!record.fundingSource().equals(data.get("fundingSource")) || !("user:" + record.userId()).equals(data.get("subject")), "withdrawal webhook funding source or beneficiary does not match local intent");
-        if (!record.toAddress().equals(data.get("toAddress")))
-            throw new IllegalArgumentException("withdrawal webhook recipient does not match local intent");
+        Guards.rejectIf(!record.toAddress().equals(data.get("toAddress")), "withdrawal webhook recipient does not match local intent");
         String asset = stringValue(data.get("assetSymbol"), stringValue(data.get("asset"), null));
         Guards.rejectIf(asset == null || !record.assetSymbol().equalsIgnoreCase(asset), "withdrawal webhook asset does not match local intent");
         String chain = stringValue(data.get("chain"), stringValue(data.get("chainId"), null));

@@ -23,8 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.random.RandomGenerator;
 import java.util.zip.CRC32;
@@ -49,14 +48,9 @@ public class MarketMakerService {
     private final String nodeId;
     // One bounded diagnostic budget for the process; watchdog failures must not flood logs.
     private final java.util.concurrent.atomic.AtomicLong nextQuoteFailureLogNanos = new java.util.concurrent.atomic.AtomicLong();
-
-    public MarketMakerService(MarketMakerProperties properties,
-                              MarketMakerMarkPriceCache markPriceCache,
-                              QuotePlanner quotePlanner,
-                              ReferenceMarketProvider referenceMarketProvider,
-                              MarketMakerStrategyOverrideStore overrideStore,
-                              MarketMakerRunEventRepository runEventRepository,
-                              InstrumentSnapshotCache instrumentSnapshotCache,
+    public MarketMakerService(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache, QuotePlanner quotePlanner,
+                              ReferenceMarketProvider referenceMarketProvider, MarketMakerStrategyOverrideStore overrideStore,
+                              MarketMakerRunEventRepository runEventRepository, InstrumentSnapshotCache instrumentSnapshotCache,
                               MakerAeronTradingGateway aeronGateway) {
         this.properties = properties;
         this.instrumentSnapshotCache = instrumentSnapshotCache;
@@ -91,7 +85,6 @@ public class MarketMakerService {
         for (String instrumentId : strategy.getInstrumentIds()) submitted |= tradeSymbol(strategy, normalizeSymbol(instrumentId));
         return submitted;
     }
-
     private boolean tradeSymbol(MarketMakerProperties.Strategy strategy, String instrumentId) {
         if (!properties.getTrade().isEnabled()) return false;
         AtomicBoolean lock = cycleLocks.computeIfAbsent(strategyKey(strategy) + ":" + instrumentId + ":trade",
@@ -111,78 +104,56 @@ public class MarketMakerService {
             lock.set(false);
         }
     }
-
     public MarketMakerStrategyQueryResponse strategies() { return strategies(null); }
-
     public MarketMakerStrategyQueryResponse strategies(ProductLine productLine) {
         List<MarketMakerStrategyResponse> responses = strategiesSnapshot(productLine).stream()
                 .map(this::response)
                 .toList();
         return new MarketMakerStrategyQueryResponse(responses.size(), responses);
     }
-
     public MarketMakerStrategyResponse strategy(String strategyId) { return strategy(strategyId, null); }
-
     public MarketMakerStrategyResponse strategy(String strategyId, ProductLine productLine) {
         return response(findStrategy(strategyId, productLine));
     }
-
     public MarketMakerStrategyResponse pause(String strategyId) { return pause(strategyId, null); }
-
     public MarketMakerStrategyResponse pause(String strategyId, ProductLine productLine) {
         MarketMakerProperties.Strategy strategy = findStrategy(strategyId, productLine);
         state(strategy).pause();
         return response(strategy);
     }
-
     public MarketMakerStrategyResponse resume(String strategyId) { return resume(strategyId, null); }
-
     public MarketMakerStrategyResponse resume(String strategyId, ProductLine productLine) {
         MarketMakerProperties.Strategy strategy = findStrategy(strategyId, productLine);
         state(strategy).resume();
         return response(strategy);
     }
-
     public MarketMakerStrategyConfigResponse strategyConfig(String strategyId) {
         return strategyConfig(strategyId, null);
     }
-
     public MarketMakerStrategyConfigResponse strategyConfig(String strategyId, ProductLine productLine) {
         MarketMakerProperties.Strategy configured = findConfiguredStrategy(strategyId, productLine);
         StrategyConfigOverride override = overrideStore.find(configured.getProductLine(), configured.getStrategyId()).orElse(null);
         return configResponse(configured, override);
     }
-
-    public MarketMakerStrategyConfigResponse updateStrategyConfig(String strategyId,
-                                                                  MarketMakerStrategyConfigUpdateRequest request,
+    public MarketMakerStrategyConfigResponse updateStrategyConfig(String strategyId, MarketMakerStrategyConfigUpdateRequest request,
                                                                   String adminUserId) {
         return updateStrategyConfig(strategyId, null, request, adminUserId);
     }
-
-    public MarketMakerStrategyConfigResponse updateStrategyConfig(String strategyId,
-                                                                  ProductLine productLine,
-                                                                  MarketMakerStrategyConfigUpdateRequest request,
-                                                                  String adminUserId) {
+    public MarketMakerStrategyConfigResponse updateStrategyConfig(String strategyId, ProductLine productLine,
+                                                                  MarketMakerStrategyConfigUpdateRequest request, String adminUserId) {
         MarketMakerProperties.Strategy configured = findConfiguredStrategy(strategyId, productLine);
         MarketMakerStrategyConfigUpdateRequest safeRequest = request == null
                 ? new MarketMakerStrategyConfigUpdateRequest(null, null, null, null, null, null, null, null, null)
                 : request;
         String reason = normalizeReason(safeRequest.reason());
-        StrategyConfigOverride override = new StrategyConfigOverride(
-                configured.getStrategyId(),
-                configured.getProductLine(),
-                safeRequest.enabled(),
-                positiveOrNull(safeRequest.baseQuantitySteps(), "baseQuantitySteps"),
-                parseMarginMode(safeRequest.marginMode()),
-                nonNegativeOrNull(safeRequest.spreadTicks(), "spreadTicks"),
+        StrategyConfigOverride override = new StrategyConfigOverride(configured.getStrategyId(), configured.getProductLine(),
+                safeRequest.enabled(), positiveOrNull(safeRequest.baseQuantitySteps(), "baseQuantitySteps"),
+                parseMarginMode(safeRequest.marginMode()), nonNegativeOrNull(safeRequest.spreadTicks(), "spreadTicks"),
                 nonNegativeOrNull(safeRequest.levelSpacingTicks(), "levelSpacingTicks"),
                 positiveOrNull(safeRequest.maxInventorySteps(), "maxInventorySteps"),
                 boundedLongOrNull(safeRequest.maxInventorySkewPpm(), 0L, 1_000_000L, "maxInventorySkewPpm"),
-                boundedIntOrNull(safeRequest.orderLevels(), 1, 50, "orderLevels"),
-                normalizeRequired(adminUserId, "adminUserId"),
-                reason,
-                Instant.now(),
-                0L);
+                boundedIntOrNull(safeRequest.orderLevels(), 1, 50, "orderLevels"), normalizeRequired(adminUserId, "adminUserId"), reason,
+                Instant.now(), 0L);
         StrategyConfigOverride saved = null;
         if (override.hasParameterOverride()) {
             saved = overrideStore.save(override);
@@ -191,7 +162,6 @@ public class MarketMakerService {
         }
         return configResponse(configured, saved);
     }
-
     public MarketMakerStrategyQueryResponse runOnce(MarketMakerRunRequest request) {
         String requestedStrategyId = normalizeOptional(request == null ? null : request.strategyId());
         String requestedSymbol = normalizeOptional(request == null ? null : request.instrumentId());
@@ -204,13 +174,10 @@ public class MarketMakerService {
         }
         return strategies();
     }
-
     public MarketMakerAdminMetricsResponse adminMetrics(int limit) { return adminMetrics(limit, null); }
-
     public MarketMakerAdminMetricsResponse adminMetrics(int limit, ProductLine productLine) {
         return metricsAssembler.adminMetrics(limit, productLine);
     }
-
     public MarketMakerRunLogQueryResponse runLogs(ProductLine productLine, String strategyId, String instrumentId,
                                                   Long accountId, String eventType, MarketMakerRunEventPageQuery query) {
         CursorPage<MarketMakerRunEventRecord> page = runEventRepository.findPage(
@@ -218,39 +185,18 @@ public class MarketMakerService {
         return new MarketMakerRunLogQueryResponse(Instant.now(), page.items(), page.nextCursor(),
                 page.hasMore(), page.sort(), page.limit());
     }
-
-    void recordRunEvent(MarketMakerProperties.Strategy strategy,
-                                String instrumentId,
-                                Long accountId,
-                                long cycleSequence,
-                                String eventType,
-                                long submittedOrders,
-                                long canceledOrders,
-                                long rejectedOrders,
-                                String skippedReason,
-                                String errorMessage,
+    void recordRunEvent(MarketMakerProperties.Strategy strategy, String instrumentId, Long accountId, long cycleSequence, String eventType,
+                                long submittedOrders, long canceledOrders, long rejectedOrders, String skippedReason, String errorMessage,
                                 Instant createdAt) {
         try {
-            runEventRepository.record(new MarketMakerRunEventWrite(
-                    strategy.getStrategyId(),
-                    strategy.getProductLine(),
-                    instrumentId,
-                    accountId,
-                    nodeId,
-                    cycleSequence,
-                    eventType,
-                    Math.max(0L, submittedOrders),
-                    Math.max(0L, canceledOrders),
-                    Math.max(0L, rejectedOrders),
-                    skippedReason,
-                    errorMessage,
-                    createdAt));
+            runEventRepository.record(new MarketMakerRunEventWrite(strategy.getStrategyId(), strategy.getProductLine(), instrumentId,
+                    accountId, nodeId, cycleSequence, eventType, Math.max(0L, submittedOrders), Math.max(0L, canceledOrders),
+                    Math.max(0L, rejectedOrders), skippedReason, errorMessage, createdAt));
         } catch (RuntimeException ex) {
             log.warn("Failed to record market-maker run event strategyId={} instrumentId={} eventType={} error={}",
                     strategy.getStrategyId(), instrumentId, eventType, ex.getMessage());
         }
     }
-
     private boolean runStrategy(MarketMakerProperties.Strategy strategy, String requestedSymbol, boolean tradeAfterQuote) {
         StrategyRuntimeState state = state(strategy);
         boolean completed = false;
@@ -289,18 +235,13 @@ public class MarketMakerService {
             }
         }
     }
-
-    private boolean runStrategySymbol(MarketMakerProperties.Strategy strategy,
-                                   StrategyRuntimeState state,
-                                   long cycleSequence,
-                                   String instrumentId,
-                                   boolean tradeAfterQuote) {
+    private boolean runStrategySymbol(MarketMakerProperties.Strategy strategy, StrategyRuntimeState state, long cycleSequence,
+                                   String instrumentId, boolean tradeAfterQuote) {
         String executionKey = strategyKey(strategy) + ":" + instrumentId;
         AtomicBoolean cycleLock = cycleLocks.computeIfAbsent(executionKey, ignored -> new AtomicBoolean());
         if (!cycleLock.compareAndSet(false, true)) {
             state.addSkipped(1L);
-            recordRunEvent(strategy, instrumentId, null, cycleSequence, "SKIPPED",
-                    0, 0, 0, "CYCLE_IN_PROGRESS", null, Instant.now());
+            recordRunEvent(strategy, instrumentId, null, cycleSequence, "SKIPPED", 0, 0, 0, "CYCLE_IN_PROGRESS", null, Instant.now());
             return false;
         }
         try {
@@ -346,8 +287,7 @@ public class MarketMakerService {
                     String reason = "Quote replenishment rejected: " + rejectedQuotes + " orders; " + quoteRejection;
                     state.markFailure(reason, now);
                     reportQuoteFailure(strategy, instrumentId, quoteRejection);
-                    recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED",
-                            0, 0, rejectedQuotes, null, reason, now);
+                    recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED", 0, 0, rejectedQuotes, null, reason, now);
                     return false;
                 }
                 if (properties.getReferenceMarket().isEnabled() && referenceOrderBook == null) {
@@ -356,28 +296,24 @@ public class MarketMakerService {
                     String reason = "REFERENCE_MARKET_UNAVAILABLE";
                     state.markFailure(reason, now);
                     reportQuoteFailure(strategy, instrumentId, reason);
-                    recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED",
-                            0, 0, 0, reason, reason, now);
+                    recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED", 0, 0, 0, reason, reason, now);
                     return false;
                 }
                 if (tradeAfterQuote) tradeSymbol(strategy, instrumentId);
                 state.markSuccess(now);
-                recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_SUCCESS",
-                        0, 0, 0, null, null, now);
+                recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_SUCCESS", 0, 0, 0, null, null, now);
                 return true;
             } catch (MarketMakerQuoteReconciler.PartialAmendException ex) {
                 log.debug("Market-maker cycle partial amend strategyId={} instrumentId={} error={}",
                         strategy.getStrategyId(), instrumentId, ex.getMessage());
                 state.markFailure(ex.getMessage(), now);
-                recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED",
-                        0, 0, 0, null, ex.getMessage(), now);
+                recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED", 0, 0, 0, null, ex.getMessage(), now);
                 return false;
             } catch (RuntimeException ex) {
                 log.warn("Market-maker cycle failed strategyId={} instrumentId={} error={}",
                         strategy.getStrategyId(), instrumentId, ex.getMessage());
                 state.markFailure(ex.getMessage(), now);
-                recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED",
-                        0, 0, 0, null, ex.getMessage(), now);
+                recordRunEvent(strategy, instrumentId, null, cycleSequence, "CYCLE_FAILED", 0, 0, 0, null, ex.getMessage(), now);
                 return false;
             }
         } finally {
@@ -396,30 +332,16 @@ public class MarketMakerService {
         log.warn("maker.quote.unavailable product={} strategy={} instrumentId={} code={}",
                 strategy.getProductLine(), strategy.getStrategyId(), instrumentId, code);
     }
-
     private static void validateQuoteInputs(MakerQuoteInputs.Response inputs,
             MarketMakerProperties.Strategy strategy, String instrumentId, long changeId) {
-        if (inputs == null || inputs.productLine() != strategy.getProductLine()
-                || !instrumentId.equals(inputs.instrumentId()) || inputs.instrumentChangeId() != changeId
-                || inputs.accounts().size() != strategy.getAccountIds().size())
-            throw new IllegalStateException("做市批量账户数据与产品线、合约版本或账户数量不匹配");
+        Guards.rejectStateIf(inputs == null || inputs.productLine() != strategy.getProductLine() || !instrumentId.equals(inputs.instrumentId()) || inputs.instrumentChangeId() != changeId || inputs.accounts().size() != strategy.getAccountIds().size(), "做市批量账户数据与产品线、合约版本或账户数量不匹配");
         for (int i = 0; i < inputs.accounts().size(); i++)
             Guards.rejectStateIf(inputs.accounts().get(i).userId() != strategy.getAccountIds().get(i), "做市批量账户数据的账户顺序不匹配");
         }
-
-    private MarketMakerQuoteReconciler.ReconcileResult quoteAccount(MarketMakerProperties.Strategy strategy,
-                              StrategyRuntimeState state,
-                              long cycleSequence,
-                              String instrumentId,
-                              InstrumentResponse instrument,
-                              OrderBookSnapshotResponse orderBook,
-                              MarkPriceResponse markPrice,
-                              ReferenceOrderBookSnapshot referenceOrderBook,
-                              long volatilityTicks,
-                              long accountId,
-                              long inventorySteps,
-                              long makerFeeRatePpm,
-                              Instant now) {
+    private MarketMakerQuoteReconciler.ReconcileResult quoteAccount(MarketMakerProperties.Strategy strategy, StrategyRuntimeState state,
+                              long cycleSequence, String instrumentId, InstrumentResponse instrument, OrderBookSnapshotResponse orderBook,
+                              MarkPriceResponse markPrice, ReferenceOrderBookSnapshot referenceOrderBook, long volatilityTicks,
+                              long accountId, long inventorySteps, long makerFeeRatePpm, Instant now) {
         List<OrderResponse> openOrders = marketFeed.openOrders(strategy.getProductLine(), accountId, instrumentId, now);
         OrderBookSnapshotResponse otherLiquidity = MakerQuoteMatchingSupport.excludeOwnQuotes(orderBook, openOrders);
         if (properties.getReferenceMarket().isEnabled() && referenceOrderBook == null) {
@@ -442,46 +364,34 @@ public class MarketMakerService {
     /** Build local simulated orders; each side reserves its own worst-case fill budget for this batch. */
     List<PlaceOrderRequest> simulatedOrders(MarketMakerProperties.Strategy strategy, String instrumentId,
                                             long accountId, long cycleSequence, InstrumentResponse instrument,
-                                            OrderBookSnapshotResponse book, MarkPriceResponse mark,
-                                            long position, RandomGenerator random) {
-        return simulatedTrades.simulatedOrders(strategy, instrumentId, accountId, cycleSequence,
-                instrument, book, mark, position, random);
+                                            OrderBookSnapshotResponse book, MarkPriceResponse mark, long position, RandomGenerator random) {
+        return simulatedTrades.simulatedOrders(strategy, instrumentId, accountId, cycleSequence, instrument, book, mark, position, random);
     }
-
     private void requireTradable(InstrumentResponse instrument, ProductLine productLine) {
         Guards.rejectStateIf(instrument == null || instrument.status() != InstrumentStatus.TRADING, "instrument is not in TRADING status");
         Guards.rejectStateIf(instrument.contractType() == null || instrument.contractType().productLine() != productLine, "instrument product line mismatch");
     }
-
     boolean isTradableForProduct(InstrumentResponse instrument, ProductLine productLine) {
         return instrument != null
                 && instrument.status() == InstrumentStatus.TRADING
                 && instrument.contractType() != null
                 && instrument.contractType().productLine() == productLine;
     }
-
     boolean ownsOrder(String accountPrefix, OrderResponse order) {
         return order != null && order.clientOrderId() != null && order.clientOrderId().startsWith(accountPrefix);
     }
-
     String accountPrefix(MarketMakerProperties.Strategy strategy, String instrumentId, long accountId) {
         return "mm-" + stableToken(strategy.getProductLine().name() + ":" + strategy.getStrategyId() + ":" + instrumentId)
                 + "-" + accountId + "-";
     }
-
     String quotePrefix(String accountPrefix, OrderSide side, int level) {
         return accountPrefix + (side == OrderSide.BUY ? "b" : "s") + level + "-";
     }
-
-    String takerClientOrderId(MarketMakerProperties.Strategy strategy,
-                              String instrumentId,
-                              long accountId,
-                              long cycleSequence) {
+    String takerClientOrderId(MarketMakerProperties.Strategy strategy, String instrumentId, long accountId, long cycleSequence) {
         return "mm-tk-" + stableToken(strategy.getProductLine().name() + ":" + strategy.getStrategyId() + ":" + instrumentId)
                 + "-" + accountId + "-" + cycleSequence + "-"
                 + Long.toUnsignedString(ThreadLocalRandom.current().nextLong(), 36);
     }
-
     private String stableToken(String value) {
         CRC32 crc32 = new CRC32();
         crc32.update(value.getBytes(StandardCharsets.UTF_8));
@@ -492,12 +402,10 @@ public class MarketMakerService {
     public List<MarketMakerProperties.Strategy> configuredStrategies() {
         return overrideStore.definitions().stream().map(com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition::strategy).toList();
     }
-
     public List<com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition> strategyDefinitions(ProductLine line) {
         Guards.requireNonNull(line, "productLine is required");
         return overrideStore.definitions().stream().filter(d -> d.productLine() == line).toList();
     }
-
     public com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition saveStrategyDefinition(
             com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition definition) {
         Guards.requireNonNull(definition.productLine(), "productLine is required");
@@ -505,9 +413,7 @@ public class MarketMakerService {
             var instrument = instrumentSnapshotCache.current(definition.productLine(), Integer.parseInt(id))
                     .orElseThrow(() -> new IllegalArgumentException("instrument is not initialized: " + id));
             Guards.rejectIf(definition.enabled() && instrument.status() != com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.TRADING, "enable contract trading before enabling its maker");
-            if (definition.baseQuantitySteps() < instrument.minQuantitySteps()
-                    || definition.baseQuantitySteps() > instrument.maxQuantitySteps())
-                throw new IllegalArgumentException("maker base quantity is outside the contract order limits");
+            Guards.rejectIf(definition.baseQuantitySteps() < instrument.minQuantitySteps() || definition.baseQuantitySteps() > instrument.maxQuantitySteps(), "maker base quantity is outside the contract order limits");
         }
         var old = overrideStore.definitions().stream().filter(d -> d.productLine() == definition.productLine()
                 && d.strategyId().equals(definition.strategyId())).findFirst();
@@ -517,18 +423,14 @@ public class MarketMakerService {
         var saved = overrideStore.saveDefinition(definition);
         return saved;
     }
-
     private List<MarketMakerProperties.Strategy> strategiesSnapshot() { return strategiesSnapshot(null); }
-
     List<MarketMakerProperties.Strategy> strategiesSnapshot(ProductLine productLine) {
         return configuredStrategies().stream()
                 .filter(strategy -> productLine == null || strategy.getProductLine() == productLine)
                 .map(strategy -> applyOverride(strategy, overrideStore.find(strategy.getProductLine(), strategy.getStrategyId()).orElse(null)))
                 .toList();
     }
-
-    private MarketMakerProperties.Strategy applyOverride(MarketMakerProperties.Strategy configured,
-                                                         StrategyConfigOverride override) {
+    private MarketMakerProperties.Strategy applyOverride(MarketMakerProperties.Strategy configured, StrategyConfigOverride override) {
         MarketMakerProperties.Strategy effective = new MarketMakerProperties.Strategy();
         effective.setStrategyId(configured.getStrategyId());
         effective.setProductLine(configured.getProductLine());
@@ -560,15 +462,10 @@ public class MarketMakerService {
                 : configured.getOrderLevels());
         return effective;
     }
-
-    private MarketMakerStrategyConfigResponse configResponse(MarketMakerProperties.Strategy configured,
-                                                             StrategyConfigOverride override) {
-        return new MarketMakerStrategyConfigResponse(
-                strategyConfig(configured),
-                strategyConfig(applyOverride(configured, override)),
+    private MarketMakerStrategyConfigResponse configResponse(MarketMakerProperties.Strategy configured, StrategyConfigOverride override) {
+        return new MarketMakerStrategyConfigResponse(strategyConfig(configured), strategyConfig(applyOverride(configured, override)),
                 override);
     }
-
     private MarketMakerStrategyConfig strategyConfig(MarketMakerProperties.Strategy strategy) {
         return new MarketMakerStrategyConfig(strategy.getStrategyId(), strategy.getProductLine(), strategy.isEnabled(),
                 List.copyOf(strategy.getAccountIds()), List.copyOf(strategy.getInstrumentIds()),
@@ -576,7 +473,6 @@ public class MarketMakerService {
                 strategy.getLevelSpacingTicks(), strategy.getMaxInventorySteps(), strategy.getMaxInventorySkewPpm(),
                 strategy.getOrderLevels());
     }
-
     private MarketMakerProperties.Strategy findStrategy(String strategyId, ProductLine productLine) {
         String normalized = normalizeRequired(strategyId, "strategyId");
         return strategiesSnapshot(productLine).stream()
@@ -584,7 +480,6 @@ public class MarketMakerService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("unknown market-maker strategy: " + strategyId));
     }
-
     private MarketMakerProperties.Strategy findConfiguredStrategy(String strategyId, ProductLine productLine) {
         String normalized = normalizeRequired(strategyId, "strategyId");
         return configuredStrategies().stream()
@@ -593,11 +488,9 @@ public class MarketMakerService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("unknown market-maker strategy: " + strategyId));
     }
-
     StrategyRuntimeState state(MarketMakerProperties.Strategy strategy) {
         return states.computeIfAbsent(strategyKey(strategy), ignored -> new StrategyRuntimeState());
     }
-
     private MarketMakerStrategyResponse response(MarketMakerProperties.Strategy strategy) {
         StrategyRuntimeState state = state(strategy);
         MarketMakerStrategyStatus status = status(strategy, state);
@@ -607,49 +500,36 @@ public class MarketMakerService {
                 state.cycleSequence(), state.submittedOrders(), state.canceledOrders(), state.rejectedOrders(),
                 state.skippedCycles(), state.lastError(), state.lastCycleTime());
     }
-
     MarketMakerStrategyStatus status(MarketMakerProperties.Strategy strategy, StrategyRuntimeState state) {
         if (!strategy.isEnabled()) { return MarketMakerStrategyStatus.DISABLED; }
         if (state.paused()) { return MarketMakerStrategyStatus.PAUSED; }
         return state.lastError() == null ? MarketMakerStrategyStatus.RUNNING : MarketMakerStrategyStatus.DEGRADED;
     }
-
     private String normalizeRequired(String value, String field) {
         return MarketMakerParameterSupport.normalizeRequired(value, field);
     }
-
     private String normalizeOptional(String value) { return MarketMakerParameterSupport.normalizeOptional(value); }
-
     private String normalizeSymbol(String value) { return MarketMakerParameterSupport.normalizeSymbol(value); }
-
     private String normalizeReason(String value) { return MarketMakerParameterSupport.normalizeReason(value); }
-
     private MarginMode parseMarginMode(String value) { return MarketMakerParameterSupport.parseMarginMode(value); }
-
     private Long positiveOrNull(Long value, String field) {
         return MarketMakerParameterSupport.positiveOrNull(value, field);
     }
-
     private Long nonNegativeOrNull(Long value, String field) {
         return MarketMakerParameterSupport.nonNegativeOrNull(value, field);
     }
-
     private Long boundedLongOrNull(Long value, long min, long max, String field) {
         return MarketMakerParameterSupport.boundedLongOrNull(value, min, max, field);
     }
-
     private Integer boundedIntOrNull(Integer value, int min, int max, String field) {
         return MarketMakerParameterSupport.boundedIntOrNull(value, min, max, field);
     }
-
     private String strategyKey(MarketMakerProperties.Strategy strategy) {
         return MarketMakerParameterSupport.strategyKey(strategy);
     }
-
     private String strategyKey(ProductLine productLine, String strategyId) {
         return MarketMakerParameterSupport.strategyKey(productLine, strategyId);
     }
-
     private String resolveNodeId(String configuredNodeId) {
         return MarketMakerParameterSupport.resolveNodeId(configuredNodeId);
     }

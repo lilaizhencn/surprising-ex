@@ -6,7 +6,6 @@ import org.agrona.collections.Long2LongHashMap;
 /** 客户订单号与内部订单号在 AccountPartition 中的双向索引操作。 */
 public final class ClientOrderIndexOps {
     private ClientOrderIndexOps() {}
-
     public static void putClientOrderIndex(AccountPartition lane, long userId, long clientKey, long orderId) {
         Long2LongHashMap userClientOrders = lane.userClientOrders(userId);
         if (userClientOrders == null) {
@@ -19,7 +18,6 @@ public final class ClientOrderIndexOps {
         if (hadPrevious && previousOrderId != orderId) lane.clientKeysByOrderId().remove(previousOrderId, clientKey);
         lane.clientKeysByOrderId().add(orderId, clientKey);
     }
-
     public static Long removeClientOrderIndex(AccountPartition lane, long userId, long clientKey) {
         Long2LongHashMap userClientOrders = lane.userClientOrders(userId);
         if (userClientOrders == null) return null;

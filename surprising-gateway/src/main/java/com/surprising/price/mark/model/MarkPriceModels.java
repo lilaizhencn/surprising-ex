@@ -1,6 +1,7 @@
 package com.surprising.price.mark.model;
 
 import com.surprising.price.api.model.PriceApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 
 public final class MarkPriceModels {
     private MarkPriceModels() {}
@@ -8,23 +9,14 @@ public final class MarkPriceModels {
     /** Audit envelope paired with its original Kafka JSON for lossless diagnostics. */
     public record MarkPriceAuditRecord(MarkPricePublishedEvent event, String payloadJson) {
     }
-
-    public record MarkPriceEncoding(
-            long instrumentChangeId,
-            long quoteScaleUnits,
-            long priceTickUnits,
-            long baseScaleUnits,
-            long quantityStepUnits,
-            java.time.Instant expiryTime) {
+    public record MarkPriceEncoding(long instrumentChangeId, long quoteScaleUnits, long priceTickUnits, long baseScaleUnits,
+            long quantityStepUnits, java.time.Instant expiryTime) {
         public MarkPriceEncoding(long instrumentChangeId, long quoteScaleUnits, long priceTickUnits,
                 long baseScaleUnits, long quantityStepUnits) {
             this(instrumentChangeId, quoteScaleUnits, priceTickUnits, baseScaleUnits, quantityStepUnits, null);
         }
         public MarkPriceEncoding {
-            if (instrumentChangeId <= 0 || quoteScaleUnits <= 0 || priceTickUnits <= 0
-                    || baseScaleUnits <= 0 || quantityStepUnits <= 0) {
-                throw new IllegalArgumentException("mark price encoding values must be positive");
-            }
+            Guards.rejectIf(instrumentChangeId <= 0 || quoteScaleUnits <= 0 || priceTickUnits <= 0 || baseScaleUnits <= 0 || quantityStepUnits <= 0, "mark price encoding values must be positive");
         }
     }
 

@@ -13,16 +13,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpenInterestPublisher {
     private record PublishedOpenInterest(long revision, long openInterestSteps) {}
-
     private final SubscriptionRegistry registry;
     private final com.surprising.gateway.provider.product.GatewayProductServices products;
     private final Map<SubscriptionTopic, PublishedOpenInterest> lastPublished = new ConcurrentHashMap<>();
-
     public OpenInterestPublisher(SubscriptionRegistry registry, com.surprising.gateway.provider.product.GatewayProductServices products) {
         this.registry = registry;
         this.products = products;
     }
-
     public void publish() {
         List<SubscriptionTopic> allTopics = registry.topics(WsChannel.OPEN_INTEREST);
         if (allTopics.isEmpty()) {
@@ -32,7 +29,6 @@ public class OpenInterestPublisher {
         lastPublished.keySet().retainAll(allTopics);
         for (var product : products.enabled()) publish(product, allTopics);
     }
-
     private void publish(com.surprising.product.api.ProductLine product, List<SubscriptionTopic> allTopics) {
         List<SubscriptionTopic> topics = null;
         for (SubscriptionTopic topic : allTopics) {
@@ -63,8 +59,7 @@ public class OpenInterestPublisher {
             // Missing/unavailable Core state is never displayed as zero open interest.
             for (var topic : topics) {
                 lastPublished.remove(topic);
-                registry.publish(topic,
-                        Map.of("instrumentId", topic.instrumentId(), "status", "UNAVAILABLE"), Instant.now());
+                registry.publish(topic, Map.of("instrumentId", topic.instrumentId(), "status", "UNAVAILABLE"), Instant.now());
             }
         }
     }

@@ -11,9 +11,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPaymentRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persist(CommittedFundingPage page) {
         if (page.payments().isEmpty()) return;
         jdbc.batchUpdate("""
@@ -29,12 +27,10 @@ public class CommittedFundingPaymentRepository {
             s.setLong(13, p.amountUnits()); s.setLong(14, page.occurredAt());
         });
     }
-
     public FundingTotals totals(CommittedFundingPage page) {
         return jdbc.queryForObject("""
                 SELECT COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps>0),0),
                        COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps<0),0), count(*)::integer
-                  FROM funding_payments WHERE product_line=? AND instrument_id=? AND settlement_id=?""",
-                FundingTotals.class, page.product(), page.command().instrumentId(), page.command().settlementId());
+                  FROM funding_payments WHERE product_line=? AND instrument_id=? AND settlement_id=?""", FundingTotals.class, page.product(), page.command().instrumentId(), page.command().settlementId());
     }
 }

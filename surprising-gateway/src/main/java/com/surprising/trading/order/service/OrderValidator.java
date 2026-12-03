@@ -14,35 +14,28 @@ public class OrderValidator {
     private final InstrumentSnapshotRuleLookup instrumentRuleLookup;
     private final TradingOrderProperties properties;
     private final OrderMarkPriceRepository markPriceLookup;
-
     public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup) {
         this(instrumentRuleLookup, new TradingOrderProperties(), null);
     }
-
     @Autowired
-    public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup,
-                          TradingOrderProperties properties,
+    public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup, TradingOrderProperties properties,
                           OrderMarkPriceRepository markPriceLookup) {
         this.instrumentRuleLookup = instrumentRuleLookup;
         this.properties = properties;
         this.markPriceLookup = markPriceLookup;
     }
-
     private OptionalLong latestMarkPriceTicks(String instrumentId, long changeId, long maxAgeMs) {
         return markPriceLookup == null
                 ? OptionalLong.empty()
                 : markPriceLookup.latestMarkPriceTicks(instrumentId, changeId, maxAgeMs);
     }
-
     public ValidationResult validate(PlaceOrderRequest request) {
         InstrumentRule rule = instrumentRuleLookup.currentRule(request.instrumentId()).orElse(null);
         return validate(request, rule);
     }
-
     public java.util.Optional<InstrumentRule> currentRule(String instrumentId) {
         return instrumentRuleLookup.currentRule(instrumentId);
     }
-
     public ValidationResult validate(PlaceOrderRequest request, InstrumentRule rule) {
         if (request.userId() <= 0) { return ValidationResult.reject("userId must be positive"); }
         if (request.side() == null || request.orderType() == null || request.timeInForce() == null) {
@@ -87,7 +80,6 @@ public class OrderValidator {
         if (request.orderType() == OrderType.MARKET) { return validateMarket(request, rule); }
         return validateLimit(request, rule);
     }
-
     private ValidationResult validateBracketOrders(PlaceOrderRequest request, InstrumentRule rule) {
         if (request.reduceOnly()) {
             return ValidationResult.reject("bracket orders cannot be set on reduce-only orders", rule.changeId(), rule.instrumentType());
@@ -116,7 +108,6 @@ public class OrderValidator {
         }
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
-
     private ValidationResult validateInstrumentTradingMode(PlaceOrderRequest request, InstrumentRule rule) {
         String status = rule.status();
         if ("TRADING".equals(status)) {
@@ -133,7 +124,6 @@ public class OrderValidator {
         }
         return ValidationResult.reject("instrument is not trading", rule.changeId(), rule.instrumentType());
     }
-
     private ValidationResult validateMarket(PlaceOrderRequest request, InstrumentRule rule) {
         if (!rule.marketOrderEnabled()) {
             return ValidationResult.reject("market order is disabled", rule.changeId(), rule.instrumentType());
@@ -164,7 +154,6 @@ public class OrderValidator {
         }
         return validateNotionalRange(request, rule, lowerPriceTicks, upperPriceTicks);
     }
-
     private ValidationResult validateLimit(PlaceOrderRequest request, InstrumentRule rule) {
         if (request.priceTicks() <= 0) {
             return ValidationResult.reject("limit order priceTicks must be positive", rule.changeId(), rule.instrumentType());
@@ -179,9 +168,7 @@ public class OrderValidator {
         }
         return validateNotionalRange(request, rule, request.priceTicks(), request.priceTicks());
     }
-
-    private ValidationResult validateLimitPriceBand(PlaceOrderRequest request, InstrumentRule rule,
-                                                    boolean softFallbackOnMissingPrice) {
+    private ValidationResult validateLimitPriceBand(PlaceOrderRequest request, InstrumentRule rule, boolean softFallbackOnMissingPrice) {
         if (!properties.getRisk().isLimitPriceProtectionEnabled()) {
             return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
         }
@@ -229,10 +216,7 @@ public class OrderValidator {
         }
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
-
-    private ValidationResult validateNotionalRange(PlaceOrderRequest request,
-                                                   InstrumentRule rule,
-                                                   long lowerPriceTicks,
+    private ValidationResult validateNotionalRange(PlaceOrderRequest request, InstrumentRule rule, long lowerPriceTicks,
                                                    long upperPriceTicks) {
         long minExecutionNotionalUnits;
         long maxExecutionNotionalUnits;
@@ -253,12 +237,10 @@ public class OrderValidator {
         }
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
-
     private long notionalUnits(PlaceOrderRequest request, InstrumentRule rule, long effectivePriceTicks) {
         if (rule.contractType().isInverse()) {
             return Math.multiplyExact(request.quantitySteps(), rule.notionalMultiplierUnits());
         }
-        return Math.multiplyExact(Math.multiplyExact(effectivePriceTicks, request.quantitySteps()),
-                rule.notionalMultiplierUnits());
+        return Math.multiplyExact(Math.multiplyExact(effectivePriceTicks, request.quantitySteps()), rule.notionalMultiplierUnits());
     }
 }

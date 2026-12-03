@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FundsStateHash {
     private static final long HASH_TAG = 0xd6e8feb86659fd93L;
-
     public static long compute(TradingCoreState state) {
         CoreGuards.rejectIf(state == null, "funds state is required");
         Aggregate users = new Aggregate();
@@ -43,7 +42,6 @@ public final class FundsStateHash {
         hash = mix(hash, "roundingResidual", aggregate(systemFunds.roundingResidualBalances(), balances));
         return mix(hash, "clearingPnl", aggregate(systemFunds.clearingPnlBalances(), balances));
     }
-
     private static Aggregate aggregate(Map<String, Long> values, Aggregate aggregate) {
         aggregate.clear();
         for (Map.Entry<String, Long> entry : values.entrySet()) {
@@ -51,19 +49,16 @@ public final class FundsStateHash {
         }
         return aggregate;
     }
-
     private static long entryHash(String key, long value) {
         long hash = CoreStateHash.mix(CoreStateHash.start(), HASH_TAG);
         hash = CoreStateHash.mix(hash, key);
         return CoreStateHash.mix(hash, value);
     }
-
     private static long entryHash(long key, long value) {
         long hash = CoreStateHash.mix(CoreStateHash.start(), HASH_TAG);
         hash = CoreStateHash.mix(hash, key);
         return CoreStateHash.mix(hash, value);
     }
-
     private static long mix(long hash, String name, Aggregate aggregate) {
         hash = CoreStateHash.mix(hash, name);
         hash = CoreStateHash.mix(hash, aggregate.count);

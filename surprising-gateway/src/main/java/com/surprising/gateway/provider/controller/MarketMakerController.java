@@ -9,12 +9,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -24,26 +20,20 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class MarketMakerController {
     private static final String ADMIN_MARKET_MAKER_PREFIX = "/api/v1/admin/market-maker";
-
     private final GatewayProperties properties;
     private final MarketMakerClient marketMakerClient;
     private final AuthService authService;
     private final AdminApprovalService adminApprovalService;
-
     @Autowired
-    public MarketMakerController(GatewayProperties properties,
-                                 MarketMakerClient marketMakerClient,
-                                 AuthService authService,
+    public MarketMakerController(GatewayProperties properties, MarketMakerClient marketMakerClient, AuthService authService,
                                  AdminApprovalService adminApprovalService) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.marketMakerClient = Objects.requireNonNull(marketMakerClient, "marketMakerClient");
         this.authService = Objects.requireNonNull(authService, "authService");
         this.adminApprovalService = adminApprovalService;
     }
-
     @RequestMapping(path = {ADMIN_MARKET_MAKER_PREFIX, ADMIN_MARKET_MAKER_PREFIX + "/**"})
-    public ResponseEntity<byte[]> handleAdmin(HttpMethod method,
-                                              HttpServletRequest request,
+    public ResponseEntity<byte[]> handleAdmin(HttpMethod method, HttpServletRequest request,
                                               @RequestBody(required = false) byte[] body) {
         long startedNanos = System.nanoTime();
         GatewayIdentity identity = GatewayAccessSupport.authenticateAdmin(
@@ -67,22 +57,12 @@ public class MarketMakerController {
             throw ex;
         }
     }
-
-    private void recordAdminOperation(HttpMethod method,
-                                        HttpServletRequest request,
-                                        GatewayIdentity identity,
-                                        URI target,
-                                        String bodyHash,
-                                        int statusCode,
-                                        long elapsedMs,
-                                        boolean success,
-                                        String error) {
+    private void recordAdminOperation(HttpMethod method, HttpServletRequest request, GatewayIdentity identity, URI target, String bodyHash,
+                                        int statusCode, long elapsedMs, boolean success, String error) {
         if (adminApprovalService == null) { return; }
         GatewayAccessSupport.recordAdminOperation(adminApprovalService, identity, "market-maker",
-                method.name(), request, target.toString(), bodyHash, statusCode, elapsedMs, success, error,
-                request.getRemoteAddr());
+                method.name(), request, target.toString(), bodyHash, statusCode, elapsedMs, success, error, request.getRemoteAddr());
     }
-
     private static long elapsedMillis(long startedNanos) {
         return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
     }

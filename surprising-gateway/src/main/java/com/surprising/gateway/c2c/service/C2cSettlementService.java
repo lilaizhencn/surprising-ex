@@ -20,13 +20,11 @@ public class C2cSettlementService {
     private final C2cOrderService orders;
     private final C2cSubmissions submissions;
     private final GatewayProductServices products;
-
     public C2cSettlementService(C2cFundsRepository intents,C2cFundService funds,C2cAdsRepository adRows,C2cAdService ads,
                          C2cOrdersRepository orderRows,C2cOrderService orders,C2cSubmissions submissions,GatewayProductServices products) {
         this.intents=intents;this.funds=funds;this.adRows=adRows;this.ads=ads;
         this.orderRows=orderRows;this.orders=orders;this.submissions=submissions;this.products=products;
     }
-
     public void settle() {
         // 关闭市场只停止新订单，已收款订单与在途资金仍须续办。
         if(products.enabled().contains(ProductLine.SPOT)) {
@@ -37,7 +35,6 @@ public class C2cSettlementService {
         for(var id:orderRows.expired(32)) attempt("EXPIRY",id,()->orders.expire(id));
         submissions.expireUnstarted(32);
     }
-
     private void attempt(String stage,UUID id,Runnable action) {
         try { action.run(); }
         catch(RuntimeException failure) {

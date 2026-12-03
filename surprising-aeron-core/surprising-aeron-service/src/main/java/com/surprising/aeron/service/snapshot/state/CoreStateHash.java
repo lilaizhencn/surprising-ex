@@ -7,9 +7,7 @@ import lombok.NoArgsConstructor;
 public final class CoreStateHash {
     private static final long OFFSET_BASIS = 0xcbf29ce484222325L;
     private static final long PRIME = 0x100000001b3L;
-
     public static long start() { return OFFSET_BASIS; }
-
     public static long mix(long hash, long value) {
         long result = hash;
         for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
@@ -18,21 +16,17 @@ public final class CoreStateHash {
         }
         return result;
     }
-
     public static long mix(long hash, boolean value) { return mix(hash, value ? 1 : 0); }
-
     public static long mixAll(long hash, long... values) {
         long h = hash;
         for (long v : values) h = mix(h, v);
         return h;
     }
-
     public static long mixMap(long hash, String label, java.util.Map<String, Long> entries) {
         long h = mix(hash, label);
         for (var e : entries.entrySet()) h = mix(mix(h, e.getKey()), e.getValue());
         return h;
     }
-
     public static long mix(long hash, String value) {
         long result = mix(hash, value.length());
         int length = value.length();

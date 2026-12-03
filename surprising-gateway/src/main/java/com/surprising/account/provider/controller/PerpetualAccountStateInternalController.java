@@ -11,20 +11,14 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping(AccountApiPaths.INTERNAL_BASE_PATH)
 public class PerpetualAccountStateInternalController {
     private final AccountAeronGateway aeron;
-
     public PerpetualAccountStateInternalController(AccountAeronGateway aeron) { this.aeron = aeron; }
-
     @GetMapping("/perpetual-state/snapshot")
     public PerpetualAccountStateUpdatedEvent snapshot(@RequestParam("productLine") ProductLine productLine,
                                                        @RequestParam("userId") long userId) {
@@ -58,13 +52,11 @@ public class PerpetualAccountStateInternalController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception);
         }
     }
-
     @PostMapping("/perpetual-state/recover")
     public PerpetualAccountStateUpdatedEvent recover(@RequestParam("productLine") ProductLine productLine,
                                                       @RequestParam("userId") long userId) {
         return snapshot(productLine, userId);
     }
-
     private static AccountType accountType(ProductLine productLine) {
         return switch (productLine) {
             case SPOT -> AccountType.SPOT;

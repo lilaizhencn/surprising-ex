@@ -8,13 +8,11 @@ import com.surprising.realtime.api.PortfolioIncomePeriod;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.Clock;
-import java.time.Instant;
+import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 
 /** Marked portfolio performance; histories and prices share one repeatable-read database snapshot. */
 @Service
@@ -24,13 +22,11 @@ public class PortfolioIncomeService {
     private final PortfolioIncomeSpotPriceRepository prices;
     private final AssetRepository assets;
     private final Clock clock;
-
     @Autowired
     public PortfolioIncomeService(PortfolioIncomeCutoffRepository cutoffs, PortfolioIncomeFlowRepository flows,
                                   PortfolioIncomeSpotPriceRepository prices, AssetRepository assets) {
         this(cutoffs, flows, prices, assets, Clock.systemUTC());
     }
-
     PortfolioIncomeService(PortfolioIncomeCutoffRepository cutoffs, PortfolioIncomeFlowRepository flows,
                            PortfolioIncomeSpotPriceRepository prices, AssetRepository assets, Clock clock) {
         this.cutoffs = cutoffs;
@@ -39,7 +35,6 @@ public class PortfolioIncomeService {
         this.assets = assets;
         this.clock = clock;
     }
-
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Summary income(long userId) {
         Guards.rejectIf(userId <= 0, "portfolio owner is required");
@@ -58,7 +53,6 @@ public class PortfolioIncomeService {
         return new Summary("USDT", PortfolioIncomePeriod.ZONE.getId(), Instant.ofEpochMilli(opening),
                 Instant.ofEpochMilli(now), Map.copyOf(groups));
     }
-
     private Income group(Set<ProductLine> scope, Data data) {
         var candidates = new TreeSet<Long>(Comparator.reverseOrder());
         var first = data.cuts().get(scope.iterator().next());
@@ -104,7 +98,6 @@ public class PortfolioIncomeService {
         return new Income(true, "AVAILABLE", decimal(income.amount()), decimal(income.percent()), decimal(current),
                 decimal(initial), Instant.ofEpochMilli(selected));
     }
-
     private boolean reconciled(Set<ProductLine> scope, long time, Data data) {
         var net = new HashMap<String, BigInteger>();
         for (var flow : data.flows()) {
@@ -115,12 +108,10 @@ public class PortfolioIncomeService {
         }
         return net.values().stream().allMatch(amount -> amount.signum() == 0);
     }
-
     private static boolean internal(Flow flow, Set<ProductLine> scope, long user) {
         return flow.transferId() != null && flow.sourceUser() == user && flow.targetUser() == user
                 && scope.contains(flow.sourceProduct()) && scope.contains(flow.targetProduct());
     }
-
     private BigDecimal equity(Set<ProductLine> scope, long time, Data data) {
         BigDecimal total = BigDecimal.ZERO;
         for (var product : scope) {
@@ -134,7 +125,6 @@ public class PortfolioIncomeService {
         }
         return total;
     }
-
     private BigDecimal value(String asset, BigInteger units, long priceTime, long cutoff, Data data) {
         if (units.signum() == 0) return BigDecimal.ZERO;
         Long scale = data.scales().get(asset);
@@ -152,12 +142,10 @@ public class PortfolioIncomeService {
         }
         return rate == null ? null : new BigDecimal(units).divide(BigDecimal.valueOf(scale)).multiply(rate);
     }
-
     private Optional<Price> spotPrice(String asset, long time, Cut spotCut) {
         if (spotCut == null || spotCut.product() != ProductLine.SPOT) return Optional.empty();
         return prices.spotPrice(asset, time - PortfolioIncomePeriod.MAXIMUM_MARK_AGE_MILLIS, time, spotCut);
     }
-
     private static boolean validScale(Long scale) {
         if (scale == null || scale <= 0) return false;
         long value = scale;

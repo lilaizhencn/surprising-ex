@@ -27,9 +27,7 @@ public final class BizIndex {
     private final ActiveOrderIndex activeOrders;
     @Getter
     private final AdlPositionIndex adlPositions;
-
-    public BizIndex(PositionUserIndex positionUsers, OpenInterestIndex openInterest,
-                                TriggerOrderIndex triggers, AlgoOrderIndex algos,
+    public BizIndex(PositionUserIndex positionUsers, OpenInterestIndex openInterest, TriggerOrderIndex triggers, AlgoOrderIndex algos,
                                 LiquidationIndex liquidations, CancelAllAfterIndex timers,
                                 ActiveOrderIndex activeOrders, AdlPositionIndex adlPositions) {
         this.positionUsers = require(positionUsers, "position-user");
@@ -41,11 +39,9 @@ public final class BizIndex {
         this.activeOrders = require(activeOrders, "active-order");
         this.adlPositions = require(adlPositions, "ADL-position");
     }
-
     public void bindBusinessOwner(Thread thread) {
         positionUsers.bindBusinessOwner(thread); openInterest.bindBusinessOwner(thread); adlPositions.bindBusinessOwner(thread);
     }
-
     public void applySettlementPositions(TradeSettlementChanges changes, long laneMask, IdIndex identities) {
         while (laneMask != 0) {
             int laneId = Long.numberOfTrailingZeros(laneMask);
@@ -53,9 +49,7 @@ public final class BizIndex {
             applyPositions(changes.laneDelta(laneId).positions(), identities, null);
         }
     }
-
-    public void applyPositions(StateChangeBuffer.Indexed<Position, Position.IndexValue> positions, IdIndex identities,
-            PositionUndo undo) {
+    public void applyPositions(StateChangeBuffer.Indexed<Position, Position.IndexValue> positions, IdIndex identities, PositionUndo undo) {
         for (int slot = 0; slot < positions.size(); slot++) {
             long key = positions.keyAt(slot);
             Position value = positions.valueAt(slot);
@@ -79,7 +73,6 @@ public final class BizIndex {
             applyPosition(key, previous, userId, symbol, asset, side, quantity);
         }
     }
-
     public void applyControlPositions(StateChangeBuffer.OwnerIndexed<Position, Position.IndexValue> positions,
             IdIndex identities, PositionUndo undo) {
         applyPositions(positions.directBuffer(), identities, undo);
@@ -122,12 +115,10 @@ public final class BizIndex {
             java.util.Arrays.fill(sides, 0, size, null); size = 0;
         }
     }
-
     private void applyPosition(long key, long userId, String symbol, String asset,
             com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         applyPosition(key, adlPositions.value(key), userId, symbol, asset, side, quantity);
     }
-
     private void applyPosition(long key, AdlPositionIndex.IndexedPosition previous,
             long userId, String symbol, String asset, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         positionUsers.applyRoutes(previous == null ? 0 : previous.userId(), previous == null ? null : previous.instrumentId(), userId, symbol);
@@ -135,14 +126,11 @@ public final class BizIndex {
                 previous == null ? 0 : previous.signedQuantitySteps(), symbol, quantity);
         adlPositions.apply(key, previous, userId, symbol, asset, side, quantity);
     }
-
     public void applyPosition(long positionKey, Position after, IdIndex identities) {
-        applyPosition(positionKey, after == null ? 0 : after.userId(),
-                after == null ? null : identities.instrumentId(after.symbolId()),
+        applyPosition(positionKey, after == null ? 0 : after.userId(), after == null ? null : identities.instrumentId(after.symbolId()),
                 after == null ? null : identities.asset(after.assetId()),
                 after == null ? null : after.positionSide(), after == null ? 0 : after.signedQuantitySteps());
     }
-
     private static <T> T require(T index, String name) {
         CoreGuards.rejectIf(index == null, name + " index is required");
         return index;

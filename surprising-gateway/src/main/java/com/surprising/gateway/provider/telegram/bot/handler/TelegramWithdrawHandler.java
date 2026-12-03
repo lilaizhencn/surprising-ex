@@ -17,14 +17,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramWithdrawHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramWithdrawHandler.class);
-
     private final CustodyWithdrawalService withdrawalService;
     private final TelegramAuthHandler authHandler;
     private final TelegramSessionService sessionService;
     private final TelegramBotSecurityService securityService;
     private final TelegramBotClient botClient;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
-
     @Autowired
     public TelegramWithdrawHandler(CustodyWithdrawalService withdrawalService, TelegramAuthHandler authHandler,
                                    TelegramSessionService sessionService, TelegramBotSecurityService securityService,
@@ -36,7 +34,6 @@ public class TelegramWithdrawHandler {
         this.botClient = botClient;
         this.circuitBreaker = circuitBreaker;
     }
-
     public void renderChainSelection(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());
         if (circuitBreaker != null && !circuitBreaker.isWithdrawalAllowed()) {
@@ -62,8 +59,7 @@ public class TelegramWithdrawHandler {
                 👇 请点击下方按钮选择：""".formatted(DIV);
         render(botClient, chatId, messageId, text, kb(
                 row(cb("🟢 USDT - TRC20", "withdraw:step1:TRON:USDT"), cb("🔵 USDT - ERC20", "withdraw:step1:ETHEREUM:USDT")),
-                row(cb("🟠 BTC (Bitcoin)", "withdraw:step1:BITCOIN:BTC")),
-                row(backMain())));
+                row(cb("🟠 BTC (Bitcoin)", "withdraw:step1:BITCOIN:BTC")), row(backMain())));
     }
 
     public void startWithdrawAddressStep(long chatId, Long messageId, TelegramUser tgUser, String chain, String asset) {
@@ -99,8 +95,7 @@ public class TelegramWithdrawHandler {
     }
 
     public void handleAmountInput(long chatId, TelegramUser tgUser, String amountText, TelegramSessionState state) {
-        BigDecimal amount = parsePositive(botClient, chatId, amountText,
-                "❌ 提币数量必须大于 0，请重新输入：", "❌ 数量格式无效，请输入正确的纯数字（例如 100 或 50.5）：");
+        BigDecimal amount = parsePositive(botClient, chatId, amountText, "❌ 提币数量必须大于 0，请重新输入：", "❌ 数量格式无效，请输入正确的纯数字（例如 100 或 50.5）：");
         if (amount == null) return;
         state.putData("amount", amount.toPlainString());
         long userId = authHandler.resolveUserId(tgUser);
@@ -117,8 +112,7 @@ public class TelegramWithdrawHandler {
                 ⛽ <b>网络手续费:</b> <i>按提交时实时链上配置结算</i>
 
                 """.formatted(DIV, asset, chain, toAddress, amount.toPlainString(), asset));
-        sendSecurityConfirm(botClient, sessionService, chatId, tgUser.id(),
-                securityService.getSettings(userId).securityMode(), state, sb,
+        sendSecurityConfirm(botClient, sessionService, chatId, tgUser.id(), securityService.getSettings(userId).securityMode(), state, sb,
                 "✅ 确认提交提币", "withdraw:confirm_execute", "❌ 取消提币", "❌ 取消", "menu:withdraw",
                 TelegramSessionState.Step.WITHDRAW_AWAITING_CREDENTIAL, "提现");
     }
@@ -130,7 +124,6 @@ public class TelegramWithdrawHandler {
         }
         executeWithdrawal(chatId, null, tgUser, state);
     }
-
     public void executeWithdrawal(long chatId, Long messageId, TelegramUser tgUser, TelegramSessionState state) {
         if (circuitBreaker != null && !circuitBreaker.isWithdrawalAllowed()) {
             sessionService.clearState(tgUser.id());
@@ -157,8 +150,7 @@ public class TelegramWithdrawHandler {
         }
         sessionService.clearState(tgUser.id());
         if (resp == null || resp.withdrawalId() == null) {
-            render(botClient, chatId, messageId,
-                    "❌ <b>提币申请未返回有效回执</b>\n请前往资产页核对记录，切勿重复盲目重试。",
+            render(botClient, chatId, messageId, "❌ <b>提币申请未返回有效回执</b>\n请前往资产页核对记录，切勿重复盲目重试。",
                     kb(row(cb("💰 查看账户资产", "menu:assets")), row(backMain())));
             return;
         }
@@ -171,9 +163,7 @@ public class TelegramWithdrawHandler {
                 💵 <b>提现金额:</b> <code>%s %s</code>
                 ⚡ <b>当前状态:</b> 🟡 %s
 
-                系统将在区块链网络广播后自动通知您，您可在资产页面随时查看最新状态。""".formatted(
-                DIV, resp.withdrawalId(), asset, chain, toAddress, amountStr, asset,
-                resp.status() != null ? resp.status() : "PROCESSING");
+                系统将在区块链网络广播后自动通知您，您可在资产页面随时查看最新状态。""".formatted(DIV, resp.withdrawalId(), asset, chain, toAddress, amountStr, asset, resp.status() != null ? resp.status() : "PROCESSING");
         render(botClient, chatId, messageId, text, singleRowKb(cb("💰 查看账户资产", "menu:assets"), backMain()));
     }
 }

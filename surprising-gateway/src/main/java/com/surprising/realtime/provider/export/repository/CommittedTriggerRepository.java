@@ -13,9 +13,7 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedTriggerRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedTriggerRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persistTriggers(ProductLine product, Collection<TriggerWrite> writes, long sequence) {
         if (writes.isEmpty()) return;
         jdbc.batchUpdate("""

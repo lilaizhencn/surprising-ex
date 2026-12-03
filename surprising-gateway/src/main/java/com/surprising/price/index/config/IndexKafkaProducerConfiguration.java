@@ -6,10 +6,8 @@ import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.CooperativeStickyAssignor;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.*;
+import org.springframework.context.annotation.*;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
@@ -23,24 +21,20 @@ import org.springframework.util.backoff.FixedBackOff;
 public class IndexKafkaProducerConfiguration {
     @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String defaultBootstrapServers = "localhost:9092";
-
     @Bean
     public ProducerFactory<String, Object> indexProducerFactory(
             @Qualifier("gatewaySharedJsonProducerFactory") ProducerFactory<String, Object> shared) {
         return KafkaBootstrapServers.nonDisposableDelegate(shared);
     }
-
     @Bean
     public KafkaTemplate<String, Object> indexKafkaTemplate(
             @Qualifier("indexProducerFactory") ProducerFactory<String, Object> indexProducerFactory) {
         return new KafkaTemplate<>(indexProducerFactory);
     }
-
     @Bean
     public ConsumerFactory<String, String> indexAuditConsumerFactory(IndexPriceProperties properties) {
         return consumerFactory(properties, properties.getKafka().getGroupId() + "-audit-writer", "earliest");
     }
-
     @Bean
     public ConcurrentKafkaListenerContainerFactory<String, String> indexAuditKafkaListenerContainerFactory(
             @Qualifier("indexAuditConsumerFactory") ConsumerFactory<String, String> consumerFactory,
@@ -50,14 +44,10 @@ public class IndexKafkaProducerConfiguration {
         factory.setConcurrency(Math.max(1, properties.getKafka().getConcurrency()));
         factory.setBatchListener(true);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.BATCH);
-        factory.setCommonErrorHandler(new DefaultErrorHandler(
-                new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS)));
+        factory.setCommonErrorHandler(new DefaultErrorHandler(new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS)));
         return factory;
     }
-
-    private ConsumerFactory<String, String> consumerFactory(IndexPriceProperties properties,
-                                                             String groupId,
-                                                             String autoOffsetReset) {
+    private ConsumerFactory<String, String> consumerFactory(IndexPriceProperties properties, String groupId, String autoOffsetReset) {
         Map<String, Object> config = new HashMap<>();
         config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
                 KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));

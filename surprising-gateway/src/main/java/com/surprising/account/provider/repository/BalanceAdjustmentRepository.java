@@ -10,30 +10,23 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.*;
 import java.util.*;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 
 /** 只访问 account_balance_adjustments；请求先持久化，原始事后余额和时间由已提交回放补齐。 */
 @Repository
 public class BalanceAdjustmentRepository {
     private final JpaSqlOperations jdbcTemplate;
-
     public BalanceAdjustmentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void prepare(ProductLine product, UUID commandId, String adjustmentKind, Long adminUserId,
                         String adminUsername, long userId, String asset, long amountUnits, String referenceId, String reason) {
-        if (product == null || commandId == null || userId <= 0 || (adminUserId != null && adminUserId <= 0)
-                || (!"BASIC".equals(adjustmentKind) && !"PRODUCT".equals(adjustmentKind)))
-            throw new IllegalArgumentException("invalid balance adjustment identity");
+        Guards.rejectIf(product == null || commandId == null || userId <= 0 || (adminUserId != null && adminUserId <= 0) || (!"BASIC".equals(adjustmentKind) && !"PRODUCT".equals(adjustmentKind)), "invalid balance adjustment identity");
         List<Long> rows = jdbcTemplate.query("""
                 INSERT INTO account_balance_adjustments (product_line, command_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, reference_id, reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (product_line, command_id) DO UPDATE SET command_id = EXCLUDED.command_id
                 WHERE account_balance_adjustments.adjustment_kind = EXCLUDED.adjustment_kind AND account_balance_adjustments.user_id = EXCLUDED.user_id
                   AND account_balance_adjustments.asset = EXCLUDED.asset AND account_balance_adjustments.amount_units = EXCLUDED.amount_units
-                  AND account_balance_adjustments.reference_id = EXCLUDED.reference_id RETURNING adjustment_id""",
-                Long.class, product, commandId, adjustmentKind, adminUserId,
-                Guards.isBlank(adminUsername) ? null : adminUsername.trim(),
+                  AND account_balance_adjustments.reference_id = EXCLUDED.reference_id RETURNING adjustment_id""", Long.class, product, commandId, adjustmentKind, adminUserId, Guards.isBlank(adminUsername) ? null : adminUsername.trim(),
                 userId, asset, amountUnits, referenceId, adminUserId == null ? null : reason);
         if (rows.size() != 1) throw new AccountCommandRejectedException(CoreResultCode.IDEMPOTENCY_CONFLICT.name(), "conflicting balance adjustment reference");
     }

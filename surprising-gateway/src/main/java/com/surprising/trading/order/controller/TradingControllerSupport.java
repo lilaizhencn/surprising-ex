@@ -10,14 +10,10 @@ import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery
 import com.surprising.trading.order.repository.ProjectionReadResult;
 import com.surprising.trading.order.service.*;
 import java.util.Locale;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
+import java.util.concurrent.*;
 import java.util.function.Supplier;
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -26,22 +22,19 @@ import org.springframework.web.server.ResponseStatusException;
 public final class TradingControllerSupport {
     private TradingControllerSupport() {
     }
-
     public static EffectiveTradingFeeResponse effectiveFee(TradingFeeService service, long userId,
                                                            String instrumentId, long instrumentChangeId,
                                                            String headerProductLine, String queryProductLine) {
         try {
             String normalized = normalizeOptionalSymbol(instrumentId);
             Guards.requireNonNull(normalized, "instrumentId is required");
-            return service.effectiveFee(userId, normalized, instrumentChangeId,
-                    productLine(queryProductLine, headerProductLine));
+            return service.effectiveFee(userId, normalized, instrumentChangeId, productLine(queryProductLine, headerProductLine));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     public static LeverageSettingResponse setLeverage(LeverageService service, LeverageSettingRequest request,
                                                       String headerProductLine, String queryProductLine) {
         try {
@@ -59,10 +52,8 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     public static LeverageSettingResponse getLeverage(LeverageService service, long userId, String instrumentId,
-                                                      MarginMode marginMode, String headerProductLine,
-                                                      String queryProductLine) {
+                                                      MarginMode marginMode, String headerProductLine, String queryProductLine) {
         try {
             return service.get(userId, instrumentId, marginMode, productLine(queryProductLine, headerProductLine));
         } catch (OrderCommandRejectedException rejected) {
@@ -73,29 +64,23 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-
     public static ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
         if (Guards.isBlank(value)) { return null; }
         return ProductLine.requireExternalCode(value);
     }
-
     public static String normalizeOptionalSymbol(String instrumentId) {
         if (Guards.isBlank(instrumentId)) { return null; }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
-
     public static ActiveOrderPageQuery activePage(int limit, String cursor) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         return new ActiveOrderPageQuery(limit, AdminCursorPage.decodeIdCursor("core-open:v1:", cursor));
     }
-
     public static String activeInstrument(String instrumentId) { return normalizeOptionalSymbol(instrumentId); }
-
     public static <T> T call(Supplier<T> action) { return callWithState(action, HttpStatus.NOT_FOUND); }
-
     public static <T> T callWithState(Supplier<T> action, HttpStatus illegalStateStatus) {
         try {
             return action.get();
@@ -109,7 +94,6 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex);
         }
     }
-
     public static <T> T callUnavailable(Supplier<T> action, String unavailableMessage) {
         try {
             return action.get();
@@ -119,7 +103,6 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, unavailableMessage, ex);
         }
     }
-
     public static <T> CompletionStage<T> callAsync(Supplier<CompletionStage<T>> action, HttpStatus illegalStateStatus) {
         try {
             return mapAsyncFailure(action.get(), illegalStateStatus);
@@ -129,7 +112,6 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex);
         }
     }
-
     public static <T> CompletionStage<T> mapAsyncFailure(CompletionStage<T> stage, HttpStatus illegalStateStatus) {
         CompletableFuture<T> mapped = new CompletableFuture<>();
         stage.whenComplete((value, failure) -> {
@@ -140,18 +122,15 @@ public final class TradingControllerSupport {
             Throwable cause = failure;
             while (cause instanceof CompletionException && cause.getCause() != null) { cause = cause.getCause(); }
             if (cause instanceof IllegalArgumentException) {
-                mapped.completeExceptionally(
-                        new ResponseStatusException(HttpStatus.BAD_REQUEST, cause.getMessage(), cause));
+                mapped.completeExceptionally(new ResponseStatusException(HttpStatus.BAD_REQUEST, cause.getMessage(), cause));
             } else if (cause instanceof IllegalStateException) {
-                mapped.completeExceptionally(
-                        new ResponseStatusException(illegalStateStatus, cause.getMessage(), cause));
+                mapped.completeExceptionally(new ResponseStatusException(illegalStateStatus, cause.getMessage(), cause));
             } else {
                 mapped.completeExceptionally(cause);
             }
         });
         return mapped;
     }
-
     public static ResponseEntity<OrderCommandReceipt> commandResponse(OrderCommandReceipt receipt) {
         HttpStatus status = switch (receipt.code()) {
             case "IDEMPOTENCY_CONFLICT" -> HttpStatus.CONFLICT;
@@ -164,7 +143,6 @@ public final class TradingControllerSupport {
         };
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(receipt);
     }
-
     private static ResponseStatusException conflict(OrderCommandRejectedException rejected) {
         var response = new ResponseStatusException(HttpStatus.CONFLICT, rejected.getMessage(), rejected);
         response.getBody().setProperty("code", rejected.code().name());

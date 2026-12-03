@@ -1,33 +1,20 @@
 package com.surprising.candlestick.api.model;
 
 import com.surprising.trading.api.utils.Guards;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 public final class CandlestickApiModels {
     private CandlestickApiModels() {}
-
     public enum CandlePeriod {
-        M1("1m", Duration.ofMinutes(1)),
-        M3("3m", Duration.ofMinutes(3)),
-        M5("5m", Duration.ofMinutes(5)),
-        M15("15m", Duration.ofMinutes(15)),
-        M30("30m", Duration.ofMinutes(30)),
-        H1("1h", Duration.ofHours(1)),
-        H2("2h", Duration.ofHours(2)),
-        H4("4h", Duration.ofHours(4)),
-        H6("6h", Duration.ofHours(6)),
-        H12("12h", Duration.ofHours(12)),
-        D1("1d", Duration.ofDays(1)),
-        W1("1w", Duration.ofDays(7));
+        M1("1m", Duration.ofMinutes(1)), M3("3m", Duration.ofMinutes(3)), M5("5m", Duration.ofMinutes(5)),
+        M15("15m", Duration.ofMinutes(15)), M30("30m", Duration.ofMinutes(30)), H1("1h", Duration.ofHours(1)),
+        H2("2h", Duration.ofHours(2)), H4("4h", Duration.ofHours(4)), H6("6h", Duration.ofHours(6)), H12("12h", Duration.ofHours(12)),
+        D1("1d", Duration.ofDays(1)), W1("1w", Duration.ofDays(7));
         private final String code;
         private final Duration duration;
         CandlePeriod(String code, Duration duration) {
@@ -50,37 +37,15 @@ public final class CandlestickApiModels {
                     .orElseThrow(() -> new IllegalArgumentException("Unsupported candle period: " + code));
         }
     }
-
-    public record CandleQueryResponse(
-            String instrumentId,
-            String period,
-            int limit,
-            List<CandleResponse> candles) {
+    public record CandleQueryResponse(String instrumentId, String period, int limit, List<CandleResponse> candles) {
     }
-
-    public record CandleResponse(
-            String instrumentId,
-            String period,
-            Instant openTime,
-            Instant closeTime,
-            BigDecimal openPrice,
-            BigDecimal highPrice,
-            BigDecimal lowPrice,
-            BigDecimal closePrice,
-            BigDecimal baseVolume,
-            BigDecimal quoteVolume,
-            long tradeCount,
-            String firstTradeId,
-            String lastTradeId,
-            Long firstSequence,
-            Long lastSequence,
-            CandleStatus status,
+    public record CandleResponse(String instrumentId, String period, Instant openTime, Instant closeTime, BigDecimal openPrice,
+            BigDecimal highPrice, BigDecimal lowPrice, BigDecimal closePrice, BigDecimal baseVolume, BigDecimal quoteVolume,
+            long tradeCount, String firstTradeId, String lastTradeId, Long firstSequence, Long lastSequence, CandleStatus status,
             Instant updatedAt) {
     }
-
     public enum CandleStatus {
-        PARTIAL,
-        CLOSED
+        PARTIAL, CLOSED
     }
 
     /**
@@ -90,27 +55,10 @@ public final class CandlestickApiModels {
      * latest snapshot to subscribed clients. {@code status=PARTIAL} means the candle is still open;
      * {@code status=CLOSED} means the time bucket has ended.</p>
      */
-    public record CandleUpdatedEvent(
-            String instrumentId,
-            String period,
-            Instant openTime,
-            Instant closeTime,
-            BigDecimal openPrice,
-            BigDecimal highPrice,
-            BigDecimal lowPrice,
-            BigDecimal closePrice,
-            BigDecimal baseVolume,
-            BigDecimal quoteVolume,
-            long tradeCount,
-            String firstTradeId,
-            String lastTradeId,
-            Long firstSequence,
-            Long lastSequence,
-            CandleStatus status,
-            Instant eventTime,
-            Instant emittedAt,
-            Integer sourcePartition,
-            Long sourceOffset) {
+    public record CandleUpdatedEvent(String instrumentId, String period, Instant openTime, Instant closeTime, BigDecimal openPrice,
+            BigDecimal highPrice, BigDecimal lowPrice, BigDecimal closePrice, BigDecimal baseVolume, BigDecimal quoteVolume,
+            long tradeCount, String firstTradeId, String lastTradeId, Long firstSequence, Long lastSequence, CandleStatus status,
+            Instant eventTime, Instant emittedAt, Integer sourcePartition, Long sourceOffset) {
     }
 
     /**
@@ -129,8 +77,7 @@ public final class CandlestickApiModels {
             @NotNull @Positive BigDecimal price,
             @NotNull @Positive BigDecimal quantity,
             @NotNull TradeSide side,
-            String makerOrderId,
-            String takerOrderId) {
+            String makerOrderId, String takerOrderId) {
         /**
          * Stable idempotency key used by the RocksDB dedupe state store.
          */
@@ -139,10 +86,7 @@ public final class CandlestickApiModels {
             return "sequence:" + sequence;
         }
     }
-
     public enum TradeSide {
-        BUY,
-        SELL,
-        UNKNOWN
+        BUY, SELL, UNKNOWN
     }
 }

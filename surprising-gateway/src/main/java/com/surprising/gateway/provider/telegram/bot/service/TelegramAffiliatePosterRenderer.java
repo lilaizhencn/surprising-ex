@@ -15,7 +15,6 @@ import javax.imageio.ImageIO;
 /** 与 Web 端 {@code posterGenerator.ts} 保持 1:1 视觉与数据结构一致的 900x1360 专属邀请函海报渲染器。 */
 final class TelegramAffiliatePosterRenderer {
     static final int WIDTH = 900, HEIGHT = 1360, QR_SIZE = 248;
-
     private static final Color GOLD = new Color(0xf5, 0xc4, 0x51);
     private static final Color GOLD_LIGHT = new Color(0xf9, 0xdf, 0xa0);
     private static final Color SLATE_50 = new Color(0xf8, 0xfa, 0xfc);
@@ -24,9 +23,7 @@ final class TelegramAffiliatePosterRenderer {
     private static final String SANS = pickFont("PingFang SC", "Noto Sans CJK SC", "Noto Sans SC",
             "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", "Helvetica Neue", "Inter", Font.SANS_SERIF);
     private static final String MONO = pickFont("JetBrains Mono", "SF Mono", "Menlo", "DejaVu Sans Mono", Font.MONOSPACED);
-
     private TelegramAffiliatePosterRenderer() {}
-
     static byte[] renderPng(String inviteCode, String inviteLink, double rebateRatePercent,
                             long userId, BufferedImage qrImage) throws IOException {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
@@ -49,7 +46,6 @@ final class TelegramAffiliatePosterRenderer {
         ImageIO.write(image, "PNG", out);
         return out.toByteArray();
     }
-
     private static void drawBackground(Graphics2D g) {
         g.setPaint(new LinearGradientPaint(0f, 0f, WIDTH, HEIGHT, new float[]{0f, 0.5f, 1f},
                 new Color[]{new Color(0x07, 0x09, 0x12), new Color(0x0d, 0x13, 0x24), new Color(0x07, 0x09, 0x10)}));
@@ -64,7 +60,6 @@ final class TelegramAffiliatePosterRenderer {
         g.setStroke(new BasicStroke(1.5f));
         g.draw(new RoundRectangle2D.Double(32, 32, WIDTH - 64, HEIGHT - 64, 56, 56));
     }
-
     private static void drawHeaderAndHeadline(Graphics2D g) {
         text(g, "AETERN", 76, 108, SANS, Font.BOLD, 28, GOLD);
         box(g, WIDTH - 296, 76, 220, 42, 42, new Color(245, 196, 81, 36), new Color(245, 196, 81, 115), 1.5f);
@@ -73,7 +68,6 @@ final class TelegramAffiliatePosterRenderer {
         text(g, "数字资产交易体验", 76, 290, SANS, Font.BOLD, 54, GOLD);
         text(g, "低延迟撮合 · 全产品线覆盖 · 透明资产托管", 76, 344, SANS, Font.PLAIN, 22, SLATE_400);
     }
-
     private static void drawPillars(Graphics2D g, String rateLabel) {
         String[][] pillars = {{"微秒级撮合", "Aeron 确定性核心引擎"}, {"全产品矩阵", "现货 / 永续 / 交割 / 期权"}, {"专属返佣", "最高 " + rateLabel + "% 手续费回馈"}};
         for (int i = 0; i < pillars.length; i++) {
@@ -83,7 +77,6 @@ final class TelegramAffiliatePosterRenderer {
             text(g, pillars[i][1], x + 22, y + 92, SANS, Font.PLAIN, 16, SLATE_300);
         }
     }
-
     private static void drawInviteCodeCard(Graphics2D g, String inviteCode, long userId) {
         Paint grad = new GradientPaint(76f, 584f, new Color(245, 196, 81, 36), WIDTH - 76f, 820f, new Color(45, 212, 191, 20));
         box(g, 76, 584, WIDTH - 152, 236, 44, grad, new Color(245, 196, 81, 115), 1.5f);
@@ -91,7 +84,6 @@ final class TelegramAffiliatePosterRenderer {
         centered(g, inviteCode, WIDTH / 2, 732, MONO, Font.BOLD, 66, Color.WHITE);
         centered(g, "邀请人 UID " + userId + " · 注册即享专属返佣权益", WIDTH / 2, 784, SANS, Font.PLAIN, 18, GOLD_LIGHT);
     }
-
     private static void drawBottomQrCard(Graphics2D g, String inviteLink, BufferedImage qrImage) {
         box(g, 76, 872, WIDTH - 152, 404, 48, new Color(15, 23, 42, 224), new Color(255, 255, 255, 31), 1.2f);
         int qrX = 116, qrY = 950;
@@ -107,12 +99,10 @@ final class TelegramAffiliatePosterRenderer {
         String clipped = inviteLink.length() > 36 ? inviteLink.substring(0, 33) + "..." : inviteLink;
         text(g, clipped, tx + 18, 1160, MONO, Font.PLAIN, 16, new Color(0x5e, 0xea, 0xd4));
     }
-
     private static void fillGlow(Graphics2D g, float cx, float cy, float r, Color inner, Color outer) {
         g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy), r, new float[]{0f, 1f}, new Color[]{inner, outer}));
         g.fillRect(0, 0, WIDTH, HEIGHT);
     }
-
     private static void box(Graphics2D g, double x, double y, double w, double h, double arc, Paint fill, Color stroke, float sw) {
         RoundRectangle2D rect = new RoundRectangle2D.Double(x, y, w, h, arc, arc);
         g.setPaint(fill);
@@ -121,23 +111,19 @@ final class TelegramAffiliatePosterRenderer {
         g.setStroke(new BasicStroke(sw));
         g.draw(rect);
     }
-
     private static void text(Graphics2D g, String s, int x, int y, String font, int style, int size, Color color) {
         g.setColor(color);
         g.setFont(new Font(font, style, size));
         g.drawString(s, x, y);
     }
-
     private static void centered(Graphics2D g, String s, int cx, int y, String font, int style, int size, Color color) {
         g.setColor(color);
         g.setFont(new Font(font, style, size));
         g.drawString(s, cx - g.getFontMetrics().stringWidth(s) / 2, y);
     }
-
     static String formatPercent(double value) {
         return !Double.isFinite(value) || value <= 0d ? "0" : BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
-
     private static String pickFont(String... candidates) {
         try {
             Set<String> available = new HashSet<>(Arrays.asList(

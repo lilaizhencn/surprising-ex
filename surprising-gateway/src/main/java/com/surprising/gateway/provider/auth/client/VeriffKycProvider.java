@@ -7,26 +7,22 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 @Component
 public class VeriffKycProvider implements KycProvider {
     private final GatewayProperties properties;
     private final ObjectMapper mapper;
     private final HttpClient http;
-
     public VeriffKycProvider(GatewayProperties properties, ObjectMapper mapper) {
         this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
     }
-
     @Autowired
     public VeriffKycProvider(GatewayProperties properties, ObjectMapper mapper, HttpClient http) {
         this.properties = properties;
@@ -34,7 +30,6 @@ public class VeriffKycProvider implements KycProvider {
         this.http = http;
     }
     @Override public String code() { return "VERIFF"; }
-
     @Override public KycProviderSession start(long userId, KycSubmissionRequest request, List<KycDocument> documents) {
         var config = properties.getKyc();
         if (config.isSimulationEnabled()) return new KycProviderSession(code(), "SIM-VERIFF-" + userId + "-" + Instant.now().toEpochMilli(), null, null, "PENDING", true);
@@ -59,16 +54,12 @@ public class VeriffKycProvider implements KycProvider {
             return new KycProviderSession(code(), id, null, url, "PENDING", false);
         } catch (Exception ex) { throw new IllegalStateException("Veriff session creation failed", ex); }
     }
-
     @Override public Optional<KycProviderResult> verifyCallback(Map<String, String> headers, byte[] body) {
         if (properties.getKyc().isSimulationEnabled()) return Optional.empty();
         var conf = properties.getKyc().getVeriff();
         String client = SumsubKycProvider.header(headers, "x-auth-client");
         String signature = SumsubKycProvider.header(headers, "x-hmac-signature");
-        if (!SumsubKycProvider.constantTimeEquals(client, conf.getApiKey())
-                || !SumsubKycProvider.constantTimeEquals(signature, SumsubKycProvider.hmac(conf.getSharedSecret(), "HmacSHA256", body))) {
-            throw new IllegalArgumentException("invalid Veriff webhook signature");
-        }
+        Guards.rejectIf(!SumsubKycProvider.constantTimeEquals(client, conf.getApiKey()) || !SumsubKycProvider.constantTimeEquals(signature, SumsubKycProvider.hmac(conf.getSharedSecret(), "HmacSHA256", body)), "invalid Veriff webhook signature");
         try {
             JsonNode root = mapper.readTree(body);
             JsonNode verification = root.path("verification");
@@ -89,7 +80,6 @@ public class VeriffKycProvider implements KycProvider {
                     reason.isBlank() ? null : reason, Instant.parse(verification.path("decisionTime").asString("")), null, expiry));
         } catch (Exception ex) { throw new IllegalArgumentException("invalid Veriff webhook body", ex); }
     }
-
     @Override public KycProviderSession refreshSession(KycProfile profile, String redirectUrl) {
         URI uri = redirectUrl == null ? null : URI.create(redirectUrl);
         Guards.rejectStateIf(uri == null || !"https".equals(uri.getScheme()) || uri.getHost() == null, "the Veriff verification session cannot be resumed");

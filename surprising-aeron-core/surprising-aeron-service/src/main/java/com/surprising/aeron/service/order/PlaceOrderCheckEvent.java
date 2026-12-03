@@ -35,7 +35,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
     private FeePolicyBook decisionPolicies;
     private long decisionTimestamp;
     private volatile boolean matcherConsumed;
-
     public void prepareDecision(com.surprising.aeron.protocol.PlaceOrderCommand intent,
             com.surprising.aeron.service.instrument.CoreInstrument instrument, int symbolId,
             com.surprising.aeron.service.market.MarkPrice mark, FeePolicyBook policies, long timestamp) {
@@ -45,17 +44,9 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         decisionPolicies = policies;
         decisionTimestamp = timestamp;
     }
-
-    public PlaceOrderCheckEvent prepare(long coreSequence, long userId, UUID commandId,
-                                SystemFunds.SettlementStatus settlementStatus,
-                                int assetId, int laneId,
-                                AccountBook accountBook, IdIndex identities,
-                                long timestamp, long position) {
-        if (timestamp < 0 || position < 0 || coreSequence <= 0 || userId <= 0 || intent() == null || commandId == null
-                || symbolId() < 0 || assetId < 0 || settlementStatus == null
-                || laneId < 0 || accountBook == null) {
-            throw new IllegalArgumentException("invalid place admission event");
-        }
+    public PlaceOrderCheckEvent prepare(long coreSequence, long userId, UUID commandId, SystemFunds.SettlementStatus settlementStatus,
+                                int assetId, int laneId, AccountBook accountBook, IdIndex identities, long timestamp, long position) {
+        CoreGuards.rejectIf(timestamp < 0 || position < 0 || coreSequence <= 0 || userId <= 0 || intent() == null || commandId == null || symbolId() < 0 || assetId < 0 || settlementStatus == null || laneId < 0 || accountBook == null, "invalid place admission event");
         this.coreSequence = coreSequence;
         this.timestamp = timestamp;
         this.position = position;
@@ -73,7 +64,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         matcherConsumed = false;
         return this;
     }
-
     @Override
     public void clear() {
         CoreGuards.rejectStateIf(!complete(), "cannot recycle an incomplete place admission");
@@ -88,7 +78,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         decisionTimestamp = 0;
         matcherConsumed = false;
     }
-
     public void execute(AccountPartition lane) {
         CoreGuards.rejectStateIf(lane.laneId() != accountBook.topology().accountLaneId(userId), "place admission reached the wrong Account Lane");
         long preparedClientKey = 0;
@@ -99,13 +88,11 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                 boolean fundingInProgress = settlementStatus.fundingInProgress();
                 if (!resolvedOrderInitialized()) OrderCheckService.resolvePrepared(
                             this, decisionMark, decisionPolicies, userId, decisionTimestamp, lifecycleSettled);
-                preparedClientKey = IdIndex.clientKeyValue(
-                        identities.prepareClientKeyInLane(lane, userId, clientOrderId()));
+                preparedClientKey = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, userId, clientOrderId()));
                 long positionKey = identities.findPositionKeyValueInLane(lane, userId, instrument(), positionSide());
                 int symbolId = symbolId();
                 long requiredReservation = OrderCheckService.requiredReservationPrepared(
-                        accountBook, lane, userId, this, openInterestSteps,
-                        preparedClientKey, positionKey,
+                        accountBook, lane, userId, this, openInterestSteps, preparedClientKey, positionKey,
                         lifecycleSettled, fundingInProgress);
                 Position currentPosition = positionKey == 0 ? null : lane.position(positionKey);
                 if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
@@ -133,7 +120,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         completed = true;
         completionRuntime.publishPlaceOrderCheckReady(laneId, coreSequence);
     }
-
     public void discard() {
         CoreGuards.rejectStateIf(complete(), "completed place admission must be collected");
         clearBaseOrderCheck();
@@ -149,15 +135,11 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         laneId = 0;
         matcherConsumed = false;
     }
-
     public void awaitMatcherReceipt(TradeSettlement target) {
         CoreGuards.rejectIf(target == null, "place admission target is required");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         while (!completed) {
-            if (System.nanoTime() >= deadline) {
-                throw new IllegalStateException("timed out waiting for place admission sequence="
-                        + coreSequence + " lane=" + laneId);
-            }
+            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "timed out waiting for place admission sequence=" + coreSequence + " lane=" + laneId);
             Thread.onSpinWait();
             CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "place admission wait was interrupted");
         }
@@ -173,19 +155,15 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         // 消费位发布后，Owner 可以回收本事件，不再访问事件字段。
         matcherConsumed = true;
     }
-
     public boolean matcherConsumed() { return matcherConsumed; }
-
     public void cancelMatcherWait() {
         CoreGuards.rejectStateIf(!complete() || matcherConsumed, "invalid matcher admission cancellation");
         matcherConsumed = true;
     }
-
     public ResolvedPlaceOrder resolvedOrder() {
         CoreGuards.rejectStateIf(!complete() || !resolvedOrderInitialized() || rejection != null, "place admission is not accepted");
         return this;
     }
-
     public ResolvedPlaceOrder matchingOrder() {
         CoreGuards.rejectStateIf(intent() == null, "place admission is not prepared");
         return this;

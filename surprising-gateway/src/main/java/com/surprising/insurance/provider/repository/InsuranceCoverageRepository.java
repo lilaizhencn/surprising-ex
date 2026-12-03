@@ -13,9 +13,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class InsuranceCoverageRepository {
     private final JpaSqlOperations jdbcTemplate;
-
     public InsuranceCoverageRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void insertCompleted(long coverageId, String accountType, CoreLiquidationProjection deficit,
                                 long coveredUnits, long remainingDeficit, Instant now) {
         String cmdId = "AERON:" + deficit.liquidationId();
@@ -25,9 +23,7 @@ public class InsuranceCoverageRepository {
                     remaining_deficit_units, reserve_command_id, finalize_command_id,
                     status, reason, completed_at, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AERON_LIQUIDATION_COVERAGE', ?, ?, ?)
-                ON CONFLICT (finalize_command_id) DO NOTHING""",
-                coverageId, accountType, deficit.userId(), deficit.asset(), deficit.deficitUnits(),
-                coveredUnits, remainingDeficit, cmdId, cmdId,
+                ON CONFLICT (finalize_command_id) DO NOTHING""", coverageId, accountType, deficit.userId(), deficit.asset(), deficit.deficitUnits(), coveredUnits, remainingDeficit, cmdId, cmdId,
                 remainingDeficit == 0 ? "COVERED" : "PARTIALLY_COVERED", now, now, now);
         Guards.rejectStateIf(inserted != 0 && inserted != 1, "failed to write Aeron insurance coverage audit");
     }

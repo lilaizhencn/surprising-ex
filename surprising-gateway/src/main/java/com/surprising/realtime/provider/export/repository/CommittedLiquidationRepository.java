@@ -3,6 +3,7 @@ package com.surprising.realtime.provider.export.repository;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,21 +14,15 @@ import org.springframework.stereotype.Repository;
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedLiquidationRepository {
     private final JpaSqlOperations jdbc;
-
     public CommittedLiquidationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-
     public void persist(ProductLine product, List<LiquidationChange> changes) {
         if (changes.isEmpty()) return;
         var latest = new LinkedHashMap<Long, LiquidationChange>();
         for (var change : changes) {
             var value = change.state();
-            if (product == null || value == null || !value.contractTypeCode().equals(product.contractTypeCode())
-                    || change.logPosition() <= 0 || change.occurredAt() <= 0)
-                throw new IllegalArgumentException("invalid committed liquidation");
+            Guards.rejectIf(product == null || value == null || !value.contractTypeCode().equals(product.contractTypeCode()) || change.logPosition() <= 0 || change.occurredAt() <= 0, "invalid committed liquidation");
             var prior = latest.put(value.liquidationId(), change);
-            if (prior != null && (!sameIdentity(prior.state(), value) || prior.logPosition() > change.logPosition()
-                    || (prior.logPosition() == change.logPosition() && (prior.occurredAt() != change.occurredAt() || !sameState(prior.state(), value)))))
-                throw new IllegalStateException("conflicting committed liquidation batch");
+            Guards.rejectStateIf(prior != null && (!sameIdentity(prior.state(), value) || prior.logPosition() > change.logPosition() || (prior.logPosition() == change.logPosition() && (prior.occurredAt() != change.occurredAt() || !sameState(prior.state(), value)))), "conflicting committed liquidation batch");
         }
         jdbc.batchUpdate("""
                 INSERT INTO trading_liquidations(product_line,liquidation_id,user_id,instrument_id,asset,margin_mode,position_side,
@@ -41,8 +36,7 @@ public class CommittedLiquidationRepository {
                 WHERE trading_liquidations.cluster_position<EXCLUDED.cluster_position
                   AND trading_liquidations.user_id=EXCLUDED.user_id AND trading_liquidations.instrument_id=EXCLUDED.instrument_id
                   AND trading_liquidations.asset=EXCLUDED.asset AND trading_liquidations.margin_mode=EXCLUDED.margin_mode
-                  AND trading_liquidations.position_side=EXCLUDED.position_side""",
-                latest.values(), 256, (s, change) -> {
+                  AND trading_liquidations.position_side=EXCLUDED.position_side""", latest.values(), 256, (s, change) -> {
                     var v = change.state();
                     s.setString(1, product.name()); s.setLong(2, v.liquidationId()); s.setLong(3, v.userId());
                     s.setString(4, v.instrumentId()); s.setString(5, v.settleAsset());
@@ -53,12 +47,10 @@ public class CommittedLiquidationRepository {
                     s.setLong(14, change.logPosition()); s.setLong(15, change.occurredAt());
                 });
     }
-
     private static boolean sameIdentity(LiquidationOrder a, LiquidationOrder b) {
         return a.userId() == b.userId() && a.instrumentId().equals(b.instrumentId())
                 && a.settleAsset().equals(b.settleAsset()) && a.marginMode() == b.marginMode() && a.positionSide() == b.positionSide();
     }
-
     private static boolean sameState(LiquidationOrder a, LiquidationOrder b) {
         return a.signedQuantitySteps() == b.signedQuantitySteps() && a.closeQuantitySteps() == b.closeQuantitySteps()
                 && a.executionPriceTicks() == b.executionPriceTicks() && a.liquidationFeeRatePpm() == b.liquidationFeeRatePpm()

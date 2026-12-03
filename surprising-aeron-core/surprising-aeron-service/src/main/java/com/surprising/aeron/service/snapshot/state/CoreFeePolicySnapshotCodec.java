@@ -16,7 +16,6 @@ public final class CoreFeePolicySnapshotCodec {
     private static final int VERSION = 1;
     private static final int FIXED_LENGTH = Long.BYTES * 7 + Integer.BYTES + Byte.BYTES + Short.BYTES;
     private static final int TAIL_LENGTH = Long.BYTES * 4 + Integer.BYTES + Byte.BYTES;
-
     public static byte[] encode(Map<Long, CoreFeePolicyState> policies) {
         byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(policies).values(), policy ->
                 new SnapshotFields.Writer().number(1, policy.policyId()).number(2, policy.policyRevision())
@@ -26,7 +25,6 @@ public final class CoreFeePolicySnapshotCodec {
                         .number(9, policy.effectiveFromEpochMillis()).number(10, policy.expireAtEpochMillis()).encode()).encode();
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(2).put(fields).array();
     }
-
     private static Map<Long, CoreFeePolicyState> decodeFields(byte[] payload) {
         Map<Long, CoreFeePolicyState> policies = new TreeMap<>();
         var root = new SnapshotFields.Reader(java.util.Arrays.copyOfRange(payload, 4, payload.length));
@@ -40,7 +38,6 @@ public final class CoreFeePolicySnapshotCodec {
             return java.util.Collections.unmodifiableMap(policies);
         } catch (IllegalArgumentException invalid) { throw new ProtocolException("invalid fee policy snapshot", invalid); }
     }
-
     public static Map<Long, CoreFeePolicyState> decode(byte[] payload) {
         if (payload == null || payload.length < Integer.BYTES * 2) {
             throw new ProtocolException("truncated fee policy snapshot");
@@ -74,7 +71,6 @@ public final class CoreFeePolicySnapshotCodec {
         if (buffer.hasRemaining()) throw new ProtocolException("fee policy snapshot has trailing bytes");
         return java.util.Collections.unmodifiableMap(policies);
     }
-
     private static boolean readBoolean(ByteBuffer buffer) {
         byte value = buffer.get();
         if (value != 0 && value != 1) throw new ProtocolException("invalid fee policy snapshot active flag");

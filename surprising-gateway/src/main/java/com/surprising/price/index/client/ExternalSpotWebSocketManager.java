@@ -9,8 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -18,20 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.event.ContextRefreshedEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.beans.factory.annotation.*;
+import org.springframework.context.event.*;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.TaskScheduler;
@@ -49,19 +39,13 @@ public class ExternalSpotWebSocketManager {
     private final AtomicReference<ScheduledFuture<?>> healthCheckFuture = new AtomicReference<>();
     private final Map<String, WsSession> sessions = new ConcurrentHashMap<>();
     private volatile boolean running;
-
-    public ExternalSpotWebSocketManager(IndexPriceProperties properties,
-                                        IndexInstrumentConfigService indexInstrumentConfigService,
-                                        ExternalSpotPriceClient externalSpotPriceClient,
-                                        LatestSourceQuoteStore latestSourceQuoteStore) {
+    public ExternalSpotWebSocketManager(IndexPriceProperties properties, IndexInstrumentConfigService indexInstrumentConfigService,
+                                        ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore) {
         this(properties, indexInstrumentConfigService, externalSpotPriceClient, latestSourceQuoteStore, null);
     }
-
     @Autowired
-    public ExternalSpotWebSocketManager(IndexPriceProperties properties,
-                                        IndexInstrumentConfigService indexInstrumentConfigService,
-                                        ExternalSpotPriceClient externalSpotPriceClient,
-                                        LatestSourceQuoteStore latestSourceQuoteStore,
+    public ExternalSpotWebSocketManager(IndexPriceProperties properties, IndexInstrumentConfigService indexInstrumentConfigService,
+                                        ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore,
                                         @Qualifier("taskScheduler") TaskScheduler taskScheduler) {
         this.properties = properties;
         if (indexInstrumentConfigService != null) { this.configServices.add(indexInstrumentConfigService); }
@@ -69,37 +53,29 @@ public class ExternalSpotWebSocketManager {
         this.latestSourceQuoteStore = latestSourceQuoteStore;
         this.taskScheduler = taskScheduler;
     }
-
-    public ExternalSpotWebSocketManager(IndexPriceProperties properties,
-                                        ExternalSpotPriceClient externalSpotPriceClient,
-                                        LatestSourceQuoteStore latestSourceQuoteStore,
-                                        TaskScheduler taskScheduler) {
+    public ExternalSpotWebSocketManager(IndexPriceProperties properties, ExternalSpotPriceClient externalSpotPriceClient,
+                                        LatestSourceQuoteStore latestSourceQuoteStore, TaskScheduler taskScheduler) {
         this(properties, null, externalSpotPriceClient, latestSourceQuoteStore, taskScheduler);
     }
-
     public void registerConfigService(IndexInstrumentConfigService service) {
         if (service != null) { configServices.add(service); }
     }
-
     @Order(Ordered.LOWEST_PRECEDENCE)
     @EventListener(ContextRefreshedEvent.class)
     public void start() {
         running = true;
         if (!refreshAndSchedule()) { log.info("No external spot WebSocket sources configured"); }
     }
-
     private void ensureHealthCheckScheduled() {
         if (taskScheduler == null || healthCheckFuture.get() != null) return;
         long intervalMs = Math.max(1000L, properties.getWebSocket().getHealthCheckInterval().toMillis());
         ScheduledFuture<?> scheduled = taskScheduler.scheduleAtFixedRate(this::checkIdleSessions, Duration.ofMillis(intervalMs));
         if (!healthCheckFuture.compareAndSet(null, scheduled)) { scheduled.cancel(false); }
     }
-
     public void refreshConnections() {
         if (!running) return;
         refreshAndSchedule();
     }
-
     private boolean refreshAndSchedule() {
         Map<String, List<TrackedSource>> grouped = properties.getWebSocket().isEnabled() ? groupedSources() : Map.of();
         refreshConnections(grouped);
@@ -109,20 +85,16 @@ public class ExternalSpotWebSocketManager {
         }
         return false;
     }
-
     public List<WebSocketHealth> health() {
         long now = System.currentTimeMillis();
         return sessions.values().stream()
-                .map(session -> new WebSocketHealth(session.url, session.sources().size(),
-                        session.webSocket.get() != null,
-                        Math.max(0L, now - session.lastFrameEpochMillis.get()),
-                        session.reconnectAttempts.get(), session.sources().stream()
+                .map(session -> new WebSocketHealth(session.url, session.sources().size(), session.webSocket.get() != null,
+                        Math.max(0L, now - session.lastFrameEpochMillis.get()), session.reconnectAttempts.get(), session.sources().stream()
                                 .map(source -> new WebSocketSourceHealth(source.instrumentId(), source.source().getName(),
                                         "PUBLIC_WEBSOCKET"))
                                 .toList()))
                 .toList();
     }
-
     @PreDestroy
     public void stop() {
         running = false;
@@ -137,7 +109,6 @@ public class ExternalSpotWebSocketManager {
         HttpClient client = httpClient;
         if (client != null) client.shutdownNow();
     }
-
     private HttpClient httpClient() {
         HttpClient client = httpClient;
         if (client != null) return client;
@@ -151,7 +122,6 @@ public class ExternalSpotWebSocketManager {
             return httpClient;
         }
     }
-
     private Map<String, List<TrackedSource>> groupedSources() {
         Map<String, List<TrackedSource>> grouped = new LinkedHashMap<>();
         for (IndexInstrumentConfigService configService : configServices) {
@@ -166,7 +136,6 @@ public class ExternalSpotWebSocketManager {
         }
         return grouped;
     }
-
     private void refreshConnections(Map<String, List<TrackedSource>> grouped) {
         sessions.forEach((url, session) -> {
             if (!grouped.containsKey(url) && sessions.remove(url, session)) {
@@ -195,7 +164,6 @@ public class ExternalSpotWebSocketManager {
             }
         });
     }
-
     private void connect(WsSession session) {
         synchronized (session) {
             if (!running || !properties.getWebSocket().isEnabled() || sessions.get(session.url) != session
@@ -225,9 +193,7 @@ public class ExternalSpotWebSocketManager {
                     });
         }
     }
-
     private void scheduleReconnect(WsSession session, String reason) { scheduleReconnect(session, reason, null); }
-
     private void scheduleReconnect(WsSession session, String reason, SourceWebSocketListener expected) {
         // Lifecycle transitions are infrequent. The check and retirement must be atomic with
         // installing a successor; normal quote parsing needs no lifecycle lock.
@@ -252,7 +218,6 @@ public class ExternalSpotWebSocketManager {
             }
         }
     }
-
     private long reconnectDelayMillis(int attempt) {
         long initial = Math.max(250L, properties.getWebSocket().getReconnectInitialDelay().toMillis());
         long max = Math.max(initial, properties.getWebSocket().getReconnectMaxDelay().toMillis());
@@ -264,7 +229,6 @@ public class ExternalSpotWebSocketManager {
         long jitter = ThreadLocalRandom.current().nextLong(0, Math.min(1000L, initial) + 1);
         return Math.min(max, delay + jitter);
     }
-
     void checkIdleSessions() {
         if (!running) { return; }
         long now = System.currentTimeMillis();
@@ -280,7 +244,6 @@ public class ExternalSpotWebSocketManager {
             }
         });
     }
-
     private void handlePayload(WsSession session, String payload) {
         if (!running || !properties.getWebSocket().isEnabled() || sessions.get(session.url) != session) return;
         Instant receivedAt = Instant.now();
@@ -290,8 +253,7 @@ public class ExternalSpotWebSocketManager {
         } catch (RuntimeException invalidMessage) { return; }
         boolean matched = false;
         for (TrackedSource trackedSource : session.sources()) {
-            Optional<SourceQuote> quote = externalSpotPriceClient.parseWebSocketPayload(
-                    trackedSource.source(), message, receivedAt);
+            Optional<SourceQuote> quote = externalSpotPriceClient.parseWebSocketPayload(trackedSource.source(), message, receivedAt);
             if (quote.isPresent() && quote.get().healthy()) {
                 latestSourceQuoteStore.put(trackedSource.instrumentId(), trackedSource.source(), quote.get());
                 matched |= freshQuote(quote.get(), receivedAt);
@@ -299,23 +261,19 @@ public class ExternalSpotWebSocketManager {
         }
         if (matched) { session.reconnectAttempts.set(0); }
     }
-
     private boolean freshQuote(SourceQuote quote, Instant now) {
         Duration maxAge = properties.getCalculation().getMaxSourceAge();
         return quote.receivedAt() != null
                 && Duration.between(quote.receivedAt(), now).compareTo(maxAge) <= 0
                 && (quote.sourceTime() == null || Duration.between(quote.sourceTime(), now).compareTo(maxAge) <= 0);
     }
-
     private void subscribeNewSources(WebSocket webSocket, WsSession session) {
         for (TrackedSource trackedSource : session.sources()) {
             String message = trackedSource.source().getWebsocketSubscribeMessage();
             if (hasText(message) && session.sentSubscribeMessages.add(message)) { webSocket.sendText(message, true); }
         }
     }
-
     private boolean hasText(String value) { return Guards.hasText(value); }
-
     private class SourceWebSocketListener implements WebSocket.Listener {
         private final WsSession session;
         private final StringBuilder buffer = new StringBuilder();
@@ -377,7 +335,6 @@ public class ExternalSpotWebSocketManager {
             scheduleReconnect(session, "error: " + error.getMessage(), this);
         }
     }
-
     private static class WsSession {
         private final String url;
         private volatile List<TrackedSource> sources = List.of();
@@ -396,15 +353,11 @@ public class ExternalSpotWebSocketManager {
         private void updateSources(List<TrackedSource> latestSources) { sources = List.copyOf(latestSources); }
         private List<TrackedSource> sources() { return sources; }
     }
-
     private record TrackedSource(String instrumentId, IndexPriceProperties.SourceConfig source) {
     }
-
-    public record WebSocketHealth(String url, int sourceCount, boolean connected,
-                                  long frameAgeMillis, int reconnectAttempts,
+    public record WebSocketHealth(String url, int sourceCount, boolean connected, long frameAgeMillis, int reconnectAttempts,
                                   List<WebSocketSourceHealth> sources) {
     }
-
     public record WebSocketSourceHealth(String instrumentId, String exchange, String transport) {
     }
 }

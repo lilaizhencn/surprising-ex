@@ -12,8 +12,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 /** 请求字段和类型校验、表单提示及 HTTP 异常映射归协议入口。 */
 @RestController
@@ -25,7 +24,6 @@ public class PriceBusinessSettingsController {
     private final ObjectMapper json;
     private final tools.jackson.databind.ObjectReader requests;
     private final Map<String, Field> fields;
-
     public PriceBusinessSettingsController(PriceBusinessSettingsService settings, ObjectMapper json) {
         this.settings = settings; this.json = json;
         // 请求小数按十进制保留；先转为 double 会把略大于 1 的比例舍入为 1 后错误放行。
@@ -73,12 +71,10 @@ public class PriceBusinessSettingsController {
                      double minimum, double maximum, String label, String help) {
         specs.put(key, new Field(kind, minimum, maximum, label, help, initial.get(key)));
     }
-
     @GetMapping
     public Map<String, Object> current(@RequestHeader("X-Admin-User-Id") String admin) {
         return Map.of("config", settings.current(), "fields", fields);
     }
-
     @PostMapping
     public PriceSettingsSnapshot update(@RequestHeader("X-Admin-User-Id") String admin, @RequestBody String raw) {
         try {

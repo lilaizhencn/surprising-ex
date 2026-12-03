@@ -19,12 +19,9 @@ public class C2cAdminAccessService {
     private final AdminApprovalService approvals;
     private final AdminAuditRepository audit;
     private final GatewayUserRepository users;
-
-    public C2cAdminAccessService(AuthService auth,AdminApprovalService approvals,
-                          AdminAuditRepository audit,GatewayUserRepository users) {
+    public C2cAdminAccessService(AuthService auth,AdminApprovalService approvals, AdminAuditRepository audit,GatewayUserRepository users) {
         this.auth=auth;this.approvals=approvals;this.audit=audit;this.users=users;
     }
-
     public JwtPrincipal read(String authorization,boolean sensitive) {
         try {return auth.requireAdminPermission(authorization,sensitive?"admin.c2c.sensitive.read":"admin.c2c.read");}
         catch(IllegalArgumentException failure) {throw new C2cProblem(C2cProblem.Reason.AUTHENTICATION_REQUIRED,"C2C_AUTH_REQUIRED","请使用有效后台登录");}

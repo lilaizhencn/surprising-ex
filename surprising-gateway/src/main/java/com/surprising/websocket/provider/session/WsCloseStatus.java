@@ -11,6 +11,5 @@ public record WsCloseStatus(int code, String reason) {
     public static final WsCloseStatus SERVICE_RESTARTED = new WsCloseStatus(1012, "Service restarted");
     public static final WsCloseStatus SERVICE_OVERLOAD = new WsCloseStatus(1013, "Service overload");
     public static final WsCloseStatus SESSION_NOT_RELIABLE = new WsCloseStatus(4500, "Session not reliable");
-
     public WsCloseStatus withReason(String newReason) { return new WsCloseStatus(code, newReason); }
 }

@@ -8,12 +8,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class InstrumentOutboxTask {
     private final InstrumentOutboxPublisher outboxPublisher;
-
     public InstrumentOutboxTask(InstrumentOutboxPublisher outboxPublisher) { this.outboxPublisher = outboxPublisher; }
-
     @Scheduled(fixedDelayString = "${surprising.instrument.outbox.publish-delay-ms:5000}")
     public void publishPending() { outboxPublisher.publishPending(); }
-
     @Scheduled(fixedDelayString = "${surprising.instrument.outbox.cleanup-delay-ms:60000}")
     public void cleanupPublished() { outboxPublisher.cleanupPublished(); }
 }

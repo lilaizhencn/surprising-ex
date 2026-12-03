@@ -8,12 +8,9 @@ import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.aeron.support.concurrent.MatcherThread;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.locks.LockSupport;
-import java.util.function.IntConsumer;
-import java.util.function.IntFunction;
-import java.util.function.Supplier;
+import java.util.function.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +22,6 @@ public final class OrderBookRouter implements AutoCloseable {
     private final ShardPipeline[] shards;
     private final OrderCommandQueue.Pool contexts;
     private final com.surprising.aeron.service.core.PaddedReadyMask completedShardMask;
-
     public OrderBookRouter(int shardCount, int capacityPerShard, OrderCommandQueue.Pool contexts) {
         CoreGuards.rejectIf(shardCount <= 0 || (shardCount & (shardCount - 1)) != 0, "matcher shard count must be a power of two");
         this.contexts = java.util.Objects.requireNonNull(contexts, "matching sequence contexts");
@@ -36,7 +32,6 @@ public final class OrderBookRouter implements AutoCloseable {
             shards[shard] = new ShardPipeline(shard, capacityPerShard, () -> completedShardMask.setBit(shardId));
         }
     }
-
     public void start(IntConsumer shardActivation, TradingCpuAffinity affinity) {
         for (int shardId = 0; shardId < shards.length; shardId++) {
             int currentShardId = shardId;
@@ -44,7 +39,6 @@ public final class OrderBookRouter implements AutoCloseable {
                     : () -> shardActivation.accept(currentShardId), affinity);
         }
     }
-
     public void submit(int shardId, long coreSequence, Supplier<?> command, TradeSettlement settlement) {
         CoreGuards.rejectIf(coreSequence <= 0 || command == null, "invalid matcher submission");
         ShardPipeline shard = shard(shardId);
@@ -60,9 +54,7 @@ public final class OrderBookRouter implements AutoCloseable {
             throw failure;
         }
     }
-
     public boolean hasMatchingCompletions() { return completedShardMask.get() != 0; }
-
     public void drainMatchingCompletions() {
         long readyMask = completedShardMask.getAndClear();
         for (int shardId = 0; shardId < shards.length; shardId++) {
@@ -72,69 +64,54 @@ public final class OrderBookRouter implements AutoCloseable {
             while ((sequence = shard.completedMatchingSequence()) != 0) { if (shard.poll(sequence) == null) break; }
         }
     }
-
     public <T> java.util.concurrent.CompletableFuture<T> readAtSubmissionFence(int shardId, Supplier<T> read) {
         return shard(shardId).readAtSubmissionFence(read);
     }
-
     public long submitControl(int shardId, Supplier<?> command) { return shard(shardId).submitControl(command); }
-
     public Object pollControl(int shardId, long token) { return shard(shardId).pollControl(token); }
-
     public <T> java.util.concurrent.CompletableFuture<java.util.List<T>> readEachAsync(IntFunction<T> read) {
         var futures = new java.util.ArrayList<java.util.concurrent.CompletableFuture<T>>(shards.length);
         for (int shardId = 0; shardId < shards.length; shardId++) {
             int current = shardId;
             futures.add(readAtSubmissionFence(shardId, () -> read.apply(current)));
         }
-        return java.util.concurrent.CompletableFuture.allOf(
-                futures.toArray(java.util.concurrent.CompletableFuture[]::new))
+        return java.util.concurrent.CompletableFuture.allOf(futures.toArray(java.util.concurrent.CompletableFuture[]::new))
                 .thenApply(ignored -> futures.stream().map(java.util.concurrent.CompletableFuture::join).toList());
     }
-
     public int submissionDepth() {
         int depth = 0;
         for (ShardPipeline shard : shards) depth = Math.addExact(depth, shard.submissionDepth());
         return depth;
     }
-
     public int completionDepth() {
         int depth = 0;
         for (ShardPipeline shard : shards) depth = Math.addExact(depth, shard.completionDepth());
         return depth;
     }
-
     public int capacity() { return Math.multiplyExact(shards.length, shards[0].capacity()); }
-
     public int submissionHighWaterMark() {
         int maximum = 0;
         for (ShardPipeline shard : shards) maximum = Math.max(maximum, shard.submissionHighWaterMark());
         return maximum;
     }
-
     public int completionHighWaterMark() {
         int maximum = 0;
         for (ShardPipeline shard : shards) maximum = Math.max(maximum, shard.completionHighWaterMark());
         return maximum;
     }
-
     public void setParkOnIdle(boolean parkOnIdle) {
         for (ShardPipeline shard : shards) shard.setParkOnIdle(parkOnIdle);
     }
-
     private ShardPipeline shard(int shardId) {
         CoreGuards.rejectIf(shardId < 0 || shardId >= shards.length, "matcher shard is outside configured topology");
         return shards[shardId];
     }
-
     public boolean workersStopped() {
         for (ShardPipeline shard : shards) if (!shard.workerStopped()) return false;
         return true;
     }
-
     @Override
     public void close() { closeShards(null); }
-
     public void closeShards(IntConsumer action) {
         Throwable failure = null;
         for (int shardId = 0; shardId < shards.length; shardId++) {
@@ -149,7 +126,6 @@ public final class OrderBookRouter implements AutoCloseable {
         if (failure instanceof Error error) throw error;
         if (failure instanceof RuntimeException runtime) throw runtime;
     }
-
     @Slf4j
     public static final class ShardPipeline implements AutoCloseable {
         private static final VarHandle CURSORS = MethodHandles.arrayElementVarHandle(long[].class);
@@ -239,8 +215,7 @@ public final class OrderBookRouter implements AutoCloseable {
             CoreGuards.rejectIf(token >= 0, "matcher control token must be negative");
             return pollResult(token);
         }
-        private void submitInternal(long token, Supplier<?> command, TradeSettlement settlement,
-                                    OrderCommand resultTarget) {
+        private void submitInternal(long token, Supplier<?> command, TradeSettlement settlement, OrderCommand resultTarget) {
             CoreGuards.rejectIf(token == 0 || command == null, "matcher command is invalid");
             rethrowPublicationFailure();
             if (!accepting) throw new RejectedExecutionException("matcher pipeline is closed");

@@ -13,24 +13,19 @@ import tools.jackson.databind.ObjectMapper;
 public class AnnouncementAuditRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-
     public AnnouncementAuditRepository(JpaSqlOperations jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
     }
-
     public List<AuditEntry> list(long id) {
         return jdbc.query("""
                 SELECT audit_id, announcement_id, action, admin_user_id, admin_username, reason, snapshot::text AS snapshot, created_at
-                  FROM gateway_announcement_audit WHERE announcement_id = ? ORDER BY audit_id DESC LIMIT 200""",
-                AuditEntry.class, id);
+                  FROM gateway_announcement_audit WHERE announcement_id = ? ORDER BY audit_id DESC LIMIT 200""", AuditEntry.class, id);
     }
 
     public void append(Announcement snapshot, String action, long actorId, String username, String reason, Instant now) {
         jdbc.update("""
                 INSERT INTO gateway_announcement_audit(announcement_id,action,admin_user_id,admin_username,reason,snapshot,created_at)
-                VALUES (?,?,?,?,?,?::jsonb,?)""",
-                snapshot.announcementId(), action, actorId, username,
-                Guards.isBlank(reason) ? null : reason, json.writeValueAsString(snapshot), now);
+                VALUES (?,?,?,?,?,?::jsonb,?)""", snapshot.announcementId(), action, actorId, username, Guards.isBlank(reason) ? null : reason, json.writeValueAsString(snapshot), now);
     }
 }

@@ -22,11 +22,8 @@ public class AdlEventRepository {
                     rs.getLong("requested_deficit_units"), rs.getLong("realized_profit_units"),
                     rs.getLong("covered_units"), rs.getLong("remaining_deficit_units"),
                     rs.getLong("priority_score_ppm"), rs.getString("reason"), rs.getTimestamp("created_at").toInstant());
-
     private final JpaSqlOperations jdbcTemplate;
-
     public AdlEventRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public void insertCompleted(long eventId, String accountType, CoreAdlLiquidationProjection liquidation,
                                 CoreAdlCandidateView candidate, long closeSteps, long realizedProfitUnits,
                                 long coveredUnits, long remainingDeficitUnits, Instant now) {
@@ -37,12 +34,10 @@ public class AdlEventRepository {
                     requested_deficit_units, realized_profit_units, covered_units, remaining_deficit_units,
                     priority_score_ppm, reason, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AERON_ADL_COVERAGE', ?)
-                ON CONFLICT (event_id) DO NOTHING""",
-                eventId, accountType, liquidation.userId(), candidate.userId(), liquidation.asset(),
+                ON CONFLICT (event_id) DO NOTHING""", eventId, accountType, liquidation.userId(), candidate.userId(), liquidation.asset(),
                 candidate.instrumentId(), candidate.signedQuantitySteps() > 0 ? "LONG" : "SHORT",
                 candidate.positionSide(), closeSteps, candidate.entryPriceTicks(), candidate.markPriceTicks(),
-                liquidation.deficitUnits(), realizedProfitUnits, coveredUnits, remainingDeficitUnits,
-                candidate.priorityScorePpm(), now);
+                liquidation.deficitUnits(), realizedProfitUnits, coveredUnits, remainingDeficitUnits, candidate.priorityScorePpm(), now);
         Guards.rejectStateIf(rows != 0 && rows != 1, "failed to write ADL event audit");
     }
 

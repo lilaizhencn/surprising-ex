@@ -12,8 +12,7 @@ import java.time.Duration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 
 /** 按产品线保存规则；完整安装后发布事件，运行时和调度只消费已提交的配置。 */
@@ -27,14 +26,12 @@ public class PriceBusinessSettingsService {
     private final ApplicationEventPublisher events;
     private final java.util.concurrent.atomic.AtomicReference<PriceSettingsSnapshot> current =
             new java.util.concurrent.atomic.AtomicReference<>();
-
     public PriceBusinessSettingsService(PriceBusinessSettingsRepository settings, ObjectMapper json,
             IndexPriceProperties index, MarkPriceProperties mark, ApplicationEventPublisher events) {
         this.settings = settings; this.json = json; this.index = index; this.mark = mark; this.events = events;
         this.line = index.getProductLine();
         Guards.rejectIf(line == null || line != mark.getProductLine(), "index and mark settings product line mismatch");
     }
-
     @PostConstruct
     public void initialize() {
         settings.initialize(line, PriceBusinessSettings.initial());
@@ -45,7 +42,6 @@ public class PriceBusinessSettingsService {
         Guards.rejectStateIf(snapshot == null, "price settings not initialized");
         return snapshot;
     }
-
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PriceSettingsSnapshot save(PriceBusinessSettings value, long expectedVersion, String admin, String reason) {
         var saved = settings.save(line, value, expectedVersion, admin, reason)
@@ -57,7 +53,6 @@ public class PriceBusinessSettingsService {
         Guards.rejectStateIf(value == null, "price settings missing");
         installIfNewer(value);
     }
-
     private PriceSettingsSnapshot installIfNewer(PriceSettingsSnapshot snapshot) {
         while (true) {
             var previous = current.get();
@@ -69,7 +64,6 @@ public class PriceBusinessSettingsService {
             }
         }
     }
-
     private void applyToProperties(PriceSettingsSnapshot snapshot) {
         var values = snapshot.settings();
         var indexCalculation = new IndexPriceProperties.Calculation();

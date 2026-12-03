@@ -20,7 +20,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StateQueries {
     public static final int MAX_USER_QUERY_ENTITIES = 4_096;
-
     public static UserQueryResult userState(AccountBook accountBook, AccountPartition lane, IdIndex identities,
             long userId, boolean hashOnly) {
         UserAccount user = accountBook.user(lane, userId);
@@ -30,8 +29,7 @@ public final class StateQueries {
         int reservationCount = accountBook.reservationCountForUser(lane, userId);
         int positionCount = accountBook.positionCountForUser(lane, userId);
         var leverageKeys = accountBook.leverageKeysForUser(lane, userId);
-        int entityCount = Math.addExact(balanceCount,
-                Math.addExact(reservationCount, Math.addExact(positionCount, leverageKeys.size())));
+        int entityCount = Math.addExact(balanceCount, Math.addExact(reservationCount, Math.addExact(positionCount, leverageKeys.size())));
         if (entityCount > MAX_USER_QUERY_ENTITIES) return UserQueryResult.oversized();
         long[] reservationIds = accountBook.reservationIdsForUser(lane, userId);
         long[] positionKeys = accountBook.positionKeysForUser(lane, userId);
@@ -70,19 +68,16 @@ public final class StateQueries {
         for (CoreLeverageKey key : leverageKeys) {
             leverages.add(new CoreLeverageView(key.instrumentId(), key.marginMode(), accountBook.leverage(lane, key)));
         }
-        if (hashOnly) return UserQueryResult.found(null,
-                userStateHash(user, balances, reservations, positions, leverages));
+        if (hashOnly) return UserQueryResult.found(null, userStateHash(user, balances, reservations, positions, leverages));
         CoreUserStateView view = new CoreUserStateView(user.productLine(), user.userId(), user.revision(),
                 user.positionMode(), balances, reservations, positions, leverages);
         return UserQueryResult.found(view, 0);
     }
-
     public static OrderQueryResult orderState(AccountBook accountBook, AccountPartition lane, IdIndex identities,
             long orderId, boolean hashOnly) {
         Order order = accountBook.order(lane, orderId);
         if (order == null) return OrderQueryResult.notFound();
-        if (hashOnly) return OrderQueryResult.found(null,
-                orderStateHash(order, identities.instrumentId(order.symbolId())));
+        if (hashOnly) return OrderQueryResult.found(null, orderStateHash(order, identities.instrumentId(order.symbolId())));
         CoreOrderStateView view = new CoreOrderStateView(order.orderId(), order.productLine(), order.userId(),
                 identities.instrumentId(order.symbolId()), order.side(), order.priceTicks(),
                 order.quantitySteps(), order.executedQuantitySteps(), order.remainingQuantitySteps(),
@@ -92,16 +87,13 @@ public final class StateQueries {
                 order.updatedAtEpochMillis(), order.clusterPosition(), order.status().name(), order.revision());
         return OrderQueryResult.found(view, 0);
     }
-
-    public static OrderQueryResult clientOrderState(AccountBook accountBook, AccountPartition lane, IdIndex identities,
-            long userId,
+    public static OrderQueryResult clientOrderState(AccountBook accountBook, AccountPartition lane, IdIndex identities, long userId,
             String clientOrderId) {
         long clientKey = identities.findClientKeyValueInLane(lane, userId, clientOrderId);
         if (clientKey == 0) return OrderQueryResult.notFound();
         long orderId = accountBook.orderIdByClientValue(lane, userId, clientKey);
         return orderId == 0 ? OrderQueryResult.notFound() : orderState(accountBook, lane, identities, orderId, false);
     }
-
     private static long userStateHash(UserAccount user, List<CoreBalanceView> balances,
             List<CoreReservationView> reservations, List<CorePositionView> positions, List<CoreLeverageView> leverages) {
         long hash = CoreStateHash.mixAll(CoreStateHash.start(),
@@ -126,7 +118,6 @@ public final class StateQueries {
         }
         return hash;
     }
-
     private static long orderStateHash(Order o, String instrumentId) {
         long h = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(CoreStateHash.start(),
                 o.orderId(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(o.productLine()), o.userId()),
@@ -137,19 +128,15 @@ public final class StateQueries {
         return CoreStateHash.mixAll(CoreStateHash.mix(h, o.clientOrderId()),
                 o.commandId().getMostSignificantBits(), o.commandId().getLeastSignificantBits(),
                 o.makerFeeRatePpm(), o.takerFeeRatePpm(), o.cumulativeFeeUnits(),
-                o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(),
-                o.updatedAtEpochMillis(), o.clusterPosition(),
+                o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(), o.updatedAtEpochMillis(), o.clusterPosition(),
                 com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(o.status()), o.revision());
     }
-
     private record PositionEntry(String key, CorePositionView view) {}
-
     public record UserQueryResult(boolean found, boolean tooLarge, CoreUserStateView view, long stateHash) {
         static UserQueryResult found(CoreUserStateView view, long stateHash) { return new UserQueryResult(true, false, view, stateHash); }
         static UserQueryResult notFound() { return new UserQueryResult(false, false, null, 0); }
         static UserQueryResult oversized() { return new UserQueryResult(false, true, null, 0); }
     }
-
     public record OrderQueryResult(boolean found, CoreOrderStateView view, long stateHash) {
         static OrderQueryResult found(CoreOrderStateView view, long stateHash) { return new OrderQueryResult(true, view, stateHash); }
         static OrderQueryResult notFound() { return new OrderQueryResult(false, null, 0); }

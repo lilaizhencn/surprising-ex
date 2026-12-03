@@ -3,8 +3,7 @@ package com.surprising.gateway.provider.notification.service;
 import com.surprising.gateway.provider.notification.repository.NotificationPreferenceRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
-import java.time.ZoneId;
+import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -23,15 +22,11 @@ public class MarketVolatilityAlertService {
     private static final DateTimeFormatter HOUR_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HH")
             .withZone(ZoneId.systemDefault());
     private static final int ALERT_BATCH_LIMIT = 500;
-
     private final NotificationPreferenceRepository preferenceRepository;
     private final PushDispatcher pushDispatcher;
     private final ObjectMapper objectMapper;
-
     @org.springframework.beans.factory.annotation.Autowired
-    public MarketVolatilityAlertService(
-            NotificationPreferenceRepository preferenceRepository,
-            PushDispatcher pushDispatcher,
+    public MarketVolatilityAlertService(NotificationPreferenceRepository preferenceRepository, PushDispatcher pushDispatcher,
             ObjectMapper objectMapper) {
         this.preferenceRepository = preferenceRepository;
         this.pushDispatcher = pushDispatcher;
@@ -53,8 +48,7 @@ public class MarketVolatilityAlertService {
         String pctStr = sign + change24hPct.setScale(2, RoundingMode.HALF_UP).toPlainString() + "%";
         String priceStr = currentPrice.setScale(2, RoundingMode.HALF_UP).toPlainString();
         String title = String.format("行情剧烈异动：%s 24H %s %s", symbol, direction, pctStr);
-        String body = String.format("【行情预警】%s 当前价格达到 $%s，24小时涨跌幅已达 %s。点击立即查看深度盘口与仓位风险。",
-                symbol, priceStr, pctStr);
+        String body = String.format("【行情预警】%s 当前价格达到 $%s，24小时涨跌幅已达 %s。点击立即查看深度盘口与仓位风险。", symbol, priceStr, pctStr);
         String upperSymbol = symbol.toUpperCase(Locale.ROOT);
         String route = "/trade/usd-perpetual";
         String routeParams = objectMapper.writeValueAsString(Map.of("symbol", upperSymbol));
@@ -62,7 +56,6 @@ public class MarketVolatilityAlertService {
             String idempotencyKey = "VOLATILITY:" + userId + ":" + upperSymbol + ":" + hourKey;
             pushDispatcher.publish(userId, "MARKET", title, body, route, routeParams, idempotencyKey);
         }
-        log.info("Dispatched market volatility alert for symbol={}, change={}, targetUsersCount={}",
-                symbol, pctStr, targetUserIds.size());
+        log.info("Dispatched market volatility alert for symbol={}, change={}, targetUsersCount={}", symbol, pctStr, targetUserIds.size());
     }
 }

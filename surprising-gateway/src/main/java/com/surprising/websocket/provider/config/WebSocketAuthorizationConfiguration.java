@@ -1,11 +1,8 @@
 package com.surprising.websocket.provider.config;
 
 import com.surprising.trading.api.utils.Guards;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import java.util.concurrent.*;
+import org.springframework.context.annotation.*;
 
 @Configuration(proxyBeanMethods = false)
 public class WebSocketAuthorizationConfiguration {

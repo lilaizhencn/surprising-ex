@@ -13,9 +13,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class InsuranceFundLedgerRepository {
     private final JpaSqlOperations jdbcTemplate;
-
     public InsuranceFundLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-
     public boolean insert(long entryId, String accountType, String asset, long amountUnits, long balanceAfterUnits,
                           String referenceType, String referenceId, String reason, Instant now) {
         return jdbcTemplate.update("""
@@ -23,8 +21,7 @@ public class InsuranceFundLedgerRepository {
                     entry_id, account_type, asset, amount_units, balance_after_units,
                     reference_type, reference_id, reason, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (reference_type, reference_id, account_type, asset) DO NOTHING""",
-                entryId, accountType, asset, amountUnits, balanceAfterUnits, referenceType, referenceId, reason, now) == 1;
+                ON CONFLICT (reference_type, reference_id, account_type, asset) DO NOTHING""", entryId, accountType, asset, amountUnits, balanceAfterUnits, referenceType, referenceId, reason, now) == 1;
     }
 
     public AdminCursorPage.CursorPage<InsuranceFundLedgerResponse> page(String accountType, String asset, InsuranceHistoryPageQuery query) {

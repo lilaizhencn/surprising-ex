@@ -9,7 +9,6 @@ import lombok.Setter;
 @Getter
 public class GatewaySecurityProperties {
     private static final List<String> DEFAULT_ADMIN_ROLES = List.of("SUPPORT", "ADMIN", "SUPER_ADMIN");
-
     @Setter private List<String> corsAllowedOrigins = List.of("http://localhost:5173", "http://127.0.0.1:5173",
             "http://localhost:5174", "http://127.0.0.1:5174", "http://localhost:4173", "http://127.0.0.1:4173",
             "https://ex.tokdou.com");
@@ -44,7 +43,6 @@ public class GatewaySecurityProperties {
     @Setter private Duration authLocalCacheTtl = Duration.ofSeconds(4);
     @Setter private Duration authLocalStaleTtl = Duration.ofSeconds(60);
     @Setter private boolean authPersistentSyncOnStart = true;
-
     public void setAdminRoles(List<String> v) { adminRoles = copyList(v, DEFAULT_ADMIN_ROLES); }
     public void setAdminIpAllowlist(List<String> v) { adminIpAllowlist = copyList(v, List.of()); }
     public void setTrustedProxyIpAllowlist(List<String> v) { trustedProxyIpAllowlist = copyList(v, List.of()); }

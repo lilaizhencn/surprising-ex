@@ -14,7 +14,6 @@ public class GoogleLoginProperties {
     private String webClientId = "";
     private String iosClientId = "";
     private List<String> androidClientIds = List.of();
-
     public boolean enabled() { return clientId(webClientId); }
     public boolean iosEnabled() { return enabled() && clientId(iosClientId); }
     public boolean androidEnabled() {

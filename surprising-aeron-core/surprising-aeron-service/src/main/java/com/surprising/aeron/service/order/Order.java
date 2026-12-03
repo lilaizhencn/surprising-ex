@@ -72,9 +72,7 @@ public final class Order {
     @Getter
     private long revision;
     private boolean mutable;
-
-    public Order(long orderId, ProductLine productLine, long userId, int symbolId,
-                        CoreInstrument instrument, CoreOrderSide side,
+    public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side,
                         long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
                         long remainingQuantitySteps, boolean reduceOnly, CoreMarginMode marginMode,
                         CorePositionSide positionSide, CoreOrderType orderType,
@@ -84,9 +82,7 @@ public final class Order {
                         long clusterPosition, CoreOrderStatus status, long revision) {
         this(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedQuantitySteps == 0 ? 0 : -1, 0, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision);
     }
-
-    public Order(long orderId, ProductLine productLine, long userId, int symbolId,
-                        CoreInstrument instrument, CoreOrderSide side,
+    public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side,
                         long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
                         long remainingQuantitySteps, boolean reduceOnly, CoreMarginMode marginMode,
                         CorePositionSide positionSide, CoreOrderType orderType,
@@ -135,9 +131,7 @@ public final class Order {
         this.revision = revision;
         this.mutable = true;
     }
-
-    private Order(long orderId, ProductLine productLine, long userId, int symbolId,
-                         CoreInstrument instrument, CoreOrderSide side,
+    private Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side,
                          long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
                          long remainingQuantitySteps, boolean reduceOnly, CoreMarginMode marginMode,
                          CorePositionSide positionSide, CoreOrderType orderType,
@@ -152,19 +146,15 @@ public final class Order {
                 updatedAtEpochMillis, clusterPosition, status, revision);
         this.mutable = mutable;
     }
-
     public Order(long orderId, long userId, int symbolId, CoreInstrument instrument,
-                        CoreOrderSide side, long priceTicks, boolean reduceOnly,
-                        CoreMarginMode marginMode, CorePositionSide positionSide,
+                        CoreOrderSide side, long priceTicks, boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide,
                         CoreOrderType orderType, CoreTimeInForce timeInForce,
                         long makerFeeRatePpm, long takerFeeRatePpm, long quantitySteps,
                         long executedQuantitySteps, long remainingQuantitySteps, boolean canceled) {
         this(orderId, ProductLine.LINEAR_PERPETUAL, userId, symbolId, instrument, side,
                 priceTicks, reduceOnly, marginMode, positionSide, orderType, timeInForce,
-                makerFeeRatePpm, takerFeeRatePpm, quantitySteps, executedQuantitySteps,
-                remainingQuantitySteps, canceled);
+                makerFeeRatePpm, takerFeeRatePpm, quantitySteps, executedQuantitySteps, remainingQuantitySteps, canceled);
     }
-
     public Order(long orderId, ProductLine productLine, long userId, int symbolId,
                         CoreInstrument instrument, CoreOrderSide side, long priceTicks,
                         boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide,
@@ -173,28 +163,21 @@ public final class Order {
                         long remainingQuantitySteps, boolean canceled) {
         this(orderId, productLine, userId, symbolId, instrument, side, priceTicks,
                 quantitySteps, executedQuantitySteps, remainingQuantitySteps, reduceOnly, marginMode,
-                positionSide, orderType, timeInForce, false, "", new UUID(0, orderId),
-                makerFeeRatePpm, takerFeeRatePpm, 0, 0, 0, 0,
+                positionSide, orderType, timeInForce, false, "", new UUID(0, orderId), makerFeeRatePpm, takerFeeRatePpm, 0, 0, 0, 0,
                 canceled ? CoreOrderStatus.CANCELED : CoreOrderStatus.OPEN, 1);
     }
-
     public long priceTicks() {
         return productLine != ProductLine.SPOT && orderType == CoreOrderType.MARKET ? 0 : matchingPriceTicks;
     }
-
     public long remainingQuantitySteps() { return Math.subtractExact(quantitySteps, executedQuantitySteps); }
-
     public boolean canceled() { return status.terminal(); }
-
     public Order snapshot() {
-        return new Order(orderId, productLine, userId, symbolId, instrument, side,
-                matchingPriceTicks, quantitySteps, executedQuantitySteps,
+        return new Order(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps,
                 remainingQuantitySteps(), reduceOnly, marginMode, positionSide, orderType, timeInForce,
                 postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm,
                 cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition,
                 status, revision, false);
     }
-
     public Order copyIntoCommandSlot(Order target) {
         if (target == null) {
             target = new Order();
@@ -205,20 +188,13 @@ public final class Order {
         target.mutable = false;
         return target;
     }
-
     public void requireFrozenMatcherInput(long userId) {
-        if (mutable || this.userId != userId || orderId <= 0 || instrument == null
-                || remainingQuantitySteps() <= 0 || matchingPriceTicks <= 0)
-            throw new IllegalArgumentException("matcher requires a frozen order with remaining quantity for this user");
+        CoreGuards.rejectIf(mutable || this.userId != userId || orderId <= 0 || instrument == null || remainingQuantitySteps() <= 0 || matchingPriceTicks <= 0, "matcher requires a frozen order with remaining quantity for this user");
     }
-
     public void restoreCapturedValue(Order before) {
-        if (!mutable || commandSlotValue || before == null || before.mutable || before.commandSlotValue
-                || orderId != before.orderId)
-            throw new IllegalStateException("invalid authoritative order restoration");
+        CoreGuards.rejectStateIf(!mutable || commandSlotValue || before == null || before.mutable || before.commandSlotValue || orderId != before.orderId, "invalid authoritative order restoration");
         before.copyStateTo(this);
     }
-
     private void copyStateTo(Order target) {
         target.orderId = orderId;
         target.productLine = productLine;
@@ -249,24 +225,20 @@ public final class Order {
         target.revision = revision;
         target.cachedPositionKey = cachedPositionKey;
     }
-
     public void clearCommandSlot() {
         CoreGuards.rejectStateIf(!commandSlotValue, "cannot clear an authoritative order as a command slot");
         productLine = null; instrument = null; side = null; marginMode = null; positionSide = null;
         orderType = null; timeInForce = null; clientOrderId = null; commandId = null; status = null;
         orderId = userId = revision = cachedPositionKey = 0;
     }
-
     @Getter
     private boolean commandSlotValue;
-
     private boolean pooledAuthority;
     @Getter
     private long retiredAfterSequence;
     private long cachedPositionKey;
     private OrderFundsReservation reservationSlot;
     private boolean reservationPrepared;
-
     public long positionIdentityKey() {
         long key = cachedPositionKey;
         if (key == 0) {
@@ -275,7 +247,6 @@ public final class Order {
         }
         return key;
     }
-
     public static Order prepareCommandOrder(Order target, ProductLine product, long userId,
             ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         if (target == null) { target = new Order(); target.commandSlotValue = true; }
@@ -284,7 +255,6 @@ public final class Order {
         target.mutable = false;
         return target;
     }
-
     public static Order preparePooled(Order target, ProductLine product, long userId,
             ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         CoreGuards.rejectIf(intent == null || commandId == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0, "invalid pooled order admission");
@@ -293,7 +263,6 @@ public final class Order {
         initializeOrderCheck(target, product, userId, intent, commandId, symbolId, timestamp, position);
         return target;
     }
-
     private static void initializeOrderCheck(Order target, ProductLine product, long userId,
             ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         CoreGuards.rejectIf(intent == null || commandId == null || product == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0, "invalid order admission");
@@ -311,7 +280,6 @@ public final class Order {
         target.cachedPositionKey = 0;
         target.reservationPrepared = false;
     }
-
     public OrderFundsReservation prepareReservation(com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind kind,
                                            int assetId, long reservedUnits) {
         if (!pooledAuthority) return new OrderFundsReservation(orderId, userId, symbolId, kind,
@@ -322,22 +290,18 @@ public final class Order {
         reservationPrepared = true;
         return reservationSlot;
     }
-
     public boolean retireForReuse(long sequence) {
         if (!pooledAuthority) return false;
         CoreGuards.rejectStateIf(sequence <= 0 || retiredAfterSequence != 0, "invalid order retirement");
         retiredAfterSequence = sequence;
         return true;
     }
-
     public void clearRetiredReferences() {
         CoreGuards.rejectStateIf(!pooledAuthority || retiredAfterSequence == 0, "order was not retired");
         clientOrderId = null; commandId = null; instrument = null; productLine = null;
         cachedPositionKey = 0;
     }
-
     public Order laneValue() { return mutable ? this : mutableCopy(); }
-
     private Order mutableCopy() {
         return new Order(orderId, productLine, userId, symbolId, instrument, side,
                 matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(),
@@ -345,17 +309,10 @@ public final class Order {
                 makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis,
                 clusterPosition, status, revision);
     }
-
     public Order publicationValue() { return mutable ? snapshot() : this; }
-
-    public void applyFillInPlace(long executed, long remaining, long feeUnits,
-                          CoreOrderStatus nextStatus, long nextRevision,
+    public void applyFillInPlace(long executed, long remaining, long feeUnits, CoreOrderStatus nextStatus, long nextRevision,
                           long commitTimestamp, long commitPosition) {
-        if (executed < 0 || remaining < 0 || Math.addExact(executed, remaining) != quantitySteps
-                || nextStatus == null || nextRevision <= 0 || commitTimestamp < -1 || commitPosition < -1
-                || commitTimestamp >= 0 && commitPosition < 0) {
-            throw new IllegalArgumentException("invalid runtime order execution");
-        }
+        CoreGuards.rejectIf(executed < 0 || remaining < 0 || Math.addExact(executed, remaining) != quantitySteps || nextStatus == null || nextRevision <= 0 || commitTimestamp < -1 || commitPosition < -1 || commitTimestamp >= 0 && commitPosition < 0, "invalid runtime order execution");
         executedQuantitySteps = executed;
         cumulativeFeeUnits = Math.addExact(cumulativeFeeUnits, feeUnits);
         if (commitTimestamp >= 0) {
@@ -366,13 +323,8 @@ public final class Order {
         status = nextStatus;
         revision = nextRevision;
     }
-
-    public void applyStatusInPlace(CoreOrderStatus nextStatus, long nextRevision,
-                            long commitTimestamp, long commitPosition) {
-        if (nextStatus == null || nextRevision <= 0 || commitTimestamp < -1 || commitPosition < -1
-                || commitTimestamp >= 0 && commitPosition < 0) {
-            throw new IllegalArgumentException("invalid runtime order execution");
-        }
+    public void applyStatusInPlace(CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
+        CoreGuards.rejectIf(nextStatus == null || nextRevision <= 0 || commitTimestamp < -1 || commitPosition < -1 || commitTimestamp >= 0 && commitPosition < 0, "invalid runtime order execution");
         if (commitTimestamp >= 0) {
             if (createdAtEpochMillis == 0) createdAtEpochMillis = commitTimestamp;
             updatedAtEpochMillis = commitTimestamp;
@@ -381,20 +333,17 @@ public final class Order {
         status = nextStatus;
         revision = nextRevision;
     }
-
     public void applyCommitMetadataInPlace(long timestamp, long position) {
         CoreGuards.rejectIf(timestamp < 0 || position < 0, "invalid runtime order metadata");
         if (createdAtEpochMillis == 0) createdAtEpochMillis = timestamp;
         updatedAtEpochMillis = timestamp;
         clusterPosition = position;
     }
-
     public void executionValue(long high, long low) {
         CoreGuards.rejectIf(high < -1, "invalid execution value");
         executedValueHigh = high;
         executedValueLow = low;
     }
-
     public Order withStatus(CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
         return new Order(orderId, productLine, userId, symbolId, instrument, side,
                 matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(), reduceOnly,
@@ -404,16 +353,13 @@ public final class Order {
                 commitTimestamp < 0 ? updatedAtEpochMillis : commitTimestamp,
                 commitTimestamp < 0 ? clusterPosition : commitPosition, nextStatus, nextRevision);
     }
-
     public Order withCommitMetadata(long timestamp, long position) {
-        return new Order(orderId, productLine, userId, symbolId, instrument, side,
-                matchingPriceTicks, quantitySteps, executedQuantitySteps,
+        return new Order(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps,
                 remainingQuantitySteps(), reduceOnly, marginMode, positionSide, orderType, timeInForce,
                 postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm,
                 cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis == 0 ? timestamp : createdAtEpochMillis,
                 timestamp, position, status, revision);
     }
-
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
@@ -433,7 +379,6 @@ public final class Order {
                 && status == value.status && Objects.equals(clientOrderId, value.clientOrderId)
                 && Objects.equals(commandId, value.commandId);
     }
-
     @Override
     public int hashCode() {
         return Objects.hash(orderId, productLine, userId, symbolId, System.identityHashCode(instrument), side, priceTicks(),
@@ -442,7 +387,6 @@ public final class Order {
                 commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis,
                 updatedAtEpochMillis, clusterPosition, status, revision);
     }
-
     @Override
     public String toString() {
         return "Order[orderId=" + orderId + ", productLine=" + productLine + ", userId=" + userId

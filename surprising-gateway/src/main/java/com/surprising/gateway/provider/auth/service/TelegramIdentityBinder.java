@@ -10,20 +10,17 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.*;
 
 /** 只在 subject 尚未绑定时进入。查找不加锁；并发注册靠主键冲突后回读已有记录。 */
 @Service
 public class TelegramIdentityBinder {
     private static final Logger log = LoggerFactory.getLogger(TelegramIdentityBinder.class);
-
     private final TelegramIdentityRepository identities;
     private final AuthPersistenceService users;
     private final GatewayUserRepository userRows;
     private final AuthState authState;
     private final AuthStateSync sync;
-
     public TelegramIdentityBinder(TelegramIdentityRepository identities, AuthPersistenceService users,
                                   GatewayUserRepository userRows, AuthState authState, AuthStateSync sync) {
         this.identities = identities;
@@ -32,7 +29,6 @@ public class TelegramIdentityBinder {
         this.authState = authState;
         this.sync = sync;
     }
-
     @Transactional
     public long bind(String subject, String nicknameIfNew) {
         Guards.rejectStateIf(identities.revoked(subject), "telegram identity was unbound");
@@ -76,12 +72,10 @@ public class TelegramIdentityBinder {
             });
         } else userId.ifPresent(sync::reloadCommittedUser);
     }
-
     private void requireActiveUser(long userId) {
         var user=userRows.find(userId).orElseThrow(()->new IllegalArgumentException("telegram user is unavailable"));
         Guards.rejectStateIf("FROZEN".equals(user.status()), "user is not active");
     }
-
     private long register(String subject, String nicknameIfNew) {
         Instant now = Instant.now();
         log.info("New Telegram user auto-registration: subject={}", subject);
@@ -91,7 +85,6 @@ public class TelegramIdentityBinder {
         if (Guards.hasText(nicknameIfNew)) { userRows.updateNickname(user.userId(), nicknameIfNew, now); }
         return user.userId();
     }
-
     private void rememberAfterCommit(String subject, long userId) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

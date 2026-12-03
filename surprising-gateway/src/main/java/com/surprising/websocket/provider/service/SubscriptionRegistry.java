@@ -39,26 +39,22 @@ public class SubscriptionRegistry {
     private final LongAdder fanoutMessages = new LongAdder();
     private final LongAdder backpressureRejections = new LongAdder();
     private final DepthSubscriptionFanout depthFanout;
-
     @Autowired
     public SubscriptionRegistry(ObjectMapper objectMapper, WebSocketProperties properties, MeterRegistry meterRegistry) {
         this(objectMapper, properties);
         registerMeters(meterRegistry);
     }
-
     public SubscriptionRegistry(ObjectMapper objectMapper, WebSocketProperties properties) {
         this.objectMapper = objectMapper;
         this.properties = properties;
         this.depthFanout = new DepthSubscriptionFanout(
                 objectMapper, subscribers, fanoutBatches, fanoutMessages, backpressureRejections, this::disconnect);
     }
-
     public void add(ClientConnection connection) {
         sessions.put(connection.id(), connection);
         sessionTopics.put(connection.id(), ConcurrentHashMap.newKeySet());
         connection.onClosed(() -> remove(connection));
     }
-
     public ClientConnection connection(String sessionId) {
         ClientConnection connection = sessions.get(sessionId);
         Guards.rejectStateIf(connection == null, "websocket session is not registered: " + sessionId);
@@ -70,7 +66,6 @@ public class SubscriptionRegistry {
         ClientConnection connection = sessions.get(sessionId);
         if (connection != null) remove(connection);
     }
-
     private void remove(ClientConnection connection) {
         List<SubscriptionTopic> removed;
         synchronized (connection) {
@@ -92,7 +87,6 @@ public class SubscriptionRegistry {
         }
         connection.close();
     }
-
     public void subscribe(ClientConnection connection, SubscriptionTopic topic) {
         synchronized (connection) {
             Guards.rejectStateIf(sessions.get(connection.id()) != connection, "websocket session is not registered");
@@ -115,7 +109,6 @@ public class SubscriptionRegistry {
             }
         }
     }
-
     public void unsubscribe(ClientConnection connection, SubscriptionTopic topic) {
         boolean removed;
         synchronized (connection) {
@@ -126,7 +119,6 @@ public class SubscriptionRegistry {
         RouteLifecycle lifecycle = routeLifecycle;
         if (removed && lifecycle != null) lifecycle.unsubscribed(topic);
     }
-
     private void removeSubscription(ClientConnection connection, SubscriptionTopic topic) {
         depthFanout.removeBaseline(topic, connection.id());
         Set<ClientConnection> connections = subscribers.get(topic);
@@ -151,7 +143,6 @@ public class SubscriptionRegistry {
             }
         }
     }
-
     public List<ClientConnection> connections() { return List.copyOf(sessions.values()); }
 
     /** Failure notification is local only: no Redis calls on the receiver/conductor thread. */
@@ -166,7 +157,6 @@ public class SubscriptionRegistry {
         invalidateRealtime();
         for (ClientConnection connection : connections()) remove(connection.id());
     }
-
     public void publish(SubscriptionTopic topic, Object payload, Instant eventTime) {
         fanoutBatches.increment();
         fanoutMessages.increment();
@@ -177,14 +167,10 @@ public class SubscriptionRegistry {
             sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), encoded, null);
         }
     }
-
     public boolean hasDepthSubscribers(com.surprising.product.api.ProductLine productLine, String instrumentId) {
         return depthFanout.hasSubscribers(productLine, instrumentId);
     }
-
-    public void publishDepth(SubscriptionTopic topic,
-                             CoreOrderBookView book,
-                             String version, String entityId, Instant eventTime) {
+    public void publishDepth(SubscriptionTopic topic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
         depthFanout.publishDepth(topic, book, version, entityId, eventTime);
     }
 
@@ -198,7 +184,6 @@ public class SubscriptionRegistry {
         for (Object payload : payloads) { messages.add(encode(WsServerMessage.event(topic, payload, eventTime))); }
         fanout(topic, messages);
     }
-
     public void publishUserSnapshot(com.surprising.product.api.ProductLine product, long userId, Object payload) {
         Set<ClientConnection> candidates = userConnections.get(userId);
         if (Guards.isEmpty(candidates)) return;
@@ -215,60 +200,47 @@ public class SubscriptionRegistry {
             }
             if (!subscribed) continue;
             if (encoded == null) {
-                encoded = encode(new WsServerMessage("snapshot", null, null, null, null,
-                        userId, product, payload, null, Instant.now()));
+                encoded = encode(new WsServerMessage("snapshot", null, null, null, null, userId, product, payload, null, Instant.now()));
             }
             if (!connection.send(encoded)) { disconnect(connection); }
         }
     }
-
     public List<SubscriptionTopic> topics(WsChannel channel) {
         List<SubscriptionTopic> result = new ArrayList<>();
         for (SubscriptionTopic topic : subscribers.keySet()) { if (topic.channel() == channel) result.add(topic); }
         return List.copyOf(result);
     }
-
     public int subscriberCount(SubscriptionTopic topic) { return subscribers.getOrDefault(topic, Set.of()).size(); }
-
     public int activeConnectionCount() { return sessions.size(); }
-
     public long authenticatedConnectionCount() {
         return sessions.values().stream()
                 .filter(connection -> connection.authenticatedUserId() != null)
                 .count();
     }
-
     public long anonymousConnectionCount() { return activeConnectionCount() - authenticatedConnectionCount(); }
-
     public long totalSubscriptionCount() {
         return sessionTopics.values().stream()
                 .mapToLong(Set::size)
                 .sum();
     }
-
     public int uniqueTopicCount() { return subscribers.size(); }
-
     public int maxSubscriptionsPerSession() {
         return sessionTopics.values().stream()
                 .mapToInt(Set::size)
                 .max()
                 .orElse(0);
     }
-
     public int queuedMessageCount() {
         return sessions.values().stream()
                 .mapToInt(ClientConnection::queuedMessages)
                 .sum();
     }
-
     public int queueCapacity() {
         return sessions.values().stream()
                 .mapToInt(ClientConnection::queueCapacity)
                 .sum();
     }
-
     public long backpressureRejectionCount() { return backpressureRejections.sum(); }
-
     public List<ChannelMetric> channelMetrics() {
         Map<WsChannel, ChannelAccumulator> metrics = new EnumMap<>(WsChannel.class);
         subscribers.forEach((topic, connections) -> {
@@ -282,7 +254,6 @@ public class SubscriptionRegistry {
         rows.sort((left, right) -> left.channel().compareTo(right.channel()));
         return rows;
     }
-
     private void registerMeters(MeterRegistry meterRegistry) {
         Gauge.builder("surprising.websocket.connections.active", this, SubscriptionRegistry::activeConnectionCount)
                 .description("Active WebSocket client connections on this node")
@@ -312,22 +283,18 @@ public class SubscriptionRegistry {
                 .description("WebSocket 背压导致的连接拒绝次数")
                 .register(meterRegistry);
     }
-
     private String encode(WsServerMessage message) { return objectMapper.writeValueAsString(message); }
-
     public boolean hasSubscribers(SubscriptionTopic topic) {
         if (subscriberCount(topic) > 0) return true;
         return !topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())
                 && subscriberCount(topic.withInstrumentId(SubscriptionTopic.WILDCARD)) > 0;
     }
-
     private void fanout(SubscriptionTopic topic, List<String> messages) {
         sendEncoded(topic, null, messages);
         if (!topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
             sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), null, messages);
         }
     }
-
     private void sendEncoded(SubscriptionTopic subscription, String singleMessage, List<String> messages) {
         Set<ClientConnection> connections = subscribers.get(subscription);
         if (Guards.isEmpty(connections)) return;
@@ -345,8 +312,7 @@ public class SubscriptionRegistry {
                         } else {
                             frames = new ArrayList<>(messages.size());
                             for (String msg : messages) {
-                                frames.add(io.netty.buffer.ByteBufUtil.writeUtf8(
-                                        io.netty.buffer.ByteBufAllocator.DEFAULT, msg));
+                                frames.add(io.netty.buffer.ByteBufUtil.writeUtf8(io.netty.buffer.ByteBufAllocator.DEFAULT, msg));
                             }
                             batchView = messages;
                         }
@@ -369,16 +335,13 @@ public class SubscriptionRegistry {
             }
         }
     }
-
     public SubscriptionTopic publicTopic(WsChannel channel, String instrumentId) {
         return new SubscriptionTopic(channel, instrumentId, null, null);
     }
-
     private static final class ChannelAccumulator {
         private int topicCount;
         private int subscriberCount;
     }
-
     public WebSocketAdminMetrics metrics(String adminUserId, String adminUsername) {
         return new WebSocketAdminMetrics(java.time.Instant.now(), adminUserId, adminUsername,
                 activeConnectionCount(), authenticatedConnectionCount(), anonymousConnectionCount(),

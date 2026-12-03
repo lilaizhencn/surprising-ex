@@ -8,9 +8,7 @@ import com.surprising.price.index.service.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.TaskScheduler;
 import tools.jackson.databind.ObjectMapper;
@@ -27,32 +25,24 @@ public class GatewayExchangeRateConfiguration {
         binder.bind("surprising.price.index.web-socket", Bindable.ofInstance(properties.getWebSocket()));
         return properties;
     }
-
     @Bean
     public FiatRateClient fiatRateClient(Environment environment, ObjectMapper objectMapper) {
         return new FiatRateClient(bindHttpAndFiat(environment), objectMapper);
     }
-
     @Bean
     public ExternalSpotPriceClient externalSpotPriceClient(Environment environment, ObjectMapper objectMapper) {
         return new ExternalSpotPriceClient(bindHttpAndFiat(environment), objectMapper);
     }
-
     @Bean
-    public ExternalSpotWebSocketManager externalSpotWebSocketManager(
-            Environment environment,
-            ExternalSpotPriceClient externalSpotPriceClient,
-            LatestSourceQuoteStore latestSourceQuoteStore,
+    public ExternalSpotWebSocketManager externalSpotWebSocketManager(Environment environment,
+            ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore,
             @Qualifier("taskScheduler") TaskScheduler taskScheduler) {
         return new ExternalSpotWebSocketManager(bindHttpAndFiat(environment), externalSpotPriceClient,
                 latestSourceQuoteStore, taskScheduler);
     }
-
     @Bean
-    public ExchangeRateService exchangeRateService(Environment environment,
-                                                   ExchangeRateRepository exchangeRateRepository,
-                                                   ExternalSpotPriceClient externalSpotPriceClient,
-                                                   FiatRateClient fiatRateClient,
+    public ExchangeRateService exchangeRateService(Environment environment, ExchangeRateRepository exchangeRateRepository,
+                                                   ExternalSpotPriceClient externalSpotPriceClient, FiatRateClient fiatRateClient,
                                                    ExchangeRateSnapshotCache snapshotCache) {
         return new ExchangeRateService(bindHttpAndFiat(environment), exchangeRateRepository,
                 externalSpotPriceClient, fiatRateClient, snapshotCache);

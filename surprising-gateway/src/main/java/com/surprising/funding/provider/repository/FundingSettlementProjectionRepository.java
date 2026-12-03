@@ -12,12 +12,10 @@ import org.springframework.stereotype.Repository;
 public class FundingSettlementProjectionRepository {
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
-
     public FundingSettlementProjectionRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }
-
     public Optional<FundingSettlementResponse> latestCore(String instrumentId) {
         return jdbcTemplate.queryOptional("""
                 SELECT settlement_id, instrument_id, funding_rate_ppm, total_long_payment_units,

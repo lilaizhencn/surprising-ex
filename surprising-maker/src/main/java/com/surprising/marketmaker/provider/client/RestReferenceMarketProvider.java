@@ -15,8 +15,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,15 +25,13 @@ import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.*;
 
 @Component
 @Slf4j
 public class RestReferenceMarketProvider implements ReferenceMarketProvider {
     private static final BigDecimal ONE_PPM = BigDecimal.valueOf(1_000_000L);
     private static final Duration BOOK_HOLD = Duration.ofSeconds(30);
-
     private final MarketMakerProperties properties;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
@@ -43,28 +40,22 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
     private final ReentrantLock configurationLock = new ReentrantLock();
     private volatile MarketMakerProperties.ReferenceMarket loadedConfiguration;
     private volatile long configurationGeneration;
-
     private final Map<String, CachedSnapshot> cache = new ConcurrentHashMap<>();
     private final Map<String, ReferenceLiveBook> liveBooks = new ConcurrentHashMap<>();
     private final Map<String, TradeTape> tradeTapes = new ConcurrentHashMap<>();
-
     @Autowired
-    public RestReferenceMarketProvider(MarketMakerProperties properties, ObjectMapper objectMapper,
-                                       MakerQuoteWakeups wakeups) {
+    public RestReferenceMarketProvider(MarketMakerProperties properties, ObjectMapper objectMapper, MakerQuoteWakeups wakeups) {
         this.properties = properties;
         this.wakeups = wakeups;
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(timeout())
                 .build();
-        this.webSocketFeed = new ReferenceWebSocketFeed(properties, httpClient, objectMapper,
-                this::parseWebSocketPayload);
+        this.webSocketFeed = new ReferenceWebSocketFeed(properties, httpClient, objectMapper, this::parseWebSocketPayload);
     }
-
     RestReferenceMarketProvider(MarketMakerProperties properties, ObjectMapper objectMapper) {
         this(properties, objectMapper, new MakerQuoteWakeups(properties));
     }
-
     @Override
     public ReferenceOrderBookSnapshot snapshot(String instrumentId, ProductLine productLine, InstrumentResponse instrument) {
         MarketMakerProperties.ReferenceMarket referenceMarket = properties.getReferenceMarket();
@@ -118,7 +109,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         // A brief gap keeps the last two-sided book. Quoting holds it instead of pulling the ladder.
         return fresh(cached.snapshot(), now) || held(cached.snapshot(), now) ? cached.snapshot() : null;
     }
-
     @Override
     public List<ExternalTrade> drainTrades(String instrumentId, ProductLine productLine, int limit) {
         if (limit <= 0) return List.of();
@@ -126,12 +116,8 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         TradeTape tape = tradeTapes.get(cacheKey(effective, normalizeSymbol(instrumentId)));
         return tape == null ? List.of() : tape.drain(limit);
     }
-
-    ReferenceOrderBookSnapshot parsePayload(MarketMakerProperties.ReferenceMarket.Source source,
-                                            String instrumentId,
-                                            InstrumentResponse instrument,
-                                            String payload,
-                                            Instant receivedAt) {
+    ReferenceOrderBookSnapshot parsePayload(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId,
+                                            InstrumentResponse instrument, String payload, Instant receivedAt) {
         try {
             JsonNode root = objectMapper.readTree(payload);
             ParsedBook book = parseBook(source.getParser(), root);
@@ -143,12 +129,8 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             throw new IllegalArgumentException("invalid reference order book payload: " + ex.getMessage(), ex);
         }
     }
-
-    ReferenceOrderBookSnapshot parseWebSocketPayload(MarketMakerProperties.ReferenceMarket.Source source,
-                                                     String instrumentId,
-                                                     InstrumentResponse instrument,
-                                                     String payload,
-                                                     Instant receivedAt) {
+    ReferenceOrderBookSnapshot parseWebSocketPayload(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId,
+                                                     InstrumentResponse instrument, String payload, Instant receivedAt) {
         try {
             return parseWebSocketPayload(source, instrumentId, instrument, objectMapper.readTree(payload), receivedAt);
         } catch (IllegalArgumentException ex) {
@@ -157,20 +139,15 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             throw new IllegalArgumentException("invalid reference order book websocket payload: " + ex.getMessage(), ex);
         }
     }
-
-    private ReferenceOrderBookSnapshot parseWebSocketPayload(MarketMakerProperties.ReferenceMarket.Source source,
-                                                             String instrumentId,
-                                                             InstrumentResponse instrument,
-                                                             JsonNode root,
-                                                             Instant receivedAt) {
+    private ReferenceOrderBookSnapshot parseWebSocketPayload(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId,
+                                                             InstrumentResponse instrument, JsonNode root, Instant receivedAt) {
         try {
             JsonNode payload = root != null && root.has("stream") && root.has("data") ? root.path("data") : root;
             if (recordTrades(source, instrumentId, instrument, payload, receivedAt)) { return null; }
             ParsedBookUpdate update = parseLiveBookUpdate(liveParser(source), payload);
             if (update == null || update.empty()) { return null; }
             String normalizedSymbol = normalizeSymbol(instrumentId);
-            ReferenceLiveBook liveBook = liveBooks.computeIfAbsent(liveKey(source, normalizedSymbol),
-                    ignored -> new ReferenceLiveBook());
+            ReferenceLiveBook liveBook = liveBooks.computeIfAbsent(liveKey(source, normalizedSymbol), ignored -> new ReferenceLiveBook());
             if (update.delta()) {
                 if (liveBook.isEmpty()) { return null; }
                 liveBook.applyDeltas(convertDelta(update.bids(), instrument, source), convertDelta(update.asks(), instrument, source));
@@ -193,9 +170,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             throw new IllegalArgumentException("invalid reference order book websocket payload: " + ex.getMessage(), ex);
         }
     }
-
-    private ReferenceOrderBookSnapshot fetch(MarketMakerProperties.ReferenceMarket.Source source,
-                                             String instrumentId,
+    private ReferenceOrderBookSnapshot fetch(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId,
                                              InstrumentResponse instrument) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(template(source.getUrl(), source)))
@@ -211,7 +186,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             throw new IllegalStateException("reference market request interrupted", ex);
         } catch (Exception ex) { throw new IllegalStateException(ex.getMessage(), ex); }
     }
-
     private ParsedBook parseBook(String parser, JsonNode root) {
         return switch (parser.toUpperCase(Locale.ROOT)) {
             case "BINANCE_DEPTH", "BINANCE_FUTURES_DEPTH" -> new ParsedBook(
@@ -227,7 +201,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             default -> throw new IllegalArgumentException("unsupported reference market parser: " + parser);
         };
     }
-
     private ParsedBookUpdate parseLiveBookUpdate(String parser, JsonNode root) {
         return switch (parser.toUpperCase(Locale.ROOT)) {
             case "BINANCE_DEPTH_STREAM", "BINANCE_PARTIAL_DEPTH_STREAM" -> {
@@ -238,14 +211,12 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             case "OKX_BOOKS_WS", "OKX_BOOKS_FULL_WS" -> {
                 JsonNode book = root.path("data").path(0);
                 boolean delta = "update".equalsIgnoreCase(root.path("action").asString("snapshot"));
-                yield new ParsedBookUpdate(parseLevels(book.path("bids"), true),
-                        parseLevels(book.path("asks"), true), delta);
+                yield new ParsedBookUpdate(parseLevels(book.path("bids"), true), parseLevels(book.path("asks"), true), delta);
             }
             case "BYBIT_ORDERBOOK_WS", "BYBIT_V5_ORDERBOOK_WS" -> {
                 JsonNode book = root.path("data");
                 boolean delta = "delta".equalsIgnoreCase(root.path("type").asString("snapshot"));
-                yield new ParsedBookUpdate(parseLevels(book.path("b"), true),
-                        parseLevels(book.path("a"), true), delta);
+                yield new ParsedBookUpdate(parseLevels(book.path("b"), true), parseLevels(book.path("a"), true), delta);
             }
             default -> {
                 ParsedBook book = parseBook(parser, root);
@@ -253,7 +224,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             }
         };
     }
-
     private List<ParsedLevel> parseLevels(JsonNode levels, boolean includeZeroQuantity) {
         List<ParsedLevel> result = new ArrayList<>();
         if (levels == null || !levels.isArray()) { return result; }
@@ -268,7 +238,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         }
         return result;
     }
-
     private List<ReferenceOrderBookLevel> convertDelta(List<ParsedLevel> levels, InstrumentResponse instrument,
                                                        MarketMakerProperties.ReferenceMarket.Source source) {
         List<ReferenceOrderBookLevel> result = new ArrayList<>();
@@ -280,7 +249,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         }
         return result;
     }
-
     private List<ReferenceOrderBookLevel> convert(List<ParsedLevel> levels, InstrumentResponse instrument,
                                                   MarketMakerProperties.ReferenceMarket.Source source) {
         List<ReferenceOrderBookLevel> result = new ArrayList<>();
@@ -292,15 +260,12 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         }
         return result;
     }
-
     private long toTicks(BigDecimal price, int pricePrecision) {
         return price.movePointRight(Math.max(0, pricePrecision))
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact();
     }
-
-    private long toSteps(BigDecimal quantity, InstrumentResponse instrument,
-                         MarketMakerProperties.ReferenceMarket.Source source,
+    private long toSteps(BigDecimal quantity, InstrumentResponse instrument, MarketMakerProperties.ReferenceMarket.Source source,
                          MarketMakerProperties.ReferenceMarket referenceMarket) {
         BigDecimal size = quantity;
         if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
@@ -320,7 +285,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         if (rawSteps <= 0) { return 0L; }
         return Math.max(minQuantity, Math.min(maxQuantity, rawSteps));
     }
-
     private BigDecimal decimal(JsonNode node, int index) {
         if (node == null || !node.isArray() || node.size() <= index) { return BigDecimal.ZERO; }
         String value = node.path(index).asString(null);
@@ -340,8 +304,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             }
             OrderSide side = root.path("m").asBoolean(false) ? OrderSide.SELL : OrderSide.BUY;
             long priceTicks = toTicks(decimalText(root.path("p").asString(null)), instrument.pricePrecision());
-            long quantitySteps = toSteps(decimalText(root.path("q").asString(null)), instrument, source,
-                    properties.getReferenceMarket());
+            long quantitySteps = toSteps(decimalText(root.path("q").asString(null)), instrument, source, properties.getReferenceMarket());
             if (priceTicks > 0 && quantitySteps > 0) {
                 String key = cacheKey(source.getProductLine(), normalizeSymbol(instrumentId));
                 TradeTape tape = tradeTapes.computeIfAbsent(key, ignored -> new TradeTape());
@@ -361,8 +324,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                     : "sell".equalsIgnoreCase(trade.path("side").asString("")) ? OrderSide.SELL : null;
             if (side == null) continue;
             long priceTicks = toTicks(decimalText(trade.path("px").asString(null)), instrument.pricePrecision());
-            long quantitySteps = toSteps(decimalText(trade.path("sz").asString(null)), instrument, source,
-                    properties.getReferenceMarket());
+            long quantitySteps = toSteps(decimalText(trade.path("sz").asString(null)), instrument, source, properties.getReferenceMarket());
             if (priceTicks <= 0 || quantitySteps <= 0) continue;
             String tradeId = trade.path("tradeId").asString("");
             tape.add(new ExternalTrade(tradeId.isBlank() ? priceTicks + ":" + receivedAt.toEpochMilli() : tradeId,
@@ -370,74 +332,59 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         }
         return true;
     }
-
     private BigDecimal decimalText(String value) {
         if (Guards.isBlank(value)) return BigDecimal.ZERO;
         return new BigDecimal(value);
     }
-
     private boolean fresh(ReferenceOrderBookSnapshot snapshot, Instant now) {
         return snapshot != null
                 && snapshot.receivedAt() != null
                 && snapshot.receivedAt().plus(maxAge()).isAfter(now);
     }
-
     private boolean held(ReferenceOrderBookSnapshot snapshot, Instant now) {
         return snapshot != null
                 && snapshot.receivedAt() != null
                 && snapshot.receivedAt().plus(holdAge()).isAfter(now);
     }
-
     private Duration timeout() {
         Duration timeout = properties.getReferenceMarket().getRequestTimeout();
         return timeout == null || timeout.isNegative() || timeout.isZero() ? Duration.ofSeconds(2) : timeout;
     }
-
     private Duration refreshInterval() {
         Duration refreshInterval = properties.getReferenceMarket().getRefreshInterval();
         return refreshInterval == null || refreshInterval.isNegative() ? Duration.ZERO : refreshInterval;
     }
-
     private Duration maxAge() {
         Duration maxAge = properties.getReferenceMarket().getMaxAge();
         return maxAge == null || maxAge.isNegative() || maxAge.isZero() ? Duration.ofSeconds(3) : maxAge;
     }
-
     private Duration holdAge() {
         Duration maxAge = maxAge();
         return maxAge.compareTo(BOOK_HOLD) > 0 ? maxAge : BOOK_HOLD;
     }
-
     private String liveParser(MarketMakerProperties.ReferenceMarket.Source source) {
         return hasText(source.getWebSocketParser()) ? source.getWebSocketParser() : source.getParser();
     }
-
     static boolean matches(MarketMakerProperties.ReferenceMarket.Source source, ProductLine productLine, String instrumentId) {
         return source != null
                 && source.isEnabled()
                 && source.getProductLine() == productLine
                 && instrumentId.equals(normalizeSymbol(source.getInstrumentId()));
     }
-
     static String template(String value, MarketMakerProperties.ReferenceMarket.Source source) {
         String externalSymbol = source.getExternalSymbol();
         return value
                 .replace("{externalSymbol}", externalSymbol)
                 .replace("{externalSymbolLower}", externalSymbol.toLowerCase(Locale.ROOT));
     }
-
     static String liveKey(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId) {
         return source.getProductLine().name() + ":" + normalizeSymbol(source.getName()) + ":" + normalizeSymbol(instrumentId);
     }
-
     static String cacheKey(ProductLine productLine, String instrumentId) {
         return (productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine).name() + ":" + normalizeSymbol(instrumentId);
     }
-
     static boolean hasText(String value) { return Guards.hasText(value); }
-
     static String normalizeSymbol(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
-
     private record CachedSnapshot(ReferenceOrderBookSnapshot snapshot, Instant fetchedAt, boolean streaming) {
     }
 }
