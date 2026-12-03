@@ -3,14 +3,12 @@ package com.surprising.gateway.provider.auth.utils;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
+import java.net.*;
 import java.util.List;
 import java.util.function.Function;
 
 public final class ClientIpResolver {
-    private static final List<String> CLIENT_IP_HEADERS = List.of(
-            "CF-Connecting-IP", "True-Client-IP", "Fastly-Client-IP", "X-Azure-ClientIP", "CloudFront-Viewer-Address");
+    private static final List<String> CLIENT_IP_HEADERS = List.of("CF-Connecting-IP", "True-Client-IP", "Fastly-Client-IP", "X-Azure-ClientIP", "CloudFront-Viewer-Address");
     private static final List<String> FALLBACK_CLIENT_IP_HEADERS = List.of("X-Real-IP", "X-Client-IP");
     private final GatewayProperties properties;
     public ClientIpResolver(GatewayProperties properties) { this.properties = properties; }

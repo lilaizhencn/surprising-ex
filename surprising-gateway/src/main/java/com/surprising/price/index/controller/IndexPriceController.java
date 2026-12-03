@@ -21,9 +21,7 @@ public class IndexPriceController {
     public IndexPriceResponse latestIndexPrice(@RequestParam("instrumentId") String instrumentId) {
         try {
             return latestIndexPriceCache.requireFresh(normalizeSymbol(instrumentId));
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
     }
     @GetMapping(PriceApiPaths.INDEX_BASE_PATH + "/history")
     public IndexPriceQueryResponse history(@RequestParam("instrumentId") String instrumentId,
@@ -38,9 +36,7 @@ public class IndexPriceController {
         return new IndexPriceQueryResponse(normalized, safeLimit, indexPriceQueryService.history(normalized, startTime, endTime, safeLimit));
     }
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId");
-        }
+        if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId"); }
         return instrumentId;
     }
     private void validateRange(Instant startTime, Instant endTime) {

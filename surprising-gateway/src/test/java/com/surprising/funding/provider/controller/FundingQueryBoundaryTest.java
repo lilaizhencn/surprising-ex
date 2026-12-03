@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.surprising.funding.api.FundingApiPaths;
 import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.funding.provider.model.FundingPageQuery;
+import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQuery;
 import com.surprising.funding.provider.service.FundingRuntimeConfigService;
 import com.surprising.funding.provider.service.FundingService;
 import java.nio.charset.StandardCharsets;

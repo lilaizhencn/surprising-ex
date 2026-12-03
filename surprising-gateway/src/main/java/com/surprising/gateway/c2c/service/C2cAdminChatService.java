@@ -17,28 +17,23 @@ public class C2cAdminChatService {
     public C2cAdminChatService(C2cAdminAccessService access,C2cOrdersRepository orders,C2cMessageService messages,C2cAttachmentService attachments) {
         this.access=access;this.orders=orders;this.messages=messages;this.attachments=attachments;
     }
-    @Transactional
-    public C2cChatViews.Page history(String auth,C2cAdminRequest request,UUID order,long after,Long before,long event,int limit) {
+    @Transactional public C2cChatViews.Page history(String auth,C2cAdminRequest request,UUID order,long after,Long before,long event,int limit) {
         var administrator=access.read(auth,true);orders.get(order,false);access.audit(administrator,request,new byte[0]);
         return messages.adminPage(order,after,before,event,limit);
     }
-    @Transactional
-    public C2cChatViews.Page latest(String auth,C2cAdminRequest request,UUID order,int limit) {
+    @Transactional public C2cChatViews.Page latest(String auth,C2cAdminRequest request,UUID order,int limit) {
         var administrator=access.read(auth,true);orders.get(order,false);access.audit(administrator,request,new byte[0]);
         return messages.adminLatest(order,limit);
     }
-    @Transactional
-    public Map<String,Object> receipt(String auth,C2cAdminRequest request,UUID order,UUID messageRequest) {
+    @Transactional public Map<String,Object> receipt(String auth,C2cAdminRequest request,UUID order,UUID messageRequest) {
         var administrator=access.read(auth,true);orders.get(order,false);access.audit(administrator,request,new byte[0]);
         return messages.adminReceipt(administrator.userId(),order,messageRequest);
     }
-    @Transactional
-    public C2cAttachmentContent attachment(String auth,C2cAdminRequest request,UUID order,UUID attachment) {
+    @Transactional public C2cAttachmentContent attachment(String auth,C2cAdminRequest request,UUID order,UUID attachment) {
         var administrator=access.read(auth,true);access.audit(administrator,request,new byte[0]);
         return attachments.adminDownload(attachment,order);
     }
-    @Transactional
-    public C2cChatViews.Message reply(String auth,C2cAdminRequest metadata,UUID order,UUID request,String text,byte[] body) {
+    @Transactional public C2cChatViews.Message reply(String auth,C2cAdminRequest metadata,UUID order,UUID request,String text,byte[] body) {
         access.read(auth,true);var administrator=access.write(auth,metadata,body);
         var result=messages.support(administrator.userId(),order,request,text);
         access.audit(administrator,metadata,body);return result;

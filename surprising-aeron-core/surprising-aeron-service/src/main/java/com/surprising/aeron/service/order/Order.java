@@ -45,27 +45,22 @@ public final class Order {
     @Getter private CoreOrderStatus status;
     @Getter private long revision;
     private boolean mutable;
-    public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side,
-                        long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
+    public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side, long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
                         long remainingQuantitySteps, boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType,
                         CoreTimeInForce timeInForce, boolean postOnly, String clientOrderId, UUID commandId, long makerFeeRatePpm, long takerFeeRatePpm,
                         long cumulativeFeeUnits, long createdAtEpochMillis, long updatedAtEpochMillis, long clusterPosition, CoreOrderStatus status, long revision) {
         this(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedQuantitySteps == 0 ? 0 : -1, 0, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision);
     }
-    public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side,
-                        long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
+    public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side, long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
                         long remainingQuantitySteps, boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType,
                         CoreTimeInForce timeInForce, boolean postOnly, String clientOrderId, UUID commandId, long makerFeeRatePpm, long takerFeeRatePpm,
                         long cumulativeFeeUnits, long executedValueHigh, long executedValueLow, long createdAtEpochMillis, long updatedAtEpochMillis,
                         long clusterPosition, CoreOrderStatus status, long revision) {
         if (orderId <= 0 || productLine == null || userId <= 0 || symbolId < 0 || instrument == null || side == null || matchingPriceTicks < 0
-                || quantitySteps <= 0 || executedQuantitySteps < 0 || remainingQuantitySteps < 0
-                || Math.addExact(executedQuantitySteps, remainingQuantitySteps) != quantitySteps
-                || marginMode == null || positionSide == null || orderType == null || timeInForce == null
-                || clientOrderId == null || clientOrderId.length() > 64 || commandId == null
+                || quantitySteps <= 0 || executedQuantitySteps < 0 || remainingQuantitySteps < 0 || Math.addExact(executedQuantitySteps, remainingQuantitySteps) != quantitySteps
+                || marginMode == null || positionSide == null || orderType == null || timeInForce == null || clientOrderId == null || clientOrderId.length() > 64 || commandId == null
                 || createdAtEpochMillis < 0 || updatedAtEpochMillis < createdAtEpochMillis || clusterPosition < 0
-                || postOnly && (orderType != CoreOrderType.LIMIT || timeInForce != CoreTimeInForce.GTX) || status == null || revision <= 0
-                || status == CoreOrderStatus.OPEN && remainingQuantitySteps == 0) {
+                || postOnly && (orderType != CoreOrderType.LIMIT || timeInForce != CoreTimeInForce.GTX) || status == null || revision <= 0 || status == CoreOrderStatus.OPEN && remainingQuantitySteps == 0) {
             throw new IllegalArgumentException("invalid runtime order");
         }
         this.orderId = orderId;
@@ -97,41 +92,34 @@ public final class Order {
         this.revision = revision;
         this.mutable = true;
     }
-    private Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side,
-                         long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
+    private Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side, long matchingPriceTicks, long quantitySteps, long executedQuantitySteps,
                          long remainingQuantitySteps, boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType,
                          CoreTimeInForce timeInForce, boolean postOnly, String clientOrderId, UUID commandId, long makerFeeRatePpm, long takerFeeRatePpm,
                          long cumulativeFeeUnits, long executedValueHigh, long executedValueLow, long createdAtEpochMillis, long updatedAtEpochMillis,
                          long clusterPosition, CoreOrderStatus status, long revision, boolean mutable) {
         this(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps,
                 reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId,
-                commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis,
-                updatedAtEpochMillis, clusterPosition, status, revision);
+                commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision);
         this.mutable = mutable;
     }
-    public Order(long orderId, long userId, int symbolId, CoreInstrument instrument,
-                        CoreOrderSide side, long priceTicks, boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide,
+    public Order(long orderId, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side, long priceTicks, boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide,
                         CoreOrderType orderType, CoreTimeInForce timeInForce, long makerFeeRatePpm, long takerFeeRatePpm, long quantitySteps,
                         long executedQuantitySteps, long remainingQuantitySteps, boolean canceled) {
         this(orderId, ProductLine.LINEAR_PERPETUAL, userId, symbolId, instrument, side, priceTicks, reduceOnly, marginMode, positionSide, orderType, timeInForce,
                 makerFeeRatePpm, takerFeeRatePpm, quantitySteps, executedQuantitySteps, remainingQuantitySteps, canceled);
     }
     public Order(long orderId, ProductLine productLine, long userId, int symbolId, CoreInstrument instrument, CoreOrderSide side, long priceTicks,
-                        boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide,
-                        CoreOrderType orderType, CoreTimeInForce timeInForce, long makerFeeRatePpm,
+                        boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, long makerFeeRatePpm,
                         long takerFeeRatePpm, long quantitySteps, long executedQuantitySteps, long remainingQuantitySteps, boolean canceled) {
-        this(orderId, productLine, userId, symbolId, instrument, side, priceTicks,
-                quantitySteps, executedQuantitySteps, remainingQuantitySteps, reduceOnly, marginMode,
-                positionSide, orderType, timeInForce, false, "", new UUID(0, orderId), makerFeeRatePpm, takerFeeRatePpm, 0, 0, 0, 0,
-                canceled ? CoreOrderStatus.CANCELED : CoreOrderStatus.OPEN, 1);
+        this(orderId, productLine, userId, symbolId, instrument, side, priceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps, reduceOnly, marginMode,
+                positionSide, orderType, timeInForce, false, "", new UUID(0, orderId), makerFeeRatePpm, takerFeeRatePpm, 0, 0, 0, 0, canceled ? CoreOrderStatus.CANCELED : CoreOrderStatus.OPEN, 1);
     }
     public long priceTicks() { return productLine != ProductLine.SPOT && orderType == CoreOrderType.MARKET ? 0 : matchingPriceTicks; }
     public long remainingQuantitySteps() { return Math.subtractExact(quantitySteps, executedQuantitySteps); }
     public boolean canceled() { return status.terminal(); }
     public Order snapshot() {
         return new Order(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps,
-                remainingQuantitySteps(), reduceOnly, marginMode, positionSide, orderType, timeInForce,
-                postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm,
+                remainingQuantitySteps(), reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm,
                 cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision, false);
     }
     public Order copyIntoCommandSlot(Order target) {
@@ -195,24 +183,21 @@ public final class Order {
         if (key == 0) { key = IdIndex.positionIdentityKey(userId, instrument.instrumentId(), positionSide); cachedPositionKey = key; }
         return key;
     }
-    public static Order prepareCommandOrder(Order target, ProductLine product, long userId,
-            ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
+    public static Order prepareCommandOrder(Order target, ProductLine product, long userId, ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         if (target == null) { target = new Order(); target.commandSlotValue = true; }
         CoreGuards.rejectStateIf(!target.commandSlotValue, "order is not a command slot");
         initializeOrderCheck(target, product, userId, intent, commandId, symbolId, timestamp, position);
         target.mutable = false;
         return target;
     }
-    public static Order preparePooled(Order target, ProductLine product, long userId,
-            ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
+    public static Order preparePooled(Order target, ProductLine product, long userId, ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         CoreGuards.rejectIf(intent == null || commandId == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0, "invalid pooled order admission");
         if (target == null) { target = new Order(); target.pooledAuthority = true; }
         CoreGuards.rejectStateIf(!target.pooledAuthority || target.commandSlotValue, "order is not a Lane pool value");
         initializeOrderCheck(target, product, userId, intent, commandId, symbolId, timestamp, position);
         return target;
     }
-    private static void initializeOrderCheck(Order target, ProductLine product, long userId,
-            ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
+    private static void initializeOrderCheck(Order target, ProductLine product, long userId, ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         CoreGuards.rejectIf(intent == null || commandId == null || product == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0, "invalid order admission");
         target.orderId = intent.orderId(); target.productLine = product; target.userId = userId;
         target.symbolId = symbolId; target.instrument = intent.instrument(); target.side = intent.side();
@@ -248,15 +233,12 @@ public final class Order {
     }
     public Order laneValue() { return mutable ? this : mutableCopy(); }
     private Order mutableCopy() {
-        return new Order(orderId, productLine, userId, symbolId, instrument, side,
-                matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(),
+        return new Order(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(),
                 reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId,
-                makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis,
-                clusterPosition, status, revision);
+                makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision);
     }
     public Order publicationValue() { return mutable ? snapshot() : this; }
-    public void applyFillInPlace(long executed, long remaining, long feeUnits, CoreOrderStatus nextStatus, long nextRevision,
-                          long commitTimestamp, long commitPosition) {
+    public void applyFillInPlace(long executed, long remaining, long feeUnits, CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
         CoreGuards.rejectIf(executed < 0 || remaining < 0 || Math.addExact(executed, remaining) != quantitySteps || nextStatus == null || nextRevision <= 0 || commitTimestamp < -1 || commitPosition < -1 || commitTimestamp >= 0 && commitPosition < 0, "invalid runtime order execution");
         executedQuantitySteps = executed;
         cumulativeFeeUnits = Math.addExact(cumulativeFeeUnits, feeUnits);
@@ -290,19 +272,15 @@ public final class Order {
         executedValueLow = low;
     }
     public Order withStatus(CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
-        return new Order(orderId, productLine, userId, symbolId, instrument, side,
-                matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(), reduceOnly,
-                marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId,
-                makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow,
+        return new Order(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(), reduceOnly,
+                marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow,
                 createdAtEpochMillis == 0 && commitTimestamp >= 0 ? commitTimestamp : createdAtEpochMillis,
                 commitTimestamp < 0 ? updatedAtEpochMillis : commitTimestamp, commitTimestamp < 0 ? clusterPosition : commitPosition, nextStatus, nextRevision);
     }
     public Order withCommitMetadata(long timestamp, long position) {
         return new Order(orderId, productLine, userId, symbolId, instrument, side, matchingPriceTicks, quantitySteps, executedQuantitySteps,
-                remainingQuantitySteps(), reduceOnly, marginMode, positionSide, orderType, timeInForce,
-                postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm,
-                cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis == 0 ? timestamp : createdAtEpochMillis,
-                timestamp, position, status, revision);
+                remainingQuantitySteps(), reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm,
+                cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis == 0 ? timestamp : createdAtEpochMillis, timestamp, position, status, revision);
     }
     @Override public boolean equals(Object other) {
         if (this == other) return true;
@@ -310,26 +288,20 @@ public final class Order {
         return orderId == value.orderId && userId == value.userId && symbolId == value.symbolId && instrument == value.instrument
                 && matchingPriceTicks == value.matchingPriceTicks && quantitySteps == value.quantitySteps && executedQuantitySteps == value.executedQuantitySteps
                 && reduceOnly == value.reduceOnly && postOnly == value.postOnly && makerFeeRatePpm == value.makerFeeRatePpm
-                && takerFeeRatePpm == value.takerFeeRatePpm && cumulativeFeeUnits == value.cumulativeFeeUnits
-                && executedValueHigh == value.executedValueHigh && executedValueLow == value.executedValueLow
-                && createdAtEpochMillis == value.createdAtEpochMillis && updatedAtEpochMillis == value.updatedAtEpochMillis
-                && clusterPosition == value.clusterPosition && revision == value.revision
+                && takerFeeRatePpm == value.takerFeeRatePpm && cumulativeFeeUnits == value.cumulativeFeeUnits && executedValueHigh == value.executedValueHigh && executedValueLow == value.executedValueLow
+                && createdAtEpochMillis == value.createdAtEpochMillis && updatedAtEpochMillis == value.updatedAtEpochMillis && clusterPosition == value.clusterPosition && revision == value.revision
                 && productLine == value.productLine && side == value.side && marginMode == value.marginMode
                 && positionSide == value.positionSide && orderType == value.orderType && timeInForce == value.timeInForce
                 && status == value.status && Objects.equals(clientOrderId, value.clientOrderId) && Objects.equals(commandId, value.commandId);
     }
     @Override public int hashCode() {
-        return Objects.hash(orderId, productLine, userId, symbolId, System.identityHashCode(instrument), side, priceTicks(),
-                matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(),
+        return Objects.hash(orderId, productLine, userId, symbolId, System.identityHashCode(instrument), side, priceTicks(), matchingPriceTicks, quantitySteps, executedQuantitySteps, remainingQuantitySteps(),
                 reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId,
-                commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis,
-                updatedAtEpochMillis, clusterPosition, status, revision);
+                commandId, makerFeeRatePpm, takerFeeRatePpm, cumulativeFeeUnits, executedValueHigh, executedValueLow, createdAtEpochMillis, updatedAtEpochMillis, clusterPosition, status, revision);
     }
     @Override public String toString() {
-        return "Order[orderId=" + orderId + ", productLine=" + productLine + ", userId=" + userId
-                + ", symbolId=" + symbolId + ", instrument=" + instrument + ", side=" + side
-                + ", priceTicks=" + priceTicks() + ", matchingPriceTicks=" + matchingPriceTicks
-                + ", quantitySteps=" + quantitySteps + ", executedQuantitySteps=" + executedQuantitySteps
+        return "Order[orderId=" + orderId + ", productLine=" + productLine + ", userId=" + userId + ", symbolId=" + symbolId + ", instrument=" + instrument + ", side=" + side
+                + ", priceTicks=" + priceTicks() + ", matchingPriceTicks=" + matchingPriceTicks + ", quantitySteps=" + quantitySteps + ", executedQuantitySteps=" + executedQuantitySteps
                 + ", remainingQuantitySteps=" + remainingQuantitySteps() + ", status=" + status + ", revision=" + revision + "]";
     }
 }

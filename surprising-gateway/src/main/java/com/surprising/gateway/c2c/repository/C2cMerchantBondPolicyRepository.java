@@ -11,8 +11,7 @@ public class C2cMerchantBondPolicyRepository {
     private final JpaSqlOperations jdbc;
     public C2cMerchantBondPolicyRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public Optional<C2cBondPolicy> find() {
-        return jdbc.queryOptional("SELECT p.asset, p.amount_units, a.scale_units AS asset_scale, p.revision FROM c2c_merchant_bond_policy p JOIN assets a USING(asset)",
-                C2cBondPolicy.class);
+        return jdbc.queryOptional("SELECT p.asset, p.amount_units, a.scale_units AS asset_scale, p.revision FROM c2c_merchant_bond_policy p JOIN assets a USING(asset)", C2cBondPolicy.class);
     }
     public void save(String asset, long units, long actor) {
         jdbc.update("""

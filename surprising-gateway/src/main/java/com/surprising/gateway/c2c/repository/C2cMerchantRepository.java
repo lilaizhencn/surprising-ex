@@ -27,12 +27,9 @@ public class C2cMerchantRepository {
                 WHERE c.user_id=? GROUP BY c.user_id, p.nickname, c.status, c.tier, c.premium_verified, c.freeze_compensation
                 """, C2cMerchantStats.class, userId);
     }
-    public boolean approved(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchants WHERE user_id=? AND status='APPROVED')", Boolean.class, userId));
-    }
+    public boolean approved(long userId) { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchants WHERE user_id=? AND status='APPROVED')", Boolean.class, userId)); }
     public Optional<C2cMerchant> find(long userId, boolean lock) {
-        return jdbc.queryOptional("SELECT *, application_text AS application FROM c2c_merchants WHERE user_id=?" + (lock ? " FOR UPDATE" : ""),
-                C2cMerchant.class, userId);
+        return jdbc.queryOptional("SELECT *, application_text AS application FROM c2c_merchants WHERE user_id=?" + (lock ? " FOR UPDATE" : ""), C2cMerchant.class, userId);
     }
     public void review(long userId, String status, String tier, String reason, long reviewer) {
         jdbc.update("UPDATE c2c_merchants SET status=?, tier=?, review_reason=?, reviewed_by=?, reviewed_at=now(), revision=revision+1, updated_at=now() WHERE user_id=?",
@@ -58,8 +55,7 @@ public class C2cMerchantRepository {
     }
     public void apply(long userId, String application) { apply(userId, application, null, null); }
     public void apply(long userId, String application, String targetFiat, String targetAsset) {
-        jdbc.update("INSERT INTO c2c_merchants(user_id, application_text, target_fiat, target_asset) VALUES(?, ?, ?, ?)",
-                userId, application, targetFiat, targetAsset);
+        jdbc.update("INSERT INTO c2c_merchants(user_id, application_text, target_fiat, target_asset) VALUES(?, ?, ?, ?)", userId, application, targetFiat, targetAsset);
     }
     public void reapply(long userId, String application) { reapply(userId, application, null, null); }
     public void reapply(long userId, String application, String targetFiat, String targetAsset) {

@@ -44,17 +44,13 @@ public final class GatewayProductServices implements AutoCloseable {
         this.settings = settings;
         this.topologyProvider = topologyProvider;
     }
-    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration,
-            GatewayProductSettings settings, AeronClusterTopologyProvider topologyProvider) {
+    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration, GatewayProductSettings settings, AeronClusterTopologyProvider topologyProvider) {
         this(parent, configuration, settings, topologyProvider, null);
     }
-    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration, GatewayProductSettings settings) {
-        this(parent, configuration, settings, null);
-    }
+    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration, GatewayProductSettings settings) { this(parent, configuration, settings, null); }
     public synchronized void reload() {
         if (closed) return;
-        var pending = settings.list().stream().filter(setting -> setting.enabled() && !products.containsKey(setting.productLine()))
-                .map(setting -> setting.productLine()).toList();
+        var pending = settings.list().stream().filter(setting -> setting.enabled() && !products.containsKey(setting.productLine())).map(setting -> setting.productLine()).toList();
         var failures = new EnumMap<ProductLine, String>(ProductLine.class);
         if (!pending.isEmpty()) {
             var updated = new EnumMap<ProductLine, Runtime>(ProductLine.class);
@@ -145,8 +141,7 @@ public final class GatewayProductServices implements AutoCloseable {
     private static boolean isConnecting(RuntimeException failure) {
         Throwable cause = failure;
         while (cause instanceof CompletionException && cause.getCause() != null) cause = cause.getCause();
-        return cause instanceof CoreCommandOutcome.NotAcceptedException rejected
-                && rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED;
+        return cause instanceof CoreCommandOutcome.NotAcceptedException rejected && rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED;
     }
     private void requireActivationOpen(AnnotationConfigApplicationContext child) {
         Guards.rejectStateIf(Thread.currentThread().isInterrupted(), "Product activation interrupted");
@@ -167,22 +162,15 @@ public final class GatewayProductServices implements AutoCloseable {
     public List<ProductLine> enabled() { return List.copyOf(products.keySet()); }
     public Map<ProductLine, String> errors() { return errors; }
     /** 只有数据库明确未启用的产品可按零资产展示；连接失败与初始化中不能归为零。 */
-    public List<ProductLine> disabled() {
-        return settings.list().stream().filter(setting -> !setting.enabled()).map(GatewayProductSetting::productLine).toList();
-    }
-    public void requireEnabled(ProductLine product) {
-        if (product == null || !products.containsKey(product))
-            throw new ProductUnavailableException(product);
-    }
+    public List<ProductLine> disabled() { return settings.list().stream().filter(setting -> !setting.enabled()).map(GatewayProductSetting::productLine).toList(); }
+    public void requireEnabled(ProductLine product) { if (product == null || !products.containsKey(product)) throw new ProductUnavailableException(product); }
     public <T> T service(ProductLine product, Class<T> type) { requireEnabled(product); return products.get(product).context().getBean(type); }
     public RequestMappingHandlerMapping internalMapping(ProductLine product) { requireEnabled(product); return products.get(product).mapping(); }
     Map<String, Object> productProperties(ProductLine product) {
         var core = configuration.coreFor(product);
         Map<String, Object> values = new HashMap<>();
-        for (String prefix : List.of("surprising.account.kafka", "surprising.trading.order.kafka",
-                "surprising.trading.trigger", "surprising.price.consumer", "surprising.websocket.kafka",
-                "surprising.price.index.kafka", "surprising.price.mark.kafka", "surprising.candlestick.kafka",
-                "surprising.risk", "surprising.insurance", "surprising.funding.kafka"))
+        for (String prefix : List.of("surprising.account.kafka", "surprising.trading.order.kafka", "surprising.trading.trigger", "surprising.price.consumer", "surprising.websocket.kafka",
+                "surprising.price.index.kafka", "surprising.price.mark.kafka", "surprising.candlestick.kafka", "surprising.risk", "surprising.insurance", "surprising.funding.kafka"))
             values.put(prefix + ".product-line", product.name());
         List<String> hosts = (topologyProvider != null) ? topologyProvider.lookupHostnames(product) : core.getHostnames();
         if (Guards.isEmpty(hosts)) { hosts = core.getHostnames(); }
@@ -199,8 +187,7 @@ public final class GatewayProductServices implements AutoCloseable {
         var env = parent != null ? parent.getEnvironment() : null;
         String baseStateDir = env != null ? env.getProperty("surprising.candlestick.stream.state-dir", "data/kafka-streams") : "data/kafka-streams";
         values.put("surprising.candlestick.stream.state-dir", Path.of(baseStateDir, product.name().toLowerCase(Locale.ROOT)).toString());
-        String baseMarketChannel = env != null ? env.getProperty("surprising.price.mark.market-channel", "aeron:udp?endpoint=127.0.0.1:21407")
-                : "aeron:udp?endpoint=127.0.0.1:21407";
+        String baseMarketChannel = env != null ? env.getProperty("surprising.price.mark.market-channel", "aeron:udp?endpoint=127.0.0.1:21407") : "aeron:udp?endpoint=127.0.0.1:21407";
         values.put("surprising.price.mark.market-channel", perProductChannel(baseMarketChannel, product));
         return values;
     }
@@ -213,8 +200,7 @@ public final class GatewayProductServices implements AutoCloseable {
             return baseChannel.substring(0, colon + 1) + (port + product.ordinal());
         } catch (NumberFormatException ignored) { return baseChannel; }
     }
-    @EventListener
-    public void onInstrumentEvent(InstrumentEvent event) {
+    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
         if (closed || event == null || event.productLine() == null) return;
         Runtime runtime = products.get(event.productLine());
         if (runtime != null && runtime.context().isActive()) { runtime.context().publishEvent(event); }

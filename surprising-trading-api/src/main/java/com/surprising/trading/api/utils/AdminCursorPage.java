@@ -17,8 +17,7 @@ public final class AdminCursorPage {
     public static SortSpec parseSort(String value, SortSpec defaultSort, List<SortSpec> allowed) {
         if (value == null || value.isBlank()) { return defaultSort; }
         String normalized = value.trim();
-        return allowed.stream().filter(spec -> spec.token().equals(normalized)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + value));
+        return allowed.stream().filter(spec -> spec.token().equals(normalized)).findFirst().orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + value));
     }
     public static Cursor decodeCursor(String value) {
         if (value == null || value.isBlank()) { return null; }

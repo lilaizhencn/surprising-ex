@@ -13,8 +13,7 @@ public final class PerpetualContractMath {
     private PerpetualContractMath() {
     }
 
-    public static long notionalUnits(ContractType contractType, long signedQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits,
-                                     long settleScaleUnits) {
+    public static long notionalUnits(ContractType contractType, long signedQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits) {
         requireLinearOrInverse(contractType);
         validatePositionInputs(signedQuantitySteps, markPriceTicks, markPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScaleUnits);
         if (contractType.isInverse()) {
@@ -33,8 +32,7 @@ public final class PerpetualContractMath {
         }
     }
 
-    public static long notionalPerStepUnits(ContractType contractType, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits,
-                                            long settleScaleUnits) {
+    public static long notionalPerStepUnits(ContractType contractType, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits) {
         requireLinearOrInverse(contractType);
         requirePositive(markPriceTicks, "markPriceTicks");
         requirePositive(notionalMultiplierUnits, "notionalMultiplierUnits");
@@ -50,9 +48,7 @@ public final class PerpetualContractMath {
         }
         try {
             return Math.multiplyExact(markPriceTicks, notionalMultiplierUnits);
-        } catch (ArithmeticException overflow) {
-            return big(markPriceTicks).multiply(big(notionalMultiplierUnits)).longValueExact();
-        }
+        } catch (ArithmeticException overflow) { return big(markPriceTicks).multiply(big(notionalMultiplierUnits)).longValueExact(); }
     }
 
     public static long unrealizedPnlUnits(ContractType contractType, long signedQuantitySteps, long entryPriceTicks, long markPriceTicks,
@@ -62,8 +58,7 @@ public final class PerpetualContractMath {
         long priceDiff = Math.subtractExact(markPriceTicks, entryPriceTicks);
         if (priceDiff == 0 || signedQuantitySteps == 0) return 0;
         if (contractType.isInverse()) {
-            long numeratorLong = positiveProduct(positiveProduct(positiveProduct(Math.abs(signedQuantitySteps),
-                    notionalMultiplierUnits), settleScaleUnits), Math.abs(priceDiff));
+            long numeratorLong = positiveProduct(positiveProduct(positiveProduct(Math.abs(signedQuantitySteps), notionalMultiplierUnits), settleScaleUnits), Math.abs(priceDiff));
             long denominatorLong = positiveProduct(positiveProduct(entryPriceTicks, markPriceTicks), priceTickUnits);
             if (numeratorLong >= 0 && denominatorLong > 0) {
                 long rounded = roundedPositive(numeratorLong, denominatorLong);
@@ -76,9 +71,7 @@ public final class PerpetualContractMath {
         }
         try {
             return Math.multiplyExact(Math.multiplyExact(signedQuantitySteps, priceDiff), notionalMultiplierUnits);
-        } catch (ArithmeticException overflow) {
-            return big(signedQuantitySteps).multiply(big(priceDiff)).multiply(big(notionalMultiplierUnits)).longValueExact();
-        }
+        } catch (ArithmeticException overflow) { return big(signedQuantitySteps).multiply(big(priceDiff)).multiply(big(notionalMultiplierUnits)).longValueExact(); }
     }
 
     public static long maintenanceMarginUnits(ContractType contractType, long signedQuantitySteps, long markPriceTicks, long notionalMultiplierUnits,
@@ -91,14 +84,12 @@ public final class PerpetualContractMath {
         return marginUnits(contractType, quantitySteps, fillPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScaleUnits, initialMarginRatePpm);
     }
 
-    private static long marginUnits(ContractType contractType, long signedQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits,
-                                    long settleScaleUnits, long marginRatePpm) {
+    private static long marginUnits(ContractType contractType, long signedQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits, long marginRatePpm) {
         requireLinearOrInverse(contractType);
         validatePositionInputs(signedQuantitySteps, markPriceTicks, markPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScaleUnits);
         requirePositive(marginRatePpm, "marginRatePpm");
         if (contractType.isInverse()) {
-            long numeratorLong = positiveProduct(positiveProduct(positiveProduct(Math.abs(signedQuantitySteps),
-                    notionalMultiplierUnits), settleScaleUnits), marginRatePpm);
+            long numeratorLong = positiveProduct(positiveProduct(positiveProduct(Math.abs(signedQuantitySteps), notionalMultiplierUnits), settleScaleUnits), marginRatePpm);
             long denominatorLong = positiveProduct(positiveProduct(markPriceTicks, priceTickUnits), 1_000_000L);
             if (numeratorLong >= 0 && denominatorLong > 0) return divideCeiling(numeratorLong, denominatorLong);
             BigInteger quantity = big(signedQuantitySteps).abs();
@@ -117,13 +108,10 @@ public final class PerpetualContractMath {
     }
 
     private static void requireLinearOrInverse(ContractType contractType) {
-        if (contractType == null || (!contractType.isLinear() && !contractType.isInverse())) {
-            throw new IllegalArgumentException("unsupported contract type: " + contractType);
-        }
+        if (contractType == null || (!contractType.isLinear() && !contractType.isInverse())) { throw new IllegalArgumentException("unsupported contract type: " + contractType); }
     }
 
-    private static void validatePositionInputs(long signedQuantitySteps, long entryPriceTicks, long markPriceTicks, long notionalMultiplierUnits,
-                                               long priceTickUnits, long settleScaleUnits) {
+    private static void validatePositionInputs(long signedQuantitySteps, long entryPriceTicks, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits) {
         if (signedQuantitySteps == 0) { throw new IllegalArgumentException("signedQuantitySteps must be non-zero"); }
         requirePositive(entryPriceTicks, "entryPriceTicks");
         requirePositive(markPriceTicks, "markPriceTicks");
@@ -161,8 +149,7 @@ public final class PerpetualContractMath {
         BigInteger sign = numerator.signum() < 0 ? BigInteger.valueOf(-1L) : BigInteger.ONE;
         BigInteger absolute = numerator.abs();
         BigInteger[] quotientAndRemainder = absolute.divideAndRemainder(denominator);
-        BigInteger rounded = quotientAndRemainder[1].shiftLeft(1).compareTo(denominator) >= 0 ? quotientAndRemainder[0].add(BigInteger.ONE)
-                : quotientAndRemainder[0];
+        BigInteger rounded = quotientAndRemainder[1].shiftLeft(1).compareTo(denominator) >= 0 ? quotientAndRemainder[0].add(BigInteger.ONE) : quotientAndRemainder[0];
         return rounded.multiply(sign).longValueExact();
     }
 

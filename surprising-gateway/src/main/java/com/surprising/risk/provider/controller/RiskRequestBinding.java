@@ -28,8 +28,7 @@ public final class RiskRequestBinding {
         Guards.rejectIf(request.expectedVersion() != null && request.expectedVersion() <= 0, "expectedVersion must be positive");
         Guards.rejectIf(request.scanDelayMs() != null && request.scanDelayMs() < 0, "scanDelayMs must be non-negative");
         Guards.rejectIf(request.scanBatchSize() != null && (request.scanBatchSize() < 1 || request.scanBatchSize() > 4096), "scanBatchSize must be between 1 and 4096");
-        return new RiskRuleUpdateCommand(request.expectedVersion(), ruleName(request.ruleName(), null), request.enabled(),
-                request.scanDelayMs(), request.scanBatchSize(), reason);
+        return new RiskRuleUpdateCommand(request.expectedVersion(), ruleName(request.ruleName(), null), request.enabled(), request.scanDelayMs(), request.scanBatchSize(), reason);
     }
     public static String asset(String value) {
         String normalized = requireText(value, "settleAsset").toUpperCase(Locale.ROOT);

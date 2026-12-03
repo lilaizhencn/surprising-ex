@@ -5,8 +5,7 @@ public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount,
         int commandContextDepth, int commandContextCapacity, int commandContextHighWaterMark, long committedCoreSequence,
         long[] accountLaneRevisions, long[] accountLaneAppliedSequences, long[] accountLaneCommittedSequences, int[] accountLaneQueueDepths,
         int[] accountLaneQueueCapacities, int[] accountLaneQueueHighWaterMarks, long[] accountLaneRejectedSubmissions,
-        long[] accountLaneOldestPendingSequences, long[] accountLaneCompletedOperations, long[] accountLaneLatencySamples,
-        long[] accountLaneTotalLatencyNanos, long[] accountLaneMaxLatencyNanos) {
+        long[] accountLaneOldestPendingSequences, long[] accountLaneCompletedOperations, long[] accountLaneLatencySamples, long[] accountLaneTotalLatencyNanos, long[] accountLaneMaxLatencyNanos) {
     public static final int OPERATION_TYPE_COUNT = 4;
     public CoreLaneMetricsView {
         int operationValues = Math.multiplyExact(accountLaneCount, OPERATION_TYPE_COUNT);
@@ -21,16 +20,14 @@ public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount,
                 || !length(accountLaneQueueDepths, accountLaneCount) || !length(accountLaneQueueCapacities, accountLaneCount)
                 || !length(accountLaneQueueHighWaterMarks, accountLaneCount) || !length(accountLaneRejectedSubmissions, accountLaneCount)
                 || !length(accountLaneOldestPendingSequences, accountLaneCount) || !length(accountLaneCompletedOperations, operationValues)
-                || !length(accountLaneLatencySamples, operationValues) || !length(accountLaneTotalLatencyNanos, operationValues)
-                || !length(accountLaneMaxLatencyNanos, operationValues)) {
+                || !length(accountLaneLatencySamples, operationValues) || !length(accountLaneTotalLatencyNanos, operationValues) || !length(accountLaneMaxLatencyNanos, operationValues)) {
             throw new IllegalArgumentException("invalid Core Lane metrics view");
         }
         for (int laneId = 0; laneId < accountLaneCount; laneId++) {
             if (accountLaneRevisions[laneId] < 0 || accountLaneAppliedSequences[laneId] < accountLaneCommittedSequences[laneId]
                     || accountLaneCommittedSequences[laneId] < 0 || accountLaneQueueDepths[laneId] < 0 || accountLaneQueueCapacities[laneId] <= 0
                     || accountLaneQueueDepths[laneId] > accountLaneQueueCapacities[laneId] || accountLaneQueueHighWaterMarks[laneId] < accountLaneQueueDepths[laneId]
-                    || accountLaneQueueHighWaterMarks[laneId] > accountLaneQueueCapacities[laneId] || accountLaneRejectedSubmissions[laneId] < 0
-                    || accountLaneOldestPendingSequences[laneId] < 0) {
+                    || accountLaneQueueHighWaterMarks[laneId] > accountLaneQueueCapacities[laneId] || accountLaneRejectedSubmissions[laneId] < 0 || accountLaneOldestPendingSequences[laneId] < 0) {
                 throw new IllegalArgumentException("invalid Account Lane metrics view");
             }
         }

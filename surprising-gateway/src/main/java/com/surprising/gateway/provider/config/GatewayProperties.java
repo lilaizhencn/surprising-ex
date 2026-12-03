@@ -12,9 +12,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.EnvironmentAware;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
-import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.*;
 
 @ConfigurationProperties(prefix = "surprising.gateway")
 public class GatewayProperties implements EnvironmentAware {
@@ -88,8 +86,7 @@ public class GatewayProperties implements EnvironmentAware {
                 requireNonBlank(f, "kyc.sumsub.app-token", s.getAppToken());
                 requireSecret(f, "kyc.sumsub.secret-key", s.getSecretKey(), 32, null);
                 requireSecret(f, "kyc.sumsub.webhook-secret", s.getWebhookSecret(), 32, null);
-                check(f, s.getLevelNames().values().stream().anyMatch(v -> Guards.hasText(v)),
-                        "kyc.sumsub.level-names requires at least one configured verification flow");
+                check(f, s.getLevelNames().values().stream().anyMatch(v -> Guards.hasText(v)), "kyc.sumsub.level-names requires at least one configured verification flow");
                 requireHttpsUrl(f, "kyc.sumsub.base-url", s.getBaseUrl());
             }
             case "VERIFF" -> {
@@ -97,8 +94,7 @@ public class GatewayProperties implements EnvironmentAware {
                 requireNonBlank(f, "kyc.veriff.api-key", v.getApiKey());
                 requireSecret(f, "kyc.veriff.shared-secret", v.getSharedSecret(), 32, null);
                 requireHttpsUrl(f, "kyc.veriff.base-url", v.getBaseUrl());
-                if (Guards.hasText(v.getCallbackUrl()))
-                    requireHttpsUrl(f, "kyc.veriff.callback-url", v.getCallbackUrl());
+                if (Guards.hasText(v.getCallbackUrl())) requireHttpsUrl(f, "kyc.veriff.callback-url", v.getCallbackUrl());
             }
             case "SELF" -> {}
             default -> f.add("kyc.provider must be SUMSUB, VERIFF, or SELF");
@@ -188,9 +184,7 @@ public class GatewayProperties implements EnvironmentAware {
         public BackendRoute(String baseUrl, String targetPrefix, boolean privateRoute) {
             this.baseUrl = baseUrl; this.targetPrefix = targetPrefix; this.privateRoute = privateRoute;
         }
-        public boolean hasBasicAuth() {
-            return Guards.hasText(basicAuthUsername) && Guards.hasText(basicAuthPassword);
-        }
+        public boolean hasBasicAuth() { return Guards.hasText(basicAuthUsername) && Guards.hasText(basicAuthPassword); }
         public void setProductRoutes(Map<ProductLine, ProductRoute> routes) { this.productRoutes = routes == null ? Map.of() : Map.copyOf(routes); }
         public boolean hasProductRoutes() { return productRoutes != null && !productRoutes.isEmpty(); }
         public BackendRoute resolve(ProductLine productLine) {

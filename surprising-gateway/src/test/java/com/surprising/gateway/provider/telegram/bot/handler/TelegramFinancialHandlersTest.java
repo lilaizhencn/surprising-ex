@@ -22,7 +22,7 @@ import com.surprising.gateway.provider.service.CustodyWithdrawalService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;

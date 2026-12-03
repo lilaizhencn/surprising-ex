@@ -20,9 +20,7 @@ public class ProofOfReservesController {
     public UserPorProofResponse myProof(@CurrentUser long userId) {
         try {
             return porService.getUserProof(userId);
-        } catch (NoSuchElementException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (NoSuchElementException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/verify")
     public VerifyPorProofResponse verify(@Valid @RequestBody VerifyPorProofRequest request) { return porService.verifyProof(request); }

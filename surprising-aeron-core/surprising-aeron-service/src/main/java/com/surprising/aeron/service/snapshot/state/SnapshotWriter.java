@@ -27,8 +27,7 @@ public final class SnapshotWriter {
         accountBook.reservationsForSnapshot().forEachKeyValue((orderId, reservation) -> {
             if (accountBook.pendingReservations().pendingReservation(orderId, reservation.userId())) return;
             CoreGuards.rejectStateIf(!runtimeUsers.containsKey(reservation.userId()), "reservation owner is not registered: " + reservation.userId());
-            reservationsByUser.computeIfAbsent(reservation.userId(), ignored -> new HashMap<>())
-                    .put(orderId, new OrderFundsReservation.Snapshot(orderId, identities.instrumentId(reservation.symbolId()),
+            reservationsByUser.computeIfAbsent(reservation.userId(), ignored -> new HashMap<>()).put(orderId, new OrderFundsReservation.Snapshot(orderId, identities.instrumentId(reservation.symbolId()),
                             reservation.kind(), identities.asset(reservation.assetId()),
                             reservation.totalReservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps()));
         });
@@ -36,10 +35,8 @@ public final class SnapshotWriter {
         accountBook.positionsForSnapshot().forEachKeyValue((positionKey, position) -> {
             CoreGuards.rejectStateIf(!runtimeUsers.containsKey(position.userId()), "position owner is not registered: " + position.userId());
             String key = identities.positionKey(position.userId(), positionKey);
-            positionsByUser.computeIfAbsent(position.userId(), ignored -> new HashMap<>())
-                    .put(key, new CorePositionState(identities.instrumentId(position.symbolId()),
-                            identities.asset(position.assetId()), position.marginMode(), position.positionSide(),
-                            position.signedQuantitySteps(), position.entryPriceTicks(),
+            positionsByUser.computeIfAbsent(position.userId(), ignored -> new HashMap<>()).put(key, new CorePositionState(identities.instrumentId(position.symbolId()),
+                            identities.asset(position.assetId()), position.marginMode(), position.positionSide(), position.signedQuantitySteps(), position.entryPriceTicks(),
                             position.entryValueTicks(), position.realizedPnlUnits(), position.positionMarginUnits()));
         });
         Map<Long, UserAccountSnapshot> users = new TreeMap<>();
@@ -53,16 +50,14 @@ public final class SnapshotWriter {
                 userBalances.forEachKeyValue((assetId, balance) -> {
                     String asset = identities.asset(assetId);
                     long pending = accountBook.pendingReservations().pendingReservedUnits(userId, assetId);
-                    balances.put(asset, new AssetBalance(asset, Math.addExact(balance.availableUnits(), pending),
-                            Math.subtractExact(balance.lockedUnits(), pending)));
+                    balances.put(asset, new AssetBalance(asset, Math.addExact(balance.availableUnits(), pending), Math.subtractExact(balance.lockedUnits(), pending)));
                 });
             }
             Map<Long, OrderFundsReservation.Snapshot> reservationValues = reservationsByUser.get(userId);
             Map<Long, OrderFundsReservation.Snapshot> reservations = Objects.requireNonNullElse(reservationValues, Map.of());
             Map<String, CorePositionState> positionValues = positionsByUser.get(userId);
             Map<String, CorePositionState> positions = Objects.requireNonNullElse(positionValues, Map.of());
-            users.put(userId, new UserAccountSnapshot(user.productLine(), userId,
-                    Math.subtractExact(user.revision(), accountBook.pendingReservations().pendingReservationCount(userId)), balances,
+            users.put(userId, new UserAccountSnapshot(user.productLine(), userId, Math.subtractExact(user.revision(), accountBook.pendingReservations().pendingReservationCount(userId)), balances,
                     reservations, positions, user.positionMode()));
         });
         Map<Long, CoreOrderState> orders = new TreeMap<>();
@@ -70,8 +65,7 @@ public final class SnapshotWriter {
             if (accountBook.pendingReservations().pendingReservation(orderId, order.userId())) return;
             orders.put(orderId, new CoreOrderState(orderId, order.productLine(), order.userId(), identities.instrumentId(order.symbolId()),
                         order.side(), order.matchingPriceTicks(), order.quantitySteps(), order.executedQuantitySteps(), order.reduceOnly(),
-                        order.marginMode(), order.positionSide(), order.orderType(), order.timeInForce(),
-                        order.postOnly(), order.clientOrderId(), order.commandId(), order.makerFeeRatePpm(),
+                        order.marginMode(), order.positionSide(), order.orderType(), order.timeInForce(), order.postOnly(), order.clientOrderId(), order.commandId(), order.makerFeeRatePpm(),
                         order.takerFeeRatePpm(), order.cumulativeFeeUnits(), order.executedValueHigh(), order.executedValueLow(), order.createdAtEpochMillis(),
                         order.updatedAtEpochMillis(), order.clusterPosition(), order.status(), order.revision()));
         });
@@ -88,21 +82,17 @@ public final class SnapshotWriter {
             riskSnapshots.put(snapshot.key(), snapshot);
         });
         Map<Long, CoreLiquidationState> liquidations = new TreeMap<>();
-        accountBook.liquidationsForSnapshot().forEachKeyValue((id, value) -> liquidations.put(id,
-                new CoreLiquidationState(id, value.userId(), identities.instrumentId(value.symbolId()), value.marginMode(),
+        accountBook.liquidationsForSnapshot().forEachKeyValue((id, value) -> liquidations.put(id, new CoreLiquidationState(id, value.userId(), identities.instrumentId(value.symbolId()), value.marginMode(),
                         value.positionSide(), value.triggerPriceSequence(), value.signedQuantitySteps(), value.closeQuantitySteps(), value.deficitUnits(),
                         value.executionPriceTicks(), value.liquidationFeeRatePpm(), value.liquidationFeeUnits(), value.status(), value.nextCancelOrderId())));
         Map<String, CoreRiskState.RiskScan> scans = new TreeMap<>();
         accountBook.riskScansForSnapshot().forEachKeyValue((symbolId, scan) -> {
             String instrumentId = identities.instrumentId(symbolId);
-            scans.put(instrumentId, new CoreRiskState.RiskScan(instrumentId, scan.accountLaneId(), scan.priceSequence(),
-                    scan.scanStartPriceSequence(), scan.riskComplete(), scan.triggerComplete(),
+            scans.put(instrumentId, new CoreRiskState.RiskScan(instrumentId, scan.accountLaneId(), scan.priceSequence(), scan.scanStartPriceSequence(), scan.riskComplete(), scan.triggerComplete(),
                     scan.triggerPhase(), scan.triggerPriceCursor(), scan.triggerOrderCursor(), scan.triggerUpperId(),
-                    scan.triggerMarkPriceTicks(), scan.triggerGeneratedAtEpochMillis(), scan.triggerOcoOrderId(),
-                    scan.triggerOcoCursor(), scan.lastScheduledRevision(), scan.laneProgress()));
+                    scan.triggerMarkPriceTicks(), scan.triggerGeneratedAtEpochMillis(), scan.triggerOcoOrderId(), scan.triggerOcoCursor(), scan.lastScheduledRevision(), scan.laneProgress()));
         });
-        CoreRiskState risk = new CoreRiskState(marks, riskSnapshots, liquidations, scans,
-                accountBook.nextLiquidationId(), accountBook.riskScanControl(), accountBook.marketRevision());
+        CoreRiskState risk = new CoreRiskState(marks, riskSnapshots, liquidations, scans, accountBook.nextLiquidationId(), accountBook.riskScanControl(), accountBook.marketRevision());
         CoreTreasuryState systemFunds = accountBook.systemFundsForQuery(identities);
         Map<TradingCoreState.ClientOrderKey, Long> clientIndex = new TreeMap<>();
         accountBook.clientOrderIndexForSnapshot().forEachKeyValue((userId, entries) -> entries.forEachKeyValue((clientKey, orderId) -> {
@@ -110,10 +100,8 @@ public final class SnapshotWriter {
                         clientIndex.put(new TradingCoreState.ClientOrderKey(userId, identities.clientOrderId(userId, clientKey)), orderId);
                     }
                 }));
-        return new TradingCoreState(accountBook.productLine(),
-                Math.subtractExact(accountBook.revision(), accountBook.pendingReservations().pendingReservationCount()), users, orders,
-                accountBook.instrumentsForRuntime(), risk, systemFunds,
-                new TreeMap<>(accountBook.leveragesForRuntime()), new TreeMap<>(accountBook.algoOrdersForRuntime()),
+        return new TradingCoreState(accountBook.productLine(), Math.subtractExact(accountBook.revision(), accountBook.pendingReservations().pendingReservationCount()), users, orders,
+                accountBook.instrumentsForRuntime(), risk, systemFunds, new TreeMap<>(accountBook.leveragesForRuntime()), new TreeMap<>(accountBook.algoOrdersForRuntime()),
                 new TreeMap<>(accountBook.cancelAllAfterTimersForRuntime()), clientIndex, new TreeMap<>(accountBook.triggerOrdersForRuntime()));
     }
     public static CoreTreasuryState writeSystemFunds(SystemFunds ledger, IdIndex identities) {
@@ -137,14 +125,11 @@ public final class SnapshotWriter {
         Map<String, Long> lifecycle = new TreeMap<>();
         ledger.lifecycleSettlements().forEachKeyValue((id, value) -> lifecycle.put(identities.instrumentId(id), value));
         Map<String, CoreTreasuryState.FundingProgress> fundingProgress = new TreeMap<>();
-        ledger.fundingProgresses().forEachKeyValue((id, value) -> fundingProgress.put(
-                identities.instrumentId(id), new CoreTreasuryState.FundingProgress(value.settlementId(),
+        ledger.fundingProgresses().forEachKeyValue((id, value) -> fundingProgress.put(identities.instrumentId(id), new CoreTreasuryState.FundingProgress(value.settlementId(),
                         value.fundingRatePpm(), value.nextCursorUserId(), value.markPriceTicks())));
         Map<String, CoreTreasuryState.LifecycleProgress> lifecycleProgress = new TreeMap<>();
-        ledger.lifecycleProgresses().forEachKeyValue((id, value) -> lifecycleProgress.put(
-                identities.instrumentId(id), new CoreTreasuryState.LifecycleProgress(value.settlementId(),
+        ledger.lifecycleProgresses().forEachKeyValue((id, value) -> lifecycleProgress.put(identities.instrumentId(id), new CoreTreasuryState.LifecycleProgress(value.settlementId(),
                         value.settlementPriceTicks(), value.ordersComplete(), value.nextCursorOrderId(), value.nextCursorUserId(), value.requiredInsuranceUnits())));
-        return new CoreTreasuryState(fees, insurance, deficits, liquidationFees,
-                fundingResiduals, roundingResiduals, clearingPnl, funding, lifecycle, fundingProgress, lifecycleProgress);
+        return new CoreTreasuryState(fees, insurance, deficits, liquidationFees, fundingResiduals, roundingResiduals, clearingPnl, funding, lifecycle, fundingProgress, lifecycleProgress);
     }
 }

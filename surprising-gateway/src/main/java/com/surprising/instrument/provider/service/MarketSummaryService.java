@@ -3,8 +3,7 @@ package com.surprising.instrument.provider.service;
 import com.surprising.instrument.provider.model.MarketSummaryRows.*;
 import com.surprising.instrument.provider.repository.MarketSummaryRepository;
 import com.surprising.product.api.ProductLine;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,9 +38,7 @@ public class MarketSummaryService {
                 }
                 evictBefore(currentMinute - DAY_MINUTES);
                 initialized = true;
-            } finally {
-                lock.unlock();
-            }
+            } finally { lock.unlock(); }
         }
         void upsert(long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {
             lock.lock();
@@ -49,9 +46,7 @@ public class MarketSummaryService {
                 long minute = openTimeMillis / 60_000L;
                 slots.put(minute, new MinuteSlot(open, high, low, close, volume, quoteVolume));
                 evictBefore(minute - DAY_MINUTES);
-            } finally {
-                lock.unlock();
-            }
+            } finally { lock.unlock(); }
         }
         DaySummary summarize(long nowEpochMillis) {
             lock.lock();
@@ -73,12 +68,9 @@ public class MarketSummaryService {
                     volume = volume.add(slot.volume());
                     quoteVolume = quoteVolume.add(slot.quoteVolume());
                 }
-                BigDecimal change = open.signum() > 0 ? close.subtract(open).multiply(BigDecimal.valueOf(100)).divide(open, 6, RoundingMode.HALF_UP)
-                        : BigDecimal.ZERO;
+                BigDecimal change = open.signum() > 0 ? close.subtract(open).multiply(BigDecimal.valueOf(100)).divide(open, 6, RoundingMode.HALF_UP) : BigDecimal.ZERO;
                 return new DaySummary(open, close, high, low, volume, quoteVolume, change);
-            } finally {
-                lock.unlock();
-            }
+            } finally { lock.unlock(); }
         }
         private void evictBefore(long minMinuteInclusive) {
             while (!slots.isEmpty() && slots.firstKey() < minMinuteInclusive) { slots.pollFirstEntry(); }
@@ -89,15 +81,11 @@ public class MarketSummaryService {
         if (instrumentIds.isEmpty()) return Map.of();
         var ids = instrumentIds.stream().distinct().sorted().toList();
         var cached = cachedSummaries.get(productLine);
-        if (cached != null && cached.instrumentIds().equals(ids) && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) {
-            return cached.summaries();
-        }
+        if (cached != null && cached.instrumentIds().equals(ids) && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) { return cached.summaries(); }
         summaryLock.lock();
         try {
             cached = cachedSummaries.get(productLine);
-            if (cached != null && cached.instrumentIds().equals(ids) && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) {
-                return cached.summaries();
-            }
+            if (cached != null && cached.instrumentIds().equals(ids) && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) { return cached.summaries(); }
             var rows = repository.samples(ids, now.minusSeconds(86_400), now);
             Map<Integer, List<Sample>> grouped = new HashMap<>();
             for (Sample row : rows) grouped.computeIfAbsent(row.instrumentId(), ignored -> new ArrayList<>()).add(row);
@@ -106,18 +94,14 @@ public class MarketSummaryService {
             var summaries = Map.copyOf(result);
             cachedSummaries.put(productLine, new CachedSummary(ids, now, summaries));
             return summaries;
-        } finally {
-            summaryLock.unlock();
-        }
+        } finally { summaryLock.unlock(); }
     }
 
     /** 实时接收 1m K 线更新，O(log N) 写入内存 1440 分钟滑动窗口。 */
-    public void onMinuteCandle(ProductLine productLine, int instrumentId, long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close,
-                               BigDecimal volume, BigDecimal quoteVolume) {
+    public void onMinuteCandle(ProductLine productLine, int instrumentId, long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {
         if (productLine == null || instrumentId <= 0 || open == null || high == null || low == null || close == null) { return; }
         DayWindow window = dayWindows.computeIfAbsent(new WindowKey(productLine, instrumentId), ignored -> new DayWindow());
-        window.upsert(openTimeMillis, open, high, low, close, Objects.requireNonNullElse(volume, BigDecimal.ZERO),
-                Objects.requireNonNullElse(quoteVolume, BigDecimal.ZERO));
+        window.upsert(openTimeMillis, open, high, low, close, Objects.requireNonNullElse(volume, BigDecimal.ZERO), Objects.requireNonNullElse(quoteVolume, BigDecimal.ZERO));
     }
 
     /** 从内存 1440 分钟滑动窗口返回指定币对的 24h 滚动摘要；冷启动首次访问时从 DB 补齐历史窗口。 */

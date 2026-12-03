@@ -39,8 +39,7 @@ public class PortfolioIncomeCutoffRepository {
             Map<?, ?> raw = json.readValue(text, Map.class);
             var units = new TreeMap<String, BigInteger>();
             for (var entry : raw.entrySet()) {
-                if (!(entry.getKey() instanceof String asset) || !ASSET_PATTERN.matcher(asset).matches()
-                        || !(entry.getValue() instanceof String value) || !UNITS_PATTERN.matcher(value).matches()) return null;
+                if (!(entry.getKey() instanceof String asset) || !ASSET_PATTERN.matcher(asset).matches() || !(entry.getValue() instanceof String value) || !UNITS_PATTERN.matcher(value).matches()) return null;
                 units.put(asset, new BigInteger(value));
             }
             return Map.copyOf(units);

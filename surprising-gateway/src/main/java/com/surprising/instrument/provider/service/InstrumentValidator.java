@@ -84,9 +84,7 @@ public class InstrumentValidator {
     private void validateDerivativeRules(InstrumentUpsertRequest request) {
         validateBrackets(request.riskLimitBrackets());
         validateIndexSources(request.indexSources(), request.minValidIndexSources(), request.instrumentType() == InstrumentType.OPTION);
-        for (var bracket : request.riskLimitBrackets()) {
-            Guards.rejectIf(bracket.maxLeveragePpm() > request.maxLeveragePpm(), "risk bracket leverage exceeds instrument maximum");
-        }
+        for (var bracket : request.riskLimitBrackets()) { Guards.rejectIf(bracket.maxLeveragePpm() > request.maxLeveragePpm(), "risk bracket leverage exceeds instrument maximum"); }
         Guards.rejectIf(request.riskLimitBrackets().getLast().notionalCapUnits() < request.maxPositionNotionalUnits(), "risk brackets must cover maxPositionNotionalUnits");
     }
     private void validateExpiringRules(InstrumentUpsertRequest request, String name) {

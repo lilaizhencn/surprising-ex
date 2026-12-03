@@ -13,9 +13,7 @@ public class GatewayUserMfaRepository {
     private final JpaSqlOperations jdbcTemplate;
     public GatewayUserMfaRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public Optional<MfaCredential> find(long userId) {
-        return jdbcTemplate.queryOptional(
-                "SELECT user_id, totp_secret_ciphertext, enabled, verified_at, created_at, updated_at FROM gateway_user_mfa WHERE user_id = ?",
-                MfaCredential.class, userId);
+        return jdbcTemplate.queryOptional("SELECT user_id, totp_secret_ciphertext, enabled, verified_at, created_at, updated_at FROM gateway_user_mfa WHERE user_id = ?", MfaCredential.class, userId);
     }
     public void upsertSecret(long userId, String secretCiphertext, Instant now) {
         int updated = jdbcTemplate.update("""
@@ -38,9 +36,7 @@ public class GatewayUserMfaRepository {
         return jdbcTemplate.update("UPDATE gateway_user_mfa SET last_login_step = ? WHERE user_id = ? AND last_login_step < ?", step, userId, step) == 1;
     }
     public boolean consumeVerifiedLoginCode(long userId, long step) {
-        return jdbcTemplate.update(
-                "UPDATE gateway_user_mfa SET last_login_step = ? WHERE user_id = ? AND enabled = true AND verified_at IS NOT NULL AND last_login_step < ?",
-                step, userId, step) == 1;
+        return jdbcTemplate.update("UPDATE gateway_user_mfa SET last_login_step = ? WHERE user_id = ? AND enabled = true AND verified_at IS NOT NULL AND last_login_step < ?", step, userId, step) == 1;
     }
     public record MfaCredential(long userId, String totpSecretCiphertext, boolean enabled, Instant verifiedAt, Instant createdAt, Instant updatedAt) {}
 }

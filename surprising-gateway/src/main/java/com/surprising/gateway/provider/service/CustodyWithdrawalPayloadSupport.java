@@ -39,10 +39,8 @@ final class CustodyWithdrawalPayloadSupport {
     static boolean matchesPayload(WithdrawalRecord r, Map<String, Object> p) {
         if (p == null) return false;
         try {
-            return r.fundingSource().equals(p.get("fundingSource")) && ("user:" + r.userId()).equals(p.get("subject"))
-                    && r.chain().equalsIgnoreCase(String.valueOf(p.get("chain")))
-                    && r.assetSymbol().equalsIgnoreCase(stringValue(p.get("assetSymbol"), stringValue(p.get("asset"), "")))
-                    && r.toAddress().equals(p.get("toAddress"))
+            return r.fundingSource().equals(p.get("fundingSource")) && ("user:" + r.userId()).equals(p.get("subject")) && r.chain().equalsIgnoreCase(String.valueOf(p.get("chain")))
+                    && r.assetSymbol().equalsIgnoreCase(stringValue(p.get("assetSymbol"), stringValue(p.get("asset"), ""))) && r.toAddress().equals(p.get("toAddress"))
                     && new BigDecimal(String.valueOf(p.get("amount"))).compareTo(new BigDecimal(r.fees().receivedAmount())) == 0;
         } catch (NumberFormatException ex) { return false; }
     }

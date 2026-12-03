@@ -27,12 +27,10 @@ public final class SnapshotEnumCodes {
             CoreLiquidationState.Status.ORDERED, CoreLiquidationState.Status.COMPLETED, CoreLiquidationState.Status.INSURANCE_REQUIRED,
             CoreLiquidationState.Status.ADL_REQUIRED, CoreLiquidationState.Status.CANCELED};
     private static final CoreInstrumentMaintenance.Mode[] MAINTENANCE_MODES = {CoreInstrumentMaintenance.Mode.TRADING,
-            CoreInstrumentMaintenance.Mode.REDUCE_ONLY, CoreInstrumentMaintenance.Mode.HALTED, CoreInstrumentMaintenance.Mode.SETTLEMENT,
-            CoreInstrumentMaintenance.Mode.CLOSED};
+            CoreInstrumentMaintenance.Mode.REDUCE_ONLY, CoreInstrumentMaintenance.Mode.HALTED, CoreInstrumentMaintenance.Mode.SETTLEMENT, CoreInstrumentMaintenance.Mode.CLOSED};
     private static final CoreCancelAllAfterStatus[] CANCEL_ALL_AFTER_STATUSES = {CoreCancelAllAfterStatus.DISABLED,
             CoreCancelAllAfterStatus.ACTIVE, CoreCancelAllAfterStatus.TRIGGERING, CoreCancelAllAfterStatus.TRIGGERED};
-    private static final CoreTriggerOrderType[] TRIGGER_ORDER_TYPES = {CoreTriggerOrderType.TAKE_PROFIT,
-            CoreTriggerOrderType.STOP_LOSS, CoreTriggerOrderType.TRAILING_STOP};
+    private static final CoreTriggerOrderType[] TRIGGER_ORDER_TYPES = {CoreTriggerOrderType.TAKE_PROFIT, CoreTriggerOrderType.STOP_LOSS, CoreTriggerOrderType.TRAILING_STOP};
     private static final CoreTriggerCondition[] TRIGGER_CONDITIONS = {CoreTriggerCondition.GREATER_OR_EQUAL, CoreTriggerCondition.LESS_OR_EQUAL};
     private static final CoreTriggerOrderStatus[] TRIGGER_ORDER_STATUSES = {CoreTriggerOrderStatus.PENDING, CoreTriggerOrderStatus.TRIGGERING,
             CoreTriggerOrderStatus.TRIGGERED, CoreTriggerOrderStatus.TRIGGER_FAILED, CoreTriggerOrderStatus.CANCELED, CoreTriggerOrderStatus.EXPIRED};

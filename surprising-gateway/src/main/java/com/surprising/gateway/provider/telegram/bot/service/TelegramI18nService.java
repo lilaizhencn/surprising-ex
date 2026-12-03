@@ -1,13 +1,12 @@
 package com.surprising.gateway.provider.telegram.bot.service;
 
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.stereotype.Service;
 
@@ -15,8 +14,7 @@ import org.springframework.stereotype.Service;
 public class TelegramI18nService {
     private static final Logger log = LoggerFactory.getLogger(TelegramI18nService.class);
     public record SupportedLanguage(String code, String displayName, Locale locale) {}
-    public static final List<SupportedLanguage> SUPPORTED_LANGUAGES = List.of(
-            new SupportedLanguage("zh_CN", "🇨🇳 简体中文", Locale.SIMPLIFIED_CHINESE), new SupportedLanguage("en", "🇺🇸 English", Locale.ENGLISH),
+    public static final List<SupportedLanguage> SUPPORTED_LANGUAGES = List.of(new SupportedLanguage("zh_CN", "🇨🇳 简体中文", Locale.SIMPLIFIED_CHINESE), new SupportedLanguage("en", "🇺🇸 English", Locale.ENGLISH),
             new SupportedLanguage("ru", "🇷🇺 Русский", Locale.forLanguageTag("ru")));
     private final ResourceBundleMessageSource messageSource;
     private final TelegramBotSecurityService securityService;
@@ -52,8 +50,7 @@ public class TelegramI18nService {
     }
     public String t(String key, Locale locale, Object... args) {
         Locale target = locale != null ? locale : Locale.ENGLISH;
-        Object[] sanitized = (args == null || args.length == 0) ? args
-                : Arrays.stream(args).map(a -> (a instanceof Long || a instanceof Integer) ? String.valueOf(a) : a).toArray();
+        Object[] sanitized = (args == null || args.length == 0) ? args : Arrays.stream(args).map(a -> (a instanceof Long || a instanceof Integer) ? String.valueOf(a) : a).toArray();
         try {
             String msg = messageSource.getMessage(key, sanitized, target);
             if (msg != null) return msg;
@@ -79,7 +76,6 @@ public class TelegramI18nService {
         return "ru".equalsIgnoreCase(locale.getLanguage()) ? "ru" : "en";
     }
     public static String getLanguageDisplayName(Locale locale) {
-        return SUPPORTED_LANGUAGES.stream().filter(l -> l.locale().getLanguage().equalsIgnoreCase(locale.getLanguage())).map(SupportedLanguage::displayName)
-                .findFirst().orElseGet(locale::getDisplayLanguage);
+        return SUPPORTED_LANGUAGES.stream().filter(l -> l.locale().getLanguage().equalsIgnoreCase(locale.getLanguage())).map(SupportedLanguage::displayName).findFirst().orElseGet(locale::getDisplayLanguage);
     }
 }

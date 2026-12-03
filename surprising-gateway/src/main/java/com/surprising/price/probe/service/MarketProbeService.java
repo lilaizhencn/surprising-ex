@@ -18,8 +18,7 @@ public class MarketProbeService {
     private final ExternalSpotWebSocketManager webSocketManager;
     private final IndexPriceProperties indexPriceProperties;
     private final ConcurrentMap<String, CadenceWindows> cadenceBySymbol = new ConcurrentHashMap<>();
-    public MarketProbeService(LatestIndexPriceCache indexPriceCache, MarkPriceQueryService markPriceQueryService,
-                              ExternalSpotWebSocketManager webSocketManager, IndexPriceProperties indexPriceProperties) {
+    public MarketProbeService(LatestIndexPriceCache indexPriceCache, MarkPriceQueryService markPriceQueryService, ExternalSpotWebSocketManager webSocketManager, IndexPriceProperties indexPriceProperties) {
         this.indexPriceCache = indexPriceCache;
         this.markPriceQueryService = markPriceQueryService;
         this.webSocketManager = webSocketManager;
@@ -44,30 +43,24 @@ public class MarketProbeService {
     private int freshSourceCount(List<IndexComponentSnapshot> components, List<SourceHealth> sourceHealth, SourceMode sourceMode, Instant observedAt) {
         Duration maxAge = indexPriceProperties.getCalculation().getMaxSourceAge();
         return (int) components.stream().filter(component -> component.status() == SourceStatus.HEALTHY).filter(component -> component.receivedAt() != null)
-                .filter(component -> !component.receivedAt().isAfter(observedAt.plusSeconds(1)))
-                .filter(component -> !component.receivedAt().isBefore(observedAt.minus(maxAge))).filter(sourceMode::matches)
-                .filter(component -> component.transport() != QuoteTransport.PUBLIC_WEBSOCKET
-                        || sourceHealth.stream().anyMatch(health -> health.exchange().equalsIgnoreCase(component.source())
+                .filter(component -> !component.receivedAt().isAfter(observedAt.plusSeconds(1))).filter(component -> !component.receivedAt().isBefore(observedAt.minus(maxAge))).filter(sourceMode::matches)
+                .filter(component -> component.transport() != QuoteTransport.PUBLIC_WEBSOCKET || sourceHealth.stream().anyMatch(health -> health.exchange().equalsIgnoreCase(component.source())
                         && health.connected() && health.frameAgeMillis() <= maxAge.toMillis())).filter(component -> component.source() != null)
                 .map(component -> component.source().toUpperCase(Locale.ROOT)).distinct().count();
     }
     private List<SourceHealth> sourceHealth(List<IndexComponentSnapshot> components, List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
-        return components.stream().map(component -> webSockets.stream().filter(socket -> socket.sources().stream().anyMatch(
-                                source -> source.exchange().equalsIgnoreCase(component.source()))).findFirst()
+        return components.stream().map(component -> webSockets.stream().filter(socket -> socket.sources().stream().anyMatch(source -> source.exchange().equalsIgnoreCase(component.source()))).findFirst()
                         .map(socket -> new SourceHealth(component.source(), transportName(component.transport()), socket.connected(), socket.frameAgeMillis()))
                         .orElseGet(() -> new SourceHealth(component.source(), transportName(component.transport()), false, Long.MAX_VALUE))).toList();
     }
     private String transportName(QuoteTransport transport) { return transport == null ? "MISSING" : transport.name(); }
-    public record MarketProbeSnapshot(Instant observedAt, IndexPriceResponse index, MarkPriceResponse mark,
-                                      SourceMode sourceMode, int freshSourceCount, int requiredSourceQuorum, boolean sourceQuorumHealthy,
+    public record MarketProbeSnapshot(Instant observedAt, IndexPriceResponse index, MarkPriceResponse mark, SourceMode sourceMode, int freshSourceCount, int requiredSourceQuorum, boolean sourceQuorumHealthy,
                                       boolean timestampRegressed, List<SourceHealth> sourceHealth, CadenceSummary indexCadence,
                                       CadenceSummary markCadence, List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
     }
     public enum SourceMode {
         OKX_PUBLIC_WEBSOCKET_ONLY {
-            @Override boolean matches(IndexComponentSnapshot component) {
-                return "OKX".equalsIgnoreCase(component.source()) && component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
-            }
+            @Override boolean matches(IndexComponentSnapshot component) { return "OKX".equalsIgnoreCase(component.source()) && component.transport() == QuoteTransport.PUBLIC_WEBSOCKET; }
         }, PUBLIC_WEBSOCKET_ONLY {
             @Override boolean matches(IndexComponentSnapshot component) { return component.transport() == QuoteTransport.PUBLIC_WEBSOCKET; }
         };

@@ -22,17 +22,13 @@ public class InstrumentIndexSourceRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public InstrumentIndexSourceRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public void delete(ProductLine line, int instrumentId) {
-        jdbcTemplate.update("DELETE FROM instrument_index_sources WHERE product_line=? AND instrument_id=?", line, instrumentId);
-    }
+    public void delete(ProductLine line, int instrumentId) { jdbcTemplate.update("DELETE FROM instrument_index_sources WHERE product_line=? AND instrument_id=?", line, instrumentId); }
     public void insertBatch(ProductLine productLine, int instrumentId, List<IndexSourceConfig> sources) {
         if (Guards.isEmpty(sources)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, sources.stream().map(s -> new Object[]{
                 instrumentId, productLine, s.source(), s.enabled(), s.baseUrl(), s.path(), s.sourceSymbol(), s.parser(),
-                defaultText(s.quoteCurrency(), "USDT"), defaultText(s.targetQuoteCurrency(), "USDT"),
-                s.conversionBaseUrl(), s.conversionPath(), s.conversionParser(),
-                defaultText(s.conversionMode(), "DISCOUNT"), defaultText(s.conversionOperation(), "MULTIPLY"),
-                s.fallbackWeightMultiplierPpm() > 0 ? s.fallbackWeightMultiplierPpm() : 500_000L,
+                defaultText(s.quoteCurrency(), "USDT"), defaultText(s.targetQuoteCurrency(), "USDT"), s.conversionBaseUrl(), s.conversionPath(), s.conversionParser(),
+                defaultText(s.conversionMode(), "DISCOUNT"), defaultText(s.conversionOperation(), "MULTIPLY"), s.fallbackWeightMultiplierPpm() > 0 ? s.fallbackWeightMultiplierPpm() : 500_000L,
                 s.websocketEnabled(), s.websocketUrl(), s.websocketSubscribeMessage(), s.websocketParser(), s.weightPpm()
         }).toList());
     }
@@ -43,9 +39,7 @@ public class InstrumentIndexSourceRepository {
         String tuples = String.join(", ", Collections.nCopies(keys.size(), "(?, ?)"));
         Map<InstrumentKey, List<IndexSourceConfig>> grouped = new LinkedHashMap<>();
         keys.forEach(key -> grouped.put(key, new ArrayList<>()));
-        jdbcTemplate.query(
-                "SELECT * FROM instrument_index_sources WHERE (instrument_id, product_line) IN (" + tuples + ") ORDER BY instrument_id, product_line, source",
-                (rs, rowNum) -> {
+        jdbcTemplate.query("SELECT * FROM instrument_index_sources WHERE (instrument_id, product_line) IN (" + tuples + ") ORDER BY instrument_id, product_line, source", (rs, rowNum) -> {
                     var key = new InstrumentKey(ProductLine.valueOf(rs.getString("product_line")), rs.getInt("instrument_id"));
                     grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(CONFIG_MAPPER.mapRow(rs, rowNum));
                     return null;

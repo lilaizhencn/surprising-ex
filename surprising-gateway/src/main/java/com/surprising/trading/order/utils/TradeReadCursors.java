@@ -20,9 +20,7 @@ public final class TradeReadCursors {
             if (time <= 0 || position <= 0 || index < 0 || index > Integer.MAX_VALUE || !Set.of("MAKER", "TAKER").contains(parts[4]))
                 throw new IllegalArgumentException();
             return new TradeReadCursor.Fill(time, position, (int) index, parts[4]);
-        } catch (IllegalArgumentException invalid) {
-            throw new IllegalArgumentException("fill cursor is invalid", invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("fill cursor is invalid", invalid); }
     }
     public static TradeReadCursor.Execution execution(String cursor) {
         if (Guards.isBlank(cursor)) return null;
@@ -34,13 +32,9 @@ public final class TradeReadCursors {
             long index = Long.parseLong(parts[3]);
             if (time <= 0 || position <= 0 || index < 0 || index > Integer.MAX_VALUE) throw new IllegalArgumentException();
             return new TradeReadCursor.Execution(time, position, (int) index);
-        } catch (IllegalArgumentException invalid) {
-            throw new IllegalArgumentException("trade cursor is invalid", invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("trade cursor is invalid", invalid); }
     }
-    public static String encode(TradeReadCursor.Fill cursor) {
-        return encoded("user-fill-v1:" + cursor.time() + ':' + cursor.position() + ':' + cursor.index() + ':' + cursor.role());
-    }
+    public static String encode(TradeReadCursor.Fill cursor) { return encoded("user-fill-v1:" + cursor.time() + ':' + cursor.position() + ':' + cursor.index() + ':' + cursor.role()); }
     public static String encode(TradeReadCursor.Execution cursor) { return encoded("trade-v1:" + cursor.time() + ':' + cursor.position() + ':' + cursor.index()); }
     private static String[] decoded(String cursor) { return new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8).split(":", -1); }
     private static String encoded(String value) { return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8)); }

@@ -26,8 +26,7 @@ import org.apache.kafka.streams.state.Stores;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
-import org.springframework.kafka.config.KafkaStreamsConfiguration;
-import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.config.*;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.support.serializer.JacksonJsonSerde;
 
@@ -51,8 +50,7 @@ public class CandlestickStreamConfiguration {
         this.objectMapper = objectMapper;
     }
     @Bean public KafkaAdmin candleKafkaAdmin(CandlestickProperties properties) {
-        return new KafkaAdmin(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG,
-                KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers)));
+        return new KafkaAdmin(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers)));
     }
     @Bean public NewTopic candleEventsTopic(CandlestickProperties properties) {
         // 分区由 Kafka 部署决定，启动服务不得把已有 Topic 强制扩成 32 个分区。
@@ -66,8 +64,7 @@ public class CandlestickStreamConfiguration {
         return () -> {
             var streams = factory.getKafkaStreams();
             var state = streams == null ? null : streams.state();
-            var health = state == org.apache.kafka.streams.KafkaStreams.State.RUNNING ? org.springframework.boot.health.contributor.Health.up()
-                    : org.springframework.boot.health.contributor.Health.down();
+            var health = state == org.apache.kafka.streams.KafkaStreams.State.RUNNING ? org.springframework.boot.health.contributor.Health.up() : org.springframework.boot.health.contributor.Health.down();
             return health.withDetail("state", state == null ? "NOT_STARTED" : state.name()).build();
         };
     }
@@ -123,18 +120,15 @@ public class CandlestickStreamConfiguration {
         // Persistent stores are backed by RocksDB and restored from Kafka Streams changelog topics.
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.CANDLE_STORE), Serdes.String(), accumulatorSerde));
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.DIRTY_STORE), Serdes.String(), snapshotSerde));
-        streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.CLOSED_M1_WATERMARK_STORE),
-                Serdes.String(), Serdes.Long()));
+        streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.CLOSED_M1_WATERMARK_STORE), Serdes.String(), Serdes.Long()));
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.DEDUPE_STORE), Serdes.String(), Serdes.Long()));
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.SEQUENCE_STORE), Serdes.String(), Serdes.Long()));
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.ROLLUP_STORE), Serdes.String(), rollupSerde));
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.ROLLUP_SEEN_STORE), Serdes.String(), Serdes.Long()));
-        streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.ROLLUP_WATERMARK_STORE),
-                Serdes.String(), Serdes.Long()));
+        streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(CandleStores.ROLLUP_WATERMARK_STORE), Serdes.String(), Serdes.Long()));
         KStream<String, CandleUpdatedEvent> updates = streamsBuilder.stream(properties.getKafka().getTradeTopic(), Consumed.with(Serdes.String(), tradeSerde))
                 .process(() -> new CandleAggregationProcessor(properties, candleSink, symbolRegistryService, tradeEventMapper, hotCache),
-                        Named.as("candlestick-aggregator"), CandleStores.CANDLE_STORE, CandleStores.DIRTY_STORE,
-                        CandleStores.CLOSED_M1_WATERMARK_STORE, CandleStores.DEDUPE_STORE, CandleStores.SEQUENCE_STORE);
+                        Named.as("candlestick-aggregator"), CandleStores.CANDLE_STORE, CandleStores.DIRTY_STORE, CandleStores.CLOSED_M1_WATERMARK_STORE, CandleStores.DEDUPE_STORE, CandleStores.SEQUENCE_STORE);
         updates.to(properties.getKafka().getCandleTopic(), Produced.with(Serdes.String(), updateSerde));
         updates.foreach((key,event) -> {
             publishCandle(properties, event);
@@ -151,10 +145,8 @@ public class CandlestickStreamConfiguration {
     }
     private void publishCandle(CandlestickProperties properties, CandleUpdatedEvent event) {
         if (realtime != null) {
-            realtime.offer(new com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame(
-                    properties.getProductLine(), com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.CANDLE,
-                    0, Math.max(0, event.emittedAt().toEpochMilli()), 0, event.eventTime().toEpochMilli(),
-                    0, event.instrumentId(), event.period(), objectMapper.writeValueAsBytes(event)));
+            realtime.offer(new com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame(properties.getProductLine(), com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.CANDLE,
+                    0, Math.max(0, event.emittedAt().toEpochMilli()), 0, event.eventTime().toEpochMilli(), 0, event.instrumentId(), event.period(), objectMapper.writeValueAsBytes(event)));
         }
     }
     private <T> JacksonJsonSerde<T> jsonSerde(Class<T> type) {

@@ -13,10 +13,8 @@ public class C2cSubmissions {
     public record Submission(long userId, String key, String kind, String hash, String status, UUID resultId, String errorCode, String errorMessage) {}
     private final JpaSqlOperations jdbc;
     public C2cSubmissions(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    @Transactional
-    public Submission admit(long userId, String key, String kind, String hash) {
-        jdbc.update("INSERT INTO c2c_submissions(user_id, request_key, kind, request_hash) VALUES(?, ?, ?, ?) ON CONFLICT(user_id, request_key) DO NOTHING",
-                userId, key, kind, hash);
+    @Transactional public Submission admit(long userId, String key, String kind, String hash) {
+        jdbc.update("INSERT INTO c2c_submissions(user_id, request_key, kind, request_hash) VALUES(?, ?, ?, ?) ON CONFLICT(user_id, request_key) DO NOTHING", userId, key, kind, hash);
         return matching(get(userId, key, false), kind, hash);
     }
     public Submission get(long userId, String key, boolean lock) {
@@ -35,17 +33,14 @@ public class C2cSubmissions {
         if (jdbc.update("UPDATE c2c_submissions SET status='SUCCEEDED', result_id=?, updated_at=now() WHERE user_id=? AND request_key=? AND status='PROCESSING'", resultId, userId, key) != 1)
             throw C2cProblem.conflict("原请求提交状态已变更");
     }
-    @Transactional
-    public void reject(long userId, String key, String kind, String hash, String code, String message) {
+    @Transactional public void reject(long userId, String key, String kind, String hash, String code, String message) {
         var row = matching(get(userId, key, true), kind, hash);
         if (row == null || !row.status().equals("PROCESSING")) return;
         if (code == null || !code.matches("[A-Z][A-Z0-9_]{0,79}")) throw new IllegalArgumentException("拒绝原因无效");
         String text = message == null ? "请求未被接受" : message.substring(0, Math.min(240, message.length()));
-        jdbc.update("UPDATE c2c_submissions SET status='REJECTED', error_code=?, error_message=?, updated_at=now() WHERE user_id=? AND request_key=? AND status='PROCESSING'",
-                code, text, userId, key);
+        jdbc.update("UPDATE c2c_submissions SET status='REJECTED', error_code=?, error_message=?, updated_at=now() WHERE user_id=? AND request_key=? AND status='PROCESSING'", code, text, userId, key);
     }
-    @Transactional
-    public Submission stop(long userId, String key, String kind, String hash) {
+    @Transactional public Submission stop(long userId, String key, String kind, String hash) {
         jdbc.update("""
                 INSERT INTO c2c_submissions(user_id, request_key, kind, request_hash, status, error_code, error_message)
                 VALUES(?, ?, ?, ?, 'REJECTED', 'REQUEST_STOPPED', '原请求已停止，未重新提交') ON CONFLICT(user_id, request_key) DO NOTHING
@@ -57,8 +52,7 @@ public class C2cSubmissions {
         }
         return get(userId, key, false);
     }
-    @Transactional
-    public void expireUnstarted(int limit) {
+    @Transactional public void expireUnstarted(int limit) {
         jdbc.update("""
                 UPDATE c2c_submissions SET status='REJECTED', error_code='REQUEST_EXPIRED', error_message='原请求未完成接收，未重新提交', updated_at=now()
                 WHERE (user_id, request_key) IN (

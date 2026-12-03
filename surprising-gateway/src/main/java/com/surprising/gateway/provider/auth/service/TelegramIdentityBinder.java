@@ -4,8 +4,7 @@ import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.state.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,16 +20,14 @@ public class TelegramIdentityBinder {
     private final GatewayUserRepository userRows;
     private final AuthState authState;
     private final AuthStateSync sync;
-    public TelegramIdentityBinder(TelegramIdentityRepository identities, AuthPersistenceService users,
-                                  GatewayUserRepository userRows, AuthState authState, AuthStateSync sync) {
+    public TelegramIdentityBinder(TelegramIdentityRepository identities, AuthPersistenceService users, GatewayUserRepository userRows, AuthState authState, AuthStateSync sync) {
         this.identities = identities;
         this.users = users;
         this.userRows = userRows;
         this.authState = authState;
         this.sync = sync;
     }
-    @Transactional
-    public long bind(String subject, String nicknameIfNew) {
+    @Transactional public long bind(String subject, String nicknameIfNew) {
         Guards.rejectStateIf(identities.revoked(subject), "telegram identity was unbound");
         var existing = identities.find(subject);
         if (existing.isPresent()) {
@@ -59,8 +56,7 @@ public class TelegramIdentityBinder {
     }
 
     /** 明确解绑会保留持久撤销记录；/start 不会把已解绑关系自动复活。 */
-    @Transactional
-    public void unbind(String subject) {
+    @Transactional public void unbind(String subject) {
         authState.deleteTelegramIdentity(subject); // 存储故障则不提交解绑
         var userId = identities.revoke(subject, Instant.now());
         if (TransactionSynchronizationManager.isSynchronizationActive()) {

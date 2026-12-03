@@ -2,8 +2,7 @@ package com.surprising.gateway.provider.notification.service;
 
 import com.surprising.gateway.provider.notification.model.NotificationModels.PushOutboxItem;
 import com.surprising.trading.api.utils.Guards;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 /**

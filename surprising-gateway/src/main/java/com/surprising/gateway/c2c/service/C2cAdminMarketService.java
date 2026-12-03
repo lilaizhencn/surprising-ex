@@ -41,18 +41,14 @@ public class C2cAdminMarketService {
         return Map.of("enabled",config.enabled(),"maxActiveAds",config.maxActiveAds(),"revision",Long.toString(config.revision()),
                 "markets",markets.markets(false).stream().map(C2cViews::market).toList(),"paymentMethods",queries.paymentMethods(false));
     }
-    @Transactional
-    public Map<String,Object> configure(String authorization,C2cAdminRequest request,byte[] body,C2cConfigurationChange input) {
+    @Transactional public Map<String,Object> configure(String authorization,C2cAdminRequest request,byte[] body,C2cConfigurationChange input) {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();var current=markets.configuration();
         if(current.revision()!=input.revision()) throw C2cProblem.conflict("C2C 配置已变更，请刷新");
-        if(input.enabled() && !current.enabled() && reconcile().status()!=C2cReconciliation.Status.MATCHED)
-            throw C2cProblem.conflict("资金尚未核对一致，请先检查待续办或异常资金意图");
+        if(input.enabled() && !current.enabled() && reconcile().status()!=C2cReconciliation.Status.MATCHED) throw C2cProblem.conflict("资金尚未核对一致，请先检查待续办或异常资金意图");
         configuration.update(input.enabled(),input.maxActiveAds(),administrator.userId());
-        access.audit(administrator,request,body);return Map.of("enabled",input.enabled(),"maxActiveAds",input.maxActiveAds(),
-                "revision",Long.toString(current.revision()+1));
+        access.audit(administrator,request,body);return Map.of("enabled",input.enabled(),"maxActiveAds",input.maxActiveAds(), "revision",Long.toString(current.revision()+1));
     }
-    @Transactional
-    public Map<String,Object> market(String authorization,C2cAdminRequest request,byte[] body,C2cMarketChange input) {
+    @Transactional public Map<String,Object> market(String authorization,C2cAdminRequest request,byte[] body,C2cMarketChange input) {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();
         var asset=assets.byAccountingCode(input.asset()).orElseThrow(() -> new IllegalArgumentException("资产尚未配置"));
         long scale=asset.scaleUnits();C2cMoney.quantityUnits("1",scale);
@@ -74,8 +70,7 @@ public class C2cAdminMarketService {
         }
         access.audit(administrator,request,body);return C2cViews.market(markets.market(id,false));
     }
-    @Transactional
-    public Map<String,Object> method(String authorization,C2cAdminRequest request,byte[] body,C2cPaymentMethod input) {
+    @Transactional public Map<String,Object> method(String authorization,C2cAdminRequest request,byte[] body,C2cPaymentMethod input) {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();
         var existing=methods.find(input.code());
         if(existing.isEmpty()) {

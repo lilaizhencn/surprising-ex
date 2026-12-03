@@ -31,28 +31,16 @@ public class OrderValidator {
     public java.util.Optional<InstrumentRule> currentRule(String instrumentId) { return instrumentRuleLookup.currentRule(instrumentId); }
     public ValidationResult validate(PlaceOrderRequest request, InstrumentRule rule) {
         if (request.userId() <= 0) { return ValidationResult.reject("userId must be positive"); }
-        if (request.side() == null || request.orderType() == null || request.timeInForce() == null) {
-            return ValidationResult.reject("side, orderType and timeInForce are required");
-        }
+        if (request.side() == null || request.orderType() == null || request.timeInForce() == null) { return ValidationResult.reject("side, orderType and timeInForce are required"); }
         if (request.quantitySteps() <= 0) { return ValidationResult.reject("quantitySteps must be positive"); }
         if (rule == null) { return ValidationResult.reject("unknown instrumentId"); }
         ValidationResult tradingMode = validateInstrumentTradingMode(request, rule);
         if (!tradingMode.accepted()) { return tradingMode; }
-        if (!rule.supportedOrderTypes().contains(request.orderType().name())) {
-            return ValidationResult.reject("order type is not supported", rule.changeId(), rule.instrumentType());
-        }
-        if (!rule.supportedTimeInForce().contains(request.timeInForce().name())) {
-            return ValidationResult.reject("time in force is not supported", rule.changeId(), rule.instrumentType());
-        }
-        if (request.quantitySteps() < rule.minQuantitySteps()) {
-            return ValidationResult.reject("quantity is below minimum step limit", rule.changeId(), rule.instrumentType());
-        }
-        if (request.quantitySteps() > rule.maxQuantitySteps()) {
-            return ValidationResult.reject("quantity is above maximum step limit", rule.changeId(), rule.instrumentType());
-        }
-        if (request.reduceOnly() && rule.spot()) {
-            return ValidationResult.reject("reduce-only is only supported for derivative instruments", rule.changeId(), rule.instrumentType());
-        }
+        if (!rule.supportedOrderTypes().contains(request.orderType().name())) { return ValidationResult.reject("order type is not supported", rule.changeId(), rule.instrumentType()); }
+        if (!rule.supportedTimeInForce().contains(request.timeInForce().name())) { return ValidationResult.reject("time in force is not supported", rule.changeId(), rule.instrumentType()); }
+        if (request.quantitySteps() < rule.minQuantitySteps()) { return ValidationResult.reject("quantity is below minimum step limit", rule.changeId(), rule.instrumentType()); }
+        if (request.quantitySteps() > rule.maxQuantitySteps()) { return ValidationResult.reject("quantity is above maximum step limit", rule.changeId(), rule.instrumentType()); }
+        if (request.reduceOnly() && rule.spot()) { return ValidationResult.reject("reduce-only is only supported for derivative instruments", rule.changeId(), rule.instrumentType()); }
         if (request.reduceOnly() && !rule.reduceOnlyEnabled()) { return ValidationResult.reject("reduce-only is disabled", rule.changeId(), rule.instrumentType()); }
         if (request.hasBracketOrders()) {
             ValidationResult bracketValidation = validateBracketOrders(request, rule);
@@ -62,9 +50,7 @@ public class OrderValidator {
         if (request.timeInForce() == TimeInForce.GTX && (!request.postOnly() || request.orderType() != OrderType.LIMIT)) {
             return ValidationResult.reject("GTX requires a post-only limit order", rule.changeId(), rule.instrumentType());
         }
-        if (request.postOnly() && request.orderType() != OrderType.LIMIT) {
-            return ValidationResult.reject("post-only requires a limit order", rule.changeId(), rule.instrumentType());
-        }
+        if (request.postOnly() && request.orderType() != OrderType.LIMIT) { return ValidationResult.reject("post-only requires a limit order", rule.changeId(), rule.instrumentType()); }
         if (request.orderType() == OrderType.MARKET) { return validateMarket(request, rule); }
         return validateLimit(request, rule);
     }
@@ -118,13 +104,9 @@ public class OrderValidator {
         long lowerPriceTicks;
         long upperPriceTicks;
         try {
-            lowerPriceTicks = OrderMarginMath.lowerBoundPriceTicks(request.orderType(), request.priceTicks(),
-                    markPriceTicks.getAsLong(), properties.getRisk().getMarketMaxSlippagePpm());
-            upperPriceTicks = OrderMarginMath.upperBoundPriceTicks(request.orderType(), request.priceTicks(),
-                    markPriceTicks.getAsLong(), properties.getRisk().getMarketMaxSlippagePpm());
-        } catch (ArithmeticException ex) {
-            return ValidationResult.reject("notional overflow", rule.changeId(), rule.instrumentType());
-        }
+            lowerPriceTicks = OrderMarginMath.lowerBoundPriceTicks(request.orderType(), request.priceTicks(), markPriceTicks.getAsLong(), properties.getRisk().getMarketMaxSlippagePpm());
+            upperPriceTicks = OrderMarginMath.upperBoundPriceTicks(request.orderType(), request.priceTicks(), markPriceTicks.getAsLong(), properties.getRisk().getMarketMaxSlippagePpm());
+        } catch (ArithmeticException ex) { return ValidationResult.reject("notional overflow", rule.changeId(), rule.instrumentType()); }
         return validateNotionalRange(request, rule, lowerPriceTicks, upperPriceTicks);
     }
     private ValidationResult validateLimit(PlaceOrderRequest request, InstrumentRule rule) {
@@ -153,33 +135,23 @@ public class OrderValidator {
             if (request.side() == OrderSide.BUY) {
                 // 1. 买单激进上限（防吃单穿仓与恶意拉抬）
                 long maxBuyTicks = MarketPriceProtection.protectedPriceTicks(OrderSide.BUY, markPrice, aggressiveBandPpm);
-                if (request.priceTicks() > maxBuyTicks) {
-                    return ValidationResult.reject("limit buy price exceeds mark price band", rule.changeId(), rule.instrumentType());
-                }
+                if (request.priceTicks() > maxBuyTicks) { return ValidationResult.reject("limit buy price exceeds mark price band", rule.changeId(), rule.instrumentType()); }
                 // 2. 买单被动下限（防极端偏离垃圾挂单与输入敲错位数）
                 if (passiveBandPpm > 0) {
                     long minBuyTicks = MarketPriceProtection.protectedPriceTicks(OrderSide.SELL, markPrice, passiveBandPpm);
-                    if (request.priceTicks() < minBuyTicks) {
-                        return ValidationResult.reject("limit buy price below mark price passive band", rule.changeId(), rule.instrumentType());
-                    }
+                    if (request.priceTicks() < minBuyTicks) { return ValidationResult.reject("limit buy price below mark price passive band", rule.changeId(), rule.instrumentType()); }
                 }
             } else {
                 // 1. 卖单激进下限（防砸穿仓与恶意砸盘）
                 long minSellTicks = MarketPriceProtection.protectedPriceTicks(OrderSide.SELL, markPrice, aggressiveBandPpm);
-                if (request.priceTicks() < minSellTicks) {
-                    return ValidationResult.reject("limit sell price exceeds mark price band", rule.changeId(), rule.instrumentType());
-                }
+                if (request.priceTicks() < minSellTicks) { return ValidationResult.reject("limit sell price exceeds mark price band", rule.changeId(), rule.instrumentType()); }
                 // 2. 卖单被动上限（防天价垃圾挂单与输入敲错位数）
                 if (passiveBandPpm > 0) {
                     long maxSellTicks = MarketPriceProtection.protectedPriceTicks(OrderSide.BUY, markPrice, passiveBandPpm);
-                    if (request.priceTicks() > maxSellTicks) {
-                        return ValidationResult.reject("limit sell price exceeds mark price passive band", rule.changeId(), rule.instrumentType());
-                    }
+                    if (request.priceTicks() > maxSellTicks) { return ValidationResult.reject("limit sell price exceeds mark price passive band", rule.changeId(), rule.instrumentType()); }
                 }
             }
-        } catch (ArithmeticException ex) {
-            return ValidationResult.reject("price protection overflow", rule.changeId(), rule.instrumentType());
-        }
+        } catch (ArithmeticException ex) { return ValidationResult.reject("price protection overflow", rule.changeId(), rule.instrumentType()); }
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
     private ValidationResult validateNotionalRange(PlaceOrderRequest request, InstrumentRule rule, long lowerPriceTicks, long upperPriceTicks) {
@@ -189,15 +161,9 @@ public class OrderValidator {
             // 数值溢出时直接拒单，避免名义价值回绕后错误接受不安全订单。
             minExecutionNotionalUnits = notionalUnits(request, rule, lowerPriceTicks);
             maxExecutionNotionalUnits = lowerPriceTicks == upperPriceTicks ? minExecutionNotionalUnits : notionalUnits(request, rule, upperPriceTicks);
-        } catch (ArithmeticException ex) {
-            return ValidationResult.reject("notional overflow", rule.changeId(), rule.instrumentType());
-        }
-        if (minExecutionNotionalUnits < rule.minNotionalUnits()) {
-            return ValidationResult.reject("notional is below minimum limit", rule.changeId(), rule.instrumentType());
-        }
-        if (maxExecutionNotionalUnits > rule.maxNotionalUnits()) {
-            return ValidationResult.reject("notional is above maximum limit", rule.changeId(), rule.instrumentType());
-        }
+        } catch (ArithmeticException ex) { return ValidationResult.reject("notional overflow", rule.changeId(), rule.instrumentType()); }
+        if (minExecutionNotionalUnits < rule.minNotionalUnits()) { return ValidationResult.reject("notional is below minimum limit", rule.changeId(), rule.instrumentType()); }
+        if (maxExecutionNotionalUnits > rule.maxNotionalUnits()) { return ValidationResult.reject("notional is above maximum limit", rule.changeId(), rule.instrumentType()); }
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
     private long notionalUnits(PlaceOrderRequest request, InstrumentRule rule, long effectivePriceTicks) {

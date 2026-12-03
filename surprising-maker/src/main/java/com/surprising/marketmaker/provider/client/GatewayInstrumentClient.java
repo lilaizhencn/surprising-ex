@@ -6,11 +6,8 @@ import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.io.IOException;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.*;
+import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,8 +43,7 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         return get(path.toString(), InstrumentQueryResponse.class);
     }
     @Override public InstrumentTradeEncoding tradeEncoding(ProductLine productLine, int instrumentId, long changeId) {
-        return get("/internal/v1/instruments/trade-encoding?productLine=" + encode(productLine.name())
-                + "&instrumentId=" + instrumentId + "&changeId=" + changeId, InstrumentTradeEncoding.class);
+        return get("/internal/v1/instruments/trade-encoding?productLine=" + encode(productLine.name()) + "&instrumentId=" + instrumentId + "&changeId=" + changeId, InstrumentTradeEncoding.class);
     }
     @Override public InstrumentSnapshotResponse snapshot(ProductLine productLine) {
         return get("/internal/v1/instruments/snapshot?productLine=" + encode(productLine.name()), InstrumentSnapshotResponse.class);
@@ -62,9 +58,7 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Instrument RPC interrupted path=" + path, ex);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Instrument RPC failed path=" + path + ": " + ex.getMessage(), ex);
-        }
+        } catch (IOException ex) { throw new IllegalStateException("Instrument RPC failed path=" + path + ": " + ex.getMessage(), ex); }
     }
     private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
 }

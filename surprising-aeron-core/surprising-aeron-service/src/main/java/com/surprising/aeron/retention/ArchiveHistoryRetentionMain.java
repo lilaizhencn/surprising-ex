@@ -1,11 +1,9 @@
 package com.surprising.aeron.retention;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import io.aeron.archive.client.AeronArchive;
-import io.aeron.archive.client.ArchiveException;
+import io.aeron.archive.client.*;
 import io.aeron.cluster.RecordingLog;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 
@@ -29,9 +27,7 @@ public final class ArchiveHistoryRetentionMain {
                 default -> throw new IllegalArgumentException("unknown argument " + arg);
             }
         }
-        if (clusterDir == null || aeronDir == null || checkpoint == null) {
-            throw new IllegalArgumentException("cluster dir, aeron dir and export checkpoint are required");
-        }
+        if (clusterDir == null || aeronDir == null || checkpoint == null) { throw new IllegalArgumentException("cluster dir, aeron dir and export checkpoint are required"); }
         CoreGuards.rejectIf(retentionDays < 1, "retention days must be positive");
         if (!Files.isRegularFile(checkpoint)) { System.out.println("RETENTION=SKIPPED reason=export-checkpoint-missing"); return; }
         long exported = ArchiveHistoryRetention.readExportLogPosition(checkpoint);
@@ -60,8 +56,7 @@ public final class ArchiveHistoryRetentionMain {
         long[] start = {-1};
         int[] termLength = {0};
         int[] segmentLength = {0};
-        if (archive.listRecording(recordingId, (controlSessionId, correlationId, id, startTimestamp, stopTimestamp,
-                startPosition, stopPosition, initialTermId, segmentFileLength, termBufferLength, mtuLength,
+        if (archive.listRecording(recordingId, (controlSessionId, correlationId, id, startTimestamp, stopTimestamp, startPosition, stopPosition, initialTermId, segmentFileLength, termBufferLength, mtuLength,
                 sessionId, streamId, strippedChannel, originalChannel, sourceIdentity) -> {
             start[0] = startPosition;
             termLength[0] = termBufferLength;

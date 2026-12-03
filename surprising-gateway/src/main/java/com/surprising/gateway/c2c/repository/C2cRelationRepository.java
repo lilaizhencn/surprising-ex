@@ -11,8 +11,7 @@ public class C2cRelationRepository {
     private final JpaSqlOperations jdbc;
     public C2cRelationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public boolean blockedEitherDirection(long userId, long otherUserId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM c2c_relations WHERE kind='BLOCK' AND ((user_id=? AND target_user_id=?) OR (user_id=? AND target_user_id=?)))",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_relations WHERE kind='BLOCK' AND ((user_id=? AND target_user_id=?) OR (user_id=? AND target_user_id=?)))",
                 Boolean.class, userId, otherUserId, otherUserId, userId));
     }
     /** 本人关系为稳定分页根；档案昵称和唯一商家状态仅补充显示，不扩大关系行数。 */
@@ -25,12 +24,8 @@ public class C2cRelationRepository {
                 ORDER BY r.created_at DESC, r.target_user_id DESC LIMIT ? OFFSET ?
                 """, Relation.class, userId, kind, count, offset);
     }
-    public void insert(long userId, long target, String kind) {
-        jdbc.update("INSERT INTO c2c_relations(user_id, target_user_id, kind) VALUES(?, ?, ?) ON CONFLICT DO NOTHING", userId, target, kind);
-    }
-    public void delete(long userId, long target, String kind) {
-        jdbc.update("DELETE FROM c2c_relations WHERE user_id=? AND target_user_id=? AND kind=?", userId, target, kind);
-    }
+    public void insert(long userId, long target, String kind) { jdbc.update("INSERT INTO c2c_relations(user_id, target_user_id, kind) VALUES(?, ?, ?) ON CONFLICT DO NOTHING", userId, target, kind); }
+    public void delete(long userId, long target, String kind) { jdbc.update("DELETE FROM c2c_relations WHERE user_id=? AND target_user_id=? AND kind=?", userId, target, kind); }
     public boolean follows(long user, long target) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_relations WHERE user_id=? AND target_user_id=? AND kind='FOLLOW')", Boolean.class, user, target));
     }

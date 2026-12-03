@@ -19,11 +19,9 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnProperty(name="surprising.c2c.enabled",havingValue="true")
 public class C2cAdminController {
     public record ConfigurationInput(String revision,boolean enabled,int maxActiveAds,String reason) {}
-    public record MarketInput(UUID marketId,String revision,String asset,String fiat,int fiatDecimals,boolean enabled,
-                              String minFiat,String maxFiat,String minPrice,String maxPrice,int buyerFeePpm,
+    public record MarketInput(UUID marketId,String revision,String asset,String fiat,int fiatDecimals,boolean enabled, String minFiat,String maxFiat,String minPrice,String maxPrice,int buyerFeePpm,
                               int paymentWindowSeconds,int maxOpenOrders,boolean requireKyc,int vipMinCompleted,String reason) {}
-    public record MethodInput(String code,String revision,String label,boolean enabled,List<String> currencies,
-                              boolean requiresBankName,boolean supportsQr,String reason) {}
+    public record MethodInput(String code,String revision,String label,boolean enabled,List<String> currencies, boolean requiresBankName,boolean supportsQr,String reason) {}
     private static final List<String> ORDER_STATUSES=Arrays.stream(C2cOrderStatus.values()).map(Enum::name).toList();
     private final C2cAdminAccessService access;
     private final C2cAdminMarketService markets;
@@ -64,8 +62,7 @@ public class C2cAdminController {
                     in.buyerFeePpm(),in.paymentWindowSeconds(),in.maxOpenOrders(),in.requireKyc(),in.vipMinCompleted());
             require(c.minFiat().compareTo(c.maxFiat())<=0 && c.minFiat().stripTrailingZeros().scale()<=c.fiatDecimals()
                     && c.maxFiat().stripTrailingZeros().scale()<=c.fiatDecimals() && c.maxFiat().precision()-c.maxFiat().scale()<=30
-                    && c.minPrice().compareTo(c.maxPrice())<=0 && c.maxPrice().scale()<=18 && c.minPrice().scale()<=18
-                    && c.maxPrice().precision()-c.maxPrice().scale()<=20,"价格或法币限额范围、精度无效");
+                    && c.minPrice().compareTo(c.maxPrice())<=0 && c.maxPrice().scale()<=18 && c.minPrice().scale()<=18 && c.maxPrice().precision()-c.maxPrice().scale()<=20,"价格或法币限额范围、精度无效");
             return markets.market(auth,req,body,c);
         });
     }

@@ -33,7 +33,5 @@ public class CommandStatisticsRepository {
     public long orderUsers(ProductLine product, long from) {
         return jdbc.queryForObject("SELECT count(DISTINCT user_id) FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms>=? AND command_type IN ('PLACE_ORDER','PLACE_ORDER_BATCH')", Long.class, product, from);
     }
-    public void prune(ProductLine product, long before) {
-        jdbc.update("DELETE FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms<?", product, before);
-    }
+    public void prune(ProductLine product, long before) { jdbc.update("DELETE FROM trading_command_stats WHERE product_line=? AND minute_epoch_ms<?", product, before); }
 }

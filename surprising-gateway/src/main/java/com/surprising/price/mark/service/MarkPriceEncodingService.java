@@ -35,8 +35,7 @@ public class MarkPriceEncodingService {
     }
     public MarkPriceEncoding currentEncoding(String instrumentId) {
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(properties.getProductLine()), "标记价格合约 JVM 快照尚未就绪");
-        var instrument = snapshotCache.current(properties.getProductLine(), com.surprising.product.api.utils.InstrumentIds.parse(instrumentId))
-                .orElseThrow(() -> notFound(instrumentId));
+        var instrument = snapshotCache.current(properties.getProductLine(), com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)).orElseThrow(() -> notFound(instrumentId));
         return encoding(instrument);
     }
     public MarkPriceEncoding encoding(String instrumentId, long instrumentChangeId) {
@@ -57,12 +56,9 @@ public class MarkPriceEncodingService {
         return encoding(instrument);
     }
     private MarkPriceEncoding encoding(com.surprising.instrument.api.model.InstrumentResponse instrument) {
-        long quoteScaleUnits = snapshotCache.scale(properties.getProductLine(), instrument.quoteAsset())
-                .orElseThrow(() -> notFound(Integer.toString(instrument.instrumentId()), instrument.changeId()));
-        long baseScaleUnits = snapshotCache.scale(properties.getProductLine(), instrument.baseAsset())
-                .orElseThrow(() -> notFound(Integer.toString(instrument.instrumentId()), instrument.changeId()));
-        return new MarkPriceEncoding(instrument.changeId(), quoteScaleUnits, instrument.priceTickUnits(),
-                baseScaleUnits, instrument.quantityStepUnits(), instrument.expiryTime());
+        long quoteScaleUnits = snapshotCache.scale(properties.getProductLine(), instrument.quoteAsset()).orElseThrow(() -> notFound(Integer.toString(instrument.instrumentId()), instrument.changeId()));
+        long baseScaleUnits = snapshotCache.scale(properties.getProductLine(), instrument.baseAsset()).orElseThrow(() -> notFound(Integer.toString(instrument.instrumentId()), instrument.changeId()));
+        return new MarkPriceEncoding(instrument.changeId(), quoteScaleUnits, instrument.priceTickUnits(), baseScaleUnits, instrument.quantityStepUnits(), instrument.expiryTime());
     }
     private IllegalStateException notFound(String instrumentId) { return new IllegalStateException("mark price encoding not found for " + instrumentId); }
     private IllegalStateException notFound(String instrumentId, long instrumentChangeId) {

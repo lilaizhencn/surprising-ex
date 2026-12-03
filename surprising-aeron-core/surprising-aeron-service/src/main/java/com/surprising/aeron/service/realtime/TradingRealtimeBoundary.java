@@ -61,8 +61,7 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
             if (projectionEnabled) capture.enableProjectionMirror();
             sender = new AeronRealtimeSender(outbox, configuration.directory(), configuration.channel(), configuration.stream());
             if (!configuration.controlChannel().isEmpty()) {
-                controlReceiver = new AeronRealtimeReceiver(configuration.directory(), configuration.controlChannel(),
-                        configuration.controlStream(), this::acceptRequest);
+                controlReceiver = new AeronRealtimeReceiver(configuration.directory(), configuration.controlChannel(), configuration.controlStream(), this::acceptRequest);
             }
         } catch (RuntimeException | Error failure) {
             try { close(); }
@@ -72,10 +71,8 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
     }
     private void acceptRequest(RealtimeFrame frame) {
         boolean snapshotRequest = frame.userId() > 0 && frame.kind() == RealtimeFrame.Kind.SNAPSHOT_REQUEST;
-        boolean bookRequest = frame.userId() == 0 && frame.kind() == RealtimeFrame.Kind.BOOK_REQUEST
-                && com.surprising.product.api.utils.InstrumentIds.valid(frame.instrumentId());
-        if (frame.productLine() == productLine && frame.snapshotId() > 0 && frame.payloadLength() == 0
-                && frame.ordinal() == 0 && frame.sequence() == 0 && (snapshotRequest || bookRequest)) {
+        boolean bookRequest = frame.userId() == 0 && frame.kind() == RealtimeFrame.Kind.BOOK_REQUEST && com.surprising.product.api.utils.InstrumentIds.valid(frame.instrumentId());
+        if (frame.productLine() == productLine && frame.snapshotId() > 0 && frame.payloadLength() == 0 && frame.ordinal() == 0 && frame.sequence() == 0 && (snapshotRequest || bookRequest)) {
             requests.offer(frame);
         }
     }
@@ -99,8 +96,7 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
         byte[] encoded;
         while ((encoded = outbox.poll()) != null) {
             var frame = RealtimeFrameCodec.decode(encoded);
-            if (frame.kind() == RealtimeFrame.Kind.TRADE || frame.kind() == RealtimeFrame.Kind.ORDER || frame.kind() == RealtimeFrame.Kind.EXECUTION
-                    || frame.kind() == RealtimeFrame.Kind.TRIGGER) {
+            if (frame.kind() == RealtimeFrame.Kind.TRADE || frame.kind() == RealtimeFrame.Kind.ORDER || frame.kind() == RealtimeFrame.Kind.EXECUTION || frame.kind() == RealtimeFrame.Kind.TRIGGER) {
                 frames.add(frame);
             }
         }
@@ -163,10 +159,8 @@ public static final class StateCapture {
     @Setter private java.util.function.Consumer<com.surprising.aeron.protocol.export.CoreExportModels.LiquidationChange> liquidationObserver;
     public void liquidation(RiskScanner.LiquidationOrder value) {
         if (active() && value != null && liquidationObserver != null) {
-            var order = new com.surprising.aeron.protocol.export.CoreExportModels.LiquidationOrder(
-                    value.liquidationId(), value.userId(), value.instrument().instrumentId(),
-                    value.instrument().contractType().name(), value.instrument().settleAsset(),
-                    value.marginMode(), value.positionSide(), value.triggerPriceSequence(), value.signedQuantitySteps(),
+            var order = new com.surprising.aeron.protocol.export.CoreExportModels.LiquidationOrder(value.liquidationId(), value.userId(), value.instrument().instrumentId(),
+                    value.instrument().contractType().name(), value.instrument().settleAsset(), value.marginMode(), value.positionSide(), value.triggerPriceSequence(), value.signedQuantitySteps(),
                     value.closeQuantitySteps(), value.executionPriceTicks(), value.liquidationFeeRatePpm(), value.liquidationFeeUnits(), value.status().name());
             liquidationObserver.accept(new com.surprising.aeron.protocol.export.CoreExportModels.LiquidationChange(order, sequence, timestamp));
         }
@@ -187,8 +181,7 @@ public static final class StateCapture {
         if (projectionMirror != null) projectionMirror.clear();
         outbox.begin();
         if (snapshot == 0) {
-            outbox.stage(RealtimeFrameCodec.encodeLongPayload(
-                    product, RealtimeFrame.Kind.COMMIT_BEGIN, 0, sequence, ordinal++, timestamp, snapshotId, "", "", previousExportSequence));
+            outbox.stage(RealtimeFrameCodec.encodeLongPayload(product, RealtimeFrame.Kind.COMMIT_BEGIN, 0, sequence, ordinal++, timestamp, snapshotId, "", "", previousExportSequence));
         }
     }
     public boolean active() { return outbox.active(); }
@@ -196,8 +189,7 @@ public static final class StateCapture {
     public void commit() {
         if (snapshotId == 0 && active()) {
             if (ordinal == 1 && exportSequence == previousExportSequence) { abort(); return; }
-            outbox.stage(RealtimeFrameCodec.encodeLongPayload(
-                    product, RealtimeFrame.Kind.COMMIT_END, 0, sequence, ordinal++, timestamp, snapshotId, "", "", exportSequence));
+            outbox.stage(RealtimeFrameCodec.encodeLongPayload(product, RealtimeFrame.Kind.COMMIT_END, 0, sequence, ordinal++, timestamp, snapshotId, "", "", exportSequence));
         }
         outbox.commit();
     }
@@ -207,8 +199,7 @@ public static final class StateCapture {
         if (!active()) return;
         int currentOrdinal = ordinal++;
         outbox.stage(RealtimeFrameCodec.encode(product, kind, userId, sequence, currentOrdinal, timestamp, snapshotId, instrumentId, key, payload));
-        if (projectionMirror != null && snapshotId == 0 && (kind == RealtimeFrame.Kind.TRADE || kind == RealtimeFrame.Kind.ORDER
-                        || kind == RealtimeFrame.Kind.EXECUTION || kind == RealtimeFrame.Kind.TRIGGER)) {
+        if (projectionMirror != null && snapshotId == 0 && (kind == RealtimeFrame.Kind.TRADE || kind == RealtimeFrame.Kind.ORDER || kind == RealtimeFrame.Kind.EXECUTION || kind == RealtimeFrame.Kind.TRIGGER)) {
             projectionMirror.add(new RealtimeFrame(product, kind, userId, sequence, currentOrdinal, timestamp, snapshotId, instrumentId, key, payload));
         }
     }
@@ -241,13 +232,11 @@ public static final class StateCapture {
         }
         var u = snapshot.user();
         emit(RealtimeFrame.Kind.SNAPSHOT_BEGIN, userId, "", "", new byte[0]);
-        user(new CoreUserStateView(product, userId, u == null ? 0 : u.revision(), u == null ? CorePositionMode.ONE_WAY : u.positionMode(),
-                        balances, reservations, positions, leverages));
+        user(new CoreUserStateView(product, userId, u == null ? 0 : u.revision(), u == null ? CorePositionMode.ONE_WAY : u.positionMode(), balances, reservations, positions, leverages));
         snapshot.orders().forEach(this::order);
         snapshot.triggers().forEach(this::trigger);
         snapshot.risks().forEach(this::risk);
-        outbox.stage(RealtimeFrameCodec.encodeLongPayload(
-                product, RealtimeFrame.Kind.SNAPSHOT_END, userId, sequence, ordinal++, timestamp, snapshotId, "", "", exportSequence));
+        outbox.stage(RealtimeFrameCodec.encodeLongPayload(product, RealtimeFrame.Kind.SNAPSHOT_END, userId, sequence, ordinal++, timestamp, snapshotId, "", "", exportSequence));
     }
     public void user(CoreUserStateView view) { emit(RealtimeFrame.Kind.USER, view.userId(), "", "user", CoreStateQueryCodec.encodeUserState(view)); }
     public void balance(long userId, int assetId, long available, long locked) {
@@ -302,10 +291,8 @@ public static final class StateCapture {
         try {
             CoreOrderStateView v = new CoreOrderStateView(o.orderId(), o.productLine(), o.userId(), identities.instrumentId(o.symbolId()),
                             o.side(), o.priceTicks(), o.quantitySteps(), o.executedQuantitySteps(), o.remainingQuantitySteps(),
-                            o.reduceOnly(), o.marginMode(), o.positionSide(), o.orderType(), o.timeInForce(), o.postOnly(),
-                            o.clientOrderId(), o.commandId(), o.makerFeeRatePpm(), o.takerFeeRatePpm(),
-                            o.cumulativeFeeUnits(), o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(),
-                            o.updatedAtEpochMillis(), o.clusterPosition(), o.status().name(), o.revision());
+                            o.reduceOnly(), o.marginMode(), o.positionSide(), o.orderType(), o.timeInForce(), o.postOnly(), o.clientOrderId(), o.commandId(), o.makerFeeRatePpm(), o.takerFeeRatePpm(),
+                            o.cumulativeFeeUnits(), o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(), o.updatedAtEpochMillis(), o.clusterPosition(), o.status().name(), o.revision());
             order(v);
         } catch (RuntimeException failure) { failed(); }
     }
@@ -323,22 +310,19 @@ public static final class StateCapture {
         if (!active() || taker == null) return;
         trade(taker.userId(), taker.orderId(), taker.symbolId(), taker.side(), matcherSequence, fillIndex, price, quantity, makerOrderId, makerUserId);
     }
-    public void trade(long takerUserId, long takerOrderId, int takerSymbolId, CoreOrderSide takerSide, long matcherSequence, int fillIndex,
-            long price, long quantity, long makerOrderId, long makerUserId) {
+    public void trade(long takerUserId, long takerOrderId, int takerSymbolId, CoreOrderSide takerSide, long matcherSequence, int fillIndex, long price, long quantity, long makerOrderId, long makerUserId) {
         if (!active() || takerUserId <= 0 || takerOrderId <= 0 || takerSymbolId < 0 || takerSide == null) return;
         // 由产品线、原日志位置、Matcher 序号、taker 订单及成交下标组合的确定性成交实体 ID。
         String id = product + ":" + sequence + ":" + matcherSequence + ":" + takerOrderId + ":" + fillIndex;
         String instrumentId = identities.instrumentId(takerSymbolId);
-        byte[] encodedTrade = RealtimeFrameCodec.encodeTradePayload(product, sequence, ordinal++, timestamp, snapshotId, instrumentId, id,
-                price, quantity, matcherSequence, (byte) takerSide.ordinal());
+        byte[] encodedTrade = RealtimeFrameCodec.encodeTradePayload(product, sequence, ordinal++, timestamp, snapshotId, instrumentId, id, price, quantity, matcherSequence, (byte) takerSide.ordinal());
         outbox.stage(encodedTrade);
         if (projectionMirror != null && snapshotId == 0) projectionMirror.add(RealtimeFrameCodec.decode(encodedTrade));
         execution(takerUserId, takerOrderId, instrumentId, id, price, quantity, takerSide, false);
         execution(makerUserId, makerOrderId, instrumentId, id, price, quantity, takerSide == CoreOrderSide.BUY ? CoreOrderSide.SELL : CoreOrderSide.BUY, true);
     }
     private void execution(long user, long order, String instrumentId, String id, long price, long quantity, CoreOrderSide side, boolean maker) {
-        byte[] encodedExecution = RealtimeFrameCodec.encodeExecutionPayload(product, user, sequence, ordinal++, timestamp, snapshotId, instrumentId, id,
-                order, price, quantity, (byte) side.ordinal(), maker);
+        byte[] encodedExecution = RealtimeFrameCodec.encodeExecutionPayload(product, user, sequence, ordinal++, timestamp, snapshotId, instrumentId, id, order, price, quantity, (byte) side.ordinal(), maker);
         outbox.stage(encodedExecution);
         if (projectionMirror != null && snapshotId == 0) { projectionMirror.add(RealtimeFrameCodec.decode(encodedExecution)); }
     }
@@ -354,8 +338,7 @@ public static final class StateCapture {
 
 /** 在所属账户 Lane 的 FIFO 读取边界捕获一个用户的实时快照。 */
 public record UserSnapshot(UserAccount user, List<BalanceValue> balances, List<OrderFundsReservation> reservations,
-        List<Position> positions, List<Order> orders, List<CoreTriggerOrderState> triggers, List<LeverageValue> leverages,
-        List<RiskMarginCalculator.Snapshot> risks) {
+        List<Position> positions, List<Order> orders, List<CoreTriggerOrderState> triggers, List<LeverageValue> leverages, List<RiskMarginCalculator.Snapshot> risks) {
     /** 只保存资产内部编号、可用和冻结数字的余额发布值，不持有可变余额对象。 */
     public record BalanceValue(int assetId, long available, long locked) {}
 
@@ -369,8 +352,7 @@ public record UserSnapshot(UserAccount user, List<BalanceValue> balances, List<O
         var positionKeys = lane.positionKeys(userId);
         var triggerIds = lane.triggerIds(userId);
         var leverageKeys = lane.leverageKeys(userId);
-        long count = (balances == null ? 0 : balances.size()) + size(orderIds) + size(reservationIds) + size(positionKeys) + size(triggerIds)
-                        + (leverageKeys == null ? 0 : leverageKeys.size());
+        long count = (balances == null ? 0 : balances.size()) + size(orderIds) + size(reservationIds) + size(positionKeys) + size(triggerIds) + (leverageKeys == null ? 0 : leverageKeys.size());
         CoreGuards.rejectIf(count > 4096, "realtime user snapshot exceeds entity capacity");
         var b = new ArrayList<BalanceValue>();
         if (balances != null) balances.forEachValue(v -> b.add(new BalanceValue(v.assetId(), v.availableUnits(), v.lockedUnits())));

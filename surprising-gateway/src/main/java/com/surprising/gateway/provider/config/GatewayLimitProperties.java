@@ -24,8 +24,7 @@ import org.springframework.validation.annotation.Validated;
         public Rule(int rate, int burst) { this(rate, burst, Duration.ofSeconds(1)); }
         @AssertTrue(message = "period must be 1ms..1d and a full bucket must refill within one day")
         public boolean isBounded() {
-            return period != null && period.compareTo(Duration.ofMillis(1)) >= 0 && period.compareTo(Duration.ofDays(1)) <= 0
-                    && rate > 0 && burst > 0 && period.toMillis() * burst <= (long) rate * 86400000;
+            return period != null && period.compareTo(Duration.ofMillis(1)) >= 0 && period.compareTo(Duration.ofDays(1)) <= 0 && rate > 0 && burst > 0 && period.toMillis() * burst <= (long) rate * 86400000;
         }
     }
     private boolean enabled = true;

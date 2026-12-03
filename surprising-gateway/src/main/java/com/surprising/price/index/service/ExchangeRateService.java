@@ -7,8 +7,7 @@ import com.surprising.price.index.model.FiatRateSnapshot;
 import com.surprising.price.index.repository.ExchangeRateRepository;
 import com.surprising.price.index.utils.CurrencyFormats;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.*;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -123,16 +122,12 @@ public class ExchangeRateService {
         return rate;
     }
     private ResolvedRate tryResolveDirect(String baseCurrency, String quoteCurrency) {
-        if (baseCurrency.equals(quoteCurrency)) {
-            return new ResolvedRate(BigDecimal.ONE, baseCurrency + "->" + quoteCurrency, "INTERNAL", Instant.now(), Instant.now());
-        }
+        if (baseCurrency.equals(quoteCurrency)) { return new ResolvedRate(BigDecimal.ONE, baseCurrency + "->" + quoteCurrency, "INTERNAL", Instant.now(), Instant.now()); }
         return snapshotCache.latest(baseCurrency, quoteCurrency).filter(this::freshEnough)
-                .map(rate -> new ResolvedRate(rate.rate(), rate.baseCurrency() + "->" + rate.quoteCurrency(), rate.provider(), rate.rateTime(), rate.updatedAt()))
-                .orElse(null);
+                .map(rate -> new ResolvedRate(rate.rate(), rate.baseCurrency() + "->" + rate.quoteCurrency(), rate.provider(), rate.rateTime(), rate.updatedAt())).orElse(null);
     }
     private boolean freshEnough(ExchangeRateResponse rate) {
-        Duration staleAfter = involvesStableCoin(rate.baseCurrency(), rate.quoteCurrency()) ? properties.getFiat().getStableCoin().getStaleAfter()
-                : properties.getFiat().getStaleAfter();
+        Duration staleAfter = involvesStableCoin(rate.baseCurrency(), rate.quoteCurrency()) ? properties.getFiat().getStableCoin().getStaleAfter() : properties.getFiat().getStaleAfter();
         return Duration.between(rate.updatedAt(), Instant.now()).compareTo(staleAfter) <= 0;
     }
     private boolean involvesStableCoin(String baseCurrency, String quoteCurrency) {

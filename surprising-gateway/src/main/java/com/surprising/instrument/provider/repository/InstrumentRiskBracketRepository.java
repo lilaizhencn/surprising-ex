@@ -20,14 +20,11 @@ public class InstrumentRiskBracketRepository {
     private final JpaSqlOperations jdbcTemplate;
 
     public InstrumentRiskBracketRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public void delete(ProductLine line, int instrumentId) {
-        jdbcTemplate.update("DELETE FROM instrument_risk_brackets WHERE product_line=? AND instrument_id=?", line, instrumentId);
-    }
+    public void delete(ProductLine line, int instrumentId) { jdbcTemplate.update("DELETE FROM instrument_risk_brackets WHERE product_line=? AND instrument_id=?", line, instrumentId); }
     public void insertBatch(ProductLine productLine, int instrumentId, List<RiskLimitBracket> brackets) {
         if (Guards.isEmpty(brackets)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, brackets.stream().map(b -> new Object[]{
-                instrumentId, productLine, b.bracketNo(), b.notionalFloorUnits(), b.notionalCapUnits(),
-                b.maxLeveragePpm(), b.initialMarginRatePpm(), b.maintenanceMarginRatePpm(), b.optionMarginFactorPpm()
+                instrumentId, productLine, b.bracketNo(), b.notionalFloorUnits(), b.notionalCapUnits(), b.maxLeveragePpm(), b.initialMarginRatePpm(), b.maintenanceMarginRatePpm(), b.optionMarginFactorPpm()
         }).toList());
     }
     public Map<InstrumentKey, List<RiskLimitBracket>> findAll(List<InstrumentKey> keys) {

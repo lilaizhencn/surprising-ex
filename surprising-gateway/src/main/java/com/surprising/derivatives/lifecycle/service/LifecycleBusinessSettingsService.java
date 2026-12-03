@@ -52,8 +52,7 @@ public class LifecycleBusinessSettingsService {
         Guards.rejectIf(!line.isDerivative(), "spot product line has no derivatives lifecycle settings");
         if (current().version() != expectedVersion)
             throw new OptimisticLockingFailureException("lifecycle settings changed; reload before saving");
-        var saved = settings.save(line, value, expectedVersion, admin, reason)
-                .orElseThrow(() -> new OptimisticLockingFailureException("lifecycle settings changed; reload before saving"));
+        var saved = settings.save(line, value, expectedVersion, admin, reason).orElseThrow(() -> new OptimisticLockingFailureException("lifecycle settings changed; reload before saving"));
         return installIfNewer(saved);
     }
     public void reload() {

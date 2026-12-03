@@ -25,8 +25,7 @@ public class LoginVerificationSettingsController {
     public List<Setting> methods(@CurrentUser long userId) { return verification.settings(userId); }
     @GetMapping("/authentication")
     public ResponseEntity<PrimaryAuthentication> authentication(@CurrentUser JwtPrincipal p) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(verification.primaryAuthentication(p.userId(), Instant.now(), auth.primaryAuthenticatedAt(p)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(verification.primaryAuthentication(p.userId(), Instant.now(), auth.primaryAuthenticatedAt(p)));
     }
     @PostMapping("/{method}/verify-password")
     public void verifyPassword(@CurrentUser JwtPrincipal p, @PathVariable String method, @Valid @RequestBody PasswordVerificationRequest req) {

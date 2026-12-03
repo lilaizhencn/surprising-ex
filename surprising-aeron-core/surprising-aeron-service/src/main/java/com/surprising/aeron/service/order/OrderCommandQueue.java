@@ -81,8 +81,7 @@ public final class OrderCommandQueue {
         size++;
         progressChanged();
     }
-    OrderCommand acquire(long sequence, OrderCommand.Operation operation, CoreMessage command,
-                        com.surprising.aeron.protocol.CommandFingerprint fingerprint, java.util.List<Long> preMatchingCancellationOrderIds,
+    OrderCommand acquire(long sequence, OrderCommand.Operation operation, CoreMessage command, com.surprising.aeron.protocol.CommandFingerprint fingerprint, java.util.List<Long> preMatchingCancellationOrderIds,
                         DecodedOrderCommand decodedCommand, ReplaceOrderCheck orderCheck) {
         OrderCommand context = contexts.claim(sequence);
         OrderCommand pending = context.initialize(sequence, operation, command, fingerprint, preMatchingCancellationOrderIds, decodedCommand, orderCheck);

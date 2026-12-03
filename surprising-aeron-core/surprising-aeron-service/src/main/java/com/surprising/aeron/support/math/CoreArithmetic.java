@@ -14,9 +14,7 @@ public final class CoreArithmetic {
         try {
             long scaled = Math.multiplyExact(value, multiplier) / divisor;
             return Math.min(Math.max(scaled, floor), cap);
-        } catch (ArithmeticException overflow) {
-            return big(value).multiply(big(multiplier)).divide(big(divisor)).max(big(floor)).min(big(cap)).longValueExact();
-        }
+        } catch (ArithmeticException overflow) { return big(value).multiply(big(multiplier)).divide(big(divisor)).max(big(floor)).min(big(cap)).longValueExact(); }
     }
     public static long scalePpmCeiling(long value, long ratePpm) {
         try {
@@ -26,17 +24,13 @@ public final class CoreArithmetic {
     public static long scalePpmFloor(long value, long divisorValue) {
         try {
             return Math.multiplyExact(value, 1_000_000L) / divisorValue;
-        } catch (ArithmeticException overflow) {
-            return big(value).multiply(PPM).divide(big(divisorValue)).longValueExact();
-        }
+        } catch (ArithmeticException overflow) { return big(value).multiply(PPM).divide(big(divisorValue)).longValueExact(); }
     }
     public static long scalePpmSquaredCeiling(long value, long firstRatePpm, long secondRatePpm) {
         try {
             long numerator = Math.multiplyExact(Math.multiplyExact(value, firstRatePpm), secondRatePpm);
             return divideCeiling(numerator, 1_000_000_000_000L);
-        } catch (ArithmeticException overflow) {
-            return divideCeiling(big(value).multiply(big(firstRatePpm)).multiply(big(secondRatePpm)), PPM.multiply(PPM));
-        }
+        } catch (ArithmeticException overflow) { return divideCeiling(big(value).multiply(big(firstRatePpm)).multiply(big(secondRatePpm)), PPM.multiply(PPM)); }
     }
     public static long divideCeiling(BigInteger numerator, BigInteger denominator) {
         BigInteger[] values = numerator.divideAndRemainder(denominator);

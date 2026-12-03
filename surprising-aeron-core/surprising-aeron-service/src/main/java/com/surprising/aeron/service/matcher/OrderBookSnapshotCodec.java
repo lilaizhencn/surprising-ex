@@ -75,9 +75,7 @@ public final class OrderBookSnapshotCodec {
             body.copyTo(encoded);
             ByteBuffer.wrap(encoded, bodyLength, Long.BYTES).putLong(Integer.toUnsignedLong(checksum(encoded, 0, bodyLength)));
             return encoded;
-        } catch (IOException exception) {
-            throw new IllegalStateException("unable to encode matcher snapshot", exception);
-        }
+        } catch (IOException exception) { throw new IllegalStateException("unable to encode matcher snapshot", exception); }
     }
     public static OrderBookSnapshot decode(byte[] encoded, LaneTopology deploymentTopology) {
         if (encoded != null && encoded.length > HARD_MAX_SNAPSHOT_BYTES) { throw new ProtocolException("matcher snapshot exceeds maximum size"); }
@@ -109,9 +107,7 @@ public final class OrderBookSnapshotCodec {
             for (int index = 0; index < symbolCount; index++) {
                 String instrumentId = readText(input);
                 int symbolId = input.readInt();
-                if (symbolId <= 0 || symbols.put(instrumentId, symbolId) != null || !symbolIds.add(symbolId)) {
-                    throw new ProtocolException("duplicate matcher instrumentId");
-                }
+                if (symbolId <= 0 || symbols.put(instrumentId, symbolId) != null || !symbolIds.add(symbolId)) { throw new ProtocolException("duplicate matcher instrumentId"); }
             }
             int userCount = readCount(input, "user registry");
             Set<Long> users = new LinkedHashSet<>();
@@ -136,8 +132,7 @@ public final class OrderBookSnapshotCodec {
                 modules.add(new SerializedModule(snapshotId, sequence, timestampNs, SerializedModuleType.values()[typeOrdinal], instanceId, data));
             }
             if (input.available() != 0) throw new ProtocolException("trailing matcher snapshot bytes");
-            return new OrderBookSnapshot(productLine, topology, snapshotId, coreSequence,
-                    matcherSequence, matcherShardProgress, businessHash, engineHash, symbols, users, modules);
+            return new OrderBookSnapshot(productLine, topology, snapshotId, coreSequence, matcherSequence, matcherShardProgress, businessHash, engineHash, symbols, users, modules);
         } catch (EOFException exception) {
             throw new ProtocolException("matcher snapshot is truncated: " + exception.getMessage());
         } catch (IOException | IllegalArgumentException exception) {
@@ -176,8 +171,6 @@ public final class OrderBookSnapshotCodec {
             super.write(data, offset, length);
         }
         public synchronized void copyTo(byte[] destination) { System.arraycopy(buf, 0, destination, 0, count); }
-        private void requireCapacity(int additionalBytes) {
-            CoreGuards.rejectIf(additionalBytes < 0 || count > maximumBytes - additionalBytes, "matcher snapshot exceeds maximum size");
-        }
+        private void requireCapacity(int additionalBytes) { CoreGuards.rejectIf(additionalBytes < 0 || count > maximumBytes - additionalBytes, "matcher snapshot exceeds maximum size"); }
     }
 }

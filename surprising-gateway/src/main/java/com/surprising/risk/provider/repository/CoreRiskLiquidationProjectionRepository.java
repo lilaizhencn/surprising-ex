@@ -31,16 +31,13 @@ public class CoreRiskLiquidationProjectionRepository {
                 + "FROM trading_liquidations WHERE product_line = ? AND status IN " + statuses
                 + " AND liquidation_id " + (descending ? "<" : ">") + " ? ORDER BY liquidation_id " + (descending ? "DESC" : "ASC") + " LIMIT ?";
         try {
-            return jdbcTemplate.query(sql, (rs, rowNum) -> new LiquidationCandidateResponse(
-                    rs.getLong("liquidation_id"), null, rs.getLong("user_id"), rs.getString("instrument_id"),
+            return jdbcTemplate.query(sql, (rs, rowNum) -> new LiquidationCandidateResponse(rs.getLong("liquidation_id"), null, rs.getLong("user_id"), rs.getString("instrument_id"),
                     MarginMode.valueOf(rs.getString("margin_mode")), PositionSide.valueOf(rs.getString("position_side")),
                     productLine.accountTypeCode(), rs.getString("asset"), rs.getLong("signed_quantity_steps"),
                     null, null, null, null, mapStatus(rs.getString("status")), Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))), productLine, cursor, limit);
         } catch (DataAccessException failure) {
             throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_UNAVAILABLE", failure);
-        } catch (IllegalArgumentException invalid) {
-            throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_INVALID", invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_INVALID", invalid); }
     }
     private static LiquidationCandidateStatus mapStatus(String value) {
         return switch (value) {

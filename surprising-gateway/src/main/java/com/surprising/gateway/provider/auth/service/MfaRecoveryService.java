@@ -34,8 +34,7 @@ public class MfaRecoveryService {
     private final ObjectProvider<SmsMessageSender> sms;
     private final AdminAuditRepository audit;
     private final SecurityNotificationService notifications;
-    public MfaRecoveryService(AuthPersistenceService users, GatewayAuthChallengeRepository challenges,
-                              LoginVerificationService loginVerification, MfaRecoveryRepository recovery, ComplianceKycRepository kyc,
+    public MfaRecoveryService(AuthPersistenceService users, GatewayAuthChallengeRepository challenges, LoginVerificationService loginVerification, MfaRecoveryRepository recovery, ComplianceKycRepository kyc,
                               KycDocumentService documents, PasswordHasher passwords, GatewayProperties properties, EmailMessageSender email,
                               ObjectProvider<SmsMessageSender> sms, AdminAuditRepository audit, SecurityNotificationService notifications) {
         this.users = users; this.challenges = challenges; this.loginVerification = loginVerification;
@@ -45,8 +44,7 @@ public class MfaRecoveryService {
         this.audit = audit;
         this.notifications = notifications;
     }
-    @Transactional
-    public RecoveryChallenge issue(long userId, String currentPassword, String requestIp, Instant now) {
+    @Transactional public RecoveryChallenge issue(long userId, String currentPassword, String requestIp, Instant now) {
         requirePassword(userId, currentPassword);
         requireRecoveryEligible(userId);
         Guards.rejectStateIf(recovery.hasPending(userId), "MFA recovery is already under review");
@@ -92,13 +90,11 @@ public class MfaRecoveryService {
         requireRecoveryEligible(userId);
         Guards.rejectStateIf(recovery.hasPending(userId), "MFA recovery is already under review");
         var account = users.credential(userId).orElseThrow();
-        var challenge = challenges.findActive(request.challengeId(), userId, PURPOSE, now)
-                .orElseThrow(() -> new IllegalArgumentException("recovery code expired; request a new code"));
+        var challenge = challenges.findActive(request.challengeId(), userId, PURPOSE, now).orElseThrow(() -> new IllegalArgumentException("recovery code expired; request a new code"));
         String reason = request.reason() == null ? "" : request.reason().trim();
         Guards.rejectIf(reason.length() < 8 || reason.length() > 500, "explain how you lost access to the authenticator");
         String expected = digest(request.code(), userId, challenge.destination());
-        if (request.code() == null || !SIX_DIGIT_PATTERN.matcher(request.code()).matches()
-                || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, challenge.codeHash())) {
+        if (request.code() == null || !SIX_DIGIT_PATTERN.matcher(request.code()).matches() || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, challenge.codeHash())) {
             challenges.incrementAttempts(challenge.challengeId(), userId, now);
             throw new IllegalArgumentException("recovery code is invalid");
         }
@@ -109,17 +105,13 @@ public class MfaRecoveryService {
     }
     public MfaRecoveryRepository.RecoveryRequest status(long userId) { return recovery.latestForUser(userId); }
     public List<MfaRecoveryRepository.RecoveryRequest> pending() { return recovery.pending(); }
-    @Transactional
-    public MfaRecoveryRepository.RecoveryRequest decide(long requestId, JwtPrincipal administrator, boolean approved, String reason,
+    @Transactional public MfaRecoveryRepository.RecoveryRequest decide(long requestId, JwtPrincipal administrator, boolean approved, String reason,
                                                         String userAgent, String ipAddress, Instant now) {
         MfaRecoveryRepository.RecoveryRequest request = recovery.decide(requestId, administrator.userId(), approved, reason, now);
         if (approved) { users.disableMfa(request.userId(), now); users.recordSecurityChange(request.userId(), now); }
-        audit.recordRequired(new com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord(
-                administrator.userId(), administrator.username(), administrator.roles(),
-                "gateway", "POST", "/api/v1/admin/compliance/mfa-recovery/" + requestId + "/decision",
-                null, null, null, 200, null, true, null, userAgent, ipAddress, now));
-        users.user(request.userId()).map(AuthenticatedUser::email).filter(address -> Guards.hasText(address))
-                .ifPresent(address -> notifications.mfaRecoveryDecision(request, address));
+        audit.recordRequired(new com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord(administrator.userId(), administrator.username(), administrator.roles(),
+                "gateway", "POST", "/api/v1/admin/compliance/mfa-recovery/" + requestId + "/decision", null, null, null, 200, null, true, null, userAgent, ipAddress, now));
+        users.user(request.userId()).map(AuthenticatedUser::email).filter(address -> Guards.hasText(address)).ifPresent(address -> notifications.mfaRecoveryDecision(request, address));
         return request;
     }
     private void requireRecoveryEligible(long userId) {

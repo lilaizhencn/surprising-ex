@@ -7,8 +7,7 @@ import com.surprising.gateway.provider.support.PublicTradeDecimals;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -24,8 +23,7 @@ public class PublicTradeEventMapper {
     public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache) { this(snapshotCache, com.surprising.product.api.ProductLine.LINEAR_PERPETUAL); }
     @org.springframework.beans.factory.annotation.Autowired
     public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache, CandlestickProperties properties) {
-        this(snapshotCache, properties == null || properties.getKafka() == null ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL
-                        : properties.getProductLine());
+        this(snapshotCache, properties == null || properties.getKafka() == null ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL : properties.getProductLine());
     }
     private PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache, com.surprising.product.api.ProductLine productLine) {
         this.snapshotCache = snapshotCache;
@@ -39,13 +37,11 @@ public class PublicTradeEventMapper {
         BigDecimal quantity;
         if (productLine == com.surprising.product.api.ProductLine.LINEAR_PERPETUAL || productLine == com.surprising.product.api.ProductLine.LINEAR_DELIVERY) {
             quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
-        } else if (productLine == com.surprising.product.api.ProductLine.INVERSE_PERPETUAL
-                || productLine == com.surprising.product.api.ProductLine.INVERSE_DELIVERY) {
+        } else if (productLine == com.surprising.product.api.ProductLine.INVERSE_PERPETUAL || productLine == com.surprising.product.api.ProductLine.INVERSE_DELIVERY) {
             Guards.rejectIf(scale.notionalMultiplierUnits() <= 0, "inverse contract quote face must be positive");
             // Quote face / actual quote price gives executed base volume. Quote asset
             // scale cancels; quantityStepUnits is not the inverse contract face.
-            quantity = BigDecimal.valueOf(publicTrade.quantitySteps()).multiply(BigDecimal.valueOf(scale.notionalMultiplierUnits()))
-                    .divide(BigDecimal.valueOf(publicTrade.priceTicks())
+            quantity = BigDecimal.valueOf(publicTrade.quantitySteps()).multiply(BigDecimal.valueOf(scale.notionalMultiplierUnits())).divide(BigDecimal.valueOf(publicTrade.priceTicks())
                             .multiply(BigDecimal.valueOf(scale.priceTickUnits())), PublicTradeDecimals.DISPLAY_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
         } else if (scale.quantityStepUnits() > 0) {
             quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.quantityStepUnits(), scale.baseScaleUnits());
@@ -59,12 +55,9 @@ public class PublicTradeEventMapper {
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "K 线合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId))
                 .orElseThrow(() -> new IllegalArgumentException("committed trade encoding unavailable: " + instrumentId));
-        long baseScaleUnits = snapshotCache.scale(productLine, instrument.baseAsset())
-                .orElseThrow(() -> new IllegalArgumentException("asset scale not found for " + instrument.baseAsset()));
-        long quoteScaleUnits = snapshotCache.scale(productLine, instrument.quoteAsset())
-                .orElseThrow(() -> new IllegalArgumentException("asset scale not found for " + instrument.quoteAsset()));
-        return new InstrumentScale(instrument.priceTickUnits(), instrument.quantityStepUnits(),
-                instrument.contractMultiplierPpm(), instrument.notionalMultiplierUnits(), baseScaleUnits, quoteScaleUnits);
+        long baseScaleUnits = snapshotCache.scale(productLine, instrument.baseAsset()).orElseThrow(() -> new IllegalArgumentException("asset scale not found for " + instrument.baseAsset()));
+        long quoteScaleUnits = snapshotCache.scale(productLine, instrument.quoteAsset()).orElseThrow(() -> new IllegalArgumentException("asset scale not found for " + instrument.quoteAsset()));
+        return new InstrumentScale(instrument.priceTickUnits(), instrument.quantityStepUnits(), instrument.contractMultiplierPpm(), instrument.notionalMultiplierUnits(), baseScaleUnits, quoteScaleUnits);
     }
     private TradeSide side(String takerSide) {
         if (Guards.isBlank(takerSide)) { return TradeSide.UNKNOWN; }
@@ -72,7 +65,6 @@ public class PublicTradeEventMapper {
             return TradeSide.valueOf(takerSide.trim().toUpperCase());
         } catch (IllegalArgumentException ex) { return TradeSide.UNKNOWN; }
     }
-    private record InstrumentScale(long priceTickUnits, long quantityStepUnits, long contractMultiplierPpm, long notionalMultiplierUnits,
-                                   long baseScaleUnits, long quoteScaleUnits) {
+    private record InstrumentScale(long priceTickUnits, long quantityStepUnits, long contractMultiplierPpm, long notionalMultiplierUnits, long baseScaleUnits, long quoteScaleUnits) {
     }
 }

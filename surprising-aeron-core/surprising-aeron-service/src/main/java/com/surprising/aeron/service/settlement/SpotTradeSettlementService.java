@@ -34,24 +34,17 @@ public final class SpotTradeSettlementService {
                 if (maker != null) { accumulator.apply(maker.orderId(), false, match.price(), match.size(), systemFundsChange); }
             }
             accumulator.publish();
-        } finally {
-            accumulator.clear();
-        }
-        if (TradeSettlement.cancelImmediateTakerIfNeeded(accountBook, lane, takerOrderId, commitTimestamp, commitPosition) != null) {
-            releaseTerminalReservation(accountBook, lane, takerOrderId);
-        }
+        } finally { accumulator.clear(); }
+        if (TradeSettlement.cancelImmediateTakerIfNeeded(accountBook, lane, takerOrderId, commitTimestamp, commitPosition) != null) { releaseTerminalReservation(accountBook, lane, takerOrderId); }
     }
     static Order applyFill(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument, Order order,
-                           long fillPriceTicks, long fillQuantitySteps, boolean taker, int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
-                           long commitTimestamp, long commitPosition) {
+                           long fillPriceTicks, long fillQuantitySteps, boolean taker, int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange, long commitTimestamp, long commitPosition) {
         SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
         accumulator.reset(accountBook, lane, instrument, baseAssetId, quoteAssetId, commitTimestamp, commitPosition);
         try {
             accumulator.apply(order.orderId(), taker, fillPriceTicks, fillQuantitySteps, systemFundsChange);
             accumulator.publish();
-        } finally {
-            accumulator.clear();
-        }
+        } finally { accumulator.clear(); }
         return lane.order(order.orderId());
     }
 
@@ -69,8 +62,7 @@ public final class SpotTradeSettlementService {
         private int quoteAssetId;
         private long commitTimestamp;
         private long commitPosition;
-        void reset(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument,
-                   int baseAssetId, int quoteAssetId, long commitTimestamp, long commitPosition) {
+        void reset(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument, int baseAssetId, int quoteAssetId, long commitTimestamp, long commitPosition) {
             this.accountBook = accountBook;
             this.lane = lane;
             this.instrument = instrument;
@@ -245,7 +237,5 @@ public final class SpotTradeSettlementService {
         if (overflow > 0) systemFundsChange.addClearing(assetId, overflow);
         return available + credited;
     }
-    static void releaseTerminalReservation(AccountBook accountBook, AccountPartition lane, long orderId) {
-        TradeSettlement.releaseCanceledReservation(accountBook, lane, lane.order(orderId));
-    }
+    static void releaseTerminalReservation(AccountBook accountBook, AccountPartition lane, long orderId) { TradeSettlement.releaseCanceledReservation(accountBook, lane, lane.order(orderId)); }
 }

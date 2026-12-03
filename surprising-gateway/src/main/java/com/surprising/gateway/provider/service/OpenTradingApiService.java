@@ -55,8 +55,7 @@ public class OpenTradingApiService {
         long userId = support.authenticate(request, "READ", body);
         String symbol = request.getParameter("symbol");
         ProductLine line = support.productLine(request);
-        var resp = orderService.openOrders(userId, optionalInstrumentId(symbol, line),
-                new ActiveOrderPageQuery(support.capped(request.getParameter("limit")), 0L), null);
+        var resp = orderService.openOrders(userId, optionalInstrumentId(symbol, line), new ActiveOrderPageQuery(support.capped(request.getParameter("limit")), 0L), null);
         return support.json(HttpStatus.OK, orderViews(resp.orders(), symbol, line));
     }
     public ResponseEntity<byte[]> historyOrders(HttpServletRequest request, byte[] body) {
@@ -68,9 +67,7 @@ public class OpenTradingApiService {
         List<OrderResponse> sorted = resp.orders() == null ? List.of() : resp.orders().stream().sorted(Comparator.comparingLong(OrderResponse::orderId)).toList();
         return support.json(HttpStatus.OK, orderViews(sorted, symbol, line));
     }
-    private String optionalInstrumentId(String symbol, ProductLine line) {
-        return Guards.hasText(symbol) ? properties.getBinanceApi().backendInstrumentId(symbol, line) : null;
-    }
+    private String optionalInstrumentId(String symbol, ProductLine line) { return Guards.hasText(symbol) ? properties.getBinanceApi().backendInstrumentId(symbol, line) : null; }
     private List<Map<String, Object>> orderViews(List<OrderResponse> orders, String symbol, ProductLine line) {
         if (orders == null) return List.of();
         return orders.stream().map(ord -> {
@@ -97,10 +94,8 @@ public class OpenTradingApiService {
         String tif = rawTif == null ? ("MARKET".equals(type) ? "IOC" : "GTC") : rawTif.toUpperCase(Locale.ROOT);
         long priceTicks = "MARKET".equals(type) ? 0L : support.decimalUnits(support.required(params, "price"), scale.getPriceScale());
         var req = new PlaceOrderRequest(userId, support.first(params, "newClientOrderId", "clientOrderId"), instrumentId,
-                OrderSide.valueOf(support.required(params, "side").toUpperCase(Locale.ROOT)), OrderType.valueOf(type),
-                TimeInForce.valueOf("GTX".equals(tif) ? "GTC" : tif), priceTicks,
-                support.decimalUnits(support.required(params, "quantity"), scale.getQuantityScale()),
-                MarginMode.CROSS, PositionSide.NET, support.booleanValue(params.get("reduceOnly")), "GTX".equals(tif));
+                OrderSide.valueOf(support.required(params, "side").toUpperCase(Locale.ROOT)), OrderType.valueOf(type), TimeInForce.valueOf("GTX".equals(tif) ? "GTC" : tif), priceTicks,
+                support.decimalUnits(support.required(params, "quantity"), scale.getQuantityScale()), MarginMode.CROSS, PositionSide.NET, support.booleanValue(params.get("reduceOnly")), "GTX".equals(tif));
         return executeCommand(() -> orderService.placeCommand(req), symbol, scale);
     }
     private ResponseEntity<byte[]> cancelOrder(Map<String, Object> params, long userId, String symbol) {
@@ -113,8 +108,7 @@ public class OpenTradingApiService {
         catch (ResponseStatusException | IllegalArgumentException ex) { throw ex; }
         catch (OrderCommandRejectedException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
         catch (Exception ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
-        if (receipt != null && receipt.result() instanceof OrderResponse resp)
-            return support.json(HttpStatus.OK, orderView(resp, symbol, scale));
+        if (receipt != null && receipt.result() instanceof OrderResponse resp) return support.json(HttpStatus.OK, orderView(resp, symbol, scale));
         throw nonCommittedOrderException(receipt);
     }
     private ResponseEntity<byte[]> queryOrder(Map<String, Object> params, long userId, String symbol) {

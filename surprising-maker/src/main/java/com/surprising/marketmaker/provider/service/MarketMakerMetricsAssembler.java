@@ -24,8 +24,7 @@ final class MarketMakerMetricsAssembler {
     private final MarketMakerMarketFeed marketFeed;
     private final MarketMakerSimulatedTrades simulatedTrades;
     private final String nodeId;
-    MarketMakerMetricsAssembler(MarketMakerService service, MarketMakerProperties properties, QuotePlanner quotePlanner,
-                                ReferenceMarketProvider referenceMarketProvider, MarketMakerMarketFeed marketFeed,
+    MarketMakerMetricsAssembler(MarketMakerService service, MarketMakerProperties properties, QuotePlanner quotePlanner, ReferenceMarketProvider referenceMarketProvider, MarketMakerMarketFeed marketFeed,
                                 MarketMakerSimulatedTrades simulatedTrades, String nodeId) {
         this.service = service;
         this.properties = properties;
@@ -51,11 +50,9 @@ final class MarketMakerMetricsAssembler {
                 }
             }
         }
-        return new MarketMakerAdminMetricsResponse(now, nodeId,
-                MakerMetricsSupport.totals(service.strategies(productLine).strategies(), rows, anomalies), rows, anomalies, warnings);
+        return new MarketMakerAdminMetricsResponse(now, nodeId, MakerMetricsSupport.totals(service.strategies(productLine).strategies(), rows, anomalies), rows, anomalies, warnings);
     }
-    private MarketMakerStrategyMetric strategyMetric(MarketMakerProperties.Strategy strategy,
-                                                     String instrumentId, long accountId, Instant now, List<MarketMakerAnomaly> anomalies,
+    private MarketMakerStrategyMetric strategyMetric(MarketMakerProperties.Strategy strategy, String instrumentId, long accountId, Instant now, List<MarketMakerAnomaly> anomalies,
                                                      List<MarketMakerMetricWarning> warnings) {
         StrategyRuntimeState state = service.state(strategy);
         MarketMakerStrategyStatus strategyStatus = service.status(strategy, state);
@@ -64,21 +61,13 @@ final class MarketMakerMetricsAssembler {
         String accountPrefix = service.accountPrefix(strategy, instrumentId, accountId);
         List<MarketMakerAnomaly> rowAnomalies = new ArrayList<>();
         if (!strategy.isEnabled()) {
-            rowAnomalies.add(MakerMetricsSupport.anomaly("INFO", "STRATEGY_DISABLED", strategyId, productLine,
-                    instrumentId, accountId, 0, 1, "strategy is disabled by configuration"));
+            rowAnomalies.add(MakerMetricsSupport.anomaly("INFO", "STRATEGY_DISABLED", strategyId, productLine, instrumentId, accountId, 0, 1, "strategy is disabled by configuration"));
         }
-        if (state.paused()) {
-            rowAnomalies.add(MakerMetricsSupport.anomaly("INFO", "STRATEGY_PAUSED", strategyId, productLine,
-                    instrumentId, accountId, 1, 0, "strategy is paused at runtime"));
-        }
-        if (state.lastError() != null) {
-            rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "LAST_CYCLE_FAILED", strategyId, productLine,
-                    instrumentId, accountId, 1, 0, state.lastError()));
-        }
+        if (state.paused()) { rowAnomalies.add(MakerMetricsSupport.anomaly("INFO", "STRATEGY_PAUSED", strategyId, productLine, instrumentId, accountId, 1, 0, "strategy is paused at runtime")); }
+        if (state.lastError() != null) { rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "LAST_CYCLE_FAILED", strategyId, productLine, instrumentId, accountId, 1, 0, state.lastError())); }
         try {
             List<OrderResponse> openOrders = marketFeed.openOrders(productLine, accountId, instrumentId, now);
-            List<OrderResponse> ownedLive = openOrders.stream().filter(order -> service.ownsOrder(accountPrefix, order)).filter(MakerQuoteMatchingSupport::isLive)
-                    .toList();
+            List<OrderResponse> ownedLive = openOrders.stream().filter(order -> service.ownsOrder(accountPrefix, order)).filter(MakerQuoteMatchingSupport::isLive).toList();
             InstrumentResponse instrument = marketFeed.currentInstrument(productLine, instrumentId);
             PositionResponse position = marketFeed.currentPosition(strategy, accountId, instrumentId, instrument);
             OrderBookSnapshotResponse orderBook = marketFeed.fetchOrderBook(productLine, instrumentId, properties.getQuoting().getOrderBookDepth());
@@ -92,8 +81,7 @@ final class MarketMakerMetricsAssembler {
             int desiredQuotes = plan.quotes().size();
             var quoting = properties.getQuoting();
             long matchedDesired = plan.quotes().stream().filter(quote -> MakerQuoteMatchingSupport.hasLiveQuote(ownedLive, quote, accountPrefix, quoting)).count();
-            long offTargetOwned = ownedLive.stream().filter(order -> plan.quotes().stream()
-                            .noneMatch(quote -> MakerQuoteMatchingSupport.matchesQuote(order, quote, accountPrefix, quoting))).count();
+            long offTargetOwned = ownedLive.stream().filter(order -> plan.quotes().stream().noneMatch(quote -> MakerQuoteMatchingSupport.matchesQuote(order, quote, accountPrefix, quoting))).count();
             long missingDesired = Math.max(0, desiredQuotes - matchedDesired);
             long maxInventory = effectiveMaxInventorySteps(strategy);
             long absInventory = Math.abs(position.signedQuantitySteps());
@@ -121,25 +109,20 @@ final class MarketMakerMetricsAssembler {
                         productLine, instrumentId, accountId, missingDesired, desiredQuotes, "some desired quote levels are not live"));
             }
             if (plan.suppressedDuplicateQuotes() > 0) {
-                rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "REDUCED_DISTINCT_DEPTH", strategyId,
-                        productLine, instrumentId, accountId, desiredQuotes, desiredQuotes + plan.suppressedDuplicateQuotes(),
+                rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "REDUCED_DISTINCT_DEPTH", strategyId, productLine, instrumentId, accountId, desiredQuotes, desiredQuotes + plan.suppressedDuplicateQuotes(),
                         "price bounds cannot represent every configured level as a distinct executable price"));
             }
             if (ownedLive.isEmpty() && strategy.isEnabled() && !state.paused()) {
-                rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "NO_LIVE_QUOTES", strategyId,
-                        productLine, instrumentId, accountId, 0, desiredQuotes, "no owned live quotes are present"));
+                rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "NO_LIVE_QUOTES", strategyId, productLine, instrumentId, accountId, 0, desiredQuotes, "no owned live quotes are present"));
             }
             if (staleOwned > 0) {
-                rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "STALE_QUOTES", strategyId,
-                        productLine, instrumentId, accountId, staleOwned, 0, "owned live quotes have no fresh reference book"));
+                rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "STALE_QUOTES", strategyId, productLine, instrumentId, accountId, staleOwned, 0, "owned live quotes have no fresh reference book"));
             }
             if (offTargetOwned > 0) {
-                rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "OFF_TARGET_QUOTES", strategyId,
-                        productLine, instrumentId, accountId, offTargetOwned, 0, "owned live quotes do not match target levels"));
+                rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "OFF_TARGET_QUOTES", strategyId, productLine, instrumentId, accountId, offTargetOwned, 0, "owned live quotes do not match target levels"));
             }
             if (!service.isTradableForProduct(instrument, productLine)) {
-                rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "INSTRUMENT_NOT_TRADING", strategyId,
-                        productLine, instrumentId, accountId, 1, 0, "instrument is unavailable or not TRADING"));
+                rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "INSTRUMENT_NOT_TRADING", strategyId, productLine, instrumentId, accountId, 1, 0, "instrument is unavailable or not TRADING"));
             }
             MarketMakerLiquidityMetric liquidity = MakerMetricsSupport.linearLiquidity(properties, instrument, orderBook, Instant.now());
             if (liquidity != null && liquidity.targetNotionalUnits() > 0) {
@@ -147,8 +130,7 @@ final class MarketMakerMetricsAssembler {
                     rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "LIQUIDITY_BOOK_STALE", strategyId,
                             productLine, instrumentId, accountId, 0, 1, "fresh two-sided depth is required for liquidity verification"));
                 }
-                if (liquidity.bidNotionalWithinBandUnits() < liquidity.targetNotionalUnits()
-                        || liquidity.askNotionalWithinBandUnits() < liquidity.targetNotionalUnits()) {
+                if (liquidity.bidNotionalWithinBandUnits() < liquidity.targetNotionalUnits() || liquidity.askNotionalWithinBandUnits() < liquidity.targetNotionalUnits()) {
                     rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "INSUFFICIENT_EXECUTABLE_DEPTH", strategyId, productLine, instrumentId, accountId,
                             Math.min(liquidity.bidNotionalWithinBandUnits(), liquidity.askNotionalWithinBandUnits()),
                             liquidity.targetNotionalUnits(), "displayed depth inside the slippage band is below the configured target"));
@@ -156,28 +138,23 @@ final class MarketMakerMetricsAssembler {
             }
             anomalies.addAll(rowAnomalies);
             return new MarketMakerStrategyMetric(strategyId, productLine, instrumentId, accountId, strategyStatus, MakerMetricsSupport.qualityStatus(rowAnomalies),
-                    strategy.isEnabled(), state.paused(), state.cycleSequence(), state.submittedOrders(),
-                    state.canceledOrders(), state.rejectedOrders(), state.skippedCycles(),
+                    strategy.isEnabled(), state.paused(), state.cycleSequence(), state.submittedOrders(), state.canceledOrders(), state.rejectedOrders(), state.skippedCycles(),
                     position.signedQuantitySteps(), absInventory, maxInventory, inventoryUsagePpm,
                     position.realizedPnlUnits(), position.updatedAt(), ownedLive.size(), ownedLive.stream().filter(order -> order.side() == OrderSide.BUY).count(),
-                    ownedLive.stream().filter(order -> order.side() == OrderSide.SELL).count(), desiredQuotes,
-                    plan.quotes().stream().filter(quote -> quote.side() == OrderSide.BUY).count(),
-                    plan.quotes().stream().filter(quote -> quote.side() == OrderSide.SELL).count(),
-                    matchedDesired, missingDesired, staleOwned, offTargetOwned, bestBid, bestAsk,
+                    ownedLive.stream().filter(order -> order.side() == OrderSide.SELL).count(), desiredQuotes, plan.quotes().stream().filter(quote -> quote.side() == OrderSide.BUY).count(),
+                    plan.quotes().stream().filter(quote -> quote.side() == OrderSide.SELL).count(), matchedDesired, missingDesired, staleOwned, offTargetOwned, bestBid, bestAsk,
                     spreadTicks, spreadPpm, markTicks, quoteCoveragePpm, state.lastError(), state.lastCycleTime(), null, liquidity);
         } catch (RuntimeException ex) {
             String message = ex.getMessage();
             anomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "METRIC_COLLECTION_FAILED", strategyId, productLine, instrumentId, accountId, 1, 0, message));
             warnings.add(new MarketMakerMetricWarning(strategyId, productLine, instrumentId, accountId, message));
             return new MarketMakerStrategyMetric(strategyId, productLine, instrumentId, accountId, strategyStatus, "CRITICAL", strategy.isEnabled(), state.paused(),
-                    state.cycleSequence(), state.submittedOrders(), state.canceledOrders(), state.rejectedOrders(),
-                    state.skippedCycles(), 0, 0, effectiveMaxInventorySteps(strategy), 0, 0, null,
+                    state.cycleSequence(), state.submittedOrders(), state.canceledOrders(), state.rejectedOrders(), state.skippedCycles(), 0, 0, effectiveMaxInventorySteps(strategy), 0, 0, null,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, state.lastError(), state.lastCycleTime(), message, null);
         }
     }
     private long effectiveMaxInventorySteps(MarketMakerProperties.Strategy strategy) {
-        return strategy.getMaxInventorySteps() == null || strategy.getMaxInventorySteps() <= 0 ? properties.getRisk().getMaxInventorySteps()
-                : strategy.getMaxInventorySteps();
+        return strategy.getMaxInventorySteps() == null || strategy.getMaxInventorySteps() <= 0 ? properties.getRisk().getMaxInventorySteps() : strategy.getMaxInventorySteps();
     }
     private long effectiveInventorySkewPpm(MarketMakerProperties.Strategy strategy) {
         return strategy.getMaxInventorySkewPpm() == null ? properties.getRisk().getMaxInventorySkewPpm() : strategy.getMaxInventorySkewPpm();

@@ -27,8 +27,7 @@ public class TriggerOrderProjectionRepository {
         } catch (DataAccessException unavailable) { throw unavailable(unavailable); }
     }
     public record Page(List<CoreTriggerOrderStateView> orders, String nextCursor, boolean hasMore, String sort) {}
-    public Page search(ProductLine product, Long userId, String instrumentId, CoreTriggerOrderStatus status,
-                       Long triggerId, int limit, AdminCursorPage.Cursor after, boolean ascending) {
+    public Page search(ProductLine product, Long userId, String instrumentId, CoreTriggerOrderStatus status, Long triggerId, int limit, AdminCursorPage.Cursor after, boolean ascending) {
         String ordering = ascending ? "createdAt.asc" : "createdAt.desc";
         var sql = new StringBuilder("SELECT * FROM trading_trigger_orders WHERE product_line=?");
         var args = new ArrayList<Object>(); args.add(product.name());
@@ -60,8 +59,7 @@ public class TriggerOrderProjectionRepository {
             if (!v.productLine().name().equals(rs.getString("product_line")) || v.triggerOrderId() != rs.getLong("trigger_order_id")
                     || v.userId() != rs.getLong("user_id") || !v.instrumentId().equals(rs.getString("instrument_id"))
                     || !v.clientTriggerOrderId().equals(rs.getString("client_trigger_order_id")) || !v.status().name().equals(rs.getString("status"))
-                    || v.revision() != rs.getLong("revision") || v.createdAtEpochMillis() != rs.getLong("created_at_epoch_ms")
-                    || v.updatedAtEpochMillis() != rs.getLong("updated_at_epoch_ms"))
+                    || v.revision() != rs.getLong("revision") || v.createdAtEpochMillis() != rs.getLong("created_at_epoch_ms") || v.updatedAtEpochMillis() != rs.getLong("updated_at_epoch_ms"))
                 throw new IllegalStateException("trigger row identity mismatch");
             return v;
         } catch (RuntimeException invalid) { throw new ReadViewUnavailableException("TRIGGER_READ_VIEW_INVALID", invalid); }

@@ -44,12 +44,10 @@ public final class SettlementLaneWorker implements AutoCloseable {
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity, java.util.function.Consumer<Throwable> failurePublisher) {
         this(role, lane, requestedCapacity, failurePublisher, 1);
     }
-    public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
-                         java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount) {
+    public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity, java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount) {
         this(role, lane, requestedCapacity, failurePublisher, matcherShardCount, TradingCpuAffinity.disabled());
     }
-    public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
-            java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount, TradingCpuAffinity affinity) {
+    public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity, java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount, TradingCpuAffinity affinity) {
         this.failurePublisher = java.util.Objects.requireNonNull(failurePublisher);
         CoreGuards.rejectIf(CoreGuards.isBlank(role) || lane == null || requestedCapacity <= 0 || matcherShardCount <= 0, "invalid settlement lane worker");
         int capacity = 1;
@@ -97,9 +95,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
         long next = orderCheckProducerSequence.value;
         if (next - cachedOrderCheckConsumerSequence >= orderCheckCommands.length) {
             cachedOrderCheckConsumerSequence = orderCheckConsumerSequence.value;
-            if (next - cachedOrderCheckConsumerSequence >= orderCheckCommands.length) {
-                throw new RejectedExecutionException("settlement lane admission queue is full");
-            }
+            if (next - cachedOrderCheckConsumerSequence >= orderCheckCommands.length) { throw new RejectedExecutionException("settlement lane admission queue is full"); }
         }
         orderCheckCommands[(int) next & orderCheckIndexMask] = command;
         orderCheckProducerSequence.value = next + 1;
@@ -143,8 +139,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             int payloadWaitSpins = 0;
             this.parkOnIdle = this.parkOnIdle || (configuration != null && configuration.parkOnIdle());
             int idleSpins = 0;
-            while (running || next < (cachedProducerSeq = producerSequence.value)
-                    || orderCheckNext < (cachedOrderCheckProducerSeq = orderCheckProducerSequence.value) || hasMatcherSettlementWork()) {
+            while (running || next < (cachedProducerSeq = producerSequence.value) || orderCheckNext < (cachedOrderCheckProducerSeq = orderCheckProducerSequence.value) || hasMatcherSettlementWork()) {
                 if (completedHandoff > reboundHandoff) {
                     if (resumedHandoff < completedHandoff) {
                         if (!running) break;
@@ -213,9 +208,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             started = true;
             try { failurePublisher.accept(laneFailure); }
             catch (Throwable reportingFailure) { if (reportingFailure != laneFailure) laneFailure.addSuppressed(reportingFailure); }
-        } finally {
-            lane.releaseOwnerForHandoff();
-        }
+        } finally { lane.releaseOwnerForHandoff(); }
     }
     private void backoffPayloadWait(int spins) {
         if (spins < BUSY_SPIN_YIELD_THRESHOLD) {
@@ -229,9 +222,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
         if (laneFailure instanceof Error error) throw error;
         if (laneFailure != null) throw new IllegalStateException("account lane failed", laneFailure);
     }
-    private static boolean ready(Object command) {
-        return command instanceof TradeSettlement event ? event.readyForLane() : ((AccountLaneCommand) command).accountReady();
-    }
+    private static boolean ready(Object command) { return command instanceof TradeSettlement event ? event.readyForLane() : ((AccountLaneCommand) command).accountReady(); }
     public boolean hasOrderCheckCapacity() {
         assertHealthy();
         return running && orderCheckProducerSequence.value - orderCheckConsumerSequence.value < orderCheckCommands.length;
@@ -266,12 +257,9 @@ public final class SettlementLaneWorker implements AutoCloseable {
     }
     private static long commandSequence(AccountLaneCommand command) {
         if (command instanceof TradeSettlement event) return event.coreSequence();
-        if (command instanceof com.surprising.aeron.service.core.change.AccountPartitionCommit event)
-            return event.coreSequence();
-        if (command instanceof com.surprising.aeron.service.order.PlaceBatchCheckEvent event)
-            return event.coreSequence();
-        if (command instanceof com.surprising.aeron.service.order.ReplaceOrderCheckEvent event)
-            return event.coreSequence();
+        if (command instanceof com.surprising.aeron.service.core.change.AccountPartitionCommit event) return event.coreSequence();
+        if (command instanceof com.surprising.aeron.service.order.PlaceBatchCheckEvent event) return event.coreSequence();
+        if (command instanceof com.surprising.aeron.service.order.ReplaceOrderCheckEvent event) return event.coreSequence();
         return 0;
     }
     @Override public void close() {

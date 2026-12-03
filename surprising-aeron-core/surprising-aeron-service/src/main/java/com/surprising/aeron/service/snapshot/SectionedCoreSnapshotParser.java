@@ -61,24 +61,18 @@ public final class SectionedCoreSnapshotParser {
         }
         try {
             return new AccountLaneSnapshot(laneId, revision, appliedSequence, committedSequence, localStateHash, localFundsHash, userIds);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException("invalid account lane snapshot: " + exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException("invalid account lane snapshot: " + exception.getMessage()); }
     }
     private static Map<TradingCore.SourceKey, Long> parseSources(byte[] payload) {
         ByteBuffer sources = wrap(payload);
         int sourceCount = readCount(sources, TradingCore.Limits.MAX_SOURCE_SEQUENCES, "source sequence");
-        if (sources.remaining() != (long) sourceCount * SectionedCoreSnapshotCodec.SOURCE_SEQUENCE_LENGTH) {
-            throw new ProtocolException("invalid snapshot source section length");
-        }
+        if (sources.remaining() != (long) sourceCount * SectionedCoreSnapshotCodec.SOURCE_SEQUENCE_LENGTH) { throw new ProtocolException("invalid snapshot source section length"); }
         Map<TradingCore.SourceKey, Long> sourceSequences = new LinkedHashMap<>();
         for (int index = 0; index < sourceCount; index++) {
             CommandSource source = CommandSource.fromWireCode(sources.getInt());
             long sourceId = sources.getLong();
             long sequence = sources.getLong();
-            if (sequence < 0 || sourceSequences.put(new TradingCore.SourceKey(source, sourceId), sequence) != null) {
-                throw new ProtocolException("invalid snapshot source sequence");
-            }
+            if (sequence < 0 || sourceSequences.put(new TradingCore.SourceKey(source, sourceId), sequence) != null) { throw new ProtocolException("invalid snapshot source sequence"); }
         }
         return sourceSequences;
     }
@@ -96,9 +90,7 @@ public final class SectionedCoreSnapshotParser {
     private static SnapshotResult readResult(ByteBuffer source) {
         if (source.remaining() < Integer.BYTES) throw new ProtocolException("truncated snapshot command result");
         int encodedLength = source.getInt();
-        if (encodedLength < SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH || encodedLength > source.remaining()) {
-            throw new ProtocolException("invalid snapshot command result length");
-        }
+        if (encodedLength < SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH || encodedLength > source.remaining()) { throw new ProtocolException("invalid snapshot command result length"); }
         int limit = source.limit();
         source.limit(source.position() + encodedLength);
         UUID commandId = new UUID(source.getLong(), source.getLong());
@@ -115,8 +107,7 @@ public final class SectionedCoreSnapshotParser {
         byte[] responseData = new byte[responseLength];
         source.get(responseData);
         source.limit(limit);
-        return new SnapshotResult(commandId, new CommandResultLog.StoredResult(
-                CommandFingerprint.fromBytes(fingerprint), status, resultCode, appliedCommandCount, responseData, retentionSequence));
+        return new SnapshotResult(commandId, new CommandResultLog.StoredResult(CommandFingerprint.fromBytes(fingerprint), status, resultCode, appliedCommandCount, responseData, retentionSequence));
     }
     private static int readCount(ByteBuffer buffer, int maximum, String label) {
         if (buffer.remaining() < Integer.BYTES) throw new ProtocolException("truncated snapshot " + label + " count");
@@ -125,9 +116,7 @@ public final class SectionedCoreSnapshotParser {
         return count;
     }
     private static ByteBuffer wrap(byte[] payload) { return ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN); }
-    private static void requireConsumed(ByteBuffer buffer, String section) {
-        if (buffer.hasRemaining()) throw new ProtocolException("snapshot " + section + " section has trailing garbage");
-    }
+    private static void requireConsumed(ByteBuffer buffer, String section) { if (buffer.hasRemaining()) throw new ProtocolException("snapshot " + section + " section has trailing garbage"); }
 
     /** 解析一条幂等记录时使用的 UUID 与结果值配对，不是新执行业务产生的响应。 */
     private record SnapshotResult(UUID commandId, CommandResultLog.StoredResult value) {}
@@ -141,8 +130,7 @@ public final class SectionedCoreSnapshotParser {
             requireProductLine(expectedProductLine);
             TradingCore candidate = null;
             try {
-                com.surprising.aeron.service.core.AccountBook.validateAccountLaneSnapshotManifest(
-                        accountLanes, manifest.appliedCommandCount(), tradingState, matcherSnapshot.topology());
+                com.surprising.aeron.service.core.AccountBook.validateAccountLaneSnapshotManifest(accountLanes, manifest.appliedCommandCount(), tradingState, matcherSnapshot.topology());
                 candidate = TradingCore.prepareRestore(productLine, appliedCommandCount, commandResults, sourceSequences, tradingState, retention, matcherSnapshot,
                         manifest.projectionSequence(), feePolicies, pendingTransfers, configuration);
                 candidate.restoreAccountLaneSnapshots(accountLanes, manifest.appliedCommandCount());

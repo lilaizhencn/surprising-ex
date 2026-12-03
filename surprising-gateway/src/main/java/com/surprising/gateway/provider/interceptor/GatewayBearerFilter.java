@@ -53,13 +53,11 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
             }
             try {
                 var principal = auth.verifyBearer(header);
-                var token = UsernamePasswordAuthenticationToken.authenticated(principal, header,
-                        principal.roles().stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList());
+                var token = UsernamePasswordAuthenticationToken.authenticated(principal, header, principal.roles().stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList());
                 SecurityContextHolder.getContext().setAuthentication(token);
             } catch (IllegalArgumentException invalid) {
                 if (cookieClient != null) {
-                    response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE,
-                            BrowserSessionCookies.clearedSessionCookie(properties, cookieClient).toString());
+                    response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, BrowserSessionCookies.clearedSessionCookie(properties, cookieClient).toString());
                     if (isPublicAuthOrLegalPath(original.getRequestURI())) { chain.doFilter(original, response); return; }
                 }
                 GatewaySecurityErrors.write(response, 401, "UNAUTHENTICATED"); return;
@@ -81,9 +79,7 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
         private final String authorization;
         AuthorizationHeaderRequest(HttpServletRequest request, String authorization) { super(request); this.authorization = authorization; }
         @Override public String getHeader(String name) { return "Authorization".equalsIgnoreCase(name) ? authorization : super.getHeader(name); }
-        @Override public Enumeration<String> getHeaders(String name) {
-            return "Authorization".equalsIgnoreCase(name) ? Collections.enumeration(List.of(authorization)) : super.getHeaders(name);
-        }
+        @Override public Enumeration<String> getHeaders(String name) { return "Authorization".equalsIgnoreCase(name) ? Collections.enumeration(List.of(authorization)) : super.getHeaders(name); }
         @Override public Enumeration<String> getHeaderNames() {
             var names = new LinkedHashSet<String>(Collections.list(super.getHeaderNames()));
             names.add("Authorization");

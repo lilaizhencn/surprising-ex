@@ -12,8 +12,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.health.contributor.Health;
-import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.health.contributor.*;
 import org.springframework.context.annotation.*;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -34,8 +33,7 @@ public class GatewayProductsHealth {
     }
     @Bean(name = "productCommandMediaDriver", destroyMethod = "close")
     public MediaDriver productCommandMediaDriver() {
-        String dir = Path.of(System.getProperty("java.io.tmpdir"),
-                "surprising-gateway-command-" + ProcessHandle.current().pid() + "-" + UUID.randomUUID()).toString();
+        String dir = Path.of(System.getProperty("java.io.tmpdir"), "surprising-gateway-command-" + ProcessHandle.current().pid() + "-" + UUID.randomUUID()).toString();
         return SurprisingAeronClient.newMediaDriver(dir);
     }
     @Bean("gatewaySharedJsonProducerFactory")

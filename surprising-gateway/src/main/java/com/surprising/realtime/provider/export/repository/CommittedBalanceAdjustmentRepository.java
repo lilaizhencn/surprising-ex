@@ -3,8 +3,7 @@ package com.surprising.realtime.provider.export.repository;
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedBalanceFlow;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.BigInteger;
+import java.math.*;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,8 +29,7 @@ public class CommittedBalanceAdjustmentRepository {
                      WHERE product_line = ? AND command_id = ? AND admin_user_id IS NOT NULL
                     RETURNING user_id, asset, amount_units, balance_after_units, created_at""", row -> {
                 if (row.getLong("user_id") != flow.userId() || !row.getString("asset").equals(flow.asset()) || row.getLong("amount_units") != amount
-                        || !row.getBigDecimal("balance_after_units").toBigIntegerExact().equals(after)
-                        || !row.getTimestamp("created_at").toInstant().equals(occurred))
+                        || !row.getBigDecimal("balance_after_units").toBigIntegerExact().equals(after) || !row.getTimestamp("created_at").toInstant().equals(occurred))
                     throw new IllegalStateException("conflicting committed balance adjustment");
             }, new BigDecimal(after), occurred, flow.product(), flow.commandId());
         }

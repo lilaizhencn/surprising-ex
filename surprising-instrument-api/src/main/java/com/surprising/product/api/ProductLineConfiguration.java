@@ -21,8 +21,6 @@ public final class ProductLineConfiguration {
     public static void requireSame(ProductLine configured, ProductLine requested, String component) {
         if (configured == null) { throw new IllegalStateException(component + " 未配置当前产品线"); }
         if (requested == null) { throw new IllegalArgumentException(component + " 请求必须携带 productLine"); }
-        if (configured != requested) {
-            throw new IllegalArgumentException(component + " 不允许跨产品线访问：当前=" + configured + "，请求=" + requested);
-        }
+        if (configured != requested) { throw new IllegalArgumentException(component + " 不允许跨产品线访问：当前=" + configured + "，请求=" + requested); }
     }
 }

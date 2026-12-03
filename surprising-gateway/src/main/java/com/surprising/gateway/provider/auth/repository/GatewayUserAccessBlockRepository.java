@@ -18,8 +18,7 @@ public class GatewayUserAccessBlockRepository {
     public void setAuthState(AuthStateSync authState) { this.authState = authState; }
     public boolean blocked(long userId, String type, String value) {
         if (Guards.isBlank(value)) return false;
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM gateway_user_access_blocks WHERE user_id = ? AND block_type = ? AND block_value = ? AND revoked_at IS NULL)",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gateway_user_access_blocks WHERE user_id = ? AND block_type = ? AND block_value = ? AND revoked_at IS NULL)",
                 Boolean.class, userId, type, value));
     }
     public void block(long userId, String type, String value, Instant now) {
@@ -29,21 +28,17 @@ public class GatewayUserAccessBlockRepository {
         if (authState != null) authState.reloadUser(userId);
     }
     public int unblock(long userId, String type, String value, Instant now) {
-        int changed = jdbc.update(
-                "UPDATE gateway_user_access_blocks SET revoked_at = ? WHERE user_id = ? AND block_type = ? AND block_value = ? AND revoked_at IS NULL",
-                now, userId, type, value);
+        int changed = jdbc.update("UPDATE gateway_user_access_blocks SET revoked_at = ? WHERE user_id = ? AND block_type = ? AND block_value = ? AND revoked_at IS NULL", now, userId, type, value);
         if (changed > 0 && authState != null) authState.reloadUser(userId);
         return changed;
     }
     public List<BlockedAccess> active(long userId, String type) {
-        return jdbc.query(
-                "SELECT block_value AS value, created_at FROM gateway_user_access_blocks WHERE user_id = ? AND block_type = ? AND revoked_at IS NULL ORDER BY created_at DESC",
+        return jdbc.query("SELECT block_value AS value, created_at FROM gateway_user_access_blocks WHERE user_id = ? AND block_type = ? AND revoked_at IS NULL ORDER BY created_at DESC",
                 BlockedAccess.class, userId, type);
     }
     public Set<String> activeValues(long userId, String type, List<String> values) {
         if (values.isEmpty()) return Set.of();
-        return new HashSet<>(jdbc.queryForList(
-                "SELECT block_value FROM gateway_user_access_blocks WHERE user_id = :userId AND block_type = :type AND revoked_at IS NULL AND block_value IN (:values)",
+        return new HashSet<>(jdbc.queryForList("SELECT block_value FROM gateway_user_access_blocks WHERE user_id = :userId AND block_type = :type AND revoked_at IS NULL AND block_value IN (:values)",
                 Map.of("userId", userId, "type", type, "values", values), String.class));
     }
     public record BlockedAccess(String value, Instant createdAt) {}

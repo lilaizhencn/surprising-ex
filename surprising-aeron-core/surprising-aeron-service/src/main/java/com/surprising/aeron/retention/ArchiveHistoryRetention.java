@@ -5,8 +5,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 
@@ -25,9 +24,7 @@ public final class ArchiveHistoryRetention {
      * @return the command-log position that may be purged up to, or {@code -1} when nothing may be removed
      */
     public static long commandLogPurgePosition(List<Snapshot> snapshots, Long exportedLogPosition, long nowMillis, Duration retention) {
-        if (exportedLogPosition == null || exportedLogPosition <= 0 || retention == null || retention.isZero() || retention.isNegative() || nowMillis < 0) {
-            return -1;
-        }
+        if (exportedLogPosition == null || exportedLogPosition <= 0 || retention == null || retention.isZero() || retention.isNegative() || nowMillis < 0) { return -1; }
         long cutoff = nowMillis - retention.toMillis();
         long newestRecoverable = newestCompleteSnapshot(snapshots);
         if (newestRecoverable < 0) return -1;
@@ -67,8 +64,7 @@ public final class ArchiveHistoryRetention {
         return completeSnapshots(snapshots).stream().max(Comparator.comparingLong(Snapshot::logPosition)).map(Snapshot::logPosition).orElse(-1L);
     }
     private static long newestPositionAtOrBefore(List<Snapshot> snapshots, long cutoffMillis) {
-        return completeSnapshots(snapshots).stream().filter(snapshot -> snapshot.timestampMillis() <= cutoffMillis)
-                .max(Comparator.comparingLong(Snapshot::logPosition)).map(Snapshot::logPosition).orElse(-1L);
+        return completeSnapshots(snapshots).stream().filter(snapshot -> snapshot.timestampMillis() <= cutoffMillis).max(Comparator.comparingLong(Snapshot::logPosition)).map(Snapshot::logPosition).orElse(-1L);
     }
     private static List<Snapshot> completeSnapshots(List<Snapshot> snapshots) {
         Map<Long, List<Snapshot>> byPosition = new HashMap<>();

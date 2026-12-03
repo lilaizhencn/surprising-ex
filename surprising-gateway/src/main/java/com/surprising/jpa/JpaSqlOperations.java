@@ -82,9 +82,7 @@ public class JpaSqlOperations {
     }
     public DataSource getDataSource() { return fallbackDataSource; }
     public int getQueryTimeout() { return queryTimeoutSeconds; }
-    public static JpaSqlOperations forEntityManager(EntityManager entityManager) {
-        return new JpaSqlOperations(Objects.requireNonNull(entityManager, "entityManager"), null, 0);
-    }
+    public static JpaSqlOperations forEntityManager(EntityManager entityManager) { return new JpaSqlOperations(Objects.requireNonNull(entityManager, "entityManager"), null, 0); }
     public static JpaSqlOperations forDataSource(DataSource dataSource) { return new JpaSqlOperations(null, Objects.requireNonNull(dataSource, "dataSource"), 0); }
     public JpaSqlOperations withQueryTimeout(int seconds) { return new JpaSqlOperations(this.entityManager, this.fallbackDataSource, Math.max(0, seconds)); }
     public <T> T execute(ConnectionWork<T> work) {
@@ -303,9 +301,7 @@ public class JpaSqlOperations {
             try {
                 ctor = type.getDeclaredConstructor(paramTypes);
                 ctor.setAccessible(true);
-            } catch (NoSuchMethodException ex) {
-                throw new IllegalStateException("No canonical constructor for record " + type.getName(), ex);
-            }
+            } catch (NoSuchMethodException ex) { throw new IllegalStateException("No canonical constructor for record " + type.getName(), ex); }
             return (rs, rowNum) -> {
                 ResultSetMetaData meta = rs.getMetaData();
                 int colCount = meta.getColumnCount();
@@ -322,14 +318,11 @@ public class JpaSqlOperations {
                 }
                 try {
                     return ctor.newInstance(values);
-                } catch (ReflectiveOperationException ex) {
-                    throw new SQLException("Failed to instantiate record " + type.getName(), ex);
-                }
+                } catch (ReflectiveOperationException ex) { throw new SQLException("Failed to instantiate record " + type.getName(), ex); }
             };
         }
     };
-    @SuppressWarnings("unchecked")
-    public static Instant toInstant(Timestamp ts) { return ts == null ? null : ts.toInstant(); }
+    @SuppressWarnings("unchecked") public static Instant toInstant(Timestamp ts) { return ts == null ? null : ts.toInstant(); }
     public static Instant toInstant(ResultSet rs, String column) throws SQLException { return toInstant(rs.getTimestamp(column)); }
     public static Long getNullableLong(ResultSet rs, String column) throws SQLException {
         Object val = rs.getObject(column);

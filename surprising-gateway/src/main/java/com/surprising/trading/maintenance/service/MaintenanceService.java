@@ -8,6 +8,7 @@ import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.maintenance.model.*;
+import com.surprising.trading.maintenance.model.MaintenanceModels.*;
 import com.surprising.trading.maintenance.repository.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.StableOrderIdentity;
@@ -26,8 +27,7 @@ public class MaintenanceService {
     private final MaintenanceAeronGateway core;
     private final ObjectMapper json;
     private final TransactionTemplate transactions;
-    public MaintenanceService(TradingOrderProperties properties, MaintenanceRepository repository,
-            MaintenanceActionRepository actionRepository, MaintenanceAeronGateway core, ObjectMapper json,
+    public MaintenanceService(TradingOrderProperties properties, MaintenanceRepository repository, MaintenanceActionRepository actionRepository, MaintenanceAeronGateway core, ObjectMapper json,
             org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.line = properties.getProductLine(); this.repository = repository; this.core = core;
         this.actionRepository = actionRepository;
@@ -59,8 +59,7 @@ public class MaintenanceService {
             Guards.rejectIf(!task.status().equals("BLOCKED"), "only blocked tasks can be retried");
             boolean newRound = task.phase().equals("VERIFY");
             String phase=switch(task.phase()) { case "GATE_REJECTED" -> "GATE"; case "RELEASE_REJECTED" -> "RELEASE"; default -> task.phase(); };
-            repository.update(task,"RUNNING",newRound ? "TRIGGERS" : phase,
-                    newRound ? 0 : task.cursorUserId(),newRound ? Math.incrementExact(task.roundNo()) : task.roundNo(),null);
+            repository.update(task,"RUNNING",newRound ? "TRIGGERS" : phase, newRound ? 0 : task.cursorUserId(),newRound ? Math.incrementExact(task.roundNo()) : task.roundNo(),null);
             return get(id);
         });
     }
@@ -80,8 +79,7 @@ public class MaintenanceService {
             return get(id);
         });
     }
-    public record Position(String userId, String instrumentId, String marginMode, String positionSide,
-                           String signedQuantitySteps, String entryPriceTicks, String positionMarginUnits) { }
+    public record Position(String userId, String instrumentId, String marginMode, String positionSide, String signedQuantitySteps, String entryPriceTicks, String positionMarginUnits) { }
     public record Preview(ProductLine productLine, String instrumentId, String gateMode, String gateTaskId, List<Position> positions, List<String> orderIds,
                           List<String> triggerOrderIds, boolean moreUsers, String nextUserId, boolean moreOrders, boolean moreTriggers) { }
     public Preview preview(String instrumentId, long userId, long afterUserId) {
@@ -93,8 +91,7 @@ public class MaintenanceService {
         }
         var open = core.openOrders(userId,instrumentId,0,21);
         var pending = core.openTriggers(userId,instrumentId,0,21);
-        return new Preview(line,instrumentId,page.state().mode().name(),Long.toString(page.state().taskId()),
-                List.copyOf(positions),open.stream().limit(20).map(v -> Long.toString(v.orderId())).toList(),
+        return new Preview(line,instrumentId,page.state().mode().name(),Long.toString(page.state().taskId()), List.copyOf(positions),open.stream().limit(20).map(v -> Long.toString(v.orderId())).toList(),
                 pending.stream().limit(20).map(v -> Long.toString(v.triggerOrderId())).toList(),userId == 0 && page.hasMore(),
                 page.userIds().isEmpty() ? "0" : Long.toString(page.userIds().getLast()),open.size()>20,pending.size()>20);
     }
@@ -144,8 +141,7 @@ public class MaintenanceService {
                 if (progress.settlementId() == task.taskId() && progress.complete()) { repository.phase(task,"VERIFY"); return; }
                 Guards.rejectStateIf(progress.settlementId() != 0 && progress.settlementId() != task.taskId() && !progress.complete(), "another settlement is in progress");
                 var page = core.maintenance(instrumentId,0,1);
-                var command = new SettleInstrumentCommand(task.taskId(), instrumentId, task.priceTicks(),
-                        progress.settlementId() == task.taskId() ? progress.nextCursorUserId() : 0, 16,
+                var command = new SettleInstrumentCommand(task.taskId(), instrumentId, task.priceTicks(), progress.settlementId() == task.taskId() ? progress.nextCursorUserId() : 0, 16,
                         progress.settlementId() == task.taskId() ? progress.nextCursorOrderId() : 0, 20);
                 plan(task,"settle:"+task.step(),new MaintenanceActionPlan("SETTLE",0,0,TradingCommandCodec.encodeSettleInstrument(command)));
             }
@@ -196,13 +192,11 @@ public class MaintenanceService {
             }
             case "CLOSE" -> {
                 var outcome = core.commandOutcome(CoreMessageType.PLACE_ORDER,stable(task,stored.key()),action.userId(), action.commandPayload());
-                if (!(outcome instanceof com.surprising.aeron.client.CoreCommandOutcome.Terminal terminal)
-                        || terminal.response().resultCode() == CoreResultCode.MATCHING_PENDING) {
+                if (!(outcome instanceof com.surprising.aeron.client.CoreCommandOutcome.Terminal terminal) || terminal.response().resultCode() == CoreResultCode.MATCHING_PENDING) {
                     throw new IllegalStateException("close outcome is not terminal; retry preserves the exact command");
                 }
                 var response = terminal.response();
-                result = java.util.Map.of("status",response.commandStatus().name(),"code",response.resultCode().name(),
-                        "data",response.data().length == 0 ? "" : CoreCommandResultCodec.decode(response.data()));
+                result = java.util.Map.of("status",response.commandStatus().name(),"code",response.resultCode().name(), "data",response.data().length == 0 ? "" : CoreCommandResultCodec.decode(response.data()));
             }
             case "SETTLE" -> {
                 var response = core.command(CoreMessageType.SETTLE_INSTRUMENT,stable(task,stored.key()),0,action.commandPayload());
@@ -232,8 +226,7 @@ public class MaintenanceService {
         if (task.request().mode() == MaintenanceCommand.Mode.SETTLEMENT) {
             var progress = core.settlementProgress(task.request().instrumentId());
             Guards.rejectStateIf(!progress.complete() || progress.settlementId() != task.taskId(), "Core settlement is not complete");
-            core.command(CoreMessageType.UPDATE_INSTRUMENT_MAINTENANCE,stable(task,"closed"),0,
-                    CoreMaintenanceCodec.encodeCommand(new CoreMaintenanceCodec.Command(task.request().instrumentId(),task.taskId(),
+            core.command(CoreMessageType.UPDATE_INSTRUMENT_MAINTENANCE,stable(task,"closed"),0, CoreMaintenanceCodec.encodeCommand(new CoreMaintenanceCodec.Command(task.request().instrumentId(),task.taskId(),
                             new CoreInstrumentMaintenance(task.taskId(),CoreInstrumentMaintenance.Mode.CLOSED,task.priceTicks()))));
         }
         repository.update(task,"COMPLETED","VERIFY",task.cursorUserId(),task.roundNo(),null);
@@ -244,8 +237,7 @@ public class MaintenanceService {
     }
     private void plan(MaintenanceTask task, String key, MaintenanceActionPlan action) { actionRepository.addAction(task,key,json.writeValueAsString(action)); }
     private void updateGate(MaintenanceTask task,CoreMaintenanceCodec.Command command,boolean release) {
-        var outcome=core.commandOutcome(CoreMessageType.UPDATE_INSTRUMENT_MAINTENANCE,
-                stable(task,(release?"release:":"gate:")+task.roundNo()),0,CoreMaintenanceCodec.encodeCommand(command));
+        var outcome=core.commandOutcome(CoreMessageType.UPDATE_INSTRUMENT_MAINTENANCE, stable(task,(release?"release:":"gate:")+task.roundNo()),0,CoreMaintenanceCodec.encodeCommand(command));
         if (!(outcome instanceof com.surprising.aeron.client.CoreCommandOutcome.Terminal terminal)) {
             throw new IllegalStateException("maintenance gate outcome is unknown; retry preserves its identity");
         }
@@ -261,7 +253,5 @@ public class MaintenanceService {
     private static void requireTerminal(CoreResponse response) {
         if (response.resultCode() == CoreResultCode.MATCHING_PENDING) throw new IllegalStateException("Core command is still pending; retry preserves its identity");
     }
-    private static UUID stable(MaintenanceTask task, String key) {
-        return UUID.nameUUIDFromBytes(("MAINTENANCE:"+task.productLine()+":"+task.id()+":"+key).getBytes(StandardCharsets.UTF_8));
-    }
+    private static UUID stable(MaintenanceTask task, String key) { return UUID.nameUUIDFromBytes(("MAINTENANCE:"+task.productLine()+":"+task.id()+":"+key).getBytes(StandardCharsets.UTF_8)); }
 }

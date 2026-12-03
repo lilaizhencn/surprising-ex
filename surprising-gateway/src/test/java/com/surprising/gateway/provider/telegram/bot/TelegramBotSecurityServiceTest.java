@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.telegram.bot;
 
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecuritySettings;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
+
 import com.surprising.gateway.provider.telegram.bot.repository.TelegramBotSecurityRepository;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
 import org.junit.jupiter.api.BeforeEach;

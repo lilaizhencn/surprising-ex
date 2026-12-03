@@ -23,14 +23,11 @@ public class MarkPriceController {
             return queryService.latest(instrumentId);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
     }
     @GetMapping(PriceApiPaths.MARK_BASE_PATH + "/inputs")
     public com.surprising.price.mark.model.MarkPriceModels.MarketInputs inputs(@RequestParam("instrumentId") String instrumentId) {
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(instrumentId))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId");
+        if (!com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId");
         return prices.inputs(instrumentId);
     }
     @GetMapping(PriceApiPaths.MARK_BASE_PATH + "/history")
@@ -42,8 +39,6 @@ public class MarkPriceController {
                                           @RequestParam(value = "limit", defaultValue = "500") int limit) {
         try {
             return queryService.history(instrumentId, startTime, endTime, limit);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
 }

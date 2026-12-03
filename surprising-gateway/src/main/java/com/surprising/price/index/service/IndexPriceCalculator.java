@@ -4,8 +4,7 @@ import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -18,8 +17,7 @@ public class IndexPriceCalculator {
         List<SourceQuote> freshnessChecked = quotes.stream().map(quote -> staleAware(quote, now)).toList();
         BigDecimal median = median(freshnessChecked.stream().filter(SourceQuote::healthy).map(SourceQuote::price).sorted().toList());
         boolean option = properties.getProductLine() == com.surprising.product.api.ProductLine.OPTION;
-        BigDecimal premiumMedian = option ? median(freshnessChecked.stream().filter(SourceQuote::healthy)
-                .filter(q -> q.optionReference() != null).map(q -> q.optionReference().premiumPrice()).toList()) : null;
+        BigDecimal premiumMedian = option ? median(freshnessChecked.stream().filter(SourceQuote::healthy).filter(q -> q.optionReference() != null).map(q -> q.optionReference().premiumPrice()).toList()) : null;
         BigDecimal forwardMedian = option ? median(freshnessChecked.stream().filter(SourceQuote::healthy)
                 .filter(q -> q.optionReference() != null).map(q -> q.optionReference().sameExpiryForwardPrice()).toList()) : null;
         List<IndexComponentSnapshot> components = new ArrayList<>();
@@ -33,8 +31,7 @@ public class IndexPriceCalculator {
         int minValidSources = symbolMinValidSources > 0 ? symbolMinValidSources : properties.getCalculation().getMinValidSources();
         int validCount = (int) components.stream().filter(component -> component.status() == SourceStatus.HEALTHY).count();
         if (validCount < minValidSources || totalValidWeight.signum() <= 0) {
-            return new IndexPriceEvent(instrumentId, null, sequence, PriceStatus.INSUFFICIENT_SOURCES, components.size(),
-                    validCount, configuredWeightTotal(quotes), now, components);
+            return new IndexPriceEvent(instrumentId, null, sequence, PriceStatus.INSUFFICIENT_SOURCES, components.size(), validCount, configuredWeightTotal(quotes), now, components);
         }
         BigDecimal indexPrice = BigDecimal.ZERO;
         List<IndexComponentSnapshot> weightedComponents = new ArrayList<>(components.size());
@@ -50,8 +47,7 @@ public class IndexPriceCalculator {
         }
         PriceStatus status = validCount == components.size() ? PriceStatus.HEALTHY : PriceStatus.DEGRADED;
         return new IndexPriceEvent(instrumentId, indexPrice.setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP),
-                sequence, status, weightedComponents.size(), validCount, configuredWeightTotal(quotes), now, weightedComponents,
-                optionReference(freshnessChecked, weightedComponents));
+                sequence, status, weightedComponents.size(), validCount, configuredWeightTotal(quotes), now, weightedComponents, optionReference(freshnessChecked, weightedComponents));
     }
     private com.surprising.price.api.model.PriceApiModels.OptionPriceReference optionReference(List<SourceQuote> quotes, List<IndexComponentSnapshot> components) {
         if (properties.getProductLine() != com.surprising.product.api.ProductLine.OPTION) return null;
@@ -71,8 +67,7 @@ public class IndexPriceCalculator {
     private SourceQuote optionOutlierAware(SourceQuote quote, BigDecimal premiumMedian, BigDecimal forwardMedian) {
         if (!quote.healthy()) return quote;
         var reference = quote.optionReference();
-        String reason = reference == null ? "option risk reference missing"
-                : outside(reference.premiumPrice(), premiumMedian) || outside(reference.sameExpiryForwardPrice(), forwardMedian)
+        String reason = reference == null ? "option risk reference missing" : outside(reference.premiumPrice(), premiumMedian) || outside(reference.sameExpiryForwardPrice(), forwardMedian)
                     ? "option premium or forward deviates from source median" : null;
         if (reason == null) return quote;
         return new SourceQuote(quote.source(), quote.sourceSymbol(), quote.price(), quote.bidPrice(), quote.askPrice(),
@@ -86,8 +81,7 @@ public class IndexPriceCalculator {
         if (!quote.healthy() || quote.sourceTime() == null) { return quote; }
         if (Duration.between(quote.sourceTime(), now).compareTo(properties.getCalculation().getMaxSourceAge()) > 0) {
             return new SourceQuote(quote.source(), quote.sourceSymbol(), quote.price(), quote.bidPrice(), quote.askPrice(),
-                    quote.configuredWeight(), SourceStatus.STALE, "source price is stale", quote.sourceTime(),
-                    quote.receivedAt(), quote.latencyMillis(), quote.transport());
+                    quote.configuredWeight(), SourceStatus.STALE, "source price is stale", quote.sourceTime(), quote.receivedAt(), quote.latencyMillis(), quote.transport());
         }
         return quote;
     }
@@ -102,8 +96,7 @@ public class IndexPriceCalculator {
         return quote;
     }
     private IndexComponentSnapshot toComponent(SourceQuote quote, BigDecimal effectiveWeight) {
-        return new IndexComponentSnapshot(quote.source(), quote.sourceSymbol(), quote.price(), quote.bidPrice(),
-                quote.askPrice(), quote.configuredWeight(), effectiveWeight, quote.status(), quote.reason(),
+        return new IndexComponentSnapshot(quote.source(), quote.sourceSymbol(), quote.price(), quote.bidPrice(), quote.askPrice(), quote.configuredWeight(), effectiveWeight, quote.status(), quote.reason(),
                 quote.sourceTime(), quote.receivedAt(), quote.latencyMillis(), quote.transport());
     }
     private BigDecimal median(List<BigDecimal> values) {

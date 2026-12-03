@@ -27,8 +27,7 @@ public final class InsuranceAllocationPolicy {
         for (int index = 0; index < ids.length; index++) {
             RiskScanner.LiquidationOrder value = accountBook.liquidation(ids[index]);
             CoreInstrument instrument = instruments[index];
-            if (value == null || value.status() != CoreLiquidationState.Status.INSURANCE_REQUIRED
-                    || instrument == null || instrument != value.instrument()) continue;
+            if (value == null || value.status() != CoreLiquidationState.Status.INSURANCE_REQUIRED || instrument == null || instrument != value.instrument()) continue;
             byAsset.computeIfAbsent(assetIds[index], ignored -> new ArrayList<>()).add(value);
         }
         return new AllocationInputs(byAsset);

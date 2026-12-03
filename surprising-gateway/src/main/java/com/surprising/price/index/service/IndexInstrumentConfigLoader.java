@@ -32,8 +32,7 @@ public class IndexInstrumentConfigLoader {
         IndexPriceProperties.SymbolConfig config = new IndexPriceProperties.SymbolConfig();
         config.setInstrumentId(Integer.toString(instrument.instrumentId()));
         config.setMinValidSources(instrument.minValidIndexSources());
-        config.setSources(instrument.indexSources() == null ? List.of()
-                : instrument.indexSources().stream().filter(IndexSourceConfig::enabled).map(this::toSource).toList());
+        config.setSources(instrument.indexSources() == null ? List.of() : instrument.indexSources().stream().filter(IndexSourceConfig::enabled).map(this::toSource).toList());
         return config;
     }
     private IndexPriceProperties.SourceConfig toSource(IndexSourceConfig row) {

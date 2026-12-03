@@ -48,9 +48,7 @@ final class AnnouncementParameters {
             if (title.isBlank() || title.length() > 160) throw badRequest("translation title must contain 1 to 160 characters");
             if (summary.length() > 500) throw badRequest("translation summary must be at most 500 characters");
             if (body.isBlank() || body.length() > 12000) throw badRequest("translation body must contain 1 to 12000 characters");
-            if (byLocale.putIfAbsent(locale, new Translation(locale, title, summary, body, bodyHtml)) != null) {
-                throw badRequest("duplicate translation locale: " + locale);
-            }
+            if (byLocale.putIfAbsent(locale, new Translation(locale, title, summary, body, bodyHtml)) != null) { throw badRequest("duplicate translation locale: " + locale); }
         }
         return new Content(category, priority, placements, productLines, platforms, request.startsAt(), request.expiresAt(), List.copyOf(byLocale.values()));
     }

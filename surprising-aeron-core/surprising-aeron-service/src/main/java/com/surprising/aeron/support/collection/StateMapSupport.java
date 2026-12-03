@@ -8,8 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StateMapSupport {
     private static final NavigableMap<?, ?> EMPTY_SORTED = new FrozenMap<>(new TreeMap<>());
-    @SuppressWarnings("unchecked")
-    public static <K, V> NavigableMap<K, V> freezeSorted(Map<K, V> values) {
+    @SuppressWarnings("unchecked") public static <K, V> NavigableMap<K, V> freezeSorted(Map<K, V> values) {
         if (values instanceof FrozenMap<?, ?>) return (NavigableMap<K, V>) values;
         if (values.isEmpty()) return (NavigableMap<K, V>) EMPTY_SORTED;
         NavigableMap<K, V> sorted = values instanceof NavigableMap<?, ?> navigable ? (NavigableMap<K, V>) navigable : new TreeMap<>(values);
@@ -44,9 +43,7 @@ public final class StateMapSupport {
         @Override public NavigableMap<K, V> descendingMap() { return delegate.descendingMap(); }
         @Override public NavigableSet<K> navigableKeySet() { return delegate.navigableKeySet(); }
         @Override public NavigableSet<K> descendingKeySet() { return delegate.descendingKeySet(); }
-        @Override public NavigableMap<K, V> subMap(K fromKey, boolean fromInclusive, K toKey, boolean toInclusive) {
-            return delegate.subMap(fromKey, fromInclusive, toKey, toInclusive);
-        }
+        @Override public NavigableMap<K, V> subMap(K fromKey, boolean fromInclusive, K toKey, boolean toInclusive) { return delegate.subMap(fromKey, fromInclusive, toKey, toInclusive); }
         @Override public NavigableMap<K, V> headMap(K toKey, boolean inclusive) { return delegate.headMap(toKey, inclusive); }
         @Override public NavigableMap<K, V> tailMap(K fromKey, boolean inclusive) { return delegate.tailMap(fromKey, inclusive); }
         @Override public SortedMap<K, V> subMap(K fromKey, K toKey) { return delegate.subMap(fromKey, toKey); }

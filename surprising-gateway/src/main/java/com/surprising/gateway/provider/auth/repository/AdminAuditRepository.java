@@ -40,25 +40,18 @@ public class AdminAuditRepository {
                 record.durationMs(), record.success(), truncate(record.errorMessage(), 1024), truncate(record.userAgent(), 512), truncate(record.ipAddress(), 128),
                 record.createdAt() == null ? Instant.now() : record.createdAt());
     }
-    public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogPage(Long adminUserId, String service, String method, Boolean success,
-                                                                                  CreatedAtPageQuery query) {
+    public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogPage(Long adminUserId, String service, String method, Boolean success, CreatedAtPageQuery query) {
         var sort = new AdminCursorPage.SortSpec("createdAt", "created_at", "operation_id", query.descending());
-        return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, sort, query.after(), query.limit(), this::toResponse,
-                AdminOperationLogResponse::createdAt, AdminOperationLogResponse::operationId,
+        return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, sort, query.after(), query.limit(), this::toResponse, AdminOperationLogResponse::createdAt, AdminOperationLogResponse::operationId,
                 adminUserId, adminUserId, service, service, method, method, success, success);
     }
     private AdminOperationLogResponse toResponse(ResultSet rs, int rowNum) throws SQLException {
-        return new AdminOperationLogResponse(rs.getLong("operation_id"), JpaSqlOperations.getNullableLong(rs, "admin_user_id"),
-                rs.getString("admin_username"), splitRoles(rs.getString("admin_roles")),
-                rs.getString("service"), rs.getString("http_method"), rs.getString("request_path"),
-                rs.getString("query_string"), rs.getString("target_uri"), rs.getString("request_body_sha256"),
-                JpaSqlOperations.getNullableInt(rs, "response_status"), JpaSqlOperations.getNullableLong(rs, "duration_ms"),
-                rs.getBoolean("success"), rs.getString("error_message"), rs.getString("user_agent"),
+        return new AdminOperationLogResponse(rs.getLong("operation_id"), JpaSqlOperations.getNullableLong(rs, "admin_user_id"), rs.getString("admin_username"), splitRoles(rs.getString("admin_roles")),
+                rs.getString("service"), rs.getString("http_method"), rs.getString("request_path"), rs.getString("query_string"), rs.getString("target_uri"), rs.getString("request_body_sha256"),
+                JpaSqlOperations.getNullableInt(rs, "response_status"), JpaSqlOperations.getNullableLong(rs, "duration_ms"), rs.getBoolean("success"), rs.getString("error_message"), rs.getString("user_agent"),
                 rs.getString("ip_address"), JpaSqlOperations.toInstant(rs, "created_at"));
     }
-    private static List<String> splitRoles(String roles) {
-        return Guards.isBlank(roles) ? List.of() : Arrays.stream(roles.split(",")).map(String::trim).filter(s -> !s.isBlank()).toList();
-    }
+    private static List<String> splitRoles(String roles) { return Guards.isBlank(roles) ? List.of() : Arrays.stream(roles.split(",")).map(String::trim).filter(s -> !s.isBlank()).toList(); }
     private static String normalizeService(String service) {
         String s = Guards.isBlank(service) ? null : service.trim().toLowerCase(Locale.ROOT);
         return s == null || !s.matches("[a-z0-9][a-z0-9_-]{0,63}") ? "unknown" : s;

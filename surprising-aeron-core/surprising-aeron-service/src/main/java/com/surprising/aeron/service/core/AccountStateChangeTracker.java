@@ -179,9 +179,7 @@ final class AccountStateChangeTracker {
         for (int index = 0; index < positions.size(); index++)
             if (positions.valueAt(index) == null) releaseRetiredPositionIdentity(identities, positions.keyAt(index));
     }
-    void releaseRetiredPositionIdentity(IdIndex identities, long positionKey) {
-        if (!book.riskPositionIdentities.contains(positionKey)) identities.releasePositionKey(positionKey);
-    }
+    void releaseRetiredPositionIdentity(IdIndex identities, long positionKey) { if (!book.riskPositionIdentities.contains(positionKey)) identities.releasePositionKey(positionKey); }
     void retainDirectPositionIdentity(AccountPartition lane, IdIndex identities, CoreInstrument instrument, Order order) {
         if (!book.productLine.isDerivative()) return;
         TradeSettlementChanges changes = lane.matcherSettlementChanges();
@@ -229,10 +227,8 @@ final class AccountStateChangeTracker {
             long beforeLocked = balances.presentBefore(index) ? balances.lockedBefore(index) : 0;
             long afterAvailable = balances.presentAfter(index) ? balances.availableAfter(index) : 0;
             long afterLocked = balances.presentAfter(index) ? balances.lockedAfter(index) : 0;
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId, TradeSettlementPosting.Subledger.AVAILABLE,
-                    Math.subtractExact(afterAvailable, beforeAvailable));
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId, TradeSettlementPosting.Subledger.LOCKED,
-                    Math.subtractExact(afterLocked, beforeLocked));
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId, TradeSettlementPosting.Subledger.AVAILABLE, Math.subtractExact(afterAvailable, beforeAvailable));
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.USER, userId, TradeSettlementPosting.Subledger.LOCKED, Math.subtractExact(afterLocked, beforeLocked));
         }
     }
     void clearChangedKeys() {

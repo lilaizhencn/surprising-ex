@@ -31,8 +31,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
     private FeePolicyBook decisionPolicies;
     private long decisionTimestamp;
     private volatile boolean matcherConsumed;
-    public void prepareDecision(com.surprising.aeron.protocol.PlaceOrderCommand intent,
-            com.surprising.aeron.service.instrument.CoreInstrument instrument, int symbolId,
+    public void prepareDecision(com.surprising.aeron.protocol.PlaceOrderCommand intent, com.surprising.aeron.service.instrument.CoreInstrument instrument, int symbolId,
             com.surprising.aeron.service.market.MarkPrice mark, FeePolicyBook policies, long timestamp) {
         CoreGuards.rejectIf(policies == null || timestamp <= 0, "invalid place decision input");
         initializeOrderIntent(intent, instrument, symbolId);
@@ -81,8 +80,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
             try {
                 boolean lifecycleSettled = settlementStatus.lifecycleSettled();
                 boolean fundingInProgress = settlementStatus.fundingInProgress();
-                if (!resolvedOrderInitialized()) OrderCheckService.resolvePrepared(
-                            this, decisionMark, decisionPolicies, userId, decisionTimestamp, lifecycleSettled);
+                if (!resolvedOrderInitialized()) OrderCheckService.resolvePrepared(this, decisionMark, decisionPolicies, userId, decisionTimestamp, lifecycleSettled);
                 preparedClientKey = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, userId, clientOrderId()));
                 long positionKey = identities.findPositionKeyValueInLane(lane, userId, instrument(), positionSide());
                 int symbolId = symbolId();
@@ -92,18 +90,13 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                 if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
                         && currentPosition != null && currentPosition.signedQuantitySteps() != 0 && (currentPosition.signedQuantitySteps() > 0)
                         != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
-                    closeCapacityCancellations = Position.CloseCapacity.conflictsFor(
-                            lane, userId, symbolId, positionKey, positionSide(), side(), orderId(), quantitySteps());
+                    closeCapacityCancellations = Position.CloseCapacity.conflictsFor(lane, userId, symbolId, positionKey, positionSide(), side(), orderId(), quantitySteps());
                 }
                 if (!accountBook.selfTradeAllowed(userId)) {
-                    closeCapacityCancellations = lane.preMatchingCancellations(userId, symbolId,
-                            side(), matchingPriceTicks(), orderId(), orderId(), closeCapacityCancellations);
+                    closeCapacityCancellations = lane.preMatchingCancellations(userId, symbolId, side(), matchingPriceTicks(), orderId(), orderId(), closeCapacityCancellations);
                 }
-                accountBook.placeOrderInLane(lane, userId, this, commandId,
-                        requiredReservation, preparedClientKey, symbolId, assetId, coreSequence, null, timestamp, position);
-            } finally {
-                accountBook.exitLaneCommandScope(lane);
-            }
+                accountBook.placeOrderInLane(lane, userId, this, commandId, requiredReservation, preparedClientKey, symbolId, assetId, coreSequence, null, timestamp, position);
+            } finally { accountBook.exitLaneCommandScope(lane); }
         } catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
             identities.rollbackClientKeyInLane(lane, userId, clientOrderId(), preparedClientKey);
             rejection = failure;
@@ -137,8 +130,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
             CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "place admission wait was interrupted");
         }
         CoreResultCode resultCode = rejection == null ? CoreResultCode.NONE : rejection instanceof CoreStateRejectedException stateRejected
-                ? CoreResultCode.fromRejectionCode(stateRejected.code()) : rejection instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW
-                : CoreResultCode.INVALID_COMMAND;
+                ? CoreResultCode.fromRejectionCode(stateRejected.code()) : rejection instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND;
         target.orderCheckReceipt(orderId(), rejection == null, resultCode.wireCode());
         if (rejection == null) target.addOrderCheckCancellations(closeCapacityCancellations);
         // Owner 可能立即清空池化事件。

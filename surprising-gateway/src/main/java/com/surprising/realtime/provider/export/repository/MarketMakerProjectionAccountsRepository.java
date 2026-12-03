@@ -20,8 +20,7 @@ public class MarketMakerProjectionAccountsRepository {
     public MarketMakerProjectionAccountsRepository(JpaSqlOperations jdbc,
             @Value("${surprising.trade-export.internal-maker-accounts:}") String configuredAccounts) {
         this.jdbc = jdbc;
-        this.configuredMakerAccounts = Guards.isBlank(configuredAccounts) ? Set.of()
-                : Arrays.stream(configuredAccounts.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+        this.configuredMakerAccounts = Guards.isBlank(configuredAccounts) ? Set.of() : Arrays.stream(configuredAccounts.split(",")).map(String::trim).filter(s -> !s.isEmpty())
                         .map(Long::parseLong).collect(Collectors.toUnmodifiableSet());
     }
     public Set<Long> marketMakerAccounts(ProductLine product) {

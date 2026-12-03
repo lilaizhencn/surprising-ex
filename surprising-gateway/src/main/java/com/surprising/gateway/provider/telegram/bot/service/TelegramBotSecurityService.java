@@ -3,6 +3,7 @@ package com.surprising.gateway.provider.telegram.bot.service;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.repository.TelegramBotSecurityRepository;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
@@ -21,9 +22,7 @@ public class TelegramBotSecurityService {
         Guards.rejectStateIf(mode == TelegramSecurityMode.TRADE_PASSWORD && !getSettings(userId).hasTradePin(), "请先设置 6 位交易密码，再启用交易密码验证模式");
         repository.upsertMode(userId, mode, Instant.now());
     }
-    public void updatePreferredLanguage(long userId, String languageCode) {
-        if (Guards.hasText(languageCode)) repository.upsertLanguage(userId, languageCode.trim(), Instant.now());
-    }
+    public void updatePreferredLanguage(long userId, String languageCode) { if (Guards.hasText(languageCode)) repository.upsertLanguage(userId, languageCode.trim(), Instant.now()); }
     public void setTradePin(long userId, String pin) {
         Guards.rejectIf(!isSixDigits(pin), "交易密码必须为 6 位纯数字");
         repository.upsertTradePin(userId, hashPin(userId, pin), Instant.now());

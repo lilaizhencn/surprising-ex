@@ -33,7 +33,6 @@ public class ProductTransferSecurityService {
             if (usdtValue.compareTo(threshold) < 0) return;
         }
         if (!verificationService.verify(userId, "LARGE_TRANSFER", emailCode, totpCode, now))
-            throw new ProductTransferSecurityException(ProductTransferSecurityException.Reason.VERIFICATION_REQUIRED,
-                    "large transfer security verification is required");
+            throw new ProductTransferSecurityException(ProductTransferSecurityException.Reason.VERIFICATION_REQUIRED, "large transfer security verification is required");
     }
 }

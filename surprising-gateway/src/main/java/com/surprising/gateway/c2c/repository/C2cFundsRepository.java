@@ -15,8 +15,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cFundsRepository {
     private static final String INTENT_SELECT = "SELECT *, intent_id AS id FROM c2c_fund_intents";
-    public record Intent(UUID id, long transferId, String ownerType, UUID ownerId, String purpose,
-                         long sourceUserId, long targetUserId, String asset, long amountUnits, String status) {
+    public record Intent(UUID id, long transferId, String ownerType, UUID ownerId, String purpose, long sourceUserId, long targetUserId, String asset, long amountUnits, String status) {
         public boolean terminal() { return status.equals("APPLIED") || status.equals("REJECTED"); }
     }
     private final JpaSqlOperations jdbc;
@@ -28,8 +27,7 @@ public class C2cFundsRepository {
                 """, FundIntent.class, status, status, ownerId, ownerId, count, offset);
     }
     public Intent createOrGet(String ownerType, UUID ownerId, String purpose, long sourceUserId, long targetUserId, String asset, long units) {
-        if (ownerId == null || sourceUserId <= 0 || targetUserId <= 0 || sourceUserId == targetUserId || units <= 0
-                || asset == null || !asset.matches("[A-Z0-9]{2,20}"))
+        if (ownerId == null || sourceUserId <= 0 || targetUserId <= 0 || sourceUserId == targetUserId || units <= 0 || asset == null || !asset.matches("[A-Z0-9]{2,20}"))
             throw new IllegalArgumentException("C2C 资金意图无效");
         UUID id = UUID.randomUUID();
         jdbc.update("""
@@ -43,21 +41,16 @@ public class C2cFundsRepository {
     public Intent find(String ownerType, UUID ownerId, String purpose) {
         return jdbc.queryOptional(INTENT_SELECT + " WHERE owner_type=? AND owner_id=? AND purpose=?", Intent.class, ownerType, ownerId, purpose).orElse(null);
     }
-    public Intent get(UUID id) {
-        return jdbc.queryOptional(INTENT_SELECT + " WHERE intent_id=?", Intent.class, id).orElseThrow(() -> new IllegalArgumentException("C2C 资金意图不存在"));
-    }
+    public Intent get(UUID id) { return jdbc.queryOptional(INTENT_SELECT + " WHERE intent_id=?", Intent.class, id).orElseThrow(() -> new IllegalArgumentException("C2C 资金意图不存在")); }
     public List<Intent> due(int limit) {
         Guards.rejectIf(limit < 1 || limit > 64, "C2C 续办批量无效");
-        return jdbc.query(INTENT_SELECT + " WHERE status NOT IN ('APPLIED','REJECTED') AND retry_after<=now() ORDER BY retry_after, created_at LIMIT ?",
-                Intent.class, limit);
+        return jdbc.query(INTENT_SELECT + " WHERE status NOT IN ('APPLIED','REJECTED') AND retry_after<=now() ORDER BY retry_after, created_at LIMIT ?", Intent.class, limit);
     }
     public void advance(Intent intent, String next) {
-        jdbc.update("UPDATE c2c_fund_intents SET status=?, error_code=NULL, updated_at=now(), retry_after=now() WHERE intent_id=? AND status=?",
-                next, intent.id(), intent.status());
+        jdbc.update("UPDATE c2c_fund_intents SET status=?, error_code=NULL, updated_at=now(), retry_after=now() WHERE intent_id=? AND status=?", next, intent.id(), intent.status());
     }
     public void reject(Intent intent, String code) {
-        jdbc.update("UPDATE c2c_fund_intents SET status='REJECTED', error_code=?, updated_at=now() WHERE intent_id=? AND status='PREPARED'",
-                safeCode(code, "SOURCE_DEBIT_REJECTED"), intent.id());
+        jdbc.update("UPDATE c2c_fund_intents SET status='REJECTED', error_code=?, updated_at=now() WHERE intent_id=? AND status='PREPARED'", safeCode(code, "SOURCE_DEBIT_REJECTED"), intent.id());
     }
     public void retry(Intent intent, String code) {
         jdbc.update("UPDATE c2c_fund_intents SET attempts=attempts+1, error_code=?, updated_at=now(), retry_after=now()+interval '3 seconds' WHERE intent_id=? AND status=?",
@@ -78,8 +71,7 @@ public class C2cFundsRepository {
                 """, Escrow.class, userId);
     }
     public boolean hasPendingForUser(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM c2c_fund_intents WHERE (source_user_id=? OR target_user_id=?) AND status NOT IN ('APPLIED','REJECTED'))",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_fund_intents WHERE (source_user_id=? OR target_user_id=?) AND status NOT IN ('APPLIED','REJECTED'))",
                 Boolean.class, userId, userId));
     }
     public long pendingCount() { return jdbc.queryForObject("SELECT count(*) FROM c2c_fund_intents WHERE status NOT IN ('APPLIED','REJECTED')", Long.class); }

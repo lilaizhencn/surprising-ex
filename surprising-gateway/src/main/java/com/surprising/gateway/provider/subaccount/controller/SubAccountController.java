@@ -29,9 +29,7 @@ public class SubAccountController {
             return subAccountService.createSubAccount(userId, request);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
     @GetMapping("/list")
     public List<SubAccountRecord> list(@CurrentUser long userId) { return subAccountService.listSubAccounts(userId); }
@@ -42,9 +40,7 @@ public class SubAccountController {
             return subAccountService.transfer(userId, request);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
 
     /** 在当前登录会话内切换到自己的子账号或切回主账号。 */
@@ -56,9 +52,7 @@ public class SubAccountController {
             return authService.switchOperatingAccount(principal, userId);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     @GetMapping("/{subUserId}/assets")
     public ProductBalanceQueryResponse assets(@CurrentUser long userId,
@@ -68,9 +62,7 @@ public class SubAccountController {
             return subAccountService.assets(userId, subUserId, accountType);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
     @PostMapping("/{subUserId}/status")
     public SubAccountRecord updateStatus(@CurrentUser long userId,
@@ -80,8 +72,6 @@ public class SubAccountController {
             return subAccountService.updateStatus(userId, subUserId, request.status());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
 }

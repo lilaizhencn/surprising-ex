@@ -25,8 +25,7 @@ public class AssetRepository {
                         internal_transfer_enabled,c2c_enabled,collateral_enabled)
                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *""", Asset.class, v.asset(), v.displayName(), v.aliasName(), v.assetType(), v.logoUrl(), v.scaleUnits(), v.displayDecimals(), v.sortOrder(), v.collateralHaircutPpm(),
                     v.officialWebsite(), v.explorerUrl(), v.listed(), Boolean.TRUE.equals(v.visible()), v.tradingEnabled(), v.depositEnabled(),
-                    v.withdrawalEnabled(), v.transferEnabled(), Boolean.TRUE.equals(v.internalTransferEnabled()),
-                    Boolean.TRUE.equals(v.c2cEnabled()), Boolean.TRUE.equals(v.collateralEnabled()));
+                    v.withdrawalEnabled(), v.transferEnabled(), Boolean.TRUE.equals(v.internalTransferEnabled()), Boolean.TRUE.equals(v.c2cEnabled()), Boolean.TRUE.equals(v.collateralEnabled()));
         }
         return jdbc.queryForObject("""
                 UPDATE assets SET display_name=?,alias_name=?,asset_type=?,logo_url=?,display_decimals=?,
@@ -34,8 +33,7 @@ public class AssetRepository {
                     trading_enabled=?,deposit_enabled=?,withdrawal_enabled=?,transfer_enabled=?,
                     internal_transfer_enabled=?,c2c_enabled=?,collateral_enabled=?,revision=revision+1,updated_at=now()
                  WHERE asset_id=? RETURNING *""", Asset.class, v.displayName(), v.aliasName(), v.assetType(), v.logoUrl(), v.displayDecimals(), v.sortOrder(), v.collateralHaircutPpm(),
-                v.officialWebsite(), v.explorerUrl(), v.listed(), Boolean.TRUE.equals(v.visible()),
-                v.tradingEnabled(), v.depositEnabled(), v.withdrawalEnabled(), v.transferEnabled(),
+                v.officialWebsite(), v.explorerUrl(), v.listed(), Boolean.TRUE.equals(v.visible()), v.tradingEnabled(), v.depositEnabled(), v.withdrawalEnabled(), v.transferEnabled(),
                 Boolean.TRUE.equals(v.internalTransferEnabled()), Boolean.TRUE.equals(v.c2cEnabled()), Boolean.TRUE.equals(v.collateralEnabled()), v.assetId());
     }
 }

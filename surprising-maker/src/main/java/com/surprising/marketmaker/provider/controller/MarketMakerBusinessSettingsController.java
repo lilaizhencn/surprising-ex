@@ -48,8 +48,7 @@ public class MarketMakerBusinessSettingsController {
             throw new IllegalArgumentException("settings, version, administrator and reason are required");
         var settings = request.settings();
         var violations = validator.validate(settings);
-        if (!violations.isEmpty()) throw new IllegalArgumentException(violations.stream()
-                .map(v -> v.getPropertyPath() + ": " + v.getMessage()).sorted().collect(java.util.stream.Collectors.joining("; ")));
+        if (!violations.isEmpty()) throw new IllegalArgumentException(violations.stream().map(v -> v.getPropertyPath() + ": " + v.getMessage()).sorted().collect(java.util.stream.Collectors.joining("; ")));
         requireDuration(settings.referenceMarket().getMaxAge(), "reference maxAge", false);
         requireDuration(settings.referenceMarket().getRequestTimeout(), "reference requestTimeout", false);
         requireDuration(settings.referenceMarket().getRefreshInterval(), "reference refreshInterval", true);
@@ -79,8 +78,7 @@ public class MarketMakerBusinessSettingsController {
         try {
             var uri = java.net.URI.create(value.replace("{externalSymbol}", "SYMBOL").replace("{externalSymbolLower}", "symbol"));
             var schemes = websocket ? java.util.Set.of("ws", "wss") : java.util.Set.of("http", "https");
-            if (uri.getScheme() == null || !schemes.contains(uri.getScheme()) || uri.getHost() == null
-                    || uri.getUserInfo() != null || uri.getFragment() != null) throw new IllegalArgumentException();
+            if (uri.getScheme() == null || !schemes.contains(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null) throw new IllegalArgumentException();
         } catch (RuntimeException error) { throw new IllegalArgumentException("invalid reference URL"); }
     }
     public record Update(MarketMakerBusinessSettings settings, long expectedVersion, String reason) {}

@@ -58,8 +58,7 @@ public final class SystemFunds {
     private void rejectNonAssetOrderBatchMutation(String domain) { CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain); }
     public int assetLedgerEntryCount() {
         assertOwner();
-        return Math.addExact(Math.addExact(Math.addExact(feeBalances.size(), insuranceBalances.size()),
-                        Math.addExact(insuranceDeficits.size(), liquidationFeeBalances.size())),
+        return Math.addExact(Math.addExact(Math.addExact(feeBalances.size(), insuranceBalances.size()), Math.addExact(insuranceDeficits.size(), liquidationFeeBalances.size())),
                 Math.addExact(Math.addExact(fundingResidualBalances.size(), roundingResidualBalances.size()), clearingPnlBalances.size()));
     }
     public void setFee(int assetId, long units) {
@@ -114,8 +113,7 @@ public final class SystemFunds {
         CoreGuards.rejectIf(symbolId < 0 || progress == null, "invalid runtime funding progress");
         captureFundingBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
-        publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(), progress,
-                previous.lifecycleSettlementId(), previous.lifecycleProgress()));
+        publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(), progress, previous.lifecycleSettlementId(), previous.lifecycleProgress()));
         changedFundingSymbols.add(symbolId);
     }
     public void setLifecycleSettlement(int symbolId, long settlementId) {
@@ -133,8 +131,7 @@ public final class SystemFunds {
         CoreGuards.rejectIf(symbolId < 0 || progress == null, "invalid lifecycle progress");
         captureLifecycleBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
-        publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(),
-                previous.fundingProgress(), previous.lifecycleSettlementId(), progress));
+        publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(), previous.fundingProgress(), previous.lifecycleSettlementId(), progress));
         changedLifecycleSymbols.add(symbolId);
     }
     public boolean hasChangedValues() {
@@ -154,10 +151,8 @@ public final class SystemFunds {
         CoreGuards.rejectIf(accumulator == null, "funds accumulator is required");
         for (int index = 0; index < assetChanges.size(); index++) {
             int assetId = (int) assetChanges.keyAt(index);
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.FEE,
-                    Math.subtractExact(feeBalances.get(assetId), feeBefore[index]));
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.INSURANCE,
-                    Math.subtractExact(insuranceBalances.get(assetId), insuranceBefore[index]));
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.FEE, Math.subtractExact(feeBalances.get(assetId), feeBefore[index]));
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.INSURANCE, Math.subtractExact(insuranceBalances.get(assetId), insuranceBefore[index]));
             accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.DEFICIT,
                     Math.negateExact(Math.subtractExact(insuranceDeficits.get(assetId), deficitBefore[index])));
             accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.LIQUIDATION_FEE,
@@ -166,8 +161,7 @@ public final class SystemFunds {
                     Math.subtractExact(fundingResidualBalances.get(assetId), fundingResidualBefore[index]));
             accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.ROUNDING_RESIDUAL,
                     Math.subtractExact(roundingResidualBalances.get(assetId), roundingResidualBefore[index]));
-            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.CLEARING_PNL,
-                    Math.subtractExact(clearingPnlBalances.get(assetId), clearingPnlBefore[index]));
+            accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.CLEARING_PNL, Math.subtractExact(clearingPnlBalances.get(assetId), clearingPnlBefore[index]));
         }
     }
     FundingState patchFundingBefore(int symbolId) { assertOwner(); return patchFundingBefore.get(symbolId); }
@@ -215,8 +209,7 @@ public final class SystemFunds {
         SettlementStatusCell[] states = settlementStates;
         for (int symbolId = 0; symbolId < states.length; symbolId++) {
             SettlementStatusCell cell = states[symbolId];
-            if (cell != null && cell.value.fundingSettlementId() != 0)
-                result.put(symbolId, cell.value.fundingSettlementId());
+            if (cell != null && cell.value.fundingSettlementId() != 0) result.put(symbolId, cell.value.fundingSettlementId());
         }
         return result;
     }
@@ -226,8 +219,7 @@ public final class SystemFunds {
         SettlementStatusCell[] states = settlementStates;
         for (int symbolId = 0; symbolId < states.length; symbolId++) {
             SettlementStatusCell cell = states[symbolId];
-            if (cell != null && cell.value.fundingProgress() != null)
-                result.put(symbolId, cell.value.fundingProgress());
+            if (cell != null && cell.value.fundingProgress() != null) result.put(symbolId, cell.value.fundingProgress());
         }
         return result;
     }
@@ -237,8 +229,7 @@ public final class SystemFunds {
         SettlementStatusCell[] states = settlementStates;
         for (int symbolId = 0; symbolId < states.length; symbolId++) {
             SettlementStatusCell cell = states[symbolId];
-            if (cell != null && cell.value.lifecycleSettlementId() != 0)
-                result.put(symbolId, cell.value.lifecycleSettlementId());
+            if (cell != null && cell.value.lifecycleSettlementId() != 0) result.put(symbolId, cell.value.lifecycleSettlementId());
         }
         return result;
     }
@@ -248,8 +239,7 @@ public final class SystemFunds {
         SettlementStatusCell[] states = settlementStates;
         for (int symbolId = 0; symbolId < states.length; symbolId++) {
             SettlementStatusCell cell = states[symbolId];
-            if (cell != null && cell.value.lifecycleProgress() != null)
-                result.put(symbolId, cell.value.lifecycleProgress());
+            if (cell != null && cell.value.lifecycleProgress() != null) result.put(symbolId, cell.value.lifecycleProgress());
         }
         return result;
     }
@@ -281,8 +271,7 @@ public final class SystemFunds {
     }
 
     /** 一份币对资金费及生命周期已完成编号与进行中进度的只读记录，账本替换发布，准入只读取。 */
-    public record SettlementStatus(long fundingSettlementId, FundingProgressRuntime fundingProgress,
-                                   long lifecycleSettlementId, LifecycleProgressRuntime lifecycleProgress) {
+    public record SettlementStatus(long fundingSettlementId, FundingProgressRuntime fundingProgress, long lifecycleSettlementId, LifecycleProgressRuntime lifecycleProgress) {
         private static final SettlementStatus EMPTY = new SettlementStatus(0, null, 0, null);
         public boolean lifecycleSettled() { return lifecycleSettlementId != 0; }
         public boolean fundingInProgress() { return fundingProgress != null; }
@@ -345,8 +334,7 @@ public final class SystemFunds {
     }
 
     /** 到期结算的固定价格、撤单/用户游标及本页保险需求。 */
-    public record LifecycleProgressRuntime(long settlementId, long settlementPriceTicks,
-            boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
+    public record LifecycleProgressRuntime(long settlementId, long settlementPriceTicks, boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
         public LifecycleProgressRuntime {
             if (settlementId <= 0 || settlementPriceTicks < 0 || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
                     || nextCursorOrderId < 0 || nextCursorUserId < 0 || (!ordersComplete && nextCursorUserId != 0) || (ordersComplete && nextCursorOrderId != 0)) {

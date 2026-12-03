@@ -42,16 +42,13 @@ public class C2cR2Storage implements AutoCloseable {
                 || properties.getPresignedUrlExpirySeconds()<30 || properties.getPresignedUrlExpirySeconds()>900)
             throw new IllegalStateException("C2C R2 配置不完整");
         URI endpoint=URI.create(properties.getEndpoint());
-        if(endpoint.getHost()==null || endpoint.getRawQuery()!=null || endpoint.getRawFragment()!=null
-                || !("https".equals(endpoint.getScheme()) || ("http".equals(endpoint.getScheme())
+        if(endpoint.getHost()==null || endpoint.getRawQuery()!=null || endpoint.getRawFragment()!=null || !("https".equals(endpoint.getScheme()) || ("http".equals(endpoint.getScheme())
                 && Set.of("127.0.0.1","localhost").contains(endpoint.getHost())))) throw new IllegalStateException("C2C R2 端点配置无效");
         var credentials=StaticCredentialsProvider.create(AwsBasicCredentials.create(properties.getAccessKeyId(),properties.getSecretAccessKey()));
         var configuration=S3Configuration.builder().pathStyleAccessEnabled(true).build();
         client=S3Client.builder().endpointOverride(endpoint).region(Region.of(properties.getRegion())).credentialsProvider(credentials)
-                .serviceConfiguration(configuration).overrideConfiguration(c->c.apiCallTimeout(Duration.ofSeconds(20))
-                        .apiCallAttemptTimeout(Duration.ofSeconds(15))).build();
-        presigner=S3Presigner.builder().endpointOverride(endpoint).region(Region.of(properties.getRegion())).credentialsProvider(credentials)
-                .serviceConfiguration(configuration).build();filesystem=null;
+                .serviceConfiguration(configuration).overrideConfiguration(c->c.apiCallTimeout(Duration.ofSeconds(20)).apiCallAttemptTimeout(Duration.ofSeconds(15))).build();
+        presigner=S3Presigner.builder().endpointOverride(endpoint).region(Region.of(properties.getRegion())).credentialsProvider(credentials).serviceConfiguration(configuration).build();filesystem=null;
     }
     public void ensureEnabled() { if(!properties.isEnabled()) throw new KycDocumentStorageUnavailableException("C2C storage is disabled"); }
     public void store(String key,byte[] bytes,String mime) {
@@ -72,8 +69,7 @@ public class C2cR2Storage implements AutoCloseable {
     public Map<String,Object> presign(String key,String mime,int bytes) {
         ensureEnabled();
         if(presigner==null) throw C2cProblem.unavailable("当前存储不支持直传，请使用文件上传");
-        var signed=presigner.presignPutObject(PutObjectPresignRequest.builder()
-                .signatureDuration(Duration.ofSeconds(properties.getPresignedUrlExpirySeconds())).putObjectRequest(put(key,mime,bytes)).build());
+        var signed=presigner.presignPutObject(PutObjectPresignRequest.builder().signatureDuration(Duration.ofSeconds(properties.getPresignedUrlExpirySeconds())).putObjectRequest(put(key,mime,bytes)).build());
         var headers=new LinkedHashMap<String,String>();
         signed.signedHeaders().forEach((name,values)->{
             // Host 由浏览器或 HTTP 客户端设置；其他签名头必须原样发送。
@@ -83,8 +79,7 @@ public class C2cR2Storage implements AutoCloseable {
     }
     private PutObjectRequest put(String key,String mime,int bytes) {
         Guards.rejectIf(bytes<1 || bytes>10485760, "文件大小无效");
-        return PutObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).contentType(mime).contentLength((long)bytes)
-                .overrideConfiguration(c->c.putHeader("If-None-Match","*")).build();
+        return PutObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).contentType(mime).contentLength((long)bytes).overrideConfiguration(c->c.putHeader("If-None-Match","*")).build();
     }
     private String objectKey(String key) {
         if(key==null || !key.matches("c2c/[1-9][0-9]{0,18}/[a-f0-9-]{36}")) throw new IllegalArgumentException("文件路径无效");

@@ -32,8 +32,7 @@ public class LiquidityOperationsService {
     public ProductBalanceResponse adjust(ProductBalanceAdjustmentRequest body, LiquidityOperationMetadata metadata) {
         ProductLine product = body.accountType().productLine().orElseThrow();
         products.requireEnabled(product);
-        return execute(product, metadata, () -> products.service(product, AccountCommandGateway.class)
-                .adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS"));
+        return execute(product, metadata, () -> products.service(product, AccountCommandGateway.class).adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS"));
     }
     public LeverageSettingResponse leverage(LeverageSettingRequest body, LiquidityOperationMetadata metadata) {
         products.requireEnabled(body.productLine());

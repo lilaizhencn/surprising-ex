@@ -19,16 +19,14 @@ public class UserSecurityService {
     private final GatewayUserSecuritySceneRepository sceneRepository;
     private final TotpService totpService;
     private final PasswordHasher passwordHasher;
-    public UserSecurityService(AuthPersistenceService persistence, GatewayUserSecuritySceneRepository sceneRepository,
-                               TotpService totpService, PasswordHasher passwordHasher) {
+    public UserSecurityService(AuthPersistenceService persistence, GatewayUserSecuritySceneRepository sceneRepository, TotpService totpService, PasswordHasher passwordHasher) {
         this.persistence = persistence;
         this.sceneRepository = sceneRepository;
         this.totpService = totpService;
         this.passwordHasher = passwordHasher;
     }
     public UserMfaStatus status(long userId) {
-        return persistence.mfaCredential(userId).map(credential -> new UserMfaStatus(credential.enabled(), credential.verifiedAt(),
-                        persistence.withdrawalRestrictedUntil(userId).orElse(null)))
+        return persistence.mfaCredential(userId).map(credential -> new UserMfaStatus(credential.enabled(), credential.verifiedAt(), persistence.withdrawalRestrictedUntil(userId).orElse(null)))
                 .orElseGet(() -> new UserMfaStatus(false, null, persistence.withdrawalRestrictedUntil(userId).orElse(null)));
     }
     public List<Scene> scenes(long userId) {
@@ -40,22 +38,19 @@ public class UserSecurityService {
     }
     public boolean isSceneEnabled(long userId, String sceneCode) {
         String normalized = normalizeScene(sceneCode);
-        return scenes(userId).stream().filter(scene -> scene.sceneCode().equals(normalized)).findFirst().map(Scene::enabled)
-                .orElseThrow(() -> new IllegalArgumentException("unsupported security scene"));
+        return scenes(userId).stream().filter(scene -> scene.sceneCode().equals(normalized)).findFirst().map(Scene::enabled).orElseThrow(() -> new IllegalArgumentException("unsupported security scene"));
     }
     public void requireCurrentPassword(long userId, String currentPassword) {
         var credential = persistence.credential(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
         Guards.rejectIf(!passwordHasher.matches(currentPassword, credential.passwordHash()), "current password is invalid");
     }
-    @Transactional
-    public void updatePassword(long userId, String newPassword) {
+    @Transactional public void updatePassword(long userId, String newPassword) {
         Guards.rejectIf(newPassword == null || newPassword.length() < 8 || newPassword.length() > 128, "password length must be 8-128");
         Instant now = Instant.now();
         Guards.rejectIf(persistence.updatePasswordHash(userId, passwordHasher.hash(newPassword), now) != 1, "user not found");
         persistence.revokeUserSessions(userId, now);
     }
-    @Transactional
-    public Scene updateScene(long userId, String sceneCode, boolean enabled, String currentTotpCode) {
+    @Transactional public Scene updateScene(long userId, String sceneCode, boolean enabled, String currentTotpCode) {
         String normalized = normalizeScene(sceneCode);
         Guards.rejectIf(!enabled && MANDATORY_SCENES.contains(normalized), "withdrawal security scene cannot be disabled");
         if (!enabled && status(userId).enabled()) { verifyCurrentTotp(userId, currentTotpCode); }
@@ -63,8 +58,7 @@ public class UserSecurityService {
         return new Scene(normalized, label(normalized), saved.enabled());
     }
     private void verifyCurrentTotp(long userId, String code) {
-        GatewayUserMfaRepository.MfaCredential credential = persistence.mfaCredential(userId)
-                .orElseThrow(() -> new IllegalArgumentException("mfa enrollment not found"));
+        GatewayUserMfaRepository.MfaCredential credential = persistence.mfaCredential(userId).orElseThrow(() -> new IllegalArgumentException("mfa enrollment not found"));
         String secret = totpService.decryptSecret(credential.totpSecretCiphertext());
         Guards.rejectIf(!totpService.verify(secret, code, Instant.now()), "invalid totp code");
     }
@@ -73,9 +67,7 @@ public class UserSecurityService {
         Guards.rejectIf(!SCENE_CODES.contains(normalized), "unsupported security scene");
         return normalized;
     }
-    private String label(String sceneCode) {
-        return DEFAULT_SCENES.stream().filter(scene -> scene.sceneCode().equals(sceneCode)).map(Scene::label).findFirst().orElse(sceneCode);
-    }
+    private String label(String sceneCode) { return DEFAULT_SCENES.stream().filter(scene -> scene.sceneCode().equals(sceneCode)).map(Scene::label).findFirst().orElse(sceneCode); }
     public record UserMfaStatus(boolean enabled, Instant verifiedAt, Instant withdrawalsRestrictedUntil) {
     }
     public record Scene(String sceneCode, String label, boolean enabled) {

@@ -13,14 +13,12 @@ public final class CancelAllAfterIndex {
     private final NavigableSet<TimerKey> allDue = new TreeSet<>();
     private final Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> valuesByKey = new java.util.HashMap<>();
     public CancelAllAfterIndex(TradingCoreState state) { rebuild(state); }
-    public List<CoreCancelAllAfterKey> query(long userId, String symbolScope, long dueAtEpochMillis, int limit,
-                                             Function<CoreCancelAllAfterKey, CoreCancelAllAfterState> lookup) {
+    public List<CoreCancelAllAfterKey> query(long userId, String symbolScope, long dueAtEpochMillis, int limit, Function<CoreCancelAllAfterKey, CoreCancelAllAfterState> lookup) {
         CoreGuards.rejectIf(lookup == null, "cancel-all-after lookup is required");
         int boundedLimit = Math.max(1, Math.min(limit, 10_000));
         NavigableSet<TimerKey> candidates = userId == 0 ? allDue : idsByUser.get(userId);
         if (candidates == null) return List.of();
-        NavigableSet<TimerKey> dueCandidates = dueAtEpochMillis == 0
-                ? candidates : candidates.headSet(new TimerKey(dueAtEpochMillis, Long.MAX_VALUE, "\uffff"), true);
+        NavigableSet<TimerKey> dueCandidates = dueAtEpochMillis == 0 ? candidates : candidates.headSet(new TimerKey(dueAtEpochMillis, Long.MAX_VALUE, "\uffff"), true);
         List<CoreCancelAllAfterKey> result = new ArrayList<>(Math.min(boundedLimit, dueCandidates.size()));
         for (TimerKey timer : dueCandidates) {
             CoreCancelAllAfterKey key = new CoreCancelAllAfterKey(timer.userId(), timer.symbolScope());

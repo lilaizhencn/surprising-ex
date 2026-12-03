@@ -40,12 +40,8 @@ final class ShardSerializationProcessor implements ISerializationProcessor {
     @Override public void writeToJournal(OrderCommand cmd, long dSeq, boolean eob) throws IOException { delegate.writeToJournal(cmd, dSeq, eob); }
     @Override public void enableJournaling(long afterSeq, ExchangeApi api) { delegate.enableJournaling(afterSeq, api); }
     @Override public NavigableMap<Long, SnapshotDescriptor> findAllSnapshotPoints() { return delegate.findAllSnapshotPoints(); }
-    @Override public void replayJournalStep(long snapshotId, long seqFrom, long seqTo, ExchangeApi api) {
-        delegate.replayJournalStep(snapshotId, seqFrom, seqTo, api);
-    }
+    @Override public void replayJournalStep(long snapshotId, long seqFrom, long seqTo, ExchangeApi api) { delegate.replayJournalStep(snapshotId, seqFrom, seqTo, api); }
     @Override
     public long replayJournalFull(InitialStateConfiguration initialState, ExchangeApi api) { return delegate.replayJournalFull(initialState, api); }
-    @Override public void replayJournalFullAndThenEnableJouraling(InitialStateConfiguration initialState, ExchangeApi api) {
-        delegate.replayJournalFullAndThenEnableJouraling(initialState, api);
-    }
+    @Override public void replayJournalFullAndThenEnableJouraling(InitialStateConfiguration initialState, ExchangeApi api) { delegate.replayJournalFullAndThenEnableJouraling(initialState, api); }
 }

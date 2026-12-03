@@ -12,12 +12,9 @@ import org.springframework.stereotype.Repository;
 /** Affiliate aggregate persistence; no trading balance writes or online Core reads. */
 @Repository
 public class AffiliateRepository {
-  private static final String AVAILABLE_AT_EXPR =
-      "GREATEST(CASE WHEN g.first_fee_at<=p.settlement_cutoff_at THEN '-infinity'::timestamptz ELSE p.next_settlement_at END,g.first_fee_at+(%s*interval '1 hour'))";
-  private static final String LATEST_HOURS_JOIN =
-      "FROM affiliate_profiles p CROSS JOIN LATERAL(SELECT settlement_hours FROM affiliate_settings ORDER BY version DESC LIMIT 1)s WHERE p.user_id=g.beneficiary_id";
-  private static final JpaSqlOperations.RowMapper<Invitation> INVITATION_MAPPER = (r, n) ->
-      new Invitation(r.getString("token"), r.getString("inviter_id"), r.getString("target_id"),
+  private static final String AVAILABLE_AT_EXPR = "GREATEST(CASE WHEN g.first_fee_at<=p.settlement_cutoff_at THEN '-infinity'::timestamptz ELSE p.next_settlement_at END,g.first_fee_at+(%s*interval '1 hour'))";
+  private static final String LATEST_HOURS_JOIN = "FROM affiliate_profiles p CROSS JOIN LATERAL(SELECT settlement_hours FROM affiliate_settings ORDER BY version DESC LIMIT 1)s WHERE p.user_id=g.beneficiary_id";
+  private static final JpaSqlOperations.RowMapper<Invitation> INVITATION_MAPPER = (r, n) -> new Invitation(r.getString("token"), r.getString("inviter_id"), r.getString("target_id"),
           true, r.getInt("share_ppm"), r.getTimestamp("expires_at").toInstant(), r.getString("accepted_by"));
   private final JpaSqlOperations jdbc;
   public AffiliateRepository(AffiliateDatabase database) { this.jdbc = database.jdbc(); }
@@ -26,15 +23,12 @@ public class AffiliateRepository {
   public void ensureProfile(long userId, String code) {
     jdbc.update("INSERT INTO affiliate_profiles(user_id,invite_code,next_settlement_at) SELECT user_id,?,clock_timestamp()+((SELECT settlement_hours FROM affiliate_settings ORDER BY version DESC LIMIT 1)*interval '1 hour') FROM gateway_users WHERE user_id=? ON CONFLICT(user_id) DO NOTHING", code, userId);
   }
-  public void shortenInviteCodeIfLong(long userId, String shortCode) {
-    jdbc.update("UPDATE affiliate_profiles SET invite_code=? WHERE user_id=? AND length(invite_code) > 12", shortCode, userId);
-  }
+  public void shortenInviteCodeIfLong(long userId, String shortCode) { jdbc.update("UPDATE affiliate_profiles SET invite_code=? WHERE user_id=? AND length(invite_code) > 12", shortCode, userId); }
   public Profile profile(long userId) { return findProfile(userId).orElseThrow(() -> new IllegalArgumentException("用户不存在")); }
   public Optional<Profile> findProfile(long userId) { return jdbc.queryOptional("SELECT * FROM affiliate_profiles WHERE user_id=?", Profile.class, userId); }
   public Optional<Long> codeOwner(String code) { return jdbc.queryOptional("SELECT user_id FROM affiliate_profiles WHERE invite_code=?", Long.class, code); }
   public Settings settings(Instant at) {
-    return jdbc.queryOptional("SELECT * FROM affiliate_settings WHERE effective_at<=? ORDER BY version DESC LIMIT 1", Settings.class, at)
-        .orElseThrow(() -> new IllegalStateException("返佣配置尚未生效"));
+    return jdbc.queryOptional("SELECT * FROM affiliate_settings WHERE effective_at<=? ORDER BY version DESC LIMIT 1", Settings.class, at).orElseThrow(() -> new IllegalStateException("返佣配置尚未生效"));
   }
   public void settings(SettingsInput input, long actor) {
     jdbc.update("INSERT INTO affiliate_settings(referral_rate_ppm,kol_rate_ppm,settlement_hours,actor_id,reason) VALUES(?,?,?,?,?)",
@@ -83,8 +77,7 @@ public class AffiliateRepository {
           if (!r.getBoolean("present")) throw new AffiliateRelationshipException("团队历史资料不完整，核算已暂停");
           long id = r.getLong("user_id");
           Long term = JpaSqlOperations.getNullableLong(r, "term_id");
-          return new PathNode(new Node(id, r.getBoolean("enabled"), JpaSqlOperations.getNullableInt(r, "rate_ppm")),
-              term == null ? null : new TeamTerm(term, r.getLong("parent_id"), id, r.getInt("share_ppm")));
+          return new PathNode(new Node(id, r.getBoolean("enabled"), JpaSqlOperations.getNullableInt(r, "rate_ppm")), term == null ? null : new TeamTerm(term, r.getLong("parent_id"), id, r.getInt("share_ppm")));
         }, user, at, at, at, at, at, at, limit);
   }
 
@@ -101,8 +94,7 @@ public class AffiliateRepository {
     audit(actor, "TEAM_SHARE", child, "sharePpm=" + share);
   }
   public Invitation invitation(String code) {
-    return jdbc.queryOptional("SELECT * FROM affiliate_invitations WHERE token=?", INVITATION_MAPPER, code)
-        .orElseThrow(() -> new IllegalArgumentException("邀请码不存在或已失效"));
+    return jdbc.queryOptional("SELECT * FROM affiliate_invitations WHERE token=?", INVITATION_MAPPER, code).orElseThrow(() -> new IllegalArgumentException("邀请码不存在或已失效"));
   }
   public void createInvitation(String code, long inviter, Long target, int share) {
     jdbc.update("INSERT INTO affiliate_invitations(token,inviter_id,target_id,share_ppm,expires_at) VALUES(?,?,?,?,clock_timestamp()+interval '7 days')", code, inviter, target, share);

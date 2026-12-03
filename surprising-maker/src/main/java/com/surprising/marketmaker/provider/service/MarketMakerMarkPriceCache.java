@@ -22,8 +22,7 @@ public class MarketMakerMarkPriceCache {
     public boolean update(MarkPriceEvent event) {
         if (event == null || event.instrumentId() == null) return false;
         String instrumentId = event.instrumentId().trim();
-        MarkPriceEvent updated = latestBySymbol.compute(instrumentId, (ignored, current) ->
-                current == null || event.sequence() >= current.sequence() ? event : current);
+        MarkPriceEvent updated = latestBySymbol.compute(instrumentId, (ignored, current) -> current == null || event.sequence() >= current.sequence() ? event : current);
         return updated == event;
     }
     public Optional<MarkPriceEvent> latest(String instrumentId) {

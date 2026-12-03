@@ -18,9 +18,7 @@ public class AccountAeronGateway {
     public CoreResponse command(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         try {
             return requireApplied(clients.command(type, commandId, userId, payload));
-        } catch (ResultUnknownException exception) {
-            return requireApplied(awaitCommandResult(commandId, userId, type));
-        }
+        } catch (ResultUnknownException exception) { return requireApplied(awaitCommandResult(commandId, userId, type)); }
     }
     private CoreResponse awaitCommandResult(UUID commandId, long userId, CoreMessageType commandType) {
         RuntimeException last = null;
@@ -39,9 +37,7 @@ public class AccountAeronGateway {
     public CoreResponse query(CoreMessageType type, UUID queryId, byte[] payload) { return clients.query(type, queryId, 0, payload); }
     public CoreUserStateView userState(long userId) {
         CoreResponse response = clients.query(CoreMessageType.USER_STATE_QUERY, UUID.randomUUID(), userId, new byte[0]);
-        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
-            return null;
-        }
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) { return null; }
         if (response.status() != ResponseStatus.OK) { throw new AccountStateUnavailableException("Aeron user query failed: " + response.resultCode()); }
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
@@ -58,9 +54,7 @@ public class AccountAeronGateway {
         }
     }
     private static CoreResponse requireApplied(CoreResponse response) {
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new AccountCommandRejectedException(response.resultCode().name(), "Aeron command rejected: " + response.resultCode());
-        }
+        if (response.commandStatus() != ResponseStatus.APPLIED) { throw new AccountCommandRejectedException(response.resultCode().name(), "Aeron command rejected: " + response.resultCode()); }
         return response;
     }
 }

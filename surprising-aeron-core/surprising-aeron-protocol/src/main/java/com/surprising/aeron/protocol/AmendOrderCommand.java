@@ -56,8 +56,7 @@ public final class AmendOrderCommand {
     }
     boolean isCommandSlot() { return commandSlot; }
     AmendOrderCommand immutableValue() { return commandSlot ? new AmendOrderCommand(originalOrderId, replacementOrderId, newClientOrderId, rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly) : this; }
-    public AmendOrderCommand(long originalOrderId, long replacementOrderId, String newClientOrderId, Long priceTicks, Long quantitySteps,
-            CoreTimeInForce timeInForce, Boolean postOnly) {
+    public AmendOrderCommand(long originalOrderId, long replacementOrderId, String newClientOrderId, Long priceTicks, Long quantitySteps, CoreTimeInForce timeInForce, Boolean postOnly) {
         this(originalOrderId, replacementOrderId, newClientOrderId, Objects.requireNonNullElse(priceTicks, UNCHANGED_PRICE),
                 Objects.requireNonNullElse(quantitySteps, UNCHANGED_QUANTITY), timeInForce, postOnly == null ? UNCHANGED_POST_ONLY : (byte) (postOnly ? 1 : 0));
     }
@@ -73,12 +72,9 @@ public final class AmendOrderCommand {
                 && rawPriceTicks == value.rawPriceTicks && rawQuantitySteps == value.rawQuantitySteps
                 && rawPostOnly == value.rawPostOnly && timeInForce == value.timeInForce && java.util.Objects.equals(newClientOrderId, value.newClientOrderId);
     }
-    @Override public int hashCode() {
-        return java.util.Objects.hash(originalOrderId, replacementOrderId, newClientOrderId, rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly);
-    }
+    @Override public int hashCode() { return java.util.Objects.hash(originalOrderId, replacementOrderId, newClientOrderId, rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly); }
     @Override public String toString() {
-        return "AmendOrderCommand[originalOrderId=" + originalOrderId + ", replacementOrderId="
-                + replacementOrderId + ", newClientOrderId=" + newClientOrderId + ", rawPriceTicks="
+        return "AmendOrderCommand[originalOrderId=" + originalOrderId + ", replacementOrderId=" + replacementOrderId + ", newClientOrderId=" + newClientOrderId + ", rawPriceTicks="
                 + rawPriceTicks + ", rawQuantitySteps=" + rawQuantitySteps + ", timeInForce=" + timeInForce + ", rawPostOnly=" + rawPostOnly + "]";
     }
 }

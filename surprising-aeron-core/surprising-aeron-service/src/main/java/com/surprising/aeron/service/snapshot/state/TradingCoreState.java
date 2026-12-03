@@ -16,13 +16,11 @@ import java.util.TreeMap;
 /** 单个产品线的冷状态视图，用于恢复、导出和明确边界上的业务核对。 */
 public record TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users,
         Map<Long, CoreOrderState> orders, Map<String, CoreInstrument> instruments, CoreRiskState riskState, CoreTreasuryState treasuryState,
-        Map<CoreLeverageKey, Long> leverages, Map<Long, CoreAlgoOrderState> algoOrders,
-        Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers, Map<ClientOrderKey, Long> clientOrderIndex,
+        Map<CoreLeverageKey, Long> leverages, Map<Long, CoreAlgoOrderState> algoOrders, Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers, Map<ClientOrderKey, Long> clientOrderIndex,
         Map<Long, CoreTriggerOrderState> triggerOrders) {
     public TradingCoreState {
         if (productLine == null || revision < 0 || users == null || orders == null
-                || instruments == null || riskState == null || treasuryState == null || leverages == null || algoOrders == null || cancelAllAfterTimers == null
-                || triggerOrders == null) {
+                || instruments == null || riskState == null || treasuryState == null || leverages == null || algoOrders == null || cancelAllAfterTimers == null || triggerOrders == null) {
             throw new IllegalArgumentException("invalid trading core state");
         }
         Map<Long, UserAccountSnapshot> sortedUsers = StateMapSupport.freezeSorted(users);
@@ -52,16 +50,13 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         sortedTriggers.forEach((id, trigger) -> validateTrigger(productLine, sortedUsers, id, trigger));
         triggerOrders = sortedTriggers;
     }
-    public TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users, Map<Long, CoreOrderState> orders,
-                            Map<String, CoreInstrument> instruments, CoreRiskState riskState,
+    public TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users, Map<Long, CoreOrderState> orders, Map<String, CoreInstrument> instruments, CoreRiskState riskState,
                             CoreTreasuryState treasuryState, Map<CoreLeverageKey, Long> leverages, Map<Long, CoreAlgoOrderState> algoOrders,
                             Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers, Map<Long, CoreTriggerOrderState> triggerOrders) {
-        this(productLine, revision, users, orders, instruments, riskState, treasuryState,
-                leverages, algoOrders, cancelAllAfterTimers, deriveClientOrderIndex(orders), triggerOrders);
+        this(productLine, revision, users, orders, instruments, riskState, treasuryState, leverages, algoOrders, cancelAllAfterTimers, deriveClientOrderIndex(orders), triggerOrders);
     }
     public static TradingCoreState empty(ProductLine productLine) {
-        return new TradingCoreState(productLine, 0, Map.of(), Map.of(), Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(),
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        return new TradingCoreState(productLine, 0, Map.of(), Map.of(), Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
     private static void validateUser(ProductLine productLine, long userId, UserAccountSnapshot user) {
         CoreGuards.rejectIf(userId != user.userId() || user.productLine() != productLine, "user state belongs to another partition");
@@ -112,9 +107,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
                     t.side().wireCode(), SnapshotEnumCodes.encode(t.triggerType()), SnapshotEnumCodes.encode(t.triggerCondition()),
                     t.triggerPriceTicks(), t.highestPriceTicks(), t.lowestPriceTicks(), SnapshotEnumCodes.encode(t.status()),
                     t.placedOrderId(), t.triggerSequence(), t.triggeredPriceTicks(), t.updatedAtEpochMillis(), t.revision());
-            if (t.priceSource() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK) {
-                hash = CoreStateHash.mix(hash, SnapshotEnumCodes.encode(t.priceSource()));
-            }
+            if (t.priceSource() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK) { hash = CoreStateHash.mix(hash, SnapshotEnumCodes.encode(t.priceSource())); }
         }
         for (CoreMarkPriceState m : riskState.markPrices().values()) {
             hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, m.instrumentId()), m.markPriceTicks(), m.indexPriceTicks());
@@ -123,16 +116,14 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
             if (m.lastPriceTicks() > 0) hash = CoreStateHash.mix(hash, m.lastPriceTicks());
         }
         for (CoreRiskSnapshot r : riskState.snapshots().values()) {
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(hash, r.userId()), r.instrumentId()),
-                    r.positionSide().wireCode(), r.priceSequence(), r.equityUnits(), r.unrealizedPnlUnits(),
+            hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(hash, r.userId()), r.instrumentId()), r.positionSide().wireCode(), r.priceSequence(), r.equityUnits(), r.unrealizedPnlUnits(),
                     r.maintenanceMarginUnits(), r.marginRatioPpm(), SnapshotEnumCodes.encode(r.status()));
         }
         for (CoreLiquidationState l : riskState.liquidations().values()) {
             if (l.terminal()) continue;
             hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(hash, l.liquidationId(), l.userId()), l.instrumentId()),
                     l.marginMode().wireCode(), l.positionSide().wireCode(), l.triggerPriceSequence(), l.signedQuantitySteps(),
-                    l.closeQuantitySteps(), l.deficitUnits(), l.executionPriceTicks(), l.liquidationFeeRatePpm(),
-                    l.liquidationFeeUnits(), SnapshotEnumCodes.encode(l.status()), l.nextCancelOrderId());
+                    l.closeQuantitySteps(), l.deficitUnits(), l.executionPriceTicks(), l.liquidationFeeRatePpm(), l.liquidationFeeUnits(), SnapshotEnumCodes.encode(l.status()), l.nextCancelOrderId());
         }
         for (CoreRiskState.RiskScan s : riskState.scans().values()) {
             hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, s.instrumentId()), s.accountLaneId(), s.priceSequence(),
@@ -140,15 +131,12 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
                     s.triggerPriceCursor(), s.triggerOrderCursor(), s.triggerUpperId(), s.triggerMarkPriceTicks(),
                     s.triggerGeneratedAtEpochMillis(), s.triggerOcoOrderId(), s.triggerOcoCursor(), s.lastScheduledRevision(), s.laneProgress().size());
             for (RiskLaneProgress p : s.laneProgress()) {
-                hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(hash,
-                        p.lastUserId(), p.complete() ? 1 : 0, p.userId(), p.phase()), p.positionCursor()),
-                        p.reservationCursor(), p.unrealizedPnlUnits(), p.maintenanceMarginUnits(),
-                        p.isolatedMarginUnits(), p.isolatedReservationUnits(), p.userRevision(), p.marketRevision());
+                hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(hash, p.lastUserId(), p.complete() ? 1 : 0, p.userId(), p.phase()), p.positionCursor()),
+                        p.reservationCursor(), p.unrealizedPnlUnits(), p.maintenanceMarginUnits(), p.isolatedMarginUnits(), p.isolatedReservationUnits(), p.userRevision(), p.marketRevision());
             }
         }
         var sc = riskState.scanControl();
-        hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(hash,
-                riskState.nextLiquidationId(), riskState.marketRevision(), sc.version()), sc.ruleName()),
+        hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(hash, riskState.nextLiquidationId(), riskState.marketRevision(), sc.version()), sc.ruleName()),
                 sc.enabled() ? 1 : 0, sc.scanDelayMs(), sc.scanBatchSize());
         hash = CoreStateHash.mix(CoreStateHash.mix(CoreStateHash.mix(hash, sc.updatedBy()), sc.reason()), sc.updatedAtEpochMillis());
         hash = CoreStateHash.mixMap(hash, "treasuryFee", treasuryState.feeBalances());
@@ -178,22 +166,18 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         for (AssetBalance b : user.balances().values()) { hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, b.asset()), b.availableUnits(), b.lockedUnits()); }
         for (Snapshot r : user.reservations().values()) {
             if (r.remainingUnits() == 0) continue;
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(CoreStateHash.mix(
-                    CoreStateHash.mix(hash, r.orderId()), r.instrumentId()), r.kind().wireCode()), r.asset()),
+            hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(CoreStateHash.mix(CoreStateHash.mix(hash, r.orderId()), r.instrumentId()), r.kind().wireCode()), r.asset()),
                     r.reservedUnits(), r.releasedUnits(), r.consumedUnits(), r.orderQuantitySteps());
         }
         for (CorePositionState p : user.positions().values()) {
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(hash, p.instrumentId()), p.marginAsset()),
-                    p.marginMode().wireCode(), p.positionSide().wireCode(), p.signedQuantitySteps(),
+            hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(hash, p.instrumentId()), p.marginAsset()), p.marginMode().wireCode(), p.positionSide().wireCode(), p.signedQuantitySteps(),
                     p.entryPriceTicks(), p.entryValueTicks(), p.realizedPnlUnits(), p.positionMarginUnits());
         }
         return hash;
     }
     static long hashOrder(long initial, CoreOrderState o) {
-        long h = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(initial,
-                o.orderId(), SnapshotEnumCodes.encode(o.productLine()), o.userId()), o.instrumentId()),
-                o.side().wireCode(), o.priceTicks(), o.matchingPriceTicks(), o.quantitySteps(),
-                o.executedQuantitySteps(), o.remainingQuantitySteps(), o.reduceOnly() ? 1 : 0,
+        long h = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(initial, o.orderId(), SnapshotEnumCodes.encode(o.productLine()), o.userId()), o.instrumentId()),
+                o.side().wireCode(), o.priceTicks(), o.matchingPriceTicks(), o.quantitySteps(), o.executedQuantitySteps(), o.remainingQuantitySteps(), o.reduceOnly() ? 1 : 0,
                 o.marginMode().wireCode(), o.positionSide().wireCode(), o.orderType().wireCode(), o.timeInForce().wireCode(), o.postOnly() ? 1 : 0);
         return CoreStateHash.mixAll(CoreStateHash.mix(h, o.clientOrderId()), o.commandId().getMostSignificantBits(), o.commandId().getLeastSignificantBits(),
                 o.makerFeeRatePpm(), o.takerFeeRatePpm(), o.cumulativeFeeUnits(), o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(),

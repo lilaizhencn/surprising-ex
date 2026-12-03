@@ -20,8 +20,7 @@ public final class OrderCommandRejectedException extends RuntimeException {
             case POSITION_MODE_SWITCH_BLOCKED -> "Close positions and cancel open orders before changing position mode.";
             case POSITION_NOT_FOUND -> "The position is no longer open. Refresh and try again.";
             case ORDER_NOT_FOUND, ENTITY_NOT_FOUND -> "The requested order or record is no longer available.";
-            case MARK_PRICE_NOT_FOUND, MARK_PRICE_MISSING, MARK_PRICE_UNAVAILABLE, STALE_MARK_PRICE ->
-                    "A current reference price is unavailable. Please try again shortly.";
+            case MARK_PRICE_NOT_FOUND, MARK_PRICE_MISSING, MARK_PRICE_UNAVAILABLE, STALE_MARK_PRICE -> "A current reference price is unavailable. Please try again shortly.";
             case LIFECYCLE_IN_PROGRESS -> "Settlement is in progress. Please try again shortly.";
             default -> "The request could not be completed. Refresh your account and check the requested settings.";
         };

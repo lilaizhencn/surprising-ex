@@ -36,10 +36,8 @@ public final class CoreAdlQueryCodec {
         int count = r.count("ADL candidate", 1000);
         List<CoreAdlCandidateView> result = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            result.add(new CoreAdlCandidateView(r.longValue(), r.text(), r.text(),
-                    CoreMarginMode.fromWireCode(r.intValue()), CorePositionSide.fromWireCode(r.intValue()),
-                    r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(),
-                    r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue()));
+            result.add(new CoreAdlCandidateView(r.longValue(), r.text(), r.text(), CoreMarginMode.fromWireCode(r.intValue()), CorePositionSide.fromWireCode(r.intValue()),
+                    r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue(), r.longValue()));
         }
         r.requireConsumed();
         return List.copyOf(result);

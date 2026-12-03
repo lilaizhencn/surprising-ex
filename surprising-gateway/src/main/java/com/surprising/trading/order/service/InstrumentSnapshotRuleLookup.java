@@ -25,10 +25,8 @@ public class InstrumentSnapshotRuleLookup {
     }
     private InstrumentRule toRule(InstrumentResponse value) {
         return new InstrumentRule(Integer.toString(value.instrumentId()), value.changeId(), value.status().name(), value.instrumentType(),
-                value.contractType(), value.baseAsset(), value.quoteAsset(), value.settleAsset(),
-                value.supportedOrderTypes() == null ? Set.of() : Set.copyOf(value.supportedOrderTypes()),
-                value.supportedTimeInForce() == null ? Set.of() : Set.copyOf(value.supportedTimeInForce()),
-                value.marketOrderEnabled(), value.postOnlyEnabled(), value.reduceOnlyEnabled(),
+                value.contractType(), value.baseAsset(), value.quoteAsset(), value.settleAsset(), value.supportedOrderTypes() == null ? Set.of() : Set.copyOf(value.supportedOrderTypes()),
+                value.supportedTimeInForce() == null ? Set.of() : Set.copyOf(value.supportedTimeInForce()), value.marketOrderEnabled(), value.postOnlyEnabled(), value.reduceOnlyEnabled(),
                 value.quantityStepUnits(), value.minQuantitySteps(), value.maxQuantitySteps(),
                 value.minNotionalUnits(), value.maxNotionalUnits(), value.notionalMultiplierUnits(), value.maxLeveragePpm(), value.initialMarginRatePpm());
     }

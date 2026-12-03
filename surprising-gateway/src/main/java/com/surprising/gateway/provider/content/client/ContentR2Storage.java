@@ -26,8 +26,7 @@ public class ContentR2Storage {
     public ContentR2Storage(ContentMediaProperties properties) {
         this.properties = properties;
         URI base = URI.create(properties.publicBaseUrl());
-        if (!"https".equals(base.getScheme()) || !"ex-cdn.tokdou.com".equals(base.getHost()) || base.getUserInfo()!=null
-                || base.getPort()!=-1 || !(base.getPath().isEmpty() || base.getPath().equals("/"))
+        if (!"https".equals(base.getScheme()) || !"ex-cdn.tokdou.com".equals(base.getHost()) || base.getUserInfo()!=null || base.getPort()!=-1 || !(base.getPath().isEmpty() || base.getPath().equals("/"))
                 || base.getQuery()!=null || base.getFragment()!=null || !"surprising-ex-public".equals(properties.bucket()))
             throw new IllegalArgumentException("public content CDN configuration is incomplete");
         publicBase = properties.publicBaseUrl().replaceAll("/+$", "");
@@ -40,13 +39,10 @@ public class ContentR2Storage {
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(properties.accessKeyId(),properties.secretAccessKey())))
                 .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(120)).apiCallAttemptTimeout(Duration.ofSeconds(60))).build();
     }
-    public void requireAvailable() {
-        if (client==null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Article media upload is unavailable. Please try again later.");
-    }
+    public void requireAvailable() { if (client==null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Article media upload is unavailable. Please try again later."); }
     public void put(String key, String type, Path path) {
         requireAvailable(); requireKey(key);
-        client.putObject(PutObjectRequest.builder().bucket(properties.bucket()).key(key).contentType(type)
-                .cacheControl("public,max-age=31536000,immutable").build(),RequestBody.fromFile(path));
+        client.putObject(PutObjectRequest.builder().bucket(properties.bucket()).key(key).contentType(type).cacheControl("public,max-age=31536000,immutable").build(),RequestBody.fromFile(path));
     }
     public void delete(String key) {
         requireAvailable(); requireKey(key);

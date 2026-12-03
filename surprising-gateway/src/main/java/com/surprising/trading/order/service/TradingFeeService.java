@@ -22,8 +22,7 @@ public class TradingFeeService {
     private final TradingOrderProperties properties;
     private final FeePolicyCoreImporter coreImporter;
     @org.springframework.beans.factory.annotation.Autowired
-    public TradingFeeService(OrderFeeRepository orderFeeRepository, InstrumentSnapshotRuleLookup instrumentRuleLookup,
-                             OrderFeeSnapshotLookup feeSnapshotLookup, FeeScheduleEventPublisher eventPublisher,
+    public TradingFeeService(OrderFeeRepository orderFeeRepository, InstrumentSnapshotRuleLookup instrumentRuleLookup, OrderFeeSnapshotLookup feeSnapshotLookup, FeeScheduleEventPublisher eventPublisher,
                              FeeScheduleSnapshotCache feeScheduleSnapshotCache, TradingOrderProperties properties, FeePolicyCoreImporter coreImporter) {
         this.orderFeeRepository = orderFeeRepository;
         this.instrumentRuleLookup = instrumentRuleLookup;
@@ -33,20 +32,16 @@ public class TradingFeeService {
         this.properties = properties;
         this.coreImporter = coreImporter;
     }
-    public EffectiveTradingFeeResponse effectiveFee(long userId, String instrumentId, long instrumentChangeId) {
-        return effectiveFee(userId, instrumentId, instrumentChangeId, null);
-    }
+    public EffectiveTradingFeeResponse effectiveFee(long userId, String instrumentId, long instrumentChangeId) { return effectiveFee(userId, instrumentId, instrumentChangeId, null); }
     public EffectiveTradingFeeResponse effectiveFee(long userId, String instrumentId, long instrumentChangeId, ProductLine productLine) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalizedSymbol = instrumentId;
         long resolvedVersion = instrumentChangeId > 0 ? instrumentChangeId : currentVersion(normalizedSymbol);
         Instant now = Instant.now();
-        OrderFeeSnapshot snapshot = (feeSnapshotLookup == null ? java.util.Optional.<OrderFeeSnapshot>empty()
-                : feeSnapshotLookup.lookup(productLine, userId, normalizedSymbol, resolvedVersion, now))
+        OrderFeeSnapshot snapshot = (feeSnapshotLookup == null ? java.util.Optional.<OrderFeeSnapshot>empty() : feeSnapshotLookup.lookup(productLine, userId, normalizedSymbol, resolvedVersion, now))
                 .orElseThrow(() -> new IllegalStateException("fee schedule unavailable"));
         Guards.rejectStateIf(productLine != null && snapshot.productLine() != productLine, "fee schedule unavailable for productLine: " + productLine);
-        return new EffectiveTradingFeeResponse(userId, snapshot.productLine(), normalizedSymbol, resolvedVersion,
-                snapshot.makerFeeRatePpm(), snapshot.takerFeeRatePpm(), snapshot.source(), now);
+        return new EffectiveTradingFeeResponse(userId, snapshot.productLine(), normalizedSymbol, resolvedVersion, snapshot.makerFeeRatePpm(), snapshot.takerFeeRatePpm(), snapshot.source(), now);
     }
     public FeeScheduleResponse upsertSchedule(FeeScheduleUpsertRequest request) {
         validateSchedulePolicy(request);
@@ -55,12 +50,10 @@ public class TradingFeeService {
         Guards.rejectIf(feeScheduleId <= 0, "feeScheduleId must be positive");
         Instant now = Instant.now();
         FeeScheduleResponse previous = feeScheduleSnapshotCache == null ? null : feeScheduleSnapshotCache.find(request.productLine(), feeScheduleId).orElse(null);
-        FeeScheduleResponse response = new FeeScheduleResponse(feeScheduleId, request.productLine(), request.userId(),
-                request.instrumentId(), request.makerFeeRatePpm(), request.takerFeeRatePpm(),
+        FeeScheduleResponse response = new FeeScheduleResponse(feeScheduleId, request.productLine(), request.userId(), request.instrumentId(), request.makerFeeRatePpm(), request.takerFeeRatePpm(),
                 request.sourceType() == null ? com.surprising.trading.api.model.TradingApiModels.FeeScheduleSourceType.USER_OVERRIDE
                         : request.sourceType(), request.tierCode(), request.reason(), request.status() == null ? FeeScheduleStatus.ACTIVE : request.status(),
-                request.effectiveTime() == null ? now : request.effectiveTime(), request.expireTime(),
-                previous == null || previous.createdAt() == null ? now : previous.createdAt(), now);
+                request.effectiveTime() == null ? now : request.effectiveTime(), request.expireTime(), previous == null || previous.createdAt() == null ? now : previous.createdAt(), now);
         Guards.rejectStateIf(eventPublisher == null, "费率事件发布器未配置");
         eventPublisher.publish(response);
         coreImporter.importPolicy(response);
@@ -73,10 +66,8 @@ public class TradingFeeService {
         FeeScheduleResponse current = feeScheduleSnapshotCache == null ? null : feeScheduleSnapshotCache.find(productLine, feeScheduleId).orElse(null);
         Guards.rejectStateIf(current == null, "fee schedule not found in JVM snapshot: " + feeScheduleId);
         if (current.status() == FeeScheduleStatus.DISABLED) { return current; }
-        FeeScheduleResponse response = new FeeScheduleResponse(current.feeScheduleId(), current.productLine(),
-                current.userId(), current.instrumentId(), current.makerFeeRatePpm(), current.takerFeeRatePpm(),
-                current.sourceType(), current.tierCode(), current.reason(), FeeScheduleStatus.DISABLED,
-                current.effectiveTime(), current.expireTime(), current.createdAt(), Instant.now());
+        FeeScheduleResponse response = new FeeScheduleResponse(current.feeScheduleId(), current.productLine(), current.userId(), current.instrumentId(), current.makerFeeRatePpm(), current.takerFeeRatePpm(),
+                current.sourceType(), current.tierCode(), current.reason(), FeeScheduleStatus.DISABLED, current.effectiveTime(), current.expireTime(), current.createdAt(), Instant.now());
         Guards.rejectStateIf(eventPublisher == null, "费率事件发布器未配置");
         eventPublisher.publish(response);
         coreImporter.importPolicy(response);

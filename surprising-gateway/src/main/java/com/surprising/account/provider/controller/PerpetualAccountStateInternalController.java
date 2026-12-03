@@ -26,27 +26,20 @@ public class PerpetualAccountStateInternalController {
             var state = aeron.userState(userId);
             Guards.rejectStateIf(state == null || state.productLine() != productLine, "Aeron user state does not exist for product line");
             Instant now = Instant.now();
-            var balances = state.balances().stream().map(value -> new PerpetualAccountStateUpdatedEvent.Balance(
-                    value.asset(), value.availableUnits(), value.lockedUnits())).toList();
-            var positions = state.positions().stream().map(value -> new PerpetualAccountStateUpdatedEvent.Position(
-                    value.instrumentId(), MarginMode.valueOf(value.marginMode().name()),
-                    PositionSide.valueOf(value.positionSide().name()), value.signedQuantitySteps(),
-                    value.entryPriceTicks(), value.entryValueTicks(), value.realizedPnlUnits(), now)).toList();
-            var margins = state.positions().stream().map(value -> new PerpetualAccountStateUpdatedEvent.PositionMargin(
-                    value.instrumentId(), value.marginAsset(), MarginMode.valueOf(value.marginMode().name()),
+            var balances = state.balances().stream().map(value -> new PerpetualAccountStateUpdatedEvent.Balance(value.asset(), value.availableUnits(), value.lockedUnits())).toList();
+            var positions = state.positions().stream().map(value -> new PerpetualAccountStateUpdatedEvent.Position(value.instrumentId(), MarginMode.valueOf(value.marginMode().name()),
+                    PositionSide.valueOf(value.positionSide().name()), value.signedQuantitySteps(), value.entryPriceTicks(), value.entryValueTicks(), value.realizedPnlUnits(), now)).toList();
+            var margins = state.positions().stream().map(value -> new PerpetualAccountStateUpdatedEvent.PositionMargin(value.instrumentId(), value.marginAsset(), MarginMode.valueOf(value.marginMode().name()),
                     PositionSide.valueOf(value.positionSide().name()), value.positionMarginUnits())).toList();
             var locks = state.reservations().stream().collect(java.util.stream.Collectors.groupingBy(CoreReservationView::asset, java.util.TreeMap::new,
-                    java.util.stream.Collectors.summingLong(value -> Math.subtractExact(value.reservedUnits(),
-                            Math.addExact(value.releasedUnits(), value.consumedUnits())))))
+                    java.util.stream.Collectors.summingLong(value -> Math.subtractExact(value.reservedUnits(), Math.addExact(value.releasedUnits(), value.consumedUnits())))))
                     .entrySet().stream().map(entry -> new PerpetualAccountStateUpdatedEvent.OrderLock(entry.getKey(), entry.getValue())).toList();
             long revision = Math.max(1L, state.revision());
             return new PerpetualAccountStateUpdatedEvent(PerpetualAccountStateUpdatedEvent.CURRENT_SCHEMA_VERSION, revision, revision, productLine, userId,
                     accountType(productLine).name(), balances, List.of(), positions, margins, locks, PositionMode.valueOf(state.positionMode().name()), now);
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage(), exception);
-        } catch (IllegalStateException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception);
-        }
+        } catch (IllegalStateException exception) { throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception); }
     }
     @PostMapping("/perpetual-state/recover")
     public PerpetualAccountStateUpdatedEvent recover(@RequestParam("productLine") ProductLine productLine,

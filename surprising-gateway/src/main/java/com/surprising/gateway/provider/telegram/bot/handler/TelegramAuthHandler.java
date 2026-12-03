@@ -4,8 +4,9 @@ import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandl
 import com.surprising.gateway.provider.auth.service.TelegramIdentityService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.*;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,8 +20,7 @@ public class TelegramAuthHandler {
     private final TelegramI18nService i18n;
     private final TelegramBotSecurityService securityService;
     private final ConcurrentHashMap<Long, Long> languageLoadedAt = new ConcurrentHashMap<>();
-    public TelegramAuthHandler(TelegramIdentityService identities, TelegramBotClient botClient,
-                               TelegramBotProperties properties, TelegramI18nService i18n, TelegramBotSecurityService securityService) {
+    public TelegramAuthHandler(TelegramIdentityService identities, TelegramBotClient botClient, TelegramBotProperties properties, TelegramI18nService i18n, TelegramBotSecurityService securityService) {
         this.identities = identities;
         this.botClient = botClient;
         this.properties = properties;
@@ -69,8 +69,7 @@ public class TelegramAuthHandler {
         return kb(row(cb(i18n.t("menu.btn.assets", loc), "menu:assets"), cb(i18n.t("menu.btn.positions", loc), "menu:positions")),
                 row(cb(i18n.t("menu.btn.market", loc), "menu:market"), cb(i18n.t("menu.btn.orders", loc), "menu:orders"), cb(i18n.t("menu.btn.trade", loc), "menu:trade")),
                 row(cb(i18n.t("menu.btn.deposit", loc), "menu:deposit"), cb(i18n.t("menu.btn.withdraw", loc), "menu:withdraw"), cb(i18n.t("menu.btn.transfer", loc), "menu:transfer")),
-                row(cb(i18n.t("menu.btn.kol", loc), "kol:dashboard"), cb(i18n.t("menu.btn.settings", loc), "menu:settings")),
-                row(webApp(i18n.t("menu.open_miniapp_btn", loc), properties.getWebappUrl())));
+                row(cb(i18n.t("menu.btn.kol", loc), "kol:dashboard"), cb(i18n.t("menu.btn.settings", loc), "menu:settings")), row(webApp(i18n.t("menu.open_miniapp_btn", loc), properties.getWebappUrl())));
     }
     private TelegramKeyboardButton btn(Locale loc, String key) { return TelegramKeyboardButton.text(i18n.t(key, loc)); }
     private static String escapeHtml(String text) {

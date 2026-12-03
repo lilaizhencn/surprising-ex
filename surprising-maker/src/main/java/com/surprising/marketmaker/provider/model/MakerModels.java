@@ -15,9 +15,7 @@ public final class MakerModels {
     /** One third-party taker print, already scaled into this instrument's ticks and steps. */
     public record ExternalTrade(String tradeId, OrderSide takerSide, long priceTicks, long quantitySteps, Instant receivedAt) {
         public ExternalTrade {
-            if (takerSide == null || priceTicks <= 0 || quantitySteps <= 0 || receivedAt == null) {
-                throw new IllegalArgumentException("external trade requires a side, price, quantity and time");
-            }
+            if (takerSide == null || priceTicks <= 0 || quantitySteps <= 0 || receivedAt == null) { throw new IllegalArgumentException("external trade requires a side, price, quantity and time"); }
         }
     }
 
@@ -26,16 +24,13 @@ public final class MakerModels {
     }
 
     /** YAML-initialized, process-local administrator-owned strategy, including identity and all per-strategy quote parameters. */
-    public record MarketMakerStrategyDefinition(String strategyId, ProductLine productLine, boolean enabled,
-            List<Long> accountIds, List<String> instrumentIds, long baseQuantitySteps, MarginMode marginMode,
-            long spreadTicks, long levelSpacingTicks, long maxInventorySteps, long maxInventorySkewPpm,
-            int orderLevels, long initialAnchorPriceTicks, long version) {
+    public record MarketMakerStrategyDefinition(String strategyId, ProductLine productLine, boolean enabled, List<Long> accountIds, List<String> instrumentIds, long baseQuantitySteps, MarginMode marginMode,
+            long spreadTicks, long levelSpacingTicks, long maxInventorySteps, long maxInventorySkewPpm, int orderLevels, long initialAnchorPriceTicks, long version) {
         public MarketMakerStrategyDefinition {
             if (strategyId == null || !strategyId.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}"))
                 throw new IllegalArgumentException("strategyId must contain 1-64 letters, digits, underscores or hyphens");
             Guards.rejectIf(productLine == null || marginMode == null, "productLine and marginMode are required");
-            if (Guards.isEmpty(accountIds) || accountIds.size() > 64 || accountIds.stream().anyMatch(id -> id == null || id <= 0)
-                    || accountIds.stream().distinct().count() != accountIds.size())
+            if (Guards.isEmpty(accountIds) || accountIds.size() > 64 || accountIds.stream().anyMatch(id -> id == null || id <= 0) || accountIds.stream().distinct().count() != accountIds.size())
                 throw new IllegalArgumentException("accountIds requires 1-64 unique positive account IDs");
             if (Guards.isEmpty(instrumentIds) || instrumentIds.size() > 64 || instrumentIds.stream().anyMatch(id -> id == null || !id.matches("[1-9][0-9]{0,9}"))
                     || instrumentIds.stream().distinct().count() != instrumentIds.size())
@@ -43,8 +38,7 @@ public final class MakerModels {
             instrumentIds.forEach(com.surprising.product.api.utils.InstrumentIds::parse);
             accountIds = List.copyOf(accountIds);
             instrumentIds = List.copyOf(instrumentIds);
-            if (baseQuantitySteps <= 0 || spreadTicks < 0 || levelSpacingTicks < 0 || maxInventorySteps < 0
-                    || maxInventorySkewPpm < 0 || maxInventorySkewPpm > 1_000_000 || orderLevels < 1
+            if (baseQuantitySteps <= 0 || spreadTicks < 0 || levelSpacingTicks < 0 || maxInventorySteps < 0 || maxInventorySkewPpm < 0 || maxInventorySkewPpm > 1_000_000 || orderLevels < 1
                     || orderLevels > 50 || initialAnchorPriceTicks < 0 || version < 0)
                 throw new IllegalArgumentException("invalid maker quantity, spread, inventory, levels or version");
         }
@@ -63,10 +57,8 @@ public final class MakerModels {
     }
     public record ReferenceOrderBookLevel(long priceTicks, long quantitySteps) {
     }
-    public record ReferenceOrderBookSnapshot(String source, String transport, String instrumentId, List<ReferenceOrderBookLevel> bids,
-            List<ReferenceOrderBookLevel> asks, Instant receivedAt) {
-        public ReferenceOrderBookSnapshot(String source, String instrumentId, List<ReferenceOrderBookLevel> bids,
-                                          List<ReferenceOrderBookLevel> asks, Instant receivedAt) {
+    public record ReferenceOrderBookSnapshot(String source, String transport, String instrumentId, List<ReferenceOrderBookLevel> bids, List<ReferenceOrderBookLevel> asks, Instant receivedAt) {
+        public ReferenceOrderBookSnapshot(String source, String instrumentId, List<ReferenceOrderBookLevel> bids, List<ReferenceOrderBookLevel> asks, Instant receivedAt) {
             this(source, "REST", instrumentId, bids, asks, receivedAt);
         }
         public ReferenceOrderBookSnapshot {
@@ -91,8 +83,7 @@ public final class MakerModels {
     }
     public record StrategyConfigOverride(String strategyId, ProductLine productLine, Boolean enabled, Long baseQuantitySteps,
                                          MarginMode marginMode, Long spreadTicks, Long levelSpacingTicks, Long maxInventorySteps,
-                                         Long maxInventorySkewPpm, Integer orderLevels, String updatedByAdminUserId, String reason,
-                                         Instant updatedAt, long version) {
+                                         Long maxInventorySkewPpm, Integer orderLevels, String updatedByAdminUserId, String reason, Instant updatedAt, long version) {
         public boolean hasParameterOverride() {
             return enabled != null || baseQuantitySteps != null || marginMode != null || spreadTicks != null || levelSpacingTicks != null
                     || maxInventorySteps != null || maxInventorySkewPpm != null || orderLevels != null;

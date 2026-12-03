@@ -58,9 +58,7 @@ public final class CommittedTradingActivityCapture {
                     t.positions, t.users.size(), t.longs, t.shorts, t.longQuantity, t.shortQuantity)));
             instruments.sort(Comparator.comparing(CommittedTradingActivity.Instrument::instrumentId));
             return new CommittedTradingActivity(counts[0], users.size(), counts[1], counts[2], counts[3], List.copyOf(instruments));
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     private static final class Totals {
         long orders, positions, longs, shorts;

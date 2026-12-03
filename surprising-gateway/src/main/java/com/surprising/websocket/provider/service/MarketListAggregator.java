@@ -7,8 +7,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.SubscriptionTopic;
 import com.surprising.websocket.api.model.WsApiModels.WsChannel;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -84,8 +83,7 @@ public final class MarketListAggregator {
         for (var entry : spotTicks.entrySet()) {
             long[] factors = encoding.get(entry.getKey());
             if (factors == null) continue;
-            BigDecimal price = BigDecimal.valueOf(entry.getValue()).multiply(BigDecimal.valueOf(factors[0]))
-                    .divide(BigDecimal.valueOf(factors[1]), PRICE_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
+            BigDecimal price = BigDecimal.valueOf(entry.getValue()).multiply(BigDecimal.valueOf(factors[0])).divide(BigDecimal.valueOf(factors[1]), PRICE_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
             if (price.signum() > 0) prices.put(entry.getKey(), price.toPlainString());
             spotTicks.remove(entry.getKey(), entry.getValue());
         }

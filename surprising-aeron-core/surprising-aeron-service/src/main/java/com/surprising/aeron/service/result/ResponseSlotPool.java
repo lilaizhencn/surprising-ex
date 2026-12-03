@@ -44,9 +44,7 @@ public final class ResponseSlotPool {
         }
 }
     public ResponseSlotPool() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()); }
-    public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
-        this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES);
-    }
+    public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) { this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES); }
     private static int defaultSlotCount(int configuredWindow) {
         int required = Math.max(DEFAULT_SLOT_COUNT, Math.max(64, configuredWindow) + 256);
         int slots = DEFAULT_SLOT_COUNT;

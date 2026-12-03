@@ -18,10 +18,8 @@ public final class ApiKeyModels {
     }
     public record CreatedApiKey(ApiKeyView apiKey, String secret) {
     }
-    public record ApiKeyView(String apiKey, String label, String permissions, String status,
-                             List<String> ipAllowlist, Instant createdAt, Instant lastUsedAt, Instant revokedAt, Long userId) {
-        public ApiKeyView(String apiKey, String label, String permissions, String status,
-                          List<String> ipAllowlist, Instant createdAt, Instant lastUsedAt, Instant revokedAt) {
+    public record ApiKeyView(String apiKey, String label, String permissions, String status, List<String> ipAllowlist, Instant createdAt, Instant lastUsedAt, Instant revokedAt, Long userId) {
+        public ApiKeyView(String apiKey, String label, String permissions, String status, List<String> ipAllowlist, Instant createdAt, Instant lastUsedAt, Instant revokedAt) {
             this(apiKey, label, permissions, status, ipAllowlist, createdAt, lastUsedAt, revokedAt, null);
         }
     }

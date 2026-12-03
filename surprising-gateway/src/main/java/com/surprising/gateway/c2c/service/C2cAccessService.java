@@ -72,8 +72,7 @@ public class C2cAccessService {
         if (!accepted) throw C2cProblem.conflict("请完成邮箱与已绑定验证器的安全验证");
     }
     public void verifySettings(JwtPrincipal user, String emailCode, String totpCode) {
-        boolean accepted = Boolean.TRUE.equals(verification.execute(transaction ->
-                security.verify(user.userId(), "SECURITY_SETTINGS", emailCode, totpCode, Instant.now())));
+        boolean accepted = Boolean.TRUE.equals(verification.execute(transaction -> security.verify(user.userId(), "SECURITY_SETTINGS", emailCode, totpCode, Instant.now())));
         if (!accepted) throw C2cProblem.conflict("请完成本次安全设置验证");
     }
 }

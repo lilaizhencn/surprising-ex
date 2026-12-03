@@ -7,18 +7,14 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.nio.file.*;
+import java.security.*;
 import java.util.*;
 import java.util.stream.*;
 
 final class FundsReconciliation {
     private static final byte[] EMPTY_HASH = new byte[32];
-    private static final Set<Metric> ACCOUNT_METRICS = EnumSet.of(Metric.AVAILABLE, Metric.LOCKED, Metric.RESERVATION,
-            Metric.POSITION_QUANTITY, Metric.POSITION_MARGIN, Metric.REALIZED_PNL);
+    private static final Set<Metric> ACCOUNT_METRICS = EnumSet.of(Metric.AVAILABLE, Metric.LOCKED, Metric.RESERVATION, Metric.POSITION_QUANTITY, Metric.POSITION_MARGIN, Metric.REALIZED_PNL);
     private static final Set<Metric> TREASURY_METRICS = EnumSet.of(Metric.TREASURY_FEES, Metric.TREASURY_INSURANCE, Metric.TREASURY_DEFICIT,
             Metric.TREASURY_LIQUIDATION_FEES, Metric.TREASURY_FUNDING_RESIDUAL, Metric.TREASURY_ROUNDING_RESIDUAL, Metric.TREASURY_CLEARING_PNL);
     private static final Set<Metric> FLOW_METRICS = EnumSet.of(Metric.FEE, Metric.FUNDING, Metric.LIQUIDATION, Metric.INSURANCE, Metric.ADL);
@@ -138,8 +134,7 @@ final class FundsReconciliation {
                 Metric metric = purpose == CoreLiquidationWorkView.Purpose.INSURANCE ? Metric.LIQUIDATION_INSURANCE : Metric.LIQUIDATION_ADL;
                 merge(progress.liquidation, new StateKey(Role.TREASURY, 0, asset, "-", metric), resolution.deficitUnits());
                 merge(progress.funds, asset, resolution.deficitUnits());
-                progress.stateHash = chained(progress.stateHash, CoreLiquidationWorkCodec.encodeWork(
-                        new CoreLiquidationWorkView(config.productLine, 0, true, null, List.of(), List.of(resolution))));
+                progress.stateHash = chained(progress.stateHash, CoreLiquidationWorkCodec.encodeWork(new CoreLiquidationWorkView(config.productLine, 0, true, null, List.of(), List.of(resolution))));
             }
             CoreGuards.rejectStateIf(page.nextCursorLiquidationId() < lastResolutionId, "liquidation cursor precedes page data purpose=" + purpose);
             progress.liquidationPages = Math.incrementExact(progress.liquidationPages);
@@ -190,8 +185,7 @@ final class FundsReconciliation {
     }
     private static byte[] canonicalQuery(String type, long id, byte[] data) {
         byte[] name = type.getBytes(StandardCharsets.UTF_8);
-        return ByteBuffer.allocate(Integer.BYTES + name.length + Long.BYTES + Integer.BYTES + data.length)
-                .putInt(name.length).put(name).putLong(id).putInt(data.length).put(data).array();
+        return ByteBuffer.allocate(Integer.BYTES + name.length + Long.BYTES + Integer.BYTES + data.length).putInt(name.length).put(name).putLong(id).putInt(data.length).put(data).array();
     }
     private static byte[] chained(byte[] previous, byte[] value) {
         MessageDigest digest = sha256();
@@ -212,9 +206,7 @@ final class FundsReconciliation {
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
-        }
+        } catch (NoSuchAlgorithmException exception) { throw new IllegalStateException("SHA-256 is unavailable", exception); }
     }
     private static String hex(byte[] bytes) { return java.util.HexFormat.of().formatHex(bytes); }
     private static byte[] unhex(String value) {
@@ -227,9 +219,7 @@ final class FundsReconciliation {
         return value.trim().toUpperCase(Locale.ROOT);
     }
     private static <K> void merge(Map<K, Long> values, K key, long amount) { values.merge(key, amount, Math::addExact); }
-    private static <K> void putUnique(Map<K, Long> values, K key, long amount) {
-        CoreGuards.rejectStateIf(values.putIfAbsent(key, amount) != null, "duplicate state key " + key);
-    }
+    private static <K> void putUnique(Map<K, Long> values, K key, long amount) { CoreGuards.rejectStateIf(values.putIfAbsent(key, amount) != null, "duplicate state key " + key); }
     interface QueryGateway {
         CoreResponse query(CoreMessageType type, long userId, byte[] payload);
     }
@@ -252,8 +242,7 @@ final class FundsReconciliation {
             return hex(digest.digest());
         }
     }
-    record Result(long userCount, long makerCount, int liquidationPages, long coreStateHash,
-                  String stateHash, String fundsHash, long fundsDifference, Set<String> assets) {}
+    record Result(long userCount, long makerCount, int liquidationPages, long coreStateHash, String stateHash, String fundsHash, long fundsDifference, Set<String> assets) {}
     enum Role {
         USER, MAKER, TREASURY
     }
@@ -299,9 +288,7 @@ final class FundsReconciliation {
             });
             values.forEach((key, amount) -> {
                 if (key.role != Role.TREASURY) coverage.add(new AccountKey(key.role, key.userId));
-                if (ACCOUNT_METRICS.contains(key.metric)) {
-                    accountIndex.computeIfAbsent(new AccountKey(key.role, key.userId), ignored -> new HashMap<>()).put(key, amount);
-                }
+                if (ACCOUNT_METRICS.contains(key.metric)) { accountIndex.computeIfAbsent(new AccountKey(key.role, key.userId), ignored -> new HashMap<>()).put(key, amount); }
             });
             Map<AccountKey, Map<StateKey, Long>> immutableIndex = new HashMap<>();
             accountIndex.forEach((key, state) -> immutableIndex.put(key, Map.copyOf(state)));
@@ -324,9 +311,7 @@ final class FundsReconciliation {
                 String line;
                 int lineNumber = 0;
                 while ((line = reader.readLine()) != null) { lineNumber++; parseLine(values, line, lineNumber); }
-            } catch (IOException exception) {
-                throw new IllegalStateException("failed to read ledger " + path, exception);
-            }
+            } catch (IOException exception) { throw new IllegalStateException("failed to read ledger " + path, exception); }
             return completed(values);
         }
         static Ledger parse(List<String> lines) {
@@ -369,9 +354,7 @@ final class FundsReconciliation {
                 throw malformed(lineNumber, "Treasury metric requires TREASURY role");
             }
         }
-        private static IllegalArgumentException malformed(int lineNumber, String reason) {
-            return new IllegalArgumentException("invalid ledger line " + lineNumber + ": " + reason);
-        }
+        private static IllegalArgumentException malformed(int lineNumber, String reason) { return new IllegalArgumentException("invalid ledger line " + lineNumber + ": " + reason); }
         Map<StateKey, Long> accountState(Role role, long userId) { return accounts.getOrDefault(new AccountKey(role, userId), Map.of()); }
         Map<StateKey, Long> treasuryState() {
             Map<StateKey, Long> result = new HashMap<>();
@@ -395,8 +378,7 @@ final class FundsReconciliation {
                 long amount = entry.getValue();
                 if (key.metric == Metric.AVAILABLE || key.metric == Metric.LOCKED || key.metric == Metric.TREASURY_FEES || key.metric == Metric.TREASURY_INSURANCE
                         || key.metric == Metric.TREASURY_LIQUIDATION_FEES || key.metric == Metric.TREASURY_FUNDING_RESIDUAL
-                        || key.metric == Metric.TREASURY_ROUNDING_RESIDUAL || key.metric == Metric.TREASURY_CLEARING_PNL
-                        || key.metric == Metric.LIQUIDATION_INSURANCE || key.metric == Metric.LIQUIDATION_ADL) {
+                        || key.metric == Metric.TREASURY_ROUNDING_RESIDUAL || key.metric == Metric.TREASURY_CLEARING_PNL || key.metric == Metric.LIQUIDATION_INSURANCE || key.metric == Metric.LIQUIDATION_ADL) {
                     total = Math.addExact(total, amount);
                 } else if (key.metric == Metric.TREASURY_DEFICIT) {
                     total = Math.subtractExact(total, amount);
@@ -443,9 +425,7 @@ final class FundsReconciliation {
                 try {
                     start = Long.parseLong(fields[0]);
                     end = Long.parseLong(fields[1]);
-                } catch (NumberFormatException exception) {
-                    throw new IllegalArgumentException("invalid user range: " + value, exception);
-                }
+                } catch (NumberFormatException exception) { throw new IllegalArgumentException("invalid user range: " + value, exception); }
                 CoreGuards.rejectIf(start <= 0 || end <= start, "invalid user range: " + value);
                 ranges.add(new Range(start, end));
             }
@@ -482,9 +462,7 @@ final class FundsReconciliation {
             }
             return false;
         }
-        String canonical() {
-            return ranges.stream().map(range -> range.start + ":" + range.endExclusive).reduce((left, right) -> left + ',' + right).orElse("");
-        }
+        String canonical() { return ranges.stream().map(range -> range.start + ":" + range.endExclusive).reduce((left, right) -> left + ',' + right).orElse(""); }
         @Override public Iterator<Long> iterator() { return iterator(0); }
         Iterator<Long> iterator(long skip) {
             CoreGuards.rejectIf(skip < 0 || skip > size, "invalid range offset " + skip);
@@ -539,9 +517,7 @@ final class FundsReconciliation {
             Properties values = new Properties();
             try (var reader = Files.newBufferedReader(config.checkpoint, StandardCharsets.UTF_8)) {
                 values.load(reader);
-            } catch (IOException exception) {
-                throw new IllegalStateException("failed to read reconciliation checkpoint", exception);
-            }
+            } catch (IOException exception) { throw new IllegalStateException("failed to read reconciliation checkpoint", exception); }
             CoreGuards.rejectStateIf(!config.fingerprint().equals(required(values, "fingerprint")), "reconciliation checkpoint configuration changed");
             Progress progress = new Progress();
             progress.phase = Phase.valueOf(required(values, "phase"));
@@ -585,13 +561,9 @@ final class FundsReconciliation {
                 Files.createDirectories(parent);
                 try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) { values.store(writer, "bounded funds reconciliation checkpoint"); }
                 Files.move(temporary, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException exception) {
-                throw new IllegalStateException("failed to persist reconciliation checkpoint", exception);
-            }
+            } catch (IOException exception) { throw new IllegalStateException("failed to persist reconciliation checkpoint", exception); }
         }
-        Result result(Config config) {
-            return new Result(config.users.size(), config.makers.size(), liquidationPages, coreStateHash, hex(stateHash), hashFunds(funds), 0, config.ledger.assets);
-        }
+        Result result(Config config) { return new Result(config.users.size(), config.makers.size(), liquidationPages, coreStateHash, hex(stateHash), hashFunds(funds), 0, config.ledger.assets); }
         private static String required(Properties values, String name) {
             String value = values.getProperty(name);
             CoreGuards.rejectIf(CoreGuards.isBlank(value), "checkpoint missing " + name);

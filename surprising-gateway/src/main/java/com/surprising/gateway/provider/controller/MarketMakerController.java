@@ -25,8 +25,7 @@ public class MarketMakerController {
     private final AuthService authService;
     private final AdminApprovalService adminApprovalService;
     @Autowired
-    public MarketMakerController(GatewayProperties properties, MarketMakerClient marketMakerClient, AuthService authService,
-                                 AdminApprovalService adminApprovalService) {
+    public MarketMakerController(GatewayProperties properties, MarketMakerClient marketMakerClient, AuthService authService, AdminApprovalService adminApprovalService) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.marketMakerClient = Objects.requireNonNull(marketMakerClient, "marketMakerClient");
         this.authService = Objects.requireNonNull(authService, "authService");
@@ -49,13 +48,11 @@ public class MarketMakerController {
             recordAdminOperation(method, request, identity, targetUri, bodyHash, ex.getStatusCode().value(), elapsedMillis(startedNanos), false, ex.getReason());
             throw ex;
         } catch (RuntimeException ex) {
-            recordAdminOperation(method, request, identity, targetUri, bodyHash,
-                    HttpStatus.INTERNAL_SERVER_ERROR.value(), elapsedMillis(startedNanos), false, ex.getMessage());
+            recordAdminOperation(method, request, identity, targetUri, bodyHash, HttpStatus.INTERNAL_SERVER_ERROR.value(), elapsedMillis(startedNanos), false, ex.getMessage());
             throw ex;
         }
     }
-    private void recordAdminOperation(HttpMethod method, HttpServletRequest request, GatewayIdentity identity, URI target, String bodyHash,
-                                        int statusCode, long elapsedMs, boolean success, String error) {
+    private void recordAdminOperation(HttpMethod method, HttpServletRequest request, GatewayIdentity identity, URI target, String bodyHash, int statusCode, long elapsedMs, boolean success, String error) {
         if (adminApprovalService == null) { return; }
         GatewayAccessSupport.recordAdminOperation(adminApprovalService, identity, "market-maker",
                 method.name(), request, target.toString(), bodyHash, statusCode, elapsedMs, success, error, request.getRemoteAddr());

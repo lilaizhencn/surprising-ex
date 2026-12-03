@@ -6,8 +6,7 @@ import com.surprising.price.index.service.*;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
+import java.net.http.*;
 import java.nio.ByteBuffer;
 import java.time.*;
 import org.springframework.context.event.EventListener;
@@ -48,8 +47,7 @@ public class ExternalSpotWebSocketManager {
         this.latestSourceQuoteStore = latestSourceQuoteStore;
         this.taskScheduler = taskScheduler;
     }
-    public ExternalSpotWebSocketManager(IndexPriceProperties properties, ExternalSpotPriceClient externalSpotPriceClient,
-                                        LatestSourceQuoteStore latestSourceQuoteStore, TaskScheduler taskScheduler) {
+    public ExternalSpotWebSocketManager(IndexPriceProperties properties, ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore, TaskScheduler taskScheduler) {
         this(properties, null, externalSpotPriceClient, latestSourceQuoteStore, taskScheduler);
     }
     public void registerConfigService(IndexInstrumentConfigService service) {
@@ -97,9 +95,7 @@ public class ExternalSpotWebSocketManager {
         HttpClient client = httpClient;
         if (client != null) return client;
         synchronized (this) {
-            if (httpClient == null) {
-                httpClient = HttpClient.newBuilder().connectTimeout(properties.getHttp().getConnectTimeout()).proxy(properties.getHttp().proxySelector()).build();
-            }
+            if (httpClient == null) { httpClient = HttpClient.newBuilder().connectTimeout(properties.getHttp().getConnectTimeout()).proxy(properties.getHttp().proxySelector()).build(); }
             return httpClient;
         }
     }
@@ -109,8 +105,7 @@ public class ExternalSpotWebSocketManager {
             for (IndexPriceProperties.SymbolConfig instrumentId : configService.symbols()) {
                 for (IndexPriceProperties.SourceConfig source : instrumentId.getSources()) {
                     if (source.isEnabled() && source.isWebsocketEnabled() && hasText(source.getWebsocketUrl())) {
-                        grouped.computeIfAbsent(source.getWebsocketUrl(), ignored -> new ArrayList<>())
-                                .add(new TrackedSource(instrumentId.getInstrumentId(), source));
+                        grouped.computeIfAbsent(source.getWebsocketUrl(), ignored -> new ArrayList<>()).add(new TrackedSource(instrumentId.getInstrumentId(), source));
                     }
                 }
             }
@@ -150,8 +145,7 @@ public class ExternalSpotWebSocketManager {
             if (!running || !properties.getWebSocket().isEnabled() || sessions.get(session.url) != session || !session.connecting.compareAndSet(false, true)) return;
             SourceWebSocketListener listener = new SourceWebSocketListener(session);
             session.listener = listener;
-            httpClient().newWebSocketBuilder().connectTimeout(properties.getHttp().getConnectTimeout()).buildAsync(URI.create(session.url), listener)
-                    .whenComplete((webSocket, ex) -> {
+            httpClient().newWebSocketBuilder().connectTimeout(properties.getHttp().getConnectTimeout()).buildAsync(URI.create(session.url), listener).whenComplete((webSocket, ex) -> {
                         synchronized (session) {
                             if (session.listener != listener) { if (webSocket != null) webSocket.abort(); return; }
                             session.connecting.set(false);
@@ -171,8 +165,7 @@ public class ExternalSpotWebSocketManager {
         // installing a successor; normal quote parsing needs no lifecycle lock.
         synchronized (session) {
             if (expected != null && session.listener != expected) return;
-            if (!running || !properties.getWebSocket().isEnabled() || sessions.get(session.url) != session
-                    || !session.reconnectScheduled.compareAndSet(false, true)) return;
+            if (!running || !properties.getWebSocket().isEnabled() || sessions.get(session.url) != session || !session.reconnectScheduled.compareAndSet(false, true)) return;
             session.listener = null;
             session.sentSubscribeMessages.clear();
             WebSocket webSocket = session.webSocket.getAndSet(null);
@@ -207,8 +200,7 @@ public class ExternalSpotWebSocketManager {
         sessions.values().forEach(session -> {
             if (now - session.lastFrameEpochMillis.get() > idleTimeoutMs) {
                 scheduleReconnect(session, "idle timeout");
-            } else if (!session.sources().isEmpty() && session.sources().stream().allMatch(source ->
-                    latestSourceQuoteStore.latest(source.instrumentId(), source.source())
+            } else if (!session.sources().isEmpty() && session.sources().stream().allMatch(source -> latestSourceQuoteStore.latest(source.instrumentId(), source.source())
                             .map(quote -> !freshQuote(quote, Instant.ofEpochMilli(now))).orElse(false))) {
                 // 收到积压旧帧也会刷新 lastFrame，不能据此认为行情仍然有效。
                 scheduleReconnect(session, "source quotes stale despite incoming frames");
@@ -234,8 +226,7 @@ public class ExternalSpotWebSocketManager {
     }
     private boolean freshQuote(SourceQuote quote, Instant now) {
         Duration maxAge = properties.getCalculation().getMaxSourceAge();
-        return quote.receivedAt() != null && Duration.between(quote.receivedAt(), now).compareTo(maxAge) <= 0
-                && (quote.sourceTime() == null || Duration.between(quote.sourceTime(), now).compareTo(maxAge) <= 0);
+        return quote.receivedAt() != null && Duration.between(quote.receivedAt(), now).compareTo(maxAge) <= 0 && (quote.sourceTime() == null || Duration.between(quote.sourceTime(), now).compareTo(maxAge) <= 0);
     }
     private void subscribeNewSources(WebSocket webSocket, WsSession session) {
         for (TrackedSource trackedSource : session.sources()) {

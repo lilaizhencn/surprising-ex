@@ -21,17 +21,13 @@ public class ExchangeRateController {
             return exchangeRateService.latest(CurrencyFormats.normalize(baseCurrency), CurrencyFormats.normalize(quoteCurrency));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @GetMapping(PriceApiPaths.EXCHANGE_RATE_BASE_PATH + "/rates")
     public ExchangeRateQueryResponse rates(@RequestParam("baseCurrency") String baseCurrency) {
         try {
             return exchangeRateService.rates(CurrencyFormats.normalize(baseCurrency));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping(PriceApiPaths.EXCHANGE_RATE_BASE_PATH + "/convert")
     public ExchangeRateConvertResponse convert(@RequestParam("amount") BigDecimal amount,
@@ -42,8 +38,6 @@ public class ExchangeRateController {
             return exchangeRateService.convert(amount, CurrencyFormats.normalize(fromCurrency), CurrencyFormats.normalize(toCurrency));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
 }

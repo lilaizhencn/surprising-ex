@@ -16,12 +16,9 @@ public class C2cOrderEventRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
     public C2cOrderEventRepository(JpaSqlOperations jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
-    public List<C2cOrderEvent> forOrder(UUID orderId) {
-        return jdbc.query("SELECT * FROM c2c_order_events WHERE order_id=? ORDER BY event_id LIMIT 200", this::read, orderId);
-    }
+    public List<C2cOrderEvent> forOrder(UUID orderId) { return jdbc.query("SELECT * FROM c2c_order_events WHERE order_id=? ORDER BY event_id LIMIT 200", this::read, orderId); }
     public void append(UUID orderId, Long actor, String type, Map<String, ?> details) {
-        jdbc.update("INSERT INTO c2c_order_events(order_id, actor_user_id, event_type, details) VALUES(?, ?, ?, ?::jsonb)",
-                orderId, actor, type, json.writeValueAsString(details));
+        jdbc.update("INSERT INTO c2c_order_events(order_id, actor_user_id, event_type, details) VALUES(?, ?, ?, ?::jsonb)", orderId, actor, type, json.writeValueAsString(details));
     }
     public List<C2cOrderEvent> after(UUID order, long after, int count) {
         return jdbc.query("SELECT * FROM c2c_order_events WHERE order_id=? AND event_id>? ORDER BY event_id LIMIT ?", this::read, order, after, count);

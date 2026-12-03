@@ -45,18 +45,12 @@ public class UserComplianceController {
                 complianceService.deleteKycDraft(auth, documentId);
                 return ResponseEntity.noContent().build();
             });
-        } catch (KycDocumentNotFoundException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (KycDocumentNotFoundException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @GetMapping("/kyc")
-    public KycProfile kyc(@RequestHeader("Authorization") String auth) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKyc(auth));
-    }
+    public KycProfile kyc(@RequestHeader("Authorization") String auth) { return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKyc(auth)); }
     @GetMapping("/kyc/provider")
-    public KycProviderInfo kycProvider(@RequestHeader("Authorization") String auth) {
-        return run(HttpStatus.UNAUTHORIZED, null, () -> complianceService.userKycProviderInfo(auth));
-    }
+    public KycProviderInfo kycProvider(@RequestHeader("Authorization") String auth) { return run(HttpStatus.UNAUTHORIZED, null, () -> complianceService.userKycProviderInfo(auth)); }
     @PostMapping("/kyc")
     public KycSubmissionResponse submitKyc(@RequestHeader("Authorization") String auth, @Valid @RequestBody KycSubmissionRequest req) {
         return run(() -> complianceService.submitUserKyc(auth, ComplianceRequestBinding.submission(req)));
@@ -98,17 +92,12 @@ public class UserComplianceController {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     @GetMapping("/kyc/documents")
-    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKycDocuments(auth));
-    }
+    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth) { return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKycDocuments(auth)); }
     @GetMapping("/kyc/documents/{documentId}")
     public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String auth, @PathVariable long documentId) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN,
-                () -> ComplianceRequestBinding.documentResponse(() -> complianceService.userKycDocument(auth, documentId)));
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> ComplianceRequestBinding.documentResponse(() -> complianceService.userKycDocument(auth, documentId)));
     }
 }

@@ -32,8 +32,7 @@ public class WalletFundingService {
                                 @Autowired(required = false) UserDepositAddressRepository addressRepository) {
         this(assets, networks, custody, addressRepository, System::nanoTime);
     }
-    WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody,
-                         UserDepositAddressRepository addressRepository, LongSupplier nanoTime) {
+    WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody, UserDepositAddressRepository addressRepository, LongSupplier nanoTime) {
         this.assets = assets; this.networks = networks; this.custody = custody;
         this.addressRepository = addressRepository; this.nanoTime = nanoTime;
     }
@@ -48,8 +47,7 @@ public class WalletFundingService {
             var cached = addressRepository.find(userId, chain, cacheVersion);
             if (cached.isPresent()) {
                 var r = cached.get();
-                return Map.of("address", r.address(), "chain", r.networkCode(), "subject", "user:" + userId,
-                        "status", "ACTIVE", "addressVersion", r.addressVersion(), "memo", r.memo());
+                return Map.of("address", r.address(), "chain", r.networkCode(), "subject", "user:" + userId, "status", "ACTIVE", "addressVersion", r.addressVersion(), "memo", r.memo());
             }
         }
         Map<String, Object> response = walletClient.createAddress(userId, chain, custodyVersion);
@@ -79,8 +77,7 @@ public class WalletFundingService {
             var chains = Objects.requireNonNull(custody.chains(), "custody chains unavailable");
             var routes = networks.enabled();
             var configuredAssets = assets.list(false);
-            var refreshed = Map.of("deposit", buildCatalog("deposit", configuredAssets, routes, chains),
-                    "withdraw", buildCatalog("withdraw", configuredAssets, routes, chains));
+            var refreshed = Map.of("deposit", buildCatalog("deposit", configuredAssets, routes, chains), "withdraw", buildCatalog("withdraw", configuredAssets, routes, chains));
             catalogCache = new CatalogCache(refreshed, now);
             return refreshed.get(operation);
         } finally { catalogLock.unlock(); }
@@ -97,14 +94,12 @@ public class WalletFundingService {
                             throw new IllegalStateException("custody network family is unavailable");
                         supported.add(new FundingNetwork(route, family));
                     }
-                    return new FundingAsset(asset.asset(), asset.displayName(), asset.aliasName(), asset.assetType(),
-                            asset.logoUrl(), asset.displayDecimals(), asset.sortOrder(), List.copyOf(supported));
+                    return new FundingAsset(asset.asset(), asset.displayName(), asset.aliasName(), asset.assetType(), asset.logoUrl(), asset.displayDecimals(), asset.sortOrder(), List.copyOf(supported));
                 }).filter(a -> !a.networks().isEmpty()).toList();
     }
     public DepositAddress depositAddress(long userId, String assetCode, String networkCode) {
         Guards.rejectIf(userId <= 0, "authenticated user required");
-        var asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.depositEnabled())
-                .orElseThrow(() -> new IllegalArgumentException("asset is not supported for deposits"));
+        var asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.depositEnabled()).orElseThrow(() -> new IllegalArgumentException("asset is not supported for deposits"));
         var route = networks.list(asset.assetId()).stream().filter(n -> n.networkCode().equals(networkCode) && n.enabled() && n.depositEnabled()).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("deposit network is disabled or does not belong to this asset"));
         Guards.rejectIf(route.maintenanceMode(), "deposit network is currently under maintenance");
@@ -129,21 +124,16 @@ public class WalletFundingService {
         var asset = assets.find(assetId).orElseThrow(() -> new IllegalArgumentException("asset not found"));
         var chains = custody.chains();
         for (String op : List.of("deposit", "withdraw")) {
-            if (("deposit".equals(op) ? request.depositEnabled() : request.withdrawalEnabled())
-                    && chains.stream().noneMatch(c -> supports(c, asset.asset(), request.networkCode(), op)))
+            if (("deposit".equals(op) ? request.depositEnabled() : request.withdrawalEnabled()) && chains.stream().noneMatch(c -> supports(c, asset.asset(), request.networkCode(), op)))
                 throw new IllegalArgumentException("network or asset is not enabled in custody for " + op);
         }
     }
     private static boolean supports(Map<String, Object> chain, String asset, String network, String operation) {
         return network.equals(chain.get("chain")) && Boolean.TRUE.equals(chain.get("enabled")) && "ACTIVE".equals(chain.get("status"))
-                && Boolean.TRUE.equals(chain.get("deposit".equals(operation) ? "scanEnabled" : "withdrawalEnabled"))
-                && chain.get("assetSymbols") instanceof Collection<?> symbols && symbols.contains(asset);
+                && Boolean.TRUE.equals(chain.get("deposit".equals(operation) ? "scanEnabled" : "withdrawalEnabled")) && chain.get("assetSymbols") instanceof Collection<?> symbols && symbols.contains(asset);
     }
-    public record FundingAsset(String asset, String displayName, String aliasName, String assetType,
-                               String logoUrl, int displayDecimals, int sortOrder, List<FundingNetwork> networks) {
-        public FundingAsset(String asset, String displayName, String logoUrl, List<FundingNetwork> networks) {
-            this(asset, displayName, "", "CRYPTO", logoUrl, 4, 100, networks);
-        }
+    public record FundingAsset(String asset, String displayName, String aliasName, String assetType, String logoUrl, int displayDecimals, int sortOrder, List<FundingNetwork> networks) {
+        public FundingAsset(String asset, String displayName, String logoUrl, List<FundingNetwork> networks) { this(asset, displayName, "", "CRYPTO", logoUrl, 4, 100, networks); }
     }
     public record FundingNetwork(@JsonUnwrapped Network configuration, String family) {}
     public record DepositAddress(String asset, String network, String address, String memo) {}

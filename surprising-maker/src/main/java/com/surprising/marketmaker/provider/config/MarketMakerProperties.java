@@ -44,8 +44,7 @@ public class MarketMakerProperties {
         var engine = getEngine();
         var referenceMarket = getReferenceMarket();
         if (engine.quoteWatchdogInterval == null || engine.minQuoteInterval == null || engine.tradeInterval == null
-                || (engine.quoteWatchdogInterval.isNegative() || engine.quoteWatchdogInterval.toMillis() < 100) || engine.minQuoteInterval.isNegative()
-                || engine.tradeInterval.isNegative())
+                || (engine.quoteWatchdogInterval.isNegative() || engine.quoteWatchdogInterval.toMillis() < 100) || engine.minQuoteInterval.isNegative() || engine.tradeInterval.isNegative())
             throw new IllegalArgumentException("maker minQuoteInterval/tradeInterval must be non-negative and quote watchdog at least 100ms");
         var identities = new java.util.HashSet<String>();
         for (Strategy strategy : strategies) {

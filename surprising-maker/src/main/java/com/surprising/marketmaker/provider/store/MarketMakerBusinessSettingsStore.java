@@ -16,10 +16,8 @@ public class MarketMakerBusinessSettingsStore {
     public MarketMakerBusinessSettingsStore(MarketMakerProperties properties, ObjectMapper json) {
         this.json = json;
         product = properties.getProductLine();
-        current = new java.util.concurrent.atomic.AtomicReference<>(copy(new Settings(
-                new MarketMakerBusinessSettings(properties.getEngine(), properties.getQuoting(),
-                        properties.getRisk(), properties.getTrade(), properties.getReferenceMarket()),
-                1, "SYSTEM:YAML", "Startup YAML configuration", Instant.now())));
+        current = new java.util.concurrent.atomic.AtomicReference<>(copy(new Settings(new MarketMakerBusinessSettings(properties.getEngine(), properties.getQuoting(),
+                        properties.getRisk(), properties.getTrade(), properties.getReferenceMarket()), 1, "SYSTEM:YAML", "Startup YAML configuration", Instant.now())));
     }
     public Settings load(ProductLine line) { requireProduct(line); return copy(current.get()); }
     public Settings save(ProductLine line, MarketMakerBusinessSettings settings, long expectedVersion, String admin, String reason) {

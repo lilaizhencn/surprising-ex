@@ -67,11 +67,8 @@ public final class InstrumentConfigurationFormats {
     private static void requireUrl(String name, String value, Set<String> schemes) {
         try {
             var uri = java.net.URI.create(value);
-            if (!schemes.contains(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
-                    || uri.getFragment() != null) throw new IllegalArgumentException();
-        } catch (RuntimeException invalid) {
-            throw new IllegalArgumentException(name + " must be an absolute URL using " + schemes);
-        }
+            if (!schemes.contains(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null || uri.getFragment() != null) throw new IllegalArgumentException();
+        } catch (RuntimeException invalid) { throw new IllegalArgumentException(name + " must be an absolute URL using " + schemes); }
     }
     private static void requireSymbol(String symbol) {
         if (symbol == null || symbol.endsWith("-SWAP") || !symbol.matches("[A-Z0-9][A-Z0-9_-]{1,63}")) {

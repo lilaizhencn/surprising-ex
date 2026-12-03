@@ -53,12 +53,8 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
         boolean read = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
         String path = uri.substring("/api/v1/admin".length()).toLowerCase(Locale.ROOT);
         if (path.equals("/c2c") || path.startsWith("/c2c/")) {
-            if (read && (C2C_PAY_ACCOUNT.matcher(path).matches() || C2C_ORDER_PAYMENT.matcher(path).matches() || C2C_ORDER_CHAT.matcher(path).matches())) {
-                return "admin.c2c.sensitive.read";
-            }
-            if (!read && (C2C_APPEAL_DECISION.matcher(path).matches() || C2C_AD_CLOSE.matcher(path).matches())) {
-                return "admin.c2c.resolve";
-            }
+            if (read && (C2C_PAY_ACCOUNT.matcher(path).matches() || C2C_ORDER_PAYMENT.matcher(path).matches() || C2C_ORDER_CHAT.matcher(path).matches())) { return "admin.c2c.sensitive.read"; }
+            if (!read && (C2C_APPEAL_DECISION.matcher(path).matches() || C2C_AD_CLOSE.matcher(path).matches())) { return "admin.c2c.resolve"; }
             return "admin.c2c." + (read ? "read" : "write");
         }
         if (path.startsWith("/product-lines")) { return "admin.gateway.instrument-admin." + (read ? "read" : "write"); }

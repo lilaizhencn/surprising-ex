@@ -49,7 +49,6 @@ public class LegalDocumentService {
         return new Document(id,row.type(),row.type().slug(),row.revisionLabel(),translation.locale(),translation.title(),renderer.render(List.of(translation.bodyHtml())).get(translation.bodyHtml()),row.type().registrationRequired(),row.publishedAt());
     }
     private static java.util.Optional<Translation> pickTranslation(List<Translation> items,String requested) {
-        return items.stream().filter(t->t.locale().equals(requested)).findFirst().or(()->items.stream().filter(t->t.locale().equals("en-US")).findFirst())
-                .or(()->items.stream().findFirst());
+        return items.stream().filter(t->t.locale().equals(requested)).findFirst().or(()->items.stream().filter(t->t.locale().equals("en-US")).findFirst()).or(()->items.stream().findFirst());
     }
 }

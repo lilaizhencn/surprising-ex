@@ -21,16 +21,11 @@ public class C2cPaymentAccountRepository {
                 ORDER BY a.account_id
                 """, C2cPaymentOption.class, userId, "{" + String.join(",", accountIds.stream().map(UUID::toString).toList()) + "}");
     }
-    public List<C2cPaymentAccount> byUser(long userId) {
-        return jdbc.query(ACCOUNT_SELECT + " WHERE user_id=? ORDER BY created_at DESC, account_id", C2cPaymentAccount.class, userId);
-    }
-    public Optional<C2cPaymentAccount> find(long userId, UUID id) {
-        return jdbc.queryOptional(ACCOUNT_SELECT + " WHERE user_id=? AND account_id=?", C2cPaymentAccount.class, userId, id);
-    }
+    public List<C2cPaymentAccount> byUser(long userId) { return jdbc.query(ACCOUNT_SELECT + " WHERE user_id=? ORDER BY created_at DESC, account_id", C2cPaymentAccount.class, userId); }
+    public Optional<C2cPaymentAccount> find(long userId, UUID id) { return jdbc.queryOptional(ACCOUNT_SELECT + " WHERE user_id=? AND account_id=?", C2cPaymentAccount.class, userId, id); }
     public Optional<C2cPaymentAccount> lock(UUID id) { return jdbc.queryOptional(ACCOUNT_SELECT + " WHERE account_id=? FOR UPDATE", C2cPaymentAccount.class, id); }
     public void insert(UUID id, long userId, String fiat, String method, String encrypted, String masked) {
-        jdbc.update("INSERT INTO c2c_payment_accounts(account_id, user_id, fiat, method_code, details_ciphertext, masked_label) VALUES (?, ?, ?, ?, ?, ?)",
-                id, userId, fiat, method, encrypted, masked);
+        jdbc.update("INSERT INTO c2c_payment_accounts(account_id, user_id, fiat, method_code, details_ciphertext, masked_label) VALUES (?, ?, ?, ?, ?, ?)", id, userId, fiat, method, encrypted, masked);
     }
     public int replaceDetails(UUID id, long userId, long revision, String fiat, String method, String encrypted, String masked) {
         return jdbc.update("""
@@ -40,12 +35,10 @@ public class C2cPaymentAccountRepository {
                 """, fiat, method, encrypted, masked, id, userId, revision);
     }
     public int disable(UUID id, long userId, long revision) {
-        return jdbc.update("UPDATE c2c_payment_accounts SET status='DISABLED', revision=revision+1, updated_at=now() WHERE account_id=? AND user_id=? AND revision=?",
-                id, userId, revision);
+        return jdbc.update("UPDATE c2c_payment_accounts SET status='DISABLED', revision=revision+1, updated_at=now() WHERE account_id=? AND user_id=? AND revision=?", id, userId, revision);
     }
     public void review(UUID id, String status, String reason, long reviewer) {
-        jdbc.update("UPDATE c2c_payment_accounts SET status=?, review_reason=?, reviewed_by=?, reviewed_at=now(), revision=revision+1, updated_at=now() WHERE account_id=?",
-                status, reason, reviewer, id);
+        jdbc.update("UPDATE c2c_payment_accounts SET status=?, review_reason=?, reviewed_by=?, reviewed_at=now(), revision=revision+1, updated_at=now() WHERE account_id=?", status, reason, reviewer, id);
     }
     public Optional<Long> owner(UUID id) { return jdbc.queryOptional("SELECT user_id FROM c2c_payment_accounts WHERE account_id=?", Long.class, id); }
     /** 一对一关联用户档案，仅为审核列表显示昵称；根记录仍按收款账号稳定分页。 */

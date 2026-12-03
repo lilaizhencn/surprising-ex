@@ -16,8 +16,7 @@ public class CommittedPortfolioHistoryService {
     private final PortfolioCashFlowRepository cashFlows;
     private final PortfolioEquityRepository equities;
     private final CommittedBalanceAdjustmentRepository balanceAdjustments;
-    public CommittedPortfolioHistoryService(PortfolioCutoffRepository cutoffs, PortfolioCashFlowRepository cashFlows, PortfolioEquityRepository equities,
-            CommittedBalanceAdjustmentRepository balanceAdjustments,
+    public CommittedPortfolioHistoryService(PortfolioCutoffRepository cutoffs, PortfolioCashFlowRepository cashFlows, PortfolioEquityRepository equities, CommittedBalanceAdjustmentRepository balanceAdjustments,
             @org.springframework.beans.factory.annotation.Qualifier("committedProjectionTransactions") TransactionTemplate transaction) {
         this.cutoffs=cutoffs; this.cashFlows=cashFlows; this.equities=equities; this.transaction=transaction;
         this.balanceAdjustments = balanceAdjustments;

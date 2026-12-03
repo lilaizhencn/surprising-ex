@@ -33,13 +33,11 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
     private final String channel;
     private final AeronRealtimeReceiver receiver;
     private volatile boolean ready;
-    public MarketMakerRealtimeReceiver(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache,
-                                      MakerQuoteWakeups wakeups, ObjectMapper mapper, Environment env) {
+    public MarketMakerRealtimeReceiver(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache, MakerQuoteWakeups wakeups, ObjectMapper mapper, Environment env) {
         this(properties, markPriceCache, wakeups, mapper, env, null);
     }
     @Autowired
-    public MarketMakerRealtimeReceiver(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache,
-                                      MakerQuoteWakeups wakeups, ObjectMapper mapper, Environment env,
+    public MarketMakerRealtimeReceiver(MarketMakerProperties properties, MarketMakerMarkPriceCache markPriceCache, MakerQuoteWakeups wakeups, ObjectMapper mapper, Environment env,
                                       @Autowired(required = false) @Qualifier("makerMediaDriver") MediaDriver mediaDriver) {
         this.properties = properties;
         this.markPriceCache = markPriceCache;

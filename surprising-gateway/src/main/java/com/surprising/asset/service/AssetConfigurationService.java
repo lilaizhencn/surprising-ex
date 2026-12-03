@@ -27,20 +27,17 @@ public class AssetConfigurationService {
     }
     public List<Asset> list(boolean listedOnly) { return assets.list(listedOnly); }
     public Optional<Network> findRoute(String assetCode, String chain) {
-        return assets.byAccountingCode(assetCode).flatMap(asset -> networks.list(asset.assetId()).stream().filter(network -> network.networkCode().equals(chain))
-                        .findFirst());
+        return assets.byAccountingCode(assetCode).flatMap(asset -> networks.list(asset.assetId()).stream().filter(network -> network.networkCode().equals(chain)).findFirst());
     }
     public List<Network> networks(int assetId) { requireAsset(assetId); return networks.list(assetId); }
-    @Transactional
-    public Asset save(AssetRequest request, long operatorId) {
+    @Transactional public Asset save(AssetRequest request, long operatorId) {
         requireOperator(operatorId);
         requireScale(request.scaleUnits());
         Guards.rejectIf(!VALID_ASSET_TYPES.contains(request.assetType()), "unsupported assetType: " + request.assetType());
         Guards.rejectIf(request.displayDecimals() == null || request.displayDecimals() < 0 || request.displayDecimals() > 18, "displayDecimals must be between 0 and 18");
         Guards.rejectIf(request.collateralHaircutPpm() == null || request.collateralHaircutPpm() < 0 || request.collateralHaircutPpm() > 1_000_000L, "collateralHaircutPpm must be between 0 and 1000000");
         if (!request.listed() && (request.tradingEnabled() || request.depositEnabled() || request.withdrawalEnabled() || request.transferEnabled()
-                || Boolean.TRUE.equals(request.internalTransferEnabled()) || Boolean.TRUE.equals(request.c2cEnabled())
-                || Boolean.TRUE.equals(request.collateralEnabled()))) {
+                || Boolean.TRUE.equals(request.internalTransferEnabled()) || Boolean.TRUE.equals(request.c2cEnabled()) || Boolean.TRUE.equals(request.collateralEnabled()))) {
             throw new IllegalArgumentException("unlisted asset cannot enable trading, deposit, withdrawal, transfer, c2c or collateral");
         }
         Asset before = null;
@@ -60,8 +57,7 @@ public class AssetConfigurationService {
         changes.append(after.assetId(), null, operatorId, request.reason(), encode(before), encode(after));
         return after;
     }
-    @Transactional
-    public Network saveNetwork(int assetId, NetworkRequest request, long operatorId) {
+    @Transactional public Network saveNetwork(int assetId, NetworkRequest request, long operatorId) {
         requireOperator(operatorId);
         Asset asset = assets.lock(assetId).orElseThrow(() -> new IllegalArgumentException("asset not found"));
         Guards.rejectStateIf(!asset.listed() && (request.depositEnabled() || request.withdrawalEnabled()), "unlisted asset cannot enable deposit or withdrawal");
@@ -110,10 +106,8 @@ public class AssetConfigurationService {
         return withdrawalQuote(assetCode,chain,amount);
     }
     public WithdrawalQuote withdrawalQuote(String assetCode, String chain, String amount) {
-        Asset asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.withdrawalEnabled())
-                .orElseThrow(() -> new IllegalArgumentException("asset is not listed for withdrawal"));
-        Network route = networks.list(asset.assetId()).stream().filter(network -> network.networkCode().equals(chain)
-                        && network.enabled() && network.withdrawalEnabled())
+        Asset asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.withdrawalEnabled()).orElseThrow(() -> new IllegalArgumentException("asset is not listed for withdrawal"));
+        Network route = networks.list(asset.assetId()).stream().filter(network -> network.networkCode().equals(chain) && network.enabled() && network.withdrawalEnabled())
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("withdrawal network is disabled for this asset"));
         Guards.rejectIf(route.maintenanceMode(), "withdrawal network is currently under maintenance");
         long grossUnits = amountUnits(assetCode, amount);
@@ -126,8 +120,7 @@ public class AssetConfigurationService {
         long feeUnits = route.withdrawalFee().multiply(BigDecimal.valueOf(asset.scaleUnits())).longValueExact();
         long receivedUnits = Math.subtractExact(grossUnits, feeUnits);
         Guards.rejectIf(receivedUnits <= 0, "withdrawal amount must exceed the platform fee");
-        return new WithdrawalQuote(asset.asset(), chain, gross.stripTrailingZeros().toPlainString(), grossUnits,
-                route.withdrawalFee().stripTrailingZeros().toPlainString(), feeUnits,
+        return new WithdrawalQuote(asset.asset(), chain, gross.stripTrailingZeros().toPlainString(), grossUnits, route.withdrawalFee().stripTrailingZeros().toPlainString(), feeUnits,
                 gross.subtract(route.withdrawalFee()).stripTrailingZeros().toPlainString(), receivedUnits, route.networkId(), route.revision());
     }
     public record WithdrawalQuote(String asset, String chain, String amount,
@@ -158,9 +151,7 @@ public class AssetConfigurationService {
         try {
             value.multiply(BigDecimal.valueOf(scale)).longValueExact();
             value.setScale(decimals, java.math.RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException ex) {
-            throw new IllegalArgumentException("network amount exceeds accounting range or asset/network precision", ex);
-        }
+        } catch (ArithmeticException ex) { throw new IllegalArgumentException("network amount exceeds accounting range or asset/network precision", ex); }
     }
     private static void requireRevision(long expected, long current) {
         if (expected != current) throw new IllegalStateException("configuration changed; reload before saving");
@@ -171,9 +162,7 @@ public class AssetConfigurationService {
         Guards.rejectIf(regex.length() > 300, field + " is too long");
         try {
             Pattern.compile(regex);
-        } catch (PatternSyntaxException ex) {
-            throw new IllegalArgumentException("invalid " + field + ": " + ex.getDescription(), ex);
-        }
+        } catch (PatternSyntaxException ex) { throw new IllegalArgumentException("invalid " + field + ": " + ex.getDescription(), ex); }
     }
     private String encode(Object value) { return value == null ? null : json.writeValueAsString(value); }
 }

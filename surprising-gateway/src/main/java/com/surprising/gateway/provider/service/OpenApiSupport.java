@@ -8,8 +8,7 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.http.*;
@@ -54,9 +53,7 @@ public class OpenApiSupport {
             return principal.userId();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     public Map<String, Object> parameters(HttpServletRequest request, byte[] body) {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -75,18 +72,13 @@ public class OpenApiSupport {
         }
         return false;
     }
-    public ResponseEntity<byte[]> json(HttpStatus status, Object value) {
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(jsonBytes(value));
-    }
-    public ResponseEntity<byte[]> error(HttpStatus status, int code, String message) {
-        return json(status, Map.of("code", code, "msg", Objects.requireNonNullElse(message, "request failed")));
-    }
+    public ResponseEntity<byte[]> json(HttpStatus status, Object value) { return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(jsonBytes(value)); }
+    public ResponseEntity<byte[]> error(HttpStatus status, int code, String message) { return json(status, Map.of("code", code, "msg", Objects.requireNonNullElse(message, "request failed"))); }
     private byte[] jsonBytes(Object value) {
         try { return objectMapper.writeValueAsBytes(value); }
         catch (JacksonException ex) { throw new IllegalArgumentException("request cannot be encoded", ex); }
     }
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> readMap(byte[] body) {
+    @SuppressWarnings("unchecked") private Map<String, Object> readMap(byte[] body) {
         try { return objectMapper.readValue(body == null ? new byte[0] : body, Map.class); }
         catch (JacksonException ex) { throw new IllegalArgumentException("response is not a JSON object", ex); }
     }

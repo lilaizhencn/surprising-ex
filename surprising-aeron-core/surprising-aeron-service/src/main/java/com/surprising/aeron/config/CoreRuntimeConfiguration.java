@@ -2,9 +2,7 @@ package com.surprising.aeron.config;
 
 import com.surprising.aeron.protocol.CoreGuards;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.*;
 import org.springframework.core.env.StandardEnvironment;
 
 /** 节点启动时一次绑定的执行配置。恢复沿用本节点配置，账户路由仍由快照决定。 */
@@ -33,15 +31,12 @@ public record CoreRuntimeConfiguration(
         requireRange("matcher-group-nanos", matcherGroupNanos, 1, Integer.MAX_VALUE);
         requireRange("lane-initial-entities", laneInitialEntities, 16, 1 << 20);
         CoreGuards.rejectIf(snapshot == null, "snapshot limits are required");
-        selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of() : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull)
-                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of() : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
     private static void requireRange(String name, int value, int min, int max) {
         CoreGuards.rejectIf(value < min || value > max, "surprising.aeron." + name + " must be in [" + min + "," + max + "]");
     }
-    public static CoreRuntimeConfiguration standalone() {
-        return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class));
-    }
+    public static CoreRuntimeConfiguration standalone() { return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class)); }
     public CoreRuntimeConfiguration withSelfTradeAllowedUsers(java.util.Set<Long> users) {
         return new CoreRuntimeConfiguration(laneCompletionSpins, maxPendingMatching, snapshotTimeoutSeconds,
                 ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots, matcherGroupSize, matcherGroupNanos, laneInitialEntities, snapshot, users);

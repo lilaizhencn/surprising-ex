@@ -2,8 +2,7 @@ package com.surprising.price.index.client;
 
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.Instant;
 import java.util.Locale;
 import tools.jackson.databind.JsonNode;
@@ -17,8 +16,7 @@ final class ExternalSpotTickerParser {
     static boolean matchesWebSocketAncestry(IndexPriceProperties.SourceConfig source, String parser, JsonNode root) {
         String expected = source.getSourceSymbol();
         return switch (parser.toUpperCase(Locale.ROOT)) {
-            case "OKX_INDEX_TICKER" -> "index-tickers".equals(root.path("arg").path("channel").asString())
-                    && sameProtocolInstrument(root.path("arg").path("instId").asString(null), expected)
+            case "OKX_INDEX_TICKER" -> "index-tickers".equals(root.path("arg").path("channel").asString()) && sameProtocolInstrument(root.path("arg").path("instId").asString(null), expected)
                     && sameProtocolInstrument(root.path("data").path(0).path("instId").asString(null), expected)
                     && sameProtocolInstrument(root.path("data").path(0).path("instId").asString(null), root.path("arg").path("instId").asString(null));
             case "OKX_TICKER" -> matchesOptionalInstrument(root.path("data").path(0), "instId", expected);
@@ -138,14 +136,11 @@ final class ExternalSpotTickerParser {
         return Instant.ofEpochMilli(Long.parseLong(value));
     }
     private static boolean sameProtocolInstrument(String actual, String expected) {
-        if (Guards.isEmpty(actual) || Guards.isEmpty(expected) || actual.length() != expected.length()) {
-            return false;
-        }
+        if (Guards.isEmpty(actual) || Guards.isEmpty(expected) || actual.length() != expected.length()) { return false; }
         for (int index = 0; index < actual.length(); index++) {
             char actualCharacter = actual.charAt(index);
             char expectedCharacter = expected.charAt(index);
-            if (actualCharacter != expectedCharacter && (!isAsciiLetter(actualCharacter) || !isAsciiLetter(expectedCharacter)
-                    || asciiUppercase(actualCharacter) != asciiUppercase(expectedCharacter))) {
+            if (actualCharacter != expectedCharacter && (!isAsciiLetter(actualCharacter) || !isAsciiLetter(expectedCharacter) || asciiUppercase(actualCharacter) != asciiUppercase(expectedCharacter))) {
                 return false;
             }
         }

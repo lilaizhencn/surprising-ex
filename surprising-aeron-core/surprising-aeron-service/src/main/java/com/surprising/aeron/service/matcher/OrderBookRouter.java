@@ -147,9 +147,7 @@ public final class OrderBookRouter implements AutoCloseable {
         private OneToOneConcurrentArrayQueue<BackgroundRead<?>> backgroundReads;
         private final Runnable completionPublished;
         public <T> java.util.concurrent.CompletableFuture<T> readAtSubmissionFence(Supplier<T> read) {
-            if (!accepting) {
-                return java.util.concurrent.CompletableFuture.failedFuture(new RejectedExecutionException("matcher read mailbox unavailable"));
-            }
+            if (!accepting) { return java.util.concurrent.CompletableFuture.failedFuture(new RejectedExecutionException("matcher read mailbox unavailable")); }
             var future = new java.util.concurrent.CompletableFuture<T>();
             if (!backgroundReads.offer(new BackgroundRead<>((long) CURSORS.getVolatile(cursors, SUBMITTED), read, future))) {
                 future.completeExceptionally(new RejectedExecutionException("matcher read mailbox unavailable"));
@@ -310,9 +308,7 @@ public final class OrderBookRouter implements AutoCloseable {
             } catch (Throwable failure) {
                 startupFailure = failure;
                 accepting = false;
-            } finally {
-                started = true;
-            }
+            } finally { started = true; }
             if (startupFailure != null) return;
             long position = (long) CURSORS.getVolatile(cursors, COMPLETED);
             long cachedSubmitted = (long) CURSORS.getVolatile(cursors, SUBMITTED);
@@ -354,15 +350,12 @@ public final class OrderBookRouter implements AutoCloseable {
                         try {
                             if (settlement != null && settlement.direct()) settlement.beginMatcherPublication();
                             Object result = command.get();
-                            slot.result = slot.token > 0 && result instanceof OrderMatchingResult.Control matchingResult
-                                    ? matchingResult.withCoreSequenceInPlace(slot.token) : result;
+                            slot.result = slot.token > 0 && result instanceof OrderMatchingResult.Control matchingResult ? matchingResult.withCoreSequenceInPlace(slot.token) : result;
                             CoreGuards.rejectStateIf(settlement != null && !settlement.resultPrepared(), "direct matcher did not publish its native result");
                         } catch (Throwable failure) {
                             if (settlement != null) settlement.failDirect(failure);
                             slot.failure = failure;
-                        } finally {
-                            if (settlement != null && settlement.direct()) settlement.completeMatcherPublication();
-                        }
+                        } finally { if (settlement != null && settlement.direct()) settlement.completeMatcherPublication(); }
                     }
                     OrderCommand target = slot.resultTarget;
                     OrderMatchingResult.Control routedResult = target != null && slot.failure == null ? (OrderMatchingResult.Control) slot.result : null;
@@ -388,9 +381,7 @@ public final class OrderBookRouter implements AutoCloseable {
                 if (signal != null) signal.run();
             }
             BackgroundRead<?> unfinishedRead;
-            while ((unfinishedRead = backgroundReads.poll()) != null) {
-                unfinishedRead.future().completeExceptionally(new RejectedExecutionException("matcher stopped"));
-            }
+            while ((unfinishedRead = backgroundReads.poll()) != null) { unfinishedRead.future().completeExceptionally(new RejectedExecutionException("matcher stopped")); }
             if (shutdownAction != null) {
                 try {
                     shutdownAction.run();

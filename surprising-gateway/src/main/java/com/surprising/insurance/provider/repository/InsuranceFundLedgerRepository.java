@@ -1,6 +1,6 @@
 package com.surprising.insurance.provider.repository;
 
-import com.surprising.insurance.api.model.InsuranceFundLedgerResponse;
+import com.surprising.insurance.api.model.InsuranceModels.InsuranceFundLedgerResponse;
 import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.AdminCursorPage;
@@ -14,8 +14,7 @@ import org.springframework.stereotype.Repository;
 public class InsuranceFundLedgerRepository {
     private final JpaSqlOperations jdbcTemplate;
     public InsuranceFundLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public boolean insert(long entryId, String accountType, String asset, long amountUnits, long balanceAfterUnits,
-                          String referenceType, String referenceId, String reason, Instant now) {
+    public boolean insert(long entryId, String accountType, String asset, long amountUnits, long balanceAfterUnits, String referenceType, String referenceId, String reason, Instant now) {
         return jdbcTemplate.update("""
                 INSERT INTO insurance_fund_ledger (
                     entry_id, account_type, asset, amount_units, balance_after_units,
@@ -36,8 +35,7 @@ public class InsuranceFundLedgerRepository {
         List<InsuranceFundLedgerResponse> rows = jdbcTemplate.query("""
                 SELECT * FROM insurance_fund_ledger
                  WHERE account_type = ? AND (CAST(? AS text) IS NULL OR asset = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
-                InsuranceFundLedgerResponse.class, args.toArray());
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()), InsuranceFundLedgerResponse.class, args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, InsuranceFundLedgerResponse::createdAt, InsuranceFundLedgerResponse::entryId);
     }
 }

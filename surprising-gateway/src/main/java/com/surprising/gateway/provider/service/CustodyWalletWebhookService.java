@@ -79,8 +79,7 @@ public class CustodyWalletWebhookService {
         if (amount.isBlank()) amount = stringValue(data.get("amount"), "wallet webhook amount");
         long units = assets.amountUnits(asset, amount);
         if (DEPOSIT_REORGED.equals(eventType)) units = Math.negateExact(units);
-        CustodyWithdrawalService.adjustSpotBalance(products, userId, asset, units,
-                "custody-wallet:" + eventId + ":" + eventType.toLowerCase(Locale.ROOT), "custody wallet " + eventType);
+        CustodyWithdrawalService.adjustSpotBalance(products, userId, asset, units, "custody-wallet:" + eventId + ":" + eventType.toLowerCase(Locale.ROOT), "custody wallet " + eventType);
     }
     private Map<String, Object> readEvent(byte[] body) {
         try {
@@ -89,8 +88,7 @@ public class CustodyWalletWebhookService {
             return event;
         } catch (JacksonException ex) { throw new IllegalArgumentException("wallet webhook body is invalid JSON", ex); }
     }
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> mapValue(Object value, String field) {
+    @SuppressWarnings("unchecked") private static Map<String, Object> mapValue(Object value, String field) {
         if (!(value instanceof Map<?, ?> map)) throw new IllegalArgumentException(field + " is required");
         return (Map<String, Object>) map;
     }

@@ -14,17 +14,13 @@ public class UserNotificationService {
     private final UserNotificationRepository repository;
     public UserNotificationService(UserNotificationRepository repository) { this.repository = repository; }
     @Transactional(readOnly = true)
-    public List<NotificationView> list(long userId, boolean unreadOnly, String category, int limit) {
-        return repository.findForUser(userId, unreadOnly, category, limit);
-    }
+    public List<NotificationView> list(long userId, boolean unreadOnly, String category, int limit) { return repository.findForUser(userId, unreadOnly, category, limit); }
     @Transactional(readOnly = true)
     public List<NotificationView> list(long userId, boolean unreadOnly, int limit) { return repository.findForUser(userId, unreadOnly, null, limit); }
     @Transactional(readOnly = true)
     public long countUnread(long userId) { return repository.countUnread(userId); }
-    @Transactional
-    public NotificationView markRead(long userId, long notificationId) {
+    @Transactional public NotificationView markRead(long userId, long notificationId) {
         return repository.markRead(userId, notificationId, Instant.now()).orElseThrow(() -> new NoSuchElementException("notification not found"));
     }
-    @Transactional
-    public int markAllRead(long userId) { return repository.markAllRead(userId, Instant.now()); }
+    @Transactional public int markAllRead(long userId) { return repository.markAllRead(userId, Instant.now()); }
 }

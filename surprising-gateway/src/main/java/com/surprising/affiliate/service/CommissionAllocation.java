@@ -51,8 +51,7 @@ public final class CommissionAllocation {
     );
     long retained = 0;
     for (var row : result) {
-      if (row.delegatedUnits() < 0 || row.delegatedUnits() > row.receivedUnits()
-      ) throw new IllegalStateException("invalid delegated quota");
+      if (row.delegatedUnits() < 0 || row.delegatedUnits() > row.receivedUnits() ) throw new IllegalStateException("invalid delegated quota");
       retained = Math.addExact(retained, row.retainedUnits());
     }
     if (retained != pool) throw new IllegalStateException("commission pool is not conserved"

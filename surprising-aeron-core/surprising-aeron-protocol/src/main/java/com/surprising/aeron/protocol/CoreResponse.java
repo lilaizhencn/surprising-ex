@@ -12,12 +12,10 @@ public final class CoreResponse {
     private int dataLength;
     private final boolean commandSlot;
     public static final byte[] EMPTY_DATA = new byte[0];
-    public CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode,
-                        long committedCoreSequence, long appliedCommandCount, byte[] data) {
+    public CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long committedCoreSequence, long appliedCommandCount, byte[] data) {
         this(status, commandStatus, resultCode, committedCoreSequence, appliedCommandCount, data, false);
     }
-    private CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode,
-                         long committedCoreSequence, long appliedCommandCount, byte[] data, boolean ownedData) {
+    private CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long committedCoreSequence, long appliedCommandCount, byte[] data, boolean ownedData) {
         this(status, commandStatus, resultCode, committedCoreSequence, appliedCommandCount, data, 0, data == null ? 0 : data.length, ownedData);
     }
     private CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode,
@@ -26,8 +24,7 @@ public final class CoreResponse {
         initialize(status, commandStatus, resultCode, committedCoreSequence, appliedCommandCount, data, dataOffset, dataLength, ownedData);
     }
     CoreResponse() { commandSlot = true; data = EMPTY_DATA; }
-    CoreResponse prepareCommandSlot(ResponseStatus status, ResponseStatus commandStatus,
-            CoreResultCode resultCode, long sequence, byte[] data, int offset, int length) {
+    CoreResponse prepareCommandSlot(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long sequence, byte[] data, int offset, int length) {
         CoreGuards.rejectStateIf(!commandSlot || this.status != null, "response slot is still leased");
         initialize(status, commandStatus, resultCode, sequence, sequence, data, offset, length, true);
         return this;
@@ -70,12 +67,8 @@ public final class CoreResponse {
     public CoreResponse(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long appliedCommandCount, byte[] data) {
         this(status, commandStatus, resultCode, appliedCommandCount, appliedCommandCount, data);
     }
-    public CoreResponse(ResponseStatus status, long appliedCommandCount) {
-        this(status, status, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, EMPTY_DATA);
-    }
-    public CoreResponse(ResponseStatus status, long appliedCommandCount, byte[] data) {
-        this(status, status, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, data);
-    }
+    public CoreResponse(ResponseStatus status, long appliedCommandCount) { this(status, status, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, EMPTY_DATA); }
+    public CoreResponse(ResponseStatus status, long appliedCommandCount, byte[] data) { this(status, status, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, data); }
     public CoreResponse(ResponseStatus status, ResponseStatus commandStatus, long appliedCommandCount) {
         this(status, commandStatus, CoreResultCode.NONE, appliedCommandCount, appliedCommandCount, EMPTY_DATA);
     }
@@ -93,12 +86,10 @@ public final class CoreResponse {
     public static CoreResponse owned(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long appliedCommandCount, byte[] data) {
         return new CoreResponse(status, commandStatus, resultCode, appliedCommandCount, appliedCommandCount, data, true);
     }
-    public static CoreResponse owned(ResponseStatus status, ResponseStatus commandStatus,
-                                     CoreResultCode resultCode, long appliedCommandCount, byte[] data, int offset, int length) {
+    public static CoreResponse owned(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long appliedCommandCount, byte[] data, int offset, int length) {
         return new CoreResponse(status, commandStatus, resultCode, appliedCommandCount, appliedCommandCount, data, offset, length, true);
     }
-    public static CoreResponse decoded(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode,
-                                long committedCoreSequence, long appliedCommandCount, byte[] data) {
+    public static CoreResponse decoded(ResponseStatus status, ResponseStatus commandStatus, CoreResultCode resultCode, long committedCoreSequence, long appliedCommandCount, byte[] data) {
         return new CoreResponse(status, commandStatus, resultCode, committedCoreSequence, appliedCommandCount, data, true);
     }
     public ResponseStatus status() { return status; }

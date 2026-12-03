@@ -3,8 +3,8 @@ package com.surprising.gateway.provider.telegram.bot.handler;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.TelegramInlineKeyboardMarkup;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
@@ -13,8 +13,7 @@ import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -51,10 +50,8 @@ public class TelegramOrderHandler {
                 BigDecimal price = BigDecimal.valueOf(o.priceTicks()).movePointLeft(2);
                 BigDecimal qty = BigDecimal.valueOf(o.quantitySteps()).movePointLeft(4);
                 BigDecimal executed = BigDecimal.valueOf(o.executedQuantitySteps()).movePointLeft(4);
-                sb.append("<b>#").append(idx++).append(" ").append(o.instrumentId()).append("</b>\n")
-                        .append("  • 方向: ").append("BUY".equalsIgnoreCase(o.side().name()) ? "🟢 买入" : "🔴 卖出")
-                        .append(" | 单号: <code>").append(o.orderId()).append("</code>\n")
-                        .append("  • 委托价: <code>$").append(price.stripTrailingZeros().toPlainString()).append("</code>\n")
+                sb.append("<b>#").append(idx++).append(" ").append(o.instrumentId()).append("</b>\n").append("  • 方向: ").append("BUY".equalsIgnoreCase(o.side().name()) ? "🟢 买入" : "🔴 卖出")
+                        .append(" | 单号: <code>").append(o.orderId()).append("</code>\n").append("  • 委托价: <code>$").append(price.stripTrailingZeros().toPlainString()).append("</code>\n")
                         .append("  • 数量: <code>").append(qty.stripTrailingZeros().toPlainString()).append("</code>");
                 if (executed.compareTo(BigDecimal.ZERO) > 0) { sb.append(" (已成交: <code>").append(executed.stripTrailingZeros().toPlainString()).append("</code>)"); }
                 sb.append("\n\n");

@@ -26,9 +26,7 @@ public final class ReplaceOrderCommand {
         originalOrderId = 0;
         replacement.clearCommandSlot();
     }
-    @Override public boolean equals(Object other) {
-        return other instanceof ReplaceOrderCommand value && originalOrderId == value.originalOrderId && replacement.equals(value.replacement);
-    }
+    @Override public boolean equals(Object other) { return other instanceof ReplaceOrderCommand value && originalOrderId == value.originalOrderId && replacement.equals(value.replacement); }
     @Override public int hashCode() { return 31 * Long.hashCode(originalOrderId) + replacement.hashCode(); }
     @Override public String toString() { return "ReplaceOrderCommand[originalOrderId=" + originalOrderId + ", replacement=" + replacement + "]"; }
 }

@@ -35,16 +35,14 @@ public final class CoreLiquidationWorkCodec {
     public static byte[] encodeWork(CoreLiquidationWorkView work) {
         CoreGuards.rejectIf(work.actions().size() + work.resolutions().size() > MAX_ACTIONS, "too many liquidation work items");
         Writer w = new Writer(emptyWorkLength(work.riskScanContinuation()) + work.actions().size() * 96 + work.resolutions().size() * 96);
-        w.intValue(VERSION).byteValue(ProductLineWireCode.encode(work.productLine()))
-                .longValue(work.nextCursorLiquidationId()).bool(work.complete()).bool(work.riskScanPending());
+        w.intValue(VERSION).byteValue(ProductLineWireCode.encode(work.productLine())).longValue(work.nextCursorLiquidationId()).bool(work.complete()).bool(work.riskScanPending());
         if (work.riskScanPending()) {
             CoreRiskScanContinuation c = work.riskScanContinuation();
             w.text(c.instrumentId(), MAX_TEXT_BYTES, false).longValue(c.priceSequence()).longValue(c.lastUserId());
         }
         w.intValue(work.actions().size());
         for (CoreLiquidationActionView a : work.actions()) {
-            w.longValue(a.liquidationId()).longValue(a.userId()).text(a.instrumentId(), MAX_TEXT_BYTES, false)
-                    .intValue(a.marginMode().wireCode()).intValue(a.positionSide().wireCode())
+            w.longValue(a.liquidationId()).longValue(a.userId()).text(a.instrumentId(), MAX_TEXT_BYTES, false).intValue(a.marginMode().wireCode()).intValue(a.positionSide().wireCode())
                     .longValue(a.triggerPriceSequence()).longValue(a.signedQuantitySteps()).longValue(a.closeQuantitySteps()).longValue(a.markPriceTicks())
                     .text(a.status(), MAX_TEXT_BYTES, false).longValue(a.cursorOrderId());
         }
@@ -52,8 +50,7 @@ public final class CoreLiquidationWorkCodec {
         for (CoreLiquidationWorkView.Resolution r : work.resolutions()) {
             w.longValue(r.liquidationId()).longValue(r.userId()).text(r.instrumentId(), MAX_TEXT_BYTES, false).text(r.asset(), MAX_TEXT_BYTES, false)
                     .intValue(r.marginMode().wireCode()).intValue(r.positionSide().wireCode())
-                    .longValue(r.triggerPriceSequence()).longValue(r.signedQuantitySteps()).longValue(r.deficitUnits()).longValue(r.recommendedCoveredUnits())
-                    .byteValue(r.purpose().ordinal());
+                    .longValue(r.triggerPriceSequence()).longValue(r.signedQuantitySteps()).longValue(r.deficitUnits()).longValue(r.recommendedCoveredUnits()).byteValue(r.purpose().ordinal());
         }
         return w.toByteArray();
     }
@@ -89,8 +86,7 @@ public final class CoreLiquidationWorkCodec {
         List<CoreLiquidationActionView> actions = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             actions.add(new CoreLiquidationActionView(reader.positiveLong("liquidationId"), reader.positiveLong("userId"), reader.text(),
-                    CoreMarginMode.fromWireCode(reader.intValue()), CorePositionSide.fromWireCode(reader.intValue()),
-                    reader.positiveLong("triggerPriceSequence"), reader.nonZeroLong("signedQuantitySteps"),
+                    CoreMarginMode.fromWireCode(reader.intValue()), CorePositionSide.fromWireCode(reader.intValue()), reader.positiveLong("triggerPriceSequence"), reader.nonZeroLong("signedQuantitySteps"),
                     reader.positiveLong("closeQuantitySteps"), reader.positiveLong("markPriceTicks"), reader.text(), reader.nonNegativeLong("cursorOrderId")));
         }
         int resolutionCount = reader.count("liquidation resolution", MAX_ACTIONS - count);
@@ -103,9 +99,7 @@ public final class CoreLiquidationWorkCodec {
             long seq = reader.positiveLong("triggerPriceSequence"), qty = reader.nonZeroLong("signedQuantitySteps");
             long deficit = reader.positiveLong("deficitUnits"), covered = reader.nonNegativeLong("recommendedCoveredUnits");
             int purposeCode = reader.byteValue();
-            if (purposeCode <= CoreLiquidationWorkView.Purpose.EXECUTION.ordinal() || purposeCode >= PURPOSES.length) {
-                throw new ProtocolException("invalid liquidation resolution purpose");
-            }
+            if (purposeCode <= CoreLiquidationWorkView.Purpose.EXECUTION.ordinal() || purposeCode >= PURPOSES.length) { throw new ProtocolException("invalid liquidation resolution purpose"); }
             resolutions.add(new CoreLiquidationWorkView.Resolution(id, uid, inst, asset, mm, ps, seq, qty, deficit, covered, PURPOSES[purposeCode]));
         }
         reader.requireConsumed();

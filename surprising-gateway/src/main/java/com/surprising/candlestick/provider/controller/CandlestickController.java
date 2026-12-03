@@ -17,8 +17,7 @@ public class CandlestickController {
     private final CandleQueryService candleQueryService;
     private final RecentTradeQueryService recentTradeQueryService;
     private final com.surprising.candlestick.provider.config.CandlestickProperties properties;
-    public CandlestickController(CandleQueryService candleQueryService, RecentTradeQueryService recentTradeQueryService,
-                                 com.surprising.candlestick.provider.config.CandlestickProperties properties) {
+    public CandlestickController(CandleQueryService candleQueryService, RecentTradeQueryService recentTradeQueryService, com.surprising.candlestick.provider.config.CandlestickProperties properties) {
         this.candleQueryService = candleQueryService;
         this.recentTradeQueryService = recentTradeQueryService;
         this.properties = properties;
@@ -31,9 +30,7 @@ public class CandlestickController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "product line is not enabled here");
         try {
             return java.util.Map.of("trades", recentTradeQueryService.recent(instrumentId, limit));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/candles")
     public CandleQueryResponse queryCandles(@RequestParam("instrumentId") String instrumentId,
@@ -47,16 +44,12 @@ public class CandlestickController {
                                             @RequestParam(value = "limit", defaultValue = "500") int limit) {
         try {
             return candleQueryService.query(instrumentId, period, startTime, endTime, limit);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/candles/latest")
     public CandleResponse latestCandle(@RequestParam("instrumentId") String instrumentId, @RequestParam("period") String period) {
         try {
             return candleQueryService.latest(instrumentId, period).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "candle not found"));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
 }

@@ -36,8 +36,7 @@ public class InstrumentCoreSyncService {
             CoreOrderProtection protection=properties.getRisk().protection();
             for (var value : cache.current(line)) {
                 var attempt=attempts.get(Integer.toString(value.instrumentId()));
-                if (attempt!=null && attempt.lastChangeId()==value.lastChangeId() && Objects.equals(attempt.protection(), protection)
-                        && (attempt.applied() || now < attempt.retryAfterNanos())) continue;
+                if (attempt!=null && attempt.lastChangeId()==value.lastChangeId() && Objects.equals(attempt.protection(), protection) && (attempt.applied() || now < attempt.retryAfterNanos())) continue;
                 RegisterInstrumentCommand configuration;
                 try {
                     configuration=command(value, protection);
@@ -54,9 +53,7 @@ public class InstrumentCoreSyncService {
                 }
                 applyConfiguration(value.lastChangeId(), protection, configuration, attempt);
             }
-        } finally {
-            reconciling.set(false);
-        }
+        } finally { reconciling.set(false); }
     }
     private void applyConfiguration(long lastChangeId, CoreOrderProtection protection, RegisterInstrumentCommand configuration, Attempt previous) {
         String error=null;
@@ -79,8 +76,7 @@ public class InstrumentCoreSyncService {
             outcomeUnknown=true;
             error=error(failure);
         }
-        attempts.put(configuration.instrumentId(),new Attempt(lastChangeId, protection, configuration, id, outcomeUnknown, applied,
-                System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5),error));
+        attempts.put(configuration.instrumentId(),new Attempt(lastChangeId, protection, configuration, id, outcomeUnknown, applied, System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5),error));
     }
     public SyncState state(String instrumentId, ProductLine requestedLine) {
         Guards.rejectIf(requestedLine!=line, "product line mismatch");
@@ -90,9 +86,7 @@ public class InstrumentCoreSyncService {
         RegisterInstrumentCommand configuration;
         try {
             configuration=command(instrument);
-        } catch (RuntimeException failure) {
-            return new SyncState(line.name(),Integer.toString(instrument.instrumentId()),"BLOCKED",error(failure),0);
-        }
+        } catch (RuntimeException failure) { return new SyncState(line.name(),Integer.toString(instrument.instrumentId()),"BLOCKED",error(failure),0); }
         boolean currentAttempt=attempt!=null && configuration.equals(attempt.configuration());
         boolean applied=currentAttempt && attempt.applied();
         return new SyncState(line.name(),Integer.toString(instrument.instrumentId()), applied?"APPLIED":currentAttempt && attempt.error()!=null?"BLOCKED":"PENDING",
@@ -129,13 +123,11 @@ public class InstrumentCoreSyncService {
                                 .map(b -> new CoreRiskLimitBracket(b.notionalCapUnits(), option?0:b.maxLeveragePpm(), b.initialMarginRatePpm(),
                                         b.maintenanceMarginRatePpm(), option?b.optionMarginFactorPpm():0)).toList());
         return new RegisterInstrumentCommand(Integer.toString(value.instrumentId()), value.baseAsset(), value.quoteAsset(), value.settleAsset(),
-                value.notionalMultiplierUnits(), value.contractType().isInverse()?value.priceTickUnits():1L, settleScale, riskLimits,
-                value.makerFeeRatePpm(), value.takerFeeRatePpm(),
+                value.notionalMultiplierUnits(), value.contractType().isInverse()?value.priceTickUnits():1L, settleScale, riskLimits, value.makerFeeRatePpm(), value.takerFeeRatePpm(),
                 (value.contractType().isDelivery() || option) && value.expiryTime()!=null?value.expiryTime().toEpochMilli():0,
                 option && value.optionType()!=null?value.optionType().ordinal():-1, strike, value.status().ordinal(),
                 value.marketOrderEnabled(), value.postOnlyEnabled(), value.reduceOnlyEnabled(), supportedOrderTypes,
-                supportedTimeInForce, value.contractType() == ContractType.SPOT ? value.quantityStepUnits() : 1L,
-                value.contractType() == ContractType.SPOT ? null : protection);
+                supportedTimeInForce, value.contractType() == ContractType.SPOT ? value.quantityStepUnits() : 1L, value.contractType() == ContractType.SPOT ? null : protection);
     }
     private static String error(RuntimeException failure) { return failure.getMessage()==null?failure.getClass().getSimpleName():failure.getMessage(); }
 }

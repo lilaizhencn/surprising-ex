@@ -42,8 +42,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         for (Long id : ids) {
             if (id == null) continue;
             var trigger = accountBook.triggerRoute(id);
-            if (trigger == null || trigger.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.PENDING)
-                continue;
+            if (trigger == null || trigger.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.PENDING) continue;
             if (!trigger.cancelRevisionAvailable()) throw new ArithmeticException("trigger revision overflow");
             int laneId = accountBook.topology().accountLaneId(trigger.userId());
             CoreGuards.rejectStateIf((requiredLaneMask & (1L << laneId)) == 0, "closing trigger has no account commit Lane");
@@ -61,8 +60,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         try {
             LongArrayList ids = triggerCancelIds[laneId];
             for (int index = 0; index < ids.size(); index++)
-                if (accountBook.triggerOrders().cancelPendingTriggerOrderForCommit(ids.get(index)))
-                    canceledTriggers[laneId]++;
+                if (accountBook.triggerOrders().cancelPendingTriggerOrderForCommit(ids.get(index))) canceledTriggers[laneId]++;
         } finally { accountBook.exitLaneCommandScope(lane); }
     }
     private final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure collectMetadataOrder = (orderId, userId) -> {
@@ -102,8 +100,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 long id = ids.get(index);
                 Order order = lane.order(id);
                 if (order == null) continue;
-                if (order.updatedAtEpochMillis() == metadataTimestamp && order.clusterPosition() == metadataPosition)
-                    continue;
+                if (order.updatedAtEpochMillis() == metadataTimestamp && order.clusterPosition() == metadataPosition) continue;
                 accountBook.accountRollback().captureUserBefore(order.userId());
                 accountBook.accountRollback().captureOrderMetadataBefore(order);
                 order.applyCommitMetadataInPlace(metadataTimestamp, metadataPosition);
@@ -170,8 +167,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         cancelClosingTriggers(lane);
         stampMetadata(lane);
         if ((committedLaneMask & laneBit) != 0) accountBook.applyLaneUsers(lane, usersByLane[laneId], coreSequence);
-        if (resultTarget != null && laneId == resultLaneId)
-            OrderResultTarget.captureFinal(resultTarget, identities, lane);
+        if (resultTarget != null && laneId == resultLaneId) OrderResultTarget.captureFinal(resultTarget, identities, lane);
         lane.recordSettlementOperation();
         int completionOffset = laneId * CACHE_LINE_LONGS;
         CoreGuards.rejectStateIf((long) LONGS.getAcquire(completedLanes, completionOffset) != 0, "Account Lane committed the same sequence twice");
@@ -242,8 +238,7 @@ public static final class Delta {
     private Order[] retiredOrders = new Order[4];
     private int retiredOrderCount;
     public void retiredOrder(Order order) {
-        if (retiredOrderCount == retiredOrders.length)
-            retiredOrders = java.util.Arrays.copyOf(retiredOrders, retiredOrders.length * 2);
+        if (retiredOrderCount == retiredOrders.length) retiredOrders = java.util.Arrays.copyOf(retiredOrders, retiredOrders.length * 2);
         retiredOrders[retiredOrderCount++] = order;
     }
     public void returnRetiredOrders(AccountPartition lane) {
@@ -322,8 +317,7 @@ public static final class Delta {
     }
     public void removeOrderRoute(long orderId) { removedOrderRoutes.add(orderId); }
     public void removeReservationRoute(long orderId) { removedReservationRoutes.add(orderId); }
-    public void drainTo(AccountBook state, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
-                        com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
+    public void drainTo(AccountBook state, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
         if (changedUsers != null || changedOrders != null) {
             users.forEach((userId, ignored) -> {
                 if (changedUsers != null) changedUsers.add(userId);
@@ -354,8 +348,7 @@ public static final class Delta {
         if (!removedOrderRoutes.isEmpty()) removedOrderRoutes.clear();
         if (!removedReservationRoutes.isEmpty()) removedReservationRoutes.clear();
     }
-    public void commitTerminalToOwner(AccountBook state, int laneId, AccountBook.TerminalOrderSink terminalOrderSink,
-            com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
+    public void commitTerminalToOwner(AccountBook state, int laneId, AccountBook.TerminalOrderSink terminalOrderSink, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
         publishTriggersToOwner(state);
         if (closedTriggerCount != 0) { state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount)); closedTriggerCount = 0; }
@@ -418,8 +411,7 @@ public static final class Delta {
         for (int index = 0; index < liquidations.size(); index++)
             state.changedLiquidations().put(liquidations.keyAt(index), liquidations.valueAt(index));
         for (int index = 0; index < riskSnapshots.size(); index++)
-            state.changedRiskSnapshots().putIndexed(riskSnapshots.keyAt(index), riskSnapshots.valueAt(index),
-                    riskSnapshots.hasPreparedAt(index), riskSnapshots.preparedAt(index));
+            state.changedRiskSnapshots().putIndexed(riskSnapshots.keyAt(index), riskSnapshots.valueAt(index), riskSnapshots.hasPreparedAt(index), riskSnapshots.preparedAt(index));
         if (!removedOrderRoutes.isEmpty()) removedOrderRoutes.clear();
         if (!removedReservationRoutes.isEmpty()) removedReservationRoutes.clear();
     }
@@ -450,8 +442,7 @@ public static final class Delta {
         for (int index = 0; index < liquidations.size(); index++)
             state.changedLiquidations().put(liquidations.keyAt(index), liquidations.valueAt(index));
         for (int index = 0; index < riskSnapshots.size(); index++)
-            state.changedRiskSnapshots().putIndexed(riskSnapshots.keyAt(index), riskSnapshots.valueAt(index),
-                    riskSnapshots.hasPreparedAt(index), riskSnapshots.preparedAt(index));
+            state.changedRiskSnapshots().putIndexed(riskSnapshots.keyAt(index), riskSnapshots.valueAt(index), riskSnapshots.hasPreparedAt(index), riskSnapshots.preparedAt(index));
     }
     public void clear() {
         completedPending = 0;

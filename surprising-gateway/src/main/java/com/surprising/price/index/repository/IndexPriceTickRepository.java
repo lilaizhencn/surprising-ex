@@ -72,7 +72,6 @@ public class IndexPriceTickRepository {
         for (int r : results) affected += r == Statement.SUCCESS_NO_INFO ? 1 : Math.max(0, r);
         return affected;
     }
-    public record IndexPriceTick(String instrumentId, long sequence, BigDecimal indexPrice, PriceStatus status,
-                                 int componentCount, int validComponentCount, Instant eventTime) {}
+    public record IndexPriceTick(String instrumentId, long sequence, BigDecimal indexPrice, PriceStatus status, int componentCount, int validComponentCount, Instant eventTime) {}
     public record TickKey(String instrumentId, long sequence) {}
 }

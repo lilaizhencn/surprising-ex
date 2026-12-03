@@ -28,9 +28,7 @@ public record PerpetualAccountStateUpdatedEvent(int schemaVersion, long eventId,
         AccountType accountTypeValue;
         try {
             accountTypeValue = AccountType.valueOf(accountType);
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("unsupported accountType: " + accountType, ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("unsupported accountType: " + accountType, ex); }
         Guards.rejectIf(accountTypeValue.productLine().orElse(null) != productLine, "accountType 与 productLine 不匹配: " + accountType + " / " + productLine);
         balances = copyRequired(balances, "balances");
         deficits = copyRequired(deficits, "deficits");

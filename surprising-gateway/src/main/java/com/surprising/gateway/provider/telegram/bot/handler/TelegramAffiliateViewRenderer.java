@@ -3,8 +3,8 @@ package com.surprising.gateway.provider.telegram.bot.handler;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
 import com.surprising.affiliate.service.AffiliateService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.TelegramInlineKeyboardMarkup;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeService;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -18,8 +18,7 @@ final class TelegramAffiliateViewRenderer {
     private final TelegramAuthHandler authHandler;
     private final TelegramQrCodeService qrCodeService;
     private final TelegramBotClient botClient;
-    TelegramAffiliateViewRenderer(AffiliateService affiliateService, TelegramAuthHandler authHandler,
-                                  TelegramQrCodeService qrCodeService, TelegramBotClient botClient) {
+    TelegramAffiliateViewRenderer(AffiliateService affiliateService, TelegramAuthHandler authHandler, TelegramQrCodeService qrCodeService, TelegramBotClient botClient) {
         this.affiliateService = affiliateService;
         this.authHandler = authHandler;
         this.qrCodeService = qrCodeService;
@@ -72,8 +71,7 @@ final class TelegramAffiliateViewRenderer {
                 💡 <i>提示: 点击【下级成员与分成管理】可对任意直属下级调整收益分成比例。</i>
                 """.formatted(DIV_LONG, userId, s.ratePpm() / 10000.0, s.directCount(), indirectCount, s.teamCount(), DIV_LONG);
 
-        render(botClient, chatId, messageId, text, kb(row(cb("👥 下级成员与分成管理", "kol:members"), cb("➕ 创建分比例邀请码", "kol:create_code")),
-                row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
+        render(botClient, chatId, messageId, text, kb(row(cb("👥 下级成员与分成管理", "kol:members"), cb("➕ 创建分比例邀请码", "kol:create_code")), row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
     }
 
     void renderTeamMembers(long chatId, Long messageId, TelegramUser tgUser) {
@@ -92,8 +90,7 @@ final class TelegramAffiliateViewRenderer {
                 String joinDate = extractJoinDate(m);
                 double sharePct = (m.get("sharePpm") instanceof Number n ? n.intValue() : 0) / 10000.0;
                 String inviteCount = m.getOrDefault("directInviteCount", "0").toString();
-                sb.append("<b>#").append(i++).append(" UID:</b> <code>").append(mId).append("</code>\n")
-                        .append("  • 绑定日期: <code>").append(joinDate).append("</code>\n")
+                sb.append("<b>#").append(i++).append(" UID:</b> <code>").append(mId).append("</code>\n").append("  • 绑定日期: <code>").append(joinDate).append("</code>\n")
                         .append("  • 当前分成: <code>").append(String.format(Locale.ROOT, "%.1f%%", sharePct)).append("</code>");
                 if (!"0".equals(inviteCount)) sb.append(" | 裂变二级: <code>").append(inviteCount).append("人</code>");
                 sb.append("\n\n");
@@ -130,8 +127,7 @@ final class TelegramAffiliateViewRenderer {
                 <i>您可以在下方一键调整分配给该成员的佣金比例（从您的佣金中直接切分给他作为扶持激励）：</i>""".formatted(DIV_LONG, memberUserId, joinDate, inviteCount, contributionStr, currentSharePpm / 10000.0);
         String pfx = "kol:do_share:" + memberUserId + ":";
         render(botClient, chatId, messageId, text, kb(row(cb("设为 5%", pfx + "50000"), cb("设为 10%", pfx + "100000"), cb("设为 20%", pfx + "200000")),
-                row(cb("设为 30%", pfx + "300000"), cb("设为 50%", pfx + "500000")), row(cb("✏️ 自定义输入比例", "kol:custom_share:" + memberUserId)),
-                row(cb("👥 返回成员列表", "kol:members"), cb("📊 推广看板", "kol:dashboard"))));
+                row(cb("设为 30%", pfx + "300000"), cb("设为 50%", pfx + "500000")), row(cb("✏️ 自定义输入比例", "kol:custom_share:" + memberUserId)), row(cb("👥 返回成员列表", "kol:members"), cb("📊 推广看板", "kol:dashboard"))));
     }
 
     void renderReferralPoster(long chatId, long userId, String inviteCode, String registrationLink, String deepLink) {
@@ -147,8 +143,7 @@ final class TelegramAffiliateViewRenderer {
 
                 💡 <i>保存海报并分享给好友，扫码即可直达专属邀请注册页并自动绑定您的短邀请码！</i>""".formatted(DIV_LONG, inviteCode, rateLabel, registrationLink, deepLink);
         String shareText = "🚀 受邀开启 AETERN 机构级数字资产交易体验！点击专属通道，最高享 " + rateLabel + "% 手续费返佣！";
-        TelegramInlineKeyboardMarkup markup = kb(row(url("🚀 立即转发到 TG", shareUrl(deepLink, shareText))),
-                row(cb("👥 下级成员与分成管理", "kol:members"), cb("📊 推广看板", "kol:dashboard")));
+        TelegramInlineKeyboardMarkup markup = kb(row(url("🚀 立即转发到 TG", shareUrl(deepLink, shareText))), row(cb("👥 下级成员与分成管理", "kol:members"), cb("📊 推广看板", "kol:dashboard")));
         try {
             byte[] posterBytes = qrCodeService.generateInvitationPosterPng(inviteCode, registrationLink, ratePct, userId);
             botClient.sendPhoto(chatId, posterBytes, "aetern-invite-" + inviteCode + ".png", caption, markup);

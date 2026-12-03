@@ -27,8 +27,7 @@ public class TelegramBroadcastService {
         this.bot = bot;
         this.nanoTime = nanoTime;
     }
-    @Transactional
-    public BroadcastView create(long adminUserId, String html) {
+    @Transactional public BroadcastView create(long adminUserId, String html) {
         String body = TelegramHtml.toTelegram(html);
         Guards.rejectIf(body.isBlank(), "通知正文不能为空");
         if (body.length() > TelegramHtml.MAX_LENGTH) throw new IllegalArgumentException("通知超过 Telegram 单条 4096 字符上限");
@@ -55,19 +54,13 @@ public class TelegramBroadcastService {
             for (PendingSend row : broadcasts.claim(15)) {
                 var outcome = bot.sendHtml(row.chatId(), row.html());
                 touched.add(row.broadcastId());
-                if (!outcome.retry()) {
-                    broadcasts.complete(row.broadcastId(), row.subject(), outcome.accepted() ? "SENT" : "FAILED", outcome.accepted() ? null : outcome.error());
-                }
+                if (!outcome.retry()) { broadcasts.complete(row.broadcastId(), row.subject(), outcome.accepted() ? "SENT" : "FAILED", outcome.accepted() ? null : outcome.error()); }
             }
             touched.forEach(broadcasts::refresh);
-        } finally {
-            draining.set(false);
-        }
+        } finally { draining.set(false); }
     }
     private static BroadcastView view(BroadcastRow r) {
-        return new BroadcastView(r.broadcastId(), r.status(), r.recipientCount(), r.sentCount(),
-                r.failedCount(), TelegramHtml.preview(r.bodyHtml()), r.createdAt(), r.finishedAt(), r.error());
+        return new BroadcastView(r.broadcastId(), r.status(), r.recipientCount(), r.sentCount(), r.failedCount(), TelegramHtml.preview(r.bodyHtml()), r.createdAt(), r.finishedAt(), r.error());
     }
-    public record BroadcastView(long broadcastId, String status, int recipientCount, int sentCount, int failedCount,
-                                String preview, Instant createdAt, Instant finishedAt, String error) {}
+    public record BroadcastView(long broadcastId, String status, int recipientCount, int sentCount, int failedCount, String preview, Instant createdAt, Instant finishedAt, String error) {}
 }

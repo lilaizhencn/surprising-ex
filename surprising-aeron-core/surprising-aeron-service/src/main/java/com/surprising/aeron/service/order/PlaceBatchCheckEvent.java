@@ -31,8 +31,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
     private UserAccount userBeforeSlot;
     private RuntimeException rejection;
     private volatile boolean completed;
-    public PlaceBatchCheckEvent prepare(long coreSequence, long userId, UUID commandId, ResolvedPlaceOrder[] orders, long[] clientKeys,
-            Order[] admittedOrders, int itemCount, int laneId, int matcherShard,
+    public PlaceBatchCheckEvent prepare(long coreSequence, long userId, UUID commandId, ResolvedPlaceOrder[] orders, long[] clientKeys, Order[] admittedOrders, int itemCount, int laneId, int matcherShard,
             AccountBook accountBook, TradeSettlementChanges changes, IdIndex identities, PendingOrderBatch source, long timestamp, long position) {
         if (timestamp < 0 || position < 0 || coreSequence <= 0 || userId <= 0 || commandId == null || orders == null
                 || source == null || identities == null || clientKeys == null || admittedOrders == null || itemCount <= 0
@@ -88,11 +87,9 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                                 throw new CoreStateRejectedException("CLOSE_CAPACITY_REQUIRES_ORDERED_ADMISSION", "close commitments require ordered cancellation");
                         }
                     }
-                    long requiredReservation = OrderCheckService.requiredReservationPrepared(
-                            accountBook, lane, userId, order, decision.openInterestSteps(), key, positionKey,
+                    long requiredReservation = OrderCheckService.requiredReservationPrepared(accountBook, lane, userId, order, decision.openInterestSteps(), key, positionKey,
                             decision.context().lifecycleSettled(), decision.context().fundingInProgress());
-                    accountBook.placeOrderInLane(lane, userId, order, commandId, requiredReservation, clientKeys[index], symbolId, assetId,
-                            coreSequence, null, timestamp, position);
+                    accountBook.placeOrderInLane(lane, userId, order, commandId, requiredReservation, clientKeys[index], symbolId, assetId, coreSequence, null, timestamp, position);
                     Order live = lane.order(order.orderId());
                     admittedOrders[index] = source.captureAdmittedOrder(index, live);
                     admittedCount++;
@@ -105,9 +102,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         } catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
             accountBook.rollbackPlaceBatchOrderCheckInLane(lane, userId, coreSequence, orders, clientKeys, admittedCount, userBefore);
             for (int i = 0; i < itemCount; i++) {
-                if (clientKeys[i] != 0 && orders[i] != null && orders[i].hasIntent()) {
-                    identities.rollbackClientKeyInLane(lane, userId, orders[i].clientOrderId(), clientKeys[i]);
-                }
+                if (clientKeys[i] != 0 && orders[i] != null && orders[i].hasIntent()) { identities.rollbackClientKeyInLane(lane, userId, orders[i].clientOrderId(), clientKeys[i]); }
                 clientKeys[i] = 0;
             }
             admittedCount = 0;

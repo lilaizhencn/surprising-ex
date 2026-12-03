@@ -13,18 +13,15 @@ public final class CoreAlgoOrderCodec {
         Writer w = new Writer(128).intValue(COMMAND_VERSION);
         switch (command) {
             case CoreAlgoOrderCommand.Create v -> {
-                w.intValue(1).longValue(v.algoOrderId()).text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
-                        .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
+                w.intValue(1).longValue(v.algoOrderId()).text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true).intValue(v.algoTypeCode()).intValue(v.side().wireCode())
                         .longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
                 if (v.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) w.longValue(v.intervalSeconds());
                 w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
                 if (v.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) w.intValue(v.timeInForce().wireCode());
                 w.longValue(v.startAtEpochMillis());
             }
-            case CoreAlgoOrderCommand.Update v -> w.intValue(2).longValue(v.algoOrderId())
-                    .longValue(v.expectedRevision()).intValue(v.statusCode()).longValue(v.currentOrderId())
-                    .text(v.rejectReason(), MAX_TEXT_BYTES, true).longValue(v.nextSliceAtEpochMillis())
-                    .longValue(v.updatedAtEpochMillis()).longValue(v.appendedChildOrderId());
+            case CoreAlgoOrderCommand.Update v -> w.intValue(2).longValue(v.algoOrderId()).longValue(v.expectedRevision()).intValue(v.statusCode()).longValue(v.currentOrderId())
+                    .text(v.rejectReason(), MAX_TEXT_BYTES, true).longValue(v.nextSliceAtEpochMillis()).longValue(v.updatedAtEpochMillis()).longValue(v.appendedChildOrderId());
         }
         return w.toByteArray();
     }
@@ -43,8 +40,7 @@ public final class CoreAlgoOrderCodec {
                         childQty, interval, r.longValue(), CoreMarginMode.fromWireCode(r.intValue()), CorePositionSide.fromWireCode(r.intValue()), r.booleanValue(),
                         type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC : CoreTimeInForce.fromWireCode(r.intValue()), r.longValue());
             }
-            case 2 -> new CoreAlgoOrderCommand.Update(r.longValue(), r.longValue(), r.intValue(),
-                    r.longValue(), r.text(MAX_TEXT_BYTES, true), r.longValue(), r.longValue(), r.longValue());
+            case 2 -> new CoreAlgoOrderCommand.Update(r.longValue(), r.longValue(), r.intValue(), r.longValue(), r.text(MAX_TEXT_BYTES, true), r.longValue(), r.longValue(), r.longValue());
             default -> throw new ProtocolException("unsupported algo command action");
         };
         r.requireConsumed();
@@ -65,13 +61,11 @@ public final class CoreAlgoOrderCodec {
         for (CoreAlgoOrderView v : values) {
             CoreGuards.rejectIf(v == null, "algo order is required");
             w.longValue(v.algoOrderId()).longValue(v.userId()).text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
-                    .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
-                    .longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
+                    .intValue(v.algoTypeCode()).intValue(v.side().wireCode()).longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
             if (v.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) w.longValue(v.intervalSeconds());
             w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
             if (v.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) w.intValue(v.timeInForce().wireCode());
-            w.intValue(v.statusCode()).longValue(v.currentOrderId()).text(v.rejectReason(), MAX_TEXT_BYTES, true)
-                    .longValue(v.startAtEpochMillis()).longValue(v.nextSliceAtEpochMillis())
+            w.intValue(v.statusCode()).longValue(v.currentOrderId()).text(v.rejectReason(), MAX_TEXT_BYTES, true).longValue(v.startAtEpochMillis()).longValue(v.nextSliceAtEpochMillis())
                     .longValue(v.createdAtEpochMillis()).longValue(v.updatedAtEpochMillis()).longValue(v.revision()).intValue(v.childOrderIds().size());
             for (Long childOrderId : v.childOrderIds()) w.longValue(childOrderId);
             w.longValue(v.executedQuantitySteps()).longValue(v.activeQuantitySteps()).intValue(v.activeChildOrderCount()).longValue(v.pendingClosedChildId());
@@ -100,16 +94,14 @@ public final class CoreAlgoOrderCodec {
             int childCount = r.count("child", 1_000_000);
             List<Long> children = new ArrayList<>(childCount);
             for (int c = 0; c < childCount; c++) children.add(r.longValue());
-            values.add(new CoreAlgoOrderView(id, userId, clientId, instrumentId, type, side, price, qty, childQty,
-                    interval, duration, margin, position, reduce, tif, status, current, reason,
+            values.add(new CoreAlgoOrderView(id, userId, clientId, instrumentId, type, side, price, qty, childQty, interval, duration, margin, position, reduce, tif, status, current, reason,
                     start, next, created, updated, revision, children, r.longValue(), r.longValue(), r.intValue(), r.longValue()));
         }
         r.requireConsumed();
         return List.copyOf(values);
     }
     public static byte[] encodeQuery(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
-        return new Writer(64).longValue(userId).longValue(algoOrderId).text(Objects.requireNonNullElse(instrumentId, ""), MAX_TEXT_BYTES, true)
-                .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
+        return new Writer(64).longValue(userId).longValue(algoOrderId).text(Objects.requireNonNullElse(instrumentId, ""), MAX_TEXT_BYTES, true).longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
     public static Query decodeQuery(byte[] payload) {
         Reader r = new Reader(payload);

@@ -1,14 +1,12 @@
 package com.surprising.gateway.provider.reconciliation;
 
 import com.surprising.jpa.JpaSqlOperations;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,18 +26,14 @@ public class FundCheckService {
     private final AtomicInteger fundCheckHealthyGauge = new AtomicInteger(1);
     private final AtomicInteger negativeAccountsGauge = new AtomicInteger(0);
     private final AtomicReference<BigDecimal> discrepancyGauge = new AtomicReference<>(BigDecimal.ZERO);
-    public FundCheckService(JpaSqlOperations jdbc, EmergencyWithdrawalCircuitBreaker circuitBreaker, EmergencyAlertNotifier alertNotifier,
-                            MeterRegistry meterRegistry) {
+    public FundCheckService(JpaSqlOperations jdbc, EmergencyWithdrawalCircuitBreaker circuitBreaker, EmergencyAlertNotifier alertNotifier, MeterRegistry meterRegistry) {
         this.jdbc = jdbc;
         this.circuitBreaker = circuitBreaker;
         this.alertNotifier = alertNotifier;
         if (meterRegistry != null) {
-            Gauge.builder("exchange.financial.reconciliation.healthy", fundCheckHealthyGauge, AtomicInteger::get)
-                    .description("Fund check health status (1=OK, 0=MISMATCH/STOPPED)").register(meterRegistry);
-            Gauge.builder("exchange.financial.reconciliation.negative_accounts", negativeAccountsGauge, AtomicInteger::get)
-                    .description("Number of accounts with negative balances").register(meterRegistry);
-            Gauge.builder("exchange.financial.reconciliation.discrepancy.usdt", discrepancyGauge, ref -> ref.get().doubleValue())
-                    .description("Absolute financial discrepancy in USDT").register(meterRegistry);
+            Gauge.builder("exchange.financial.reconciliation.healthy", fundCheckHealthyGauge, AtomicInteger::get).description("Fund check health status (1=OK, 0=MISMATCH/STOPPED)").register(meterRegistry);
+            Gauge.builder("exchange.financial.reconciliation.negative_accounts", negativeAccountsGauge, AtomicInteger::get).description("Number of accounts with negative balances").register(meterRegistry);
+            Gauge.builder("exchange.financial.reconciliation.discrepancy.usdt", discrepancyGauge, ref -> ref.get().doubleValue()).description("Absolute financial discrepancy in USDT").register(meterRegistry);
         }
     }
 
@@ -56,13 +50,10 @@ public class FundCheckService {
         BigDecimal discrepancyUsdt = BigDecimal.ZERO;
         try {
             // 1. 检查是否存在负余额账户（严重违规/穿仓）
-            String negativeCheckSql = "SELECT user_id, asset, balance_after_units, entry_id " + "FROM ( " +
-                    "    SELECT user_id, asset, balance_after_units, entry_id, " +
-                    "           ROW_NUMBER() OVER(PARTITION BY user_id, asset ORDER BY entry_id DESC) as rn " + "    FROM account_ledger_entries " + ") t " +
-                    "WHERE rn = 1 AND balance_after_units < 0";
+            String negativeCheckSql = "SELECT user_id, asset, balance_after_units, entry_id " + "FROM ( " + "    SELECT user_id, asset, balance_after_units, entry_id, " +
+                    "           ROW_NUMBER() OVER(PARTITION BY user_id, asset ORDER BY entry_id DESC) as rn " + "    FROM account_ledger_entries " + ") t " + "WHERE rn = 1 AND balance_after_units < 0";
             try {
-                var negativeRows = jdbc.query(negativeCheckSql, (rs, rowNum) ->
-                        String.format("UID %d 币种 %s 出现负余额: %d units (最新流水 entryId=%d)", rs.getLong("user_id"), rs.getString("asset"),
+                var negativeRows = jdbc.query(negativeCheckSql, (rs, rowNum) -> String.format("UID %d 币种 %s 出现负余额: %d units (最新流水 entryId=%d)", rs.getLong("user_id"), rs.getString("asset"),
                                 rs.getLong("balance_after_units"), rs.getLong("entry_id"))
                 );
                 negativeCount = negativeRows.size();
@@ -94,8 +85,7 @@ public class FundCheckService {
             }
             // 4. 核对已完成但缺失托管钱包提现单号的幽灵提现记录
             try {
-                String orphanWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " +
-                        "WHERE status = 'COMPLETED' AND (wallet_withdrawal_id IS NULL OR wallet_withdrawal_id = '')";
+                String orphanWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " + "WHERE status = 'COMPLETED' AND (wallet_withdrawal_id IS NULL OR wallet_withdrawal_id = '')";
                 Long orphanCount = jdbc.queryForObject(orphanWithdrawalSql, Long.class);
                 if (orphanCount != null && orphanCount > 0) { discrepancies.add("存在 " + orphanCount + " 笔已标记完成但无托管提现单号的幽灵提现记录！"); }
             } catch (Exception ex) {

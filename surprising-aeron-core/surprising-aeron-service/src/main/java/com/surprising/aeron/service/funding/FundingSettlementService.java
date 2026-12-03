@@ -68,12 +68,10 @@ public final class FundingSettlementService {
         private FundingResult result;
         private LaneFundingResult[] laneResults;
         private final ArrayList<CoreFundingPaymentView> payments = new ArrayList<>();
-        private FundingWork(ApplyFundingCommand command, AccountBook accountBook,
-                CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
+        private FundingWork(ApplyFundingCommand command, AccountBook accountBook, CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
             reset(command, accountBook, instrument, symbolId, settleAssetId, fundingMark, indexedUserIds);
         }
-        private FundingWork reset(ApplyFundingCommand command, AccountBook accountBook, CoreInstrument instrument, int symbolId,
-                int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
+        private FundingWork reset(ApplyFundingCommand command, AccountBook accountBook, CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
             initializeLedgerCommand(accountBook);
             this.command = command;
             this.instrument = instrument; this.symbolId = symbolId; this.settleAssetId = settleAssetId;
@@ -140,15 +138,13 @@ public final class FundingSettlementService {
             }
             if (balancesChanged) ledger.setFundingResidual(settleAssetId, Math.addExact(ledger.fundingResidual(settleAssetId), fundingResidual));
             if (userPage.complete()) ledger.setFundingSettlement(symbolId, command.settlementId());
-            else ledger.setFundingProgress(symbolId, new SystemFunds.FundingProgressRuntime(command.settlementId(),
-                    instrument, command.fundingRatePpm(), userPage.nextCursorUserId(), fundingMark));
+            else ledger.setFundingProgress(symbolId, new SystemFunds.FundingProgressRuntime(command.settlementId(), instrument, command.fundingRatePpm(), userPage.nextCursorUserId(), fundingMark));
             payments.sort(java.util.Comparator.comparingLong(CoreFundingPaymentView::userId));
         }
         private FundingResult finishOwnerResult() {
             boolean complete = userPage.complete();
             accountBook.setMetadata(accountBook.productLine(), Math.incrementExact(accountBook.revision()));
-            return new FundingResult(payments, new CoreFundingProgressView(command.settlementId(), complete,
-                    complete ? 0 : userPage.nextCursorUserId(), userPage.userIds().size()));
+            return new FundingResult(payments, new CoreFundingProgressView(command.settlementId(), complete, complete ? 0 : userPage.nextCursorUserId(), userPage.userIds().size()));
         }
     }
     private static LaneFundingResult applyLane(ApplyFundingCommand command, LongArrayList selectedUserIds, AccountBook accountBook, CoreInstrument instrument,
@@ -190,8 +186,7 @@ public final class FundingSettlementService {
                 if (amount != 0) {
                     long notional = PerpetualContractMath.notionalUnits(instrument.contractType(), position.signedQuantitySteps(), markPriceTicks,
                             instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
-                    payments.add(new CoreFundingPaymentView(command.settlementId(), userId, instrument.instrumentId(),
-                            position.marginMode(), position.positionSide(), instrument.settleAsset(),
+                    payments.add(new CoreFundingPaymentView(command.settlementId(), userId, instrument.instrumentId(), position.marginMode(), position.positionSide(), instrument.settleAsset(),
                             position.signedQuantitySteps(), notional, command.fundingRatePpm(), amount));
                 }
             }

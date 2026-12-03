@@ -32,9 +32,7 @@ final class SectionedCoreSnapshotValidation {
         if (header.hasRemaining()) throw new ProtocolException("snapshot header section has trailing garbage");
         if (snapshotId <= 0) throw new ProtocolException("snapshot id mismatch");
         if (projectionSequenceComplement != ~projectionSequence) { throw new ProtocolException("snapshot projection sequence mismatch"); }
-        if (appliedCommandCount < 0 || projectionSequence < 0 || clusterTimestamp < 0 || clusterPosition < 0) {
-            throw new ProtocolException("invalid snapshot sequence or position");
-        }
+        if (appliedCommandCount < 0 || projectionSequence < 0 || clusterTimestamp < 0 || clusterPosition < 0) { throw new ProtocolException("invalid snapshot sequence or position"); }
         return new HeaderManifest(productLine, snapshotId, projectionSequence, accountLaneDigest,
                 clusterTimestamp, clusterPosition, appliedCommandCount, businessStateHash, globalFundsHash, sourceSequenceDigest);
     }
@@ -50,9 +48,7 @@ final class SectionedCoreSnapshotValidation {
                 == com.surprising.aeron.service.snapshot.state.FundsStateHash.compute(tradingState), "funds hash");
         requireMatch(manifest.sourceSequenceDigest() == TradingCore.sourceSequenceDigest(sourceSequences), "source sequence digest");
     }
-    static void validateAccountLanes(HeaderManifest manifest, List<AccountLaneSnapshot> lanes) {
-        requireMatch(manifest.accountLaneDigest() == accountLaneDigest(lanes), "account lane hash");
-    }
+    static void validateAccountLanes(HeaderManifest manifest, List<AccountLaneSnapshot> lanes) { requireMatch(manifest.accountLaneDigest() == accountLaneDigest(lanes), "account lane hash"); }
     static long accountLaneDigest(List<AccountLaneSnapshot> lanes) {
         CoreGuards.rejectIf(lanes == null, "account lanes are required");
         long hash = 0xcbf29ce484222325L;

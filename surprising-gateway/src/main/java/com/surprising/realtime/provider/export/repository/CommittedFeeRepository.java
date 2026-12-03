@@ -20,12 +20,9 @@ public class CommittedFeeRepository {
                 product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
     }
     public void observe(ProductLine product, CoreTradeFeeObservation value, CoreOrderStateView baseline) {
-        var previous = jdbc.queryForList("SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE product_line=? AND order_id=? FOR UPDATE",
-                product, value.orderId());
-        long priorPosition = previous.isEmpty() ? (baseline == null ? 0 : baseline.clusterPosition())
-                : ((Number) previous.getFirst().get("cluster_position")).longValue();
-        long priorFee = previous.isEmpty() ? (baseline == null ? 0 : baseline.cumulativeFeeUnits())
-                : ((Number) previous.getFirst().get("cumulative_fee_units")).longValue();
+        var previous = jdbc.queryForList("SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE product_line=? AND order_id=? FOR UPDATE", product, value.orderId());
+        long priorPosition = previous.isEmpty() ? (baseline == null ? 0 : baseline.clusterPosition()) : ((Number) previous.getFirst().get("cluster_position")).longValue();
+        long priorFee = previous.isEmpty() ? (baseline == null ? 0 : baseline.cumulativeFeeUnits()) : ((Number) previous.getFirst().get("cumulative_fee_units")).longValue();
         if (priorPosition >= value.clusterPosition()) {
             Guards.rejectStateIf(priorPosition == value.clusterPosition() && priorFee != value.cumulativeFeeUnits(), "conflicting committed fee observation");
             return;
@@ -34,8 +31,7 @@ public class CommittedFeeRepository {
         if (delta != 0) {
             jdbc.update("""
                     INSERT INTO trade_fee_facts(product_line,order_id,user_id,instrument_id,asset,fee_units,cumulative_fee_units,cluster_position,occurred_at)
-                    VALUES(?,?,?,?,?,?,?,?,?)""", product, value.orderId(), value.userId(), value.instrumentId(), value.asset(),
-                    delta, value.cumulativeFeeUnits(), value.clusterPosition(), Instant.ofEpochMilli(value.occurredAt()));
+                    VALUES(?,?,?,?,?,?,?,?,?)""", product, value.orderId(), value.userId(), value.instrumentId(), value.asset(), delta, value.cumulativeFeeUnits(), value.clusterPosition(), Instant.ofEpochMilli(value.occurredAt()));
         }
         jdbc.update("""
                 INSERT INTO trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units) VALUES(?,?,?,?)

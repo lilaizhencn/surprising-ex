@@ -3,8 +3,7 @@ package com.surprising.funding.provider.config;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.*;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.core.*;
 
 @Configuration
 public class FundingKafkaConfiguration {

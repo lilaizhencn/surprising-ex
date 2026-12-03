@@ -41,9 +41,7 @@ public final class BenchmarkMatchingAwait {
         if (pending == null) return null;
         if (pending.matchingResult() != null) return pending.matchingResult();
         var direct = pending.settlementEvent();
-        if (direct == null && pending.orderBatch != null) {
-            direct = pending.orderBatch.itemSettlementEvent != null ? pending.orderBatch.itemSettlementEvent : pending.orderBatch.settlementEvent;
-        }
+        if (direct == null && pending.orderBatch != null) { direct = pending.orderBatch.itemSettlementEvent != null ? pending.orderBatch.itemSettlementEvent : pending.orderBatch.settlementEvent; }
         if (direct != null && direct.direct()) return direct.ready() ? direct.directResult() : null;
         return pending.takeMatchingCompletion();
     }

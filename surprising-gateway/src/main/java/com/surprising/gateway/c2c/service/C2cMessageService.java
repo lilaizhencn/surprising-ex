@@ -26,19 +26,16 @@ public class C2cMessageService {
         this.messages=messages;this.reads=reads;this.rows=rows;this.events=events;this.users=users;
         this.conversations=conversations;this.attachments=attachments;
     }
-    @Transactional
-    public C2cChatViews.Message send(long user,UUID conversation,UUID request,String text,UUID attachment) {
+    @Transactional public C2cChatViews.Message send(long user,UUID conversation,UUID request,String text,UUID attachment) {
         return append(user,conversation,request,text,attachment,false);
     }
-    @Transactional
-    public C2cChatViews.Message support(long administrator,UUID order,UUID request,String text) {
+    @Transactional public C2cChatViews.Message support(long administrator,UUID order,UUID request,String text) {
         return append(administrator,conversations.forOrder(order).id(),request,text,null,true);
     }
     private C2cChatViews.Message append(long user,UUID id,UUID request,String text,UUID attachment,boolean support) {
         if(!users.lockForNoKeyUpdate(user)) throw C2cProblem.conflict("账户不可用");
         var conversation=support?conversations.byId(id,true):conversations.get(user,id,true);
-        if(support && (conversation.orderId()==null || user==conversation.low() || user==conversation.high()))
-            throw C2cProblem.forbidden("不能以客服身份参与本人的交易");
+        if(support && (conversation.orderId()==null || user==conversation.low() || user==conversation.high())) throw C2cProblem.forbidden("不能以客服身份参与本人的交易");
         String kind=support?"SUPPORT":"USER";
         var previous=messages.byRequest(id,request);
         if(previous.isPresent()) {
@@ -59,9 +56,7 @@ public class C2cMessageService {
         if(message.isEmpty() || !Objects.equals(message.get().sender(),user)) return Map.of("requestId",request.toString(),"status","UNKNOWN");
         return Map.of("requestId",request.toString(),"status","SENT","message",view(message.get()));
     }
-    public C2cChatViews.Page page(long user,UUID id,long after,Long before,long afterEvent,int limit) {
-        return page(conversations.get(user,id,false),user,after,before,afterEvent,limit,false);
-    }
+    public C2cChatViews.Page page(long user,UUID id,long after,Long before,long afterEvent,int limit) { return page(conversations.get(user,id,false),user,after,before,afterEvent,limit,false); }
     public C2cChatViews.Page latest(long user,UUID id,int limit) { return page(conversations.get(user,id,false),user,0,null,0,limit,true); }
     public C2cChatViews.Page adminPage(UUID order,long after,Long before,long afterEvent,int limit) { return adminPage(order,after,before,afterEvent,limit,false); }
     public C2cChatViews.Page adminLatest(UUID order,int limit) {return adminPage(order,0,null,0,limit,true);}
@@ -91,8 +86,7 @@ public class C2cMessageService {
         return new C2cChatViews.Page(conversation.id(),messageViews,rows.size()>limit,eventViews,eventRows.size()>limit,
                 reads(conversation),user>0?conversations.view(user,conversation):null,Instant.now().toString());
     }
-    @Transactional
-    public Map<String,Object> markRead(long user,UUID id,long message,long event) {
+    @Transactional public Map<String,Object> markRead(long user,UUID id,long message,long event) {
         var conversation=conversations.get(user,id,true);
         if(message>0) requireMessage(id,message);
         if(event>0) requireEvent(conversation.orderId(),event);

@@ -7,6 +7,7 @@ import com.surprising.affiliate.service.AffiliateService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URLEncoder;
@@ -30,8 +31,7 @@ public class TelegramAffiliateHandler {
     @Autowired
     public TelegramAffiliateHandler(@Autowired(required = false) AffiliateService affiliateService,
                                     @Autowired(required = false) AffiliateRepository affiliateRepository,
-                                    TelegramAuthHandler authHandler, TelegramSessionService sessionService,
-                                    TelegramQrCodeService qrCodeService, TelegramBotClient botClient, TelegramBotProperties properties) {
+                                    TelegramAuthHandler authHandler, TelegramSessionService sessionService, TelegramQrCodeService qrCodeService, TelegramBotClient botClient, TelegramBotProperties properties) {
         this.affiliateService = affiliateService;
         this.affiliateRepository = affiliateRepository;
         this.authHandler = authHandler;
@@ -77,9 +77,7 @@ public class TelegramAffiliateHandler {
     }
     public void renderHierarchy(long chatId, Long messageId, TelegramUser tgUser) { viewRenderer.renderHierarchy(chatId, messageId, tgUser); }
     public void renderTeamMembers(long chatId, Long messageId, TelegramUser tgUser) { viewRenderer.renderTeamMembers(chatId, messageId, tgUser); }
-    public void renderMemberDetail(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
-        viewRenderer.renderMemberDetail(chatId, messageId, tgUser, memberUserId);
-    }
+    public void renderMemberDetail(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) { viewRenderer.renderMemberDetail(chatId, messageId, tgUser, memberUserId); }
     public void executeSetShare(long chatId, long messageId, TelegramUser tgUser, long memberUserId, int ppm) {
         long userId = authHandler.resolveUserId(tgUser);
         String errorMsg = null;
@@ -97,8 +95,7 @@ public class TelegramAffiliateHandler {
             botClient.answerCallbackQuery(null, String.format(Locale.ROOT, "已成功将 UID %d 的分成比例设为 %.1f%%！", memberUserId, ppm / 10000.0), true);
             renderMemberDetail(chatId, messageId, tgUser, memberUserId);
         } else {
-            botClient.editMessageText(chatId, messageId, "❌ <b>设置分成比例未成功:</b> " + errMsg(errorMsg, "该用户尚未接受邀请或不是直属下级") + "\n\n请核对后重试。",
-                    singleRowKb(cb("👥 返回成员列表", "kol:members")));
+            botClient.editMessageText(chatId, messageId, "❌ <b>设置分成比例未成功:</b> " + errMsg(errorMsg, "该用户尚未接受邀请或不是直属下级") + "\n\n请核对后重试。", singleRowKb(cb("👥 返回成员列表", "kol:members")));
         }
     }
     public void startCustomShareInput(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
@@ -139,8 +136,7 @@ public class TelegramAffiliateHandler {
 
                 👇 请选择您要创建的邀请码让利比例：""".formatted(DIV_LONG);
         render(botClient, chatId, messageId, text, kb(row(cb("0% 返现 (自留 100%)", "kol:do_create_code:0"), cb("10% 返现 (推荐黄金档)", "kol:do_create_code:100000")),
-                row(cb("20% 返现 (渠道合伙人)", "kol:do_create_code:200000"), cb("30% 返现 (超高让利档)", "kol:do_create_code:300000")),
-                row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
+                row(cb("20% 返现 (渠道合伙人)", "kol:do_create_code:200000"), cb("30% 返现 (超高让利档)", "kol:do_create_code:300000")), row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
     }
 
     public void executeCreateCustomInvitation(long chatId, Long messageId, TelegramUser tgUser, int sharePpm) {

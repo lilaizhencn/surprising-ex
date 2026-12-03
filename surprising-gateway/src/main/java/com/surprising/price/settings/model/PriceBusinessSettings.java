@@ -12,8 +12,7 @@ public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAg
         boolean restFallbackEnabled, long connectionRefreshDelayMs, boolean indexCoordinationEnabled, long indexLeaseDurationMs,
         boolean markCoordinationEnabled, long markLeaseDurationMs, boolean fiatEnabled, long fiatRefreshDelayMs, long fiatStaleAfterMs,
         String fiatBaseUrl, String fiatPath, String fiatBaseCurrency, List<String> fiatQuoteCurrencies, boolean stableEnabled,
-        long stableRefreshDelayMs, long stableStaleAfterMs, String stableCurrency, String stableFiatCurrency, String stableBaseUrl,
-        String stablePath, String stableParser, BigDecimal stableFallbackRate) {
+        long stableRefreshDelayMs, long stableStaleAfterMs, String stableCurrency, String stableFiatCurrency, String stableBaseUrl, String stablePath, String stableParser, BigDecimal stableFallbackRate) {
     public PriceBusinessSettings {
         range("indexPollDelayMs", indexPollDelayMs, 50, 1000);
         range("indexMaxSourceAgeMs", indexMaxSourceAgeMs, 100, 600000);
@@ -60,9 +59,7 @@ public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAg
                 8, 18, true, false, 1000L, true, 15000L, true, 15000L, false, 3600000L, 108000000L, "", "", "USD", List.of(), false, 10000L,
                 300000L, "USDT", "USD", "", "", "COINBASE_TICKER", new BigDecimal("0"));
     }
-    private static void range(String name, long value, long min, long max) {
-        Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]");
-    }
+    private static void range(String name, long value, long min, long max) { Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]"); }
     private static void decimal(String name, BigDecimal value, long max) {
         Guards.rejectIf(value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0, name + " outside [0," + max + "]");
     }

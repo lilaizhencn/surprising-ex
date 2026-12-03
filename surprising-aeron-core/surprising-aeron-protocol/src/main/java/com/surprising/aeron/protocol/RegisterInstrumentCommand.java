@@ -5,8 +5,7 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 public record RegisterInstrumentCommand(String instrumentId, String baseAsset, String quoteAsset, String settleAsset,
         long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
         long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks, int instrumentStatusCode,
-        boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask,
-        int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
+        boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
     public RegisterInstrumentCommand {
         com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         if (CoreGuards.isBlank(baseAsset) || CoreGuards.isBlank(quoteAsset) || CoreGuards.isBlank(settleAsset) || notionalMultiplierUnits <= 0
@@ -17,30 +16,21 @@ public record RegisterInstrumentCommand(String instrumentId, String baseAsset, S
         }
     }
     public RegisterInstrumentCommand(String instrumentId, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits,
-            long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
-            long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks,
-            int instrumentStatusCode, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled,
-            int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits) {
-        this(instrumentId, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
-                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionTypeCode,
+            long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks,
+            int instrumentStatusCode, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits) {
+        this(instrumentId, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits, settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionTypeCode,
                 strikePriceTicks, instrumentStatusCode, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
                 supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits, riskLimits == null ? null : CoreOrderProtection.initial());
     }
     public RegisterInstrumentCommand(String instrumentId, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits,
-            long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
-            long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks,
-            int instrumentStatusCode, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled,
-            int supportedOrderTypeMask, int supportedTimeInForceMask) {
-        this(instrumentId, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
-                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionTypeCode,
-                strikePriceTicks, instrumentStatusCode, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
-                supportedOrderTypeMask, supportedTimeInForceMask, 1L);
+            long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks,
+            int instrumentStatusCode, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask) {
+        this(instrumentId, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits, settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionTypeCode,
+                strikePriceTicks, instrumentStatusCode, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled, supportedOrderTypeMask, supportedTimeInForceMask, 1L);
     }
     public RegisterInstrumentCommand(String instrumentId, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits,
-            long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm,
-            long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks) {
-        this(instrumentId, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
-                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionTypeCode,
+            long priceTickUnits, long settleScaleUnits, CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, int optionTypeCode, long strikePriceTicks) {
+        this(instrumentId, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits, settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionTypeCode,
                 strikePriceTicks, 1, true, true, true, 0b11, 0b1111);
     }
 }

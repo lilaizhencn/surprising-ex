@@ -40,8 +40,7 @@ public class InstrumentOutboxRepository {
     }
 
     public void markPublished(long id, Instant now) {
-        int rows = jdbcTemplate.update(
-                "UPDATE instrument_outbox_events SET published_at = ?, updated_at = ?, last_error = NULL WHERE id = ? AND published_at IS NULL", now, now, id);
+        int rows = jdbcTemplate.update("UPDATE instrument_outbox_events SET published_at = ?, updated_at = ?, last_error = NULL WHERE id = ? AND published_at IS NULL", now, now, id);
         Guards.rejectStateIf(rows != 1, "instrument outbox 发布状态更新失败: " + id);
     }
     public void markFailed(long id, String error, Instant now) {

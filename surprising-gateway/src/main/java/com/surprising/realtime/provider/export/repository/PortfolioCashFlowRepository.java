@@ -3,8 +3,7 @@ package com.surprising.realtime.provider.export.repository;
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedBalanceFlow;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
-import java.math.BigDecimal;
-import java.math.BigInteger;
+import java.math.*;
 import java.util.Collection;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
@@ -37,7 +36,5 @@ public class PortfolioCashFlowRepository {
             s.setObject(12, t == null ? null : t.targetUserId());
         });
     }
-    public void prune(ProductLine product, long before) {
-        jdbc.update("DELETE FROM portfolio_cash_flows WHERE product_line=? AND transfer_id IS NULL AND occurred_at_epoch_ms<?", product, before);
-    }
+    public void prune(ProductLine product, long before) { jdbc.update("DELETE FROM portfolio_cash_flows WHERE product_line=? AND transfer_id IS NULL AND occurred_at_epoch_ms<?", product, before); }
 }

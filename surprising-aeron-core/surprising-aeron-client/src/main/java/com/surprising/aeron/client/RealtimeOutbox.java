@@ -89,9 +89,7 @@ public final class RealtimeOutbox {
         waitingConsumer = Thread.currentThread();
         try {
             if (head == tail) LockSupport.parkNanos(this, timeoutNanos);
-        } finally {
-            waitingConsumer = null;
-        }
+        } finally { waitingConsumer = null; }
     }
     public boolean active() { return active && !failed; }
     public long droppedBatches() { return dropped.sum(); }

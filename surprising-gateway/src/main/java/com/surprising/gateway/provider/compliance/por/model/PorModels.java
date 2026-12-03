@@ -10,8 +10,7 @@ public final class PorModels {
             int totalUserCount, Instant snapshotTime
     ) {}
     public record MerkleProofStep(String siblingHash, boolean isRightSibling) {}
-    public record UserPorProofResponse(long userId, String snapshotId, String rootHash, long userLiabilityUsd, String userNonce,
-            List<MerkleProofStep> proofPath, Instant snapshotTime
+    public record UserPorProofResponse(long userId, String snapshotId, String rootHash, long userLiabilityUsd, String userNonce, List<MerkleProofStep> proofPath, Instant snapshotTime
     ) {}
     public record VerifyPorProofRequest(String rootHash, long userId, long userLiabilityUsd, String userNonce, List<MerkleProofStep> proofPath
     ) {}

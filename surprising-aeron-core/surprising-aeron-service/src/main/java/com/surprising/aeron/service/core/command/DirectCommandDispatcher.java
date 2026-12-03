@@ -88,9 +88,7 @@ public final class DirectCommandDispatcher
     private void executeContinueRiskScan(CoreMessage message) {
         var command = TradingCommandCodec.decodeContinueRiskScan(message.payloadUnsafe());
         var control = owner.accountBook().riskScanControl();
-        if (!control.enabled() || command.maxUsers() > control.scanBatchSize()) {
-            throw new CoreStateRejectedException("INVALID_COMMAND", "risk scan continuation exceeds current control");
-        }
+        if (!control.enabled() || command.maxUsers() > control.scanBatchSize()) { throw new CoreStateRejectedException("INVALID_COMMAND", "risk scan continuation exceeds current control"); }
         var activeRiskScan = owner.accountBook().firstRiskIncompleteScan();
         var activeScan = activeRiskScan == null ? owner.accountBook().firstIncompleteRiskScan() : activeRiskScan;
         if (activeScan == null) return;
@@ -126,8 +124,7 @@ public final class DirectCommandDispatcher
         long userId = message.header().userId();
         owner.resultBuilder.setSingleChangedUser(userId);
         var command = TradingCommandCodec.decodeTransferFunds(message.payloadUnsafe());
-        if (userId != command.targetUserId())
-            throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer recipient mismatch");
+        if (userId != command.targetUserId()) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer recipient mismatch");
         if (owner.accountBook().productLine() != command.targetProductLine())
             throw new CoreStateRejectedException("PRODUCT_LINE_MISMATCH", "transfer target product line mismatch");
         owner.directCommand.deferBalanceAdjustment(userId, command.asset(), command.amountUnits());
@@ -144,8 +141,7 @@ public final class DirectCommandDispatcher
     }
     private void executeResolveLiquidation(CoreMessage message) {
         var command = TradingCommandCodec.decodeResolveLiquidation(message.payloadUnsafe());
-        var work = LiquidationService.beginResolution(owner.directCommand.reusableLiquidationResolutionWork(), command,
-                owner.accountBook(), owner.identities(), owner.activeLiquidationIds());
+        var work = LiquidationService.beginResolution(owner.directCommand.reusableLiquidationResolutionWork(), command, owner.accountBook(), owner.identities(), owner.activeLiquidationIds());
         owner.directCommand.deferLiquidationResolutionControl(work);
     }
     private void executeUpsertFeePolicy(CoreMessage message) {

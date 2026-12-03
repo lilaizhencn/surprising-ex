@@ -14,7 +14,6 @@ public record ApiKeyState(String apiKey, UUID apiKeyId, long userId, String perm
         return fields;
     }
     static ApiKeyState fromFields(String apiKey, Map<String, String> fields) {
-        return new ApiKeyState(apiKey, UUID.fromString(fields.get("id")), Long.parseLong(fields.get("uid")),
-                fields.get("permissions"), fields.get("ipAllowlist"), fields.get("secret"));
+        return new ApiKeyState(apiKey, UUID.fromString(fields.get("id")), Long.parseLong(fields.get("uid")), fields.get("permissions"), fields.get("ipAllowlist"), fields.get("secret"));
     }
 }

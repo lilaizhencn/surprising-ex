@@ -25,8 +25,7 @@ public class CustodyWalletController {
     private final CustodyWithdrawalService withdrawalService;
     private final WalletFundingService fundingService;
     @Autowired
-    public CustodyWalletController(AuthService authService, CustodyWalletClient walletClient,
-                                   SensitiveActionVerificationService verificationService, ComplianceService complianceService,
+    public CustodyWalletController(AuthService authService, CustodyWalletClient walletClient, SensitiveActionVerificationService verificationService, ComplianceService complianceService,
                                    CustodyWithdrawalService withdrawalService, WalletFundingService fundingService) {
         this.authService = authService;
         this.walletClient = walletClient;
@@ -45,14 +44,12 @@ public class CustodyWalletController {
     public WalletFundingService.DepositAddress depositAddress(@RequestHeader("Authorization") String authorization,
                                                               @Valid @RequestBody DepositAddressRequest request) {
         JwtPrincipal principal = principal(authorization);
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> fundingService.depositAddress(principal.userId(), request.asset(), request.network()));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> fundingService.depositAddress(principal.userId(), request.asset(), request.network()));
     }
     @PostMapping("/addresses")
     public Map<String, Object> createAddress(@RequestHeader("Authorization") String authorization,
                                              @Valid @RequestBody CreateAddressRequest request) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> fundingService.createChainAddress(principal(authorization).userId(), request.chain(), request.addressVersion()));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> fundingService.createChainAddress(principal(authorization).userId(), request.chain(), request.addressVersion()));
     }
     @GetMapping("/chains")
     public List<Map<String, Object>> chains(@RequestHeader("Authorization") String authorization) {
@@ -108,9 +105,7 @@ public class CustodyWalletController {
             if (replay != null) return withdrawalReceipt(replay);
             try {
                 authService.requireSubAccountWrite(principal.userId());
-            } catch (IllegalStateException ex) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-            }
+            } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
             requireSecurity(principal.userId(), "WITHDRAWAL", emailCode, totpCode);
             requireKyc(principal.userId());
             complianceService.requireWithdrawalEligibility(principal.userId());
@@ -123,9 +118,7 @@ public class CustodyWalletController {
             throw new ResponseStatusException(HttpStatus.LOCKED, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
             throw badRequest(ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
     }
     private Map<String, Object> withdrawalReceipt(CustodyWithdrawalService.WithdrawalResponse response) {
         return Map.of("id", response.walletWithdrawalId() == null ? response.withdrawalId().toString() : response.walletWithdrawalId(),
@@ -134,8 +127,7 @@ public class CustodyWalletController {
     }
     private void requireKyc(long userId) {
         KycProfile profile = complianceService.kyc(userId);
-        if (profile == null || !"VERIFIED".equalsIgnoreCase(profile.status())
-                || (profile.expiresAt() != null && profile.expiresAt().isBefore(java.time.Instant.now()))) {
+        if (profile == null || !"VERIFIED".equalsIgnoreCase(profile.status()) || (profile.expiresAt() != null && profile.expiresAt().isBefore(java.time.Instant.now()))) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "verified KYC is required for withdrawals");
         }
     }

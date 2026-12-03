@@ -20,8 +20,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class InstrumentRepository {
     private static final String SELECT_INSTRUMENT_SQL = "SELECT i.*, (SELECT a.asset FROM assets a WHERE a.asset_id=i.base_asset_id) AS base_asset,"
-            + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.quote_asset_id) AS quote_asset,"
-            + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.settle_asset_id) AS settle_asset,"
+            + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.quote_asset_id) AS quote_asset," + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.settle_asset_id) AS settle_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.contract_value_asset_id) AS contract_value_asset FROM instruments i";
     private static final String INSERT_INSTRUMENT_SQL = """
             INSERT INTO instruments (instrument_id, symbol, change_id, last_change_id, instrument_type, contract_type, base_asset_id, quote_asset_id, settle_asset_id,
@@ -42,17 +41,13 @@ public class InstrumentRepository {
     public void saveCurrent(int instrumentId, String symbol, long changeId, long lastChangeId, InstrumentUpsertRequest r, Instant now) {
         Timestamp nowTs = Timestamp.from(now);
         jdbcTemplate.update(INSERT_INSTRUMENT_SQL, instrumentId, symbol, changeId, lastChangeId, enumName(r.instrumentType()), enumName(r.contractType()),
-                r.baseAssetId(), r.quoteAssetId(), r.settleAssetId(), r.contractMultiplierPpm(), r.contractValueAssetId(),
-                r.priceTickUnits(), r.quantityStepUnits(), r.minQuantitySteps(), r.maxQuantitySteps(),
+                r.baseAssetId(), r.quoteAssetId(), r.settleAssetId(), r.contractMultiplierPpm(), r.contractValueAssetId(), r.priceTickUnits(), r.quantityStepUnits(), r.minQuantitySteps(), r.maxQuantitySteps(),
                 r.minNotionalUnits(), r.maxNotionalUnits(), r.notionalMultiplierUnits(), r.pricePrecision(), r.quantityPrecision(),
                 csv(r.supportedOrderTypes()), csv(r.supportedTimeInForce()), r.postOnlyEnabled(), r.reduceOnlyEnabled(), r.marketOrderEnabled(),
                 r.maxLeveragePpm(), r.initialMarginRatePpm(), r.maintenanceMarginRatePpm(), r.makerFeeRatePpm(), r.takerFeeRatePpm(), r.maxPositionNotionalUnits(),
-                r.userOpenInterestLimitRatePpm(), r.userOpenInterestLimitFloorUnits(),
-                r.fundingIntervalHours(), r.interestRatePpm(), r.fundingRateCapPpm(), r.fundingRateFloorPpm(),
-                r.impactNotionalUnits(), r.minValidIndexSources(), ts(r.expiryTime()), ts(r.deliveryTime()),
-                r.underlyingInstrumentId() == null ? null : InstrumentIds.parse(r.underlyingInstrumentId()),
-                enumName(r.underlyingProductLine()), r.strikePriceUnits(), enumName(r.optionType()),
-                enumName(r.optionExerciseStyle()), enumName(r.settlementMethod()),
+                r.userOpenInterestLimitRatePpm(), r.userOpenInterestLimitFloorUnits(), r.fundingIntervalHours(), r.interestRatePpm(), r.fundingRateCapPpm(), r.fundingRateFloorPpm(),
+                r.impactNotionalUnits(), r.minValidIndexSources(), ts(r.expiryTime()), ts(r.deliveryTime()), r.underlyingInstrumentId() == null ? null : InstrumentIds.parse(r.underlyingInstrumentId()),
+                enumName(r.underlyingProductLine()), r.strikePriceUnits(), enumName(r.optionType()), enumName(r.optionExerciseStyle()), enumName(r.settlementMethod()),
                 enumName(r.status()), r.effectiveTime() == null ? nowTs : Timestamp.from(r.effectiveTime()), nowTs, nowTs);
     }
     public Optional<Integer> firstTradingId(ProductLine line) {
@@ -92,8 +87,7 @@ public class InstrumentRepository {
                 sql.append(" AND i.symbol ").append(op).append(" ?");
                 args.add(cursor.symbol());
             } else {
-                sql.append(" AND (").append(sortSpec.column()).append(' ').append(op).append(" ? OR (")
-                        .append(sortSpec.column()).append(" = ? AND i.symbol ").append(op).append(" ?))");
+                sql.append(" AND (").append(sortSpec.column()).append(' ').append(op).append(" ? OR (").append(sortSpec.column()).append(" = ? AND i.symbol ").append(op).append(" ?))");
                 Timestamp cursorTs = Timestamp.from(cursor.timestamp());
                 args.addAll(List.of(cursorTs, cursorTs, cursor.symbol()));
             }
@@ -108,9 +102,7 @@ public class InstrumentRepository {
     public List<InstrumentResponse> expiringContractsDue(ProductLine productLine, Instant now, int limit) {
         return contractsDue(productLine, "i.status IN ('PRE_TRADING', 'TRADING', 'HALT')", "i.expiry_time", now, limit);
     }
-    public List<InstrumentResponse> settlingContractsDue(ProductLine productLine, Instant now, int limit) {
-        return contractsDue(productLine, "i.status = 'SETTLING'", "i.delivery_time", now, limit);
-    }
+    public List<InstrumentResponse> settlingContractsDue(ProductLine productLine, Instant now, int limit) { return contractsDue(productLine, "i.status = 'SETTLING'", "i.delivery_time", now, limit); }
     private List<InstrumentResponse> contractsDue(ProductLine productLine, String statusClause, String timeCol, Instant now, int limit) {
         var args = new ArrayList<Object>(List.of(Timestamp.from(now)));
         var sql = new StringBuilder(SELECT_INSTRUMENT_SQL).append(" WHERE i.instrument_type IN ('DELIVERY', 'OPTION') AND ")
@@ -131,8 +123,7 @@ public class InstrumentRepository {
         return new InstrumentResponse(rs.getInt("instrument_id"), rs.getInt("base_asset_id"), rs.getInt("quote_asset_id"),
                 rs.getInt("settle_asset_id"), rs.getInt("contract_value_asset_id"), rs.getString("symbol"), rs.getLong("change_id"),
                 InstrumentType.valueOf(rs.getString("instrument_type")), ContractType.valueOf(rs.getString("contract_type")),
-                rs.getString("base_asset"), rs.getString("quote_asset"), rs.getString("settle_asset"),
-                rs.getLong("contract_multiplier_ppm"), rs.getString("contract_value_asset"),
+                rs.getString("base_asset"), rs.getString("quote_asset"), rs.getString("settle_asset"), rs.getLong("contract_multiplier_ppm"), rs.getString("contract_value_asset"),
                 rs.getLong("price_tick_units"), rs.getLong("quantity_step_units"), rs.getLong("min_quantity_steps"),
                 rs.getLong("max_quantity_steps"), rs.getLong("min_notional_units"), rs.getLong("max_notional_units"),
                 rs.getLong("notional_multiplier_units"), rs.getInt("price_precision"), rs.getInt("quantity_precision"),
@@ -148,8 +139,7 @@ public class InstrumentRepository {
                 JpaSqlOperations.getNullableLong(rs, "strike_price_units"), JpaSqlOperations.getEnum(rs, "option_type", OptionType.class),
                 JpaSqlOperations.getEnum(rs, "option_exercise_style", OptionExerciseStyle.class),
                 JpaSqlOperations.getEnum(rs, "settlement_method", ContractSettlementMethod.class), InstrumentStatus.valueOf(rs.getString("status")),
-                rs.getTimestamp("effective_time").toInstant(), rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant(), List.of(), List.of(), rs.getLong("last_change_id"));
+                rs.getTimestamp("effective_time").toInstant(), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), List.of(), List.of(), rs.getLong("last_change_id"));
     }
     private static InstrumentSort sqlSort(InstrumentPageQuery.Sort sort) {
         String column = switch (sort) {
@@ -168,12 +158,8 @@ public class InstrumentRepository {
         };
         return Base64.getUrlEncoder().withoutPadding().encodeToString((sortValue + "|" + r.symbol()).getBytes(StandardCharsets.UTF_8));
     }
-    private static List<String> parseCsv(String csv) {
-        return Guards.isBlank(csv) ? List.of() : Arrays.stream(csv.split(",")).map(String::trim).filter(v -> !v.isBlank()).toList();
-    }
-    private static String csv(List<String> values) {
-        return Guards.isEmpty(values) ? "" : String.join(",", values.stream().map(String::trim).map(String::toUpperCase).toList());
-    }
+    private static List<String> parseCsv(String csv) { return Guards.isBlank(csv) ? List.of() : Arrays.stream(csv.split(",")).map(String::trim).filter(v -> !v.isBlank()).toList(); }
+    private static String csv(List<String> values) { return Guards.isEmpty(values) ? "" : String.join(",", values.stream().map(String::trim).map(String::toUpperCase).toList()); }
     public record InstrumentPage(List<InstrumentResponse> instruments, String nextCursor, boolean hasMore, String sort, int limit) {}
     private record InstrumentSort(String token, String field, String column, boolean descending) {
         String orderBy() { String dir = descending ? "DESC" : "ASC"; return symbolSort() ? column + " " + dir : column + " " + dir + ", i.symbol " + dir; }

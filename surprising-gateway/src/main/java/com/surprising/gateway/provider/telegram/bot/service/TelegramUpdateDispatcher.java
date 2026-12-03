@@ -4,9 +4,9 @@ import com.surprising.gateway.provider.telegram.bot.broadcast.TelegramBroadcastR
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.handler.*;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -37,12 +37,9 @@ public class TelegramUpdateDispatcher {
     private final Map<String, CbAction> exactCallbacks;
     private final List<PrefixRoute> prefixCallbacks;
     private final List<TextRoute> textRoutes;
-    public TelegramUpdateDispatcher(TelegramBotClient botClient, TelegramSessionService sessionService,
-                                    TelegramAuthHandler authHandler, TelegramAssetHandler assetHandler,
-                                    TelegramMarketHandler marketHandler, TelegramPositionHandler positionHandler,
-                                    TelegramOrderHandler orderHandler, TelegramTradeHandler tradeHandler,
-                                    TelegramDepositHandler depositHandler, TelegramWithdrawHandler withdrawHandler,
-                                    TelegramTransferHandler transferHandler, TelegramSettingsHandler settingsHandler,
+    public TelegramUpdateDispatcher(TelegramBotClient botClient, TelegramSessionService sessionService, TelegramAuthHandler authHandler, TelegramAssetHandler assetHandler,
+                                    TelegramMarketHandler marketHandler, TelegramPositionHandler positionHandler, TelegramOrderHandler orderHandler, TelegramTradeHandler tradeHandler,
+                                    TelegramDepositHandler depositHandler, TelegramWithdrawHandler withdrawHandler, TelegramTransferHandler transferHandler, TelegramSettingsHandler settingsHandler,
                                     TelegramAffiliateHandler affiliateHandler, TelegramBroadcastRepository chats) {
         this.botClient = botClient;
         this.sessionService = sessionService;
@@ -66,8 +63,7 @@ public class TelegramUpdateDispatcher {
                 Map.entry("trade:confirm_execute", (c, m, u) -> sessionService.getState(u.id()).ifPresent(s -> tradeHandler.executeTrade(c, m, u, s))),
                 Map.entry("withdraw:confirm_execute", (c, m, u) -> sessionService.getState(u.id()).ifPresent(s -> withdrawHandler.executeWithdrawal(c, m, u, s))),
                 Map.entry("settings:begin_pin", settingsHandler::startPinSetupStep), Map.entry("settings:lang:menu", settingsHandler::renderLanguageSettings));
-        this.prefixCallbacks = List.of(
-                new PrefixRoute("kol:do_create_code:", (c, m, u, d, p) -> affiliateHandler.executeCreateCustomInvitation(c, m, u, Integer.parseInt(p[2]))),
+        this.prefixCallbacks = List.of(new PrefixRoute("kol:do_create_code:", (c, m, u, d, p) -> affiliateHandler.executeCreateCustomInvitation(c, m, u, Integer.parseInt(p[2]))),
                 new PrefixRoute("kol:member:", (c, m, u, d, p) -> affiliateHandler.renderMemberDetail(c, m, u, Long.parseLong(p[2]))),
                 new PrefixRoute("kol:do_share:", (c, m, u, d, p) -> affiliateHandler.executeSetShare(c, m, u, Long.parseLong(p[2]), Integer.parseInt(p[3]))),
                 new PrefixRoute("kol:custom_share:", (c, m, u, d, p) -> affiliateHandler.startCustomShareInput(c, m, u, Long.parseLong(p[2]))),
@@ -83,8 +79,7 @@ public class TelegramUpdateDispatcher {
                 new PrefixRoute("transfer:dir:", (c, m, u, d, p) -> transferHandler.startTransferAmountStep(c, m, u, p[2], p[3], p[4])),
                 new PrefixRoute("settings:mode:", (c, m, u, d, p) -> settingsHandler.handleModeChange(c, m, u, d.substring(14))),
                 new PrefixRoute("settings:lang:set:", (c, m, u, d, p) -> settingsHandler.handleLanguageChange(c, m, u, d.substring(18))));
-        this.textRoutes = List.of(
-                new TextRoute(List.of("/start aff_"), Set.of(), (c, u, t) -> affiliateHandler.handleDeepLinkInvitation(c, u, t.substring(11).trim())),
+        this.textRoutes = List.of(new TextRoute(List.of("/start aff_"), Set.of(), (c, u, t) -> affiliateHandler.handleDeepLinkInvitation(c, u, t.substring(11).trim())),
                 new TextRoute(List.of("/start", "/menu"), Set.of("主菜单", "Menu", "Main Menu", "Главное меню"), (c, u, t) -> authHandler.sendWelcomeAndMainMenu(c, u)),
                 new TextRoute(List.of("/assets"), Set.of("💰 账户资产", "💰 Assets", "💰 Активы", "资产", "Assets"), (c, u, t) -> assetHandler.renderAssets(c, null, u)),
                 new TextRoute(List.of("/depth"), Set.of(), (c, u, t) -> marketHandler.renderOrderBookDepth(c, null, secondToken(t))),

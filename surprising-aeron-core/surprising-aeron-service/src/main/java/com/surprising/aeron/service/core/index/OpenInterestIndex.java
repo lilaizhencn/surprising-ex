@@ -14,17 +14,14 @@ import lombok.AllArgsConstructor;
 public final class OpenInterestIndex {
     private Thread businessOwner;
     void bindBusinessOwner(Thread thread) { businessOwner = thread; }
-    private void assertBusinessOwner() {
-        CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
-    }
+    private void assertBusinessOwner() { CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread"); }
     private final Map<String, MutableTotals> totals = new HashMap<>();
     public OpenInterestIndex(TradingCoreState state) { rebuild(state); }
     public NavigableMap<String, Totals> totals() {
         assertBusinessOwner();
         TreeMap<String, Totals> snapshot = new TreeMap<>();
         totals.forEach((instrumentId, value) -> {
-            if (value.longQuantity != 0 || value.shortQuantity != 0)
-                snapshot.put(instrumentId, new Totals(value.longQuantity, value.shortQuantity));
+            if (value.longQuantity != 0 || value.shortQuantity != 0) snapshot.put(instrumentId, new Totals(value.longQuantity, value.shortQuantity));
         });
         return Collections.unmodifiableNavigableMap(snapshot);
     }

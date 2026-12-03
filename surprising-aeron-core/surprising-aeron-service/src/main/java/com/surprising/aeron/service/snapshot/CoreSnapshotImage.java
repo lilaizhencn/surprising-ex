@@ -17,8 +17,7 @@ public record CoreSnapshotImage(ProductLine productLine, long appliedCommandCoun
         Map<Long, TransferFundsCommand> pendingTransfers, byte[] completedOrderArchive, List<AccountLaneSnapshot> accountLanes) {
     public CoreSnapshotImage {
         if (productLine == null || appliedCommandCount < 0 || snapshotId <= 0 || projectionSequence < 0 || clusterTimestamp < 0 || clusterPosition < 0
-                || businessStateHash == 0 || fundsStateHash == 0 || matcherSnapshot == null || tradingState == null
-                || completedOrderArchive == null || tradingState.productLine() != productLine
+                || businessStateHash == 0 || fundsStateHash == 0 || matcherSnapshot == null || tradingState == null || completedOrderArchive == null || tradingState.productLine() != productLine
                 || sourceSequences == null || commandResults == null || feePolicies == null || pendingTransfers == null || accountLanes == null) {
             throw new IllegalArgumentException("invalid core snapshot image");
         }

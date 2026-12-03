@@ -3,7 +3,8 @@ package com.surprising.gateway.provider.telegram.bot.handler;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.*;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.TelegramInlineKeyboardMarkup;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
@@ -15,8 +16,7 @@ public class TelegramSettingsHandler {
     private final TelegramSessionService sessionService;
     private final TelegramBotClient botClient;
     private final TelegramI18nService i18n;
-    public TelegramSettingsHandler(TelegramAuthHandler authHandler, TelegramBotSecurityService securityService,
-                                   TelegramSessionService sessionService, TelegramBotClient botClient, TelegramI18nService i18n) {
+    public TelegramSettingsHandler(TelegramAuthHandler authHandler, TelegramBotSecurityService securityService, TelegramSessionService sessionService, TelegramBotClient botClient, TelegramI18nService i18n) {
         this.authHandler = authHandler;
         this.securityService = securityService;
         this.sessionService = sessionService;
@@ -80,10 +80,7 @@ public class TelegramSettingsHandler {
         try {
             securityService.setTradePin(userId, pinText.trim());
             sessionService.clearState(tgUser.id());
-            botClient.sendMessage(chatId, i18n.t("settings.pin_success", loc), kb(
-                    row(cb(i18n.t("settings.btn.lang_menu", loc), "menu:settings")), row(cb(i18n.t("menu.btn.back", loc), "menu:main"))));
-        } catch (IllegalArgumentException ex) {
-            botClient.sendMessage(chatId, i18n.t("settings.pin_invalid", loc), null);
-        }
+            botClient.sendMessage(chatId, i18n.t("settings.pin_success", loc), kb(row(cb(i18n.t("settings.btn.lang_menu", loc), "menu:settings")), row(cb(i18n.t("menu.btn.back", loc), "menu:main"))));
+        } catch (IllegalArgumentException ex) { botClient.sendMessage(chatId, i18n.t("settings.pin_invalid", loc), null); }
     }
 }

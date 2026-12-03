@@ -28,8 +28,7 @@ public class UserApiKeyController {
                                 @RequestHeader(value = "X-Security-Email-Code", required = false) String emailCode,
                                 @RequestHeader(value = "X-Security-TOTP-Code", required = false) String totpCode,
                                 @Valid @RequestBody CreateApiKeyRequest req, HttpServletRequest httpReq) {
-        return run(HttpStatus.BAD_REQUEST, null, () -> service.create(auth, binding.label(req.label()),
-                binding.normalizePermissions(req.permissions()), binding.normalizeIpAllowlist(req.ipAllowlist()),
+        return run(HttpStatus.BAD_REQUEST, null, () -> service.create(auth, binding.label(req.label()), binding.normalizePermissions(req.permissions()), binding.normalizeIpAllowlist(req.ipAllowlist()),
                 req.subUserId(), emailCode, totpCode, httpReq.getRemoteAddr()));
     }
     @DeleteMapping
@@ -44,8 +43,7 @@ public class UserApiKeyController {
                        @RequestHeader(value = "X-Security-Email-Code", required = false) String emailCode,
                        @RequestHeader(value = "X-Security-TOTP-Code", required = false) String totpCode,
                        @Valid @RequestBody UpdateApiKeyRequest req, HttpServletRequest httpReq) {
-        runVoid(HttpStatus.BAD_REQUEST, null, () -> service.update(auth, binding.requireApiKey(req.apiKey()),
-                binding.label(req.label()), binding.normalizePermissions(req.permissions()),
+        runVoid(HttpStatus.BAD_REQUEST, null, () -> service.update(auth, binding.requireApiKey(req.apiKey()), binding.label(req.label()), binding.normalizePermissions(req.permissions()),
                 binding.normalizeIpAllowlist(req.ipAllowlist()), emailCode, totpCode, httpReq.getRemoteAddr()));
     }
 }

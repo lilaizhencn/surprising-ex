@@ -23,8 +23,7 @@ public final class C2cHttpErrors {
     /** HTTP响应和Controller失败审计使用相同分类；未知内部异常不暴露细节。 */
     public static HttpStatus status(RuntimeException failure) { return classify(failure).status(); }
     public static ResponseEntity<Map<String, String>> error(HttpStatus status, String code, String message) {
-        return ResponseEntity.status(status).header("Cache-Control", "no-store")
-                .body(Map.of("code", code, "message", Objects.requireNonNullElse(message, "操作未完成")));
+        return ResponseEntity.status(status).header("Cache-Control", "no-store").body(Map.of("code", code, "message", Objects.requireNonNullElse(message, "操作未完成")));
     }
     private static Spec classify(RuntimeException failure) {
         return switch (failure) {

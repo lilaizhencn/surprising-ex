@@ -5,6 +5,7 @@ import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
@@ -13,8 +14,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -28,8 +28,7 @@ public class TelegramTradeHandler {
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
     private final TelegramI18nService i18n;
-    public TelegramTradeHandler(GatewayProductServices products, TelegramAuthHandler authHandler,
-                                TelegramSessionService sessionService, TelegramBotSecurityService securityService,
+    public TelegramTradeHandler(GatewayProductServices products, TelegramAuthHandler authHandler, TelegramSessionService sessionService, TelegramBotSecurityService securityService,
                                 TelegramBotClient botClient, TelegramBotProperties properties, TelegramI18nService i18n) {
         this.products = products;
         this.authHandler = authHandler;
@@ -44,8 +43,7 @@ public class TelegramTradeHandler {
         Locale loc = locale(i18n, tgUser);
         String text = t(i18n, "trade.title", loc, "⚡ <b>Surprising 交易中心</b>") + "\n" + DIV + "\n" + t(i18n, "trade.choose_action", loc, "请选择交易方式：");
         render(botClient, chatId, messageId, text, kb(row(webApp(t(i18n, "menu.open_miniapp_btn", loc, "🚀 打开 Mini App"), properties.getWebappUrl())),
-                row(cb("🟢 Buy BTC", "trade:fast:BTC-USDT:BUY"), cb("🔴 Sell BTC", "trade:fast:BTC-USDT:SELL")),
-                row(cb("🟢 Buy ETH", "trade:fast:ETH-USDT:BUY"), cb("🔴 Sell ETH", "trade:fast:ETH-USDT:SELL")),
+                row(cb("🟢 Buy BTC", "trade:fast:BTC-USDT:BUY"), cb("🔴 Sell BTC", "trade:fast:BTC-USDT:SELL")), row(cb("🟢 Buy ETH", "trade:fast:ETH-USDT:BUY"), cb("🔴 Sell ETH", "trade:fast:ETH-USDT:SELL")),
                 row(cb(t(i18n, "menu.btn.positions", loc, "📈 持仓"), "menu:positions"), cb(t(i18n, "menu.btn.back", loc, "⬅️ 返回"), "menu:main"))));
     }
     public void startFastTradeQtyStep(long chatId, Long messageId, TelegramUser tgUser, String symbol, String side) {

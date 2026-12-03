@@ -17,7 +17,5 @@ public class LegalAuditRepository {
         jdbc.update("INSERT INTO gateway_legal_audit(revision_id,action,admin_user_id,reason,snapshot,created_at) VALUES (?,?,?,?,?::jsonb,?)",
                 revision.revisionId(), action, actor, reason, json.writeValueAsString(revision), now);
     }
-    public List<Audit> list(long id) {
-        return jdbc.query("SELECT * FROM gateway_legal_audit WHERE revision_id=? ORDER BY audit_id DESC LIMIT 100", Audit.class, id);
-    }
+    public List<Audit> list(long id) { return jdbc.query("SELECT * FROM gateway_legal_audit WHERE revision_id=? ORDER BY audit_id DESC LIMIT 100", Audit.class, id); }
 }

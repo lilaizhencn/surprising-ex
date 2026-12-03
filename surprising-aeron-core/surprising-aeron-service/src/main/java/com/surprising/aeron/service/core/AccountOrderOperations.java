@@ -21,8 +21,7 @@ final class AccountOrderOperations {
         book.accountRollback.captureOrderBefore(orderId);
         book.accountRollback.captureReservationBefore(orderId);
         AccountPartition scoped = book.currentLaneCommandScope();
-        Order terminalOrder = scoped == null ? book.onLane(userId, lane -> cancelOrderInOwnerLane(lane, orderId, userId, releaseUnits))
-                : cancelOrderInOwnerLane(scoped, orderId, userId, releaseUnits);
+        Order terminalOrder = scoped == null ? book.onLane(userId, lane -> cancelOrderInOwnerLane(lane, orderId, userId, releaseUnits)) : cancelOrderInOwnerLane(scoped, orderId, userId, releaseUnits);
         if (book.currentMatcherSettlementChangesScope() == null) {
             book.changedOrder(orderId, terminalOrder);
             book.markReservationChanged(orderId);
@@ -76,8 +75,7 @@ final class AccountOrderOperations {
         Order order = lane.order(orderId);
         releaseOrderToTerminalInLane(lane, userId, order, null, timestamp, position, status);
     }
-    private void releaseOrderToTerminalInLane(AccountPartition lane, long userId, Order order,
-            OrderFundsReservation preparedReservation, long timestamp, long position, CoreOrderStatus status) {
+    private void releaseOrderToTerminalInLane(AccountPartition lane, long userId, Order order, OrderFundsReservation preparedReservation, long timestamp, long position, CoreOrderStatus status) {
         book.requireLaneAccess(lane, userId);
         CoreGuards.rejectStateIf(lane.matcherSettlementChanges() == null, "terminal order requires its settlement Lane");
         CoreGuards.rejectStateIf(order == null || order.userId() != userId || order.status().terminal(), "terminal order reservation is missing: " + (order == null ? 0 : order.orderId()));
@@ -123,8 +121,7 @@ final class AccountOrderOperations {
         return releaseUnits;
     }
     void reserveOrder(Order order, OrderFundsReservation reservation, long clientKey) {
-        if (order == null || reservation == null || order.orderId() != reservation.orderId()
-                || order.userId() != reservation.userId() || order.symbolId() != reservation.symbolId()
+        if (order == null || reservation == null || order.orderId() != reservation.orderId() || order.userId() != reservation.userId() || order.symbolId() != reservation.symbolId()
                 || order.quantitySteps() != reservation.orderQuantitySteps() || clientKey < 0) {
             throw new IllegalArgumentException("invalid prepared reservation");
         }
@@ -177,14 +174,11 @@ final class AccountOrderOperations {
     }
     static Order preparedOrder(ProductLine productLine, long userId, ResolvedPlaceOrder command, UUID commandId, int symbolId, long timestamp, long position) {
         return new Order(command.orderId(), productLine, userId, symbolId, command.instrument(), command.side(), command.matchingPriceTicks(),
-                command.quantitySteps(), 0, command.quantitySteps(), command.reduceOnly(), command.marginMode(),
-                command.positionSide(), command.orderType(), command.timeInForce(), command.postOnly(),
-                command.clientOrderId(), commandId, command.makerFeeRatePpm(), command.takerFeeRatePpm(),
-                0, timestamp, timestamp, position, CoreOrderStatus.OPEN, 1);
+                command.quantitySteps(), 0, command.quantitySteps(), command.reduceOnly(), command.marginMode(), command.positionSide(), command.orderType(), command.timeInForce(), command.postOnly(),
+                command.clientOrderId(), commandId, command.makerFeeRatePpm(), command.takerFeeRatePpm(), 0, timestamp, timestamp, position, CoreOrderStatus.OPEN, 1);
     }
     Order prepareControlOrder(long userId, ResolvedPlaceOrder command, UUID commandId, int symbolId) {
-        if (!book.accountLanesStarted())
-            return preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0);
+        if (!book.accountLanesStarted()) return preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0);
         AccountPartition lane = book.currentLaneCommandScope();
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "active order creation requires its Account Lane");
         return lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0, book.retiredOwnerSequence);
@@ -223,9 +217,7 @@ final class AccountOrderOperations {
         CoreGuards.rejectIf(command == null || commandId == null || userId <= 0 || requiredReservation <= 0 || clientKey < 0 || symbolId < 0 || assetId < 0, "invalid prepared runtime place order");
         book.assertOwner();
         if (book.order(command.orderId()) != null) { throw new CoreStateRejectedException("DUPLICATE_ORDER_ID", "orderId already exists"); }
-        if (clientKey != 0 && book.orderIdByClient(userId, clientKey) != null) {
-            throw new CoreStateRejectedException("DUPLICATE_CLIENT_ORDER_ID", "clientOrderId already exists");
-        }
+        if (clientKey != 0 && book.orderIdByClient(userId, clientKey) != null) { throw new CoreStateRejectedException("DUPLICATE_CLIENT_ORDER_ID", "clientOrderId already exists"); }
         UserAccount user = book.user(userId);
         AccountBalance balance = book.balance(userId, assetId);
         requireAvailableReservation(user, balance, requiredReservation);
@@ -239,17 +231,14 @@ final class AccountOrderOperations {
     private static void requireAvailableReservation(UserAccount user, AccountBalance balance, long requiredReservation) {
         if (user == null) throw new CoreStateRejectedException("USER_NOT_FOUND", "user does not exist");
         if (balance == null) throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
-        if (balance.availableUnits() < requiredReservation) {
-            throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient");
-        }
+        if (balance.availableUnits() < requiredReservation) { throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient"); }
     }
     Order placeTriggerChildInLane(long userId, ResolvedPlaceOrder command, UUID commandId, long coreSequence, long openInterestSteps, IdIndex identities,
             long clientKey, int assetId, boolean lifecycleSettled, boolean fundingInProgress) {
         AccountPartition lane = book.currentLaneCommandScope();
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "trigger child requires its Account Lane");
         long positionKey = identities.findPositionKeyValueInLane(lane, userId, command.instrument(), command.positionSide());
-        long required = OrderCheckService.requiredReservationPrepared(book, lane, userId, command,
-                openInterestSteps, clientKey, positionKey, lifecycleSettled, fundingInProgress);
+        long required = OrderCheckService.requiredReservationPrepared(book, lane, userId, command, openInterestSteps, clientKey, positionKey, lifecycleSettled, fundingInProgress);
         placePreparedOrder(userId, command, commandId, required, clientKey, command.symbolId(), assetId);
         lane.markPendingReservation(command.orderId(), coreSequence);
         Order receipt = book.laneDelta(lane.laneId()).orders().get(command.orderId());

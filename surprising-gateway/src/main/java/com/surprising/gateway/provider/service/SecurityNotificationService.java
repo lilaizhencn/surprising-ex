@@ -7,8 +7,7 @@ import com.surprising.gateway.provider.repository.SecurityEmailNotificationRepos
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -23,10 +22,8 @@ public class SecurityNotificationService {
         this.email = email;
     }
     public void kycResult(KycProfile profile, String recipient) {
-        String body = "Your identity verification has been " + profile.status().toLowerCase(Locale.ROOT)
-                + (profile.rejectionReason() == null ? "." : ": " + profile.rejectionReason());
-        notifications.enqueue("KYC:" + profile.userId() + ':' + profile.updatedAt() + ':' + profile.status(),
-                recipient, "Surprising identity verification update", body, profile.updatedAt());
+        String body = "Your identity verification has been " + profile.status().toLowerCase(Locale.ROOT) + (profile.rejectionReason() == null ? "." : ": " + profile.rejectionReason());
+        notifications.enqueue("KYC:" + profile.userId() + ':' + profile.updatedAt() + ':' + profile.status(), recipient, "Surprising identity verification update", body, profile.updatedAt());
     }
     public void mfaRecoveryDecision(RecoveryRequest request, String recipient) {
         String body = "APPROVED".equals(request.status()) ? "Your identity verification passed. The previous authenticator was removed. "

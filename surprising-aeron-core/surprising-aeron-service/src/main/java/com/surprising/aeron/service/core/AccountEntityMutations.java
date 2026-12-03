@@ -22,8 +22,7 @@ final class AccountEntityMutations {
             UserAccount current = lane.user(user.userId());
             UserAccount value = user;
             if (book.accountLanesStarted()) {
-                value = current == null || current.productLine() != user.productLine() ? user.laneValue()
-                        : current.laneValue().withState(user.revision(), user.positionMode());
+                value = current == null || current.productLine() != user.productLine() ? user.laneValue() : current.laneValue().withState(user.revision(), user.positionMode());
             }
             lane.storeUser(user.userId(), value);
             lane.registerUser(user.userId());
@@ -59,8 +58,7 @@ final class AccountEntityMutations {
         book.accountRollback.captureUserBefore(userId);
         UserAccount updated = book.onLane(userId, lane -> {
             UserAccount current = lane.user(userId);
-            UserAccount value = current == null ? new UserAccount(book.productLine, userId, revision, mode)
-                    : (book.accountLanesStarted() ? current.laneValue() : current).withState(revision, mode);
+            UserAccount value = current == null ? new UserAccount(book.productLine, userId, revision, mode) : (book.accountLanesStarted() ? current.laneValue() : current).withState(revision, mode);
             if (book.accountLanesStarted()) value = value.laneValue();
             lane.storeUser(userId, value);
             lane.registerUser(userId);
@@ -178,8 +176,7 @@ final class AccountEntityMutations {
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "position update must execute in its owning Account Lane");
         Position current = lane.position(positionKey);
         if (current == null) {
-            Position created = new Position(userId, symbolId, assetId, marginMode, positionSide,
-                    instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
+            Position created = new Position(userId, symbolId, assetId, marginMode, positionSide, instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
             lane.storePosition(positionKey, created.laneValue());
             AccountBook.indexPosition(lane, positionKey, created);
             book.publishPosition(lane, positionKey, created);
@@ -189,8 +186,7 @@ final class AccountEntityMutations {
         int oldSymbol = current.symbolId();
         current.applyInPlace(instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
         boolean isOpen = current.signedQuantitySteps() != 0;
-        if (wasOpen && (!isOpen || oldSymbol != current.symbolId()))
-            PositionIndexOps.unindexOpenPosition(lane, positionKey, current.userId(), oldSymbol);
+        if (wasOpen && (!isOpen || oldSymbol != current.symbolId())) PositionIndexOps.unindexOpenPosition(lane, positionKey, current.userId(), oldSymbol);
         if ((!wasOpen && isOpen) || oldSymbol != current.symbolId()) PositionIndexOps.indexOpenPosition(lane, positionKey, current);
         book.publishPosition(lane, positionKey, current);
         return current;

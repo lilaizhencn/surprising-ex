@@ -36,8 +36,7 @@ public final class InstrumentApiModels {
             Instant deliveryTime, ContractSettlementMethod settlementMethod, InstrumentStatus status, Instant eventTime, InstrumentResponse instrument) {
         public DeliverySettlementEvent {
             com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
-            if (instrumentId == null || instrumentId.isBlank() || changeId <= 0L || settlementPriceTicks <= 0L
-                    || contractType == null || !contractType.isDelivery() || status != InstrumentStatus.CLOSED
+            if (instrumentId == null || instrumentId.isBlank() || changeId <= 0L || settlementPriceTicks <= 0L || contractType == null || !contractType.isDelivery() || status != InstrumentStatus.CLOSED
                     || settlementMethod != ContractSettlementMethod.CASH || eventTime == null) {
                 throw new IllegalArgumentException("交割事件必须携带有效合约和结算价");
             }
@@ -50,8 +49,7 @@ public final class InstrumentApiModels {
 
     public record IndexSourceConfig(String source, boolean enabled, String baseUrl, String path, String sourceSymbol, String parser, String quoteCurrency,
             String targetQuoteCurrency, String conversionBaseUrl, String conversionPath, String conversionParser, String conversionMode, String conversionOperation,
-            long fallbackWeightMultiplierPpm, boolean websocketEnabled, String websocketUrl, String websocketSubscribeMessage, String websocketParser,
-            long weightPpm) {
+            long fallbackWeightMultiplierPpm, boolean websocketEnabled, String websocketUrl, String websocketSubscribeMessage, String websocketParser, long weightPpm) {
     }
 
     /** 合约变更审计记录视图。 */
@@ -80,8 +78,7 @@ public final class InstrumentApiModels {
         ORDER, ACCOUNT
     }
 
-    public record InstrumentLifecycleDrainEvent(int schemaVersion, String instrumentId, long instrumentChangeId, ProductLine productLine,
-            InstrumentLifecycleDrainComponent component, Instant readyAt) {
+    public record InstrumentLifecycleDrainEvent(int schemaVersion, String instrumentId, long instrumentChangeId, ProductLine productLine, InstrumentLifecycleDrainComponent component, Instant readyAt) {
         public static final int CURRENT_SCHEMA_VERSION = 1;
         public InstrumentLifecycleDrainEvent {
             com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
@@ -105,9 +102,7 @@ public final class InstrumentApiModels {
             instruments = instruments == null ? List.of() : instruments.stream().map(InstrumentResponse::immutableCopy).toList();
             assetScales = assetScales == null ? Map.of() : Map.copyOf(assetScales);
         }
-        public InstrumentSnapshotResponse(ProductLine productLine, long snapshotSequence, List<InstrumentResponse> instruments) {
-            this(productLine, snapshotSequence, instruments, Map.of());
-        }
+        public InstrumentSnapshotResponse(ProductLine productLine, long snapshotSequence, List<InstrumentResponse> instruments) { this(productLine, snapshotSequence, instruments, Map.of()); }
     }
 
     public enum InstrumentStatus {
@@ -118,8 +113,7 @@ public final class InstrumentApiModels {
     /** Read-only units for decoding a committed trade; never an executable instrument specification. */
     public record InstrumentTradeEncoding(long priceTickUnits, long quantityStepUnits, long baseScaleUnits, long quoteScaleUnits) {
         public InstrumentTradeEncoding {
-            if (priceTickUnits<=0 || quantityStepUnits<=0 || baseScaleUnits<=0 || quoteScaleUnits<=0)
-                throw new IllegalArgumentException("invalid trade encoding");
+            if (priceTickUnits<=0 || quantityStepUnits<=0 || baseScaleUnits<=0 || quoteScaleUnits<=0) throw new IllegalArgumentException("invalid trade encoding");
         }
     }
 
@@ -138,16 +132,13 @@ public final class InstrumentApiModels {
             if (underlyingProductLine == null || underlyingProductLine == com.surprising.product.api.ProductLine.OPTION) throw new IllegalArgumentException("invalid underlying product line");
             if (instrumentId == null || instrumentId.isBlank() || changeId <= 0L || underlyingInstrumentId == null
                     || underlyingInstrumentId.isBlank() || strikePriceUnits <= 0L || underlyingSettlementPriceUnits <= 0L || cashSettlementUnitsPerContract < 0L
-                    || optionType == null || optionExerciseStyle == null || status != InstrumentStatus.CLOSED
-                    || settlementMethod != ContractSettlementMethod.CASH || eventTime == null) {
+                    || optionType == null || optionExerciseStyle == null || status != InstrumentStatus.CLOSED || settlementMethod != ContractSettlementMethod.CASH || eventTime == null) {
                 throw new IllegalArgumentException("期权行权事件必须携带有效合约和标的结算价");
             }
-            if (instrument != null && (!instrumentId.equals(Integer.toString(instrument.instrumentId()))
-                    || changeId != instrument.changeId() || instrument.instrumentType() != InstrumentType.OPTION
+            if (instrument != null && (!instrumentId.equals(Integer.toString(instrument.instrumentId())) || changeId != instrument.changeId() || instrument.instrumentType() != InstrumentType.OPTION
                     || !underlyingInstrumentId.equals(instrument.underlyingInstrumentId()) || underlyingProductLine != instrument.underlyingProductLine()
                     || instrument.strikePriceUnits() == null || strikePriceUnits != instrument.strikePriceUnits()
-                    || optionType != instrument.optionType() || optionExerciseStyle != instrument.optionExerciseStyle()
-                    || instrument.status() != InstrumentStatus.CLOSED)) {
+                    || optionType != instrument.optionType() || optionExerciseStyle != instrument.optionExerciseStyle() || instrument.status() != InstrumentStatus.CLOSED)) {
                 throw new IllegalArgumentException("期权行权事件中的合约快照与事件不一致");
             }
         }
@@ -161,10 +152,8 @@ public final class InstrumentApiModels {
         CALL, PUT
     }
 
-    public record RiskLimitBracket(int bracketNo, long notionalFloorUnits, long notionalCapUnits, long maxLeveragePpm, long initialMarginRatePpm,
-            long maintenanceMarginRatePpm, long optionMarginFactorPpm) {
-        public RiskLimitBracket(int bracketNo, long notionalFloorUnits, long notionalCapUnits, long maxLeveragePpm, long initialMarginRatePpm,
-                long maintenanceMarginRatePpm) {
+    public record RiskLimitBracket(int bracketNo, long notionalFloorUnits, long notionalCapUnits, long maxLeveragePpm, long initialMarginRatePpm, long maintenanceMarginRatePpm, long optionMarginFactorPpm) {
+        public RiskLimitBracket(int bracketNo, long notionalFloorUnits, long notionalCapUnits, long maxLeveragePpm, long initialMarginRatePpm, long maintenanceMarginRatePpm) {
             this(bracketNo, notionalFloorUnits, notionalCapUnits, maxLeveragePpm, initialMarginRatePpm, maintenanceMarginRatePpm, 1_000_000L);
         }
     }

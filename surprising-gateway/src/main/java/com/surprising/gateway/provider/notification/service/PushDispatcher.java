@@ -8,8 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +37,7 @@ public class PushDispatcher {
     /**
      * 业务统一入口：发送一条带有深度链接路由的系统通知
      */
-    @Transactional
-    public void publish(long userId, String category, String title, String body, String route, String routeParams, String idempotencyKey) {
+    @Transactional public void publish(long userId, String category, String title, String body, String route, String routeParams, String idempotencyKey) {
         Instant now = Instant.now();
         // 1. 偏好校验与站内信写入
         var preference = preferenceService.getPreference(userId);
@@ -70,8 +68,7 @@ public class PushDispatcher {
     /**
      * 周期性出件箱派发任务（每 3 秒调度一次）
      */
-    @Scheduled(fixedDelay = 3000)
-    public void dispatchPendingOutbox() {
+    @Scheduled(fixedDelay = 3000) public void dispatchPendingOutbox() {
         try {
             List<PushOutboxItem> batch = outboxRepository.claimPending(Instant.now(), 50);
             if (batch.isEmpty()) return;
@@ -96,8 +93,7 @@ public class PushDispatcher {
     /**
      * 清理 30 天前已投递成功的历史出件箱记录
      */
-    @Scheduled(cron = "0 0 2 * * ?")
-    public void cleanupDeliveredOutbox() {
+    @Scheduled(cron = "0 0 2 * * ?") public void cleanupDeliveredOutbox() {
         try {
             int deleted = outboxRepository.deleteSentBefore(Instant.now().minus(30, ChronoUnit.DAYS));
             if (deleted > 0) {

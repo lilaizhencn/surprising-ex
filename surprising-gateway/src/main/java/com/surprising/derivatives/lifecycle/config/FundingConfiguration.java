@@ -17,8 +17,7 @@ public class FundingConfiguration {
     @Bean public FundingProperties fundingProperties(org.springframework.core.env.Environment environment, RiskProperties risk) {
         var funding = new FundingProperties();
         funding.getKafka().setProductLine(risk.getProductLine());
-        org.springframework.boot.context.properties.bind.Binder.get(environment).bind("surprising.funding.kafka",
-                org.springframework.boot.context.properties.bind.Bindable.ofInstance(funding.getKafka()));
+        org.springframework.boot.context.properties.bind.Binder.get(environment).bind("surprising.funding.kafka", org.springframework.boot.context.properties.bind.Bindable.ofInstance(funding.getKafka()));
         funding.getCoordination().setNodeId(environment.getProperty("FUNDING_NODE_ID"));
         Guards.rejectStateIf(funding.getProductLine() != risk.getProductLine(), "funding and lifecycle must use the same product line");
         return funding;

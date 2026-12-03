@@ -80,8 +80,7 @@ public final class CoreProjectionTap {
             if ((orderChanges != null && !orderChanges.isEmpty()) || commandResult != null || balanceFlow != null || fundingPage != null || deliveryPage != null
                     || !feeObservations.isEmpty() || !liquidations.isEmpty() || activity != null) {
                 exporter.offer(new CoreProjectionExporter.ExportItem(state.realtimeExportSequence(), position, timestamp,
-                        Objects.requireNonNullElse(orderChanges, List.of()), commandResult, List.of(), balanceFlow, liquidations,
-                        feeObservations, fundingPage, deliveryPage, activity));
+                        Objects.requireNonNullElse(orderChanges, List.of()), commandResult, List.of(), balanceFlow, liquidations, feeObservations, fundingPage, deliveryPage, activity));
             }
         } catch (RuntimeException ex) {
             log.warn("CoreProjectionTap skipped command export pos={} type={}", position, command.header().messageType(), ex);
@@ -96,8 +95,7 @@ public final class CoreProjectionTap {
     }
     private CommittedCommandResult buildCommandResult(TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp) {
         if (command.header().userId() <= 0 || isRepeatOfFinishedCommand(response)) return null;
-        var retained = response != null && response.resultCode() == CoreResultCode.IDEMPOTENCY_CONFLICT
-                ? null : state.commandResultLog().get(command.header().commandId());
+        var retained = response != null && response.resultCode() == CoreResultCode.IDEMPOTENCY_CONFLICT ? null : state.commandResultLog().get(command.header().commandId());
         if (retained == null && response == null) return null;
         var status = retained == null ? response.commandStatus() : retained.status();
         var code = retained == null ? response.resultCode() : retained.resultCode();
@@ -136,13 +134,11 @@ public final class CoreProjectionTap {
         return new CommittedCommandResult(state.productLine(), command.header().userId(), command.header().commandId(),
                 command.header().messageType(), clientOrderId, instrumentId, status, code, applied, position, timestamp, cancelResults);
     }
-    private CommittedBalanceFlow buildBalanceFlow(TradingCore state, CoreMessage command, CoreResponse response,
-            CommittedCommandResult commandResult, long position, long timestamp) {
+    private CommittedBalanceFlow buildBalanceFlow(TradingCore state, CoreMessage command, CoreResponse response, CommittedCommandResult commandResult, long position, long timestamp) {
         if (pendingBalanceTarget == null || beforeBalance == null || commandResult == null || commandResult.status() != ResponseStatus.APPLIED) return null;
         var afterBalance = balanceUnits(state, pendingBalanceTarget.userId(), pendingBalanceTarget.asset());
         var delta = afterBalance.subtract(beforeBalance);
-        if (delta.signum() != 0 || (command.header().messageType() == CoreMessageType.ADJUST_BALANCE
-                && response != null && response.status() == ResponseStatus.APPLIED)) {
+        if (delta.signum() != 0 || (command.header().messageType() == CoreMessageType.ADJUST_BALANCE && response != null && response.status() == ResponseStatus.APPLIED)) {
             return new CommittedBalanceFlow(state.productLine(), pendingBalanceTarget.userId(), command.header().commandId(),
                     pendingBalanceTarget.asset(), delta.toString(), afterBalance.toString(), position, timestamp, pendingBalanceTarget.transfer());
         }
@@ -182,14 +178,12 @@ public final class CoreProjectionTap {
             var instrument = state.accountBook().instrument(order.instrumentId());
             if (instrument == null) continue;
             String feeAsset = state.productLine() == ProductLine.SPOT ? instrument.quoteAsset() : instrument.settleAsset();
-            result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrumentId(),
-                    feeAsset, order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
+            result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrumentId(), feeAsset, order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
         }
         return List.copyOf(result);
     }
     private static boolean isRepeatOfFinishedCommand(CoreResponse response) {
-        return response != null && response.status() == ResponseStatus.DUPLICATE && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
-                && response.resultCode() != CoreResultCode.MATCHING_PENDING;
+        return response != null && response.status() == ResponseStatus.DUPLICATE && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE && response.resultCode() != CoreResultCode.MATCHING_PENDING;
     }
     private static BalanceTarget balanceTarget(CoreMessage command) {
         long user = command.header().userId();
@@ -223,9 +217,7 @@ public final class CoreProjectionTap {
             if (needsAccess) { accountBook.acquireOwnerLaneAccess(); acquired = true; }
             var balance = accountBook.balance(user, id);
             return balance == null ? BigInteger.ZERO : BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()));
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     private static List<BeforeDeliveryBalance> deliveryBalances(TradingCore state, SettleInstrumentCommand delivery) {
         var instrument = state.accountBook().instrument(delivery.instrumentId());
@@ -251,8 +243,6 @@ public final class CoreProjectionTap {
                 });
             }
             return List.copyOf(users);
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
 }

@@ -20,29 +20,23 @@ public class AeronAlgoOrderStore {
     private final TradingOrderProperties properties;
     public AeronAlgoOrderStore(OrderAeronGateway aeron, TradingOrderProperties properties) { this.aeron = aeron; this.properties = properties; }
     public CoreAlgoOrderView create(AlgoOrderRecord record) {
-        var command = new CoreAlgoOrderCommand.Create(record.algoOrderId(), text(record.clientAlgoOrderId()),
-                record.instrumentId(), record.algoType().ordinal(), CoreOrderSide.valueOf(record.side().name()),
-                record.priceTicks(), record.quantitySteps(), record.childQuantitySteps(), record.intervalSeconds(),
-                record.durationSeconds(), CoreMarginMode.valueOf(record.marginMode().name()),
-                CorePositionSide.valueOf(record.positionSide().name()), record.reduceOnly(),
-                CoreTimeInForce.valueOf(record.timeInForce().name()), epoch(record.startAt()));
+        var command = new CoreAlgoOrderCommand.Create(record.algoOrderId(), text(record.clientAlgoOrderId()), record.instrumentId(), record.algoType().ordinal(), CoreOrderSide.valueOf(record.side().name()),
+                record.priceTicks(), record.quantitySteps(), record.childQuantitySteps(), record.intervalSeconds(), record.durationSeconds(), CoreMarginMode.valueOf(record.marginMode().name()),
+                CorePositionSide.valueOf(record.positionSide().name()), record.reduceOnly(), CoreTimeInForce.valueOf(record.timeInForce().name()), epoch(record.startAt()));
         aeron.command(CoreMessageType.UPSERT_ALGO_ORDER, StableOrderIdentity.algoCommandId(record.productLine(), record.userId(), record.clientAlgoOrderId()),
                 record.userId(), CoreAlgoOrderCodec.encodeCommand(command));
         return get(record.userId(), record.algoOrderId());
     }
     public void update(AlgoOrderRecord record, long expectedRevision, long appendedChildOrderId) {
         UUID commandId = UUID.nameUUIDFromBytes(("ALGO:" + record.algoOrderId() + ':' + Math.incrementExact(expectedRevision)).getBytes(StandardCharsets.UTF_8));
-        aeron.command(CoreMessageType.UPSERT_ALGO_ORDER, commandId, record.userId(),
-                CoreAlgoOrderCodec.encodeCommand(updateCommand(record, expectedRevision, appendedChildOrderId)));
+        aeron.command(CoreMessageType.UPSERT_ALGO_ORDER, commandId, record.userId(), CoreAlgoOrderCodec.encodeCommand(updateCommand(record, expectedRevision, appendedChildOrderId)));
     }
     public CoreAlgoOrderView tryClaim(CoreAlgoOrderView current, AlgoOrderRecord claimed) {
-        boolean applied = aeron.tryCommand(CoreMessageType.UPSERT_ALGO_ORDER, UUID.randomUUID(), claimed.userId(),
-                CoreAlgoOrderCodec.encodeCommand(updateCommand(claimed, current.revision(), 0)));
+        boolean applied = aeron.tryCommand(CoreMessageType.UPSERT_ALGO_ORDER, UUID.randomUUID(), claimed.userId(), CoreAlgoOrderCodec.encodeCommand(updateCommand(claimed, current.revision(), 0)));
         return applied ? aeron.algoOrder(claimed.userId(), claimed.algoOrderId()) : null;
     }
     private static CoreAlgoOrderCommand.Update updateCommand(AlgoOrderRecord value, long revision, long appendedChild) {
-        return new CoreAlgoOrderCommand.Update(value.algoOrderId(), revision, value.status().ordinal(),
-                value.currentOrderId() == null ? 0 : value.currentOrderId(), text(value.rejectReason()),
+        return new CoreAlgoOrderCommand.Update(value.algoOrderId(), revision, value.status().ordinal(), value.currentOrderId() == null ? 0 : value.currentOrderId(), text(value.rejectReason()),
                 epoch(value.nextSliceAt()), epoch(value.updatedAt()), appendedChild);
     }
     public CoreAlgoOrderView get(long userId, long id) {
@@ -61,8 +55,7 @@ public class AeronAlgoOrderStore {
                 value.instrumentId(), ALGO_ORDER_TYPES[value.algoTypeCode()], OrderSide.valueOf(value.side().name()),
                 value.priceTicks(), value.quantitySteps(), value.childQuantitySteps(), value.intervalSeconds(),
                 value.durationSeconds(), MarginMode.valueOf(value.marginMode().name()), PositionSide.valueOf(value.positionSide().name()), value.reduceOnly(),
-                TimeInForce.valueOf(value.timeInForce().name()), ALGO_ORDER_STATUSES[value.statusCode()],
-                value.currentOrderId() == 0 ? null : value.currentOrderId(), empty(value.rejectReason()),
+                TimeInForce.valueOf(value.timeInForce().name()), ALGO_ORDER_STATUSES[value.statusCode()], value.currentOrderId() == 0 ? null : value.currentOrderId(), empty(value.rejectReason()),
                 instant(value.startAtEpochMillis()), instant(value.nextSliceAtEpochMillis()), instant(value.createdAtEpochMillis()), instant(value.updatedAtEpochMillis()));
     }
     public AlgoOrderResponse response(CoreAlgoOrderView value) {

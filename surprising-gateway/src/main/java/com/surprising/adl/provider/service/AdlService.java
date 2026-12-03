@@ -1,6 +1,7 @@
 package com.surprising.adl.provider.service;
 
 import com.surprising.adl.api.model.*;
+import com.surprising.adl.api.model.AdlModels.*;
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.adl.provider.model.*;
 import com.surprising.adl.provider.repository.AdlEventRepository;
@@ -29,9 +30,7 @@ public class AdlService {
         if (!running.compareAndSet(false, true)) return AdlCycle.disabled();
         try {
             return lifecycleRetry.execute(this::processResidualDeficitsInternal);
-        } finally {
-            running.set(false);
-        }
+        } finally { running.set(false); }
     }
     private AdlCycle processResidualDeficitsInternal() {
         if (!properties.getScanner().isEnabled()) return AdlCycle.disabled();
@@ -64,11 +63,9 @@ public class AdlService {
             long realized = AdlMath.proportionalUnits(candidate.unrealizedProfitUnits(), closeSteps, Math.absExact(candidate.signedQuantitySteps()));
             long covered = Math.min(remaining, realized);
             if (closeSteps <= 0 || covered <= 0) continue;
-            UUID commandId = UUID.nameUUIDFromBytes((properties.getProductLine() + ":ADL:"
-                    + liquidation.liquidationId() + ':' + candidate.userId() + ':' + candidate.instrumentId() + ':'
+            UUID commandId = UUID.nameUUIDFromBytes((properties.getProductLine() + ":ADL:" + liquidation.liquidationId() + ':' + candidate.userId() + ':' + candidate.instrumentId() + ':'
                     + candidate.markPriceSequence() + ':' + closeSteps).getBytes(StandardCharsets.UTF_8));
-            aeron.execute(commandId, TradingCommandCodec.encodeExecuteAdl(new ExecuteAdlCommand(
-                    liquidation.liquidationId(), candidate.userId(), candidate.instrumentId(), candidate.marginMode(),
+            aeron.execute(commandId, TradingCommandCodec.encodeExecuteAdl(new ExecuteAdlCommand(liquidation.liquidationId(), candidate.userId(), candidate.instrumentId(), candidate.marginMode(),
                     candidate.positionSide(), candidate.signedQuantitySteps(), candidate.entryPriceTicks(), candidate.markPriceSequence(), closeSteps, covered)));
             remaining = Math.subtractExact(remaining, covered);
             executed++;
@@ -80,8 +77,7 @@ public class AdlService {
         Guards.rejectIf(Guards.hasText(sort) && !"priorityScorePpm.desc".equals(sort.trim()), "unsupported sort: " + sort);
         int safeLimit = normalizeLimit(limit);
         CoreAdlCandidateView after = decodeCursor(cursor);
-        List<CoreAdlCandidateView> fetched = aeron.candidates(normalizeAsset(asset), 1000).stream()
-                .filter(value -> after == null || isAfter(value, after)).limit(safeLimit + 1L).toList();
+        List<CoreAdlCandidateView> fetched = aeron.candidates(normalizeAsset(asset), 1000).stream().filter(value -> after == null || isAfter(value, after)).limit(safeLimit + 1L).toList();
         boolean hasMore = fetched.size() > safeLimit;
         List<CoreAdlCandidateView> page = hasMore ? fetched.subList(0, safeLimit) : fetched;
         List<AdlQueuePositionResponse> positions = page.stream().map(this::response).toList();
@@ -93,8 +89,7 @@ public class AdlService {
         return new AdlEventQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     private AdlQueuePositionResponse response(CoreAdlCandidateView value) {
-        return new AdlQueuePositionResponse(value.userId(), value.asset(), value.instrumentId(),
-                positionSide(value.positionSide()), value.signedQuantitySteps() > 0 ? AdlSide.LONG : AdlSide.SHORT,
+        return new AdlQueuePositionResponse(value.userId(), value.asset(), value.instrumentId(), positionSide(value.positionSide()), value.signedQuantitySteps() > 0 ? AdlSide.LONG : AdlSide.SHORT,
                 value.signedQuantitySteps(), value.entryPriceTicks(), value.markPriceTicks(), value.notionalUnits(),
                 value.unrealizedProfitUnits(), value.marginUnits(), value.profitRatePpm(), value.effectiveLeveragePpm(), value.priorityScorePpm());
     }
@@ -112,8 +107,7 @@ public class AdlService {
         try {
             String[] parts = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8).split(":", 4);
             Guards.rejectIf(parts.length != 4, "invalid cursor");
-            return new CoreAdlCandidateView(Long.parseLong(parts[2]), parts[3], "USDT", CoreMarginMode.CROSS,
-                    CorePositionSide.NET, 1, 1, 1, 1, 1, Long.parseLong(parts[1]), 1, 1, 1, Long.parseLong(parts[0]));
+            return new CoreAdlCandidateView(Long.parseLong(parts[2]), parts[3], "USDT", CoreMarginMode.CROSS, CorePositionSide.NET, 1, 1, 1, 1, 1, Long.parseLong(parts[1]), 1, 1, 1, Long.parseLong(parts[0]));
         } catch (RuntimeException exception) { throw new IllegalArgumentException("invalid cursor", exception); }
     }
     private static PositionSide positionSide(CorePositionSide side) {

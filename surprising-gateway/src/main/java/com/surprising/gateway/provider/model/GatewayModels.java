@@ -23,27 +23,22 @@ public final class GatewayModels {
     public record ProductTransferAmount(String asset, long amountUnits) {}
     public record ProductTransferCommand(long userId, String idempotencyKey, AccountType sourceAccountType, AccountType targetAccountType,
             String asset, long amountUnits, String referenceId, String reason, long recipientUserId) {
-        public ProductTransferCommand(long userId, String idempotencyKey, AccountType sourceAccountType,
-                AccountType targetAccountType, String asset, long amountUnits, String referenceId, String reason) {
+        public ProductTransferCommand(long userId, String idempotencyKey, AccountType sourceAccountType, AccountType targetAccountType, String asset, long amountUnits, String referenceId, String reason) {
             this(userId, idempotencyKey, sourceAccountType, targetAccountType, asset, amountUnits, referenceId, reason, userId);
         }
     }
     public record ProductTransferResult(long transferId, long userId, long recipientUserId, String sourceAccountType,
-            String targetAccountType, String asset, long amountUnits, String referenceId, ProductTransferStatus status, String errorCode,
-            String errorMessage, Instant createdAt, Instant updatedAt) {
-        public static ProductTransferResult from(long transferId, ProductTransferCommand command,
-                                          ProductTransferStatus status, String errorCode, String errorMessage, Instant startedAt) {
+            String targetAccountType, String asset, long amountUnits, String referenceId, ProductTransferStatus status, String errorCode, String errorMessage, Instant createdAt, Instant updatedAt) {
+        public static ProductTransferResult from(long transferId, ProductTransferCommand command, ProductTransferStatus status, String errorCode, String errorMessage, Instant startedAt) {
             return new ProductTransferResult(transferId, command.userId(), command.recipientUserId(), command.sourceAccountType().name(),
-                    command.targetAccountType().name(), command.asset(), command.amountUnits(), command.referenceId(), status,
-                    errorCode, errorMessage, startedAt, Instant.now());
+                    command.targetAccountType().name(), command.asset(), command.amountUnits(), command.referenceId(), status, errorCode, errorMessage, startedAt, Instant.now());
         }
     }
     public enum ProductTransferStatus {
         PENDING, SOURCE_DEBITED, COMPLETED, FAILED;
         public boolean terminal() { return this == COMPLETED || this == FAILED; }
     }
-    public record ProductTransferWireRequest(String sourceAccountType, String targetAccountType, String asset,
-            java.math.BigDecimal amountUnits, String referenceId, String reason, Long recipientUserId) {
+    public record ProductTransferWireRequest(String sourceAccountType, String targetAccountType, String asset, java.math.BigDecimal amountUnits, String referenceId, String reason, Long recipientUserId) {
     }
     public record RouteResponse(String routeType, String service, String baseUrl, String targetPrefix, boolean privateRoute, boolean basicAuthConfigured) {
     }
@@ -57,7 +52,6 @@ public final class GatewayModels {
     }
     public record SystemRoutesResponse(Instant generatedAt, List<RouteResponse> publicRoutes, List<RouteResponse> adminRoutes) {
     }
-    public record UserDeviceStatus(long sessionId, String deviceId, String userAgent, String ipAddress,
-                                   Instant lastSeen, boolean active, boolean current, boolean blocked) { }
+    public record UserDeviceStatus(long sessionId, String deviceId, String userAgent, String ipAddress, Instant lastSeen, boolean active, boolean current, boolean blocked) { }
     public record UserIpStatus(String ipAddress, long loginCount, Instant lastSeen, boolean blocked) { }
 }

@@ -61,8 +61,7 @@ public record UserReadView(String status, String snapshotVersion, long snapshotA
                                                     == 0) reservations.remove(v.orderId());
                                             else reservations.put(v.orderId(), v);
                                         });
-                case LEVERAGE -> CoreStateQueryCodec.decodeUserState(f.payload()).leverages()
-                                .forEach(v -> leverages.put(v.instrumentId() + ":" + v.marginMode(), v));
+                case LEVERAGE -> CoreStateQueryCodec.decodeUserState(f.payload()).leverages().forEach(v -> leverages.put(v.instrumentId() + ":" + v.marginMode(), v));
                 case ORDER -> {
                     var v = CoreStateQueryCodec.decodeOrderState(f.payload());
                     if (v.status().equals("OPEN")) orders.put(v.orderId(), v);
@@ -84,7 +83,6 @@ public record UserReadView(String status, String snapshotVersion, long snapshotA
             user = new CoreUserStateView(user.productLine(), user.userId(), user.revision(), user.positionMode(),
                             List.copyOf(balances.values()), List.copyOf(reservations.values()), List.copyOf(positions.values()), List.copyOf(leverages.values()));
         return new UserReadView(source.status(), source.snapshotVersion(), source.snapshotAt(), user, List.copyOf(orders.values()),
-                List.copyOf(triggers.values()), source.exportSequence(), risks.values().stream()
-                        .filter(r -> positions.containsKey(r.instrumentId() + ":" + r.positionSide())).toList());
+                List.copyOf(triggers.values()), source.exportSequence(), risks.values().stream().filter(r -> positions.containsKey(r.instrumentId() + ":" + r.positionSide())).toList());
     }
 }

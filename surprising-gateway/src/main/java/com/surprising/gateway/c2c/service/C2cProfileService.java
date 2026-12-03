@@ -48,8 +48,7 @@ public class C2cProfileService {
         view.put("accountStatus",user.status());view.put("kycStatus",kyc==null?"UNVERIFIED":kyc.status());
         view.put("kycLevel",kyc==null?"NONE":kyc.kycLevel());view.put("kycVerified",isKycValid(kyc));
         view.put("merchant",merchant(user.userId()));
-        view.put("statistics",Map.of("completed",str(stats.completed()),"canceled",str(stats.canceled()),
-                "ongoing",str(stats.ongoing()),"appealed",str(stats.appealed())));
+        view.put("statistics",Map.of("completed",str(stats.completed()),"canceled",str(stats.canceled()), "ongoing",str(stats.ongoing()),"appealed",str(stats.appealed())));
         view.put("escrow",escrow(user.userId()));view.put("serverTime",Instant.now().toString());
         return view;
     }
@@ -67,8 +66,7 @@ public class C2cProfileService {
     }
     @Transactional
     public Map<String,Object> applyMerchant(JwtPrincipal user,long revision,String application) { return applyMerchant(user,revision,application,null,null); }
-    @Transactional
-    public Map<String,Object> applyMerchant(JwtPrincipal user,long revision,String application,String targetFiat,String targetAsset) {
+    @Transactional public Map<String,Object> applyMerchant(JwtPrincipal user,long revision,String application,String targetFiat,String targetAsset) {
         conflictIf(!"NORMAL".equals(user.status()),"账户当前不能申请商家");
         requireValidKyc(compliance,user.userId(),"请先完成有效身份认证");
         String fiat=Guards.isBlank(targetFiat)?null:targetFiat.trim().toUpperCase(Locale.ROOT);
@@ -86,11 +84,8 @@ public class C2cProfileService {
         }
         return merchant(user.userId());
     }
-    public List<Map<String,Object>> quickReplies(long userId) {
-        return replies.byUser(userId).stream().map(r->Map.<String,Object>of("replyId",r.id().toString(),"text",r.text())).toList();
-    }
-    @Transactional
-    public Map<String,Object> saveReply(long userId,UUID id,String content) {
+    public List<Map<String,Object>> quickReplies(long userId) { return replies.byUser(userId).stream().map(r->Map.<String,Object>of("replyId",r.id().toString(),"text",r.text())).toList(); }
+    @Transactional public Map<String,Object> saveReply(long userId,UUID id,String content) {
         lockUser(users,userId,C2cProblem.conflict("账户不可用"));
         UUID targetId=id==null?UUID.randomUUID():id;var owner=replies.owner(targetId);
         forbidIf(owner.isPresent() && owner.get()!=userId,"只能修改本人快捷回复");
@@ -102,13 +97,11 @@ public class C2cProfileService {
         return pageMap(relations.byUser(userId,kind,limit+1,offset),limit,offset,
                 r->mapOf("userId",str(r.targetUserId()),"nickname",r.nickname(),"kind",r.kind(),"merchantStatus",r.merchantStatus(),"tier",r.tier()),false);
     }
-    @Transactional
-    public void relation(long userId,long target,String kind,boolean enabled) {
+    @Transactional public void relation(long userId,long target,String kind,boolean enabled) {
         require(target!=userId && users.find(target).isPresent(),"关系对象无效");
         if (enabled) relations.insert(userId,target,kind);else relations.delete(userId,target,kind);
     }
-    @Transactional
-    public UUID report(long userId,UUID id,long target,UUID orderId,String reason) {
+    @Transactional public UUID report(long userId,UUID id,long target,UUID orderId,String reason) {
         require(userId!=target && users.find(target).isPresent(),"举报对象无效");
         if (orderId!=null) {
             var order=orders.get(orderId,false);C2cOrderService.requireParticipant(userId,order);
@@ -125,17 +118,14 @@ public class C2cProfileService {
         reports.insert(targetId,userId,target,orderId,reason);return targetId;
     }
     public Map<String,Object> reports(long userId,int limit,int offset) {
-        return pageMap(reports.byUser(userId,limit+1,offset),limit,offset,
-                r->mapOf("reportId",r.reportId().toString(),"targetUserId",str(r.targetUserId()),"orderId",text(r.orderId()),
+        return pageMap(reports.byUser(userId,limit+1,offset),limit,offset, r->mapOf("reportId",r.reportId().toString(),"targetUserId",str(r.targetUserId()),"orderId",text(r.orderId()),
                         "reason",r.reason(),"status",r.status(),"reviewReason",r.reviewReason(),"createdAt",r.createdAt().toString()),false);
     }
     public List<Map<String,Object>> alerts(long userId) {
-        return alerts.byUser(userId).stream().map(r->mapOf("alertId",r.id().toString(),"marketId",r.marketId().toString(),
-                "side",r.side(),"targetPrice",r.targetPrice().toPlainString(),"enabled",r.enabled(),
+        return alerts.byUser(userId).stream().map(r->mapOf("alertId",r.id().toString(),"marketId",r.marketId().toString(), "side",r.side(),"targetPrice",r.targetPrice().toPlainString(),"enabled",r.enabled(),
                 "revision",str(r.revision()),"triggeredAt",text(r.triggeredAt()))).toList();
     }
-    @Transactional
-    public UUID saveAlert(long userId,UUID id,long revision,UUID market,C2cOfferFilter.Side side,BigDecimal target,boolean enabled) {
+    @Transactional public UUID saveAlert(long userId,UUID id,long revision,UUID market,C2cOfferFilter.Side side,BigDecimal target,boolean enabled) {
         var config=markets.market(market,false);
         require(target.compareTo(config.minPrice())>=0 && target.compareTo(config.maxPrice())<=0,"预警价格超出市场范围");
         lockUser(users,userId,C2cProblem.conflict("账户不可用"));
@@ -150,12 +140,10 @@ public class C2cProfileService {
         var rows=notifications.byUser(userId,before,limit+1);var visible=rows.stream().limit(limit).toList();
         var items=visible.stream().map(r->Map.<String,Object>of("notificationId",str(r.id()),"kind",r.kind(),
                 "entityId",r.entityId().toString(),"details",r.details(),"read",r.read(),"createdAt",r.createdAt().toString())).toList();
-        return mapOf("items",items,"hasMore",rows.size()>limit,
-                "nextBeforeId",rows.size()>limit?str(visible.getLast().id()):null,"unreadCount",str(notifications.unreadCount(userId)));
+        return mapOf("items",items,"hasMore",rows.size()>limit, "nextBeforeId",rows.size()>limit?str(visible.getLast().id()):null,"unreadCount",str(notifications.unreadCount(userId)));
     }
     @Transactional public void readNotifications(long userId,long through) { notifications.readThrough(userId,through); }
-    @Transactional
-    public Map<String,Object> submitUnblockAppeal(JwtPrincipal user,String reason) {
+    @Transactional public Map<String,Object> submitUnblockAppeal(JwtPrincipal user,String reason) {
         lockUser(users,user.userId(),C2cProblem.conflict("账户不可用"));
         var current=profiles.find(user.userId(),true).orElseThrow(()->C2cProblem.conflict("当前账户暂无 C2C 档案"));
         conflictIf(!current.blacklisted(),"当前账户未被限制下单，无需申请解除");
@@ -176,16 +164,13 @@ public class C2cProfileService {
         });
     }
     private Map<String,Object> profileView(Profile p,long userId) {
-        return mapOf("userId",str(userId),"nickname",p.nickname(),"receiveStrangers",p.strangers(),
-                "verificationMinutes",p.verificationMinutes(),"timeoutStrikes",p.timeoutStrikes(),
-                "blacklisted",p.blacklisted(),"blacklistReason",p.blacklistReason(),
-                "unblockAppealStatus",p.unblockAppealStatus(),"unblockAppealReason",p.unblockAppealReason(),
+        return mapOf("userId",str(userId),"nickname",p.nickname(),"receiveStrangers",p.strangers(), "verificationMinutes",p.verificationMinutes(),"timeoutStrikes",p.timeoutStrikes(),
+                "blacklisted",p.blacklisted(),"blacklistReason",p.blacklistReason(), "unblockAppealStatus",p.unblockAppealStatus(),"unblockAppealReason",p.unblockAppealReason(),
                 "unblockReviewNote",p.unblockReviewNote(),"revision",str(p.revision()));
     }
     private Map<String,Object> merchant(long userId) {
         return merchants.find(userId,false).map(r->mapOf("status",r.status(),"tier",r.tier(),"application",r.application(),
-                "reviewReason",r.reviewReason(),"targetFiat",r.targetFiat(),"targetAsset",r.targetAsset(),
-                "premiumVerified",r.premiumVerified(),"freezeCompensation",r.freezeCompensation(),
+                "reviewReason",r.reviewReason(),"targetFiat",r.targetFiat(),"targetAsset",r.targetAsset(), "premiumVerified",r.premiumVerified(),"freezeCompensation",r.freezeCompensation(),
                 "bdContact",r.bdContact(),"revision",str(r.revision()))).orElse(null);
     }
 }

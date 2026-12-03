@@ -174,22 +174,17 @@ public final class ValkeyReadViewStore {
         long snapshotAt = Long.parseLong(values.get("@snapshotAt").toString());
         var frames = new ArrayList<RealtimeFrame>();
         values.forEach((k, v) -> {
-                    if (!k.toString().startsWith("@"))
-                        frames.add(RealtimeFrameCodec.decode(Base64.getDecoder().decode(v.toString())));
+                    if (!k.toString().startsWith("@")) frames.add(RealtimeFrameCodec.decode(Base64.getDecoder().decode(v.toString())));
                 });
         frames.sort(Comparator.comparingLong(RealtimeFrame::sequence).thenComparingInt(RealtimeFrame::ordinal));
         return new ReadView(gap || values.containsKey("@invalid") ? "STALE" : "READY", values.get("@fence").toString(), snapshotAt, List.copyOf(frames),
                 values.getOrDefault("@exportSequence", RealtimeVersion.of(0, 0)).toString());
     }
     public record ReadView(String status, String snapshotVersion, long snapshotAt, List<RealtimeFrame> frames, String exportVersion) {
-        public ReadView(String status, String snapshotVersion, long snapshotAt, List<RealtimeFrame> frames) {
-            this(status, snapshotVersion, snapshotAt, frames, RealtimeVersion.of(0, 0));
-        }
+        public ReadView(String status, String snapshotVersion, long snapshotAt, List<RealtimeFrame> frames) { this(status, snapshotVersion, snapshotAt, frames, RealtimeVersion.of(0, 0)); }
         public long exportSequence() { return Long.parseLong(exportVersion.substring(0, 19)); }
     }
-    public static long exportSequence(RealtimeFrame end) {
-        return end.payloadLength() == 8 ? java.nio.ByteBuffer.wrap(end.payload()).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() : 0;
-    }
+    public static long exportSequence(RealtimeFrame end) { return end.payloadLength() == 8 ? java.nio.ByteBuffer.wrap(end.payload()).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() : 0; }
     private static String field(RealtimeFrame f) { return f.kind() + ":" + f.entityId(); }
     private static String encode(RealtimeFrame f) { return Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(f)); }
     private static List<String> keys(ProductLine p, long u) {

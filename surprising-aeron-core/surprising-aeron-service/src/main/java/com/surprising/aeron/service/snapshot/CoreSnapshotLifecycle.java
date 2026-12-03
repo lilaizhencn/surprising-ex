@@ -22,11 +22,9 @@ public final class CoreSnapshotLifecycle {
     @Getter final AtomicReference<CompletionStage<OrderBookSnapshot>> inFlightMatcherSnapshot = new AtomicReference<>();
     @Getter SnapshotFence snapshotFence;
     @Setter long lastSnapshotId;
-    public CompletionStage<OrderBookSnapshot> captureMatcherSnapshot(long snapshotId, long coreSequence, long businessStateHash,
-            TradingCoreState state, Iterable<CoreOrderState> activeOrders) {
+    public CompletionStage<OrderBookSnapshot> captureMatcherSnapshot(long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state, Iterable<CoreOrderState> activeOrders) {
         return owner.matcherPipeline().readEachAsync(shardId -> owner.matchingAdapter().captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders))
-                .thenApply(shards -> owner.matchingAdapter().finishShardedSnapshot(snapshotId, coreSequence, businessStateHash, state, shards))
-                .whenComplete((snapshot, failure) -> {
+                .thenApply(shards -> owner.matchingAdapter().finishShardedSnapshot(snapshotId, coreSequence, businessStateHash, state, shards)).whenComplete((snapshot, failure) -> {
                     if (failure != null) owner.matchingAdapter().discardSnapshot(snapshotId);
                 }).minimalCompletionStage();
     }
@@ -47,8 +45,7 @@ public final class CoreSnapshotLifecycle {
         owner.assertOwner();
         owner.assertHealthy();
         CoreGuards.rejectIf(snapshotId <= 0 || deadlineNanos <= 0, "invalid snapshot fence");
-        if (owner.directCommand.active() || owner.commits.controlPending(owner.pendingMatching().firstSequence()))
-            throw new TradingCore.SnapshotNotReadyException();
+        if (owner.directCommand.active() || owner.commits.controlPending(owner.pendingMatching().firstSequence())) throw new TradingCore.SnapshotNotReadyException();
         if (snapshotFence != null) {
             if (snapshotFence.snapshotId == snapshotId) { snapshotFence.deadlineNanos = Math.min(snapshotFence.deadlineNanos, deadlineNanos); return; }
             throw new TradingCore.SnapshotNotReadyException();
@@ -69,8 +66,7 @@ public final class CoreSnapshotLifecycle {
                 long sequence = owner.pendingMatching().firstSequence();
                 OrderCommand pending = owner.pendingMatching().get(sequence);
                 OrderMatchingResult result = pending != null && pending.settlementEvent() != null ? pending.matchingResult() : pending.takeMatchingCompletion();
-                if (result == null && pending != null && pending.settlementEvent() != null
-                        && pending.settlementEvent().direct() && pending.settlementEvent().ready())
+                if (result == null && pending != null && pending.settlementEvent() != null && pending.settlementEvent().direct() && pending.settlementEvent().ready())
                     result = pending.settlementEvent().directResult();
                 if (result == null) return null;
                 if (owner.commits.completeMatching(sequence, result, clusterTimestamp, clusterPosition) == null) return null;
@@ -87,8 +83,7 @@ public final class CoreSnapshotLifecycle {
                     fence.snapshotState = owner.tradingState();
                     fence.feePolicies = owner.accountBook().feePoliciesSnapshot();
                     fence.pendingTransfers = owner.accountBook().pendingTransfersSnapshot();
-                    long businessStateHash = TradingCore.canonicalBusinessStateHash(
-                            fence.snapshotState.businessStateHash(), fence.feePolicies, fence.pendingTransfers);
+                    long businessStateHash = TradingCore.canonicalBusinessStateHash(fence.snapshotState.businessStateHash(), fence.feePolicies, fence.pendingTransfers);
                     fence.businessStateHash = businessStateHash;
                 }
                 if (fence.matcherSnapshot == null) {
@@ -102,16 +97,13 @@ public final class CoreSnapshotLifecycle {
                 if (!fence.matcherSnapshot.isDone()) return null;
                 OrderBookSnapshot matcherSnapshot = fence.matcherSnapshot.getNow(null);
                 CoreGuards.rejectStateIf(matcherSnapshot == null || owner.appliedCommandCount() != fence.coreSequence || !owner.pendingMatching().isEmpty(), "snapshot fence state changed during capture");
-                CoreSnapshotImage image = SectionedCoreSnapshotWriter.capture(owner, matcherSnapshot, fence.snapshotId,
-                        fence.coreSequence, clusterTimestamp, clusterPosition, fence.snapshotState,
+                CoreSnapshotImage image = SectionedCoreSnapshotWriter.capture(owner, matcherSnapshot, fence.snapshotId, fence.coreSequence, clusterTimestamp, clusterPosition, fence.snapshotState,
                         fence.feePolicies, fence.pendingTransfers, fence.businessStateHash);
                 SectionedCoreSnapshotCodec.SectionedSnapshot encoded = SectionedCoreSnapshotWriter.encode(image, owner.configuration().snapshot().maxBytes());
                 lastSnapshotId = Math.max(lastSnapshotId, fence.snapshotId);
                 snapshotFence = null;
                 return encoded;
-            } finally {
-                if (acquired) owner.accountBook().releaseOwnerLaneAccess();
-            }
+            } finally { if (acquired) owner.accountBook().releaseOwnerLaneAccess(); }
         } catch (RuntimeException failure) {
             releaseSnapshotFence();
             throw failure;

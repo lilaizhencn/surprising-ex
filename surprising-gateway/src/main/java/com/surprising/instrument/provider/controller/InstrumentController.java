@@ -43,8 +43,7 @@ public class InstrumentController {
     }
     @GetMapping("/asset-scales")
     public Map<String, String> assetScales() {
-        return instrumentService.assetScales().entrySet().stream()
-                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> Long.toString(entry.getValue())));
+        return instrumentService.assetScales().entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> Long.toString(entry.getValue())));
     }
     @GetMapping("/latest")
     public InstrumentResponse latest(
@@ -94,9 +93,7 @@ public class InstrumentController {
             response.put("sort", instruments.sort());
             response.put("limit", instruments.limit());
             return response;
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/day-summary")
     public Object daySummary(
@@ -107,9 +104,7 @@ public class InstrumentController {
             var line = requiredProductLine(queryProductLine, headerProductLine);
             var summary = instrumentService.daySummary(line, instrumentId);
             return Objects.requireNonNullElse(summary, Map.of());
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/admin/upsert")
     public InstrumentResponse upsert(
@@ -124,9 +119,7 @@ public class InstrumentController {
             return instrumentService.edit(request, operator, reason, expectedChangeId);
         } catch (InstrumentOperationException conflict) {
             throw httpError(conflict);
-        } catch (IllegalArgumentException error) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
-        }
+        } catch (IllegalArgumentException error) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error); }
     }
     @GetMapping("/admin/list")
     public InstrumentQueryResponse adminList(
@@ -141,9 +134,7 @@ public class InstrumentController {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         try {
             return instrumentService.list(productLine(queryProductLine, headerProductLine), type, status, pageQuery(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/admin/{instrumentId}/settlement")
     public InstrumentResponse closeForSettlement(
@@ -189,9 +180,7 @@ public class InstrumentController {
             return instrumentService.editStatus(instrumentId, requiredProductLine(queryProductLine, headerProductLine), status, operator, reason, expectedChangeId);
         } catch (InstrumentOperationException conflict) {
             throw httpError(conflict);
-        } catch (IllegalArgumentException error) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
-        }
+        } catch (IllegalArgumentException error) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error); }
     }
     @GetMapping("/admin/{instrumentId}")
     public InstrumentResponse adminLatest(
@@ -217,8 +206,7 @@ public class InstrumentController {
     }
     private static InstrumentPageQuery pageQuery(int limit, String cursor, String sort) {
         String token = Guards.isBlank(sort) ? "symbol.asc" : sort.trim();
-        var order = Arrays.stream(InstrumentPageQuery.Sort.values()).filter(value -> value.token().equals(token))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
+        var order = Arrays.stream(InstrumentPageQuery.Sort.values()).filter(value -> value.token().equals(token)).findFirst().orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
         InstrumentPageQuery.Cursor decoded = null;
         if (Guards.hasText(cursor)) {
             try {

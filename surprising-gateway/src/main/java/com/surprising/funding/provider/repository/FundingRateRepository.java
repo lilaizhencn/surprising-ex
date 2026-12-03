@@ -2,7 +2,7 @@ package com.surprising.funding.provider.repository;
 
 import com.surprising.funding.api.model.FundingApiModels.FundingRateHistoryResponse;
 import com.surprising.funding.provider.config.FundingProperties;
-import com.surprising.funding.provider.model.FundingPageQuery;
+import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQuery;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.ArrayList;
@@ -38,8 +38,7 @@ public class FundingRateRepository {
                       AND f.instrument_id=p.instrument_id AND f.settlement_id=p.settlement_id
                       AND f.funding_rate_ppm=p.funding_rate_ppm
                    WHERE p.product_line=? AND p.instrument_id=? AND p.command_status='APPLIED'
-                ) settled WHERE true %s ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decoded), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
-                FundingRateHistoryResponse.class, args.toArray());
+                ) settled WHERE true %s ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decoded), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()), FundingRateHistoryResponse.class, args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, FundingRateHistoryResponse::eventTime, FundingRateHistoryResponse::sequence);
     }
 }

@@ -12,9 +12,7 @@ public record SubscriptionTopic(WsChannel channel, String instrumentId, String p
     public static final int MAX_DEPTH = 50;
     private static final Pattern PERIOD_PATTERN = Pattern.compile("[0-9]{1,3}[mhdw]");
     public SubscriptionTopic(WsChannel channel, String instrumentId, String period, Long userId) { this(channel, instrumentId, period, userId, null, null); }
-    public SubscriptionTopic(WsChannel channel, String instrumentId, String period, Long userId, ProductLine productLine) {
-        this(channel, instrumentId, period, userId, productLine, null);
-    }
+    public SubscriptionTopic(WsChannel channel, String instrumentId, String period, Long userId, ProductLine productLine) { this(channel, instrumentId, period, userId, productLine, null); }
     public SubscriptionTopic {
         Guards.requireNonNull(channel, "channel is required");
         instrumentId = normalizeInstrumentId(instrumentId, channel);

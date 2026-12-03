@@ -6,6 +6,7 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.funding.api.model.FundingApiModels.*;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.model.*;
+import com.surprising.funding.provider.model.FundingProviderModels.*;
 import com.surprising.funding.provider.repository.*;
 import com.surprising.price.api.model.PriceApiModels.PerpFundingRateEvent;
 import com.surprising.price.consumer.LatestMarkPriceCache;
@@ -36,10 +37,8 @@ public class FundingService {
     private final FundingAeronGateway aeron;
     private final String nodeId;
     private final AeronLifecycleRetry lifecycleRetry = new AeronLifecycleRetry();
-    public FundingService(FundingProperties properties, FundingLeaseRepository leaseRepository,
-                          FundingSequenceRepository sequenceRepository, FundingRateInputRepository rateInputRepository,
-                          FundingRateRepository rateRepository, FundingSettlementRateRepository settlementRepository,
-                          FundingPaymentRepository paymentRepository, LatestFundingRateCache latestFundingRateCache,
+    public FundingService(FundingProperties properties, FundingLeaseRepository leaseRepository, FundingSequenceRepository sequenceRepository, FundingRateInputRepository rateInputRepository,
+                          FundingRateRepository rateRepository, FundingSettlementRateRepository settlementRepository, FundingPaymentRepository paymentRepository, LatestFundingRateCache latestFundingRateCache,
                           @Qualifier("fundingKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
                           FundingAeronGateway aeron, FundingSettlementProjectionRepository settlementProjection, LatestMarkPriceCache markPriceCache) {
         this.settlementProjection = settlementProjection;
@@ -77,9 +76,7 @@ public class FundingService {
         if (!settling.compareAndSet(false, true)) return SettlementCycle.disabled();
         try {
             return lifecycleRetry.execute(this::settleDueRatesInternal);
-        } finally {
-            settling.set(false);
-        }
+        } finally { settling.set(false); }
     }
     private SettlementCycle settleDueRatesInternal() {
         if (!properties.getSettlement().isEnabled()) return SettlementCycle.disabled();
@@ -93,8 +90,7 @@ public class FundingService {
             dueRates++;
             if (!ownsSymbol(rate.instrumentId())) continue;
             try {
-                var gateResponse = aeron.query(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, UUID.randomUUID(),
-                        com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
+                var gateResponse = aeron.query(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, UUID.randomUUID(), com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
                                 new com.surprising.aeron.protocol.CoreMaintenanceCodec.Query(rate.instrumentId(), 0, 1)));
                 Guards.rejectStateIf(gateResponse == null || gateResponse.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK, "Aeron maintenance state unavailable");
                 var gate = com.surprising.aeron.protocol.CoreMaintenanceCodec.decodePage(gateResponse.data()).state();
@@ -105,8 +101,7 @@ public class FundingService {
                 if (gate.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT) continue;
                 var probe = new CoreFundingSettlement(rate.fundingTime().toEpochMilli(), rate);
                 CoreFundingProgressView persisted = decodeProgressOrQuery(rate.instrumentId(), probe, null);
-                if (persisted != null && (persisted.settlementId() > probe.settlementId()
-                        || persisted.complete() && persisted.settlementId() == probe.settlementId())) {
+                if (persisted != null && (persisted.settlementId() > probe.settlementId() || persisted.complete() && persisted.settlementId() == probe.settlementId())) {
                     latestFundingRateCache.removeThrough(rate.instrumentId(), rate.fundingTime());
                     continue; // Only committed replay may publish FINAL history, never a replayed prediction.
                 }
@@ -133,8 +128,7 @@ public class FundingService {
                 settledRates++;
             } catch (Exception exception) {
                 failedRates++;
-                log.error("Aeron funding settlement failed instrumentId={} fundingTime={}: {}",
-                        rate.instrumentId(), rate.fundingTime(), exception.getMessage(), exception);
+                log.error("Aeron funding settlement failed instrumentId={} fundingTime={}: {}", rate.instrumentId(), rate.fundingTime(), exception.getMessage(), exception);
             }
         }
         return new SettlementCycle(true, dueRates, settledRates, pages, failedRates);
@@ -142,8 +136,7 @@ public class FundingService {
 
     /** Freshness is a business precondition. Freeze before any mutating Core funding page. */
     private CoreFundingSettlement reserveCore(FundingRateResponse rate) {
-        markPriceCache.fresh(rate.instrumentId(), properties.getCalculation().getMaxMarkAge())
-                .orElseThrow(() -> new IllegalStateException("fresh mark price not found for " + rate.instrumentId()));
+        markPriceCache.fresh(rate.instrumentId(), properties.getCalculation().getMaxMarkAge()).orElseThrow(() -> new IllegalStateException("fresh mark price not found for " + rate.instrumentId()));
         long settlementId = rate.fundingTime().toEpochMilli();
         Guards.rejectIf(settlementId <= 0, "funding time must produce a positive settlement id");
         return new CoreFundingSettlement(settlementId, settlementRepository.reserve(rate, settlementId));
@@ -152,11 +145,8 @@ public class FundingService {
         CoreResponse effective = response;
         if (effective == null || effective.data().length == 0) {
             try {
-                effective = aeron.query(CoreMessageType.FUNDING_PROGRESS_QUERY, UUID.randomUUID(),
-                        com.surprising.aeron.protocol.CoreStateQueryCodec.encodeFundingProgressQuery(instrumentId));
-            } catch (RuntimeException exception) {
-                throw new IllegalStateException("Aeron funding progress unavailable", exception);
-            }
+                effective = aeron.query(CoreMessageType.FUNDING_PROGRESS_QUERY, UUID.randomUUID(), com.surprising.aeron.protocol.CoreStateQueryCodec.encodeFundingProgressQuery(instrumentId));
+            } catch (RuntimeException exception) { throw new IllegalStateException("Aeron funding progress unavailable", exception); }
         }
         if (effective == null || (effective.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK
                 && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED) || effective.data().length == 0) {
@@ -178,8 +168,7 @@ public class FundingService {
         return new FundingRateQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public FundingSettlementResponse latestSettlement(String instrumentId) {
-        return settlementProjection.latestCore(normalizeSymbol(instrumentId))
-                .orElseThrow(() -> new java.util.NoSuchElementException("funding settlement not found for instrumentId: " + instrumentId));
+        return settlementProjection.latestCore(normalizeSymbol(instrumentId)).orElseThrow(() -> new java.util.NoSuchElementException("funding settlement not found for instrumentId: " + instrumentId));
     }
     public FundingPaymentQueryResponse payments(long userId, String instrumentId, FundingPageQuery query) {
         var page = paymentRepository.corePage(userId, instrumentId, query);

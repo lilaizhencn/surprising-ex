@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.reconciliation;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -19,8 +18,7 @@ public class FundCheckScheduler {
     /**
      * 默认每 5 分钟整点执行（00, 05, 10, 15, 20...）
      */
-    @Scheduled(cron = "${surprising.gateway.reconciliation.cron:0 */5 * * * ?}")
-    public void executeScheduledFundCheck() {
+    @Scheduled(cron = "${surprising.gateway.reconciliation.cron:0 */5 * * * ?}") public void executeScheduledFundCheck() {
         try {
             service.checkFunds();
         } catch (Exception ex) {

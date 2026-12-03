@@ -43,19 +43,16 @@ public final class CoreLaneMetricsCodec {
         private final int lanes;
         private long stateWritten;
         private long operationsWritten;
-        public Encoder(int matchingEngines, int lanes, int dispatchDepth, int dispatchCapacity, int dispatchHighWater,
-                       int completionDepth, int completionCapacity, int completionHighWater,
+        public Encoder(int matchingEngines, int lanes, int dispatchDepth, int dispatchCapacity, int dispatchHighWater, int completionDepth, int completionCapacity, int completionHighWater,
                        int contextDepth, int contextCapacity, int contextHighWater, long committedSequence) {
             CoreGuards.rejectIf(matchingEngines <= 0 || lanes <= 0 || lanes > Long.SIZE || committedSequence < 0, "invalid Core lane metrics header");
             checkQueue(dispatchDepth, dispatchCapacity, dispatchHighWater);
             checkQueue(completionDepth, completionCapacity, completionHighWater);
             checkQueue(contextDepth, contextCapacity, contextHighWater);
             this.lanes = lanes;
-            buffer = ByteBuffer.allocate(FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (LANE_LONG_COUNT * Long.BYTES + LANE_INT_COUNT * Integer.BYTES))
-                    .order(ByteOrder.LITTLE_ENDIAN);
+            buffer = ByteBuffer.allocate(FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (LANE_LONG_COUNT * Long.BYTES + LANE_INT_COUNT * Integer.BYTES)).order(ByteOrder.LITTLE_ENDIAN);
             buffer.putInt(VERSION).putInt(matchingEngines).putInt(lanes).putInt(dispatchDepth).putInt(dispatchCapacity).putInt(dispatchHighWater)
-                    .putInt(completionDepth).putInt(completionCapacity).putInt(completionHighWater)
-                    .putInt(contextDepth).putInt(contextCapacity).putInt(contextHighWater).putLong(committedSequence);
+                    .putInt(completionDepth).putInt(completionCapacity).putInt(completionHighWater).putInt(contextDepth).putInt(contextCapacity).putInt(contextHighWater).putLong(committedSequence);
         }
         public void writeLane(int lane, long revision, long applied, long committed, int depth, int capacity, int highWater, long rejected, long oldestPending) {
             checkLane(lane);
@@ -109,8 +106,7 @@ public final class CoreLaneMetricsCodec {
             return payload;
         }
         private int operationOffset(int lane, int operation, int field) {
-            return FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (5 * Long.BYTES + 3 * Integer.BYTES)
-                    + ((field * lanes + lane) * CoreLaneMetricsView.OPERATION_TYPE_COUNT + operation) * Long.BYTES;
+            return FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (5 * Long.BYTES + 3 * Integer.BYTES) + ((field * lanes + lane) * CoreLaneMetricsView.OPERATION_TYPE_COUNT + operation) * Long.BYTES;
         }
         private void checkLane(int lane) {
             CoreGuards.rejectStateIf(buffer == null, "Lane metrics encoder is sealed");
@@ -155,13 +151,9 @@ public final class CoreLaneMetricsCodec {
         if (buffer.hasRemaining()) throw new ProtocolException("trailing Core Lane metrics payload bytes");
         try {
             return new CoreLaneMetricsView(matchingEngineCount, laneCount, matcherDispatchDepth, matcherDispatchCapacity, matcherDispatchHighWaterMark,
-                    matchingCompletionDepth, matchingCompletionCapacity, matchingCompletionHighWaterMark,
-                    commandContextDepth, commandContextCapacity, commandContextHighWaterMark,
-                    committedCoreSequence, revisions, applied, committed, depths, capacities, highWaterMarks,
-                    rejected, oldestPending, completed, latencySamples, totalLatency, maxLatency);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException("invalid Core Lane metrics payload", exception);
-        }
+                    matchingCompletionDepth, matchingCompletionCapacity, matchingCompletionHighWaterMark, commandContextDepth, commandContextCapacity, commandContextHighWaterMark,
+                    committedCoreSequence, revisions, applied, committed, depths, capacities, highWaterMarks, rejected, oldestPending, completed, latencySamples, totalLatency, maxLatency);
+        } catch (IllegalArgumentException exception) { throw new ProtocolException("invalid Core Lane metrics payload", exception); }
     }
     private static void put(ByteBuffer buffer, long[] values) { for (long value : values) buffer.putLong(value); }
     private static void put(ByteBuffer buffer, int[] values) { for (int value : values) buffer.putInt(value); }

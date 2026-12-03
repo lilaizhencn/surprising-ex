@@ -34,7 +34,6 @@ public class CandleSnapshot {
     private Long sourceOffset;
     public CandleUpdatedEvent toUpdatedEvent(Instant emittedAt) {
         return new CandleUpdatedEvent(instrumentId, period, openTime, closeTime, openPrice, highPrice, lowPrice, closePrice,
-                baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence,
-                status, updatedAt, emittedAt, sourcePartition, sourceOffset);
+                baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence, status, updatedAt, emittedAt, sourcePartition, sourceOffset);
     }
 }

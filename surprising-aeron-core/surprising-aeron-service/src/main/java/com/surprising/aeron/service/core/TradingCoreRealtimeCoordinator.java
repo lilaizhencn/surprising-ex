@@ -69,8 +69,7 @@ final class TradingCoreRealtimeCoordinator {
         core.state.realtimeBookPosition = position;
         core.state.realtimeBookTimestamp = timestamp;
         try {
-            core.state.realtimeBook = core.matcherPipeline().readAtSubmissionFence(core.matchingAdapter.matcherShardId(instrumentId),
-                    () -> core.matchingAdapter.orderBookLevels(instrumentId, 50));
+            core.state.realtimeBook = core.matcherPipeline().readAtSubmissionFence(core.matchingAdapter.matcherShardId(instrumentId), () -> core.matchingAdapter.orderBookLevels(instrumentId, 50));
         } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }
     }
     void captureRealtimeTrades(OrderCommand pending) {
@@ -85,12 +84,10 @@ final class TradingCoreRealtimeCoordinator {
                 MatcherEvent match = plan.matcherEvent(index);
                 if (match.eventType() != MatcherEventType.TRADE) continue;
                 if (resolvedTaker != null) {
-                    core.state.realtimeCapture.trade(pending.command().header().userId(), resolvedTaker.orderId(),
-                            resolvedTaker.symbolId(), resolvedTaker.side(), plan.coreSequence(), index,
+                    core.state.realtimeCapture.trade(pending.command().header().userId(), resolvedTaker.orderId(), resolvedTaker.symbolId(), resolvedTaker.side(), plan.coreSequence(), index,
                             match.price(), match.size(), match.matchedOrderId(), match.matchedOrderUid());
                 } else {
-                    core.state.realtimeCapture.trade(taker, plan.coreSequence(), index, match.price(), match.size(),
-                            match.matchedOrderId(), match.matchedOrderUid());
+                    core.state.realtimeCapture.trade(taker, plan.coreSequence(), index, match.price(), match.size(), match.matchedOrderId(), match.matchedOrderUid());
                 }
             }
         } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }

@@ -15,8 +15,7 @@ public final class CommittedPortfolioSnapshotCapture {
         var users = new TreeMap<Long, CommittedPortfolioSnapshot.UserEquity>();
         state.users().forEach((userId, user) -> {
             var units = new TreeMap<String, BigInteger>();
-            user.balances().forEach((asset, balance) -> units.put(asset,
-                    BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()))));
+            user.balances().forEach((asset, balance) -> units.put(asset, BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()))));
             boolean complete = !pendingUsers.contains(userId);
             for (var position : user.positions().values()) {
                 if (position.signedQuantitySteps() == 0) continue;
@@ -27,8 +26,7 @@ public final class CommittedPortfolioSnapshotCapture {
                     continue;
                 }
                 try {
-                    long equityDelta = instrument.contractType().isOption()
-                            ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(), mark.markPriceTicks())
+                    long equityDelta = instrument.contractType().isOption() ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(), mark.markPriceTicks())
                             : CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(), mark.markPriceTicks());
                     units.merge(position.marginAsset(), BigInteger.valueOf(equityDelta), BigInteger::add);
                 } catch (ArithmeticException unrepresentablePosition) { complete = false; }

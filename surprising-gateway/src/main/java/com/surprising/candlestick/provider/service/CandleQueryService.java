@@ -5,8 +5,7 @@ import com.surprising.candlestick.provider.aggregation.CandleKey;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
 import com.surprising.trading.api.utils.Guards;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
@@ -21,9 +20,7 @@ public class CandleQueryService {
     private final CandleHotCache hotCache;
     private final LongAdder databaseFallbacks = new LongAdder();
     public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties) { this(candleQueryRepository, properties, null, null); }
-    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache) {
-        this(candleQueryRepository, properties, hotCache, null);
-    }
+    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache) { this(candleQueryRepository, properties, hotCache, null); }
     @Autowired
     public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache, MeterRegistry meterRegistry) {
         this.candleQueryRepository = candleQueryRepository;
@@ -43,23 +40,19 @@ public class CandleQueryService {
         // 已关闭分钟也组成当前大周期的持久部分，再与最新实时完整快照合并。
         Instant now = Instant.now();
         Instant closedEnd = endTime.isBefore(now) ? endTime : now;
-        List<CandleResponse> persistedCandles = startTime.isBefore(closedEnd)
-                ? loadPersistedRange(normalizedSymbol, candlePeriod.code(), startTime, closedEnd, safeLimit) : List.of();
+        List<CandleResponse> persistedCandles = startTime.isBefore(closedEnd) ? loadPersistedRange(normalizedSymbol, candlePeriod.code(), startTime, closedEnd, safeLimit) : List.of();
         Map<Instant, CandleResponse> merged = new LinkedHashMap<>();
         persistedCandles.forEach(candle -> merged.put(candle.openTime(), candle));
         hotCandles.forEach(candle -> merged.put(candle.openTime(), candle));
         List<CandleResponse> actualCandles = merged.values().stream().sorted(Comparator.comparing(CandleResponse::openTime)).limit(safeLimit).toList();
         Instant firstOpen = candlePeriod.floor(startTime);
         if (firstOpen.isBefore(startTime)) firstOpen = candlePeriod.closeTime(firstOpen);
-        CandleResponse previous = actualCandles.isEmpty() || actualCandles.getFirst().openTime().isAfter(firstOpen)
-                ? candleQueryRepository.findBefore(normalizedSymbol, firstOpen).orElse(null) : null;
-        return new CandleQueryResponse(normalizedSymbol, candlePeriod.code(), safeLimit,
-                fillNoTradePeriods(actualCandles, previous, firstOpen, candlePeriod, endTime.isBefore(now) ? endTime : now, safeLimit));
+        CandleResponse previous = actualCandles.isEmpty() || actualCandles.getFirst().openTime().isAfter(firstOpen) ? candleQueryRepository.findBefore(normalizedSymbol, firstOpen).orElse(null) : null;
+        return new CandleQueryResponse(normalizedSymbol, candlePeriod.code(), safeLimit, fillNoTradePeriods(actualCandles, previous, firstOpen, candlePeriod, endTime.isBefore(now) ? endTime : now, safeLimit));
     }
 
     /** 只在已有真实成交之后补齐无成交周期；价格沿用真实收盘价，成交量与笔数为零。 */
-    private List<CandleResponse> fillNoTradePeriods(List<CandleResponse> actual, CandleResponse previous,
-                                                     Instant start, CandlePeriod period, Instant through, int limit) {
+    private List<CandleResponse> fillNoTradePeriods(List<CandleResponse> actual, CandleResponse previous, Instant start, CandlePeriod period, Instant through, int limit) {
         if (actual.isEmpty() && previous == null) return actual;
         Map<Instant, CandleResponse> byOpenTime = new TreeMap<>();
         actual.forEach(candle -> byOpenTime.put(candle.openTime(), candle));
@@ -75,8 +68,7 @@ public class CandleQueryService {
             }
             Instant close = period.closeTime(open);
             BigDecimal price = previous.closePrice();
-            CandleResponse carried = new CandleResponse(previous.instrumentId(), period.code(), open, close,
-                    price, price, price, price, BigDecimal.ZERO, BigDecimal.ZERO, 0, null, null, null, null,
+            CandleResponse carried = new CandleResponse(previous.instrumentId(), period.code(), open, close, price, price, price, price, BigDecimal.ZERO, BigDecimal.ZERO, 0, null, null, null, null,
                     close.isAfter(through) ? CandleStatus.PARTIAL : CandleStatus.CLOSED, previous.updatedAt());
             result.add(carried);
             previous = carried;

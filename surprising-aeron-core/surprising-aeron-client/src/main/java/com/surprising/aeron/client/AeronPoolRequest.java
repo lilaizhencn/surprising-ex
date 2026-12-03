@@ -115,9 +115,7 @@ final class AeronPoolRequest {
         if (!claimCompletion()) return;
         UUID commandId = operationId;
         if (commandFuture != null) commandFuture.complete(new CoreCommandOutcome.ResultUnknown(commandId));
-        else if (responseFuture != null) {
-            responseFuture.completeExceptionally(new ResultUnknownException(commandId, "Aeron request was admitted but its result is unknown"));
-        }
+        else if (responseFuture != null) { responseFuture.completeExceptionally(new ResultUnknownException(commandId, "Aeron request was admitted but its result is unknown")); }
         owner.recycle(this);
     }
     void fail(RuntimeException failure) {

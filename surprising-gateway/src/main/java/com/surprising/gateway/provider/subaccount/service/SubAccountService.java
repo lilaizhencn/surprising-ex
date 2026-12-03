@@ -15,8 +15,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,8 +46,7 @@ public class SubAccountService {
     public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService, AccountCommandGateway accountCommandGateway) {
         this(subAccountRepository, authPersistenceService, accountCommandGateway, null);
     }
-    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
-                             AccountCommandGateway accountCommandGateway, AccountService accountService) {
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService, AccountCommandGateway accountCommandGateway, AccountService accountService) {
         this.subAccountRepository = subAccountRepository;
         this.authPersistenceService = authPersistenceService;
         this.products = null;
@@ -61,8 +59,7 @@ public class SubAccountService {
     /**
      * 主账户创建子账户。
      */
-    @Transactional
-    public SubAccountRecord createSubAccount(long parentUserId, CreateSubAccountRequest request) {
+    @Transactional public SubAccountRecord createSubAccount(long parentUserId, CreateSubAccountRequest request) {
         Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
         Guards.rejectIf(request == null || Guards.isBlank(request.subAccountName()), "subAccountName is required");
         // 格式化子账号用户名：sub_<parent>_<name>
@@ -93,8 +90,7 @@ public class SubAccountService {
         Guards.rejectIf(normalizedStatus != null && !Set.of("ACTIVE", "FROZEN").contains(normalizedStatus), "unsupported sub-account status: " + status);
         return subAccountRepository.listForAdmin(masterUserId, normalizedStatus, limit);
     }
-    @Transactional
-    public SubAccountRecord adminUpdateStatus(long subUserId, String status) {
+    @Transactional public SubAccountRecord adminUpdateStatus(long subUserId, String status) {
         Guards.rejectIf(subUserId <= 0, "subUserId must be positive");
         String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!Set.of("ACTIVE", "FROZEN").contains(normalized), "status must be ACTIVE or FROZEN");
@@ -113,8 +109,7 @@ public class SubAccountService {
             throw new IllegalArgumentException("valid subUserId, asset, and amountUnits are required");
         }
         // 校验父子关系
-        SubAccountRecord relation = subAccountRepository.findRelation(parentUserId, request.subUserId())
-                .orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
+        SubAccountRecord relation = subAccountRepository.findRelation(parentUserId, request.subUserId()).orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
         Guards.rejectStateIf(!"ACTIVE".equalsIgnoreCase(relation.status()), "SubAccount is not active");
         long fromUserId = request.fromParentToSub() ? parentUserId : request.subUserId();
         long toUserId = request.fromParentToSub() ? request.subUserId() : parentUserId;
@@ -139,8 +134,7 @@ public class SubAccountService {
                     transferId, refId, productLine, fromUserId, toUserId, asset, request.amountUnits(), ex.getMessage(), ex);
             throw ex;
         }
-        log.info("SubAccount transfer success: transferId={}, refId={}, productLine={}, from={}, to={}, asset={}, amount={}",
-                transferId, refId, productLine, fromUserId, toUserId, asset, request.amountUnits());
+        log.info("SubAccount transfer success: transferId={}, refId={}, productLine={}, from={}, to={}, asset={}, amount={}", transferId, refId, productLine, fromUserId, toUserId, asset, request.amountUnits());
         return new SubAccountTransferResponse(refId, fromUserId, toUserId, asset, request.amountUnits(), "SUCCESS", Instant.now()
         );
     }
@@ -160,13 +154,11 @@ public class SubAccountService {
     }
     public SubAccountRecord requireOwnedRelation(long parentUserId, long subUserId) {
         Guards.rejectIf(parentUserId <= 0 || subUserId <= 0, "parentUserId and subUserId must be positive");
-        return subAccountRepository.findRelation(parentUserId, subUserId)
-                .orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
+        return subAccountRepository.findRelation(parentUserId, subUserId).orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
     }
 
     /** 主账号冻结或解冻自己的子账号，并立即发布到 Valkey。 */
-    @Transactional
-    public SubAccountRecord updateStatus(long parentUserId, long subUserId, String status) {
+    @Transactional public SubAccountRecord updateStatus(long parentUserId, long subUserId, String status) {
         requireOwnedRelation(parentUserId, subUserId);
         String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!Set.of("ACTIVE", "FROZEN").contains(normalized), "status must be ACTIVE or FROZEN");

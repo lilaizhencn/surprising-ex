@@ -21,9 +21,7 @@ public final class InstrumentSnapshotCache {
         requireProductLine(productLine);
         Map<InstrumentKey, InstrumentResponse> current = new HashMap<>();
         for (InstrumentResponse instrument : instruments == null ? List.<InstrumentResponse>of() : instruments) {
-            if (instrument == null || instrument.contractType() == null || instrument.contractType().productLine() != productLine) {
-                continue;
-            }
+            if (instrument == null || instrument.contractType() == null || instrument.contractType().productLine() != productLine) { continue; }
             InstrumentResponse immutable = InstrumentResponse.immutableCopy(instrument);
             current.merge(new InstrumentKey(productLine, immutable.instrumentId()), immutable, InstrumentSnapshotCache::newer);
         }
@@ -45,9 +43,7 @@ public final class InstrumentSnapshotCache {
             return false;
         }
         ProductLine productLine = event.productLine();
-        if (productLine == null || event.snapshot().contractType() == null || event.snapshot().contractType().productLine() != productLine) {
-            return false;
-        }
+        if (productLine == null || event.snapshot().contractType() == null || event.snapshot().contractType().productLine() != productLine) { return false; }
         InstrumentResponse immutable = InstrumentResponse.immutableCopy(event.snapshot());
         InstrumentKey symbolKey = new InstrumentKey(productLine, immutable.instrumentId());
         while (true) {
@@ -61,12 +57,10 @@ public final class InstrumentSnapshotCache {
             Map<ProductLine, Map<String, Long>> scales = new HashMap<>(previous.assetScales());
             Map<String, Long> productScales = new HashMap<>(scales.getOrDefault(productLine, Map.of()));
             event.assetScales().forEach((asset, scale) -> {
-                if (asset == null || asset.isBlank() || scale == null || scale <= 0)
-                    throw new IllegalArgumentException("invalid instrument event asset scale");
+                if (asset == null || asset.isBlank() || scale == null || scale <= 0) throw new IllegalArgumentException("invalid instrument event asset scale");
                 String key = asset.trim().toUpperCase(java.util.Locale.ROOT);
                 Long existing = productScales.putIfAbsent(key, scale);
-                if (existing != null && !existing.equals(scale))
-                    throw new IllegalArgumentException("existing asset scale cannot change: " + key);
+                if (existing != null && !existing.equals(scale)) throw new IllegalArgumentException("existing asset scale cannot change: " + key);
             });
             scales.put(productLine, Map.copyOf(productScales));
             State next = new State(Map.copyOf(current), Map.copyOf(scales), true, java.util.Set.copyOf(initialized));
@@ -84,8 +78,7 @@ public final class InstrumentSnapshotCache {
     public Optional<InstrumentResponse> bySymbol(ProductLine productLine, String symbol) {
         requireProductLine(productLine);
         String name = normalize(symbol);
-        return state.get().current().entrySet().stream().filter(entry -> entry.getKey().productLine() == productLine
-                        && normalize(entry.getValue().symbol()).equals(name)).map(Map.Entry::getValue).findFirst();
+        return state.get().current().entrySet().stream().filter(entry -> entry.getKey().productLine() == productLine && normalize(entry.getValue().symbol()).equals(name)).map(Map.Entry::getValue).findFirst();
     }
 
     public Optional<InstrumentResponse> current(ProductLine productLine, int instrumentId, long expectedChangeId) {
@@ -142,8 +135,7 @@ public final class InstrumentSnapshotCache {
 
     private static String normalize(String symbol) { return symbol == null ? "" : symbol.trim().toUpperCase(java.util.Locale.ROOT); }
 
-    private record State(Map<InstrumentKey, InstrumentResponse> current, Map<ProductLine, Map<String, Long>> assetScales, boolean ready,
-                         java.util.Set<ProductLine> initializedProductLines) {
+    private record State(Map<InstrumentKey, InstrumentResponse> current, Map<ProductLine, Map<String, Long>> assetScales, boolean ready, java.util.Set<ProductLine> initializedProductLines) {
     }
 
     private record InstrumentKey(ProductLine productLine, int instrumentId) {

@@ -19,8 +19,7 @@ public class SupportTicketRepository {
     public CursorPage<SupportTicket> ticketsPage(Long userId, String status, AuthPageQuery pageQuery) {
         var sort = AuthCursorQueries.resolveSort(TICKET_SORTS, pageQuery);
         Function<SupportTicket, Instant> ts = "createdAt".equals(sort.field()) ? SupportTicket::createdAt : SupportTicket::updatedAt;
-        var page = AuthCursorQueries.query(jdbcTemplate,
-                "SELECT * FROM gateway_support_tickets WHERE (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR status = ?)",
+        var page = AuthCursorQueries.query(jdbcTemplate, "SELECT * FROM gateway_support_tickets WHERE (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR status = ?)",
                 sort, pageQuery.after(), pageQuery.limit(), SupportTicket.class, ts, SupportTicket::ticketId, userId, userId, status, status);
         return new CursorPage<>(page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }

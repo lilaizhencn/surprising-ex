@@ -21,8 +21,7 @@ public final class ComplianceRequestBinding {
     public static KycSubmissionRequest submission(KycSubmissionRequest r) {
         return new KycSubmissionRequest(ComplianceValidation.applicantType(r.applicantType()), ComplianceValidation.kycLevel(r.kycLevel()),
                 ComplianceValidation.country(r.country()), ComplianceValidation.blankToNull(r.documentType()), r.provider(),
-                r.providerReference(), r.submittedDocuments(), ComplianceValidation.faceStatus(r.faceVerificationStatus()),
-                r.documentIds(), r.documentExpiresOn(), r.addressIssuedOn(), r.documentIssuedOn());
+                r.providerReference(), r.submittedDocuments(), ComplianceValidation.faceStatus(r.faceVerificationStatus()), r.documentIds(), r.documentExpiresOn(), r.addressIssuedOn(), r.documentIssuedOn());
     }
     public static RiskTagCreateRequest riskTag(RiskTagCreateRequest r) {
         return new RiskTagCreateRequest(ComplianceValidation.tagCode(r.tagCode()), ComplianceValidation.severity(r.severity()),
@@ -33,8 +32,7 @@ public final class ComplianceRequestBinding {
                 ComplianceValidation.blankToNull(r.source()), ComplianceValidation.requiredText(r.summary(), "summary"), r.assignedAdminUserId());
     }
     public static AmlCaseStatusUpdateRequest amlStatus(AmlCaseStatusUpdateRequest r) {
-        return new AmlCaseStatusUpdateRequest(ComplianceValidation.amlStatus(r.status()),
-                r.riskScore() == null ? null : ComplianceValidation.riskScore(r.riskScore()));
+        return new AmlCaseStatusUpdateRequest(ComplianceValidation.amlStatus(r.status()), r.riskScore() == null ? null : ComplianceValidation.riskScore(r.riskScore()));
     }
     static ResponseEntity<byte[]> documentResponse(Supplier<ComplianceService.KycDocumentContent> loader) {
         try {
@@ -42,12 +40,9 @@ public final class ComplianceRequestBinding {
             MediaType mediaType = MediaType.parseMediaType(content.document().contentType());
             String ext = MediaType.APPLICATION_PDF.includes(mediaType) ? ".pdf" : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
             return ResponseEntity.ok().contentType(mediaType).contentLength(content.content().length)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"kyc-document-" + content.document().documentId() + ext + "\"")
-                    .body(content.content());
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"kyc-document-" + content.document().documentId() + ext + "\"").body(content.content());
         } catch (KycDocumentNotFoundException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        } catch (KycDocumentStorageException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
-        }
+        } catch (KycDocumentStorageException ex) { throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex); }
     }
 }

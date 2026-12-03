@@ -6,8 +6,7 @@ import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 /**
@@ -57,8 +56,7 @@ public class BracketOrderDispatcher {
                         OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null, request.tpSlPriceSource()
                 );
                 triggerOrderService.place(tpRequest);
-                log.info("Bracket TP trigger placed: userId={}, instrumentId={}, price={}, qty={}",
-                        request.userId(), request.instrumentId(), request.takeProfitPriceTicks(), quantitySteps);
+                log.info("Bracket TP trigger placed: userId={}, instrumentId={}, price={}, qty={}", request.userId(), request.instrumentId(), request.takeProfitPriceTicks(), quantitySteps);
             } catch (Exception ex) {
                 log.warn("Failed to place bracket TP trigger for order {}: {}", request.clientOrderId(), ex.getMessage());
             }
@@ -72,8 +70,7 @@ public class BracketOrderDispatcher {
                         OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null, request.tpSlPriceSource()
                 );
                 triggerOrderService.place(slRequest);
-                log.info("Bracket SL trigger placed: userId={}, instrumentId={}, price={}, qty={}",
-                        request.userId(), request.instrumentId(), request.stopLossPriceTicks(), quantitySteps);
+                log.info("Bracket SL trigger placed: userId={}, instrumentId={}, price={}, qty={}", request.userId(), request.instrumentId(), request.stopLossPriceTicks(), quantitySteps);
             } catch (Exception ex) {
                 log.warn("Failed to place bracket SL trigger for order {}: {}", request.clientOrderId(), ex.getMessage());
             }

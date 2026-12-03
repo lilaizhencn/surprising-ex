@@ -22,9 +22,7 @@ public class UserNotificationController {
             @RequestParam(value = "limit", defaultValue = "50") int limit) {
         try {
             return notifications.list(userId, unreadOnly, category, Math.max(1, Math.min(limit, 100)));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/unread-count")
     public Map<String, Object> unreadCount(@CurrentUser long userId) { return Map.of("unreadCount", notifications.countUnread(userId)); }
@@ -35,9 +33,7 @@ public class UserNotificationController {
         try {
             if (notificationId <= 0) throw new java.util.NoSuchElementException("notification not found");
             return notifications.markRead(userId, notificationId);
-        } catch (java.util.NoSuchElementException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (java.util.NoSuchElementException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/read-all")
     public int markAllRead(@CurrentUser long userId) { return notifications.markAllRead(userId); }

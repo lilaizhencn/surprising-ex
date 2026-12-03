@@ -101,8 +101,7 @@ public final class CoreMessageFlyweightDecoder {
         long commandIdMsb = reader.commandIdMsb();
         long commandIdLsb = reader.commandIdLsb();
         int payloadLen = reader.payloadLength();
-        byte[] payload = slot != null ? slot.decoderPayloadBuffer(payloadLen, payloadCapacity(reader.messageType(), payloadLen))
-                : payloadLen == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLen];
+        byte[] payload = slot != null ? slot.decoderPayloadBuffer(payloadLen, payloadCapacity(reader.messageType(), payloadLen)) : payloadLen == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLen];
         if (payloadLen > 0) buffer.getBytes(reader.payloadOffset(), payload, 0, payloadLen);
         if (slot == null) return CoreMessage.owned(new CoreMessageHeader(reader.schemaVersion(), reader.messageType(),
                 commandIdMsb, commandIdLsb, reader.productLine(), reader.source(), reader.sourceId(), reader.sourceSequence(),
@@ -129,9 +128,7 @@ public final class CoreMessageFlyweightDecoder {
         @Getter private long correlationId;
         public WireMessageKind kind() { return messageType.kind(); }
         public DirectMessageReader wrap(DirectBuffer buffer, int offset, int length) {
-            if (buffer == null || offset < 0 || length < CoreProtocol.HEADER_LENGTH || offset > buffer.capacity() - length) {
-                throw new ProtocolException("message shorter than fixed header");
-            }
+            if (buffer == null || offset < 0 || length < CoreProtocol.HEADER_LENGTH || offset > buffer.capacity() - length) { throw new ProtocolException("message shorter than fixed header"); }
             int cursor = offset;
             if (buffer.getInt(cursor, ByteOrder.LITTLE_ENDIAN) != CoreProtocol.MAGIC) { throw new ProtocolException("invalid protocol magic"); }
             cursor += Integer.BYTES;

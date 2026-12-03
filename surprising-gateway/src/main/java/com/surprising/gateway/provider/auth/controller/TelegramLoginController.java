@@ -41,15 +41,12 @@ public class TelegramLoginController {
         // Only a claimed mobile flow supplies this fixed, token-free return URL.
         String returnLink = result == null || result.returnUrl() == null ? "" : "<a id=\"return\" href=\"" + result.returnUrl() + "\">返回 Surprising</a>"
                   + "<p>未自动打开时，请点击上方按钮。</p><script nonce=\"" + nonce + "\">window.location.replace(document.getElementById('return').href);</script>";
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
-                .header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
                         + "script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'")
                 .header("Referrer-Policy", "no-referrer").contentType(new MediaType("text", "html", java.nio.charset.StandardCharsets.UTF_8))
                 .body("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">" + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                        + "<title>Surprising</title><style nonce=\"" + nonce + "\">"
-                        + "body{font:16px system-ui;background:#111318;color:#f2f0f3;text-align:center;padding:64px 20px}"
-                        + "a{display:inline-block;background:#7c9aff;color:#111318;padding:14px 24px;"
-                        + "border-radius:12px;text-decoration:none}p{line-height:1.6}</style>"
+                        + "<title>Surprising</title><style nonce=\"" + nonce + "\">" + "body{font:16px system-ui;background:#111318;color:#f2f0f3;text-align:center;padding:64px 20px}"
+                        + "a{display:inline-block;background:#7c9aff;color:#111318;padding:14px 24px;" + "border-radius:12px;text-decoration:none}p{line-height:1.6}</style>"
                         + "<h1>" + title + "</h1><p>" + message + "</p>" + returnLink + "</html>");
     }
     @PostMapping("/complete")

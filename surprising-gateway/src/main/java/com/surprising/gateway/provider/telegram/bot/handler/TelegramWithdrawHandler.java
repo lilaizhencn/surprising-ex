@@ -5,12 +5,12 @@ import com.surprising.gateway.provider.reconciliation.EmergencyWithdrawalCircuit
 import com.surprising.gateway.provider.service.CustodyWithdrawalService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -24,8 +24,7 @@ public class TelegramWithdrawHandler {
     private final TelegramBotClient botClient;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     @Autowired
-    public TelegramWithdrawHandler(CustodyWithdrawalService withdrawalService, TelegramAuthHandler authHandler,
-                                   TelegramSessionService sessionService, TelegramBotSecurityService securityService,
+    public TelegramWithdrawHandler(CustodyWithdrawalService withdrawalService, TelegramAuthHandler authHandler, TelegramSessionService sessionService, TelegramBotSecurityService securityService,
                                    TelegramBotClient botClient, EmergencyWithdrawalCircuitBreaker circuitBreaker) {
         this.withdrawalService = withdrawalService;
         this.authHandler = authHandler;
@@ -120,8 +119,7 @@ public class TelegramWithdrawHandler {
     public void executeWithdrawal(long chatId, Long messageId, TelegramUser tgUser, TelegramSessionState state) {
         if (circuitBreaker != null && !circuitBreaker.isWithdrawalAllowed()) {
             sessionService.clearState(tgUser.id());
-            render(botClient, chatId, messageId, "🚨 <b>提币已被风控熔断拦截</b>\n" + DIV + "\n⚠️ <b>原因:</b> <code>" + circuitBreaker.getStopReason() + "</code>",
-                    singleRowKb(backMain()));
+            render(botClient, chatId, messageId, "🚨 <b>提币已被风控熔断拦截</b>\n" + DIV + "\n⚠️ <b>原因:</b> <code>" + circuitBreaker.getStopReason() + "</code>", singleRowKb(backMain()));
             return;
         }
         long userId = authHandler.resolveUserId(tgUser);

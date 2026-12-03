@@ -48,15 +48,11 @@ public final class ValkeyMarketData {
             if (receivedAt > readAt || readAt - receivedAt >= MAX_AGE_MILLIS) throw unavailable();
             String payloadBase64 = value.substring(secondNewline + 1);
             var frame = RealtimeFrameCodec.decode(Base64.getDecoder().decode(payloadBase64));
-            if (frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.BOOK
-                    || frame.userId() != 0 || !frame.instrumentId().equals(instrumentId)) throw unavailable();
+            if (frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.BOOK || frame.userId() != 0 || !frame.instrumentId().equals(instrumentId)) throw unavailable();
             var book = CoreStateQueryCodec.decodeOrderBookView(frame.payload());
-            if (book.levels().stream().anyMatch(level -> !instrumentId.equals(level.instrumentId())))
-                throw unavailable();
+            if (book.levels().stream().anyMatch(level -> !instrumentId.equals(level.instrumentId()))) throw unavailable();
             return new Book(book, receivedAt);
-        } catch (org.springframework.dao.DataAccessException | IllegalArgumentException | java.nio.BufferUnderflowException invalid) {
-            throw unavailable();
-        }
+        } catch (org.springframework.dao.DataAccessException | IllegalArgumentException | java.nio.BufferUnderflowException invalid) { throw unavailable(); }
     }
     private static ReadViewUnavailableException unavailable() { return new ReadViewUnavailableException("MARKET_BOOK_UNAVAILABLE"); }
     private static String key(ProductLine product, String instrumentId) {

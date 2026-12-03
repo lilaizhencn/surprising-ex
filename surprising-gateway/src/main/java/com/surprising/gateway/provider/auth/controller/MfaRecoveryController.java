@@ -21,8 +21,7 @@ public class MfaRecoveryController {
     @PostMapping("/api/v1/security/mfa/recovery/challenge")
     public MfaRecoveryService.RecoveryChallenge issue(@CurrentUser long userId,
                                                       @Valid @RequestBody RecoveryChallengeRequest req, HttpServletRequest httpReq) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.PRECONDITION_REQUIRED,
-                () -> recovery.issue(userId, req.currentPassword(), httpReq.getRemoteAddr(), Instant.now()));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.PRECONDITION_REQUIRED, () -> recovery.issue(userId, req.currentPassword(), httpReq.getRemoteAddr(), Instant.now()));
     }
     @PostMapping("/api/v1/security/mfa/recovery")
     public MfaRecoveryRepository.RecoveryRequest submit(@CurrentUser long userId, @Valid @RequestBody RecoverySubmitRequest req) {

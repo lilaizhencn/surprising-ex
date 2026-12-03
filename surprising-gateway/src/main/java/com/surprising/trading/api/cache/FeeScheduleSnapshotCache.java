@@ -15,8 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class FeeScheduleSnapshotCache {
     private static final Comparator<FeeScheduleResponse> EFFECTIVE_ORDER = Comparator.comparingInt((FeeScheduleResponse value) -> sourcePriority(value.sourceType()))
-                    .thenComparingInt(value -> value.instrumentId() == null ? 1 : 0)
-                    .thenComparing(FeeScheduleResponse::effectiveTime, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparingInt(value -> value.instrumentId() == null ? 1 : 0).thenComparing(FeeScheduleResponse::effectiveTime, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(Comparator.comparingLong(FeeScheduleResponse::feeScheduleId).reversed());
     private final AtomicReference<State> state = new AtomicReference<>(new State(Map.of(), Set.of()));
 
@@ -89,10 +88,8 @@ public final class FeeScheduleSnapshotCache {
                         && (value.expireTime() == null || value.expireTime().isAfter(effectiveAt))).sorted(EFFECTIVE_ORDER).findFirst();
     }
     private static FeeScheduleResponse immutable(FeeScheduleResponse value) {
-        return new FeeScheduleResponse(value.feeScheduleId(), value.productLine(), value.userId(),
-                value.instrumentId() == null ? null : normalize(value.instrumentId()), value.makerFeeRatePpm(),
-                value.takerFeeRatePpm(), value.sourceType(), value.tierCode(), value.reason(), value.status(),
-                value.effectiveTime(), value.expireTime(), value.createdAt(), value.updatedAt());
+        return new FeeScheduleResponse(value.feeScheduleId(), value.productLine(), value.userId(), value.instrumentId() == null ? null : normalize(value.instrumentId()), value.makerFeeRatePpm(),
+                value.takerFeeRatePpm(), value.sourceType(), value.tierCode(), value.reason(), value.status(), value.effectiveTime(), value.expireTime(), value.createdAt(), value.updatedAt());
     }
     private static int compareRevision(FeeScheduleResponse left, FeeScheduleResponse right) {
         Instant leftTime = left.updatedAt();

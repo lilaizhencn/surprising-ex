@@ -9,14 +9,10 @@ import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.*;
+import java.net.http.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -81,8 +77,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         Path manifest = Path.of(requiredProperty("surprising.aeron.w4-manifest"));
         CoreGuards.rejectStateIf(Files.exists(manifest), "manifest already exists: " + manifest);
         Files.createDirectories(manifest.toAbsolutePath().getParent());
-        List<String> hosts = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(","))
-                .map(String::trim).filter(value -> !value.isEmpty()).toList();
+        List<String> hosts = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
         CoreGuards.rejectIf(hosts.size() != 3, "AERON_HOSTNAMES must contain three members");
         String egress = System.getProperty("surprising.aeron.egress-hostname", "localhost");
         try (SurprisingAeronClient client = SurprisingAeronClient.connect(productLine, hosts, egress, Duration.ofSeconds(10))) {
@@ -192,16 +187,13 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     expectedFunds.merge(balance.asset(), Math.addExact(balance.availableUnits(), balance.lockedUnits()), Math::addExact)));
         }
         for (var systemFunds : CoreStateQueryCodec.decodeTreasuryState(query(CoreMessageType.TREASURY_STATE_QUERY, 0, new byte[0]))) {
-            expectedFunds.merge(systemFunds.asset(), Math.subtractExact(Math.addExact(systemFunds.feeBalanceUnits(), systemFunds.insuranceBalanceUnits()),
-                    systemFunds.insuranceDeficitUnits()), Math::addExact);
+            expectedFunds.merge(systemFunds.asset(), Math.subtractExact(Math.addExact(systemFunds.feeBalanceUnits(), systemFunds.insuranceBalanceUnits()), systemFunds.insuranceDeficitUnits()), Math::addExact);
         }
         rows.add("MAKER_TREASURY_BASELINE_CAPTURED users=" + makerUserIds);
     }
     static void initializeMakerUsers(List<Long> userIds, LongConsumer initializer) { userIds.forEach(initializer::accept); }
     static String makerRunOncePath() { return "/api/v1/admin/market-maker/run-once"; }
-    static String scenarioSymbol(ProductLine productLine, String scenario, long seed) {
-        return "W4-" + productLine.name().replace('_', '-') + '-' + scenario + '-' + seed;
-    }
+    static String scenarioSymbol(ProductLine productLine, String scenario, long seed) { return "W4-" + productLine.name().replace('_', '-') + '-' + scenario + '-' + seed; }
     private Optional<CoreUserStateView> existingUserState(long userId) {
         try {
             return Optional.of(CoreStateQueryCodec.decodeUserState(query(CoreMessageType.USER_STATE_QUERY, userId, new byte[0])));
@@ -236,10 +228,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             applyMark(instrumentId, 100);
             adjust(shortUser, settleAsset(), 1_000);
             adjust(longUser, settleAsset(), 1_000);
-            place(shortUser, order(10 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.SELL,
-                    marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
-            place(longUser, order(11 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.BUY,
-                    marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
+            place(shortUser, order(10 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.SELL, marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
+            place(longUser, order(11 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.BUY, marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
             queryRisk(shortUser);
             queryRisk(longUser);
             applyFunding(instrumentId, 20_000L + marginMode.ordinal(), FUNDING_RATE_PPM);
@@ -271,10 +261,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             applyMark(instrumentId, 100);
             adjust(buyer, settleAsset(), 1_000);
             adjust(seller, settleAsset(), 1_000);
-            place(seller, order(30 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.SELL,
-                    marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
-            place(buyer, order(31 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.BUY,
-                    marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
+            place(seller, order(30 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.SELL, marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
+            place(buyer, order(31 + marginMode.ordinal() * 10), instrumentId, CoreOrderSide.BUY, marginMode, ReservationKind.DERIVATIVE_MARGIN, settleAsset(), 100, 10);
             settle(instrumentId, 110, 0, 1_000L + marginMode.ordinal());
             readSettlementProgress(instrumentId);
             runProviderCycles(instrumentId, buyer);
@@ -294,10 +282,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 applyMark(instrumentId, 100);
                 adjust(buyer, "USDT", 2_000);
                 adjust(seller, "USDT", 2_000);
-                place(seller, order(100 + optionTypeOffset(optionType) + moneynessOffset(moneyness)),
-                        instrumentId, CoreOrderSide.SELL, CoreMarginMode.CROSS, ReservationKind.DERIVATIVE_MARGIN, "USDT", 0, 2);
-                place(buyer, order(110 + optionTypeOffset(optionType) + moneynessOffset(moneyness)),
-                        instrumentId, CoreOrderSide.BUY, CoreMarginMode.CROSS, ReservationKind.DERIVATIVE_MARGIN, "USDT", 0, 2);
+                place(seller, order(100 + optionTypeOffset(optionType) + moneynessOffset(moneyness)), instrumentId, CoreOrderSide.SELL, CoreMarginMode.CROSS, ReservationKind.DERIVATIVE_MARGIN, "USDT", 0, 2);
+                place(buyer, order(110 + optionTypeOffset(optionType) + moneynessOffset(moneyness)), instrumentId, CoreOrderSide.BUY, CoreMarginMode.CROSS, ReservationKind.DERIVATIVE_MARGIN, "USDT", 0, 2);
                 settle(instrumentId, settlementPrice, settlementPrice, 2_000L + optionTypeOffset(optionType) + moneynessOffset(moneyness));
                 readSettlementProgress(instrumentId);
                 runProviderCycles(instrumentId, buyer);
@@ -310,8 +296,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         registerInstrumentViaProvider(instrumentId, type, optionCode, strike, expiry);
         command(CoreMessageType.REGISTER_INSTRUMENT, 0, TradingCommandCodec.encodeRegisterInstrument(new RegisterInstrumentCommand(
                         instrumentId, BASE_ASSET, type.isInverse() ? "USD" : "USDT", settleAsset(), type.isInverse() ? 100 : 1, 1, type.isInverse() ? 100 : 1,
-                        (type == ContractType.SPOT ? null : new CoreInstrumentRiskLimits(
-                                100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
+                        (type == ContractType.SPOT ? null : new CoreInstrumentRiskLimits(100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
                                 java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000)))),
                         MAKER_FEE_RATE_PPM, TAKER_FEE_RATE_PPM, expiry, optionCode, strike), type.productLine()));
     }
@@ -331,39 +316,26 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         long bracketInitialMargin = type.isOption() ? 150_000L : 10_000L;
         long maintenanceMargin = type.isOption() ? 50_000L : 5_000L;
         String brackets = spot ? "[]" : "[{\"bracketNo\":1,\"notionalFloorUnits\":0,\"notionalCapUnits\":5000000000000"
-                + ",\"maxLeveragePpm\":" + maxLeverage + ",\"initialMarginRatePpm\":" + bracketInitialMargin + ",\"maintenanceMarginRatePpm\":" + maintenanceMargin
-                + ",\"optionMarginFactorPpm\":1000000}]";
+                + ",\"maxLeveragePpm\":" + maxLeverage + ",\"initialMarginRatePpm\":" + bracketInitialMargin + ",\"maintenanceMarginRatePpm\":" + maintenanceMargin + ",\"optionMarginFactorPpm\":1000000}]";
         String sources = spot ? "[]" : "[{\"source\":\"W4-A\",\"enabled\":true,\"baseUrl\":" + json(indexFeed.baseUrl()) + ","
-                + "\"path\":\"/w4-a\",\"sourceSymbol\":\"BTCUSDT\",\"parser\":\"BINANCE_BOOK_TICKER\","
-                + "\"quoteCurrency\":\"USDT\",\"targetQuoteCurrency\":\"USDT\",\"conversionBaseUrl\":null,"
-                + "\"conversionPath\":null,\"conversionParser\":null,\"conversionMode\":null,"
-                + "\"conversionOperation\":null,\"fallbackWeightMultiplierPpm\":0,\"websocketEnabled\":false,"
+                + "\"path\":\"/w4-a\",\"sourceSymbol\":\"BTCUSDT\",\"parser\":\"BINANCE_BOOK_TICKER\"," + "\"quoteCurrency\":\"USDT\",\"targetQuoteCurrency\":\"USDT\",\"conversionBaseUrl\":null,"
+                + "\"conversionPath\":null,\"conversionParser\":null,\"conversionMode\":null," + "\"conversionOperation\":null,\"fallbackWeightMultiplierPpm\":0,\"websocketEnabled\":false,"
                 + "\"websocketUrl\":null,\"websocketSubscribeMessage\":null,\"websocketParser\":null,\"weightPpm\":500000},"
-                + "{\"source\":\"W4-B\",\"enabled\":true,\"baseUrl\":" + json(indexFeed.baseUrl()) + ","
-                + "\"path\":\"/w4-b\",\"sourceSymbol\":\"BTCUSDT\",\"parser\":\"BINANCE_BOOK_TICKER\","
-                + "\"quoteCurrency\":\"USDT\",\"targetQuoteCurrency\":\"USDT\",\"conversionBaseUrl\":null,"
-                + "\"conversionPath\":null,\"conversionParser\":null,\"conversionMode\":null,"
+                + "{\"source\":\"W4-B\",\"enabled\":true,\"baseUrl\":" + json(indexFeed.baseUrl()) + "," + "\"path\":\"/w4-b\",\"sourceSymbol\":\"BTCUSDT\",\"parser\":\"BINANCE_BOOK_TICKER\","
+                + "\"quoteCurrency\":\"USDT\",\"targetQuoteCurrency\":\"USDT\",\"conversionBaseUrl\":null," + "\"conversionPath\":null,\"conversionParser\":null,\"conversionMode\":null,"
                 + "\"conversionOperation\":null,\"fallbackWeightMultiplierPpm\":0,\"websocketEnabled\":false,"
                 + "\"websocketUrl\":null,\"websocketSubscribeMessage\":null,\"websocketParser\":null,\"weightPpm\":500000}]";
         String body = "{\"instrumentId\":" + json(instrumentId) + ",\"instrumentType\":" + json(instrumentType)
                 + ",\"contractType\":" + json(type.name()) + ",\"baseAsset\":\"BTC\",\"quoteAsset\":" + json(quote) + ",\"settleAsset\":" + json(settleAsset())
-                + ",\"contractMultiplierPpm\":1000000,\"contractValueAsset\":\"USDT\","
-                + "\"priceTickUnits\":1,\"quantityStepUnits\":1,\"minQuantitySteps\":1,\"maxQuantitySteps\":100000,"
-                + "\"minNotionalUnits\":1,\"maxNotionalUnits\":1000000000000,\"notionalMultiplierUnits\":1,"
-                + "\"pricePrecision\":2,\"quantityPrecision\":3,\"supportedOrderTypes\":[\"LIMIT\"],"
-                + "\"supportedTimeInForce\":[\"GTC\",\"IOC\"],\"postOnlyEnabled\":true,\"reduceOnlyEnabled\":"
-                + (!spot) + ",\"marketOrderEnabled\":false,\"maxLeveragePpm\":" + maxLeverage + ","
-                + "\"initialMarginRatePpm\":" + initialMargin + ",\"maintenanceMarginRatePpm\":"
-                + maintenanceMargin + ",\"makerFeeRatePpm\":" + MAKER_FEE_RATE_PPM + ","
+                + ",\"contractMultiplierPpm\":1000000,\"contractValueAsset\":\"USDT\"," + "\"priceTickUnits\":1,\"quantityStepUnits\":1,\"minQuantitySteps\":1,\"maxQuantitySteps\":100000,"
+                + "\"minNotionalUnits\":1,\"maxNotionalUnits\":1000000000000,\"notionalMultiplierUnits\":1," + "\"pricePrecision\":2,\"quantityPrecision\":3,\"supportedOrderTypes\":[\"LIMIT\"],"
+                + "\"supportedTimeInForce\":[\"GTC\",\"IOC\"],\"postOnlyEnabled\":true,\"reduceOnlyEnabled\":" + (!spot) + ",\"marketOrderEnabled\":false,\"maxLeveragePpm\":" + maxLeverage + ","
+                + "\"initialMarginRatePpm\":" + initialMargin + ",\"maintenanceMarginRatePpm\":" + maintenanceMargin + ",\"makerFeeRatePpm\":" + MAKER_FEE_RATE_PPM + ","
                 + "\"takerFeeRatePpm\":" + TAKER_FEE_RATE_PPM + ",\"maxPositionNotionalUnits\":25000000000000,"
-                + "\"userOpenInterestLimitRatePpm\":0,\"userOpenInterestLimitFloorUnits\":1,\"fundingIntervalHours\":"
-                + funding.split(",")[0] + ",\"interestRatePpm\":" + funding.split(",")[1]
-                + ",\"fundingRateCapPpm\":" + funding.split(",")[2] + ",\"fundingRateFloorPpm\":"
-                + funding.split(",")[3] + ",\"impactNotionalUnits\":1000000000000,\"minValidIndexSources\":"
-                + (spot ? 1 : 2) + ",\"expiryTime\":" + expiryJson + ",\"deliveryTime\":" + expiryJson
-                + ",\"underlyingInstrumentId\":" + (type.isOption() ? json("1") : "null")
-                + ",\"strikePriceUnits\":" + strikeJson + ",\"optionType\":" + optionTypeJson
-                + ",\"optionExerciseStyle\":" + optionStyleJson + ",\"settlementMethod\":" + settlementJson
+                + "\"userOpenInterestLimitRatePpm\":0,\"userOpenInterestLimitFloorUnits\":1,\"fundingIntervalHours\":" + funding.split(",")[0] + ",\"interestRatePpm\":" + funding.split(",")[1]
+                + ",\"fundingRateCapPpm\":" + funding.split(",")[2] + ",\"fundingRateFloorPpm\":" + funding.split(",")[3] + ",\"impactNotionalUnits\":1000000000000,\"minValidIndexSources\":"
+                + (spot ? 1 : 2) + ",\"expiryTime\":" + expiryJson + ",\"deliveryTime\":" + expiryJson + ",\"underlyingInstrumentId\":" + (type.isOption() ? json("1") : "null")
+                + ",\"strikePriceUnits\":" + strikeJson + ",\"optionType\":" + optionTypeJson + ",\"optionExerciseStyle\":" + optionStyleJson + ",\"settlementMethod\":" + settlementJson
                 + ",\"status\":\"TRADING\",\"effectiveTime\":null,\"riskLimitBrackets\":" + brackets + ",\"indexSources\":" + sources + "}";
         request("instrument", "POST", "/api/v1/instruments/admin/upsert", body, Map.of());
     }
@@ -395,10 +367,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     private void place(long userId, long orderId, String instrumentId, CoreOrderSide side, CoreMarginMode marginMode, ReservationKind reservationKind,
                        String reservationAsset, long reservedUnits, long quantity) {
         participantUsers.add(userId);
-        String body = "{\"userId\":" + userId + ",\"clientOrderId\":" + json("w4-" + orderId)
-                + ",\"instrumentId\":" + json(instrumentId) + ",\"side\":" + json(side.name())
-                + ",\"orderType\":\"LIMIT\",\"timeInForce\":\"GTC\",\"priceTicks\":100"
-                + ",\"quantitySteps\":" + quantity + ",\"marginMode\":" + json(marginMode.name())
+        String body = "{\"userId\":" + userId + ",\"clientOrderId\":" + json("w4-" + orderId) + ",\"instrumentId\":" + json(instrumentId) + ",\"side\":" + json(side.name())
+                + ",\"orderType\":\"LIMIT\",\"timeInForce\":\"GTC\",\"priceTicks\":100" + ",\"quantitySteps\":" + quantity + ",\"marginMode\":" + json(marginMode.name())
                 + ",\"positionSide\":\"NET\",\"reduceOnly\":false,\"postOnly\":false}";
         String response = null;
         RuntimeException last = null;
@@ -436,9 +406,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         for (int attempt = 1; attempt <= 40; attempt++) {
             response = request("command", "GET", "/api/v1/trading/orders/commands/" + commandId, null, Map.of());
             if (response.contains("\"outcome\":\"TERMINAL\"")) return response;
-            if (!response.contains("\"outcome\":\"RESULT_UNKNOWN\"") && !response.contains("\"outcome\":\"MATCHING_PENDING\"")) {
-                return response;
-            }
+            if (!response.contains("\"outcome\":\"RESULT_UNKNOWN\"") && !response.contains("\"outcome\":\"MATCHING_PENDING\"")) { return response; }
             try {
                 Thread.sleep(250L);
             } catch (InterruptedException interrupted) {
@@ -473,12 +441,10 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 throw new IllegalStateException("mark price pipeline wait interrupted", interrupted);
             }
         }
-        throw new IllegalStateException("mark price pipeline timeout instrumentId=" + instrumentId
-                + " expectedTicks=" + expectedMarkPriceTicks + " observed=" + observed);
+        throw new IllegalStateException("mark price pipeline timeout instrumentId=" + instrumentId + " expectedTicks=" + expectedMarkPriceTicks + " observed=" + observed);
     }
     private void applyFunding(String instrumentId, long settlementId, long fundingRatePpm) {
-        command(CoreMessageType.APPLY_FUNDING, 0, TradingCommandCodec.encodeApplyFunding(new ApplyFundingCommand(
-                        settlementId, instrumentId, fundingRatePpm, 0, 256)));
+        command(CoreMessageType.APPLY_FUNDING, 0, TradingCommandCodec.encodeApplyFunding(new ApplyFundingCommand(settlementId, instrumentId, fundingRatePpm, 0, 256)));
     }
     private void settle(String instrumentId, long price, long underlyingSettlementPrice, long settlementId) {
         request("instrument", "POST", "/api/v1/instruments/admin/" + instrumentId + "/status" + "?productLine=" + productLine + "&status=SETTLING", null, Map.of());
@@ -500,10 +466,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         throw new IllegalStateException("SETTLEMENT_PROVIDER_EVENT_TIMEOUT instrumentId=" + instrumentId);
     }
     private void runProviderCycles(String instrumentId, long userId) {
-        request("risk", "GET", "/api/v1/risk/account/latest?userId=" + userId + "&accountType=" + productLine.accountTypeCode()
-                + "&settleAsset=" + settleAsset(), null, Map.of());
-        request("maker", "POST", makerRunOncePath(), "{\"strategyId\":null,\"instrumentId\":" + json(instrumentId)
-                        + ",\"productLine\":" + json(productLine.name()) + "}", adminHeaders());
+        request("risk", "GET", "/api/v1/risk/account/latest?userId=" + userId + "&accountType=" + productLine.accountTypeCode() + "&settleAsset=" + settleAsset(), null, Map.of());
+        request("maker", "POST", makerRunOncePath(), "{\"strategyId\":null,\"instrumentId\":" + json(instrumentId) + ",\"productLine\":" + json(productLine.name()) + "}", adminHeaders());
         providerBoundaryObserved = true;
         if (productLine == ProductLine.LINEAR_PERPETUAL || productLine == ProductLine.INVERSE_PERPETUAL) {
             request("funding", "POST", "/api/v1/funding/admin/run-cycle", null, adminHeaders());
@@ -515,8 +479,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     private void resolveBoundedLiquidationWork(String instrumentId) {
         CoreLiquidationWorkView work = liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.EXECUTION);
         if (work.riskScanPending()) {
-            command(CoreMessageType.CONTINUE_RISK_SCAN, 0,
-                    TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(256)));
+            command(CoreMessageType.CONTINUE_RISK_SCAN, 0, TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(256)));
             work = liquidationWork(instrumentId, work.nextCursorLiquidationId(), CoreLiquidationWorkView.Purpose.EXECUTION);
         }
         for (var action : work.actions()) {
@@ -546,19 +509,15 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         rows.add(productLine + ":ADL_WORK_QUERY:" + adl.resolutions().size());
     }
     private CoreLiquidationWorkView liquidationWork(String instrumentId, long cursor, CoreLiquidationWorkView.Purpose purpose) {
-        return CoreLiquidationWorkCodec.decodeWork(query(CoreMessageType.LIQUIDATION_WORK_QUERY, 0,
-                CoreLiquidationWorkCodec.encodeQuery(productLine, purpose, cursor, 128, 1_048_576)));
+        return CoreLiquidationWorkCodec.decodeWork(query(CoreMessageType.LIQUIDATION_WORK_QUERY, 0, CoreLiquidationWorkCodec.encodeQuery(productLine, purpose, cursor, 128, 1_048_576)));
     }
     private void queryRisk(long userId) { CoreRiskQueryCodec.decode(query(CoreMessageType.RISK_STATE_QUERY, userId, new byte[0])); }
-    private void queryAdlCandidates() {
-        CoreAdlQueryCodec.decodeCandidates(query(CoreMessageType.ADL_CANDIDATE_QUERY, 0, CoreAdlQueryCodec.encodeQuery(settleAsset(), 128)));
-    }
+    private void queryAdlCandidates() { CoreAdlQueryCodec.decodeCandidates(query(CoreMessageType.ADL_CANDIDATE_QUERY, 0, CoreAdlQueryCodec.encodeQuery(settleAsset(), 128))); }
     private void readFundingProgress(String instrumentId) {
         CoreFundingProgressCodec.decode(query(CoreMessageType.FUNDING_PROGRESS_QUERY, 0, CoreStateQueryCodec.encodeFundingProgressQuery(instrumentId)));
     }
     private CoreSettlementProgressView readSettlementProgress(String instrumentId) {
-        return CoreSettlementProgressCodec.decode(query(CoreMessageType.SETTLEMENT_PROGRESS_QUERY, 0,
-                CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId)));
+        return CoreSettlementProgressCodec.decode(query(CoreMessageType.SETTLEMENT_PROGRESS_QUERY, 0, CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId)));
     }
     private void reconcile() {
         CoreGuards.rejectStateIf(makerUserId <= 0, "MAKER_USER_ID_REQUIRED");
@@ -574,8 +533,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             List<String> userRows = new ArrayList<>();
             for (long userId : reconciliationUsers) {
                 CoreUserStateView state = CoreStateQueryCodec.decodeUserState(query(CoreMessageType.USER_STATE_QUERY, userId, new byte[0]));
-                userRows.add("USER_STATE userId=" + userId + " balances=" + state.balances()
-                        + " reservations=" + state.reservations() + " positions=" + state.positions());
+                userRows.add("USER_STATE userId=" + userId + " balances=" + state.balances() + " reservations=" + state.reservations() + " positions=" + state.positions());
                 for (var balance : state.balances()) {
                     long total = Math.addExact(balance.availableUnits(), balance.lockedUnits());
                     users.merge(balance.asset(), total, Math::addExact);
@@ -587,8 +545,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 fees.put(systemFunds.asset(), systemFunds.feeBalanceUnits());
                 insurance.put(systemFunds.asset(), systemFunds.insuranceBalanceUnits());
                 deficits.put(systemFunds.asset(), systemFunds.insuranceDeficitUnits());
-                actual.merge(systemFunds.asset(), Math.subtractExact(Math.addExact(systemFunds.feeBalanceUnits(), systemFunds.insuranceBalanceUnits()),
-                        systemFunds.insuranceDeficitUnits()), Math::addExact);
+                actual.merge(systemFunds.asset(), Math.subtractExact(Math.addExact(systemFunds.feeBalanceUnits(), systemFunds.insuranceBalanceUnits()), systemFunds.insuranceDeficitUnits()), Math::addExact);
             }
             long hashAfter = CoreStateQueryCodec.decodeStateHash(queryResponse(CoreMessageType.BUSINESS_STATE_HASH_QUERY, 0, new byte[0]).data());
             if (hashBefore != hashAfter) {
@@ -620,10 +577,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     private void requireFeeLedgerObserved() { CoreGuards.rejectStateIf(!feeLedgerObserved, "TRADE_FEES_NOT_OBSERVED productLine=" + productLine); }
     private void crossLineGuard() {
         ProductLine wrongLine = productLine == ProductLine.OPTION ? ProductLine.SPOT : ProductLine.OPTION;
-        CoreMessage wrong = new CoreMessage(CoreMessageHeader.command(
-                CoreMessageType.ADJUST_BALANCE, UUID.nameUUIDFromBytes("w4-cross-line".getBytes(StandardCharsets.UTF_8)),
-                wrongLine, CommandSource.OPERATIONS, sourceId, 0, 1, System.currentTimeMillis(), 1),
-                TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 1)));
+        CoreMessage wrong = new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, UUID.nameUUIDFromBytes("w4-cross-line".getBytes(StandardCharsets.UTF_8)),
+                wrongLine, CommandSource.OPERATIONS, sourceId, 0, 1, System.currentTimeMillis(), 1), TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 1)));
         try {
             client.submit(wrong);
             throw new IllegalStateException("cross-line command was accepted");
@@ -653,8 +608,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         while (Instant.now().isBefore(deadline)) {
             boolean allFilled = true;
             for (SpotOrder order : spotOrders) {
-                String path = "/api/v1/trading/orders/history?userId=" + order.userId()
-                        + "&instrumentId=" + order.instrumentId() + "&limit=100&orderId=" + order.orderId();
+                String path = "/api/v1/trading/orders/history?userId=" + order.userId() + "&instrumentId=" + order.instrumentId() + "&limit=100&orderId=" + order.orderId();
                 try {
                     String response = request("command", "GET", path, null, Map.of());
                     int orderStart = response.indexOf("\"orderId\":" + order.orderId());
@@ -690,9 +644,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         String configured = System.getProperty("surprising.aeron.w4-maker-user-ids");
         if (CoreGuards.isBlank(configured)) return List.of(configuredPositiveLong("surprising.aeron.w4-maker-user-id"));
         List<Long> values = Arrays.stream(configured.split(",")).map(String::trim).filter(value -> !value.isEmpty()).map(Long::parseLong).toList();
-        if (values.isEmpty() || values.stream().anyMatch(value -> value <= 0)) {
-            throw new IllegalArgumentException("surprising.aeron.w4-maker-user-ids must contain positive ids");
-        }
+        if (values.isEmpty() || values.stream().anyMatch(value -> value <= 0)) { throw new IllegalArgumentException("surprising.aeron.w4-maker-user-ids must contain positive ids"); }
         return values;
     }
     private static String jsonString(String body, String prefix) {
@@ -718,9 +670,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 server.setExecutor(executor);
                 server.start();
                 return feed;
-            } catch (IOException exception) {
-                throw new IllegalStateException("failed to start controlled index-price feed", exception);
-            }
+            } catch (IOException exception) { throw new IllegalStateException("failed to start controlled index-price feed", exception); }
         }
         String baseUrl() {
             return "http://127.0.0.1:" + server.getAddress().getPort();
@@ -735,8 +685,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             } else {
                 status = 200;
                 String price = BigDecimal.valueOf(markPriceTicks.get()).divide(BigDecimal.valueOf(QUOTE_SCALE_UNITS)).toPlainString();
-                response = ("{\"instrumentId\":\"BTCUSDT\",\"bidPrice\":" + json(price)
-                        + ",\"askPrice\":" + json(price) + ",\"E\":" + System.currentTimeMillis() + '}').getBytes(StandardCharsets.UTF_8);
+                response = ("{\"instrumentId\":\"BTCUSDT\",\"bidPrice\":" + json(price) + ",\"askPrice\":" + json(price) + ",\"E\":" + System.currentTimeMillis() + '}').getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.getResponseHeaders().set("Cache-Control", "no-store");
             }
@@ -761,8 +710,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     private CoreResponse awaitCommandResult(UUID commandId, long userId, CoreMessageType commandType) {
         for (int attempt = 1; attempt <= 40; attempt++) {
             long correlation = nextSequence();
-            CoreMessage query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.COMMAND_RESULT_QUERY,
-                    UUID.nameUUIDFromBytes((productLine + ":command-result:" + correlation + ':' + commandId)
+            CoreMessage query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.COMMAND_RESULT_QUERY, UUID.nameUUIDFromBytes((productLine + ":command-result:" + correlation + ':' + commandId)
                             .getBytes(StandardCharsets.UTF_8)), productLine, CommandSource.OPERATIONS, sourceId, 0, userId,
                     System.currentTimeMillis(), correlation), CoreStateQueryCodec.encodeCommandResultQuery(commandId));
             try {
@@ -783,8 +731,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     private CoreResponse queryResponse(CoreMessageType type, long userId, byte[] payload) {
         long correlation = nextSequence();
         CoreMessage message = new CoreMessage(CoreMessageHeader.query(type, UUID.nameUUIDFromBytes((productLine + ":query:" + correlation + ':' + type)
-                        .getBytes(StandardCharsets.UTF_8)), productLine, CommandSource.OPERATIONS,
-                sourceId, 0, userId, System.currentTimeMillis(), correlation), payload);
+                        .getBytes(StandardCharsets.UTF_8)), productLine, CommandSource.OPERATIONS, sourceId, 0, userId, System.currentTimeMillis(), correlation), payload);
         ResultUnknownException last = null;
         for (int attempt = 1; attempt <= 20; attempt++) {
             try {
@@ -837,9 +784,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         return value;
     }
     private long order(int offset) { return Math.addExact(26_000_000_000L, Math.addExact(seed * 1_000L, offset)); }
-    private String settleAsset() {
-        return productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY ? "BTC" : "USDT";
-    }
+    private String settleAsset() { return productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY ? "BTC" : "USDT"; }
     private static long optionSettlementPrice(String optionType, String moneyness) {
         return switch (optionType + ':' + moneyness) {
             case "CALL:ITM" -> 120;
@@ -863,8 +808,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     static String requiredRows(ProductLine productLine) {
         return switch (productLine) {
             case SPOT -> "SPOT:CONSERVATION,SPOT:CONTROL_GUARD,SPOT:TRADES_FEES";
-            case LINEAR_PERPETUAL, INVERSE_PERPETUAL -> productLine + ":CROSS," + productLine
-                    + ":ISOLATED,FUNDING_POSITIVE,FUNDING_NEGATIVE,MARK,RISK_SCAN,LIQUIDATION,INSURANCE,ADL,TRADES_FEES";
+            case LINEAR_PERPETUAL, INVERSE_PERPETUAL -> productLine + ":CROSS," + productLine + ":ISOLATED,FUNDING_POSITIVE,FUNDING_NEGATIVE,MARK,RISK_SCAN,LIQUIDATION,INSURANCE,ADL,TRADES_FEES";
             case LINEAR_DELIVERY, INVERSE_DELIVERY -> productLine + ":CROSS," + productLine + ":ISOLATED,SETTLEMENT,CURSOR,TRADES_FEES";
             case OPTION -> "OPTION:CALL:ITM,OPTION:CALL:ATM,OPTION:CALL:OTM,OPTION:PUT:ITM,OPTION:PUT:ATM,OPTION:PUT:OTM,OPTION:TRADES_FEES";
         };

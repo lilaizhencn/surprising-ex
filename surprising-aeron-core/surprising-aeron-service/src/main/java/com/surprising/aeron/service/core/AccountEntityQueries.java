@@ -27,9 +27,7 @@ final class AccountEntityQueries {
         book.enterLaneCommandScope(lane);
         try {
             return lane.user(userId);
-        } finally {
-            book.exitLaneCommandScope(lane);
-        }
+        } finally { book.exitLaneCommandScope(lane); }
     }
     AccountBalance balance(long userId, int assetId) {
         book.assertOwner();
@@ -44,9 +42,7 @@ final class AccountEntityQueries {
         book.enterLaneCommandScope(lane);
         try {
             return AccountBook.copyBalance(lane.userBalances(userId), assetId);
-        } finally {
-            book.exitLaneCommandScope(lane);
-        }
+        } finally { book.exitLaneCommandScope(lane); }
     }
     long nextRiskReservationId(long userId, long cursor) {
         AccountPartition lane = riskCursorLane(userId);
@@ -119,8 +115,7 @@ final class AccountEntityQueries {
                 var it = orders.iterator();
                 while (it.hasNext()) {
                     Order order = lane.order(it.nextValue());
-                    if (order != null && order.status() == CoreOrderStatus.OPEN
-                            && order.symbolId() == symbolId && order.marginMode() == key.marginMode()) return true;
+                    if (order != null && order.status() == CoreOrderStatus.OPEN && order.symbolId() == symbolId && order.marginMode() == key.marginMode()) return true;
                 }
             }
             LongHashSet positions = lane.positionKeys(key.userId());
@@ -128,8 +123,7 @@ final class AccountEntityQueries {
                 var it = positions.longIterator();
                 while (it.hasNext()) {
                     Position position = lane.position(it.next());
-                    if (position != null && position.signedQuantitySteps() != 0
-                            && position.symbolId() == symbolId && position.marginMode() == key.marginMode()) return true;
+                    if (position != null && position.signedQuantitySteps() != 0 && position.symbolId() == symbolId && position.marginMode() == key.marginMode()) return true;
                 }
             }
             return false;

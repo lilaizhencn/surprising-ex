@@ -35,8 +35,7 @@ public class GatewaySecurityConfiguration {
             }
         };
         firewall.setAllowedHttpMethods(List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        return web -> web.httpFirewall(firewall).requestRejectedHandler((request, response, error) ->
-                GatewaySecurityErrors.write(response, 400, "INVALID_REQUEST_PATH"));
+        return web -> web.httpFirewall(firewall).requestRejectedHandler((request, response, error) -> GatewaySecurityErrors.write(response, 400, "INVALID_REQUEST_PATH"));
     }
     @Bean public SecurityFilterChain gatewaySecurity(HttpSecurity http, AuthService auth, GatewayProperties properties,
             AdminIpWhitelistFilter addresses, AdminPermissionFilter permissions, ObjectProvider<GatewayApiKeyService> apiKeyProvider,
@@ -46,22 +45,18 @@ public class GatewaySecurityConfiguration {
         var csrf = new com.surprising.gateway.provider.auth.controller.BrowserCsrfTokens(properties);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .securityContext(context -> context.requireExplicitSave(true)).requestCache(cache -> cache.disable()).formLogin(form -> form.disable())
-                .httpBasic(basic -> basic.disable()).logout(logout -> logout.disable()).cors(config -> config.configurationSource(cors))
-                .csrf(config -> config.csrfTokenRepository(csrf)
+                .httpBasic(basic -> basic.disable()).logout(logout -> logout.disable()).cors(config -> config.configurationSource(cors)).csrf(config -> config.csrfTokenRepository(csrf)
                         .sessionAuthenticationStrategy(new org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy())
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()).requireCsrfProtectionMatcher(GatewaySecurityConfiguration::requiresCsrf))
-                .headers(headers -> headers
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()).requireCsrfProtectionMatcher(GatewaySecurityConfiguration::requiresCsrf)).headers(headers -> headers
                         .referrerPolicy(policy -> policy.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .permissionsPolicyHeader(policy -> policy.policy("camera=(), microphone=(), geolocation=()"))).exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, error) -> GatewaySecurityErrors.write(response, 401, "UNAUTHENTICATED"))
                         .accessDeniedHandler((request, response, error) -> GatewaySecurityErrors.write(response, 403, "ACCESS_DENIED")))
                 .addFilterBefore(new GatewayBearerFilter(auth, properties), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(addresses, GatewayBearerFilter.class).addFilterBefore(permissions, AuthorizationFilter.class)
-                .addFilterAfter(directAccess, AuthorizationFilter.class).authorizeHttpRequests(access -> access
-                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
+                .addFilterAfter(directAccess, AuthorizationFilter.class).authorizeHttpRequests(access -> access.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/actuator/**", "/internal/**", "/api/v1/accounts/**", "/api/v1/trading/**")
-                            .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
-                                    LOOPBACK_ADDRS.contains(context.getRequest().getRemoteAddr())))
+                            .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(LOOPBACK_ADDRS.contains(context.getRequest().getRemoteAddr())))
                         .requestMatchers("/api/v1/admin/**").hasAnyRole(properties.getSecurity().getAdminRoles().toArray(String[]::new))
                         .requestMatchers(HttpMethod.HEAD,"/api/v1/content/media/{mediaId}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/auth/google/config", "/api/v1/auth/telegram/config", "/api/v1/auth/telegram/callback",
@@ -79,8 +74,7 @@ public class GatewaySecurityConfiguration {
                                 "/api/v1/price/**", "/api/v1/candlestick/**", "/api/v1/funding/**",
                                 "/api/v1/risk/**", "/api/v1/liquidations/**", "/api/v1/insurance/**", "/api/v1/adl/**",
                                 "/api/v1/instruments/**").permitAll()
-                        .requestMatchers("/api/v1/auth/me", "/api/v1/auth/session", "/api/v1/auth/verify-email", "/api/v1/auth/resend-email-verification",
-                                "/api/v1/legal/status", "/api/v1/legal/consents",
+                        .requestMatchers("/api/v1/auth/me", "/api/v1/auth/session", "/api/v1/auth/verify-email", "/api/v1/auth/resend-email-verification", "/api/v1/legal/status", "/api/v1/legal/consents",
                                 "/api/v1/security/**", "/api/v1/users/scan", "/api/v1/notifications/**", "/api/v1/wallet/**",
                                 "/api/v1/realtime/**", "/api/v1/portfolio/**", "/api/v1/affiliate/**", "/api/v1/compliance/**", "/api/v1/c2c/**", "/api/v1/announcements/**", "/api/v1/sub-account/**").authenticated()
                         .anyRequest().denyAll());
@@ -95,8 +89,7 @@ public class GatewaySecurityConfiguration {
         if (SAFE_METHODS.contains(request.getMethod())) return false;
         if (request.getHeader("Authorization") != null || request.getHeader("X-API-Key") != null || request.getHeader("X-MBX-APIKEY") != null) return false;
         if (com.surprising.gateway.provider.auth.support.BrowserSessionCookies.client(request) == null) return false;
-        return com.surprising.gateway.provider.auth.support.BrowserSessionCookies.sessionToken(request) != null
-                || "cookie".equals(request.getHeader("X-Auth-Transport"));
+        return com.surprising.gateway.provider.auth.support.BrowserSessionCookies.sessionToken(request) != null || "cookie".equals(request.getHeader("X-Auth-Transport"));
     }
     @Bean public FilterRegistrationBean<AdminIpWhitelistFilter> adminIpRegistration(AdminIpWhitelistFilter filter) {
         var registration = new FilterRegistrationBean<>(filter); registration.setEnabled(false); return registration;

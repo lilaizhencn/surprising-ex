@@ -23,12 +23,10 @@ public class SurprisingPriceApplication {
         Guards.rejectStateIf(indexProperties.getProductLine() != markProperties.getProductLine() || consumerProperties.getProductLine() != markProperties.getProductLine(), "index and mark price product-line configuration must match");
         log.info("Effective price matrix configuration markPublishIntervalMs={} indexPollDelayMs={} "
                         + "indexMinValidSources={} indexMaxSourceAge={} indexWebSocketEnabled={} " + "indexRestFallbackEnabled={} indexWebSocketIdleTimeout={} "
-                        + "indexWebSocketReconnectInitialDelay={} indexWebSocketReconnectMaxDelay={} "
-                        + "indexWebSocketHealthCheckInterval={}", markProperties.getCalculation().getPublishIntervalMs(),
+                        + "indexWebSocketReconnectInitialDelay={} indexWebSocketReconnectMaxDelay={} " + "indexWebSocketHealthCheckInterval={}", markProperties.getCalculation().getPublishIntervalMs(),
                 indexProperties.getCalculation().getPollDelayMs(), indexProperties.getCalculation().getMinValidSources(),
                 indexProperties.getCalculation().getMaxSourceAge(), indexProperties.getWebSocket().isEnabled(),
                 indexProperties.getWebSocket().isRestFallbackEnabled(), indexProperties.getWebSocket().getIdleTimeout(),
-                indexProperties.getWebSocket().getReconnectInitialDelay(), indexProperties.getWebSocket().getReconnectMaxDelay(),
-                indexProperties.getWebSocket().getHealthCheckInterval());
+                indexProperties.getWebSocket().getReconnectInitialDelay(), indexProperties.getWebSocket().getReconnectMaxDelay(), indexProperties.getWebSocket().getHealthCheckInterval());
     }
 }

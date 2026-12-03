@@ -13,8 +13,7 @@ public final class SupportRequestBinding {
     private SupportRequestBinding() {
     }
     public static AuthPageQuery tickets(int limit, String cursor, String sort) {
-        return AuthPageRequestBinding.bind(boundLimit(limit), cursor, sort, Order.UPDATED_DESC,
-                List.of(Order.UPDATED_DESC, Order.UPDATED_ASC, Order.CREATED_DESC, Order.CREATED_ASC));
+        return AuthPageRequestBinding.bind(boundLimit(limit), cursor, sort, Order.UPDATED_DESC, List.of(Order.UPDATED_DESC, Order.UPDATED_ASC, Order.CREATED_DESC, Order.CREATED_ASC));
     }
     public static AuthPageQuery notes(int limit, String cursor, String sort) {
         return AuthPageRequestBinding.bind(limit, cursor, sort, Order.CREATED_ASC, List.of(Order.CREATED_ASC, Order.CREATED_DESC));

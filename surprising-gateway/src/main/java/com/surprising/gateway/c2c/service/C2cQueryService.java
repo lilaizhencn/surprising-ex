@@ -8,8 +8,7 @@ import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.utils.C2cViews;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
@@ -39,8 +38,7 @@ public class C2cQueryService {
         this.merchants=merchants;this.methods=methods;this.accounts=accounts;this.events=events;this.appeals=appeals;this.submissions=submissions;
     }
     public Map<String,Object> markets() {
-        return Map.of("markets",markets.markets(true).stream().map(C2cViews::market).toList(),
-                "paymentMethods",paymentMethods(true),"serverTime",Instant.now().toString());
+        return Map.of("markets",markets.markets(true).stream().map(C2cViews::market).toList(), "paymentMethods",paymentMethods(true),"serverTime",Instant.now().toString());
     }
     public Map<String,Object> offers(C2cOfferFilter filter,JwtPrincipal viewer) {
         var market=markets.market(filter.marketId(),true);var enabled=methods.enabledCodes(market.fiat());
@@ -52,9 +50,7 @@ public class C2cQueryService {
             return view;
         },true);
     }
-    public List<C2cOffer> candidates(C2cOfferFilter filter,JwtPrincipal viewer) {
-        return readOffers(filter,viewer,markets.market(filter.marketId(),true)).stream().limit(filter.limit()).toList();
-    }
+    public List<C2cOffer> candidates(C2cOfferFilter filter,JwtPrincipal viewer) { return readOffers(filter,viewer,markets.market(filter.marketId(),true)).stream().limit(filter.limit()).toList(); }
     private List<C2cOffer> readOffers(C2cOfferFilter filter,JwtPrincipal viewer,C2cMarket market) {
         require(filter.amount()==null || filter.amount().stripTrailingZeros().scale()<=market.fiatDecimals(),"法币金额精度超出市场范围");
         if (filter.vipOnly()) {
@@ -77,8 +73,7 @@ public class C2cQueryService {
     public List<C2cPaymentOption> paymentOptions(C2cAd ad) { return accounts.approvedOptions(ad.makerUserId(),ad.accounts()); }
     public Map<String,Object> merchant(long userId) {
         var row=merchants.stats(userId).filter(v->"APPROVED".equals(v.status())).orElseThrow(()->new IllegalArgumentException("商家当前不可用"));
-        var view=stats(row.userId(),row.nickname(),row.tier(),row.premiumVerified(),row.freezeCompensation(),
-                row.completed(),row.ended(),row.total(),row.paidSeconds(),row.releasedSeconds());
+        var view=stats(row.userId(),row.nickname(),row.tier(),row.premiumVerified(),row.freezeCompensation(), row.completed(),row.ended(),row.total(),row.paidSeconds(),row.releasedSeconds());
         view.put("status",row.status());return view;
     }
     public Map<String,Object> ownAdView(C2cAd ad) { return C2cViews.ad(ad,markets.market(ad.marketId(),false),true); }
@@ -108,8 +103,7 @@ public class C2cQueryService {
         view.put("events",events.forOrder(order.id()).stream().map(e->mapOf("eventId",str(e.id()),"actorUserId",text(e.actorUserId()),
                 "type",e.type(),"details",e.details(),"createdAt",e.createdAt().toString())).toList());
         view.put("appeals",appeals.timeline(order.id()).stream().map(a->mapOf("appealId",a.appealId().toString(),"openerUserId",str(a.openerUserId()),
-                "reason",a.reason(),"status",a.status(),"decision",a.decision(),"decisionReason",a.decisionReason(),
-                "createdAt",a.createdAt().toString(),"resolvedAt",text(a.resolvedAt()))).toList());
+                "reason",a.reason(),"status",a.status(),"decision",a.decision(),"decisionReason",a.decisionReason(), "createdAt",a.createdAt().toString(),"resolvedAt",text(a.resolvedAt()))).toList());
         view.put("serverTime",Instant.now().toString());return view;
     }
     public List<Map<String,Object>> paymentMethods(boolean enabledOnly) { return methods.list(enabledOnly).stream().map(C2cViews::paymentMethod).toList(); }

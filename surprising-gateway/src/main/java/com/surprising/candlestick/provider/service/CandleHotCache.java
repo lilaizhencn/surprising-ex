@@ -2,8 +2,7 @@ package com.surprising.candlestick.provider.service;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
 import com.surprising.trading.api.utils.Guards;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -29,16 +28,11 @@ public class CandleHotCache {
             @Autowired(required = false) com.surprising.candlestick.provider.config.CandlestickProperties properties) {
         if (meterRegistry != null) {
             String productLine = properties == null ? "SHARED" : properties.getProductLine().name();
-            Gauge.builder("surprising.candlestick.hot-cache.entries", entryCount, AtomicInteger::get).tag("productLine", productLine).description("K 线热缓存当前条目数")
-                    .register(meterRegistry);
-            Gauge.builder("surprising.candlestick.hot-cache.range.hits", rangeHits, LongAdder::sum).tag("productLine", productLine).description("K 线区间查询命中热缓存次数")
-                    .register(meterRegistry);
-            Gauge.builder("surprising.candlestick.hot-cache.range.misses", rangeMisses, LongAdder::sum).tag("productLine", productLine)
-                    .description("K 线区间查询未命中热缓存次数").register(meterRegistry);
-            Gauge.builder("surprising.candlestick.hot-cache.latest.hits", latestHits, LongAdder::sum).tag("productLine", productLine).description("K 线最新查询命中热缓存次数")
-                    .register(meterRegistry);
-            Gauge.builder("surprising.candlestick.hot-cache.latest.misses", latestMisses, LongAdder::sum).tag("productLine", productLine)
-                    .description("K 线最新查询未命中热缓存次数").register(meterRegistry);
+            Gauge.builder("surprising.candlestick.hot-cache.entries", entryCount, AtomicInteger::get).tag("productLine", productLine).description("K 线热缓存当前条目数").register(meterRegistry);
+            Gauge.builder("surprising.candlestick.hot-cache.range.hits", rangeHits, LongAdder::sum).tag("productLine", productLine).description("K 线区间查询命中热缓存次数").register(meterRegistry);
+            Gauge.builder("surprising.candlestick.hot-cache.range.misses", rangeMisses, LongAdder::sum).tag("productLine", productLine).description("K 线区间查询未命中热缓存次数").register(meterRegistry);
+            Gauge.builder("surprising.candlestick.hot-cache.latest.hits", latestHits, LongAdder::sum).tag("productLine", productLine).description("K 线最新查询命中热缓存次数").register(meterRegistry);
+            Gauge.builder("surprising.candlestick.hot-cache.latest.misses", latestMisses, LongAdder::sum).tag("productLine", productLine).description("K 线最新查询未命中热缓存次数").register(meterRegistry);
         }
     }
     public void put(CandleUpdatedEvent event) {
@@ -47,12 +41,10 @@ public class CandleHotCache {
         CandleResponse candle = new CandleResponse(instrumentId, event.period(), event.openTime(), event.closeTime(), event.openPrice(),
                 event.highPrice(), event.lowPrice(), event.closePrice(), event.baseVolume(), event.quoteVolume(),
                 event.tradeCount(), event.firstTradeId(), event.lastTradeId(), event.firstSequence(), event.lastSequence(), event.status(), event.eventTime());
-        NavigableMap<Instant, CandleResponse> bucket = buckets.computeIfAbsent(
-                new BucketKey(instrumentId, event.period()), ignored -> new ConcurrentSkipListMap<>());
+        NavigableMap<Instant, CandleResponse> bucket = buckets.computeIfAbsent(new BucketKey(instrumentId, event.period()), ignored -> new ConcurrentSkipListMap<>());
         bucket.compute(event.openTime(), (time, previous) -> {
             if (previous == null) entryCount.incrementAndGet();
-            else if (candle.tradeCount() < previous.tradeCount() || (previous.lastSequence() != null && candle.lastSequence() != null
-                        && candle.lastSequence() < previous.lastSequence())) return previous;
+            else if (candle.tradeCount() < previous.tradeCount() || (previous.lastSequence() != null && candle.lastSequence() != null && candle.lastSequence() < previous.lastSequence())) return previous;
             return candle;
         });
         trimIfNeeded();
@@ -85,13 +77,9 @@ public class CandleHotCache {
     }
     private String normalizeSymbol(String instrumentId) { return instrumentId == null ? "" : instrumentId.trim().toUpperCase(Locale.ROOT); }
     private CandleResponse closeIfExpired(CandleResponse value) {
-        if (value.status() == CandleStatus.CLOSED || value.closeTime() == null || value.closeTime().isAfter(Instant.now())) {
-            return value;
-        }
-        return new CandleResponse(value.instrumentId(), value.period(), value.openTime(), value.closeTime(),
-                value.openPrice(), value.highPrice(), value.lowPrice(), value.closePrice(), value.baseVolume(),
-                value.quoteVolume(), value.tradeCount(), value.firstTradeId(), value.lastTradeId(),
-                value.firstSequence(), value.lastSequence(), CandleStatus.CLOSED, value.updatedAt());
+        if (value.status() == CandleStatus.CLOSED || value.closeTime() == null || value.closeTime().isAfter(Instant.now())) { return value; }
+        return new CandleResponse(value.instrumentId(), value.period(), value.openTime(), value.closeTime(), value.openPrice(), value.highPrice(), value.lowPrice(), value.closePrice(), value.baseVolume(),
+                value.quoteVolume(), value.tradeCount(), value.firstTradeId(), value.lastTradeId(), value.firstSequence(), value.lastSequence(), CandleStatus.CLOSED, value.updatedAt());
     }
     private record BucketKey(String instrumentId, String period) {
     }

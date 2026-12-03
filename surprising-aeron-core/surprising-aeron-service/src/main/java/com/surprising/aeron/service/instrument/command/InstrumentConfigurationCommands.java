@@ -63,23 +63,19 @@ public final class InstrumentConfigurationCommands {
         }
         if (before.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED
                 || (before.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                && (after.mode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED
-                || after.settlementPriceTicks() != before.settlementPriceTicks()
+                && (after.mode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED || after.settlementPriceTicks() != before.settlementPriceTicks()
                 || accountBook.systemFunds().lifecycleSettlement(identities.symbolId(command.instrumentId())) != before.taskId()))) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement maintenance cannot be released or repriced");
         }
-        if (accountBook.productLine() == com.surprising.product.api.ProductLine.SPOT
-                && (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.REDUCE_ONLY
+        if (accountBook.productLine() == com.surprising.product.api.ProductLine.SPOT && (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.REDUCE_ONLY
                 || after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT)) {
             throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "spot assets cannot be closed as positions");
         }
         int symbolId = identities.symbolId(command.instrumentId());
-        if (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                && accountBook.systemFunds().lifecycleSettlement(symbolId) != 0) {
+        if (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT && accountBook.systemFunds().lifecycleSettlement(symbolId) != 0) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "instrument settlement is already complete");
         }
-        if (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                && accountBook.hasUnresolvedLiquidation(instrument.instrumentId(), symbolId)) {
+        if (after.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT && accountBook.hasUnresolvedLiquidation(instrument.instrumentId(), symbolId)) {
             throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "finish active liquidation, insurance and ADL work before fixed-price clearance");
         }
         if (accountBook.systemFunds().fundingProgress(symbolId) != null || accountBook.systemFunds().lifecycleProgress(symbolId) != null) {

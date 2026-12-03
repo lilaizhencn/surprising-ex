@@ -23,8 +23,7 @@ public class PartialLiquidationPlanner {
      * @param brackets 风险限额梯度列表
      * @return 本次需平仓的数量（steps）
      */
-    public long calculateReductionSteps(long currentQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits,
-                                        long settleScale, List<RiskLimitBracket> brackets) {
+    public long calculateReductionSteps(long currentQuantitySteps, long markPriceTicks, long notionalMultiplierUnits, long priceTickUnits, long settleScale, List<RiskLimitBracket> brackets) {
         if (currentQuantitySteps <= 0 || markPriceTicks <= 0 || Guards.isEmpty(brackets)) return currentQuantitySteps;
         // 计算当前持仓的总名义价值 notional
         long currentNotional = calculateNotional(currentQuantitySteps, markPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScale);

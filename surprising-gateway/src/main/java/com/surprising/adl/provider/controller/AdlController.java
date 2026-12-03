@@ -2,6 +2,7 @@ package com.surprising.adl.provider.controller;
 
 import com.surprising.adl.api.AdlApiPaths;
 import com.surprising.adl.api.model.*;
+import com.surprising.adl.api.model.AdlModels.*;
 import com.surprising.adl.provider.model.AdlEventPageQuery;
 import com.surprising.adl.provider.service.*;
 import com.surprising.trading.api.utils.*;
@@ -25,9 +26,7 @@ public class AdlController {
                                        @RequestParam(defaultValue = "100") int limit) {
         try {
             return adlService.queue(asset, limit);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/events")
     public AdlEventQueryResponse events(@RequestParam(required = false) Long userId,
@@ -36,9 +35,7 @@ public class AdlController {
                                         @RequestParam(defaultValue = "100") int limit) {
         try {
             return adlService.events(userId, optionalAsset(asset), optionalInstrument(instrumentId), historyPage(limit, null, null));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/admin/queue")
     public AdlQueueQueryResponse adminQueue(@RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -49,9 +46,7 @@ public class AdlController {
         requireAdmin(adminUserId);
         try {
             return adlService.queue(asset, limit, cursor, sort);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/admin/run-cycle")
     public AdlService.AdlCycle runCycle(
@@ -70,9 +65,7 @@ public class AdlController {
         requireAdmin(adminUserId);
         try {
             return adlService.events(userId, optionalAsset(asset), optionalInstrument(instrumentId), historyPage(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/admin/runtime-config")
     public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
@@ -89,9 +82,7 @@ public class AdlController {
                     request.batchSize(), request.maxDeleveragesPerDeficit(), request.candidateMultiplier(), request.reason().trim());
         } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     private void requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required"); }

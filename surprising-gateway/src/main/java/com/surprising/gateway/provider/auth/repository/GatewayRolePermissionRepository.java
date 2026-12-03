@@ -16,13 +16,10 @@ public class GatewayRolePermissionRepository {
     public GatewayRolePermissionRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     @Autowired(required = false)
     public void setAuthState(AuthStateSync authState) { this.authState = authState; }
-    public List<Long> findPermissionIds(long roleId) {
-        return jdbcTemplate.query("SELECT permission_id FROM gateway_role_permissions WHERE role_id = ? ORDER BY permission_id", Long.class, roleId);
-    }
+    public List<Long> findPermissionIds(long roleId) { return jdbcTemplate.query("SELECT permission_id FROM gateway_role_permissions WHERE role_id = ? ORDER BY permission_id", Long.class, roleId); }
     public List<Long> findPermissionIdsByRoleIds(Collection<Long> roleIds) {
         if (Guards.isEmpty(roleIds)) return List.of();
-        return jdbcTemplate.query("SELECT DISTINCT permission_id FROM gateway_role_permissions WHERE role_id IN (:ids) ORDER BY permission_id",
-                Map.of("ids", roleIds), Long.class);
+        return jdbcTemplate.query("SELECT DISTINCT permission_id FROM gateway_role_permissions WHERE role_id IN (:ids) ORDER BY permission_id", Map.of("ids", roleIds), Long.class);
     }
     public Map<Long, Integer> countByRoleIds(Collection<Long> roleIds) {
         if (Guards.isEmpty(roleIds)) return Map.of();
@@ -34,8 +31,7 @@ public class GatewayRolePermissionRepository {
     public void replace(long roleId, Collection<Long> permissionIds, Instant now) {
         jdbcTemplate.update("DELETE FROM gateway_role_permissions WHERE role_id = ?", roleId);
         if (!permissionIds.isEmpty()) {
-            jdbcTemplate.batchUpdate(
-                    "INSERT INTO gateway_role_permissions (role_id, permission_id, created_at) VALUES (?, ?, ?) ON CONFLICT (role_id, permission_id) DO NOTHING",
+            jdbcTemplate.batchUpdate("INSERT INTO gateway_role_permissions (role_id, permission_id, created_at) VALUES (?, ?, ?) ON CONFLICT (role_id, permission_id) DO NOTHING",
                     permissionIds.stream().map(pid -> new Object[]{roleId, pid, now}).toList());
         }
         if (authState != null) authState.roleChanged(roleId);

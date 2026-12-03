@@ -39,8 +39,7 @@ public class AdminSystemService {
         Map<String, HealthTarget> targets = new LinkedHashMap<>();
         properties.getAdminRoutes().forEach((service, route) -> addTarget(targets, "admin", service, route));
         if (includePublicRoutes) { properties.getRoutes().forEach((service, route) -> addTarget(targets, "public", service, route)); }
-        List<SystemHealthItem> items = targets.values().stream()
-                .map(target -> healthClient.probe(target.routeType(), target.service(), target.route(), target.baseUrl())).toList();
+        List<SystemHealthItem> items = targets.values().stream().map(target -> healthClient.probe(target.routeType(), target.service(), target.route(), target.baseUrl())).toList();
         long up = items.stream().filter(item -> "UP".equals(item.status())).count();
         long down = items.stream().filter(item -> "DOWN".equals(item.status())).count();
         long unknown = items.size() - up - down;
@@ -75,17 +74,13 @@ public class AdminSystemService {
         authenticateAdmin(authorization);
         long totalUsers = queryLong("SELECT count(*) FROM gateway_users");
         long todayRegistrations = queryLong("SELECT count(*) FROM gateway_users WHERE created_at >= date_trunc('day', now())");
-        BigDecimal totalDepositsUsdt = queryDecimal(
-                "SELECT COALESCE(SUM(amount_units), 0) / 1000000.0 FROM account_ledger_entries WHERE amount_units > 0 AND reference_type LIKE '%DEPOSIT%'");
+        BigDecimal totalDepositsUsdt = queryDecimal("SELECT COALESCE(SUM(amount_units), 0) / 1000000.0 FROM account_ledger_entries WHERE amount_units > 0 AND reference_type LIKE '%DEPOSIT%'");
         BigDecimal todayWithdrawalsUsdt = queryDecimal(
                 "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE status NOT IN ('REJECTED', 'REFUNDED') AND created_at >= date_trunc('day', now())");
-        BigDecimal totalWithdrawalsUsdt = queryDecimal(
-                "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE status NOT IN ('REJECTED', 'REFUNDED')");
+        BigDecimal totalWithdrawalsUsdt = queryDecimal("SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE status NOT IN ('REJECTED', 'REFUNDED')");
         Map<String, long[]> countsByLine = new LinkedHashMap<>();
         if (jdbcTemplate != null) {
-            jdbcTemplate.query(
-                    "SELECT product_line, count(*) AS total_cnt, count(*) FILTER (WHERE status = 'TRADING') AS trading_cnt FROM instruments GROUP BY product_line",
-                    rs -> {
+            jdbcTemplate.query("SELECT product_line, count(*) AS total_cnt, count(*) FILTER (WHERE status = 'TRADING') AS trading_cnt FROM instruments GROUP BY product_line", rs -> {
                         countsByLine.put(rs.getString("product_line"), new long[] {
                                 rs.getLong("total_cnt"), rs.getLong("trading_cnt")
                         });

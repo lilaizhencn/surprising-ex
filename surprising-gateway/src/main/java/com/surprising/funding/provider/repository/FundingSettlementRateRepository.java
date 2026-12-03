@@ -21,8 +21,7 @@ public class FundingSettlementRateRepository {
                   funding_time,funding_interval_hours,funding_rate_ppm,premium_rate_ppm,interest_rate_ppm,event_time)
                 VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING""", properties.getProductLine(), rate.instrumentId(), settlementId, rate.sequence(), rate.fundingTime(), rate.fundingIntervalHours(), rate.fundingRatePpm(),
                 rate.premiumRatePpm(), rate.interestRatePpm(), rate.eventTime());
-        return Objects.requireNonNull(jdbcTemplate.queryForObject(
-                "SELECT *, 'PREDICTED' AS status FROM funding_settlement_rates WHERE product_line=? AND instrument_id=? AND settlement_id=?",
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("SELECT *, 'PREDICTED' AS status FROM funding_settlement_rates WHERE product_line=? AND instrument_id=? AND settlement_id=?",
                 FundingRateResponse.class, properties.getProductLine(), rate.instrumentId(), settlementId));
     }
 }

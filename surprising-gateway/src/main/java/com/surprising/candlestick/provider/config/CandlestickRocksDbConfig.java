@@ -51,10 +51,8 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
         }
         options.setTableFormatConfig(tableConfig).setWriteBufferSize(getLong(configs, WRITE_BUFFER_SIZE_BYTES_CONFIG, 64L * 1024L * 1024L))
                 .setWriteBufferManager(sharedWriteBufferManager(configs, cache)).setMaxWriteBufferNumber(getInt(configs, MAX_WRITE_BUFFER_NUMBER_CONFIG, 3))
-                .setMaxBackgroundJobs(getInt(configs, MAX_BACKGROUND_JOBS_CONFIG, 2))
-                .setTargetFileSizeBase(getLong(configs, TARGET_FILE_SIZE_BASE_BYTES_CONFIG, 64L * 1024L * 1024L))
-                .setBytesPerSync(getLong(configs, BYTES_PER_SYNC_CONFIG, 1024L * 1024L)).setCompressionType(compressionType(configs))
-                .setLevelCompactionDynamicLevelBytes(true);
+                .setMaxBackgroundJobs(getInt(configs, MAX_BACKGROUND_JOBS_CONFIG, 2)).setTargetFileSizeBase(getLong(configs, TARGET_FILE_SIZE_BASE_BYTES_CONFIG, 64L * 1024L * 1024L))
+                .setBytesPerSync(getLong(configs, BYTES_PER_SYNC_CONFIG, 1024L * 1024L)).setCompressionType(compressionType(configs)).setLevelCompactionDynamicLevelBytes(true);
         storeResources.put(storeName, resources);
     }
     private BlockBasedTableConfig blockBasedTableConfig(Options options) {

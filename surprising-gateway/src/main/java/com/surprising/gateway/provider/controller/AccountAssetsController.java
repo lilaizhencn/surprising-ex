@@ -27,18 +27,15 @@ public class AccountAssetsController {
     public ResponseEntity<BalanceQueryResponse> balances(@OperatingUser long owner,
                                          @RequestParam long userId, HttpServletRequest request) {
         ProductLine product = product(owner, userId, request);
-        var balance = products.disabled().contains(product) ? new BalanceQueryResponse(0, List.of())
-                : products.service(product, AccountService.class).balances(userId);
+        var balance = products.disabled().contains(product) ? new BalanceQueryResponse(0, List.of()) : products.service(product, AccountService.class).balances(userId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(balance);
     }
     @GetMapping("/product-balances")
     public ResponseEntity<ProductBalanceQueryResponse> productBalances(@OperatingUser long owner,
             @RequestParam long userId, @RequestParam AccountType accountType, HttpServletRequest request) {
         ProductLine product = product(owner, userId, request);
-        if (accountType.productLine().orElse(null) != product)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "account type does not match product");
-        var balance = products.disabled().contains(product) ? new ProductBalanceQueryResponse(0, List.of())
-                : products.service(product, AccountService.class).productBalances(userId, accountType);
+        if (accountType.productLine().orElse(null) != product) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "account type does not match product");
+        var balance = products.disabled().contains(product) ? new ProductBalanceQueryResponse(0, List.of()) : products.service(product, AccountService.class).productBalances(userId, accountType);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(balance);
     }
     private ProductLine product(long owner, long userId, HttpServletRequest request) {

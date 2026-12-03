@@ -13,8 +13,7 @@ public class NotificationPreferenceService {
     public NotificationPreferenceService(NotificationPreferenceRepository repository) { this.repository = repository; }
     @Transactional(readOnly = true)
     public NotificationPreference getPreference(long userId) { return repository.findByUserId(userId); }
-    @Transactional
-    public NotificationPreference updatePreference(NotificationPreference preference) {
+    @Transactional public NotificationPreference updatePreference(NotificationPreference preference) {
         repository.upsert(preference, Instant.now());
         return repository.findByUserId(preference.userId());
     }

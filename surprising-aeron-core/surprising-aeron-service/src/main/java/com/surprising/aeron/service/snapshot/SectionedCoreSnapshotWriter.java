@@ -23,11 +23,9 @@ public final class SectionedCoreSnapshotWriter {
         long fundsStateHash = com.surprising.aeron.service.snapshot.state.FundsStateHash.compute(snapshotState);
         matcherSnapshot.verifyCoreManifest(state.productLine(), state.appliedCommandCount(), businessStateHash);
         CoreGuards.rejectStateIf(snapshotId != matcherSnapshot.snapshotId() || coreSequence != matcherSnapshot.coreSequence() || coreSequence != state.appliedCommandCount() || clusterTimestamp < 0 || clusterPosition < 0, "snapshot fence and matcher manifest do not match");
-        CoreSnapshotImage image = new CoreSnapshotImage(state.productLine(), state.appliedCommandCount(),
-                state.sourceSequenceIndex().digest(), snapshotId, state.commits.publication.publishedSequence(),
+        CoreSnapshotImage image = new CoreSnapshotImage(state.productLine(), state.appliedCommandCount(), state.sourceSequenceIndex().digest(), snapshotId, state.commits.publication.publishedSequence(),
                 businessStateHash, fundsStateHash, clusterTimestamp, clusterPosition, matcherSnapshot, snapshotState,
-                state.lastSourceSequences(), state.commandResults(), feePolicies, pendingTransfers, state.completedOrderArchive().encode(),
-                state.accountLaneSnapshots(coreSequence, snapshotState));
+                state.lastSourceSequences(), state.commandResults(), feePolicies, pendingTransfers, state.completedOrderArchive().encode(), state.accountLaneSnapshots(coreSequence, snapshotState));
         CoreGuards.rejectStateIf(TradingCore.canonicalBusinessStateHash( snapshotState.businessStateHash(), feePolicies, pendingTransfers) != businessStateHash, "snapshot rolling hash differs from immutable state audit");
         return image;
     }
@@ -53,8 +51,7 @@ public final class SectionedCoreSnapshotWriter {
         for (AccountLaneSnapshot lane : image.accountLanes()) payloads.add(accountLane(lane));
         int sectionCount = Math.addExact(payloads.size(), 1);
         CoreGuards.rejectStateIf(sectionCount != SectionedCoreSnapshotCodec.sectionCount(matcherSnapshot.topology().accountLaneCount()), "account lane snapshot section count mismatch");
-        long totalLength = SectionedCoreSnapshotCodec.ENVELOPE_LENGTH + (long) sectionCount * SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
-                + SectionedCoreSnapshotCodec.FOOTER_LENGTH;
+        long totalLength = SectionedCoreSnapshotCodec.ENVELOPE_LENGTH + (long) sectionCount * SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH + SectionedCoreSnapshotCodec.FOOTER_LENGTH;
         for (byte[] payload : payloads) { requireSectionLength(payload.length); totalLength = Math.addExact(totalLength, payload.length); }
         CoreGuards.rejectIf(totalLength > maximumSnapshotBytes, "core snapshot exceeds maximum size");
         byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH).order(ByteOrder.LITTLE_ENDIAN).putInt(SectionedCoreSnapshotCodec.MAGIC)
@@ -123,13 +120,9 @@ public final class SectionedCoreSnapshotWriter {
         buffer.putInt(result.responseDataLength());
         buffer.put(result.responseDataUnsafe(), result.responseDataOffsetUnsafe(), result.responseDataLength());
     }
-    private static int resultEntryLength(CommandResultLog.StoredResult result) {
-        return Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, result.responseDataLength());
-    }
+    private static int resultEntryLength(CommandResultLog.StoredResult result) { return Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, result.responseDataLength()); }
     private static byte[] sectionHeader(int id, int payloadLength) {
         return ByteBuffer.allocate(SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH).order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(payloadLength).array();
     }
-    private static void requireSectionLength(int length) {
-        CoreGuards.rejectIf(length <= 0 || length > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES, "invalid snapshot section length");
-    }
+    private static void requireSectionLength(int length) { CoreGuards.rejectIf(length <= 0 || length > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES, "invalid snapshot section length"); }
 }

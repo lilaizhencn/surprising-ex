@@ -24,10 +24,8 @@ public class ResolvedPlaceOrder {
     @Getter private String reservationAsset;
     @Getter private long makerFeeRatePpm;
     @Getter private long takerFeeRatePpm;
-    public ResolvedPlaceOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
-                              long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks,
-                              long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind, String reservationAsset,
-                              long makerFeeRatePpm, long takerFeeRatePpm) {
+    public ResolvedPlaceOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId, long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks,
+                              long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind, String reservationAsset, long makerFeeRatePpm, long takerFeeRatePpm) {
         initializeResolvedOrder(intent, instrument, symbolId, matchingPriceTicks, reservationPriceTicks,
                 markPriceTicks, indexPriceTicks, forwardPriceTicks, reservationKind, reservationAsset, makerFeeRatePpm, takerFeeRatePpm);
     }
@@ -35,12 +33,10 @@ public class ResolvedPlaceOrder {
     public final void initializeResolvedOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
             long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind,
             String reservationAsset, long makerFeeRatePpm, long takerFeeRatePpm) {
-        if (resolved || intent == null || instrument == null || symbolId < 0
-                || (this.intent != null && (this.intent != intent || this.instrument != instrument || this.symbolId != symbolId))
+        if (resolved || intent == null || instrument == null || symbolId < 0 || (this.intent != null && (this.intent != intent || this.instrument != instrument || this.symbolId != symbolId))
                 || matchingPriceTicks <= 0 || reservationPriceTicks <= 0 || markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0
                 || (forwardPriceTicks > 0 && indexPriceTicks == 0) || reservationKind == null || CoreGuards.isBlank(reservationAsset)
-                || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000 || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
-                || makerFeeRatePpm > takerFeeRatePpm) {
+                || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000 || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000 || makerFeeRatePpm > takerFeeRatePpm) {
             throw new IllegalArgumentException("invalid resolved place order");
         }
         // Owner 在投递前已固定路由身份，Lane 补决策时不能改写它。

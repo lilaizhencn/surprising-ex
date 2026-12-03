@@ -11,8 +11,7 @@ import io.aeron.driver.MediaDriver;
 import jakarta.annotation.PreDestroy;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.security.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -142,10 +141,8 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         CoreResponse response = terminalAppliedResponse(outcome);
         if (response == null) { return failedReceipt(commandId, prospectiveIds, outcome); }
         CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(response.data());
-        List<AmendOrderBatchItemResponse> items = batch.items().stream()
-                .map(item -> new AmendOrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
-                        item.resultCode().name(), item.order() == null ? null : new AmendOrderResponse(
-                                null, toOrderResponse(item.order()), true, item.resultCode().name()))).toList();
+        List<AmendOrderBatchItemResponse> items = batch.items().stream().map(item -> new AmendOrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
+                        item.resultCode().name(), item.order() == null ? null : new AmendOrderResponse(null, toOrderResponse(item.order()), true, item.resultCode().name()))).toList();
         int completed = (int) items.stream().filter(AmendOrderBatchItemResponse::success).count();
         AmendOrderBatchResponse result = new AmendOrderBatchResponse(items.size(), completed, items.size() - completed, items);
         return new OrderCommandReceipt(commandId, "APPLIED", "APPLIED", "APPLIED", null, prospectiveIds, result, null);
@@ -185,9 +182,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         });
     }
     private static CoreResponse terminalAppliedResponse(CoreCommandOutcome outcome) {
-        if (outcome instanceof CoreCommandOutcome.Terminal terminal && terminal.response().commandStatus() == ResponseStatus.APPLIED) {
-            return terminal.response();
-        }
+        if (outcome instanceof CoreCommandOutcome.Terminal terminal && terminal.response().commandStatus() == ResponseStatus.APPLIED) { return terminal.response(); }
         return null;
     }
     private static OrderCommandReceipt failedReceipt(UUID commandId, List<Long> prospectiveIds, CoreCommandOutcome outcome) {
@@ -203,8 +198,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         return new OrderCommandReceipt(commandId, "RESULT_UNKNOWN", "RESULT_UNKNOWN", "RESULT_UNKNOWN", null, prospectiveIds, null, null);
     }
     private static PlaceOrderCommand toPlaceCommand(long orderId, PlaceOrderRequest request) {
-        return new PlaceOrderCommand(orderId, request.instrumentId(),
-                request.side() == OrderSide.BUY ? CoreOrderSide.BUY : CoreOrderSide.SELL, request.priceTicks(), request.quantitySteps(),
+        return new PlaceOrderCommand(orderId, request.instrumentId(), request.side() == OrderSide.BUY ? CoreOrderSide.BUY : CoreOrderSide.SELL, request.priceTicks(), request.quantitySteps(),
                 Boolean.TRUE.equals(request.reduceOnly()), request.marginMode() == MarginMode.ISOLATED ? CoreMarginMode.ISOLATED : CoreMarginMode.CROSS,
                 toCorePositionSide(request.positionSide()), request.orderType() == OrderType.MARKET ? CoreOrderType.MARKET : CoreOrderType.LIMIT,
                 toCoreTimeInForce(request.timeInForce()), Boolean.TRUE.equals(request.postOnly()), request.clientOrderId());
@@ -219,14 +213,11 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     }
     private static CoreTimeInForce toCoreTimeInForce(TimeInForce tif) { return tif == null ? CoreTimeInForce.GTC : CoreTimeInForce.valueOf(tif.name()); }
     private static OrderResponse toOrderResponse(CoreOrderStateView view) {
-        return new OrderResponse(view.orderId(), view.userId(), view.clientOrderId(), view.instrumentId(),
-                view.side() == CoreOrderSide.BUY ? OrderSide.BUY : OrderSide.SELL,
+        return new OrderResponse(view.orderId(), view.userId(), view.clientOrderId(), view.instrumentId(), view.side() == CoreOrderSide.BUY ? OrderSide.BUY : OrderSide.SELL,
                 view.orderType() == CoreOrderType.MARKET ? OrderType.MARKET : OrderType.LIMIT, toApiTimeInForce(view.timeInForce()),
-                view.priceTicks(), view.quantitySteps(), view.executedQuantitySteps(), view.remainingQuantitySteps(),
-                view.marginMode() == CoreMarginMode.ISOLATED ? MarginMode.ISOLATED : MarginMode.CROSS,
+                view.priceTicks(), view.quantitySteps(), view.executedQuantitySteps(), view.remainingQuantitySteps(), view.marginMode() == CoreMarginMode.ISOLATED ? MarginMode.ISOLATED : MarginMode.CROSS,
                 toApiPositionSide(view.positionSide()), view.makerFeeRatePpm(), view.takerFeeRatePpm(), view.reduceOnly(), view.postOnly(),
-                toApiOrderStatus(view), null, Instant.ofEpochMilli(view.createdAtEpochMillis()),
-                Instant.ofEpochMilli(view.updatedAtEpochMillis()), view.cumulativeFeeUnits(), "0", "0");
+                toApiOrderStatus(view), null, Instant.ofEpochMilli(view.createdAtEpochMillis()), Instant.ofEpochMilli(view.updatedAtEpochMillis()), view.cumulativeFeeUnits(), "0", "0");
     }
     private static OrderStatus toApiOrderStatus(CoreOrderStateView view) {
         if ("OPEN".equals(view.status())) { return view.executedQuantitySteps() == 0 ? OrderStatus.ACCEPTED : OrderStatus.PARTIALLY_FILLED; }

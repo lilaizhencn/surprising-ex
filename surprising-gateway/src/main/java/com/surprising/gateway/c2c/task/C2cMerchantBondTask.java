@@ -11,6 +11,5 @@ import org.springframework.stereotype.Component;
 public class C2cMerchantBondTask {
     private final C2cMerchantBondService bonds;
     public C2cMerchantBondTask(C2cMerchantBondService bonds) {this.bonds=bonds;}
-    @Scheduled(fixedDelayString="${surprising.c2c.settlement-delay-ms:5000}",scheduler="c2cSettlementScheduler")
-    public void confirm() {bonds.confirm();}
+    @Scheduled(fixedDelayString="${surprising.c2c.settlement-delay-ms:5000}",scheduler="c2cSettlementScheduler") public void confirm() {bonds.confirm();}
 }

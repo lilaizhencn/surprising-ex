@@ -24,17 +24,14 @@ public class AdminApprovalRepository {
                 command.requestPath(), command.queryString(), command.requestBodySha256(), command.reason(), now, expiresAt);
     }
     public AdminApprovalResponse markConsumed(long approvalId, Instant now) {
-        return jdbcTemplate.queryForObject(
-                "UPDATE gateway_admin_approval_requests SET status = 'CONSUMED', consumed_at = ? WHERE approval_id = ? RETURNING " + COLS,
+        return jdbcTemplate.queryForObject("UPDATE gateway_admin_approval_requests SET status = 'CONSUMED', consumed_at = ? WHERE approval_id = ? RETURNING " + COLS,
                 AdminApprovalResponse.class, now, approvalId);
     }
     public List<AdminApprovalResponse> approvals(String status, Long requesterUserId, Long approverUserId, String service, int limit) {
         return approvalPage(status, requesterUserId, approverUserId, service, new AuthPageQuery(limit, null, AuthPageQuery.Order.REQUESTED_DESC)).items();
     }
-    public AdminCursorPage.CursorPage<AdminApprovalResponse> approvalPage(String status, Long requesterUserId, Long approverUserId,
-                                                                          String service, AuthPageQuery pageQuery) {
-        String baseSql = "SELECT " + COLS + " FROM gateway_admin_approval_requests"
-                + " WHERE (CAST(? AS text) IS NULL OR status = ?) AND (CAST(? AS text) IS NULL OR requester_user_id = ?)"
+    public AdminCursorPage.CursorPage<AdminApprovalResponse> approvalPage(String status, Long requesterUserId, Long approverUserId, String service, AuthPageQuery pageQuery) {
+        String baseSql = "SELECT " + COLS + " FROM gateway_admin_approval_requests" + " WHERE (CAST(? AS text) IS NULL OR status = ?) AND (CAST(? AS text) IS NULL OR requester_user_id = ?)"
                 + " AND (CAST(? AS text) IS NULL OR approver_user_id = ?) AND (CAST(? AS text) IS NULL OR service = ?)";
         return AuthCursorQueries.query(jdbcTemplate, baseSql, AuthCursorQueries.resolveSort(SORTS, pageQuery),
                 pageQuery.after(), pageQuery.limit(), AdminApprovalResponse.class, AdminApprovalResponse::requestedAt, AdminApprovalResponse::approvalId,
@@ -46,7 +43,6 @@ public class AdminApprovalRepository {
                 AdminApprovalResponse.class, status, approverUserId, approverUsername, reason, now, approvalId);
     }
     public Optional<AdminApprovalResponse> findForUpdate(long approvalId) {
-        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_admin_approval_requests WHERE approval_id = ? FOR UPDATE",
-                AdminApprovalResponse.class, approvalId);
+        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_admin_approval_requests WHERE approval_id = ? FOR UPDATE", AdminApprovalResponse.class, approvalId);
     }
 }

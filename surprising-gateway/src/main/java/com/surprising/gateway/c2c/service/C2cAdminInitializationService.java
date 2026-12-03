@@ -22,8 +22,7 @@ public class C2cAdminInitializationService {
     private final C2cMarketService markets;
     private final GatewayProductServices products;
     private final TransactionTemplate transactions;
-    public C2cAdminInitializationService(C2cAdminAccessService access, C2cMarketService markets, GatewayProductServices products,
-                                 PlatformTransactionManager transactions) {
+    public C2cAdminInitializationService(C2cAdminAccessService access, C2cMarketService markets, GatewayProductServices products, PlatformTransactionManager transactions) {
         this.access=access;this.markets=markets;this.products=products;
         this.transactions=new TransactionTemplate(transactions);
     }
@@ -42,20 +41,16 @@ public class C2cAdminInitializationService {
         var commands=products.service(ProductLine.SPOT,AccountCommandGateway.class);
         var escrow=initialize(commands,accepted,accepted.escrow(),"ESCROW");
         var fees=initialize(commands,accepted,accepted.fees(),"FEES");
-        return Map.of("accounts",List.of(escrow,fees),"asset",accepted.asset(),
-                "commandsApplied","APPLIED".equals(escrow.get("status")) && "APPLIED".equals(fees.get("status")),
+        return Map.of("accounts",List.of(escrow,fees),"asset",accepted.asset(), "commandsApplied","APPLIED".equals(escrow.get("status")) && "APPLIED".equals(fees.get("status")),
                 "message","请从资金核对查询确认 realtime 已同步；初始化不增加资金，也不自动开放市场");
     }
     private Map<String,Object> initialize(AccountCommandGateway commands, Accepted accepted, long userId, String purpose) {
-        var command=new BalanceAdjustmentRequest(userId,accepted.asset(),0,
-                "c2c-initialize-v1-"+userId+"-"+accepted.asset(),"C2C internal account initialization with zero balance");
+        var command=new BalanceAdjustmentRequest(userId,accepted.asset(),0, "c2c-initialize-v1-"+userId+"-"+accepted.asset(),"C2C internal account initialization with zero balance");
         try {
             commands.adjustBalance(command,Long.toString(accepted.administrator().userId()),accepted.administrator().username());
             return Map.of("purpose",purpose,"status","APPLIED");
         } catch(AccountCommandRejectedException | IllegalArgumentException rejected) {
             return Map.of("purpose",purpose,"status","REJECTED","message","Core 未接受账户初始化，请检查账户及资产配置");
-        } catch(RuntimeException unknown) {
-            return Map.of("purpose",purpose,"status","UNKNOWN","message","原初始化结果待确认；请查询资金核对，重试仍沿用原命令身份");
-        }
+        } catch(RuntimeException unknown) { return Map.of("purpose",purpose,"status","UNKNOWN","message","原初始化结果待确认；请查询资金核对，重试仍沿用原命令身份"); }
     }
 }

@@ -1,8 +1,6 @@
 package com.surprising.aeron.protocol;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
+import java.math.*;
 
 /** Exact unsigned 128-bit sum(price ticks × filled steps), stored as primitives on the Lane. */
 public final class OrderExecutionValue {
@@ -21,7 +19,6 @@ public final class OrderExecutionValue {
     }
     public static String average(long high, long low, long filled) {
         BigInteger value = value(high, low);
-        return value == null || filled == 0 ? null : new BigDecimal(value)
-                .divide(BigDecimal.valueOf(filled), 18, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        return value == null || filled == 0 ? null : new BigDecimal(value).divide(BigDecimal.valueOf(filled), 18, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 }

@@ -12,8 +12,7 @@ import java.util.List;
 public final class PriceApiModels {
     private PriceApiModels() {}
 
-    public record ExchangeRateConvertResponse(String fromCurrency, String toCurrency, BigDecimal amount, BigDecimal convertedAmount, BigDecimal rate, String route,
-            Instant rateTime) {
+    public record ExchangeRateConvertResponse(String fromCurrency, String toCurrency, BigDecimal amount, BigDecimal convertedAmount, BigDecimal rate, String route, Instant rateTime) {
     }
 
     public record ExchangeRateQueryResponse(String baseCurrency, int count, List<ExchangeRateResponse> rates) {
@@ -76,8 +75,7 @@ public final class PriceApiModels {
 
     public record MarkPriceResponse(String instrumentId, BigDecimal markPrice, long markPriceUnits, BigDecimal indexPrice, BigDecimal price1, BigDecimal price2,
             BigDecimal lastTradePrice, BigDecimal bestBidPrice, BigDecimal bestAskPrice, BigDecimal fundingRate, Instant nextFundingTime,
-            long timeUntilFundingSeconds, BigDecimal basisAverage, long basisWindowSeconds, BigDecimal clampLow, BigDecimal clampHigh, long sequence,
-            PriceStatus status, Instant eventTime) {
+            long timeUntilFundingSeconds, BigDecimal basisAverage, long basisWindowSeconds, BigDecimal clampLow, BigDecimal clampHigh, long sequence, PriceStatus status, Instant eventTime) {
     }
 
     /** 同一到期期权的外部权利金和远期风险价格；标的指数单独保存在指数事件中。 */
@@ -132,8 +130,7 @@ public final class PriceApiModels {
      * snapshot used for the mark-price calculation, while {@link #generatedAt()}
      * identifies when the published price was generated.</p>
      */
-    public record PricePublishedEvent(int schemaVersion, PriceEventType eventType, String instrumentId, Instant generatedAt, IndexPriceEvent indexPrice,
-            MarkPricePublishedEvent markPrice) {
+    public record PricePublishedEvent(int schemaVersion, PriceEventType eventType, String instrumentId, Instant generatedAt, IndexPriceEvent indexPrice, MarkPricePublishedEvent markPrice) {
         public static final int CURRENT_SCHEMA_VERSION = 1;
         public PricePublishedEvent {
             if (schemaVersion != CURRENT_SCHEMA_VERSION) { throw new IllegalArgumentException("unsupported price event schema version: " + schemaVersion); }
@@ -145,11 +142,8 @@ public final class PriceApiModels {
             if (hasIndex == hasMark) throw new IllegalArgumentException("price event must contain exactly one payload");
             if (eventType == PriceEventType.INDEX_PRICE && (!hasIndex || hasMark)) { throw new IllegalArgumentException("index price event payload is required"); }
             if (eventType == PriceEventType.MARK_PRICE && (!hasMark || hasIndex)) { throw new IllegalArgumentException("mark price event payload is required"); }
-            if (eventType == PriceEventType.INDEX_PRICE && indexPrice.components() == null) {
-                throw new IllegalArgumentException("index price components are required");
-            }
-            if (eventType == PriceEventType.MARK_PRICE && (markPrice.result() == null || markPrice.indexInput() == null
-                    || markPrice.indexInput().components() == null || markPrice.calculatedAt() == null)) {
+            if (eventType == PriceEventType.INDEX_PRICE && indexPrice.components() == null) { throw new IllegalArgumentException("index price components are required"); }
+            if (eventType == PriceEventType.MARK_PRICE && (markPrice.result() == null || markPrice.indexInput() == null || markPrice.indexInput().components() == null || markPrice.calculatedAt() == null)) {
                 throw new IllegalArgumentException("mark price calculation inputs and generatedAt are required");
             }
             String payloadSymbol = hasIndex ? indexPrice.instrumentId() : markPrice.result() == null ? null : markPrice.result().instrumentId();

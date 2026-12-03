@@ -69,8 +69,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         accountBook.assertOwner();
         validateTransferSource(accountBook, userId, command);
         long routedUser = accountBook.pendingTransferUser(command.transferId());
-        if (routedUser != 0 && routedUser != userId)
-            throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
+        if (routedUser != 0 && routedUser != userId) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
         if (routedUser == 0 && !accountBook.hasPendingTransferCapacity())
             throw new CoreStateRejectedException("PENDING_TRANSFER_CAPACITY_FULL", "pending transfer runtime capacity is full");
         clear();
@@ -86,8 +85,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         CoreGuards.rejectIf(accountBook == null || userId <= 0 || transferId <= 0, "invalid transfer completion");
         accountBook.assertOwner();
         long routed = accountBook.pendingTransferUser(transferId);
-        if (routed != 0 && routed != userId)
-            throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
+        if (routed != 0 && routed != userId) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
         clear();
         this.kind = KIND_TRANSFER_COMPLETE;
         this.accountBook = accountBook;
@@ -171,8 +169,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 yield null;
             }
             case KIND_LEVERAGE -> {
-                changedOnLane = updateAccountLeverage(accountBook, accountBook.accountLane(laneId), leverageKey, symbolId,
-                        leverageCommand.leveragePpm(), leverageCommand.repriceCrossMargin());
+                changedOnLane = updateAccountLeverage(accountBook, accountBook.accountLane(laneId), leverageKey, symbolId, leverageCommand.leveragePpm(), leverageCommand.repriceCrossMargin());
                 yield null;
             }
             case KIND_POSITION_MODE -> {
@@ -197,8 +194,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 stateChanged = true;
             }
             case KIND_TRANSFER_OUT -> {
-                if (changedOnLane && accountBook.accountLanesStarted())
-                    accountBook.registerPendingTransferRoute(transferCommand.transferId(), userId);
+                if (changedOnLane && accountBook.accountLanesStarted()) accountBook.registerPendingTransferRoute(transferCommand.transferId(), userId);
                 transferCommand = null;
                 stateChanged = true;
             }
@@ -248,8 +244,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         validateTransferSource(accountBook, userId, command);
         TransferFundsCommand existing = accountBook.pendingTransfer(command.transferId());
         if (existing != null) {
-            if (!existing.equals(command))
-                throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer identity contains different data");
+            if (!existing.equals(command)) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer identity contains different data");
             return null;
         }
         if (!accountBook.accountLanesStarted() && !accountBook.hasPendingTransferCapacity())
@@ -295,8 +290,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     static CoreLeverageKey leverageKey(AccountBook accountBook, IdIndex identities, long userId, UpdateLeverageCommand command) {
         accountBook.assertOwner();
         CoreGuards.rejectIf(userId <= 0 || command == null || identities == null, "invalid runtime leverage update");
-        if (!accountBook.productLine().isDerivative())
-            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "leverage requires derivative product line");
+        if (!accountBook.productLine().isDerivative()) throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "leverage requires derivative product line");
         CoreInstrument instrument = accountBook.instrument(command.instrumentId());
         if (instrument == null) throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument does not exist");
         if (instrument.contractType().isOption())
@@ -313,13 +307,11 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             throw new CoreStateRejectedException("LEVERAGE_EXCEEDS_INSTRUMENT_LIMIT", "leverage exceeds instrument maximum");
         return new CoreLeverageKey(userId, instrument.instrumentId(), command.marginMode());
     }
-    static boolean updateAccountLeverage(AccountBook accountBook, AccountPartition lane, CoreLeverageKey key,
-                                         int symbolId, long leveragePpm, boolean repriceCrossMargin) {
+    static boolean updateAccountLeverage(AccountBook accountBook, AccountPartition lane, CoreLeverageKey key, int symbolId, long leveragePpm, boolean repriceCrossMargin) {
         if (repriceCrossMargin) return lowerCrossLeverage(accountBook, key, symbolId, leveragePpm, lane);
         Long current = accountBook.leverage(key);
         if (current != null && current.longValue() == leveragePpm) return false;
-        if (accountBook.hasOpenLeverageExposure(key, symbolId))
-            throw new CoreStateRejectedException("LEVERAGE_UPDATE_BLOCKED", "open orders or positions exist");
+        if (accountBook.hasOpenLeverageExposure(key, symbolId)) throw new CoreStateRejectedException("LEVERAGE_UPDATE_BLOCKED", "open orders or positions exist");
         Math.incrementExact(accountBook.revision());
         accountBook.putLeverage(key, leveragePpm);
         return true;
@@ -331,15 +323,13 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         Long configured = accountBook.leverage(key);
         long previous = configured == null ? instrument.maxLeveragePpm() : configured;
         if (configured != null && previous == leveragePpm) return false;
-        if (leveragePpm > previous)
-            throw new CoreStateRejectedException("LEVERAGE_REPRICE_INCREASE_BLOCKED", "only lowering leverage is supported");
+        if (leveragePpm > previous) throw new CoreStateRejectedException("LEVERAGE_REPRICE_INCREASE_BLOCKED", "only lowering leverage is supported");
         var orderIds = lane.activeOrderIds(key.userId());
         if (orderIds != null) {
             var it = orderIds.iterator();
             while (it.hasNext()) {
                 var order = lane.orders.get(it.nextValue());
-                if (order != null && order.symbolId() == symbolId && order.marginMode() == key.marginMode()
-                        && order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN)
+                if (order != null && order.symbolId() == symbolId && order.marginMode() == key.marginMode() && order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN)
                     throw new CoreStateRejectedException("LEVERAGE_UPDATE_BLOCKED", "cancel open orders before repricing margin");
             }
         }
@@ -356,13 +346,11 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             if (accountBook.activeLiquidation(key.userId(), symbolId, position.positionSide()) != null)
                 throw new CoreStateRejectedException("LEVERAGE_UPDATE_BLOCKED", "liquidation is in progress");
             var mark = accountBook.markPrice(symbolId);
-            if (mark == null || mark.markPriceTicks() <= 0)
-                throw new CoreStateRejectedException("MARK_PRICE_UNAVAILABLE", "position margin requires a mark price");
+            if (mark == null || mark.markPriceTicks() <= 0) throw new CoreStateRejectedException("MARK_PRICE_UNAVAILABLE", "position margin requires a mark price");
             long quantity = Math.absExact(position.signedQuantitySteps());
             long notional = CoreContractMath.riskNotionalUnits(instrument, quantity, mark.markPriceTicks());
             var bracket = CoreContractMath.riskBracket(instrument, notional);
-            if (notional > bracket.notionalCapUnits() || leveragePpm > bracket.maxLeveragePpm()
-                    || CoreContractMath.initialMarginRateFromLeverage(leveragePpm) < bracket.initialMarginRatePpm())
+            if (notional > bracket.notionalCapUnits() || leveragePpm > bracket.maxLeveragePpm() || CoreContractMath.initialMarginRateFromLeverage(leveragePpm) < bracket.initialMarginRatePpm())
                 throw new CoreStateRejectedException("LEVERAGE_EXCEEDS_RISK_BRACKET", "target leverage exceeds position risk bracket");
             long margin = Math.max(position.positionMarginUnits(), Math.max(CoreContractMath.openingMarginForFill(
                             instrument, position.signedQuantitySteps(), quantity, position.entryPriceTicks(), leveragePpm), CoreContractMath.openingMarginForFill(
@@ -394,8 +382,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     static long positionMarginKey(AccountBook accountBook, IdIndex identities, long userId, AdjustPositionMarginCommand command) {
         CoreGuards.rejectIf(accountBook == null || identities == null || command == null || userId <= 0, "invalid runtime position margin adjustment");
         accountBook.assertOwner();
-        if (command.amountUnits() == 0)
-            throw new CoreStateRejectedException("POSITION_MARGIN_ADJUSTMENT_INVALID", "only isolated position margin can be adjusted");
+        if (command.amountUnits() == 0) throw new CoreStateRejectedException("POSITION_MARGIN_ADJUSTMENT_INVALID", "only isolated position margin can be adjusted");
         String instrumentId = InstrumentId.requireValid(command.instrumentId());
         CoreInstrument instrument = accountBook.instrument(instrumentId);
         if (instrument == null) throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument does not exist");
@@ -418,15 +405,13 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             nextAvailable = Math.subtractExact(balance.availableUnits(), units);
             nextLocked = Math.addExact(balance.lockedUnits(), units);
         } else {
-            if (position.positionMarginUnits() < units)
-                throw new CoreStateRejectedException("POSITION_MARGIN_INSUFFICIENT", "position margin is insufficient");
+            if (position.positionMarginUnits() < units) throw new CoreStateRejectedException("POSITION_MARGIN_INSUFFICIENT", "position margin is insufficient");
             CoreGuards.rejectIf(balance.lockedUnits() < units, "invalid runtime release");
             nextMargin = Math.subtractExact(position.positionMarginUnits(), units);
             nextAvailable = Math.addExact(balance.availableUnits(), units);
             nextLocked = Math.subtractExact(balance.lockedUnits(), units);
         }
-        Position nextPosition = new Position(position.userId(), position.symbolId(), position.assetId(),
-                position.marginMode(), position.positionSide(), position.instrument(), position.signedQuantitySteps(),
+        Position nextPosition = new Position(position.userId(), position.symbolId(), position.assetId(), position.marginMode(), position.positionSide(), position.instrument(), position.signedQuantitySteps(),
                 position.entryPriceTicks(), position.entryValueTicks(), position.realizedPnlUnits(), nextMargin);
         UserAccount user = accountBook.requireUser(userId);
         long userRevision = Math.incrementExact(user.revision());
@@ -464,8 +449,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             task.revisionDelta = Math.incrementExact(task.revisionDelta);
         }
         public String diagnostics() {
-            return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask)
-                    + ",completed=" + Long.toHexString(completedMask()) + ",operation=" + operationType;
+            return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask) + ",completed=" + Long.toHexString(completedMask()) + ",operation=" + operationType;
         }
         public void dispatch(long laneMask, DirectCommandDispatcher.OperationType type, IntFunction<Object> operation) {
             owner.assertOwner();
@@ -512,8 +496,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 lanes &= lanes - 1;
                 owner.flushPublishedChanges(laneId);
             }
-            if (revisionDelta != 0)
-                owner.setMetadata(owner.productLine(), Math.addExact(owner.revision(), revisionDelta));
+            if (revisionDelta != 0) owner.setMetadata(owner.productLine(), Math.addExact(owner.revision(), revisionDelta));
             return true;
         }
         public Object result(int laneId) {
@@ -526,8 +509,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             while (lanes != 0) {
                 int laneId = Long.numberOfTrailingZeros(lanes);
                 lanes &= lanes - 1;
-                if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0)
-                    observedCompletedMask |= 1L << laneId;
+                if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0) observedCompletedMask |= 1L << laneId;
             }
             return observedCompletedMask;
         }

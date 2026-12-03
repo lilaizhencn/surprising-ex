@@ -28,8 +28,7 @@ public class C2cOrdersRepository {
                     AND (CAST(? AS uuid) IS NULL OR o.market_id=?) AND (CAST(? AS uuid) IS NULL OR o.order_id=?)
                     AND (?='ALL' OR (?='BUY' AND o.buyer_user_id=?) OR (?='SELL' AND o.seller_user_id=?))
                 ORDER BY o.created_at DESC, o.order_id DESC LIMIT ? OFFSET ?
-                """.formatted(status), this::readOrder, userId, userId, filter.marketId(), filter.marketId(),
-                filter.orderId(), filter.orderId(), side, side, userId, side, userId, filter.limit() + 1, filter.offset());
+                """.formatted(status), this::readOrder, userId, userId, filter.marketId(), filter.marketId(), filter.orderId(), filter.orderId(), side, side, userId, side, userId, filter.limit() + 1, filter.offset());
     }
     public List<C2cOrder> adminPage(String status, Long userId, UUID orderId, UUID market, int count, int offset) {
         return jdbc.query("""
@@ -40,8 +39,7 @@ public class C2cOrdersRepository {
                 """, this::readOrder, status, status, userId, userId, userId, orderId, orderId, market, market, count, offset);
     }
     public C2cOrder get(UUID id, boolean lock) {
-        return jdbc.queryOptional("SELECT * FROM c2c_orders WHERE order_id=?" + (lock ? " FOR UPDATE" : ""), this::readOrder, id)
-                .orElseThrow(() -> new IllegalArgumentException("订单不存在"));
+        return jdbc.queryOptional("SELECT * FROM c2c_orders WHERE order_id=?" + (lock ? " FOR UPDATE" : ""), this::readOrder, id).orElseThrow(() -> new IllegalArgumentException("订单不存在"));
     }
     public C2cOrder byQuote(UUID id) { return jdbc.queryOptional("SELECT * FROM c2c_orders WHERE quote_id=?", this::readOrder, id).orElse(null); }
     public void insert(C2cOrderPlacement order) {
@@ -50,18 +48,14 @@ public class C2cOrdersRepository {
                     quantity_units, buyer_fee_units, fiat_amount, price, payment_account_id,
                     payment_details_ciphertext, payment_window_seconds, terms, status, payment_expires_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, order.id(), order.quoteId(), order.adId(), order.marketId(), order.creatorUserId(),
-                order.buyerUserId(), order.sellerUserId(), order.quantityUnits(), order.feeUnits(), order.fiatAmount(),
-                order.price(), order.paymentAccountId(), order.paymentCiphertext(), order.paymentWindowSeconds(), order.terms(),
-                order.status(), order.paymentExpiresAt());
+                """, order.id(), order.quoteId(), order.adId(), order.marketId(), order.creatorUserId(), order.buyerUserId(), order.sellerUserId(), order.quantityUnits(), order.feeUnits(), order.fiatAmount(),
+                order.price(), order.paymentAccountId(), order.paymentCiphertext(), order.paymentWindowSeconds(), order.terms(), order.status(), order.paymentExpiresAt());
     }
     public Long openCount(UUID marketId, long userId) {
-        return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE market_id=? AND (buyer_user_id=? OR seller_user_id=?) AND status NOT IN " + OPEN_STATUSES,
-                Long.class, marketId, userId, userId);
+        return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE market_id=? AND (buyer_user_id=? OR seller_user_id=?) AND status NOT IN " + OPEN_STATUSES, Long.class, marketId, userId, userId);
     }
     public Long activeCountForUser(long userId) {
-        return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE (buyer_user_id=? OR seller_user_id=?) AND status NOT IN " + OPEN_STATUSES,
-                Long.class, userId, userId);
+        return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE (buyer_user_id=? OR seller_user_id=?) AND status NOT IN " + OPEN_STATUSES, Long.class, userId, userId);
     }
     public Long completedCount(long userId) {
         return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE status='COMPLETED' AND (buyer_user_id=? OR seller_user_id=?)", Long.class, userId, userId);
@@ -69,12 +63,9 @@ public class C2cOrdersRepository {
     public void awaitingPayment(C2cOrder order) {
         jdbc.update("UPDATE c2c_orders SET status='PAYMENT_PENDING', payment_expires_at=now()+payment_window_seconds*interval '1 second', revision=revision+1, updated_at=now() WHERE order_id=? AND status='RESERVING'", order.id());
     }
-    public void markPaid(C2cOrder order) {
-        jdbc.update("UPDATE c2c_orders SET status='PAID', paid_at=now(), revision=revision+1, updated_at=now() WHERE order_id=?", order.id());
-    }
+    public void markPaid(C2cOrder order) { jdbc.update("UPDATE c2c_orders SET status='PAID', paid_at=now(), revision=revision+1, updated_at=now() WHERE order_id=?", order.id()); }
     public void state(C2cOrder order, C2cOrderStatus status, String terminal, String reason) {
-        jdbc.update("UPDATE c2c_orders SET status=?, requested_terminal=?, cancellation_reason=?, revision=revision+1, updated_at=now() WHERE order_id=?",
-                status, terminal, reason, order.id());
+        jdbc.update("UPDATE c2c_orders SET status=?, requested_terminal=?, cancellation_reason=?, revision=revision+1, updated_at=now() WHERE order_id=?", status, terminal, reason, order.id());
     }
     public void terminal(C2cOrder order, C2cOrderStatus status, String reason) {
         boolean completed = status == C2cOrderStatus.COMPLETED;
@@ -84,8 +75,7 @@ public class C2cOrdersRepository {
                 """, status, reason, completed, completed, order.id());
     }
     public List<UUID> expired(int limit) {
-        return jdbc.query("SELECT order_id FROM c2c_orders WHERE status='PAYMENT_PENDING' AND payment_expires_at<=now() ORDER BY payment_expires_at LIMIT ?",
-                UUID.class, limit);
+        return jdbc.query("SELECT order_id FROM c2c_orders WHERE status='PAYMENT_PENDING' AND payment_expires_at<=now() ORDER BY payment_expires_at LIMIT ?", UUID.class, limit);
     }
     /** 关联原资金意图的已提交进度，筛选可续办订单；数据写入仍仅限c2c_orders。 */
     public List<UUID> fundingReady(int limit) {
@@ -104,8 +94,7 @@ public class C2cOrdersRepository {
                 r.getLong("quantity_units"), r.getLong("buyer_fee_units"), r.getBigDecimal("fiat_amount"), r.getBigDecimal("price"),
                 r.getObject("payment_account_id", UUID.class), r.getString("payment_details_ciphertext"), r.getInt("payment_window_seconds"),
                 r.getString("terms"), C2cOrderStatus.valueOf(r.getString("status")), r.getString("requested_terminal"),
-                JpaSqlOperations.toInstant(r, "payment_expires_at"), JpaSqlOperations.toInstant(r, "paid_at"),
-                JpaSqlOperations.toInstant(r, "completed_at"), JpaSqlOperations.toInstant(r, "canceled_at"),
+                JpaSqlOperations.toInstant(r, "payment_expires_at"), JpaSqlOperations.toInstant(r, "paid_at"), JpaSqlOperations.toInstant(r, "completed_at"), JpaSqlOperations.toInstant(r, "canceled_at"),
                 r.getString("cancellation_reason"), r.getLong("revision"), JpaSqlOperations.toInstant(r, "created_at"));
     }
     public OrderStats userStats(long userId) {
@@ -118,8 +107,7 @@ public class C2cOrdersRepository {
                 """, OrderStats.class, userId, userId);
     }
     public boolean hasOpenOrders(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM c2c_orders WHERE (buyer_user_id=? OR seller_user_id=?) AND status NOT IN " + OPEN_STATUSES + ")",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_orders WHERE (buyer_user_id=? OR seller_user_id=?) AND status NOT IN " + OPEN_STATUSES + ")",
                 Boolean.class, userId, userId));
     }
 }

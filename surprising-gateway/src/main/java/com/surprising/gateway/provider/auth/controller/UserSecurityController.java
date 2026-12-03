@@ -11,6 +11,7 @@ import com.surprising.gateway.provider.interceptor.GatewayAccessSupport;
 import com.surprising.gateway.provider.model.GatewayModels.*;
 import com.surprising.gateway.provider.service.UserAccessService;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,14 +36,12 @@ public class UserSecurityController {
     private final UserAccessService access;
     private final ClientIpResolver clientIpResolver;
     private final TelegramBotSecurityService telegramSecurity;
-    public UserSecurityController(AuthService authService, UserSecurityService securityService,
-                                  LoginVerificationService loginVerification, SensitiveActionVerificationService verificationService,
+    public UserSecurityController(AuthService authService, UserSecurityService securityService, LoginVerificationService loginVerification, SensitiveActionVerificationService verificationService,
                                   AuthPersistenceService persistence, UserAccessService access, GatewayProperties properties) {
         this(authService, securityService, loginVerification, verificationService, persistence, access, properties, null);
     }
     @Autowired
-    public UserSecurityController(AuthService authService, UserSecurityService securityService,
-                                  LoginVerificationService loginVerification, SensitiveActionVerificationService verificationService,
+    public UserSecurityController(AuthService authService, UserSecurityService securityService, LoginVerificationService loginVerification, SensitiveActionVerificationService verificationService,
                                   AuthPersistenceService persistence, UserAccessService access, GatewayProperties properties,
                                   @Autowired(required = false) TelegramBotSecurityService telegramSecurity) {
         this.authService = authService;
@@ -55,34 +54,26 @@ public class UserSecurityController {
         this.telegramSecurity = telegramSecurity;
     }
     @GetMapping("/mfa")
-    public UserSecurityService.UserMfaStatus mfaStatus(@RequestHeader("Authorization") String authorization) {
-        return securityService.status(principal(authorization).userId());
-    }
+    public UserSecurityService.UserMfaStatus mfaStatus(@RequestHeader("Authorization") String authorization) { return securityService.status(principal(authorization).userId()); }
     @PostMapping("/mfa/enroll")
     public LoginVerificationModels.BindingResponse beginMfaEnrollment(@RequestHeader("Authorization") String auth, @Valid @RequestBody MfaChangeStartRequest req) {
         return beginMfaChange(auth, req, true);
     }
     @PostMapping("/mfa/confirm")
-    public UserSecurityService.UserMfaStatus confirmMfaEnrollment(@RequestHeader("Authorization") String auth, @Valid @RequestBody MfaChangeConfirmation req) {
-        return confirmMfaChange(auth, req);
-    }
+    public UserSecurityService.UserMfaStatus confirmMfaEnrollment(@RequestHeader("Authorization") String auth, @Valid @RequestBody MfaChangeConfirmation req) { return confirmMfaChange(auth, req); }
     @PostMapping("/mfa/disable")
     public LoginVerificationModels.BindingResponse beginMfaDisable(@RequestHeader("Authorization") String auth, @Valid @RequestBody MfaChangeStartRequest req) {
         return beginMfaChange(auth, req, false);
     }
     @PostMapping("/mfa/disable/confirm")
-    public UserSecurityService.UserMfaStatus confirmMfaDisable(@RequestHeader("Authorization") String auth, @Valid @RequestBody MfaChangeConfirmation req) {
-        return confirmMfaChange(auth, req);
-    }
+    public UserSecurityService.UserMfaStatus confirmMfaDisable(@RequestHeader("Authorization") String auth, @Valid @RequestBody MfaChangeConfirmation req) { return confirmMfaChange(auth, req); }
     private LoginVerificationModels.BindingResponse beginMfaChange(String auth, MfaChangeStartRequest req, boolean enabled) {
         var p = principal(auth);
-        return loginVerification.beginBinding(p.userId(), "TOTP", new LoginVerificationModels.SettingRequest(req.currentPassword(), null, enabled),
-                Instant.now(), authService.primaryAuthenticatedAt(p));
+        return loginVerification.beginBinding(p.userId(), "TOTP", new LoginVerificationModels.SettingRequest(req.currentPassword(), null, enabled), Instant.now(), authService.primaryAuthenticatedAt(p));
     }
     private UserSecurityService.UserMfaStatus confirmMfaChange(String auth, MfaChangeConfirmation req) {
         var p = principal(auth);
-        loginVerification.confirmBinding(p.userId(), "TOTP", new LoginVerificationModels.SettingConfirmation(req.currentPassword(), req.codes()),
-                Instant.now(), authService.primaryAuthenticatedAt(p));
+        loginVerification.confirmBinding(p.userId(), "TOTP", new LoginVerificationModels.SettingConfirmation(req.currentPassword(), req.codes()), Instant.now(), authService.primaryAuthenticatedAt(p));
         return securityService.status(p.userId());
     }
     @PostMapping("/password")
@@ -161,9 +152,7 @@ public class UserSecurityController {
         });
     }
     @PostMapping("/sessions/revoke-all")
-    public AdminSessionRevokeResponse revokeAllSessions(@RequestHeader("Authorization") String auth) {
-        return run(HttpStatus.BAD_REQUEST, null, () -> authService.revokeOtherSessions(auth));
-    }
+    public AdminSessionRevokeResponse revokeAllSessions(@RequestHeader("Authorization") String auth) { return run(HttpStatus.BAD_REQUEST, null, () -> authService.revokeOtherSessions(auth)); }
     @GetMapping("/login-history")
     public LoginLogQueryResponse loginHistory(@RequestHeader("Authorization") String auth,
                                               @RequestParam(value = "result", required = false) String result,
@@ -178,18 +167,14 @@ public class UserSecurityController {
     @PostMapping("/verification/challenge")
     public SensitiveActionVerificationService.IssuedChallenge issueChallenge(
             @RequestHeader("Authorization") String auth, @Valid @RequestBody SensitiveChallengeRequest req, HttpServletRequest httpReq) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> verificationService.issue(principal(auth).userId(), req.sceneCode(), httpReq.getRemoteAddr(), Instant.now()));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> verificationService.issue(principal(auth).userId(), req.sceneCode(), httpReq.getRemoteAddr(), Instant.now()));
     }
     @PostMapping("/verification/verify")
     public boolean verifyChallenge(@RequestHeader("Authorization") String auth, @Valid @RequestBody SensitiveChallengeVerificationRequest req) {
-        return run(HttpStatus.BAD_REQUEST, null,
-                () -> verificationService.verify(principal(auth).userId(), req.sceneCode(), req.emailCode(), req.totpCode(), Instant.now()));
+        return run(HttpStatus.BAD_REQUEST, null, () -> verificationService.verify(principal(auth).userId(), req.sceneCode(), req.emailCode(), req.totpCode(), Instant.now()));
     }
     @GetMapping("/telegram-bot")
-    public TelegramSecuritySettings telegramSecuritySettings(@RequestHeader("Authorization") String auth) {
-        return requireTelegramSecurity().getSettings(principal(auth).userId());
-    }
+    public TelegramSecuritySettings telegramSecuritySettings(@RequestHeader("Authorization") String auth) { return requireTelegramSecurity().getSettings(principal(auth).userId()); }
     @PostMapping("/telegram-bot")
     public TelegramSecuritySettings updateTelegramSecuritySettings(
             @RequestHeader("Authorization") String auth, @RequestBody TelegramSecurityUpdateRequest req) {
@@ -200,9 +185,7 @@ public class UserSecurityController {
         return svc.getSettings(uid);
     }
     @ExceptionHandler(LoginVerificationService.VerificationFailure.class)
-    public ResponseEntity<Map<String, String>> mfaFailure(LoginVerificationService.VerificationFailure ex) {
-        return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
-    }
+    public ResponseEntity<Map<String, String>> mfaFailure(LoginVerificationService.VerificationFailure ex) { return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage())); }
     private TelegramBotSecurityService requireTelegramSecurity() {
         if (telegramSecurity == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Telegram bot security not configured");
         return telegramSecurity;
@@ -222,14 +205,11 @@ public class UserSecurityController {
             String canonical = UUID.fromString(deviceId).toString();
             if (!canonical.equalsIgnoreCase(deviceId)) throw new IllegalArgumentException();
             return canonical;
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid device ID", ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid device ID", ex); }
     }
     private String normalizedIp(String ipAddress) {
         String value = ipAddress == null ? "" : ipAddress.trim();
-        if (value.contains("/") || !clientIpResolver.isValidRule(value))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid IP address");
+        if (value.contains("/") || !clientIpResolver.isValidRule(value)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid IP address");
         return value;
     }
     public record AccessChangeRequest(String emailCode, String totpCode) {}

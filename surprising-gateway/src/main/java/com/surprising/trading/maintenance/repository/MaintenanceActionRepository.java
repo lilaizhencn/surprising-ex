@@ -2,6 +2,7 @@ package com.surprising.trading.maintenance.repository;
 
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.maintenance.model.*;
+import com.surprising.trading.maintenance.model.MaintenanceModels.*;
 import java.util.List;
 import org.springframework.stereotype.Repository;
 

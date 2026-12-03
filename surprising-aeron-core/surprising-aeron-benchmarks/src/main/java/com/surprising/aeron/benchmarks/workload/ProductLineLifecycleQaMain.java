@@ -2,8 +2,7 @@ package com.surprising.aeron.benchmarks.workload;
 
 import com.surprising.aeron.protocol.CoreGuards;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.*;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 
@@ -17,8 +16,7 @@ public final class ProductLineLifecycleQaMain {
         System.setProperty("surprising.aeron.w4-mode", "execute");
         W4LifecycleQaMain.main(args);
         Path manifest = Path.of(manifestValue);
-        List<String> normalized = Files.readAllLines(manifest, StandardCharsets.UTF_8).stream()
-                .map(line -> line.equals("W4_STATUS=REAL_PASS") ? "TEST_STATUS=PASS" : line).toList();
+        List<String> normalized = Files.readAllLines(manifest, StandardCharsets.UTF_8).stream().map(line -> line.equals("W4_STATUS=REAL_PASS") ? "TEST_STATUS=PASS" : line).toList();
         Files.write(manifest, normalized, StandardCharsets.UTF_8);
         log.info("PRODUCT_LINE_TEST=PASS path={}", manifest);
     }

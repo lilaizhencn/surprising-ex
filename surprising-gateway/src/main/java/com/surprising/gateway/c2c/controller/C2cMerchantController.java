@@ -36,9 +36,7 @@ public class C2cMerchantController {
         return bonds.deposit(user,auth,new C2cBondDeposit(input.requestId(),version(input.policyRevision(),false,"请提供十进制版本字符串"),codes.emailCode(),codes.totpCode()));
     }
     @PostMapping("/c2c/me/merchant-bonds/{id}/withdraw")
-    public Map<String,Object> withdraw(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
-        return bonds.withdraw(access.user(auth),id);
-    }
+    public Map<String,Object> withdraw(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) { return bonds.withdraw(access.user(auth),id); }
     @GetMapping("/admin/c2c/merchant-bond-policy")
     public Map<String,Object> policy(@RequestHeader(value="Authorization",required=false) String auth) { admin.read(auth,false);return bonds.policy(); }
     @PutMapping("/admin/c2c/merchant-bond-policy")

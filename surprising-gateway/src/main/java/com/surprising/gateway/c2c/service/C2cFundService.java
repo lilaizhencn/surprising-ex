@@ -36,8 +36,7 @@ public class C2cFundService {
                 default -> false;
             };
             Guards.rejectStateIf(!valid, "C2C 资金意图不符合托管账户归属");
-            var request = new ProductTransferOperationRequest(intent.transferId(), intent.sourceUserId(),
-                    ProductLine.SPOT, ProductLine.SPOT, AccountType.SPOT, AccountType.SPOT, intent.asset(),
+            var request = new ProductTransferOperationRequest(intent.transferId(), intent.sourceUserId(), ProductLine.SPOT, ProductLine.SPOT, AccountType.SPOT, AccountType.SPOT, intent.asset(),
                     intent.amountUnits(), "c2c:" + intent.id(), intent.purpose(), intent.targetUserId());
             try {
                 var commands = products.service(ProductLine.SPOT, AccountCommandGateway.class);

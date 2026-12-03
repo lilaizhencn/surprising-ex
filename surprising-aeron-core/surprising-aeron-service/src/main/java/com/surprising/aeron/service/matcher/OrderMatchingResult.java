@@ -42,8 +42,7 @@ public interface OrderMatchingResult {
         @Accessors(fluent = true, chain = false)
         @Getter private final List<MatcherResult.MatcherEvent> matcherEvents;
         public Control(boolean accepted, String resultCode) { this(accepted, resultCode, List.of(), false, List.of()); }
-        public Control(boolean accepted, String resultCode, List<OrderCancelResult> cancellations,
-                       boolean matcherStateChanged, List<MatcherResult.MatcherEvent> matcherEvents) {
+        public Control(boolean accepted, String resultCode, List<OrderCancelResult> cancellations, boolean matcherStateChanged, List<MatcherResult.MatcherEvent> matcherEvents) {
             CoreGuards.rejectIf(CoreGuards.isBlank(resultCode) || cancellations == null || matcherEvents == null, "invalid matching result");
             this.accepted = accepted;
             this.resultCode = resultCode;
@@ -80,9 +79,7 @@ public interface OrderMatchingResult {
         public static void appendEvents(List<MatcherResult.MatcherEvent> destination, List<MatcherResult.MatcherEvent> source) {
             for (int index = 0; index < source.size(); index++) destination.add(source.get(index));
         }
-        @Override public boolean nativeMatches(long most, long least) {
-            return nativeCommandIdMostSignificantBits == most && nativeCommandIdLeastSignificantBits == least;
-        }
+        @Override public boolean nativeMatches(long most, long least) { return nativeCommandIdMostSignificantBits == most && nativeCommandIdLeastSignificantBits == least; }
         private static Outcome classify(boolean accepted, String resultCode, boolean matcherStateChanged) {
             if ("EXCHANGE_CORE_FAILURE".equals(resultCode) || "MATCHING_TIMEOUT".equals(resultCode)) { return Outcome.FATAL_DIVERGENCE; }
             if (accepted) return Outcome.APPLIED;

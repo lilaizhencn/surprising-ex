@@ -26,16 +26,12 @@ public class UserNotificationRepository {
         return count != null ? count : 0L;
     }
     public Optional<NotificationView> markRead(long userId, long notificationId, Instant now) {
-        return jdbcTemplate.queryOptional(
-                "UPDATE gateway_user_notifications SET read_at = COALESCE(read_at, ?) WHERE user_id = ? AND notification_id = ? RETURNING " + COLS,
+        return jdbcTemplate.queryOptional("UPDATE gateway_user_notifications SET read_at = COALESCE(read_at, ?) WHERE user_id = ? AND notification_id = ? RETURNING " + COLS,
                 NotificationView.class, now, userId, notificationId);
     }
-    public int markAllRead(long userId, Instant now) {
-        return jdbcTemplate.update("UPDATE gateway_user_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL", now, userId);
-    }
+    public int markAllRead(long userId, Instant now) { return jdbcTemplate.update("UPDATE gateway_user_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL", now, userId); }
     public long create(long userId, String category, String title, String body, String route, String routeParams, Instant now) {
-        return jdbcTemplate.queryForObject(
-                "INSERT INTO gateway_user_notifications (user_id, category, title, body, route, route_params, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING notification_id",
+        return jdbcTemplate.queryForObject("INSERT INTO gateway_user_notifications (user_id, category, title, body, route, route_params, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING notification_id",
                 Long.class, userId, category, title, body, route, routeParams, now);
     }
     public void create(long userId, String category, String title, String body, Instant now) { create(userId, category, title, body, null, null, now); }

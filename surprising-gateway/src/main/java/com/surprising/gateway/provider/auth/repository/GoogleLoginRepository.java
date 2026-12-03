@@ -27,7 +27,5 @@ public class GoogleLoginRepository {
         jdbc.advisoryLock("google-subject:" + subject);
         return jdbc.queryOptional("SELECT user_id FROM gateway_google_identities WHERE subject = ?", Long.class, subject);
     }
-    public void bind(String subject, long userId, Instant now) {
-        jdbc.update("INSERT INTO gateway_google_identities(subject, user_id, created_at) VALUES (?, ?, ?)", subject, userId, now);
-    }
+    public void bind(String subject, long userId, Instant now) { jdbc.update("INSERT INTO gateway_google_identities(subject, user_id, created_at) VALUES (?, ?, ?)", subject, userId, now); }
 }

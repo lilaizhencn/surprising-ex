@@ -5,8 +5,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.Objects;
 
-public record ProjectionReadResult(Status status, List<OrderResponse> orders, String nextCursor, boolean hasMore,
-        long observedExportSequence, long requiredExportSequence, int encodedBytes) {
+public record ProjectionReadResult(Status status, List<OrderResponse> orders, String nextCursor, boolean hasMore, long observedExportSequence, long requiredExportSequence, int encodedBytes) {
     public enum Status { OK, PROJECTION_LAG, RESPONSE_TOO_LARGE }
     public ProjectionReadResult {
         Objects.requireNonNull(status, "status");
@@ -18,8 +17,7 @@ public record ProjectionReadResult(Status status, List<OrderResponse> orders, St
     public static ProjectionReadResult ok(List<OrderResponse> orders, String nextCursor, boolean hasMore, long observedExportSequence, long requiredExportSequence) {
         return new ProjectionReadResult(Status.OK, orders, nextCursor, hasMore, observedExportSequence, requiredExportSequence, 0);
     }
-    public static ProjectionReadResult ok(List<OrderResponse> orders, String nextCursor, boolean hasMore,
-                                          long observedExportSequence, long requiredExportSequence, int encodedBytes) {
+    public static ProjectionReadResult ok(List<OrderResponse> orders, String nextCursor, boolean hasMore, long observedExportSequence, long requiredExportSequence, int encodedBytes) {
         return new ProjectionReadResult(Status.OK, orders, nextCursor, hasMore, observedExportSequence, requiredExportSequence, encodedBytes);
     }
     public static ProjectionReadResult lag(long observedExportSequence, long requiredExportSequence) {

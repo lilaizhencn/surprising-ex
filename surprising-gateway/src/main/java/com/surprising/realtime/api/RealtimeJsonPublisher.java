@@ -23,15 +23,13 @@ public final class RealtimeJsonPublisher implements AutoCloseable {
     private final java.util.concurrent.atomic.LongAdder dropped = new java.util.concurrent.atomic.LongAdder();
     public RealtimeJsonPublisher(Environment env, ObjectMapper mapper) {
         this.mapper = mapper;
-        sender = new AeronRealtimeSender(outbox, env.getProperty("surprising.realtime.directory",
-                                io.aeron.CommonContext.getAeronDirectoryName()), env.getRequiredProperty("surprising.realtime.channel"),
+        sender = new AeronRealtimeSender(outbox, env.getProperty("surprising.realtime.directory", io.aeron.CommonContext.getAeronDirectoryName()), env.getRequiredProperty("surprising.realtime.channel"),
                         env.getProperty("surprising.realtime.stream", Integer.class, 2101));
     }
     public void publish(ProductLine product, RealtimeFrame.Kind kind, String instrumentId, String entity, long sequence, Instant time, Object payload) {
         final byte[] encoded;
         try {
-            encoded = RealtimeFrameCodec.encode(new RealtimeFrame(product, kind, 0, Math.max(0, sequence), 0, time.toEpochMilli(), 0,
-                                    instrumentId, entity, mapper.writeValueAsBytes(payload)));
+            encoded = RealtimeFrameCodec.encode(new RealtimeFrame(product, kind, 0, Math.max(0, sequence), 0, time.toEpochMilli(), 0, instrumentId, entity, mapper.writeValueAsBytes(payload)));
         } catch (RuntimeException failure) {
             dropped.increment();
             return;
@@ -44,9 +42,7 @@ public final class RealtimeJsonPublisher implements AutoCloseable {
         } catch (RuntimeException failure) {
             outbox.abort();
             dropped.increment();
-        } finally {
-            lock.unlock();
-        }
+        } finally { lock.unlock(); }
     }
     public long dropped() { return dropped.sum() + outbox.droppedBatches() + sender.dropped(); }
     @PreDestroy

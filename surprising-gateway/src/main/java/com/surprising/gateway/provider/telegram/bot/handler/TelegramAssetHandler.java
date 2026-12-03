@@ -5,14 +5,12 @@ import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -47,8 +45,7 @@ public class TelegramAssetHandler {
         appendAccountBlock(sb, "📈 U本位永续 (USDT-M)", productBalances.get(ProductLine.LINEAR_PERPETUAL));
         appendAccountBlock(sb, "🪙 币本位永续 (Coin-M)", productBalances.get(ProductLine.INVERSE_PERPETUAL));
         sb.append("⏱ <i>更新时间: ").append(nowTime()).append("</i>");
-        render(botClient, chatId, messageId, sb.toString(), kb(row(cb("🔄 刷新资产", "menu:assets"), cb("🔄 资金划转", "menu:transfer")),
-                row(cb("💳 充值", "menu:deposit"), cb("💸 提币", "menu:withdraw")), row(backMain())));
+        render(botClient, chatId, messageId, sb.toString(), kb(row(cb("🔄 刷新资产", "menu:assets"), cb("🔄 资金划转", "menu:transfer")), row(cb("💳 充值", "menu:deposit"), cb("💸 提币", "menu:withdraw")), row(backMain())));
     }
 
     private List<BalanceResponse> loadLineBalances(long userId, ProductLine line) {
@@ -63,9 +60,7 @@ public class TelegramAssetHandler {
     private static BigDecimal estimateBalancesUsdt(List<BalanceResponse> balances) {
         BigDecimal total = BigDecimal.ZERO;
         for (BalanceResponse b : balances) {
-            if ("USDT".equalsIgnoreCase(b.asset()) || "USD".equalsIgnoreCase(b.asset())) {
-                total = total.add(BigDecimal.valueOf(b.availableUnits() + b.lockedUnits()).movePointLeft(8));
-            }
+            if ("USDT".equalsIgnoreCase(b.asset()) || "USD".equalsIgnoreCase(b.asset())) { total = total.add(BigDecimal.valueOf(b.availableUnits() + b.lockedUnits()).movePointLeft(8)); }
         }
         return total;
     }

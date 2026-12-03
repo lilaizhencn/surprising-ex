@@ -94,9 +94,7 @@ public final class ClientOrderIdRegistry {
         clientKeysByOrderId.remove(orderId);
     }
     private void unlinkClientOrder(long clientKey) { if (unlinkingClientOrders.get(clientKey) == unlinkingOrderId) unlinkingClientOrders.remove(clientKey); }
-    private void requireIdentity(int row, long userId, String name) {
-        CoreGuards.rejectStateIf(users[row] != userId || !names[row].equals(name), "deterministic client identity collision");
-    }
+    private void requireIdentity(int row, long userId, String name) { CoreGuards.rejectStateIf(users[row] != userId || !names[row].equals(name), "deterministic client identity collision"); }
     private int row(long key) { return (int) rowsByKey.get(key) - 1; }
     private void insert(long key, long userId, String name, long count) {
         CoreGuards.rejectIf(key <= 0 || userId <= 0 || CoreGuards.isBlank(name) || count <= 0, "invalid client identity");

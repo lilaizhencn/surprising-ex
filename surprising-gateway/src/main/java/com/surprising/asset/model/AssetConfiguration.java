@@ -19,8 +19,7 @@ public final class AssetConfiguration {
             boolean visible, boolean tradingEnabled, boolean depositEnabled, boolean withdrawalEnabled, boolean transferEnabled,
             boolean internalTransferEnabled, boolean c2cEnabled, boolean collateralEnabled, long revision, Instant updatedAt
     ) {
-        public Asset(int assetId, String asset, String displayName, String logoUrl, long scaleUnits,
-                     boolean listed, boolean tradingEnabled, long revision, Instant updatedAt) {
+        public Asset(int assetId, String asset, String displayName, String logoUrl, long scaleUnits, boolean listed, boolean tradingEnabled, long revision, Instant updatedAt) {
             this(assetId, asset, displayName, "", "CRYPTO", logoUrl, scaleUnits, defaultDisplayDecimals(scaleUnits), 100, 1_000_000L, "", "",
                     listed, listed, tradingEnabled, listed, listed, listed, false, false, false, revision, updatedAt);
         }
@@ -48,11 +47,9 @@ public final class AssetConfiguration {
             c2cEnabled = Boolean.TRUE.equals(c2cEnabled);
             collateralEnabled = Boolean.TRUE.equals(collateralEnabled);
         }
-        public AssetRequest(Integer assetId, String asset, String displayName, String logoUrl,
-                            long scaleUnits, boolean listed, boolean tradingEnabled, long revision, String reason) {
+        public AssetRequest(Integer assetId, String asset, String displayName, String logoUrl, long scaleUnits, boolean listed, boolean tradingEnabled, long revision, String reason) {
             this(assetId, asset, displayName, "", "CRYPTO", logoUrl, scaleUnits,
-                    defaultDisplayDecimals(scaleUnits), 100, 1_000_000L, "", "", listed, listed, tradingEnabled, listed, listed, listed,
-                    false, false, false, revision, reason);
+                    defaultDisplayDecimals(scaleUnits), 100, 1_000_000L, "", "", listed, listed, tradingEnabled, listed, listed, listed, false, false, false, revision, reason);
         }
         public AssetRequest(Integer assetId, String asset, String displayName, String logoUrl, long scaleUnits, boolean listed, boolean tradingEnabled,
                             boolean depositEnabled, boolean withdrawalEnabled, boolean transferEnabled, long revision, String reason) {
@@ -72,13 +69,11 @@ public final class AssetConfiguration {
             int withdrawPrecision, int confirmations, int unlockConfirmations, int estimatedArrivalMinutes, String addressRegex,
             String memoRegex, String explorerTxUrlTemplate, String specialTips, long revision, Instant updatedAt
     ) {
-        public Network(int networkId, int assetId, String networkCode, String displayName,
-                       String contractAddress, boolean nativeAsset, int chainDecimals, boolean depositEnabled, boolean withdrawalEnabled,
+        public Network(int networkId, int assetId, String networkCode, String displayName, String contractAddress, boolean nativeAsset, int chainDecimals, boolean depositEnabled, boolean withdrawalEnabled,
                        BigDecimal minDeposit, BigDecimal minWithdrawal, BigDecimal withdrawalFee, int confirmations, long revision, Instant updatedAt) {
             this(networkId, assetId, networkCode, displayName, nativeAsset ? "NATIVE" : "TOKEN",
                     contractAddress, nativeAsset, chainDecimals, true, false, depositEnabled, withdrawalEnabled, false, true, true, false,
-                    minDeposit, minWithdrawal, null, null, withdrawalFee, null, Math.max(chainDecimals, 0), confirmations, confirmations, 3,
-                    "", "", "", "", revision, updatedAt);
+                    minDeposit, minWithdrawal, null, null, withdrawalFee, null, Math.max(chainDecimals, 0), confirmations, confirmations, 3, "", "", "", "", revision, updatedAt);
         }
     }
     public record NetworkRequest(Integer networkId, String networkCode, String displayName, String tokenStandard, String contractAddress,
@@ -110,12 +105,9 @@ public final class AssetConfiguration {
             specialTips = specialTips == null ? "" : specialTips.trim();
         }
         public NetworkRequest(Integer networkId, String networkCode, String displayName, String contractAddress, boolean nativeAsset, int chainDecimals,
-                              boolean depositEnabled, boolean withdrawalEnabled, BigDecimal minDeposit, BigDecimal minWithdrawal, BigDecimal withdrawalFee,
-                              int confirmations, long revision, String reason) {
-            this(networkId, networkCode, displayName, nativeAsset ? "NATIVE" : "TOKEN",
-                    contractAddress, nativeAsset, chainDecimals, true, false, depositEnabled, withdrawalEnabled, false, true, true, false,
-                    minDeposit, minWithdrawal, null, null, withdrawalFee, null, Math.max(chainDecimals, 0), confirmations, confirmations, 3,
-                    "", "", "", "", revision, reason);
+                              boolean depositEnabled, boolean withdrawalEnabled, BigDecimal minDeposit, BigDecimal minWithdrawal, BigDecimal withdrawalFee, int confirmations, long revision, String reason) {
+            this(networkId, networkCode, displayName, nativeAsset ? "NATIVE" : "TOKEN", contractAddress, nativeAsset, chainDecimals, true, false, depositEnabled, withdrawalEnabled, false, true, true, false,
+                    minDeposit, minWithdrawal, null, null, withdrawalFee, null, Math.max(chainDecimals, 0), confirmations, confirmations, 3, "", "", "", "", revision, reason);
         }
     }
 }

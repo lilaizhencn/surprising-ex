@@ -7,8 +7,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -68,8 +67,7 @@ public class LoginSessionRepository {
         pruneExpired();
         Long id = call(() -> redis.execute(NEXT_ID, List.of("auth:session:sequence")));
         Guards.rejectStateIf(id == null, "session ID unavailable");
-        SessionState session = new SessionState(id, userId, deviceId, authenticatedAt.toEpochMilli(), ttl.toSeconds(),
-                Instant.now().toEpochMilli(), userAgent, ipAddress, id / 1000);
+        SessionState session = new SessionState(id, userId, deviceId, authenticatedAt.toEpochMilli(), ttl.toSeconds(), Instant.now().toEpochMilli(), userAgent, ipAddress, id / 1000);
         Runnable create = () -> state.startSession(session, ttl);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -78,8 +76,7 @@ public class LoginSessionRepository {
         } else create.run();
         return id;
     }
-    @Scheduled(fixedDelay = 60000)
-    public void cleanupExpired() {
+    @Scheduled(fixedDelay = 60000) public void cleanupExpired() {
         long now = System.nanoTime();
         if (now < cleanupRetryAt) return;
         try { pruneExpired(); }
@@ -97,8 +94,7 @@ public class LoginSessionRepository {
         pruneExpired();
         double min = query.after() == null ? Double.NEGATIVE_INFINITY : query.after().id() + 1;
         double max = query.after() == null ? Double.POSITIVE_INFINITY : query.after().id() - 1;
-        Set<String> range = call(() -> query.order().descending()
-                ? redis.opsForZSet().reverseRangeByScore(index(userId), Double.NEGATIVE_INFINITY, max, 0, limit + 1)
+        Set<String> range = call(() -> query.order().descending() ? redis.opsForZSet().reverseRangeByScore(index(userId), Double.NEGATIVE_INFINITY, max, 0, limit + 1)
                 : redis.opsForZSet().rangeByScore(index(userId), min, Double.POSITIVE_INFINITY, 0, limit + 1));
         List<String> members = range == null ? List.of() : List.copyOf(range);
         var rows = new ArrayList<AdminSessionResponse>();
@@ -109,8 +105,7 @@ public class LoginSessionRepository {
             if (fields.isEmpty()) continue;
             Long remaining = call(() -> redis.getExpire(key(id), TimeUnit.MILLISECONDS));
             if (remaining == null || remaining <= 0) continue;
-            rows.add(new AdminSessionResponse(id, number(fields, "uid"), true, Instant.now().plusMillis(remaining), null,
-                    text(fields, "userAgent"), text(fields, "ipAddress"), text(fields, "deviceId"),
+            rows.add(new AdminSessionResponse(id, number(fields, "uid"), true, Instant.now().plusMillis(remaining), null, text(fields, "userAgent"), text(fields, "ipAddress"), text(fields, "deviceId"),
                     Instant.ofEpochMilli(number(fields, "createdAt")), Instant.ofEpochMilli(number(fields, "renewedAt"))));
         }
         boolean more = members.size() > limit;

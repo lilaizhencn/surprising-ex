@@ -52,8 +52,7 @@ public final class BizIndex {
             var side = hasPrepared ? prepared == null ? null : prepared.positionSide() : value == null ? null : value.positionSide();
             long quantity = hasPrepared ? prepared == null ? 0 : prepared.signedQuantitySteps() : value == null ? 0 : value.signedQuantitySteps();
             var previous = adlPositions.value(key);
-            if (previous == null && userId == 0 || previous != null && previous.userId() == userId && previous.signedQuantitySteps() == quantity
-                    && java.util.Objects.equals(previous.instrumentId(), symbol)
+            if (previous == null && userId == 0 || previous != null && previous.userId() == userId && previous.signedQuantitySteps() == quantity && java.util.Objects.equals(previous.instrumentId(), symbol)
                     && java.util.Objects.equals(previous.asset(), asset) && previous.positionSide() == side) continue;
             if (undo != null) undo.capture(key, previous);
             applyPosition(key, previous, userId, symbol, asset, side, quantity);
@@ -100,8 +99,7 @@ public final class BizIndex {
             java.util.Arrays.fill(sides, 0, size, null); size = 0;
         }
     }
-    private void applyPosition(long key, long userId, String symbol, String asset,
-            com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
+    private void applyPosition(long key, long userId, String symbol, String asset, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         applyPosition(key, adlPositions.value(key), userId, symbol, asset, side, quantity);
     }
     private void applyPosition(long key, AdlPositionIndex.IndexedPosition previous,
@@ -111,8 +109,7 @@ public final class BizIndex {
         adlPositions.apply(key, previous, userId, symbol, asset, side, quantity);
     }
     public void applyPosition(long positionKey, Position after, IdIndex identities) {
-        applyPosition(positionKey, after == null ? 0 : after.userId(), after == null ? null : identities.instrumentId(after.symbolId()),
-                after == null ? null : identities.asset(after.assetId()),
+        applyPosition(positionKey, after == null ? 0 : after.userId(), after == null ? null : identities.instrumentId(after.symbolId()), after == null ? null : identities.asset(after.assetId()),
                 after == null ? null : after.positionSide(), after == null ? 0 : after.signedQuantitySteps());
     }
     private static <T> T require(T index, String name) { CoreGuards.rejectIf(index == null, name + " index is required"); return index; }

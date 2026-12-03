@@ -24,8 +24,7 @@ public class GatewayAuthChallengeRepository {
                  ORDER BY created_at DESC, challenge_id DESC LIMIT 1""", AuthChallenge.class, userId, purpose, destination, now);
     }
     public Optional<AuthChallenge> findActive(long challengeId, long userId, String purpose, Instant now) {
-        return jdbcTemplate.queryOptional(
-                "SELECT " + COLS + " FROM gateway_auth_challenges WHERE challenge_id = ? AND user_id = ? AND purpose = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < 5",
+        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_auth_challenges WHERE challenge_id = ? AND user_id = ? AND purpose = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < 5",
                 AuthChallenge.class, challengeId, userId, purpose, now);
     }
     public boolean incrementAttempts(long challengeId, long userId, Instant now) {
@@ -34,8 +33,7 @@ public class GatewayAuthChallengeRepository {
                 now, challengeId, userId, now) > 0;
     }
     public boolean consume(long challengeId, long userId, Instant now) {
-        return jdbcTemplate.update(
-                "UPDATE gateway_auth_challenges SET consumed_at = ?, updated_at = ? WHERE challenge_id = ? AND user_id = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < 5",
+        return jdbcTemplate.update("UPDATE gateway_auth_challenges SET consumed_at = ?, updated_at = ? WHERE challenge_id = ? AND user_id = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < 5",
                 now, now, challengeId, userId, now) > 0;
     }
 }

@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
@@ -20,9 +18,7 @@ public class SumsubKycProvider implements KycProvider {
     private final GatewayProperties properties;
     private final ObjectMapper mapper;
     private final HttpClient http;
-    public SumsubKycProvider(GatewayProperties properties, ObjectMapper mapper) {
-        this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
-    }
+    public SumsubKycProvider(GatewayProperties properties, ObjectMapper mapper) { this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()); }
     @Autowired
     public SumsubKycProvider(GatewayProperties properties, ObjectMapper mapper, HttpClient http) {
         this.properties = properties;
@@ -99,8 +95,7 @@ public class SumsubKycProvider implements KycProvider {
             String event = sha256(body);
             String reason = root.path("reviewResult").path("clientComment").asString("");
             String timestamp = root.path("createdAtMs").asString(root.path("createdAt").asString(""));
-            Instant occurredAt = timestamp.contains("T") ? Instant.parse(timestamp)
-                    : java.time.LocalDateTime.parse(timestamp, SUMSUB_TIMESTAMP).toInstant(java.time.ZoneOffset.UTC);
+            Instant occurredAt = timestamp.contains("T") ? Instant.parse(timestamp) : java.time.LocalDateTime.parse(timestamp, SUMSUB_TIMESTAMP).toInstant(java.time.ZoneOffset.UTC);
             Instant evidenceExpiry = null;
             if ("VERIFIED".equals(status)) {
                 final JsonNode applicant;
@@ -116,8 +111,7 @@ public class SumsubKycProvider implements KycProvider {
                     if (evidenceExpiry == null || end.isBefore(evidenceExpiry)) evidenceExpiry = end;
                 }
             }
-            return Optional.of(new KycProviderResult(id, external, event, status, reason.isBlank() ? null : reason,
-                    occurredAt, root.path("levelName").asString(""), evidenceExpiry));
+            return Optional.of(new KycProviderResult(id, external, event, status, reason.isBlank() ? null : reason, occurredAt, root.path("levelName").asString(""), evidenceExpiry));
         } catch (IllegalStateException ex) { throw ex; }
         catch (Exception ex) { throw new IllegalArgumentException("invalid Sumsub webhook body", ex); }
     }
@@ -126,8 +120,7 @@ public class SumsubKycProvider implements KycProvider {
         long ts = Instant.now().getEpochSecond();
         String uri = path;
         String signature = hmac(c.getSecretKey(), "HmacSHA256", (ts + method + uri + body).getBytes(StandardCharsets.UTF_8));
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(c.getBaseUrl() + path)).timeout(Duration.ofSeconds(15))
-                .header("X-App-Token", c.getAppToken()).header("X-App-Access-Ts", Long.toString(ts))
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(c.getBaseUrl() + path)).timeout(Duration.ofSeconds(15)).header("X-App-Token", c.getAppToken()).header("X-App-Access-Ts", Long.toString(ts))
                 .header("X-App-Access-Sig", signature).header("Content-Type", "application/json");
         HttpRequest req = "GET".equals(method) ? b.GET().build() : b.method(method, HttpRequest.BodyPublishers.ofString(body)).build();
         HttpResponse<byte[]> res = http.send(req, HttpResponse.BodyHandlers.ofByteArray());

@@ -19,8 +19,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
     private AccountBook accountBook;
     private IdIndex identities;
     private ReplaceOrderCheck orderCheck;
-    public ReplaceOrderCheckEvent prepare(long sequence, long userId, long originalOrderId,
-            AmendOrderCommand amend, ReplaceOrderCommand replace, OrderCheckService.Context decision, int matcherShard,
+    public ReplaceOrderCheckEvent prepare(long sequence, long userId, long originalOrderId, AmendOrderCommand amend, ReplaceOrderCommand replace, OrderCheckService.Context decision, int matcherShard,
             AccountBook accountBook, IdIndex identities) {
         if (sequence <= 0 || userId <= 0 || originalOrderId <= 0 || (amend == null) == (replace == null)
                 || decision == null || accountBook == null || identities == null || matcherShard < 0 || matcherShard >= accountBook.topology().matchingEngineCount())
@@ -42,14 +41,12 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
             if (original == null) throw rejected("ORDER_NOT_FOUND", "order does not exist");
             if (original.userId() != userId) throw rejected("ORDER_OWNER_MISMATCH", "order belongs to another user");
             if (original.status() != CoreOrderStatus.OPEN) throw rejected("INVALID_COMMAND", "order is not replaceable");
-            if (amend != null && original.orderType() != CoreOrderType.LIMIT)
-                throw rejected("INVALID_COMMAND", "order is not amendable");
+            if (amend != null && original.orderType() != CoreOrderType.LIMIT) throw rejected("INVALID_COMMAND", "order is not amendable");
             PlaceOrderCommand command = replace == null ? amendCommand(original) : replace.replacement();
             OrderCheckService.resolveInto(this, decision, userId, command);
             long positionKey = identities.findPositionKeyValueInLane(lane, userId, instrument(), positionSide());
             long required = OrderCheckService.requiredReplacementReservationPrepared(accountBook, lane, userId, this, openInterestSteps,
-                    original, identities.findClientKeyValueInLane(lane, userId, clientOrderId()), positionKey,
-                    decision.lifecycleSettled(), decision.fundingInProgress());
+                    original, identities.findClientKeyValueInLane(lane, userId, clientOrderId()), positionKey, decision.lifecycleSettled(), decision.fundingInProgress());
             if (amend != null && accountBook.productLine() == com.surprising.product.api.ProductLine.SPOT) {
                 var reservation = lane.reservation(originalOrderId);
                 CoreGuards.rejectStateIf(reservation == null || !reservationAsset().equals(identities.asset(reservation.assetId())), "spot amend original reservation is missing or mismatched");
@@ -59,15 +56,12 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                     throw rejected("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient for amended order");
             }
             Position position = positionKey == 0 ? null : lane.position(positionKey);
-            if (instrument().contractType().productLine().isDerivative() && !reduceOnly() && position != null && position.signedQuantitySteps() != 0
-                    && (position.signedQuantitySteps() > 0)
+            if (instrument().contractType().productLine().isDerivative() && !reduceOnly() && position != null && position.signedQuantitySteps() != 0 && (position.signedQuantitySteps() > 0)
                     != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
-                closeCapacityCancellations = Position.CloseCapacity.conflictsFor(
-                        lane, userId, symbolId(), positionKey, positionSide(), side(), originalOrderId, quantitySteps());
+                closeCapacityCancellations = Position.CloseCapacity.conflictsFor(lane, userId, symbolId(), positionKey, positionSide(), side(), originalOrderId, quantitySteps());
             }
             if (!accountBook.selfTradeAllowed(userId)) {
-                closeCapacityCancellations = lane.preMatchingCancellations(userId, symbolId(),
-                        side(), matchingPriceTicks(), originalOrderId, orderId(), closeCapacityCancellations);
+                closeCapacityCancellations = lane.preMatchingCancellations(userId, symbolId(), side(), matchingPriceTicks(), originalOrderId, orderId(), closeCapacityCancellations);
             }
             var user = lane.user(userId);
             orderCheck = new ReplaceOrderCheck(userId, originalOrderId, original.revision(), user == null ? 0 : user.revision(), command, this, required);
@@ -81,10 +75,8 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         completionRuntime.publishAccountOrderCheckReadyShard(completionShard);
     }
     private PlaceOrderCommand amendCommand(Order original) {
-        return new PlaceOrderCommand(amend.replacementOrderId(), decision.instrument().instrumentId(),
-                original.side(), amend.hasPriceTicks() ? amend.rawPriceTicks() : original.priceTicks(),
-                amend.hasQuantitySteps() ? amend.rawQuantitySteps() : original.remainingQuantitySteps(),
-                original.reduceOnly(), original.marginMode(), original.positionSide(), original.orderType(),
+        return new PlaceOrderCommand(amend.replacementOrderId(), decision.instrument().instrumentId(), original.side(), amend.hasPriceTicks() ? amend.rawPriceTicks() : original.priceTicks(),
+                amend.hasQuantitySteps() ? amend.rawQuantitySteps() : original.remainingQuantitySteps(), original.reduceOnly(), original.marginMode(), original.positionSide(), original.orderType(),
                 amend.timeInForce() == null ? original.timeInForce() : amend.timeInForce(), amend.hasPostOnly() ? amend.isPostOnly() : original.postOnly(),
                 amend.newClientOrderId() == null ? "" : amend.newClientOrderId());
     }

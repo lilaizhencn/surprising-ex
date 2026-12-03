@@ -4,8 +4,7 @@ import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
-import org.springframework.boot.health.contributor.Health;
-import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.health.contributor.*;
 import org.springframework.stereotype.Component;
 
 @Component("markPriceReadiness")

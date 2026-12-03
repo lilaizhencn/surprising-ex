@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.config;
 
 import com.surprising.trading.api.utils.Guards;
-import io.aeron.driver.MediaDriver;
-import io.aeron.driver.ThreadingMode;
+import org.springframework.context.annotation.Configuration;
+import io.aeron.driver.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;

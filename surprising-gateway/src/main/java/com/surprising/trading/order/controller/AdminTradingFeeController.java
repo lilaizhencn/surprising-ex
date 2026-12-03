@@ -61,9 +61,7 @@ public class AdminTradingFeeController {
         try {
             ProductLine productLine = TradingControllerSupport.productLine(queryProductLine, headerProductLine);
             return vipTierService.getAdminUserVipStatus(userId, productLine);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/api/v1/admin/trading/fees/vip/override")
     public Map<String, Object> overrideVip(
@@ -77,14 +75,11 @@ public class AdminTradingFeeController {
         try {
             Integer level = request.vipLevel() != null ? request.vipLevel() : request.manualLevel();
             Guards.requireNonNull(level, "vipLevel is required");
-            ProductLine productLine = request.productLine() != null ? request.productLine()
-                    : TradingControllerSupport.productLine(queryProductLine, headerProductLine);
+            ProductLine productLine = request.productLine() != null ? request.productLine() : TradingControllerSupport.productLine(queryProductLine, headerProductLine);
             VipTierService.AdminUserVipStatus updated = vipTierService.overrideUserVip(request.userId(), level, request.makerFeeRatePpm(),
                     request.takerFeeRatePpm(), request.makerFeeDiscountPpm(), request.takerFeeDiscountPpm(), request.reason(), productLine);
             return Map.of("ok", true, "status", updated);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     public record AdminVipOverrideRequest(long userId, Integer vipLevel, Integer manualLevel, ProductLine productLine, Long makerFeeRatePpm,
             Long takerFeeRatePpm, Long makerFeeDiscountPpm, Long takerFeeDiscountPpm, String reason
@@ -110,13 +105,10 @@ public class AdminTradingFeeController {
         try {
             ProductLine productLine = TradingControllerSupport.productLine(queryProductLine, headerProductLine);
             FeeScheduleUpsertRequest bound = request == null || request.productLine() != null || productLine == null ? request
-                    : new FeeScheduleUpsertRequest(request.feeScheduleId(), productLine, request.userId(),
-                            request.instrumentId(), request.makerFeeRatePpm(), request.takerFeeRatePpm(),
+                    : new FeeScheduleUpsertRequest(request.feeScheduleId(), productLine, request.userId(), request.instrumentId(), request.makerFeeRatePpm(), request.takerFeeRatePpm(),
                             request.sourceType(), request.tierCode(), request.reason(), request.status(), request.effectiveTime(), request.expireTime());
             return tradingFeeService.upsertSchedule(bindSchedule(bound));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/api/v1/admin/trading/fees/schedules")
     public FeeScheduleQueryResponse queryFeeSchedules(
@@ -133,9 +125,7 @@ public class AdminTradingFeeController {
         try {
             return tradingFeeService.querySchedules(TradingControllerSupport.productLine(queryProductLine, headerProductLine),
                     userId, TradingControllerSupport.normalizeOptionalSymbol(instrumentId), status, feePage(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/api/v1/admin/trading/fees/schedules/{feeScheduleId}/disable")
     public FeeScheduleResponse disableFeeSchedule(
@@ -148,9 +138,7 @@ public class AdminTradingFeeController {
             return tradingFeeService.disableSchedule(feeScheduleId, TradingControllerSupport.productLine(queryProductLine, headerProductLine));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     private static FeeScheduleUpsertRequest bindSchedule(FeeScheduleUpsertRequest request) {
         Guards.requireNonNull(request, "fee schedule request is required");
@@ -174,7 +162,5 @@ public class AdminTradingFeeController {
             return new FeeSchedulePageQuery(AdminCursorPage.limit(limit <= 0 ? 100 : limit, 500), AdminCursorPage.decodeCursor(cursor), order);
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
-    private static void validateFeeRate(long feeRatePpm, String field) {
-        Guards.rejectIf(feeRatePpm < -1_000_000L || feeRatePpm > 1_000_000L, field + " must be within +/- 100%");
-    }
+    private static void validateFeeRate(long feeRatePpm, String field) { Guards.rejectIf(feeRatePpm < -1_000_000L || feeRatePpm > 1_000_000L, field + " must be within +/- 100%"); }
 }

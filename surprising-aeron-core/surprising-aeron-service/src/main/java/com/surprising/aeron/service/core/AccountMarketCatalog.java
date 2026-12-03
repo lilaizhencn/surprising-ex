@@ -20,9 +20,7 @@ final class AccountMarketCatalog {
     void registerInstrument(CoreInstrument instrument) {
         book.assertOwner();
         book.rejectUnsupportedOrderBatchMutation("instrument registry");
-        if (instrument == null || book.instruments.containsKey(instrument.instrumentIdValue())) {
-            throw new CoreStateRejectedException("INVALID_COMMAND", "instrument is already registered");
-        }
+        if (instrument == null || book.instruments.containsKey(instrument.instrumentIdValue())) { throw new CoreStateRejectedException("INVALID_COMMAND", "instrument is already registered"); }
         book.instruments.put(instrument.instrumentIdValue(), instrument);
     }
     void updateInstrumentConfiguration(CoreInstrument instrument, CoreInstrument updated) {
@@ -46,17 +44,13 @@ final class AccountMarketCatalog {
     RiskScanner.State firstIncompleteRiskScan() {
         book.assertOwner();
         RiskScanner.State selected = null;
-        for (RiskScanner.State scan : book.riskScans.values()) {
-            if (!scan.complete() && (selected == null || scan.symbolId() < selected.symbolId())) selected = scan;
-        }
+        for (RiskScanner.State scan : book.riskScans.values()) { if (!scan.complete() && (selected == null || scan.symbolId() < selected.symbolId())) selected = scan; }
         return selected;
     }
     RiskScanner.State firstRiskIncompleteScan() {
         book.assertOwner();
         RiskScanner.State selected = null;
-        for (RiskScanner.State scan : book.riskScans.values()) {
-            if (!scan.riskComplete() && (selected == null || compareRiskProgress(scan, selected) < 0)) selected = scan;
-        }
+        for (RiskScanner.State scan : book.riskScans.values()) { if (!scan.riskComplete() && (selected == null || compareRiskProgress(scan, selected) < 0)) selected = scan; }
         return selected;
     }
     static int compareRiskProgress(RiskScanner.State left, RiskScanner.State right) {
@@ -85,9 +79,7 @@ final class AccountMarketCatalog {
         CoreGuards.rejectIf(command == null, "invalid runtime risk scan control update");
         book.assertOwner();
         CoreRiskScanControlView current = book.riskScanControl();
-        if (command.expectedVersion() != current.version()) {
-            throw new CoreStateRejectedException("STALE_RISK_SCAN_CONTROL_VERSION", "risk scan control version does not match");
-        }
+        if (command.expectedVersion() != current.version()) { throw new CoreStateRejectedException("STALE_RISK_SCAN_CONTROL_VERSION", "risk scan control version does not match"); }
         book.requireRevisionCapacity();
         book.setRiskScanControl(new CoreRiskScanControlView(Math.incrementExact(current.version()), command.ruleName(), command.enabled(),
                 command.scanDelayMs(), command.scanBatchSize(), command.adminUserId(), command.reason(), Math.max(0, updatedAtEpochMillis)));
@@ -151,8 +143,7 @@ final class AccountMarketCatalog {
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) {
             CoreGuards.rejectStateIf(book.accountLanesStarted(), "active transfer writes require their Account Lane");
-            if (!hasPendingTransferCapacity())
-                throw new CoreStateRejectedException("PENDING_TRANSFER_CAPACITY_FULL", "pending transfer runtime capacity is full");
+            if (!hasPendingTransferCapacity()) throw new CoreStateRejectedException("PENDING_TRANSFER_CAPACITY_FULL", "pending transfer runtime capacity is full");
             lane = book.accountLanes[book.topology.accountLaneId(transfer.sourceUserId())];
         }
         CoreGuards.rejectIf(lane.laneId() != book.topology.accountLaneId(transfer.sourceUserId()) || lane.hasPendingTransfer(transfer.transferId()), "pending transfer already exists or reached the wrong Lane");

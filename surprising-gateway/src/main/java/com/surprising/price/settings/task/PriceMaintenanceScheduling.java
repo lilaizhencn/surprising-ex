@@ -22,6 +22,5 @@ public final class PriceMaintenanceScheduling extends DynamicIntervalScheduling 
         addJob(scheduler, indexTasks::calculateAndPublish, () -> index.getCalculation().getPollDelayMs());
         addJob(scheduler, markTasks::publishMarkPrices, () -> mark.getCalculation().getPublishIntervalMs());
     }
-    @EventListener
-    public void settingsInstalled(PriceSettingsSnapshot snapshot) { refreshJobs(); }
+    @EventListener public void settingsInstalled(PriceSettingsSnapshot snapshot) { refreshJobs(); }
 }

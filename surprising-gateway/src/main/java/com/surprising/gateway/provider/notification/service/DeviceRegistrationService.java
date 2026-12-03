@@ -13,13 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeviceRegistrationService {
     private final UserDeviceTokenRepository repository;
     public DeviceRegistrationService(UserDeviceTokenRepository repository) { this.repository = repository; }
-    @Transactional
-    public void registerDevice(long userId, String deviceToken, String platform, String deviceName, String locale) {
+    @Transactional public void registerDevice(long userId, String deviceToken, String platform, String deviceName, String locale) {
         Guards.requireNonBlank(deviceToken, "deviceToken cannot be empty");
         repository.upsertToken(userId, deviceToken.trim(), platform, deviceName, locale, Instant.now());
     }
-    @Transactional
-    public boolean unregisterDevice(long userId, String deviceToken) {
+    @Transactional public boolean unregisterDevice(long userId, String deviceToken) {
         if (Guards.isBlank(deviceToken)) { return false; }
         return repository.unregisterToken(userId, deviceToken.trim(), Instant.now());
     }

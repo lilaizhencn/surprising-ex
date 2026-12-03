@@ -38,8 +38,7 @@ public class CommittedOrderProjectionService {
     public CommittedOrderProjectionService(
             @org.springframework.beans.factory.annotation.Qualifier("committedProjectionTransactions") TransactionTemplate transaction,
             CommittedOrderRepository orderRows, CommittedExecutionRepository executionRows, CommittedTriggerRepository triggerRows,
-            CommittedLiquidationRepository liquidationRows, CommittedCommandResultRepository receiptRows,
-            ProjectionWatermarkRepository watermarks, MarketMakerProjectionAccountsRepository makerAccounts,
+            CommittedLiquidationRepository liquidationRows, CommittedCommandResultRepository receiptRows, ProjectionWatermarkRepository watermarks, MarketMakerProjectionAccountsRepository makerAccounts,
             CommittedDeliveryLedgerRepository deliveryLedger, CommittedFundingPageRepository fundingPages,
             CommittedFundingPaymentRepository fundingPayments, CommittedFundingSettlementRepository fundingSettlements,
             CommittedTradingStatisticsService statistics, CommittedPortfolioHistoryService portfolio, CommittedAlgoProjectionService algos, CommittedFeeRepository fees) {
@@ -173,13 +172,11 @@ public class CommittedOrderProjectionService {
         persist(product, orders, commandResults, exportSequence, algoChanges, List.of(), List.of());
     }
     public void persist(ProductLine product, List<RealtimeFrame> orders, List<CommittedCommandResult> commandResults, long exportSequence,
-                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges,
-                 List<LiquidationChange> liquidationChanges, List<CommittedBalanceFlow> balanceFlows) {
+                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges, List<LiquidationChange> liquidationChanges, List<CommittedBalanceFlow> balanceFlows) {
         persist(product, orders, commandResults, exportSequence, algoChanges, liquidationChanges, balanceFlows, List.of());
     }
     public void persist(ProductLine product, List<RealtimeFrame> orders, List<CommittedCommandResult> commandResults, long exportSequence,
-                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges,
-                 List<LiquidationChange> liquidationChanges, List<CommittedBalanceFlow> balanceFlows,
+                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges, List<LiquidationChange> liquidationChanges, List<CommittedBalanceFlow> balanceFlows,
                  List<com.surprising.aeron.protocol.CoreProtocolModels.CoreTradeFeeObservation> feeObservations) {
         Guards.rejectIf(product == null || exportSequence < 0, "invalid order projection batch");
         for (var flow : balanceFlows)
@@ -215,12 +212,10 @@ public class CommittedOrderProjectionService {
                 Guards.rejectIf(value.productLine() != product || value.userId() != frame.userId() || !value.instrumentId().equals(frame.instrumentId()) || !Long.toString(value.triggerOrderId()).equals(frame.entityId()), "trigger projection identity mismatch");
                 var prior = triggers.get(value.triggerOrderId());
                 if (prior != null && (prior.state().userId() != value.userId() || !prior.state().instrumentId().equals(value.instrumentId())
-                        || !prior.state().clientTriggerOrderId().equals(value.clientTriggerOrderId())
-                        || prior.state().createdAtEpochMillis() != value.createdAtEpochMillis()
+                        || !prior.state().clientTriggerOrderId().equals(value.clientTriggerOrderId()) || prior.state().createdAtEpochMillis() != value.createdAtEpochMillis()
                         || prior.state().revision() == value.revision() && !Arrays.equals(prior.raw(), frame.payload())))
                     throw new IllegalStateException("conflicting committed trigger state");
-                if (prior == null || prior.state().revision() < value.revision())
-                    triggers.put(value.triggerOrderId(), new TriggerWrite(value, frame.payload()));
+                if (prior == null || prior.state().revision() < value.revision()) triggers.put(value.triggerOrderId(), new TriggerWrite(value, frame.payload()));
                 continue;
             }
             if (frame.kind() == RealtimeFrame.Kind.EXECUTION) {
@@ -242,8 +237,7 @@ public class CommittedOrderProjectionService {
             var order = CoreStateQueryCodec.decodeOrderState(raw);
             Guards.rejectIf(order.productLine() != product || order.userId() != frame.userId() || !order.instrumentId().equals(frame.instrumentId()), "order projection identity mismatch");
             var prior = latest.get(order.orderId());
-            if (prior == null || prior.order().revision() < order.revision())
-                latest.put(order.orderId(), new OrderWrite(order, raw));
+            if (prior == null || prior.order().revision() < order.revision()) latest.put(order.orderId(), new OrderWrite(order, raw));
         }
         Guards.rejectIf(!executions.isEmpty(), "incomplete execution pair");
         var fills = committedExecutions(product, orders, marketMakerAccounts);

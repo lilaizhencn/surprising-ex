@@ -7,7 +7,6 @@ import java.util.List;
 public final class MarketSummaryRows {
     private MarketSummaryRows() { }
     public record Sample(int instrumentId, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {}
-    public record Summary(BigDecimal lastPrice, BigDecimal change24h, BigDecimal high24h,
-                          BigDecimal low24h, BigDecimal volume24h, BigDecimal quoteVolume24h, List<BigDecimal> trend) {}
+    public record Summary(BigDecimal lastPrice, BigDecimal change24h, BigDecimal high24h, BigDecimal low24h, BigDecimal volume24h, BigDecimal quoteVolume24h, List<BigDecimal> trend) {}
     public record DaySummary(BigDecimal open, BigDecimal close, BigDecimal high, BigDecimal low, BigDecimal volume, BigDecimal quoteVolume, BigDecimal change) {}
 }

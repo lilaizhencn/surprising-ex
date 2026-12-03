@@ -141,9 +141,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
                 KeyValue<String, CandleSnapshot> item = iterator.next();
                 CandleSnapshot snapshot = item.value;
                 // 数据库只接收已经结束的时间桶；未关闭快照留在 dirtyStore，等待下一次状态更新。
-                if (snapshot == null || snapshot.getCloseTime() == null || snapshot.getCloseTime().isAfter(flushTime)) {
-                    continue;
-                }
+                if (snapshot == null || snapshot.getCloseTime() == null || snapshot.getCloseTime().isAfter(flushTime)) { continue; }
                 snapshot.setStatus(CandleStatus.CLOSED);
                 batch.add(snapshot);
                 keys.add(item.key);
@@ -192,10 +190,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         try (KeyValueIterator<String, CandleAccumulator> iterator = candleStore.all()) {
             while (iterator.hasNext() && scanned < maxEntries) {
                 KeyValue<String, CandleAccumulator> item = iterator.next();
-                if (item.value != null && item.value.getCloseTime() != null && item.value.getCloseTime().toEpochMilli() < cutoff
-                        && dirtyStore.get(item.key) == null) {
-                    candleStore.delete(item.key);
-                }
+                if (item.value != null && item.value.getCloseTime() != null && item.value.getCloseTime().toEpochMilli() < cutoff && dirtyStore.get(item.key) == null) { candleStore.delete(item.key); }
                 scanned++;
             }
         }

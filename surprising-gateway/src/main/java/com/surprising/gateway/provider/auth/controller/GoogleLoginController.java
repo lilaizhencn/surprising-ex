@@ -24,8 +24,7 @@ public class GoogleLoginController {
     @GetMapping("/config")
     public ResponseEntity<Config> config() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Config(properties.enabled(),
-                properties.enabled() ? properties.getWebClientId() : "", properties.iosEnabled() ? properties.getIosClientId() : "",
-                properties.androidEnabled(), properties.iosEnabled()));
+                properties.enabled() ? properties.getWebClientId() : "", properties.iosEnabled() ? properties.getIosClientId() : "", properties.androidEnabled(), properties.iosEnabled()));
     }
     @PostMapping("/challenge")
     public ResponseEntity<?> challenge(HttpServletRequest request) {
@@ -35,8 +34,7 @@ public class GoogleLoginController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody Login request, HttpServletRequest http) {
         try {
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-                    login.login(request.credential(), request.nonce(), request.platform(), request.inviteCode(), clients.bind(http)));
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(login.login(request.credential(), request.nonce(), request.platform(), request.inviteCode(), clients.bind(http)));
         } catch (IllegalStateException failure) {
             throw new com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException(properties.enabled() ? 403 : 503,
                     properties.enabled() ? "Google login is not permitted" : "Google login is not configured");

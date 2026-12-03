@@ -9,16 +9,13 @@ import java.util.*;
 
 public final class TradingApiModels {
     private TradingApiModels() {}
-    public record AdminTradeQueryResponse(ProductLine productLine, int count, List<AdminTradeResponse> trades,
-            String nextCursor, boolean hasMore, String sort, int limit) {}
+    public record AdminTradeQueryResponse(ProductLine productLine, int count, List<AdminTradeResponse> trades, String nextCursor, boolean hasMore, String sort, int limit) {}
 
     /** One committed match, counted once even when both sides belong to the same user. */
-    public record AdminTradeResponse(String tradeId, ProductLine productLine, String instrumentId,
-            OrderSide takerSide, PositionSide takerPositionSide, PositionSide makerPositionSide,
+    public record AdminTradeResponse(String tradeId, ProductLine productLine, String instrumentId, OrderSide takerSide, PositionSide takerPositionSide, PositionSide makerPositionSide,
             long priceTicks, long quantitySteps, long takerOrderId, long makerOrderId,
             long takerUserId, long makerUserId, long takerFeeRatePpm, long makerFeeRatePpm, Instant eventTime, long clusterPosition, int executionIndex) {}
-    public record AdminTriggerOrderTimelineEvent(String eventType, TriggerOrderStatus status, Long triggerSequence, Long triggerPriceTicks,
-            Long placedOrderId, String reason, Instant eventTime) {
+    public record AdminTriggerOrderTimelineEvent(String eventType, TriggerOrderStatus status, Long triggerSequence, Long triggerPriceTicks, Long placedOrderId, String reason, Instant eventTime) {
     }
     public record AlgoOrderBatchItemResponse(int index, boolean success, String message, AlgoOrderResponse algoOrder) {
     }
@@ -41,8 +38,7 @@ public final class TradingApiModels {
     }
 
     /** Creation receipt and latest parent state from committed realtime projections. */
-    public record AlgoOrderSubmissionResponse(long userId, ProductLine productLine,
-            String clientAlgoOrderId, long algoOrderId, UUID commandId, String outcome, String code, AlgoOrderResponse algoOrder) { }
+    public record AlgoOrderSubmissionResponse(long userId, ProductLine productLine, String clientAlgoOrderId, long algoOrderId, UUID commandId, String outcome, String code, AlgoOrderResponse algoOrder) { }
     public enum AlgoOrderType {
         TWAP, ICEBERG
     }
@@ -61,13 +57,11 @@ public final class TradingApiModels {
             @Positive Long quantitySteps,
             TimeInForce timeInForce, Boolean postOnly,
             @NotBlank @Size(max = 64) String clientRequestId) {
-        public AmendOrderRequest(long userId, long orderId, String newClientOrderId,
-                                 Long priceTicks, Long quantitySteps, TimeInForce timeInForce, Boolean postOnly) {
+        public AmendOrderRequest(long userId, long orderId, String newClientOrderId, Long priceTicks, Long quantitySteps, TimeInForce timeInForce, Boolean postOnly) {
             this(userId, orderId, newClientOrderId, priceTicks, quantitySteps, timeInForce, postOnly, newClientOrderId);
         }
     }
-    public record AmendOrderResponse(OrderResponse originalOrder, OrderResponse replacementOrder, boolean cancelRequested,
-            String message) implements OrderCommandResult {
+    public record AmendOrderResponse(OrderResponse originalOrder, OrderResponse replacementOrder, boolean cancelRequested, String message) implements OrderCommandResult {
     }
     public record BatchAmendOrdersRequest(
             @NotBlank @Size(max = 64) String batchKey,
@@ -77,9 +71,7 @@ public final class TradingApiModels {
             Guards.rejectIf(batchKey == null || batchKey.isBlank(), "batchKey is required");
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
-        private static String legacyBatchKey(List<?> orders) {
-            return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
+        private static String legacyBatchKey(List<?> orders) { return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
     }
     public record BatchCancelOrdersRequest(
             @NotBlank @Size(max = 64) String batchKey,
@@ -89,9 +81,7 @@ public final class TradingApiModels {
             Guards.rejectIf(batchKey == null || batchKey.isBlank(), "batchKey is required");
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
-        private static String legacyBatchKey(List<?> orders) {
-            return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
+        private static String legacyBatchKey(List<?> orders) { return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
     }
     public record BatchPlaceOrderRequest(
             @NotBlank @Size(max = 64) String batchKey,
@@ -101,9 +91,7 @@ public final class TradingApiModels {
             Guards.rejectIf(batchKey == null || batchKey.isBlank(), "batchKey is required");
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
-        private static String legacyBatchKey(List<?> orders) {
-            return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
+        private static String legacyBatchKey(List<?> orders) { return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
     }
 
     /** One-time server-side limit price selection; never a continuously pegged order. */
@@ -162,8 +150,7 @@ public final class TradingApiModels {
      *
      * <p>事件携带完整记录，消费方可以幂等重放并在本地重新计算用户最终费率。</p>
      */
-    public record FeeScheduleEvent(int schemaVersion, ProductLine productLine, long feeScheduleId, FeeScheduleEventType eventType,
-            FeeScheduleResponse schedule, Instant eventTime) {
+    public record FeeScheduleEvent(int schemaVersion, ProductLine productLine, long feeScheduleId, FeeScheduleEventType eventType, FeeScheduleResponse schedule, Instant eventTime) {
         public static final int CURRENT_SCHEMA_VERSION = 1;
         public FeeScheduleEvent {
             Guards.rejectIf(schemaVersion <= 0, "schemaVersion must be positive");
@@ -182,8 +169,7 @@ public final class TradingApiModels {
         UPSERTED, DISABLED
     }
     public record FeeScheduleResponse(long feeScheduleId, ProductLine productLine, long userId, String instrumentId, long makerFeeRatePpm,
-            long takerFeeRatePpm, FeeScheduleSourceType sourceType, String tierCode, String reason, FeeScheduleStatus status,
-            Instant effectiveTime, Instant expireTime, Instant createdAt, Instant updatedAt) {
+            long takerFeeRatePpm, FeeScheduleSourceType sourceType, String tierCode, String reason, FeeScheduleStatus status, Instant effectiveTime, Instant expireTime, Instant createdAt, Instant updatedAt) {
     }
     public enum FeeScheduleSourceType {
         USER_OVERRIDE, VIP, MARKET_MAKER, PROMOTION, RISK_OVERRIDE
@@ -210,8 +196,7 @@ public final class TradingApiModels {
     }
     public record OrderBookSnapshotResponse(String instrumentId, long sequence, int depth, List<OrderBookLevel> bids, List<OrderBookLevel> asks, Instant eventTime) {
     }
-    public record OrderCommandReceipt(UUID commandId, String outcome, String code, String message, String commandResultUrl,
-            List<Long> prospectiveOrderIds, OrderCommandResult result, Long rawOfferResult) {
+    public record OrderCommandReceipt(UUID commandId, String outcome, String code, String message, String commandResultUrl, List<Long> prospectiveOrderIds, OrderCommandResult result, Long rawOfferResult) {
         public OrderCommandReceipt {
             Objects.requireNonNull(commandId, "commandId");
             outcome = requireText(outcome, "outcome");
@@ -239,8 +224,7 @@ public final class TradingApiModels {
     }
 
     /** 已提交交易处理结果；RESULT_UNKNOWN 只表示尚无投影，不能证明原请求未执行。 */
-    public record OrderSubmissionResponse(long userId, ProductLine productLine, String clientOrderId,
-                                          String instrumentId, UUID commandId, String outcome, String code) { }
+    public record OrderSubmissionResponse(long userId, ProductLine productLine, String clientOrderId, String instrumentId, UUID commandId, String outcome, String code) { }
     public enum OrderType {
         LIMIT, MARKET
     }
@@ -277,12 +261,8 @@ public final class TradingApiModels {
         public static PositionSide defaultIfNull(PositionSide positionSide) { return Objects.requireNonNullElse(positionSide, NET); }
         public boolean isHedgeSide() { return this == LONG || this == SHORT; }
         public static PositionSide fromNullableDbValue(String value) { return value == null || value.isBlank() ? NET : PositionSide.valueOf(value); }
-        public boolean isOpeningSide(OrderSide orderSide) {
-            return (this == NET) || (this == LONG && orderSide == OrderSide.BUY) || (this == SHORT && orderSide == OrderSide.SELL);
-        }
-        public boolean isClosingSide(OrderSide orderSide) {
-            return (this == LONG && orderSide == OrderSide.SELL) || (this == SHORT && orderSide == OrderSide.BUY);
-        }
+        public boolean isOpeningSide(OrderSide orderSide) { return (this == NET) || (this == LONG && orderSide == OrderSide.BUY) || (this == SHORT && orderSide == OrderSide.SELL); }
+        public boolean isClosingSide(OrderSide orderSide) { return (this == LONG && orderSide == OrderSide.SELL) || (this == SHORT && orderSide == OrderSide.BUY); }
     }
 
     /** Public trade from committed business replay; no private account fields. Sequence is monotonic per product exporter. */
@@ -296,18 +276,15 @@ public final class TradingApiModels {
         NONE, EXPIRE_MAKER, EXPIRE_TAKER, EXPIRE_BOTH;
         public static SelfTradePreventionMode defaultIfNull(SelfTradePreventionMode mode) { return Objects.requireNonNullElse(mode, NONE); }
     }
-    public record TestOrderResponse(boolean accepted, String rejectReason, long instrumentChangeId, String validationStage,
-            String accountType, String asset, long estimatedReserveUnits) {
+    public record TestOrderResponse(boolean accepted, String rejectReason, long instrumentChangeId, String validationStage, String accountType, String asset, long estimatedReserveUnits) {
     }
     public enum TimeInForce {
         GTC, IOC, FOK, GTX
     }
-    public record TradeFillQueryResponse(long userId, ProductLine productLine, int count,
-            List<TradeFillResponse> trades, String nextCursor, boolean hasMore, String sort, int limit) {}
+    public record TradeFillQueryResponse(long userId, ProductLine productLine, int count, List<TradeFillResponse> trades, String nextCursor, boolean hasMore, String sort, int limit) {}
 
     /** One execution of the authenticated user's own order; no counterparty identities. */
-    public record TradeFillResponse(String tradeId, ProductLine productLine, String instrumentId,
-            long orderId, OrderSide side, PositionSide positionSide, String liquidityRole,
+    public record TradeFillResponse(String tradeId, ProductLine productLine, String instrumentId, long orderId, OrderSide side, PositionSide positionSide, String liquidityRole,
             long priceTicks, long quantitySteps, long feeRatePpm, Instant eventTime) {}
     public enum TriggerCondition {
         GREATER_OR_EQUAL, LESS_OR_EQUAL

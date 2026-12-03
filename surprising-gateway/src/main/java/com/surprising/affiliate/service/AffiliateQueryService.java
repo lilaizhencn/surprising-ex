@@ -19,8 +19,7 @@ public class AffiliateQueryService {
     this.affiliates = affiliates;
   }
   public Map<String, Object> adminOverview(long after) {
-    return Map.of("settings", affiliates.settings(), "profiles", repository.profiles(after, 51), "budgets", repository.budgets(), "sources",
-      ledger.sources(), "payouts", ledger.payouts(null, 0, 50)
+    return Map.of("settings", affiliates.settings(), "profiles", repository.profiles(after, 51), "budgets", repository.budgets(), "sources", ledger.sources(), "payouts", ledger.payouts(null, 0, 50)
     );
   }
   public Page<Map<String, Object>> entries(long user, String product, long after

@@ -141,9 +141,7 @@ final class AccountSnapshotViews {
                 CoreGuards.rejectStateIf(!unchanged, "account lane changed during snapshot capture");
             }
             return List.copyOf(snapshots);
-        } finally {
-            if (acquired) book.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) book.releaseOwnerLaneAccess(); }
     }
     boolean hasUnfinishedSettlementRing() {
         book.assertOwner();
@@ -197,8 +195,7 @@ final class AccountSnapshotViews {
     }
     static void validateAccountLaneSnapshotManifest(List<AccountLaneSnapshot> snapshots, long fenceSequence, TradingCoreState globalState, LaneTopology topology) {
         CoreGuards.rejectIf(snapshots == null || topology == null || snapshots.size() != topology.accountLaneCount() || globalState == null || fenceSequence < 0, "incomplete account lane snapshot set");
-        @SuppressWarnings("unchecked")
-        TreeSet<Long>[] expectedUsers = new TreeSet[topology.accountLaneCount()];
+        @SuppressWarnings("unchecked") TreeSet<Long>[] expectedUsers = new TreeSet[topology.accountLaneCount()];
         for (int laneId = 0; laneId < expectedUsers.length; laneId++) expectedUsers[laneId] = new TreeSet<>();
         globalState.users().keySet().forEach(userId -> expectedUsers[topology.accountLaneId(userId)].add(userId));
         boolean[] present = new boolean[topology.accountLaneCount()];
@@ -250,8 +247,7 @@ final class AccountSnapshotViews {
                 CoreGuards.rejectStateIf(completed != expectedPending, "rollback reservation count mismatch");
                 for (long orderId : pendingOrders) {
                     long userId = book.pendingReservations.pendingUser(orderId);
-                    book.pendingReservations.unindexPendingReservation(orderId, coreSequence, userId,
-                            Math.subtractExact(book.pendingReservations.totalPendingReservations(), 1));
+                    book.pendingReservations.unindexPendingReservation(orderId, coreSequence, userId, Math.subtractExact(book.pendingReservations.totalPendingReservations(), 1));
                 }
                 if (batch != null) book.pendingReservations.completedBatchItems(coreSequence, batch.remaining());
                 book.accountRollback.restoreOwner();
@@ -267,9 +263,7 @@ final class AccountSnapshotViews {
         book.assertOwner();
         if (book.realtimeCapture != null && book.realtimeCapture.active()) book.realtimeCapture.abort();
         CoreGuards.rejectIf(revisionCheckpoint < 0 || coreSequence <= 0, "invalid runtime command rollback checkpoint");
-        if (book.pendingReservations.containsSequence(coreSequence) || book.pendingReservations.hasBatch(coreSequence)) {
-            book.pendingReservations.completePendingReservations(coreSequence);
-        }
+        if (book.pendingReservations.containsSequence(coreSequence) || book.pendingReservations.hasBatch(coreSequence)) { book.pendingReservations.completePendingReservations(coreSequence); }
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
             book.onLane(laneId, lane -> {
                 book.accountRollback.restoreLane(lane);

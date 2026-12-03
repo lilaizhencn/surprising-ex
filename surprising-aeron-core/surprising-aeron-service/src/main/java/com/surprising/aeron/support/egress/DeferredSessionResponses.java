@@ -100,9 +100,7 @@ final class DeferredSessionResponses {
         for (Response response : queue.responses) { bytes -= response.encoded.length; size--; }
         queue.responses.clear();
     }
-    private static boolean retryable(long result) {
-        return result == Publication.BACK_PRESSURED || result == Publication.ADMIN_ACTION || result == Publication.NOT_CONNECTED;
-    }
+    private static boolean retryable(long result) { return result == Publication.BACK_PRESSURED || result == Publication.ADMIN_ACTION || result == Publication.NOT_CONNECTED; }
     private static final byte[] EMPTY = new byte[0];
     @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
     private static final class SessionQueue {

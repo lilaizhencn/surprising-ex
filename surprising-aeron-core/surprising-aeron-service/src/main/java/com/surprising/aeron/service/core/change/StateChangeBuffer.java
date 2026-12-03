@@ -222,8 +222,7 @@ public static final class OwnerIndexed<V, I> {
             var source = lanes[lane];
             for (int slot = 0; slot < source.size(); slot++) {
                 long key = source.keyAt(slot);
-                if (key != replacementKey)
-                    direct.putIndexed(key, source.valueAt(slot), source.hasPreparedAt(slot), source.preparedAt(slot));
+                if (key != replacementKey) direct.putIndexed(key, source.valueAt(slot), source.hasPreparedAt(slot), source.preparedAt(slot));
             }
             source.clear();
         }
@@ -308,8 +307,7 @@ public static final class Orders extends Indexed<Order, Void> {
     }
     @Override Indexed<Order, Void> emptyLike() { return new Orders(); }
     public @Override void swapWith(Indexed<Order, Void> other) {
-        if (!(other instanceof Orders orders))
-            throw new IllegalStateException("order after-images require an order change buffer");
+        if (!(other instanceof Orders orders)) throw new IllegalStateException("order after-images require an order change buffer");
         super.swapWith(other);
         Order[] previous = copies; copies = orders.copies; orders.copies = previous;
     }
@@ -331,8 +329,7 @@ public static final class Positions extends Indexed<Position, Position.IndexValu
     }
     @Override Indexed<Position, Position.IndexValue> emptyLike() { return new Positions(); }
     @Override void swapWith(Indexed<Position, Position.IndexValue> other) {
-        if (!(other instanceof Positions positions))
-            throw new IllegalStateException("position after-images require a position change buffer");
+        if (!(other instanceof Positions positions)) throw new IllegalStateException("position after-images require a position change buffer");
         super.swapWith(other);
         Position[] previous = copies;
         copies = positions.copies;

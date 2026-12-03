@@ -91,8 +91,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         String failureReason = null;
         try {
             ProductLine product = productSelection == null ? null : productSelection.resolve(request, body, !route.shared());
-            identity = route.admin() ? GatewayAccessSupport.authenticateAdmin(authService, properties, request, "admin route requires auth service")
-                    : enforceIdentity(route, request, body);
+            identity = route.admin() ? GatewayAccessSupport.authenticateAdmin(authService, properties, request, "admin route requires auth service") : enforceIdentity(route, request, body);
             if (route.admin()) {
                 GatewayAccessSupport.enforceAdminPermission(authService, route.service(), GatewayAccessSupport.isReadMethod(request.getMethod()), identity);
                 bodyHash = GatewayAccessSupport.bodySha256(body, true);
@@ -220,9 +219,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             authService.requireSubAccountWrite(Long.parseLong(identity.userId()));
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex); }
     }
     private static boolean supportsTradeApiKey(String service) {
         return switch (service) {
@@ -238,8 +235,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         private final String adminUsername;
         private final String adminRoles;
         private final String productLine;
-        InjectedHeadersRequestWrapper(HttpServletRequest request, String userIdHeader, String userId, String adminUserId,
-                String adminUsername, String adminRoles, String productLine) {
+        InjectedHeadersRequestWrapper(HttpServletRequest request, String userIdHeader, String userId, String adminUserId, String adminUsername, String adminRoles, String productLine) {
             super(request);
             this.userIdHeader = userIdHeader;
             this.userId = userId;

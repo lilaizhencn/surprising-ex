@@ -44,14 +44,12 @@ public class AccountService {
     public BalanceResponse balance(long userId, String asset) {
         requireUserId(userId);
         var balance = realtimeQueries.balance(currentProductLine(), userId, asset, null);
-        return balance.map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
-                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
+        return balance.map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(), Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
                 .orElseGet(() -> new BalanceResponse(userId, asset, 0L, 0L, 0L, Instant.now()));
     }
     public BalanceQueryResponse balances(long userId) {
         CoreUserStateView snapshot = accountSnapshot(currentProductLine(), userId);
-        List<BalanceResponse> rows = snapshot.balances().stream()
-                .map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
+        List<BalanceResponse> rows = snapshot.balances().stream().map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
                         Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now())).toList();
         return new BalanceQueryResponse(rows.size(), rows);
     }
@@ -72,16 +70,13 @@ public class AccountService {
         requireCurrentProduct(product);
         var selected = realtimeQueries.balance(product, userId, asset, null);
         BalanceResponse balance = selected.map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
-                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
-                .orElseGet(() -> new BalanceResponse(userId, asset, 0L, 0L, 0L, Instant.now()));
-        return new ProductBalanceResponse(userId, accountType, balance.asset(),
-                balance.availableUnits(), balance.lockedUnits(), balance.equityUnits(), balance.updatedAt());
+                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now())).orElseGet(() -> new BalanceResponse(userId, asset, 0L, 0L, 0L, Instant.now()));
+        return new ProductBalanceResponse(userId, accountType, balance.asset(), balance.availableUnits(), balance.lockedUnits(), balance.equityUnits(), balance.updatedAt());
     }
     public ProductBalanceQueryResponse productBalances(long userId, AccountType accountType) {
         requireProductAccount(accountType);
         CoreUserStateView snapshot = accountSnapshot(accountType.productLine().orElseThrow(), userId);
-        List<ProductBalanceResponse> rows = snapshot.balances().stream()
-                .map(value -> new ProductBalanceResponse(userId, accountType, value.asset(), value.availableUnits(), value.lockedUnits(),
+        List<ProductBalanceResponse> rows = snapshot.balances().stream().map(value -> new ProductBalanceResponse(userId, accountType, value.asset(), value.availableUnits(), value.lockedUnits(),
                         Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now())).toList();
         return new ProductBalanceQueryResponse(rows.size(), rows);
     }
@@ -97,39 +92,31 @@ public class AccountService {
         requireCurrentProduct(productLine);
         requireDerivativeProduct(productLine);
         CoreUserStateView snapshot = accountSnapshot(productLine, userId);
-        return new PositionModeResponse(productLine, userId,
-                com.surprising.trading.api.model.TradingApiModels.PositionMode.valueOf(snapshot.positionMode().name()), Instant.now());
+        return new PositionModeResponse(productLine, userId, com.surprising.trading.api.model.TradingApiModels.PositionMode.valueOf(snapshot.positionMode().name()), Instant.now());
     }
     public PositionModeResponse updatePositionMode(PositionModeUpdateRequest request) {
         requireRequest(request);
         requireDerivativeProduct(currentProductLine());
         return commandGateway.updatePositionMode(request);
     }
-    public PositionResponse position(long userId, String instrumentId) {
-        return position(userId, instrumentId, MarginMode.CROSS, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET);
-    }
+    public PositionResponse position(long userId, String instrumentId) { return position(userId, instrumentId, MarginMode.CROSS, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET); }
     public PositionResponse position(long userId, String instrumentId, MarginMode marginMode) {
         return position(userId, instrumentId, marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET);
     }
     public PositionResponse position(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         requireUserId(userId);
         requireDerivativeProduct(currentProductLine());
-        var position = realtimeQueries.position(currentProductLine(), userId, instrumentId,
-                    com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
-                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.valueOf(positionSide.name()), null)
-                    .map(value -> toCorePositionResponse(userId, value));
+        var position = realtimeQueries.position(currentProductLine(), userId, instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
+                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.valueOf(positionSide.name()), null).map(value -> toCorePositionResponse(userId, value));
         return position.orElseGet(() -> new PositionResponse(userId, instrumentId, marginMode, positionSide, 0L, 0L, 0L, Instant.EPOCH));
     }
     public PositionMarginResponse positionMargin(long userId, String instrumentId, MarginMode marginMode) {
         requireUserId(userId);
         requireDerivativeProduct(currentProductLine());
-        var position = realtimeQueries.position(currentProductLine(), userId, instrumentId,
-                    com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
-                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, null)
-                    .map(value -> new PositionMarginResponse(userId, value.instrumentId(), value.marginAsset(),
+        var position = realtimeQueries.position(currentProductLine(), userId, instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
+                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, null).map(value -> new PositionMarginResponse(userId, value.instrumentId(), value.marginAsset(),
                             marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, value.positionMarginUnits(), Instant.now()));
-        return position.orElseGet(() -> new PositionMarginResponse(userId, instrumentId, "", marginMode,
-                        com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, 0L, Instant.EPOCH));
+        return position.orElseGet(() -> new PositionMarginResponse(userId, instrumentId, "", marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, 0L, Instant.EPOCH));
     }
     public PositionQueryResponse positions(long userId) { return positions(userId, null); }
     public PositionQueryResponse positions(long userId, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
@@ -143,9 +130,7 @@ public class AccountService {
     public PositionResponse adminPosition(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         return position(userId, instrumentId, marginMode, positionSide);
     }
-    public PositionQueryResponse adminPositions(long userId, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
-        return positions(userId, positionSide);
-    }
+    public PositionQueryResponse adminPositions(long userId, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) { return positions(userId, positionSide); }
     public PositionMarginAdjustmentResponse adjustPositionMargin(PositionMarginAdjustmentRequest request) {
         requireRequest(request);
         Guards.rejectIf(request.amountUnits() == 0L, "amountUnits must not be zero");

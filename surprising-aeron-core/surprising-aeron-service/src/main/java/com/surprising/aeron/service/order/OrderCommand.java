@@ -136,9 +136,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         }
         settlementState.laneResultTarget.bind(first, second, responseSlotPool);
     }
-    public com.surprising.aeron.service.order.OrderResultTarget laneResultTarget() {
-        return settlementState.laneResultTarget.active() ? settlementState.laneResultTarget : null;
-    }
+    public com.surprising.aeron.service.order.OrderResultTarget laneResultTarget() { return settlementState.laneResultTarget.active() ? settlementState.laneResultTarget : null; }
     public Order laneResultOrder(long orderId) { return settlementState.laneResultTarget.order(orderId); }
     public String laneResultSymbol(long orderId) { return settlementState.laneResultTarget.instrumentId(orderId); }
     public boolean laneResultPrepared() { return settlementState.laneResultTarget.prepared(); }
@@ -158,8 +156,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         matchingTasks.orderMatching.preparePlace(owner, matcherShard, userId, null, admittedOrder, direct);
         return matchingTasks.orderMatching;
     }
-    java.util.function.Supplier<?> prepareCancelMatching(TradingCore owner,
-            int matcherShard, long orderId, long userId, String instrumentId, TradeSettlement direct) {
+    java.util.function.Supplier<?> prepareCancelMatching(TradingCore owner, int matcherShard, long orderId, long userId, String instrumentId, TradeSettlement direct) {
         matchingTasks.orderMatching.prepareCancel(owner, matcherShard, orderId, userId, instrumentId, direct);
         return matchingTasks.orderMatching;
     }
@@ -176,10 +173,8 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     exchange.core2.core.common.MatcherResult applyMatcherPreCancellations(TradingCore owner, int shard, long logicalOrderId, TradeSettlement target) {
         for (int index = 0; index < matchingTasks.matcherPreCancellations.size(); index++) {
             var cancellation = matchingTasks.matcherPreCancellations.get(index);
-            var result = owner.matchingAdapter().cancelDirectPrefix(command.header().submittedAtEpochMillis(),
-                    cancellation.userId(), cancellation.orderId(), cancellation.symbolId());
-            boolean accepted = result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                    || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
+            var result = owner.matchingAdapter().cancelDirectPrefix(command.header().submittedAtEpochMillis(), cancellation.userId(), cancellation.orderId(), cancellation.symbolId());
+            boolean accepted = result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
             if (accepted) target.recordDirectPreCancellation(cancellation.orderId());
             else return owner.matchingAdapter().publishDirectPrefixFailure(shard, coreSequence, command.header().commandId(), logicalOrderId, result, target);
         }
@@ -190,9 +185,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         commitControl.controlWork = Objects.requireNonNull(work);
     }
     public com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork settlementWork() { return commitControl.reusableSettlementWork; }
-    public void settlementWork(com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork work) {
-        commitControl.reusableSettlementWork = Objects.requireNonNull(work);
-    }
+    public void settlementWork(com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork work) { commitControl.reusableSettlementWork = Objects.requireNonNull(work); }
     public void deferSettlementControl(OrderCommitService coordinator, com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork work) {
         CoreGuards.rejectStateIf(commitControl.controlWork != null, "command already has pending work");
         commitControl.settlementControl.prepare(coordinator, work);
@@ -204,9 +197,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         return commitControl.liquidationCheck;
     }
     public com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork liquidationWork() { return commitControl.reusableLiquidationWork; }
-    public void liquidationWork(com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work) {
-        commitControl.reusableLiquidationWork = Objects.requireNonNull(work);
-    }
+    public void liquidationWork(com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work) { commitControl.reusableLiquidationWork = Objects.requireNonNull(work); }
     public void deferLiquidationExecutionControl(OrderCommitService coordinator, com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work,
             com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationProgressView progress) {
         CoreGuards.rejectStateIf(commitControl.controlWork != null, "command already has pending work");
@@ -485,9 +476,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
                     + " laneMask=" + laneMask + " expected=" + settlementState.expectedLaneMask + " completed=" + settlementState.completedLaneMask);
         }
         settlementState.completedLaneMask |= laneMask;
-        if (matchingTasks.matchingResult != null && settlementState.completedLaneMask == settlementState.expectedLaneMask) {
-            matchingTasks.matchingLifecycle = MatchingTasks.LANES_DONE;
-        }
+        if (matchingTasks.matchingResult != null && settlementState.completedLaneMask == settlementState.expectedLaneMask) { matchingTasks.matchingLifecycle = MatchingTasks.LANES_DONE; }
     }
     public boolean complete() { return matchingTasks.matchingResult != null && settlementState.completedLaneMask == settlementState.expectedLaneMask; }
     void clear() {

@@ -26,12 +26,8 @@ public class ProjectionWatermarkWaiter {
     private final WaitStrategy waitStrategy;
     private final int maxAttempts;
     @Autowired
-    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) {
-        this(jdbcTemplate, Clock.systemUTC(), millis -> LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()), DEFAULT_MAX_ATTEMPTS);
-    }
-    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) {
-        this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS);
-    }
+    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) { this(jdbcTemplate, Clock.systemUTC(), millis -> LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()), DEFAULT_MAX_ATTEMPTS); }
+    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) { this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS); }
     ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy, int maxAttempts) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -58,8 +54,7 @@ public class ProjectionWatermarkWaiter {
                 observed = observed(productLine);
             }
         }
-        return observed >= requiredExportSequence ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence)
-                : ProjectionReadResult.lag(observed, requiredExportSequence);
+        return observed >= requiredExportSequence ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence) : ProjectionReadResult.lag(observed, requiredExportSequence);
     }
     long observed(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");

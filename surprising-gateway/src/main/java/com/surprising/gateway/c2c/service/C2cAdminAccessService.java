@@ -63,8 +63,7 @@ public class C2cAdminAccessService {
     }
     private com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord record(JwtPrincipal principal,C2cAdminRequest request,byte[] body,int status,boolean success,String error) {
         return new com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord(principal==null?null:principal.userId(),principal==null?null:principal.username(),
-                principal==null?List.of():principal.roles(),"c2c",request.method(),request.path(),request.query(),null,hash(body),status,
-                null,success,error,request.userAgent(),request.ip(),Instant.now());
+                principal==null?List.of():principal.roles(),"c2c",request.method(),request.path(),request.query(),null,hash(body),status, null,success,error,request.userAgent(),request.ip(),Instant.now());
     }
     public static String hash(byte[] body) { if(body==null || body.length==0) return null; return Sha256Digests.hex(body); }
     private static C2cProblem approvalRequired() { return new C2cProblem(C2cProblem.Reason.ACCESS_DENIED,"C2C_APPROVAL_REQUIRED","需要另一位有权限的管理员审批当前完整请求"); }

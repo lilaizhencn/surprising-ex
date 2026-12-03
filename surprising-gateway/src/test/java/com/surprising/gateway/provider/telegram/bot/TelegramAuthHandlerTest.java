@@ -7,7 +7,7 @@ import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties
 import com.surprising.gateway.provider.telegram.bot.handler.TelegramAuthHandler;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import org.junit.jupiter.api.Test;
 
 class TelegramAuthHandlerTest {

@@ -23,9 +23,7 @@ final class C2cControllers {
             return parsed;
         } catch (NumberFormatException ex) { throw new IllegalArgumentException("版本超出范围"); }
     }
-    static void requirePage(int limit, int offset, int maxLimit, String message) {
-        require(limit >= 1 && limit <= maxLimit && offset >= 0 && offset <= 10000, message);
-    }
+    static void requirePage(int limit, int offset, int maxLimit, String message) { require(limit >= 1 && limit <= maxLimit && offset >= 0 && offset <= 10000, message); }
     static void requireAdminList(String status, Long userId, int limit, int offset, List<String> allowed) {
         requirePage(limit, offset, 100, "后台分页参数无效");
         require(status == null || allowed.contains(status), "查询状态无效");
@@ -47,8 +45,7 @@ final class C2cControllers {
         C2cChatController.pageRange(a, older, e, limit);
         return new ChatCursor(a, older, e);
     }
-    static <T> T audited(C2cAdminAccessService access, C2cAdminRequestBinding binding, String auth,
-                         HttpServletRequest http, byte[] body, Function<C2cAdminRequest, T> action) {
+    static <T> T audited(C2cAdminAccessService access, C2cAdminRequestBinding binding, String auth, HttpServletRequest http, byte[] body, Function<C2cAdminRequest, T> action) {
         var req = binding.bind(http);
         try { return action.apply(req); }
         catch (RuntimeException ex) { access.failure(auth, req, body, C2cHttpErrors.status(ex).value(), ex.getClass().getSimpleName()); throw ex; }

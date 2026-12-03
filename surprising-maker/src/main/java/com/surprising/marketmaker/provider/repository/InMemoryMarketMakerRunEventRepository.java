@@ -27,12 +27,10 @@ public class InMemoryMarketMakerRunEventRepository implements MarketMakerRunEven
         var order = new AdminCursorPage.SortSpec("createdAt", query.descending());
         var after = query.afterTime() == null ? null : new AdminCursorPage.Cursor(query.afterTime(), query.afterId());
         int count = query.limit();
-        Comparator<MarketMakerRunEventRecord> comparator = Comparator.comparing(MarketMakerRunEventRecord::createdAt)
-                .thenComparingLong(MarketMakerRunEventRecord::eventId);
+        Comparator<MarketMakerRunEventRecord> comparator = Comparator.comparing(MarketMakerRunEventRecord::createdAt).thenComparingLong(MarketMakerRunEventRecord::eventId);
         if (order.descending()) comparator = comparator.reversed();
         var rows = events.stream().filter(v -> (line == null || v.productLine() == line) && (strategy == null || v.strategyId().equalsIgnoreCase(strategy))
-                && (instrument == null || v.instrumentId().equals(instrument)) && (account == null || account.equals(v.accountId()))
-                && (type == null || type.equals(v.eventType()))).filter(v -> {
+                && (instrument == null || v.instrumentId().equals(instrument)) && (account == null || account.equals(v.accountId())) && (type == null || type.equals(v.eventType()))).filter(v -> {
                     if (after == null) return true;
                     int compared = v.createdAt().compareTo(after.timestamp());
                     if (compared == 0) compared = Long.compare(v.eventId(), after.id());

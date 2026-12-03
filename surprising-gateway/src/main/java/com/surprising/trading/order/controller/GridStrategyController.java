@@ -20,9 +20,7 @@ public class GridStrategyController {
                                      @RequestParam(defaultValue = "0") long currentPriceTicks) {
         try {
             return gridStrategyService.createAndStartGrid(userId, request, currentPriceTicks);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/list")
     public List<GridStrategyRecord> list(@OperatingUser long userId) { return gridStrategyService.listStrategies(userId); }
@@ -31,17 +29,13 @@ public class GridStrategyController {
                                              @PathVariable long strategyId) {
         try {
             return gridStrategyService.getDetail(userId, strategyId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/{strategyId}/stop")
     public GridStrategyRecord stop(@OperatingUser long userId,
                                    @PathVariable long strategyId) {
         try {
             return gridStrategyService.stopGrid(userId, strategyId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
 }

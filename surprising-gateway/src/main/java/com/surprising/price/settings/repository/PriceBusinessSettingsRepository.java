@@ -27,8 +27,7 @@ public class PriceBusinessSettingsRepository {
                 line, json.writeValueAsString(initial));
     }
     public PriceSettingsSnapshot find(ProductLine line) {
-        return jdbc.queryForObject("SELECT version,settings,updated_by,reason,updated_at FROM price_business_settings WHERE product_line=?",
-                (rs, row) -> decode(rs), line);
+        return jdbc.queryForObject("SELECT version,settings,updated_by,reason,updated_at FROM price_business_settings WHERE product_line=?", (rs, row) -> decode(rs), line);
     }
     public Optional<PriceSettingsSnapshot> save(ProductLine line, PriceBusinessSettings settings, long expectedVersion, String admin, String reason) {
         return jdbc.queryOptional(

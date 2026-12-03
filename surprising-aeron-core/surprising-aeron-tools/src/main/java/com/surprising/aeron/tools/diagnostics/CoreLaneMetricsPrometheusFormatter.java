@@ -16,8 +16,7 @@ public final class CoreLaneMetricsPrometheusFormatter {
         gauge(output, "matching_engine_count", productLabel, metrics.matchingEngineCount());
         gauge(output, "account_lane_count", productLabel, metrics.accountLaneCount());
         queue(output, "matcher_dispatch", productLabel, metrics.matcherDispatchDepth(), metrics.matcherDispatchCapacity(), metrics.matcherDispatchHighWaterMark());
-        queue(output, "matching_completion", productLabel, metrics.matchingCompletionDepth(),
-                metrics.matchingCompletionCapacity(), metrics.matchingCompletionHighWaterMark());
+        queue(output, "matching_completion", productLabel, metrics.matchingCompletionDepth(), metrics.matchingCompletionCapacity(), metrics.matchingCompletionHighWaterMark());
         queue(output, "command_context", productLabel, metrics.commandContextDepth(), metrics.commandContextCapacity(), metrics.commandContextHighWaterMark());
         gauge(output, "committed_core_sequence", productLabel, metrics.committedCoreSequence());
         long[] revisions = metrics.accountLaneRevisions();
@@ -86,7 +85,5 @@ public final class CoreLaneMetricsPrometheusFormatter {
         type(output, name + "_queue_capacity", "gauge");
         type(output, name + "_queue_high_water_mark", "gauge");
     }
-    private static void type(StringBuilder output, String name, String type) {
-        output.append("# TYPE surprising_core_").append(name).append(' ').append(type).append('\n');
-    }
+    private static void type(StringBuilder output, String name, String type) { output.append("# TYPE surprising_core_").append(name).append(' ').append(type).append('\n'); }
 }

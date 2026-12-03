@@ -1,6 +1,6 @@
 package com.surprising.liquidation.provider.controller;
 
-import com.surprising.liquidation.api.model.LiquidationOrderQueryResponse;
+import com.surprising.liquidation.api.model.LiquidationModels.LiquidationOrderQueryResponse;
 import com.surprising.liquidation.provider.service.LiquidationService;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.utils.Guards;
@@ -25,9 +25,7 @@ public class AdminLiquidationController {
             return liquidationService.orders(userId, limit, cursor, sort);
         } catch (ReadViewUnavailableException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/run-cycle")
     public LiquidationService.WorkCycle runCycle(

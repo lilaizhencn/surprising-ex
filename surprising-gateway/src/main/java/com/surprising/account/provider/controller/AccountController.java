@@ -95,8 +95,7 @@ public class AccountController {
             AccountHistoryRequestBinding.userId(userId);
             AccountHistoryRequestBinding.userId(filterAdminUserId);
             return history.adminBalanceAdjustments(filterAdminUserId, userId, AccountHistoryRequestBinding.optionalAdjustmentKind(adjustmentKind), accountType,
-                    AccountHistoryRequestBinding.optionalAsset(asset), AccountHistoryRequestBinding.optionalReferenceId(referenceId),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+                    AccountHistoryRequestBinding.optionalAsset(asset), AccountHistoryRequestBinding.optionalReferenceId(referenceId), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     @GetMapping("/api/v1/accounts/product-balances")
@@ -148,8 +147,7 @@ public class AccountController {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
-            return history.productTransfers(userId, accountType, AccountHistoryRequestBinding.optionalAsset(asset),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+            return history.productTransfers(userId, accountType, AccountHistoryRequestBinding.optionalAsset(asset), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     @GetMapping("/api/v1/admin/accounts/balances")
@@ -167,8 +165,7 @@ public class AccountController {
             @RequestParam(value = "marginMode", required = false) String marginMode,
             @RequestParam(value = "positionSide", required = false) String positionSide) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return executeQuery(() -> accountService.position(userId, AccountInputBinding.instrument(instrumentId),
-                AccountInputBinding.marginMode(marginMode), AccountInputBinding.positionSide(positionSide)));
+        return executeQuery(() -> accountService.position(userId, AccountInputBinding.instrument(instrumentId), AccountInputBinding.marginMode(marginMode), AccountInputBinding.positionSide(positionSide)));
     }
     @GetMapping("/api/v1/accounts/product-ledger")
     public ProductLedgerQueryResponse userProductLedger(
@@ -201,8 +198,7 @@ public class AccountController {
             @RequestBody PositionModeUpdateRequest request,
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
-        return executeCommand(() -> commandGateway.updatePositionMode(
-                AccountInputBinding.positionMode(withProductLine(request, productLine(queryProductLine, headerProductLine)))));
+        return executeCommand(() -> commandGateway.updatePositionMode(AccountInputBinding.positionMode(withProductLine(request, productLine(queryProductLine, headerProductLine)))));
     }
     @GetMapping("/api/v1/admin/accounts/ledger")
     public AccountLedgerQueryResponse accountLedger(
@@ -242,8 +238,7 @@ public class AccountController {
         long userId = GatewayUserIdentity.requireHeaderUserId(headerUserId);
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
-            return history.productTransfers(userId, accountType, AccountHistoryRequestBinding.optionalAsset(asset),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+            return history.productTransfers(userId, accountType, AccountHistoryRequestBinding.optionalAsset(asset), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     @GetMapping("/api/v1/accounts/balances")
@@ -263,8 +258,7 @@ public class AccountController {
             @RequestParam(value = "marginMode", required = false) String marginMode,
             @RequestParam(value = "positionSide", required = false) String positionSide) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return executeQuery(() -> accountService.position(userId, AccountInputBinding.instrument(instrumentId),
-                AccountInputBinding.marginMode(marginMode), AccountInputBinding.positionSide(positionSide)));
+        return executeQuery(() -> accountService.position(userId, AccountInputBinding.instrument(instrumentId), AccountInputBinding.marginMode(marginMode), AccountInputBinding.positionSide(positionSide)));
     }
     @GetMapping("/api/v1/accounts/balance")
     public BalanceResponse balance(
@@ -297,16 +291,12 @@ public class AccountController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
     private static <T> T executeQuery(Supplier<T> action) {
         try {
             return action.get();
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     private static PositionModeUpdateRequest withProductLine(PositionModeUpdateRequest request, ProductLine productLine) {
         if (request == null || request.productLine() != null || productLine == null) { return request; }

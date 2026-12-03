@@ -57,9 +57,7 @@ public class OrderAdminService {
         int canceledCount = (int) results.stream().filter(AdminCancelOrderResult::cancelRequested).count();
         return new AdminCancelOrdersResponse(selected.size(), canceledCount, selected.size() - canceledCount, results);
     }
-    public AdminCancelOrdersPreviewResponse adminCancelPreview(Long userId, String instrumentId, int limit) {
-        return adminCancelPreview(userId, instrumentId, limit, null);
-    }
+    public AdminCancelOrdersPreviewResponse adminCancelPreview(Long userId, String instrumentId, int limit) { return adminCancelPreview(userId, instrumentId, limit, null); }
     public AdminCancelOrdersPreviewResponse adminCancelPreview(Long userId, String instrumentId, int limit, ProductLine productLine) {
         Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
@@ -84,12 +82,9 @@ public class OrderAdminService {
         String normalizedInstrumentId = OrderService.normalizeInstrumentId(instrumentId);
         List<OrderResponse> selected = orderQueryService.lifecycleOpenOrders(normalizedInstrumentId, limit);
         List<CancelOrderRequest> requests = selected.stream().map(order -> new CancelOrderRequest(order.userId(), order.orderId())).toList();
-        return (int) orderService.cancelOrderChunks(requests).stream()
-                .filter(item -> item.success() && item.order() != null && cancelSucceeded(item.order().status())).count();
+        return (int) orderService.cancelOrderChunks(requests).stream().filter(item -> item.success() && item.order() != null && cancelSucceeded(item.order().status())).count();
     }
-    public boolean hasLifecycleActiveOrders(String instrumentId) {
-        return !orderQueryService.lifecycleOpenOrders(OrderService.normalizeInstrumentId(instrumentId), 1).isEmpty();
-    }
+    public boolean hasLifecycleActiveOrders(String instrumentId) { return !orderQueryService.lifecycleOpenOrders(OrderService.normalizeInstrumentId(instrumentId), 1).isEmpty(); }
     private static String adminCancelReason(String reason) {
         if (Guards.isBlank(reason)) { return "admin cancel"; }
         String normalized = reason.trim();

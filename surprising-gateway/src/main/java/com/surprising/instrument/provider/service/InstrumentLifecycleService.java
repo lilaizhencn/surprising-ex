@@ -14,8 +14,7 @@ public class InstrumentLifecycleService {
     private final InstrumentService instrumentService;
     private final InstrumentLifecycleReadinessService readinessService;
     private final InstrumentProperties properties;
-    public InstrumentLifecycleService(InstrumentStorageService storageService, InstrumentService instrumentService,
-                                      InstrumentLifecycleReadinessService readinessService, InstrumentProperties properties) {
+    public InstrumentLifecycleService(InstrumentStorageService storageService, InstrumentService instrumentService, InstrumentLifecycleReadinessService readinessService, InstrumentProperties properties) {
         this.storageService = storageService;
         this.instrumentService = instrumentService;
         this.readinessService = readinessService;
@@ -40,8 +39,7 @@ public class InstrumentLifecycleService {
     private void closeSettledContracts(Instant now, int batchSize) {
         for (InstrumentResponse instrument : storageService.settlingContractsDue(now, batchSize)) {
             try {
-                if (!readinessService.isReady(
-                        instrument.contractType().productLine(), Integer.toString(instrument.instrumentId()), instrument.lastChangeId())) { continue; }
+                if (!readinessService.isReady(instrument.contractType().productLine(), Integer.toString(instrument.instrumentId()), instrument.lastChangeId())) { continue; }
                 // 结算价必须由唯一的人工/内部确认入口固化；定时任务只能推进到 SETTLING，
                 // 不能自行猜测结算价后关闭合约或发布不可逆资金事件。
                 log.info("Settling instrument is ready for settlement price confirmation: symbol={} version={}", instrument.symbol(), instrument.changeId());

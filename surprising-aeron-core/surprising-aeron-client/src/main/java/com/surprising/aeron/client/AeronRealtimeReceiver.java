@@ -2,8 +2,7 @@ package com.surprising.aeron.client;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
-import io.aeron.Aeron;
-import io.aeron.FragmentAssembler;
+import io.aeron.*;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 import java.util.concurrent.atomic.*;
@@ -30,9 +29,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     private final LongAdder handlerFailures = new LongAdder();
     private final LongAdder transportFailures = new LongAdder();
     private final AtomicLong nextDiagnosticNanos = new AtomicLong();
-    public AeronRealtimeReceiver(String directory, String channel, int streamId, Consumer<RealtimeFrame> handler) {
-        this(directory, channel, streamId, handler, null);
-    }
+    public AeronRealtimeReceiver(String directory, String channel, int streamId, Consumer<RealtimeFrame> handler) { this(directory, channel, streamId, handler, null); }
     public AeronRealtimeReceiver(String directory, String channel, int streamId, Consumer<RealtimeFrame> handler, Consumer<Failure> failureHandler) {
         this.handler = Objects.requireNonNull(handler, "handler");
         this.failureHandler = failureHandler;
@@ -80,9 +77,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                     transportReady = false;
                 }
             }
-        } finally {
-            transportReady = false;
-        }
+        } finally { transportReady = false; }
     }
     public boolean ready() { return running && transportReady && !recoveryRequired; }
     public boolean recoveryRequired() { return recoveryRequired; }
@@ -116,8 +111,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
         long now = System.nanoTime();
         long next = nextDiagnosticNanos.get();
         if ((next == 0 || now >= next) && nextDiagnosticNanos.compareAndSet(next, now + 5_000_000_000L)) {
-            String stack = java.util.Arrays.stream(failure.getStackTrace()).limit(8)
-                    .map(StackTraceElement::toString).collect(java.util.stream.Collectors.joining(" <- "));
+            String stack = java.util.Arrays.stream(failure.getStackTrace()).limit(8).map(StackTraceElement::toString).collect(java.util.stream.Collectors.joining(" <- "));
             LOG.log(System.Logger.Level.WARNING, "Realtime failure " + context + "; cause=" + failure.getClass().getSimpleName() + "; at=" + stack);
         }
     }

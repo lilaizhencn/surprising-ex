@@ -46,19 +46,15 @@ public class CustodyWithdrawalService {
     private final AssetConfigurationService assets;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private final CustodyWithdrawalWebhookHandler webhookHandler;
-    public CustodyWithdrawalService(GatewayProperties properties, CustodyWithdrawalRepository repository,
-                                    CustodyWithdrawalStateService states, CustodyWalletClient walletClient,
+    public CustodyWithdrawalService(GatewayProperties properties, CustodyWithdrawalRepository repository, CustodyWithdrawalStateService states, CustodyWalletClient walletClient,
                                     GatewayProductServices products, WithdrawalValuationClient valuationClient,
-                                    CustodyWithdrawalRefundService refundService, CustodyWithdrawalReconciliationService reconciliationService,
-                                    ObjectMapper objectMapper, AssetConfigurationService assets) {
+                                    CustodyWithdrawalRefundService refundService, CustodyWithdrawalReconciliationService reconciliationService, ObjectMapper objectMapper, AssetConfigurationService assets) {
         this(properties, repository, states, walletClient, products, valuationClient, refundService, reconciliationService, objectMapper, assets, null, null);
     }
     @Autowired
-    public CustodyWithdrawalService(GatewayProperties properties, CustodyWithdrawalRepository repository,
-                                    CustodyWithdrawalStateService states, CustodyWalletClient walletClient,
+    public CustodyWithdrawalService(GatewayProperties properties, CustodyWithdrawalRepository repository, CustodyWithdrawalStateService states, CustodyWalletClient walletClient,
                                     GatewayProductServices products, WithdrawalValuationClient valuationClient,
-                                    CustodyWithdrawalRefundService refundService, CustodyWithdrawalReconciliationService reconciliationService,
-                                    ObjectMapper objectMapper, AssetConfigurationService assets,
+                                    CustodyWithdrawalRefundService refundService, CustodyWithdrawalReconciliationService reconciliationService, ObjectMapper objectMapper, AssetConfigurationService assets,
                                     EmergencyWithdrawalCircuitBreaker circuitBreaker, CustodyWithdrawalWebhookHandler webhookHandler) {
         this.properties = properties;
         this.assets = assets;
@@ -84,8 +80,7 @@ public class CustodyWithdrawalService {
         String requestHash = sha256(canonical(objectMapper, request));
         WithdrawalRecord existing = repository.findByUserAndIdempotency(userId, normalizedKey);
         if (existing != null) { requireSameRequest(existing, requestHash); return response(existing); }
-        var quote = assets.withdrawalQuote(request.assetSymbol().trim().toUpperCase(Locale.ROOT),
-                request.chain().trim().toUpperCase(Locale.ROOT), request.amount().trim());
+        var quote = assets.withdrawalQuote(request.assetSymbol().trim().toUpperCase(Locale.ROOT), request.chain().trim().toUpperCase(Locale.ROOT), request.amount().trim());
         if (request.networkRevision() == null || request.networkRevision() != quote.networkRevision())
             throw new IllegalArgumentException("withdrawal fees or limits changed; request a new quote before confirming");
         var routeOpt = assets.findRoute(quote.asset(), quote.chain());
@@ -103,23 +98,17 @@ public class CustodyWithdrawalService {
             }
         }
         String externalRef = "custody-wallet-withdrawal:" + sha256(userId + ":" + normalizedKey).substring(0, 32);
-        var normalized = new WithdrawalRequest(null, quote.chain(), quote.asset(),
-                request.toAddress().trim(), quote.amount(), request.externalReference(), request.networkRevision());
-        WithdrawalRecord record = states.createOrGet(new CustodyWithdrawalModels.CreateRequest(
-                userId, normalizedKey, requestHash, quote.chain(), quote.asset(), null, normalized.toAddress(),
-                quote.amount(), quote.amountUnits(), usdtValue, externalRef, externalRef,
-                payload(objectMapper, normalized, externalRef), requiresApproval, dailyLimitUsdt,
-                new CustodyWithdrawalModels.FeeSnapshot(quote.fee(), quote.feeUnits(), quote.receivedAmount(),
-                        quote.receivedUnits(), quote.networkId(), quote.networkRevision()), "TENANT_POOL")).record();
+        var normalized = new WithdrawalRequest(null, quote.chain(), quote.asset(), request.toAddress().trim(), quote.amount(), request.externalReference(), request.networkRevision());
+        WithdrawalRecord record = states.createOrGet(new CustodyWithdrawalModels.CreateRequest(userId, normalizedKey, requestHash, quote.chain(), quote.asset(), null, normalized.toAddress(),
+                quote.amount(), quote.amountUnits(), usdtValue, externalRef, externalRef, payload(objectMapper, normalized, externalRef), requiresApproval, dailyLimitUsdt,
+                new CustodyWithdrawalModels.FeeSnapshot(quote.fee(), quote.feeUnits(), quote.receivedAmount(), quote.receivedUnits(), quote.networkId(), quote.networkRevision()), "TENANT_POOL")).record();
         return ("PENDING_APPROVAL".equals(record.status()) || terminal(record.status())) ? response(record) : continueSubmission(record);
     }
     private static void validateDestinationAddress(String regex, String address, String chain) {
         if (regex.isBlank()) return;
         try {
             Guards.rejectIf(!Pattern.compile(regex).matcher(address).matches(), "invalid withdrawal destination address format for " + chain);
-        } catch (PatternSyntaxException ex) {
-            throw new IllegalStateException("invalid addressRegex configured for withdrawal chain " + chain, ex);
-        }
+        } catch (PatternSyntaxException ex) { throw new IllegalStateException("invalid addressRegex configured for withdrawal chain " + chain, ex); }
     }
     public WithdrawalResponse replay(long userId, String key, WithdrawalRequest request) {
         validateInput(userId, key, request);
@@ -128,9 +117,7 @@ public class CustodyWithdrawalService {
         requireSameRequest(existing, sha256(canonical(objectMapper, request)));
         return response(existing);
     }
-    private void requireSameRequest(WithdrawalRecord existing, String hash) {
-        Guards.rejectIf(!existing.requestHash().equals(hash), "idempotency key was reused with a different withdrawal request");
-    }
+    private void requireSameRequest(WithdrawalRecord existing, String hash) { Guards.rejectIf(!existing.requestHash().equals(hash), "idempotency key was reused with a different withdrawal request"); }
     public WithdrawalResponse submission(long userId, String reference) {
         if (userId <= 0 || reference == null || !reference.matches("[A-Za-z0-9._:-]{8,128}"))
             throw new IllegalArgumentException("withdrawal reference is invalid");
@@ -140,15 +127,11 @@ public class CustodyWithdrawalService {
     public WithdrawalResponse approve(UUID withdrawalId, long adminUserId, String adminUsername, String reason) {
         return continueSubmission(states.approve(withdrawalId, adminUserId, adminUsername, reason));
     }
-    public WithdrawalResponse reject(UUID withdrawalId, long adminUserId, String adminUsername, String reason) {
-        return response(states.reject(withdrawalId, adminUserId, adminUsername, reason));
-    }
+    public WithdrawalResponse reject(UUID withdrawalId, long adminUserId, String adminUsername, String reason) { return response(states.reject(withdrawalId, adminUserId, adminUsername, reason)); }
     public WithdrawalResponse retry(UUID withdrawalId, long adminUserId, String adminUsername, String reason) {
         return continueSubmission(states.recordAdminRetry(withdrawalId, adminUserId, adminUsername, reason));
     }
-    public List<Map<String, Object>> adminList(String status, int limit) {
-        return repository.list(status, limit).stream().map(CustodyWithdrawalService::adminRow).toList();
-    }
+    public List<Map<String, Object>> adminList(String status, int limit) { return repository.list(status, limit).stream().map(CustodyWithdrawalService::adminRow).toList(); }
     private static Map<String, Object> adminRow(WithdrawalRecord r) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("withdrawalId", r.withdrawalId()); row.put("userId", r.userId()); row.put("idempotencyKey", r.idempotencyKey());
@@ -190,16 +173,14 @@ public class CustodyWithdrawalService {
     }
     private static boolean matchesHistoryRow(WithdrawalRecord r, Map<String, Object> row) {
         String walletId = stringValue(row.get("withdrawalId"), stringValue(row.get("id"), null));
-        return (r.walletWithdrawalId() != null && r.walletWithdrawalId().equals(walletId))
-                || (r.externalReference().equals(row.get("externalReference")) && matchesPayload(r, row));
+        return (r.walletWithdrawalId() != null && r.walletWithdrawalId().equals(walletId)) || (r.externalReference().equals(row.get("externalReference")) && matchesPayload(r, row));
     }
     private static Instant historyTime(Object value) {
         if (value instanceof Instant instant) return instant;
         try { return Instant.parse(String.valueOf(value)); } catch (DateTimeParseException ex) { return Instant.MIN; }
     }
     public void reconcileFailedWithdrawals() {
-        var claimed = repository.claimRecoverable(properties.getWithdrawal().getFailureReconciliationDelay(),
-                properties.getCustodyWallet().getRequestTimeout().plusSeconds(30), 50);
+        var claimed = repository.claimRecoverable(properties.getWithdrawal().getFailureReconciliationDelay(), properties.getCustodyWallet().getRequestTimeout().plusSeconds(30), 50);
         for (WithdrawalRecord record : claimed) {
             try {
                 if (RECONCILE_STATUSES.contains(record.status())) reconciliationService.reconcile(record);
@@ -236,8 +217,7 @@ public class CustodyWithdrawalService {
             throw new WithdrawalUnknownException("custody wallet withdrawal status is unknown", ex);
         }
         String walletWithdrawalId = walletResponse == null ? null : stringValue(walletResponse.get("withdrawalId"), stringValue(walletResponse.get("id"), null));
-        String walletExtRef = walletResponse == null ? null
-                : stringValue(walletResponse.get("externalReference"), stringValue(walletResponse.get("external_reference"), null));
+        String walletExtRef = walletResponse == null ? null : stringValue(walletResponse.get("externalReference"), stringValue(walletResponse.get("external_reference"), null));
         if (walletWithdrawalId == null || !record.externalReference().equals(walletExtRef) || !matchesPayload(record, walletResponse)) {
             WithdrawalResponse advanced = markUnknownOrRecover(withdrawalId, () -> states.markBroadcastUnknown(withdrawalId, json(objectMapper, walletResponse),
                     "custody wallet response identity does not match local withdrawal", null));
@@ -266,10 +246,8 @@ public class CustodyWithdrawalService {
         WithdrawalRecord current = repository.find(withdrawalId);
         return current != null && ADVANCED_OUTCOMES.contains(current.status()) ? response(current) : null;
     }
-    @Transactional
-    public void handleWebhook(String eventType, Map<String, Object> event) { webhookHandler.handleWebhook(eventType, event); }
-    @Transactional
-    public void handleWebhook(String providerEventId, String eventType, Map<String, Object> event) {
+    @Transactional public void handleWebhook(String eventType, Map<String, Object> event) { webhookHandler.handleWebhook(eventType, event); }
+    @Transactional public void handleWebhook(String providerEventId, String eventType, Map<String, Object> event) {
         webhookHandler.handleWebhook(providerEventId, eventType, event);
     }
     private void debit(WithdrawalRecord record) {
@@ -300,8 +278,7 @@ public class CustodyWithdrawalService {
             throw new WithdrawalUnknownException("withdrawal refund status is unknown", ex);
         }
     }
-    public record WithdrawalRequest(UUID custodyAddressId, String chain, String assetSymbol, String toAddress,
-                                    String amount, String externalReference, Long networkRevision) {}
+    public record WithdrawalRequest(UUID custodyAddressId, String chain, String assetSymbol, String toAddress, String amount, String externalReference, Long networkRevision) {}
     public record WithdrawalResponse(UUID withdrawalId, String status, String walletWithdrawalId, BigDecimal usdtValue,
                                      Instant createdAt, Instant updatedAt, String amount, String fee, String receivedAmount, long networkRevision) {}
     public static class WithdrawalRejectedException extends IllegalStateException {

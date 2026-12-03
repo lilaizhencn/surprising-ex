@@ -6,9 +6,9 @@ import com.surprising.websocket.api.model.SubscriptionTopic;
 import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import com.surprising.websocket.provider.model.*;
+import com.surprising.websocket.provider.model.WsProviderModels.*;
 import com.surprising.websocket.provider.session.ClientConnection;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -143,13 +143,9 @@ public class SubscriptionRegistry {
         if (!hasSubscribers(topic)) return;
         String encoded = encode(WsServerMessage.event(topic, payload, eventTime));
         sendEncoded(topic, encoded, null);
-        if (!topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
-            sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), encoded, null);
-        }
+        if (!topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) { sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), encoded, null); }
     }
-    public boolean hasDepthSubscribers(com.surprising.product.api.ProductLine productLine, String instrumentId) {
-        return depthFanout.hasSubscribers(productLine, instrumentId);
-    }
+    public boolean hasDepthSubscribers(com.surprising.product.api.ProductLine productLine, String instrumentId) { return depthFanout.hasSubscribers(productLine, instrumentId); }
     public void publishDepth(SubscriptionTopic topic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
         depthFanout.publishDepth(topic, book, version, entityId, eventTime);
     }
@@ -187,23 +183,13 @@ public class SubscriptionRegistry {
     }
     public int subscriberCount(SubscriptionTopic topic) { return subscribers.getOrDefault(topic, Set.of()).size(); }
     public int activeConnectionCount() { return sessions.size(); }
-    public long authenticatedConnectionCount() {
-        return sessions.values().stream().filter(connection -> connection.authenticatedUserId() != null).count();
-    }
+    public long authenticatedConnectionCount() { return sessions.values().stream().filter(connection -> connection.authenticatedUserId() != null).count(); }
     public long anonymousConnectionCount() { return activeConnectionCount() - authenticatedConnectionCount(); }
-    public long totalSubscriptionCount() {
-        return sessionTopics.values().stream().mapToLong(Set::size).sum();
-    }
+    public long totalSubscriptionCount() { return sessionTopics.values().stream().mapToLong(Set::size).sum(); }
     public int uniqueTopicCount() { return subscribers.size(); }
-    public int maxSubscriptionsPerSession() {
-        return sessionTopics.values().stream().mapToInt(Set::size).max().orElse(0);
-    }
-    public int queuedMessageCount() {
-        return sessions.values().stream().mapToInt(ClientConnection::queuedMessages).sum();
-    }
-    public int queueCapacity() {
-        return sessions.values().stream().mapToInt(ClientConnection::queueCapacity).sum();
-    }
+    public int maxSubscriptionsPerSession() { return sessionTopics.values().stream().mapToInt(Set::size).max().orElse(0); }
+    public int queuedMessageCount() { return sessions.values().stream().mapToInt(ClientConnection::queuedMessages).sum(); }
+    public int queueCapacity() { return sessions.values().stream().mapToInt(ClientConnection::queueCapacity).sum(); }
     public long backpressureRejectionCount() { return backpressureRejections.sum(); }
     public List<ChannelMetric> channelMetrics() {
         Map<WsChannel, ChannelAccumulator> metrics = new EnumMap<>(WsChannel.class);
@@ -218,34 +204,25 @@ public class SubscriptionRegistry {
         return rows;
     }
     private void registerMeters(MeterRegistry meterRegistry) {
-        Gauge.builder("surprising.websocket.connections.active", this, SubscriptionRegistry::activeConnectionCount)
-                .description("Active WebSocket client connections on this node").register(meterRegistry);
+        Gauge.builder("surprising.websocket.connections.active", this, SubscriptionRegistry::activeConnectionCount).description("Active WebSocket client connections on this node").register(meterRegistry);
         Gauge.builder("surprising.websocket.connections.authenticated", this, SubscriptionRegistry::authenticatedConnectionCount)
                 .description("Authenticated WebSocket client connections on this node").register(meterRegistry);
-        Gauge.builder("surprising.websocket.subscriptions.active", this, SubscriptionRegistry::totalSubscriptionCount)
-                .description("Active WebSocket subscriptions on this node").register(meterRegistry);
-        Gauge.builder("surprising.websocket.topics.active", this, SubscriptionRegistry::uniqueTopicCount)
-                .description("Unique subscribed WebSocket topics on this node").register(meterRegistry);
-        Gauge.builder("surprising.websocket.queue.depth", this, SubscriptionRegistry::queuedMessageCount)
-                .description("Queued WebSocket messages across active sessions").register(meterRegistry);
-        Gauge.builder("surprising.websocket.queue.capacity", this, SubscriptionRegistry::queueCapacity)
-                .description("Bounded WebSocket queue capacity across active sessions").register(meterRegistry);
+        Gauge.builder("surprising.websocket.subscriptions.active", this, SubscriptionRegistry::totalSubscriptionCount).description("Active WebSocket subscriptions on this node").register(meterRegistry);
+        Gauge.builder("surprising.websocket.topics.active", this, SubscriptionRegistry::uniqueTopicCount).description("Unique subscribed WebSocket topics on this node").register(meterRegistry);
+        Gauge.builder("surprising.websocket.queue.depth", this, SubscriptionRegistry::queuedMessageCount).description("Queued WebSocket messages across active sessions").register(meterRegistry);
+        Gauge.builder("surprising.websocket.queue.capacity", this, SubscriptionRegistry::queueCapacity).description("Bounded WebSocket queue capacity across active sessions").register(meterRegistry);
         Gauge.builder("surprising.websocket.fanout.batches", fanoutBatches, LongAdder::sum).description("WebSocket 批量 fanout 次数").register(meterRegistry);
         Gauge.builder("surprising.websocket.fanout.messages", fanoutMessages, LongAdder::sum).description("WebSocket fanout 消息数").register(meterRegistry);
-        Gauge.builder("surprising.websocket.backpressure.rejections", backpressureRejections, LongAdder::sum).description("WebSocket 背压导致的连接拒绝次数")
-                .register(meterRegistry);
+        Gauge.builder("surprising.websocket.backpressure.rejections", backpressureRejections, LongAdder::sum).description("WebSocket 背压导致的连接拒绝次数").register(meterRegistry);
     }
     private String encode(WsServerMessage message) { return objectMapper.writeValueAsString(message); }
     public boolean hasSubscribers(SubscriptionTopic topic) {
         if (subscriberCount(topic) > 0) return true;
-        return !topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())
-                && subscriberCount(topic.withInstrumentId(SubscriptionTopic.WILDCARD)) > 0;
+        return !topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId()) && subscriberCount(topic.withInstrumentId(SubscriptionTopic.WILDCARD)) > 0;
     }
     private void fanout(SubscriptionTopic topic, List<String> messages) {
         sendEncoded(topic, null, messages);
-        if (!topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
-            sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), null, messages);
-        }
+        if (!topic.channel().isPublicChannel() && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) { sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), null, messages); }
     }
     private void sendEncoded(SubscriptionTopic subscription, String singleMessage, List<String> messages) {
         Set<ClientConnection> connections = subscribers.get(subscription);
@@ -286,8 +263,7 @@ public class SubscriptionRegistry {
         private int subscriberCount;
     }
     public WebSocketAdminMetrics metrics(String adminUserId, String adminUsername) {
-        return new WebSocketAdminMetrics(java.time.Instant.now(), adminUserId, adminUsername,
-                activeConnectionCount(), authenticatedConnectionCount(), anonymousConnectionCount(),
+        return new WebSocketAdminMetrics(java.time.Instant.now(), adminUserId, adminUsername, activeConnectionCount(), authenticatedConnectionCount(), anonymousConnectionCount(),
                 totalSubscriptionCount(), uniqueTopicCount(), maxSubscriptionsPerSession(), channelMetrics());
     }
 }

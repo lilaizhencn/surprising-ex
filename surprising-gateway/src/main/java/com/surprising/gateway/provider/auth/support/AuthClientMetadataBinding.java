@@ -27,9 +27,7 @@ public class AuthClientMetadataBinding {
         this.limits = limits;
         this.limitRequests = limitRequests;
     }
-    private static HttpServletRequest currentRequest() {
-        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes s ? s.getRequest() : null;
-    }
+    private static HttpServletRequest currentRequest() { return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes s ? s.getRequest() : null; }
     public JwtPrincipal cachedBearer(String authorization) {
         HttpServletRequest req = currentRequest();
         return req != null && req.getAttribute(BEARER) instanceof VerifiedBearer c && c.authorization().equals(authorization) ? c.principal() : null;

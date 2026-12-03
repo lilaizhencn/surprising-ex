@@ -45,8 +45,7 @@ public final class ProductTransferService {
         validate(command);
         Instant startedAt = Instant.now();
         var op = operation(command);
-        var debitFailure = runStep(op, command, startedAt, ProductTransferStatus.FAILED, "SOURCE_DEBIT_REJECTED",
-                ProductTransferStatus.PENDING, "SOURCE_DEBIT_UNKNOWN", () -> {
+        var debitFailure = runStep(op, command, startedAt, ProductTransferStatus.FAILED, "SOURCE_DEBIT_REJECTED", ProductTransferStatus.PENDING, "SOURCE_DEBIT_UNKNOWN", () -> {
                     products.requireEnabled(op.sourceProductLine());
                     products.requireEnabled(op.targetProductLine());
                     products.service(op.sourceProductLine(), AccountCommandGateway.class).transferOut(op);
@@ -75,21 +74,17 @@ public final class ProductTransferService {
         return processed;
     }
     private ProductTransferResult forward(ProductTransferOperationRequest op, ProductTransferCommand command, Instant startedAt) {
-        var creditFailure = runStep(op, command, startedAt, ProductTransferStatus.SOURCE_DEBITED, "TARGET_CREDIT_PENDING",
-                ProductTransferStatus.SOURCE_DEBITED, "TARGET_CREDIT_PENDING", () -> {
+        var creditFailure = runStep(op, command, startedAt, ProductTransferStatus.SOURCE_DEBITED, "TARGET_CREDIT_PENDING", ProductTransferStatus.SOURCE_DEBITED, "TARGET_CREDIT_PENDING", () -> {
                     products.requireEnabled(op.sourceProductLine());
                     products.requireEnabled(op.targetProductLine());
                     products.service(op.targetProductLine(), AccountCommandGateway.class).transferIn(op);
                 });
         if (creditFailure != null) return creditFailure;
-        var completeFailure = runStep(op, command, startedAt, ProductTransferStatus.SOURCE_DEBITED, "SOURCE_COMPLETION_PENDING",
-                ProductTransferStatus.SOURCE_DEBITED, "SOURCE_COMPLETION_PENDING",
+        var completeFailure = runStep(op, command, startedAt, ProductTransferStatus.SOURCE_DEBITED, "SOURCE_COMPLETION_PENDING", ProductTransferStatus.SOURCE_DEBITED, "SOURCE_COMPLETION_PENDING",
                 () -> products.service(op.sourceProductLine(), AccountCommandGateway.class).completeTransfer(op));
-        return completeFailure != null ? completeFailure
-                : ProductTransferResult.from(op.transferId(), command, ProductTransferStatus.COMPLETED, null, null, startedAt);
+        return completeFailure != null ? completeFailure : ProductTransferResult.from(op.transferId(), command, ProductTransferStatus.COMPLETED, null, null, startedAt);
     }
-    private ProductTransferResult runStep(ProductTransferOperationRequest op, ProductTransferCommand cmd, Instant startedAt,
-                                          ProductTransferStatus rejectStatus, String rejectCode,
+    private ProductTransferResult runStep(ProductTransferOperationRequest op, ProductTransferCommand cmd, Instant startedAt, ProductTransferStatus rejectStatus, String rejectCode,
                                           ProductTransferStatus unknownStatus, String unknownCode, Runnable action) {
         try { action.run(); return null; }
         catch (AccountCommandRejectedException ex) { return ProductTransferResult.from(op.transferId(), cmd, rejectStatus, rejectCode, ex.errorCode(), startedAt); }
@@ -99,8 +94,7 @@ public final class ProductTransferService {
     private ProductTransferOperationRequest operation(ProductTransferCommand c) {
         ProductLine src = productLine(c.sourceAccountType()), tgt = productLine(c.targetAccountType());
         Guards.rejectIf(src == tgt && c.userId() == c.recipientUserId(), "source and target are the same account");
-        return new ProductTransferOperationRequest(transferId(c.userId(), c.idempotencyKey()), c.userId(), src, tgt,
-                c.sourceAccountType(), c.targetAccountType(), c.asset().trim().toUpperCase(Locale.ROOT),
+        return new ProductTransferOperationRequest(transferId(c.userId(), c.idempotencyKey()), c.userId(), src, tgt, c.sourceAccountType(), c.targetAccountType(), c.asset().trim().toUpperCase(Locale.ROOT),
                 c.amountUnits(), c.referenceId().trim(), c.reason() == null ? "" : c.reason().trim(), c.recipientUserId());
     }
     private static ProductTransferCommand command(ProductTransferOperationRequest op) {
@@ -113,8 +107,7 @@ public final class ProductTransferService {
         return value == 0 ? 1 : value;
     }
     static ProductLine productLine(AccountType accountType) {
-        return accountType == AccountType.FUNDING ? ProductLine.SPOT
-                : accountType.productLine().orElseThrow(() -> new IllegalArgumentException("unsupported account type: " + accountType));
+        return accountType == AccountType.FUNDING ? ProductLine.SPOT : accountType.productLine().orElseThrow(() -> new IllegalArgumentException("unsupported account type: " + accountType));
     }
     private static void validate(ProductTransferCommand command) {
         Guards.rejectIf(command == null || command.userId() <= 0 || command.recipientUserId() <= 0, "userId is required");

@@ -4,6 +4,7 @@ import com.surprising.gateway.provider.telegram.bot.broadcast.TelegramBroadcastR
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.handler.*;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramUpdateDispatcher;
 import org.junit.jupiter.api.BeforeEach;

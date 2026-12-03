@@ -18,21 +18,17 @@ public class ComplianceAmlCaseRepository {
             new AdminCursorPage.SortSpec("createdAt", "created_at", "case_id", false));
     private final JpaSqlOperations jdbcTemplate;
     public ComplianceAmlCaseRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public List<AmlCase> find(Long userId, String status, int limit) {
-        return findPage(userId, status, new AuthPageQuery(limit, null, AuthPageQuery.Order.UPDATED_DESC)).items();
-    }
+    public List<AmlCase> find(Long userId, String status, int limit) { return findPage(userId, status, new AuthPageQuery(limit, null, AuthPageQuery.Order.UPDATED_DESC)).items(); }
     public AdminCursorPage.CursorPage<AmlCase> findPage(Long userId, String status, AuthPageQuery pageQuery) {
         var sort = AuthCursorQueries.resolveSort(SORTS, pageQuery);
         Function<AmlCase, Instant> ts = "createdAt".equals(sort.field()) ? AmlCase::createdAt : AmlCase::updatedAt;
-        return AuthCursorQueries.query(jdbcTemplate,
-                "SELECT " + COLS + " FROM gateway_user_aml_cases WHERE (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR status = ?)",
+        return AuthCursorQueries.query(jdbcTemplate, "SELECT " + COLS + " FROM gateway_user_aml_cases WHERE (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR status = ?)",
                 sort, pageQuery.after(), pageQuery.limit(), AmlCase.class, ts, AmlCase::caseId, userId, userId, status, status);
     }
     public AmlCase create(long userId, long adminUserId, AmlCaseCreateRequest request, Instant now) {
         return jdbcTemplate.queryForObject(
                 "INSERT INTO gateway_user_aml_cases (user_id, status, risk_score, source, summary, assigned_admin_user_id, created_by_user_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING " + COLS,
-                AmlCase.class, userId, request.status(), request.riskScore(), request.source(), request.summary(),
-                request.assignedAdminUserId(), adminUserId, now, now);
+                AmlCase.class, userId, request.status(), request.riskScore(), request.source(), request.summary(), request.assignedAdminUserId(), adminUserId, now, now);
     }
     public Optional<AmlCase> updateStatus(long caseId, long adminUserId, String status, Integer riskScore, Instant closedAt, Instant now) {
         return jdbcTemplate.queryOptional(

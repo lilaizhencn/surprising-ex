@@ -18,8 +18,7 @@ public class PortfolioIncomeFlowRepository {
                     Long transfer = JpaSqlOperations.getNullableLong(rs, "transfer_id");
                     return new Flow(ProductLine.valueOf(rs.getString("product_line")), rs.getLong("cluster_position"),
                             rs.getLong("occurred_at_epoch_ms"), rs.getString("asset"), rs.getBigDecimal("amount_units").toBigIntegerExact(),
-                            transfer, transfer == null ? null : ProductLine.valueOf(rs.getString("source_product_line")),
-                            transfer == null ? null : ProductLine.valueOf(rs.getString("target_product_line")),
+                            transfer, transfer == null ? null : ProductLine.valueOf(rs.getString("source_product_line")), transfer == null ? null : ProductLine.valueOf(rs.getString("target_product_line")),
                             rs.getLong("source_user_id"), rs.getLong("target_user_id"), rs.getObject("command_id").toString());
                 }, userId, opening, userId, userId);
     }

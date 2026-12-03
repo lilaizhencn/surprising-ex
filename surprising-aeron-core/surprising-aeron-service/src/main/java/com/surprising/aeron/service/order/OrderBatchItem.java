@@ -24,12 +24,8 @@ final class OrderBatchItem {
     private exchange.core2.core.common.MatcherResult executionSlot;
     private com.surprising.aeron.service.order.Order orderCheckCopy;
     private com.surprising.aeron.service.order.Order resultCopy;
-    void captureAdmittedOrder(com.surprising.aeron.service.order.Order order) {
-        admittedOrder = order == null ? null : (orderCheckCopy = order.copyIntoCommandSlot(orderCheckCopy));
-    }
-    void captureResultOrder(com.surprising.aeron.service.order.Order order) {
-        resultOrder = order == null ? null : (resultCopy = order.copyIntoCommandSlot(resultCopy));
-    }
+    void captureAdmittedOrder(com.surprising.aeron.service.order.Order order) { admittedOrder = order == null ? null : (orderCheckCopy = order.copyIntoCommandSlot(orderCheckCopy)); }
+    void captureResultOrder(com.surprising.aeron.service.order.Order order) { resultOrder = order == null ? null : (resultCopy = order.copyIntoCommandSlot(resultCopy)); }
     int captureExecutions(List<MatcherEvent> events) {
         if (events.isEmpty()) { executionEvents = List.of(); return 0; }
         if (executionSlot == null) executionSlot = exchange.core2.core.common.MatcherResult.commandSlot();
@@ -49,9 +45,7 @@ final class OrderBatchItem {
     com.surprising.aeron.service.order.Order realtimeTakerOrder;
     com.surprising.aeron.service.order.Order admittedOrder;
     String cancelSymbol;
-    OrderBatchItem(long orderId, long originalOrderId, long replacementOrderId, Object command) {
-        initialize(orderId, originalOrderId, replacementOrderId, command);
-    }
+    OrderBatchItem(long orderId, long originalOrderId, long replacementOrderId, Object command) { initialize(orderId, originalOrderId, replacementOrderId, command); }
     void initialize(long orderId, long originalOrderId, long replacementOrderId, Object command) {
         this.orderId = orderId;
         this.originalOrderId = originalOrderId;

@@ -23,8 +23,7 @@ public class C2cConversationService {
                              C2cProfileRepository profiles,C2cRelationRepository relations,GatewayUserRepository users) {
         this.conversations=conversations;this.reads=reads;this.orders=orders;this.profiles=profiles;this.relations=relations;this.users=users;
     }
-    @Transactional
-    public Map<String,Object> start(long user,UUID orderId,Long target) {
+    @Transactional public Map<String,Object> start(long user,UUID orderId,Long target) {
         long other;
         if(orderId!=null) {
             var order=orders.get(orderId,false);C2cOrderService.requireParticipant(user,order);
@@ -63,8 +62,7 @@ public class C2cConversationService {
     private void requireNotBlocked(long user,long peer) { if(relations.blockedEitherDirection(user,peer)) throw C2cProblem.forbidden("当前不能向对方发送消息"); }
     public Map<String,Object> list(long user,String search,int limit,int offset) {
         var values=conversations.page(user,search,limit+1,offset);
-        return Map.of("items",values.stream().limit(limit).map(value -> view(user,value)).toList(),
-                "hasMore",values.size()>limit,"serverTime",Instant.now().toString());
+        return Map.of("items",values.stream().limit(limit).map(value -> view(user,value)).toList(), "hasMore",values.size()>limit,"serverTime",Instant.now().toString());
     }
     public Map<String,Object> view(long user,C2cConversation conversation) {
         requireParticipant(user,conversation);
@@ -79,12 +77,9 @@ public class C2cConversationService {
                 "hasAttachment",last.attachment(),"createdAt",last.createdAt().toString()));
         result.put("unreadCount",Long.toString(inbox.unread()));
         var order=inbox.order();
-        if(order!=null) result.put("order",Map.of("orderId",order.id().toString(),"status",order.status().name(),
-                "fiatAmount",order.fiatAmount().toPlainString(),"price",order.price().toPlainString()));
+        if(order!=null) result.put("order",Map.of("orderId",order.id().toString(),"status",order.status().name(), "fiatAmount",order.fiatAmount().toPlainString(),"price",order.price().toPlainString()));
         return result;
     }
-    private static void requireParticipant(long user,C2cConversation conversation) {
-        if(user!=conversation.low() && user!=conversation.high()) throw C2cProblem.forbidden("无权访问此会话");
-    }
+    private static void requireParticipant(long user,C2cConversation conversation) { if(user!=conversation.low() && user!=conversation.high()) throw C2cProblem.forbidden("无权访问此会话"); }
     public String signal(long user) {return conversations.signal(user);}
 }

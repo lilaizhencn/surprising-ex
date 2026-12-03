@@ -15,7 +15,6 @@ public class PublicTradeEventMapper {
         MarkPriceEncoding encoding = encodingService.currentEncoding(event.instrumentId());
         return new PerpTradeEvent(event.instrumentId(), event.tradeId(), event.sequence(), event.eventTime(),
                 PublicTradeDecimals.toDecimal(event.priceTicks(), encoding.priceTickUnits(), encoding.quoteScaleUnits()),
-                PublicTradeDecimals.toDecimal(event.quantitySteps(), encoding.quantityStepUnits(), encoding.baseScaleUnits()),
-                event.takerSide() == null ? null : event.takerSide().name());
+                PublicTradeDecimals.toDecimal(event.quantitySteps(), encoding.quantityStepUnits(), encoding.baseScaleUnits()), event.takerSide() == null ? null : event.takerSide().name());
     }
 }

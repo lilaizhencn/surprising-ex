@@ -30,11 +30,9 @@ public final class RealtimeFrameCodec {
         return output.array();
     }
     public static byte[] encode(RealtimeFrame frame) {
-        return encode(frame.productLine(), frame.kind(), frame.userId(), frame.sequence(), frame.ordinal(),
-                frame.timestamp(), frame.snapshotId(), frame.instrumentId(), frame.entityId(), frame.payloadUnsafe());
+        return encode(frame.productLine(), frame.kind(), frame.userId(), frame.sequence(), frame.ordinal(), frame.timestamp(), frame.snapshotId(), frame.instrumentId(), frame.entityId(), frame.payloadUnsafe());
     }
-    public static byte[] encode(ProductLine productLine, RealtimeFrame.Kind kind, long userId, long sequence,
-                                int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, byte[] payload) {
+    public static byte[] encode(ProductLine productLine, RealtimeFrame.Kind kind, long userId, long sequence, int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, byte[] payload) {
         int length = validatedLength(productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, payload);
         ByteBuffer b = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
         writeFrame(b, productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, payload);
@@ -57,9 +55,7 @@ public final class RealtimeFrameCodec {
         try {
             writeFrame(target, frame.productLine(), frame.kind(), frame.userId(), frame.sequence(),
                     frame.ordinal(), frame.timestamp(), frame.snapshotId(), frame.instrumentId(), frame.entityId(), frame.payloadUnsafe());
-        } finally {
-            target.order(previousOrder);
-        }
+        } finally { target.order(previousOrder); }
         return length;
     }
     private static int validatedLength(ProductLine productLine, RealtimeFrame.Kind kind, long userId, long sequence,
@@ -73,16 +69,14 @@ public final class RealtimeFrameCodec {
     }
     private static ByteBuffer beginFrame(ProductLine productLine, RealtimeFrame.Kind kind, long userId, long sequence,
                                          int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, int payloadLength) {
-        int len = Math.addExact(64, Math.addExact(CoreStateQueryCodec.utf8Length(symbolValue),
-                Math.addExact(CoreStateQueryCodec.utf8Length(entityId), payloadLength)));
+        int len = Math.addExact(64, Math.addExact(CoreStateQueryCodec.utf8Length(symbolValue), Math.addExact(CoreStateQueryCodec.utf8Length(entityId), payloadLength)));
         ByteBuffer b = ByteBuffer.allocate(len).order(ByteOrder.LITTLE_ENDIAN);
         writeHeader(b, productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId);
         return b.putInt(payloadLength);
     }
     private static void writeHeader(ByteBuffer b, ProductLine productLine, RealtimeFrame.Kind kind, long userId,
                                     long sequence, int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId) {
-        b.putInt(MAGIC).putInt(1).putInt(productLine.ordinal()).putInt(kind.ordinal())
-                .putLong(userId).putLong(sequence).putInt(ordinal).putLong(timestamp).putLong(snapshotId);
+        b.putInt(MAGIC).putInt(1).putInt(productLine.ordinal()).putInt(kind.ordinal()).putLong(userId).putLong(sequence).putInt(ordinal).putLong(timestamp).putLong(snapshotId);
         CoreStateQueryCodec.putText(b, symbolValue, true, 128);
         CoreStateQueryCodec.putText(b, entityId, true, 256);
     }
@@ -95,25 +89,20 @@ public final class RealtimeFrameCodec {
                                            int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, long value) {
         return beginFrame(productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, Long.BYTES).putLong(value).array();
     }
-    public static byte[] encodeTradePayload(ProductLine productLine, long sequence, int ordinal, long timestamp,
-                                            long snapshotId, String symbolValue, String entityId,
+    public static byte[] encodeTradePayload(ProductLine productLine, long sequence, int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId,
                                             long price, long quantity, long matcherSequence, byte takerSideOrdinal) {
         return beginFrame(productLine, RealtimeFrame.Kind.TRADE, 0L, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, 25)
                 .putLong(price).putLong(quantity).putLong(matcherSequence).put(takerSideOrdinal).array();
     }
-    public static byte[] encodeExecutionPayload(ProductLine productLine, long userId, long sequence, int ordinal,
-                                                long timestamp, long snapshotId, String symbolValue, String entityId,
+    public static byte[] encodeExecutionPayload(ProductLine productLine, long userId, long sequence, int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId,
                                                 long orderId, long price, long quantity, byte sideOrdinal, boolean maker) {
         return beginFrame(productLine, RealtimeFrame.Kind.EXECUTION, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, 26)
                 .putLong(orderId).putLong(price).putLong(quantity).put(sideOrdinal).put((byte) (maker ? 1 : 0)).array();
     }
-    public static byte[] encodeRiskPayload(ProductLine productLine, long userId, long sequence, int ordinal,
-                                           long timestamp, long snapshotId, String symbolValue, String entityId,
-                                           long priceSequence, long equity, long unrealizedPnl, long maintenanceMargin,
-                                           long marginRatioPpm, byte positionSideOrdinal, byte statusOrdinal) {
+    public static byte[] encodeRiskPayload(ProductLine productLine, long userId, long sequence, int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId,
+                                           long priceSequence, long equity, long unrealizedPnl, long maintenanceMargin, long marginRatioPpm, byte positionSideOrdinal, byte statusOrdinal) {
         return beginFrame(productLine, RealtimeFrame.Kind.RISK, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, 42)
-                .putLong(priceSequence).putLong(equity).putLong(unrealizedPnl).putLong(maintenanceMargin)
-                .putLong(marginRatioPpm).put(positionSideOrdinal).put(statusOrdinal).array();
+                .putLong(priceSequence).putLong(equity).putLong(unrealizedPnl).putLong(maintenanceMargin).putLong(marginRatioPpm).put(positionSideOrdinal).put(statusOrdinal).array();
     }
     public static RealtimeFrame decode(byte[] bytes) {
         CoreGuards.rejectIf(bytes == null, "invalid realtime frame size");
@@ -135,9 +124,7 @@ public final class RealtimeFrameCodec {
             byte[] payload = get(b, MAX_FRAME_BYTES);
             CoreGuards.rejectIf(b.hasRemaining(), "trailing realtime bytes");
             return new RealtimeFrame(PRODUCTS[product], KINDS[kind], user, sequence, ordinal, time, snapshot, instrumentId, entity, payload);
-        } catch (java.nio.BufferUnderflowException e) {
-            throw new IllegalArgumentException("truncated realtime frame", e);
-        }
+        } catch (java.nio.BufferUnderflowException e) { throw new IllegalArgumentException("truncated realtime frame", e); }
     }
     private static String text(ByteBuffer b, int max) {
         int n = fieldLength(b, max);

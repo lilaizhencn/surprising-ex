@@ -11,8 +11,7 @@ import org.springframework.stereotype.Repository;
 public class PushOutboxRepository {
     private final JpaSqlOperations jdbcTemplate;
     public PushOutboxRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public boolean enqueue(UUID pushId, long userId, String deviceToken, String platform, String category,
-                           String title, String body, String route, String routeParams, String idempotencyKey, Instant now) {
+    public boolean enqueue(UUID pushId, long userId, String deviceToken, String platform, String category, String title, String body, String route, String routeParams, String idempotencyKey, Instant now) {
         return jdbcTemplate.update("""
                 INSERT INTO gateway_push_notification_outbox (
                     push_id, user_id, device_token, platform, category, title, body, route, route_params,
@@ -35,14 +34,9 @@ public class PushOutboxRepository {
                           outbox.idempotency_key, outbox.created_at, outbox.sent_at""", PushOutboxItem.class, now, limit);
     }
 
-    public void markSent(UUID pushId, Instant now) {
-        jdbcTemplate.update("UPDATE gateway_push_notification_outbox SET status = 'SENT', sent_at = ? WHERE push_id = ?", now, pushId);
-    }
+    public void markSent(UUID pushId, Instant now) { jdbcTemplate.update("UPDATE gateway_push_notification_outbox SET status = 'SENT', sent_at = ? WHERE push_id = ?", now, pushId); }
     public void markFailed(UUID pushId, Instant nextAttempt, String error, boolean permanent) {
-        jdbcTemplate.update("UPDATE gateway_push_notification_outbox SET status = ?, next_attempt_at = ?, last_error = ? WHERE push_id = ?",
-                permanent ? "FAILED" : "PENDING", nextAttempt, error, pushId);
+        jdbcTemplate.update("UPDATE gateway_push_notification_outbox SET status = ?, next_attempt_at = ?, last_error = ? WHERE push_id = ?", permanent ? "FAILED" : "PENDING", nextAttempt, error, pushId);
     }
-    public int deleteSentBefore(Instant before) {
-        return jdbcTemplate.update("DELETE FROM gateway_push_notification_outbox WHERE status = 'SENT' AND sent_at < ?", before);
-    }
+    public int deleteSentBefore(Instant before) { return jdbcTemplate.update("DELETE FROM gateway_push_notification_outbox WHERE status = 'SENT' AND sent_at < ?", before); }
 }

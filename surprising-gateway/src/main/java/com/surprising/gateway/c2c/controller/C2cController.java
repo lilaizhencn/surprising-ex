@@ -55,8 +55,7 @@ public class C2cController {
         access.requireNewTrading();
         var viewer=authorization==null?null:access.user(authorization);
         requirePage(limit,offset,50,"筛选或分页参数无效");
-        require(minCompleted>=0 && minCompleted<=1000000 && minCompletionRate>=0 && minCompletionRate<=100
-                && maxPaymentSeconds>=60 && maxPaymentSeconds<=3600 && (merchantId==null || merchantId>0),"筛选或分页参数无效");
+        require(minCompleted>=0 && minCompleted<=1000000 && minCompletionRate>=0 && minCompletionRate<=100 && maxPaymentSeconds>=60 && maxPaymentSeconds<=3600 && (merchantId==null || merchantId>0),"筛选或分页参数无效");
         require(methodCode==null || methodCode.matches("[A-Z][A-Z0-9_]{0,31}"),"收款方式格式无效");
         var parsedAmount=Guards.isBlank(amount)?null:C2cMoney.decimal(amount);
         return queries.offers(new C2cOfferFilter(marketId,side(side),parsedAmount,methodCode,merchantId,vipOnly,minCompleted,
@@ -127,9 +126,7 @@ public class C2cController {
                 marketId,choice(C2cUserOrderFilter.Side.class,side,"订单查询条件无效"),orderId,limit,offset));
     }
     @GetMapping("/orders/{id}")
-    public Map<String,Object> order(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id) {
-        return queries.order(access.user(authorization).userId(),id);
-    }
+    public Map<String,Object> order(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id) { return queries.order(access.user(authorization).userId(),id); }
     @PostMapping("/orders/{id}/paid")
     public Map<String,Object> paid(@RequestHeader(value="Authorization",required=false) String authorization,@PathVariable UUID id,@RequestBody PaidRequest request) {
         var user=access.user(authorization);orders.paid(user,id,request.proofId());return queries.order(user.userId(),id);
@@ -171,10 +168,8 @@ public class C2cController {
     @PostMapping("/payment-accounts")
     public Map<String,Object> savePaymentAccount(@RequestHeader(value="Authorization",required=false) String authorization,@RequestBody PaymentSave request) {
         var user=access.user(authorization);var d=request.details();
-        require(request.fiat()!=null && request.fiat().matches("[A-Z]{3,8}") && request.methodCode()!=null
-                && request.methodCode().matches("[A-Z][A-Z0-9_]{0,31}") && d!=null
-                && d.holderName()!=null && d.holderName().trim().length()>=2 && d.holderName().length()<=80
-                && d.accountNumber()!=null && d.accountNumber().trim().length()>=3 && d.accountNumber().length()<=128
+        require(request.fiat()!=null && request.fiat().matches("[A-Z]{3,8}") && request.methodCode()!=null && request.methodCode().matches("[A-Z][A-Z0-9_]{0,31}") && d!=null
+                && d.holderName()!=null && d.holderName().trim().length()>=2 && d.holderName().length()<=80 && d.accountNumber()!=null && d.accountNumber().trim().length()>=3 && d.accountNumber().length()<=128
                 && (d.bankName()==null || d.bankName().length()<=120),"收款资料不完整");
         var codes=C2cVerification.orEmpty(request.verification());
         return C2cViews.paymentAccount(payments.saveVerified(user,request.accountId(),version(request.revision(),true,"版本必须为十进制字符串"),
@@ -191,8 +186,7 @@ public class C2cController {
         var price=C2cMoney.decimal(request.price());var quantity=C2cMoney.decimal(request.quantity());
         var low=C2cMoney.decimal(request.minFiat());var high=C2cMoney.decimal(request.maxFiat());
         require(price.scale()<=18 && low.compareTo(high)<=0 && request.minCompleted()>=0 && request.minCompleted()<=1000000
-                && (request.terms()==null || request.terms().length()<=2000) && request.paymentWindowSeconds()>=60
-                && request.paymentWindowSeconds()<=3600,"广告价格、限额或交易条件无效");
+                && (request.terms()==null || request.terms().length()<=2000) && request.paymentWindowSeconds()>=60 && request.paymentWindowSeconds()<=3600,"广告价格、限额或交易条件无效");
         require((request.methodCodes()==null || request.methodCodes().stream().noneMatch(Objects::isNull))
                 && (request.paymentAccountIds()==null || request.paymentAccountIds().stream().noneMatch(Objects::isNull)),"收付款方式不完整");
         var methods=request.methodCodes()==null?List.<String>of():request.methodCodes().stream().distinct().sorted().toList();
@@ -200,8 +194,7 @@ public class C2cController {
         require(!methods.isEmpty() && methods.size()<=8 && methods.stream().allMatch(v->v.matches("[A-Z][A-Z0-9_]{0,31}")),"请选择收付款方式");
         require(side!=C2cAdPublish.Side.SELL || (!accounts.isEmpty() && accounts.size()<=8),"请选择已审核的收款账号");
         require(side!=C2cAdPublish.Side.BUY || accounts.isEmpty(),"买入广告由出售方选择本人收款账号");
-        return new C2cAdPublish(request.marketId(),side,price,quantity,low,high,methods,accounts,request.paymentWindowSeconds(),
-                request.terms()==null?"":request.terms().trim(),request.minCompleted());
+        return new C2cAdPublish(request.marketId(),side,price,quantity,low,high,methods,accounts,request.paymentWindowSeconds(), request.terms()==null?"":request.terms().trim(),request.minCompleted());
     }
     private static void requireKey(String key) { require(key!=null && key.matches("[A-Za-z0-9_-]{16,80}"),"请提供稳定的原请求标识"); }
     private static void requireIdentity(String key,String kind,String hash) {

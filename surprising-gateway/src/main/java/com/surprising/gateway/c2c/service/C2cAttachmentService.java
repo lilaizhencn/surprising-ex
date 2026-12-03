@@ -76,8 +76,7 @@ public class C2cAttachmentService {
             var previous=attachments.find(id).orElse(null);
             if(previous!=null) {
                 if(previous.user()!=user) throw C2cProblem.forbidden("无权访问此文件");
-                if(!Objects.equals(order,previous.order()) || !Objects.equals(conversation,previous.conversation())
-                        || !purpose.equals(previous.purpose()) || !safeName.equals(previous.name())
+                if(!Objects.equals(order,previous.order()) || !Objects.equals(conversation,previous.conversation()) || !purpose.equals(previous.purpose()) || !safeName.equals(previous.name())
                         || !mime.equals(previous.mime()) || bytes!=previous.bytes() || !hash.equals(previous.sha256()))
                     throw C2cProblem.conflict("上传请求已用于其他文件，请保留原请求查询结果");
                 return previous;

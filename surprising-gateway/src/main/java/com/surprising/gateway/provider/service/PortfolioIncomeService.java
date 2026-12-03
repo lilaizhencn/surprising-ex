@@ -6,8 +6,7 @@ import com.surprising.gateway.provider.repository.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.PortfolioIncomePeriod;
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.BigInteger;
+import java.math.*;
 import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,12 +22,10 @@ public class PortfolioIncomeService {
     private final AssetRepository assets;
     private final Clock clock;
     @Autowired
-    public PortfolioIncomeService(PortfolioIncomeCutoffRepository cutoffs, PortfolioIncomeFlowRepository flows,
-                                  PortfolioIncomeSpotPriceRepository prices, AssetRepository assets) {
+    public PortfolioIncomeService(PortfolioIncomeCutoffRepository cutoffs, PortfolioIncomeFlowRepository flows, PortfolioIncomeSpotPriceRepository prices, AssetRepository assets) {
         this(cutoffs, flows, prices, assets, Clock.systemUTC());
     }
-    PortfolioIncomeService(PortfolioIncomeCutoffRepository cutoffs, PortfolioIncomeFlowRepository flows,
-                           PortfolioIncomeSpotPriceRepository prices, AssetRepository assets, Clock clock) {
+    PortfolioIncomeService(PortfolioIncomeCutoffRepository cutoffs, PortfolioIncomeFlowRepository flows, PortfolioIncomeSpotPriceRepository prices, AssetRepository assets, Clock clock) {
         this.cutoffs = cutoffs;
         this.flows = flows;
         this.prices = prices;
@@ -60,8 +57,7 @@ public class PortfolioIncomeService {
         long selected = -1;
         BigDecimal current = null;
         for (long candidate : candidates) {
-            if (candidate < data.opening() || data.now() - candidate > 120_000
-                    || scope.stream().anyMatch(product -> cut(data, product, candidate) == null)) continue;
+            if (candidate < data.opening() || data.now() - candidate > 120_000 || scope.stream().anyMatch(product -> cut(data, product, candidate) == null)) continue;
             selected = candidate;
             break;
         }
@@ -86,15 +82,13 @@ public class PortfolioIncomeService {
             var before = cut(data, flow.product(), data.opening());
             var after = cut(data, flow.product(), selected);
             if (flow.position() <= before.position() || flow.position() > after.position()) continue;
-            if (flow.time() < data.opening() || flow.time() >= selected)
-                return unavailable("HISTORY_UNAVAILABLE", current, selected);
+            if (flow.time() < data.opening() || flow.time() >= selected) return unavailable("HISTORY_UNAVAILABLE", current, selected);
             BigDecimal value = value(flow.asset(), flow.units(), flow.time(), selected, data);
             if (value == null) return unavailable("PRICE_UNAVAILABLE", current, selected);
             external.add(new DailyIncomeCalculator.ExternalFlow(flow.product() + ":" + flow.commandId(), Instant.ofEpochMilli(flow.time()), value));
         }
         var income = DailyIncomeCalculator.calculate(Instant.ofEpochMilli(data.opening()), Instant.ofEpochMilli(selected), initial, current, external);
-        return new Income(true, "AVAILABLE", decimal(income.amount()), decimal(income.percent()), decimal(current),
-                decimal(initial), Instant.ofEpochMilli(selected));
+        return new Income(true, "AVAILABLE", decimal(income.amount()), decimal(income.percent()), decimal(current), decimal(initial), Instant.ofEpochMilli(selected));
     }
     private boolean reconciled(Set<ProductLine> scope, long time, Data data) {
         var net = new HashMap<String, BigInteger>();
@@ -107,8 +101,7 @@ public class PortfolioIncomeService {
         return net.values().stream().allMatch(amount -> amount.signum() == 0);
     }
     private static boolean internal(Flow flow, Set<ProductLine> scope, long user) {
-        return flow.transferId() != null && flow.sourceUser() == user && flow.targetUser() == user
-                && scope.contains(flow.sourceProduct()) && scope.contains(flow.targetProduct());
+        return flow.transferId() != null && flow.sourceUser() == user && flow.targetUser() == user && scope.contains(flow.sourceProduct()) && scope.contains(flow.targetProduct());
     }
     private BigDecimal equity(Set<ProductLine> scope, long time, Data data) {
         BigDecimal total = BigDecimal.ZERO;
@@ -134,8 +127,7 @@ public class PortfolioIncomeService {
             var key = new RateKey(asset, priceTime, spot == null ? -1 : spot.position());
             rate = data.rates().computeIfAbsent(key, ignored -> spotPrice(asset, priceTime, spot).flatMap(price -> {
                 if (!validScale(price.quoteScaleUnits())) return Optional.empty();
-                return Optional.of(BigDecimal.valueOf(price.ticks()).multiply(BigDecimal.valueOf(price.tickUnits()))
-                        .divide(BigDecimal.valueOf(price.quoteScaleUnits())));
+                return Optional.of(BigDecimal.valueOf(price.ticks()).multiply(BigDecimal.valueOf(price.tickUnits())).divide(BigDecimal.valueOf(price.quoteScaleUnits())));
             })).orElse(null);
         }
         return rate == null ? null : new BigDecimal(units).divide(BigDecimal.valueOf(scale)).multiply(rate);
@@ -169,8 +161,7 @@ public class PortfolioIncomeService {
         };
     }
     private record RateKey(String asset, long time, long position) {}
-    private record Data(long user, long opening, long now, Map<ProductLine, NavigableMap<Long, Cut>> cuts,
-                        List<Flow> flows, Map<String, Long> scales, Map<RateKey, Optional<BigDecimal>> rates) {}
+    private record Data(long user, long opening, long now, Map<ProductLine, NavigableMap<Long, Cut>> cuts, List<Flow> flows, Map<String, Long> scales, Map<RateKey, Optional<BigDecimal>> rates) {}
     public record Income(boolean available, String status, String amountUsdt, String percent, String currentEquityUsdt, String openingEquityUsdt, Instant asOf) {}
     public record Summary(String currency, String timeZone, Instant periodStart, Instant generatedAt, Map<String, Income> groups) {}
 }

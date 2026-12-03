@@ -17,9 +17,7 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap;
 public final class PositionUserIndex {
     private Thread businessOwner;
     void bindBusinessOwner(Thread thread) { businessOwner = thread; }
-    private void assertBusinessOwner() {
-        CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
-    }
+    private void assertBusinessOwner() { CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread"); }
     // 按 Lane 保持整数用户列表有序， 在线续扫用二分查后继，避免每次复制装箱 TreeSet 或线性遍历哈希集合。
     private final LaneTopology topology;
     private final Map<String, LongArrayList[]> usersBySymbol = new HashMap<>();
@@ -72,8 +70,7 @@ public final class PositionUserIndex {
         return index == users.size() ? 0 : users.get(index);
     }
     void apply(Position.IndexValue previous, Position.IndexValue current) {
-        applyRoutes(previous == null ? 0 : previous.userId(), previous == null ? null : previous.instrumentId(),
-                current == null ? 0 : current.userId(), current == null ? null : current.instrumentId());
+        applyRoutes(previous == null ? 0 : previous.userId(), previous == null ? null : previous.instrumentId(), current == null ? 0 : current.userId(), current == null ? null : current.instrumentId());
     }
     void applyRoutes(long previousUser, String previousSymbol, long currentUser, String currentSymbol) {
         assertBusinessOwner();

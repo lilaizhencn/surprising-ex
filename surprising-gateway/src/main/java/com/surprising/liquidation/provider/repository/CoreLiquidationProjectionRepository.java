@@ -18,8 +18,7 @@ public class CoreLiquidationProjectionRepository {
             rs.getLong("liquidation_id"), rs.getLong("user_id"), rs.getString("instrument_id"), rs.getString("asset"),
             CoreMarginMode.valueOf(rs.getString("margin_mode")), CorePositionSide.valueOf(rs.getString("position_side")),
             rs.getLong("signed_quantity_steps"), rs.getLong("close_quantity_steps"), rs.getLong("execution_price_ticks"),
-            rs.getLong("liquidation_fee_rate_ppm"), rs.getLong("liquidation_fee_units"), rs.getString("status"),
-            Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms")));
+            rs.getLong("liquidation_fee_rate_ppm"), rs.getLong("liquidation_fee_units"), rs.getString("status"), Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms")));
     private final JpaSqlOperations jdbcTemplate;
     public CoreLiquidationProjectionRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public ProjectionPage page(String productLine, Long userId, int limit, String cursor, String sort) {

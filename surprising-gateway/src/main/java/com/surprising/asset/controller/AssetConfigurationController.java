@@ -63,12 +63,9 @@ public class AssetConfigurationController {
     }
     private long requireWrite(String authorization, HttpServletRequest request, byte[] body) {
         try {
-            return approvals.requireWrite(authorization, "admin.wallet.write", "gateway-admin",
-                    new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvals.approvalHeaderName())),
+            return approvals.requireWrite(authorization, "admin.wallet.write", "gateway-admin", new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvals.approvalHeaderName())),
                             request.getMethod(), request.getRequestURI(), request.getQueryString()), body).userId();
-        } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
-        }
+        } catch (AdminApprovalRequiredException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }
     }
     private <T> T execute(java.util.function.Supplier<T> action) {
         try {
@@ -89,8 +86,7 @@ public class AssetConfigurationController {
         requireText(request.asset(), "asset", 20);
         if (!request.asset().matches("[A-Z0-9]{2,20}")) throw new IllegalArgumentException("invalid asset code");
         requireText(request.displayName(), "displayName", 100);
-        if (request.logoUrl() == null || request.logoUrl().length() > 500 || !(request.logoUrl().isEmpty() || request.logoUrl().startsWith("/assets/")
-                || request.logoUrl().startsWith("/api/")
+        if (request.logoUrl() == null || request.logoUrl().length() > 500 || !(request.logoUrl().isEmpty() || request.logoUrl().startsWith("/assets/") || request.logoUrl().startsWith("/api/")
                 || request.logoUrl().startsWith("https://"))) {
             throw new IllegalArgumentException("logoUrl must be an asset/media path or HTTPS URL");
         }
@@ -122,7 +118,5 @@ public class AssetConfigurationController {
         Guards.rejectIf(request.specialTips() != null && request.specialTips().length() > 500, "specialTips length must not exceed 500");
         return request;
     }
-    private static void requireText(String value, String field, int max) {
-        Guards.rejectIf(Guards.isBlank(value) || value.length() > max || !value.equals(value.trim()), "invalid " + field);
-    }
+    private static void requireText(String value, String field, int max) { Guards.rejectIf(Guards.isBlank(value) || value.length() > max || !value.equals(value.trim()), "invalid " + field); }
 }

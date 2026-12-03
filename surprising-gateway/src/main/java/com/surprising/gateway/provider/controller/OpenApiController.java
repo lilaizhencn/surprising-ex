@@ -15,8 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 public class OpenApiController {
-    private static final Set<String> MARKET_PATHS = Set.of("/ping", "/time", "/exchangeInfo", "/depth",
-            "/account", "/account/status", "/openOrders", "/allOrders", "/order", "/ticker/bookTicker");
+    private static final Set<String> MARKET_PATHS = Set.of("/ping", "/time", "/exchangeInfo", "/depth", "/account", "/account/status", "/openOrders", "/allOrders", "/order", "/ticker/bookTicker");
     private static final Set<String> ACCOUNT_PATHS = Set.of("/sapi/v1/account/status", "/sapi/v1/asset/transfer",
             "/sapi/v1/capital/deposit/address", "/sapi/v1/capital/deposit/hisrec", "/sapi/v1/capital/config/getall",
             "/sapi/v1/capital/withdraw/history", "/sapi/v1/capital/withdraw/apply", "/sapi/v1/capital/withdraw/quote");
@@ -28,8 +27,7 @@ public class OpenApiController {
     private final OpenTradingApiService tradingApi;
     private final OpenCapitalApiService capitalApi;
     @Autowired
-    public OpenApiController(GatewayProperties properties, OpenApiSupport support, OpenMarketApiService marketApi,
-                             OpenTradingApiService tradingApi, OpenCapitalApiService capitalApi) {
+    public OpenApiController(GatewayProperties properties, OpenApiSupport support, OpenMarketApiService marketApi, OpenTradingApiService tradingApi, OpenCapitalApiService capitalApi) {
         this.properties = properties;
         this.support = support;
         this.marketApi = marketApi;

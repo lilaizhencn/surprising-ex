@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.http.*;
 import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,9 +16,7 @@ public class VeriffKycProvider implements KycProvider {
     private final GatewayProperties properties;
     private final ObjectMapper mapper;
     private final HttpClient http;
-    public VeriffKycProvider(GatewayProperties properties, ObjectMapper mapper) {
-        this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
-    }
+    public VeriffKycProvider(GatewayProperties properties, ObjectMapper mapper) { this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()); }
     @Autowired
     public VeriffKycProvider(GatewayProperties properties, ObjectMapper mapper, HttpClient http) {
         this.properties = properties;
@@ -40,8 +36,7 @@ public class VeriffKycProvider implements KycProvider {
             if (Guards.hasText(veriff.getCallbackUrl())) verification.put("callback", veriff.getCallbackUrl());
             byte[] payload = mapper.writeValueAsBytes(Map.of("verification", verification));
             HttpRequest req = HttpRequest.newBuilder(URI.create(veriff.getBaseUrl() + "/v1/sessions")).timeout(Duration.ofSeconds(15))
-                    .header("X-AUTH-CLIENT", veriff.getApiKey()).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
+                    .header("X-AUTH-CLIENT", veriff.getApiKey()).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
             HttpResponse<byte[]> response = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
             Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "Veriff returned HTTP " + response.statusCode());
             JsonNode root = mapper.readTree(response.body()).path("verification");

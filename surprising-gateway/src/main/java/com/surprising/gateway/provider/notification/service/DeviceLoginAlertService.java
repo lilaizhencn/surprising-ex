@@ -6,8 +6,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
@@ -33,8 +32,7 @@ public class DeviceLoginAlertService {
     /**
      * 异步检测新登录是否属于新设备或异地 IP
      */
-    @Async
-    public void checkAndAlertNewDeviceLogin(long userId, String ipAddress, String userAgent) {
+    @Async public void checkAndAlertNewDeviceLogin(long userId, String ipAddress, String userAgent) {
         if (userId <= 0 || Guards.isBlank(ipAddress)) { return; }
         try {
             Instant thirtyDaysAgo = Instant.now().minus(30, ChronoUnit.DAYS);

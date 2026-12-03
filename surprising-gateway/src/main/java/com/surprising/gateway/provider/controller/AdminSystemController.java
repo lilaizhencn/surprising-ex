@@ -35,8 +35,6 @@ public class AdminSystemController {
             return action.get();
         } catch (AdminSystemUnauthorizedException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (AdminSystemForbiddenException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (AdminSystemForbiddenException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
 }

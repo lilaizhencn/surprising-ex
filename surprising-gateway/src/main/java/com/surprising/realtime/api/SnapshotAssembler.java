@@ -16,8 +16,7 @@ public final class SnapshotAssembler {
         }
         Pending p = pending.get(key);
         if (p == null) return List.of();
-        if (f.ordinal() != p.frames.size() || p.frames.size() >= MAX_PARTS || (p.bytes += f.payloadLength() + 448) > MAX_BYTES
-                || (!p.frames.isEmpty() && f.sequence() != p.frames.getFirst().sequence())) {
+        if (f.ordinal() != p.frames.size() || p.frames.size() >= MAX_PARTS || (p.bytes += f.payloadLength() + 448) > MAX_BYTES || (!p.frames.isEmpty() && f.sequence() != p.frames.getFirst().sequence())) {
             pending.remove(key);
             return List.of();
         }

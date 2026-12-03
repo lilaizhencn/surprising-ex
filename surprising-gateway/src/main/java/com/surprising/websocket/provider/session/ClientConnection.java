@@ -37,9 +37,7 @@ public class ClientConnection implements AutoCloseable {
         this.clientIp = session.clientIp();
         this.authenticatedUserId.set(authenticatedUserId);
     }
-    public ClientConnection(WsTransportSession session, Long authenticatedUserId, int ignoredOutboundQueueCapacity, Duration ignoredSendTimeout) {
-        this(session, authenticatedUserId);
-    }
+    public ClientConnection(WsTransportSession session, Long authenticatedUserId, int ignoredOutboundQueueCapacity, Duration ignoredSendTimeout) { this(session, authenticatedUserId); }
     public String id() { return session.id(); }
     public Long authenticatedUserId() { return authenticatedUserId.get(); }
     public String accessToken() { var current = authorization.get(); return current == null ? null : current.token(); }
@@ -157,8 +155,6 @@ public class ClientConnection implements AutoCloseable {
         authorization.set(null);
         try {
             if (session.isOpen()) { session.close(status == null ? WsCloseStatus.NORMAL : status); }
-        } finally {
-            closedCallback.run();
-        }
+        } finally { closedCallback.run(); }
     }
 }

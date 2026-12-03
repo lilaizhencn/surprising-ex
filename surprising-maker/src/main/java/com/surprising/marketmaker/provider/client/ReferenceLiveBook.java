@@ -17,9 +17,7 @@ final class ReferenceLiveBook {
         rwLock.readLock().lock();
         try {
             return bids.isEmpty() || asks.isEmpty();
-        } finally {
-            rwLock.readLock().unlock();
-        }
+        } finally { rwLock.readLock().unlock(); }
     }
     void replace(List<ReferenceOrderBookLevel> bidLevels, List<ReferenceOrderBookLevel> askLevels) {
         rwLock.writeLock().lock();
@@ -28,18 +26,14 @@ final class ReferenceLiveBook {
             asks.clear();
             putAll(bids, bidLevels);
             putAll(asks, askLevels);
-        } finally {
-            rwLock.writeLock().unlock();
-        }
+        } finally { rwLock.writeLock().unlock(); }
     }
     void applyDeltas(List<ReferenceOrderBookLevel> bidLevels, List<ReferenceOrderBookLevel> askLevels) {
         rwLock.writeLock().lock();
         try {
             applyDelta(bids, bidLevels);
             applyDelta(asks, askLevels);
-        } finally {
-            rwLock.writeLock().unlock();
-        }
+        } finally { rwLock.writeLock().unlock(); }
     }
     ReferenceOrderBookSnapshot snapshot(String source, String instrumentId, Instant receivedAt, int depthLevels) {
         rwLock.readLock().lock();
@@ -48,9 +42,7 @@ final class ReferenceLiveBook {
             List<ReferenceOrderBookLevel> askLevels = topLevels(asks, depthLevels);
             if (bidLevels.isEmpty() || askLevels.isEmpty()) { return null; }
             return new ReferenceOrderBookSnapshot(source, "WEBSOCKET", instrumentId, bidLevels, askLevels, receivedAt);
-        } finally {
-            rwLock.readLock().unlock();
-        }
+        } finally { rwLock.readLock().unlock(); }
     }
     private void putAll(NavigableMap<Long, Long> side, List<ReferenceOrderBookLevel> levels) {
         for (ReferenceOrderBookLevel level : levels) {

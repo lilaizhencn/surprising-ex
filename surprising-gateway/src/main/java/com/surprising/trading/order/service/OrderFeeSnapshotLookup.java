@@ -15,8 +15,7 @@ public class OrderFeeSnapshotLookup {
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache instrumentSnapshotCache;
     private final FeeScheduleSnapshotCache feeScheduleSnapshotCache;
-    public OrderFeeSnapshotLookup(TradingOrderProperties properties, InstrumentSnapshotCache instrumentSnapshotCache,
-                                  FeeScheduleSnapshotCache feeScheduleSnapshotCache) {
+    public OrderFeeSnapshotLookup(TradingOrderProperties properties, InstrumentSnapshotCache instrumentSnapshotCache, FeeScheduleSnapshotCache feeScheduleSnapshotCache) {
         this.properties = properties;
         this.instrumentSnapshotCache = instrumentSnapshotCache;
         this.feeScheduleSnapshotCache = feeScheduleSnapshotCache;

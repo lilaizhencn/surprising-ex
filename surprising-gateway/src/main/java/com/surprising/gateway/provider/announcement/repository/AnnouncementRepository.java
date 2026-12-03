@@ -31,8 +31,7 @@ public class AnnouncementRepository {
             """ + CLIENT_WHERE;
 
     private static final JpaSqlOperations.RowMapper<BaseRow> BASE_ROW = (rs, n) -> baseRow(rs);
-    private static final JpaSqlOperations.RowMapper<ClientRow> CLIENT_ROW = (rs, n) -> new ClientRow(
-            baseRow(rs), rs.getString("content_locale"), rs.getString("title"), rs.getString("summary"),
+    private static final JpaSqlOperations.RowMapper<ClientRow> CLIENT_ROW = (rs, n) -> new ClientRow(baseRow(rs), rs.getString("content_locale"), rs.getString("title"), rs.getString("summary"),
             rs.getString("body"), rs.getString("body_html"), JpaSqlOperations.toInstant(rs, "read_at"));
 
     private final JpaSqlOperations jdbc;
@@ -82,8 +81,7 @@ public class AnnouncementRepository {
     }
     private static BaseRow baseRow(ResultSet rs) throws SQLException {
         return new BaseRow(rs.getLong("announcement_id"), rs.getString("category"), rs.getString("status"),
-                rs.getInt("priority"), JpaSqlOperations.toInstant(rs, "starts_at"), JpaSqlOperations.toInstant(rs, "expires_at"),
-                rs.getLong("version"), rs.getLong("created_by"), rs.getLong("updated_by"),
+                rs.getInt("priority"), JpaSqlOperations.toInstant(rs, "starts_at"), JpaSqlOperations.toInstant(rs, "expires_at"), rs.getLong("version"), rs.getLong("created_by"), rs.getLong("updated_by"),
                 JpaSqlOperations.toInstant(rs, "created_at"), JpaSqlOperations.toInstant(rs, "updated_at"));
     }
     private static String blankToNull(String v) { return Guards.isBlank(v) ? null : v.trim(); }

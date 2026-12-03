@@ -22,12 +22,10 @@ public interface OrderResultTarget {
             long original = target.resultOriginalOrderId(i);
             if (!changes.orders().containsKey(id) && (original == 0 || !changes.orders().containsKey(original))) continue;
             Order order = lane.order(id);
-            if (target.includeTerminalAfterImage() && changes.orders().containsKey(id))
-                order = changes.orders().get(id);
+            if (target.includeTerminalAfterImage() && changes.orders().containsKey(id)) order = changes.orders().get(id);
             if (order == null && original > 0) {
                 order = lane.order(original);
-                if (target.includeTerminalAfterImage() && changes.orders().containsKey(original))
-                    order = changes.orders().get(original);
+                if (target.includeTerminalAfterImage() && changes.orders().containsKey(original)) order = changes.orders().get(original);
             }
             target.resultOrder(i, order, order == null ? null : identities.instrumentId(order.symbolId()));
         }

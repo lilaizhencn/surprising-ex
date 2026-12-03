@@ -1,6 +1,7 @@
 package com.surprising.adl.provider.repository;
 
 import com.surprising.adl.api.model.*;
+import com.surprising.adl.api.model.AdlModels.*;
 import com.surprising.adl.provider.model.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreAdlCandidateView;
 import com.surprising.jpa.JpaSqlOperations;
@@ -14,17 +15,14 @@ import org.springframework.stereotype.Repository;
 /** 仅负责 adl_events 表。 */
 @Repository
 public class AdlEventRepository {
-    private static final JpaSqlOperations.RowMapper<AdlEventResponse> ROW_MAPPER = (rs, rowNum) ->
-            new AdlEventResponse(rs.getLong("event_id"), rs.getLong("deficit_user_id"), rs.getLong("target_user_id"),
-                    rs.getString("asset"), rs.getString("instrument_id"), AdlSide.valueOf(rs.getString("target_side")),
-                    PositionSide.fromNullableDbValue(rs.getString("target_position_side")),
+    private static final JpaSqlOperations.RowMapper<AdlEventResponse> ROW_MAPPER = (rs, rowNum) -> new AdlEventResponse(rs.getLong("event_id"), rs.getLong("deficit_user_id"), rs.getLong("target_user_id"),
+                    rs.getString("asset"), rs.getString("instrument_id"), AdlSide.valueOf(rs.getString("target_side")), PositionSide.fromNullableDbValue(rs.getString("target_position_side")),
                     rs.getLong("closed_quantity_steps"), rs.getLong("entry_price_ticks"), rs.getLong("mark_price_ticks"),
                     rs.getLong("requested_deficit_units"), rs.getLong("realized_profit_units"), rs.getLong("covered_units"), rs.getLong("remaining_deficit_units"),
                     rs.getLong("priority_score_ppm"), rs.getString("reason"), rs.getTimestamp("created_at").toInstant());
     private final JpaSqlOperations jdbcTemplate;
     public AdlEventRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public void insertCompleted(long eventId, String accountType, CoreAdlLiquidationProjection liquidation,
-                                CoreAdlCandidateView candidate, long closeSteps, long realizedProfitUnits,
+    public void insertCompleted(long eventId, String accountType, CoreAdlLiquidationProjection liquidation, CoreAdlCandidateView candidate, long closeSteps, long realizedProfitUnits,
                                 long coveredUnits, long remainingDeficitUnits, Instant now) {
         int rows = jdbcTemplate.update("""
                 INSERT INTO adl_events (
@@ -33,8 +31,7 @@ public class AdlEventRepository {
                     requested_deficit_units, realized_profit_units, covered_units, remaining_deficit_units,
                     priority_score_ppm, reason, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AERON_ADL_COVERAGE', ?)
-                ON CONFLICT (event_id) DO NOTHING""", eventId, accountType, liquidation.userId(), candidate.userId(), liquidation.asset(),
-                candidate.instrumentId(), candidate.signedQuantitySteps() > 0 ? "LONG" : "SHORT",
+                ON CONFLICT (event_id) DO NOTHING""", eventId, accountType, liquidation.userId(), candidate.userId(), liquidation.asset(), candidate.instrumentId(), candidate.signedQuantitySteps() > 0 ? "LONG" : "SHORT",
                 candidate.positionSide(), closeSteps, candidate.entryPriceTicks(), candidate.markPriceTicks(),
                 liquidation.deficitUnits(), realizedProfitUnits, coveredUnits, remainingDeficitUnits, candidate.priorityScorePpm(), now);
         Guards.rejectStateIf(rows != 0 && rows != 1, "failed to write ADL event audit");
@@ -57,8 +54,7 @@ public class AdlEventRepository {
                    AND (CAST(? AS text) IS NULL OR deficit_user_id = ? OR target_user_id = ?)
                    AND (CAST(? AS text) IS NULL OR asset = ?)
                    AND (CAST(? AS text) IS NULL OR instrument_id = ?)
-                """ + AdminCursorPage.seekCondition(sortSpec, decodedCursor)
-                + " ORDER BY created_at %s, event_id %s LIMIT ?".formatted(sortSpec.directionSql(), sortSpec.directionSql());
+                """ + AdminCursorPage.seekCondition(sortSpec, decodedCursor) + " ORDER BY created_at %s, event_id %s LIMIT ?".formatted(sortSpec.directionSql(), sortSpec.directionSql());
         List<AdlEventResponse> rows = jdbcTemplate.query(sql, ROW_MAPPER, args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, AdlEventResponse::createdAt, AdlEventResponse::eventId);
     }

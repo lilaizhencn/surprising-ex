@@ -35,39 +35,33 @@ public class AdminAuthService {
         var page = repository.sessionsPage(userId, active, pageQuery);
         return new AdminSessionQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    @Transactional
-    public AdminSessionRevokeResponse revokeSession(String authorizationHeader, long sessionId) {
+    @Transactional public AdminSessionRevokeResponse revokeSession(String authorizationHeader, long sessionId) {
         authService.authenticateAdminBearer(authorizationHeader);
         Instant now = Instant.now();
         int revoked = repository.revokeSessionForAdmin(sessionId, now);
         return new AdminSessionRevokeResponse(revoked, now);
     }
-    @Transactional
-    public AdminSessionRevokeResponse revokeUserSessions(String authorizationHeader, long userId) {
+    @Transactional public AdminSessionRevokeResponse revokeUserSessions(String authorizationHeader, long userId) {
         authService.authenticateAdminBearer(authorizationHeader);
         repository.user(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
         Instant now = Instant.now();
         int revoked = repository.revokeUserSessions(userId, now);
         return new AdminSessionRevokeResponse(revoked, now);
     }
-    @Transactional
-    public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status) {
+    @Transactional public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status) {
         return updateUserStatus(authorizationHeader, userId, status, null, null);
     }
-    @Transactional
-    public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status, String reason, Instant frozenUntil) {
+    @Transactional public AuthenticatedUser updateUserStatus(String authorizationHeader, long userId, String status, String reason, Instant frozenUntil) {
         authService.authenticateAdminBearer(authorizationHeader);
         Instant now = Instant.now();
         String trimmedReason = Guards.isBlank(reason) ? null : reason.trim();
         Guards.rejectIf(trimmedReason != null && trimmedReason.length() > 500, "status reason must be at most 500 characters");
         Guards.rejectIf(frozenUntil != null && !frozenUntil.isAfter(now), "frozenUntil must be in the future");
-        AuthenticatedUser updated = repository.updateStatus(userId, status, trimmedReason, frozenUntil, now)
-                .orElseThrow(() -> new IllegalArgumentException("user not found"));
+        AuthenticatedUser updated = repository.updateStatus(userId, status, trimmedReason, frozenUntil, now).orElseThrow(() -> new IllegalArgumentException("user not found"));
         if ("FROZEN".equals(updated.status())) { repository.revokeUserSessions(userId, now); }
         return updated;
     }
-    @Transactional
-    public AuthenticatedUser replaceUserRoles(String authorizationHeader, long userId, List<String> roles) {
+    @Transactional public AuthenticatedUser replaceUserRoles(String authorizationHeader, long userId, List<String> roles) {
         JwtPrincipal admin = authService.authenticateAdminBearer(authorizationHeader);
         Guards.rejectIf(Guards.isEmpty(roles), "roles are required");
         repository.user(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
@@ -109,7 +103,5 @@ public class AdminAuthService {
         return repository.mfaCredential(principal.userId()).map(credential -> new AdminMfaStatusResponse(credential.enabled(), credential.verifiedAt()))
                 .orElseGet(() -> new AdminMfaStatusResponse(false, null));
     }
-    public JwtPrincipal requireAdminPermission(String authorizationHeader, String permission) {
-        return authService.requireAdminPermission(authorizationHeader, permission);
-    }
+    public JwtPrincipal requireAdminPermission(String authorizationHeader, String permission) { return authService.requireAdminPermission(authorizationHeader, permission); }
 }

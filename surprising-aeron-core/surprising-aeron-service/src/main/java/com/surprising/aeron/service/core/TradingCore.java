@@ -158,28 +158,23 @@ public final class TradingCore implements AutoCloseable {
     public int queuedMatchingCount() { return orderChecks.queuedMatchingCount(); }
     public int defaultTriggerScanBatchSize() { return ExecutionState.DEFAULT_TRIGGER_SCAN_BATCH_SIZE; }
     public TradingCore(ProductLine productLine) { this(productLine, CoreConfiguration.standaloneLaneTopology()); }
-    public TradingCore(ProductLine productLine, CoreRuntimeConfiguration configuration) {
-        this(productLine, CoreConfiguration.standaloneLaneTopology(), configuration);
-    }
+    public TradingCore(ProductLine productLine, CoreRuntimeConfiguration configuration) { this(productLine, CoreConfiguration.standaloneLaneTopology(), configuration); }
     public TradingCore(ProductLine productLine, LaneTopology startupTopology) { this(productLine, startupTopology, CoreRuntimeConfiguration.standalone()); }
     public TradingCore(ProductLine productLine, LaneTopology startupTopology, CoreRuntimeConfiguration configuration) {
-        this(productLine, 0, new LinkedHashMap<>(), new LinkedHashMap<>(),
-                TradingCoreState.empty(productLine), new CompletedOrderArchive(), null, 0, Map.of(), Map.of(),
+        this(productLine, 0, new LinkedHashMap<>(), new LinkedHashMap<>(), TradingCoreState.empty(productLine), new CompletedOrderArchive(), null, 0, Map.of(), Map.of(),
                 java.util.Objects.requireNonNull(startupTopology, "startupTopology"), configuration);
     }
     public TradingCore(ProductLine productLine, long appliedCommandCount, LinkedHashMap<UUID, StoredResult> commandResults,
             LinkedHashMap<SourceKey, Long> lastSourceSequences, TradingCoreState snapshotState, CompletedOrderArchive completedOrderArchive,
             OrderBookSnapshot matcherSnapshot, long projectionSequence, Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> restoredFeePolicies,
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> restoredPendingTransfers) {
-        this(productLine, appliedCommandCount, commandResults, lastSourceSequences, snapshotState,
-                completedOrderArchive, matcherSnapshot, projectionSequence, restoredFeePolicies, restoredPendingTransfers,
+        this(productLine, appliedCommandCount, commandResults, lastSourceSequences, snapshotState, completedOrderArchive, matcherSnapshot, projectionSequence, restoredFeePolicies, restoredPendingTransfers,
                 matcherSnapshot == null ? CoreConfiguration.standaloneLaneTopology() : matcherSnapshot.topology(), CoreRuntimeConfiguration.standalone());
     }
     private TradingCore(ProductLine productLine, long appliedCommandCount, LinkedHashMap<UUID, StoredResult> commandResults,
             LinkedHashMap<SourceKey, Long> lastSourceSequences, TradingCoreState snapshotState, CompletedOrderArchive completedOrderArchive,
             OrderBookSnapshot matcherSnapshot, long projectionSequence, Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> restoredFeePolicies,
-            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> restoredPendingTransfers,
-            LaneTopology startupTopology, CoreRuntimeConfiguration configuration) {
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> restoredPendingTransfers, LaneTopology startupTopology, CoreRuntimeConfiguration configuration) {
         java.util.Objects.requireNonNull(configuration);
         this.productLine = productLine;
         this.state.appliedCommandCount = appliedCommandCount;
@@ -193,8 +188,7 @@ public final class TradingCore implements AutoCloseable {
         var adapter = matcherSnapshot == null ? new OrderBookEngine(topology, false, configuration)
                 : new OrderBookEngine(snapshotState, snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList(),
                         appliedCommandCount, matcherSnapshot, false, restoredBusinessStateHash, configuration);
-        var queue = new OrderCommandQueue(Math.min(configuration.maxPendingMatching(), adapter.topology().matcherWindowSize()),
-                adapter.topology().matchingEngineCount());
+        var queue = new OrderCommandQueue(Math.min(configuration.maxPendingMatching(), adapter.topology().matcherWindowSize()), adapter.topology().matchingEngineCount());
         this.configuration = configuration;
         this.orderChecks = new OrderCheckService(this);
         this.triggers = new TriggerOrderCommands(this);
@@ -211,8 +205,7 @@ public final class TradingCore implements AutoCloseable {
         this.orderChecks.initializeLifecycleScopes();
         commits.initializeMatcherProgress(adapter.topology().matchingEngineCount() + 1);
         commits.initializeMatcherProgress(matcherSnapshot);
-        this.matcherPipeline = new OrderBookRouter(adapter.topology().matchingEngineCount(),
-                Math.min(adapter.topology().matcherWindowSize(), adapter.topology().matchingCompletionCapacity()), queue.contexts());
+        this.matcherPipeline = new OrderBookRouter(adapter.topology().matchingEngineCount(), Math.min(adapter.topology().matcherWindowSize(), adapter.topology().matchingCompletionCapacity()), queue.contexts());
         this.accountBook.restoreFeePolicies(restoredFeePolicies);
         this.accountBook.restorePendingTransfers(restoredPendingTransfers);
         commits.publication.initialize(snapshotState.revision(), projectionSequence);
@@ -226,15 +219,13 @@ public final class TradingCore implements AutoCloseable {
         return prepareRestore(productLine, appliedCommandCount, commandResults, lastSourceSequences,
                 snapshotState, completedOrderArchive, matcherSnapshot, projectionSequence, feePolicies, pendingTransfers, CoreRuntimeConfiguration.standalone());
     }
-    public static TradingCore prepareRestore(ProductLine productLine, long appliedCommandCount,
-            Map<UUID, StoredResult> commandResults, Map<SourceKey, Long> lastSourceSequences,
+    public static TradingCore prepareRestore(ProductLine productLine, long appliedCommandCount, Map<UUID, StoredResult> commandResults, Map<SourceKey, Long> lastSourceSequences,
             TradingCoreState snapshotState, CompletedOrderArchive completedOrderArchive, OrderBookSnapshot matcherSnapshot,
             long projectionSequence, Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers, CoreRuntimeConfiguration configuration) {
         if (projectionSequence < 0 || appliedCommandCount < 0 || commandResults == null
                 || commandResults.size() > Limits.MAX_IDEMPOTENCY_RESULTS || lastSourceSequences == null || lastSourceSequences.size() > Limits.MAX_SOURCE_SEQUENCES
-                || matcherSnapshot == null || snapshotState == null || snapshotState.productLine() != productLine
-                || completedOrderArchive == null || feePolicies == null || pendingTransfers == null) {
+                || matcherSnapshot == null || snapshotState == null || snapshotState.productLine() != productLine || completedOrderArchive == null || feePolicies == null || pendingTransfers == null) {
             throw new IllegalArgumentException("invalid passive restored trading state");
         }
         CommandResultLog.validateResultLedger(commandResults);
@@ -249,12 +240,8 @@ public final class TradingCore implements AutoCloseable {
     public boolean realtimeBookPending() { return state.realtimeBook != null; }
     public int pollRealtimeSnapshot() { return realtimeCoordinator.pollRealtimeSnapshot(); }
     public int pollRealtimeBook() { return realtimeCoordinator.pollRealtimeBook(); }
-    public void captureRealtimeSnapshot(long userId, long snapshotId, long position, long timestamp) {
-        realtimeCoordinator.captureRealtimeSnapshot(userId, snapshotId, position, timestamp);
-    }
-    public void captureRealtimeBook(String instrumentId, long position, long timestamp) {
-        realtimeCoordinator.captureRealtimeBook(instrumentId, position, timestamp);
-    }
+    public void captureRealtimeSnapshot(long userId, long snapshotId, long position, long timestamp) { realtimeCoordinator.captureRealtimeSnapshot(userId, snapshotId, position, timestamp); }
+    public void captureRealtimeBook(String instrumentId, long position, long timestamp) { realtimeCoordinator.captureRealtimeBook(instrumentId, position, timestamp); }
     public CoreResponse apply(CoreMessage message) { return apply(message, message.header().submittedAtEpochMillis(), Math.addExact(state.appliedCommandCount, 1)); }
     public CoreResponse apply(CoreMessage message, long clusterTimestamp, long clusterPosition) {
         if (!activated()) activate();
@@ -271,8 +258,7 @@ public final class TradingCore implements AutoCloseable {
             CoreGuards.rejectStateIf(userId <= 0 || pendingMatching.hasUser(userId), "command or query crossed its account-lane matching cursor");
         }
         if (message.header().productLine() != productLine) return rejected(CoreResultCode.PRODUCT_LINE_MISMATCH);
-        if (message.header().kind() == WireMessageKind.QUERY && requiresOwnerLaneAccessForPreparation(message)
-                && accountLaneReadQuery(message.header().messageType())) {
+        if (message.header().kind() == WireMessageKind.QUERY && requiresOwnerLaneAccessForPreparation(message) && accountLaneReadQuery(message.header().messageType())) {
             if (singleUserLaneQuery(message.header().messageType()) && message.header().userId() > 0) {
                 accountBook.readFence(message.header().userId(), state.committedCoreSequence);
             } else accountBook.readFenceAll(state.committedCoreSequence);
@@ -288,8 +274,7 @@ public final class TradingCore implements AutoCloseable {
         if (CoreQueryService.accountQuery(type) || CoreQueryService.riskAccountQuery(type)) return false;
         if (type == CoreMessageType.ORDER_PREFLIGHT_QUERY || type == CoreMessageType.LANE_METRICS_QUERY) return false;
         if (type == CoreMessageType.TRIGGER_ORDER_QUERY || type == CoreMessageType.USER_OPEN_TRIGGER_ORDERS_QUERY) return false;
-        if (type == CoreMessageType.TREASURY_STATE_QUERY || type == CoreMessageType.FUNDING_PROGRESS_QUERY
-                || type == CoreMessageType.SETTLEMENT_PROGRESS_QUERY) return false;
+        if (type == CoreMessageType.TREASURY_STATE_QUERY || type == CoreMessageType.FUNDING_PROGRESS_QUERY || type == CoreMessageType.SETTLEMENT_PROGRESS_QUERY) return false;
         if (type == CoreMessageType.LIQUIDATION_WORK_QUERY || type == CoreMessageType.PENDING_TRANSFER_QUERY) return false;
         if (type == CoreMessageType.OPEN_INTEREST_QUERY || type == CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY) return false;
         return true;
@@ -301,8 +286,7 @@ public final class TradingCore implements AutoCloseable {
     public CoreResponse applyDecodedCommand(CoreMessage message, long timestamp, long position, DecodedOrderCommand decoded, boolean independent) {
         return applyDecodedCommand(message, timestamp, position, decoded, independent, null);
     }
-    public CoreResponse applyDecodedCommand(CoreMessage message, long timestamp, long position,
-                                     DecodedOrderCommand decoded, boolean independent, CommandFingerprint fingerprint) {
+    public CoreResponse applyDecodedCommand(CoreMessage message, long timestamp, long position, DecodedOrderCommand decoded, boolean independent, CommandFingerprint fingerprint) {
         CommandFingerprint previousFingerprint = state.preparedIngressFingerprint;
         state.preparedIngressFingerprint = fingerprint;
         boolean previousOrderCheck = state.clusterPipelineOrderCheck;
@@ -321,15 +305,12 @@ public final class TradingCore implements AutoCloseable {
         }
     }
     public DecodedOrderCommand decodeMatchingCommand(CoreMessage message) {
-        if (message != state.decodedIngressMessage || state.decodedIngressCommand == null)
-            return DecodedOrderCommand.decode(message);
+        if (message != state.decodedIngressMessage || state.decodedIngressCommand == null) return DecodedOrderCommand.decode(message);
         // 解码留在幂等和来源检查之后，并处于准入的业务拒绝处理范围内。
         if (!state.decodedIngressCommand.isDecoded()) state.decodedIngressCommand.decodeInto(message);
         return state.decodedIngressCommand;
     }
-    public boolean prepareClusterPipelineScope(CoreMessage message, OrderCommandQueue.IngressWindow window) {
-        return ingressCoordinator.prepareClusterPipelineScope(message, window);
-    }
+    public boolean prepareClusterPipelineScope(CoreMessage message, OrderCommandQueue.IngressWindow window) { return ingressCoordinator.prepareClusterPipelineScope(message, window); }
     public CoreResponse finishDirectCommand(CoreMessage message, long clusterTimestamp, long clusterPosition, SourceKey sourceKey, CommandFingerprint fingerprint,
             long beforeRuntimeRevision, long runtimeCommandCheckpoint, long positionIdentityCheckpoint, ResponseStatus status, CoreResultCode resultCode) {
         return ingressCoordinator.finishDirectCommand(message, clusterTimestamp, clusterPosition, sourceKey,
@@ -337,8 +318,7 @@ public final class TradingCore implements AutoCloseable {
     }
     void recordSourceSequence(SourceKey sourceKey, long sourceSequence) { sourceSequenceIndex.put(sourceKey, sourceSequence); }
     static boolean isMatchingCommand(CoreMessageType type) {
-        return type == CoreMessageType.PLACE_ORDER || type == CoreMessageType.CANCEL_ORDER
-                || type == CoreMessageType.REPLACE_ORDER || type == CoreMessageType.AMEND_ORDER || isOrderBatchCommand(type)
+        return type == CoreMessageType.PLACE_ORDER || type == CoreMessageType.CANCEL_ORDER || type == CoreMessageType.REPLACE_ORDER || type == CoreMessageType.AMEND_ORDER || isOrderBatchCommand(type)
                 || type == CoreMessageType.EXECUTE_LIQUIDATION || type == CoreMessageType.EXECUTE_LIQUIDATION_BATCH || type == CoreMessageType.SETTLE_INSTRUMENT;
     }
     public static boolean isOrderBatchCommand(CoreMessageType type) {
@@ -364,16 +344,14 @@ public final class TradingCore implements AutoCloseable {
     static boolean accountLaneReadQuery(CoreMessageType type) {
         return switch (type) {
             case STATE_HASH_QUERY, BUSINESS_STATE_HASH_QUERY, USER_STATE_HASH_QUERY, ORDER_STATE_HASH_QUERY, USER_STATE_QUERY, ORDER_STATE_QUERY,
-                    CLIENT_ORDER_STATE_QUERY, USER_OPEN_ORDERS_QUERY, TRIGGER_ORDER_QUERY,
-                    USER_OPEN_TRIGGER_ORDERS_QUERY, FUNDING_PROGRESS_QUERY, SETTLEMENT_PROGRESS_QUERY,
+                    CLIENT_ORDER_STATE_QUERY, USER_OPEN_ORDERS_QUERY, TRIGGER_ORDER_QUERY, USER_OPEN_TRIGGER_ORDERS_QUERY, FUNDING_PROGRESS_QUERY, SETTLEMENT_PROGRESS_QUERY,
                     ADL_CANDIDATE_QUERY, RISK_STATE_QUERY, ALGO_ORDER_QUERY, LIQUIDATION_WORK_QUERY, ORDER_PREFLIGHT_QUERY -> true;
             default -> false;
         };
     }
     static boolean singleUserLaneQuery(CoreMessageType type) {
         return switch (type) {
-            case USER_STATE_HASH_QUERY, USER_STATE_QUERY, CLIENT_ORDER_STATE_QUERY,
-                    USER_OPEN_ORDERS_QUERY, USER_OPEN_TRIGGER_ORDERS_QUERY, RISK_STATE_QUERY, ORDER_PREFLIGHT_QUERY -> true;
+            case USER_STATE_HASH_QUERY, USER_STATE_QUERY, CLIENT_ORDER_STATE_QUERY, USER_OPEN_ORDERS_QUERY, USER_OPEN_TRIGGER_ORDERS_QUERY, RISK_STATE_QUERY, ORDER_PREFLIGHT_QUERY -> true;
             default -> false;
         };
     }
@@ -381,9 +359,7 @@ public final class TradingCore implements AutoCloseable {
         OrderCommand pending = pendingMatching.findByCommandId(msb, lsb);
         return pending == null ? 0 : pending.sequence();
     }
-    public long matchingSequence(UUID commandId) {
-        return commandId == null ? 0 : matchingSequence(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits());
-    }
+    public long matchingSequence(UUID commandId) { return commandId == null ? 0 : matchingSequence(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits()); }
     boolean hasCompletedLaneCommit() {
         var directCommit = directCommand.commitEvent();
         if (directCommit != null && directCommit.complete()) return true;
@@ -406,8 +382,7 @@ public final class TradingCore implements AutoCloseable {
     public byte[] encodeLaneMetrics() {
         assertOwner();
         int count = matchingAdapter.topology().accountLaneCount();
-        var encoder = new com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder(
-                matchingAdapter.topology().matchingEngineCount(), count, matcherPipeline.submissionDepth(), matcherPipeline.capacity(),
+        var encoder = new com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder(matchingAdapter.topology().matchingEngineCount(), count, matcherPipeline.submissionDepth(), matcherPipeline.capacity(),
                 matcherPipeline.submissionHighWaterMark(), matcherPipeline.completionDepth(), matcherPipeline.capacity(), matcherPipeline.completionHighWaterMark(),
                 pendingMatching.inFlight(), pendingMatching.capacity(), pendingMatching.highWaterMark(), state.committedCoreSequence);
         for (int laneId = 0; laneId < count; laneId++) accountBook.writeAccountLaneMetrics(laneId, encoder);
@@ -439,9 +414,7 @@ public final class TradingCore implements AutoCloseable {
         } catch (RuntimeException | Error failure) {
             try {
                 close();
-            } catch (RuntimeException | Error closeFailure) {
-                if (failure != closeFailure) failure.addSuppressed(closeFailure);
-            }
+            } catch (RuntimeException | Error closeFailure) { if (failure != closeFailure) failure.addSuppressed(closeFailure); }
             throw failure;
         }
     }
@@ -453,9 +426,7 @@ public final class TradingCore implements AutoCloseable {
         try {
             TradingCoreState current = tradingState();
             return canonicalBusinessStateHash(current.businessStateHash(), accountBook.feePoliciesSnapshot(), accountBook.pendingTransfersSnapshot());
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
 
     /** 单次快照尝试尚未完成时的明确等待信号。 */
@@ -498,9 +469,7 @@ public final class TradingCore implements AutoCloseable {
     public static TradingCore fromSnapshot(ProductLine productLine, byte[] snapshot, CoreRuntimeConfiguration configuration) {
         return SectionedCoreSnapshotCodec.decode(snapshot, productLine, configuration, CoreConfiguration.standaloneLaneTopology());
     }
-    public static CoreSnapshotManifest inspectSnapshot(ProductLine productLine, byte[] snapshot) {
-        return SectionedCoreSnapshotCodec.manifest(snapshot, productLine);
-    }
+    public static CoreSnapshotManifest inspectSnapshot(ProductLine productLine, byte[] snapshot) { return SectionedCoreSnapshotCodec.manifest(snapshot, productLine); }
     public long nextAppliedSequence() { assertOwner(); return Math.incrementExact(state.appliedCommandCount); }
     public void recordAppliedSequence(long sequence, SourceKey sourceKey, long sourceSequence) {
         assertOwner();
@@ -539,9 +508,7 @@ public final class TradingCore implements AutoCloseable {
                 state.cachedSequence = currentSequence;
             }
             return state.cachedTradingState;
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     public TradingCoreState snapshotTradingState() {
         CoreSnapshotLifecycle.SnapshotFence fence = snapshots.snapshotFence();
@@ -568,9 +535,7 @@ public final class TradingCore implements AutoCloseable {
         boolean acquired = acquireOwnerLaneAccess("runtimeLiquidation");
         try {
             return accountBook.liquidation(liquidationId);
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     public boolean snapshotHasPendingCommands() { return state.factContextActive || directCommand.active() || pendingMatching.inFlight() != 0; }
     public Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies() { return accountBook.feePoliciesSnapshot(); }
@@ -578,9 +543,7 @@ public final class TradingCore implements AutoCloseable {
         boolean acquired = acquireOwnerLaneAccess("pendingTransfers");
         try {
             return accountBook.pendingTransfersSnapshot();
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     public Map<UUID, StoredResult> commandResults() { return commandResultLog.entries(); }
     public Map<SourceKey, Long> lastSourceSequences() { return Collections.unmodifiableMap(sourceSequenceIndex.snapshot()); }
@@ -595,8 +558,7 @@ public final class TradingCore implements AutoCloseable {
         if (owner == null) bindOwner();
         else if (owner != Thread.currentThread()) { throw new IllegalStateException("trading runtime is bound to another thread"); }
     }
-    public com.surprising.aeron.service.order.PlaceOrderCheckEvent dispatchPlaceOrderCheck(
-            long userId, PlaceOrderCommand command, UUID commandId, long coreSequence, long timestamp, long position) {
+    public com.surprising.aeron.service.order.PlaceOrderCheckEvent dispatchPlaceOrderCheck(long userId, PlaceOrderCommand command, UUID commandId, long coreSequence, long timestamp, long position) {
         var event = accountBook.acquirePlaceOrderCheck();
         com.surprising.aeron.service.treasury.SystemFunds.SettlementStatus settlementStatus;
         int assetId;
@@ -617,9 +579,7 @@ public final class TradingCore implements AutoCloseable {
         CoreGuards.rejectStateIf(orderCheck == null, "replace admission is missing");
         return orderCheck;
     }
-    public Order runtimeOrder(long orderId) {
-        return accountBook.hasChangedOrder(orderId) ? accountBook.changedOrderValue(orderId) : accountBook.order(orderId);
-    }
+    public Order runtimeOrder(long orderId) { return accountBook.hasChangedOrder(orderId) ? accountBook.changedOrderValue(orderId) : accountBook.order(orderId); }
     public com.surprising.aeron.service.treasury.SystemFunds.LifecycleProgressRuntime
             lifecycleProgress(String instrumentId) {
         Integer symbolId = identities.findSymbolId(instrumentId);
@@ -659,8 +619,7 @@ public final class TradingCore implements AutoCloseable {
         }
     }
     public boolean orderIdInUse(long orderId) {
-        return bizIndex.activeOrders().activeOrderRoute(orderId) != null
-                || accountBook.changedOrderValue(orderId) != null || completedOrderArchive.orderIdInUse(orderId);
+        return bizIndex.activeOrders().activeOrderRoute(orderId) != null || accountBook.changedOrderValue(orderId) != null || completedOrderArchive.orderIdInUse(orderId);
     }
     public void rollbackCommandState(long runtimeCheckpoint, long positionIdentityCheckpoint, long commandSequence) {
         commits.publication.clearBatchState();
@@ -675,8 +634,7 @@ public final class TradingCore implements AutoCloseable {
         long commandIdMsb = parentMsb ^ 0x545249474745524cL;
         long commandIdLsb = parentLsb ^ trigger.triggerOrderId();
         CoreMessageHeader header = CoreMessageHeader.command(CoreMessageType.EXECUTE_TRIGGER_ORDER, commandIdMsb, commandIdLsb,
-                productLine, com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS, trigger.userId(), 0,
-                trigger.userId(), triggeredAtEpochMillis, 0);
+                productLine, com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS, trigger.userId(), 0, trigger.userId(), triggeredAtEpochMillis, 0);
         orderChecks.borrowQueuedMatching(new CoreMessage(header, com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeExecute(
                         trigger.triggerOrderId(), triggerSequence, triggeredPriceTicks, triggeredAtEpochMillis)), childOrder, trigger);
     }
@@ -743,22 +701,15 @@ public final class TradingCore implements AutoCloseable {
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> transfers) {
         return TradingCoreHashSupport.canonicalBusinessStateHash(base, policies, transfers);
     }
-    static long computeTransferHash(Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> transfers) {
-        return TradingCoreHashSupport.computeTransferHash(transfers);
-    }
+    static long computeTransferHash(Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> transfers) { return TradingCoreHashSupport.computeTransferHash(transfers); }
     static boolean isFundsIdempotencyCommand(CoreMessageType type) {
-        return type == CoreMessageType.ADJUST_BALANCE || type == CoreMessageType.TRANSFER_OUT
-                || type == CoreMessageType.TRANSFER_IN || type == CoreMessageType.COMPLETE_TRANSFER;
+        return type == CoreMessageType.ADJUST_BALANCE || type == CoreMessageType.TRANSFER_OUT || type == CoreMessageType.TRANSFER_IN || type == CoreMessageType.COMPLETE_TRANSFER;
     }
-    static long computeFeePolicyHash(Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> policies) {
-        return TradingCoreHashSupport.computeFeePolicyHash(policies);
-    }
+    static long computeFeePolicyHash(Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> policies) { return TradingCoreHashSupport.computeFeePolicyHash(policies); }
     public static long mix(long hash, long value) { return TradingCoreHashSupport.mix(hash, value); }
     public static long sourceSequenceDigest(Map<SourceKey, Long> sequences) { return TradingCoreHashSupport.sourceSequenceDigest(sequences); }
     public static long sourceSequenceDigest(SourceKey key, long sequence) { return TradingCoreHashSupport.sourceSequenceDigest(key, sequence); }
-    public CoreResponse rejected(CoreResultCode resultCode) {
-        return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, resultCode, state.appliedCommandCount);
-    }
+    public CoreResponse rejected(CoreResultCode resultCode) { return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, resultCode, state.appliedCommandCount); }
 
     /** 当前批量命令不适用独立窗口的内部信号，避免为正常分流创建栈轨迹。 */
     public static final class PipelinedBatchNotApplicable extends RuntimeException {
@@ -830,13 +781,10 @@ public final class TradingCore implements AutoCloseable {
             }
             @Override public com.surprising.aeron.service.matcher.OrderMatchingResult.Control get() {
                 var order = currentOrder;
-                return owner.matchingAdapter().cancelControlOrder(command.command().header().submittedAtEpochMillis(),
-                        order.userId(), order.orderId(), order.symbolId());
+                return owner.matchingAdapter().cancelControlOrder(command.command().header().submittedAtEpochMillis(), order.userId(), order.orderId(), order.symbolId());
             }
         }
     }
-    public com.surprising.aeron.service.settlement.TradeSettlement prepareForMatching(OrderCommand pending) {
-        return ingressCoordinator.prepareForMatching(pending);
-    }
+    public com.surprising.aeron.service.settlement.TradeSettlement prepareForMatching(OrderCommand pending) { return ingressCoordinator.prepareForMatching(pending); }
     public SourceSequenceIndex sourceSequenceIndex() { return sourceSequenceIndex; }
 }

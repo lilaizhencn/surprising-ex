@@ -10,9 +10,7 @@ public final class C2cProfileRows {
     private C2cProfileRows() { }
     public record Profile(String nickname,boolean strangers,int verificationMinutes,long revision, int timeoutStrikes,boolean blacklisted,String blacklistReason,
                           String unblockAppealStatus,String unblockAppealReason,String unblockReviewNote) {
-        public Profile(String nickname,boolean strangers,int verificationMinutes,long revision) {
-            this(nickname,strangers,verificationMinutes,revision,0,false,null,null,null,null);
-        }
+        public Profile(String nickname,boolean strangers,int verificationMinutes,long revision) { this(nickname,strangers,verificationMinutes,revision,0,false,null,null,null,null); }
     }
     public record OrderStats(long completed,long canceled,long ongoing,long appealed) { }
     public record QuickReply(UUID id,long userId,String text) { }

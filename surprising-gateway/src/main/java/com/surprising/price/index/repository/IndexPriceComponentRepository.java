@@ -32,8 +32,7 @@ public class IndexPriceComponentRepository {
         for (IndexPriceEvent event : events) {
             if (event.components() == null) continue;
             for (IndexComponentSnapshot c : event.components()) {
-                batch.add(new Object[]{event.instrumentId(), event.sequence(), c.source(), c.sourceSymbol(),
-                        c.price(), c.bidPrice(), c.askPrice(), c.configuredWeight(), c.effectiveWeight(),
+                batch.add(new Object[]{event.instrumentId(), event.sequence(), c.source(), c.sourceSymbol(), c.price(), c.bidPrice(), c.askPrice(), c.configuredWeight(), c.effectiveWeight(),
                         c.status(), c.reason(), c.sourceTime(), c.receivedAt(), c.latencyMillis()});
             }
         }
@@ -45,8 +44,7 @@ public class IndexPriceComponentRepository {
                        configured_weight, effective_weight, status, reason, source_time, received_at, latency_millis
                   FROM price_index_components WHERE instrument_id = ? AND sequence = ? ORDER BY source ASC""", (rs, rowNum) -> new IndexComponentSnapshot(rs.getString("source"), rs.getString("source_symbol"), rs.getBigDecimal("price"),
                         rs.getBigDecimal("bid_price"), rs.getBigDecimal("ask_price"), rs.getBigDecimal("configured_weight"), rs.getBigDecimal("effective_weight"),
-                        SourceStatus.valueOf(rs.getString("status")), rs.getString("reason"),
-                        JpaSqlOperations.toInstant(rs, "source_time"), JpaSqlOperations.toInstant(rs, "received_at"),
+                        SourceStatus.valueOf(rs.getString("status")), rs.getString("reason"), JpaSqlOperations.toInstant(rs, "source_time"), JpaSqlOperations.toInstant(rs, "received_at"),
                         JpaSqlOperations.getNullableLong(rs, "latency_millis"), null), instrumentId, sequence);
     }
 

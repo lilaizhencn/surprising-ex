@@ -21,8 +21,7 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
                     s.getAccountIds(), s.getInstrumentIds(), s.getBaseQuantitySteps(), s.getMarginMode(), s.getSpreadTicks(), s.getLevelSpacingTicks(),
                     s.getMaxInventorySteps() == null ? properties.getRisk().getMaxInventorySteps() : s.getMaxInventorySteps(),
                     s.getMaxInventorySkewPpm() == null ? properties.getRisk().getMaxInventorySkewPpm() : s.getMaxInventorySkewPpm(),
-                    (s.getOrderLevels() == null || s.getOrderLevels() == 0) ? properties.getQuoting().getOrderLevels() : s.getOrderLevels(),
-                    s.getInitialAnchorPriceTicks(), 1);
+                    (s.getOrderLevels() == null || s.getOrderLevels() == 0) ? properties.getQuoting().getOrderLevels() : s.getOrderLevels(), s.getInitialAnchorPriceTicks(), 1);
             String key = key(definition.productLine(), definition.strategyId());
             Guards.rejectIf(definitions.putIfAbsent(key, definition) != null, "duplicate maker strategy ID");
         }
@@ -35,8 +34,7 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
             // Worker registrations and client order prefixes own the original strategy identity.
             if (old != null && !old.strategyId().equals(d.strategyId()))
                 throw new IllegalArgumentException("existing strategy ID spelling cannot change; create a new strategy");
-            if ((old == null ? 0 : old.version()) != d.version())
-                throw new MarketMakerSettingsConflictException("做市配置已更新，请重新加载");
+            if ((old == null ? 0 : old.version()) != d.version()) throw new MarketMakerSettingsConflictException("做市配置已更新，请重新加载");
             return new MarketMakerStrategyDefinition(d.strategyId(), d.productLine(), d.enabled(), d.accountIds(),
                     d.instrumentIds(), d.baseQuantitySteps(), d.marginMode(), d.spreadTicks(), d.levelSpacingTicks(),
                     d.maxInventorySteps(), d.maxInventorySkewPpm(), d.orderLevels(), d.initialAnchorPriceTicks(), Math.addExact(d.version(), 1));

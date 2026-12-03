@@ -4,8 +4,7 @@ import com.surprising.gateway.provider.content.client.ContentR2Storage;
 import com.surprising.gateway.provider.content.config.ContentMediaProperties;
 import com.surprising.gateway.provider.content.repository.*;
 import java.time.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -20,16 +19,14 @@ public class ContentMediaCleanupService {
     private final ContentMediaProperties properties;
     private final ContentMediaReferenceRepository references;
     private final TransactionTemplate transaction;
-    public ContentMediaCleanupService(ContentMediaRepository media, ContentR2Storage storage,
-                                     ContentMediaProperties properties, PlatformTransactionManager manager, ContentMediaReferenceRepository references) {
+    public ContentMediaCleanupService(ContentMediaRepository media, ContentR2Storage storage, ContentMediaProperties properties, PlatformTransactionManager manager, ContentMediaReferenceRepository references) {
         this.media = media; this.storage = storage; this.properties = properties;
         this.references = references;
         transaction = new TransactionTemplate(manager);
         transaction.setTimeout(130);
         transaction.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
-    @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT10M", scheduler = "taskScheduler")
-    public void clean() {
+    @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT10M", scheduler = "taskScheduler") public void clean() {
         if (!properties.enabled()) return;
         Instant cutoff = Instant.now().minus(Duration.ofHours(24));
         for (int count = 0; count < 20; count++) {

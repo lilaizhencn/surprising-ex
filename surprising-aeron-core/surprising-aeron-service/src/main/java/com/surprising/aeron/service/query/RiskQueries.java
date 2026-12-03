@@ -25,8 +25,7 @@ public final class RiskQueries {
     public static List<CoreRiskSnapshotView> userSnapshots(AccountBook accountBook, IdIndex identities, long userId, MarketInputs markets) {
         CoreGuards.rejectIf(userId <= 0 || markets == null, "risk query Lane inputs are required");
         ArrayList<CoreRiskSnapshotView> result = new ArrayList<>();
-        if (accountBook.positionCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN)
-            throw new QueryTooLargeException();
+        if (accountBook.positionCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN) throw new QueryTooLargeException();
         var values = new ArrayList<PositionValuation>();
         var cross = new java.util.HashMap<String, long[]>();
         var wallets = new java.util.HashMap<String, Long>();
@@ -39,8 +38,7 @@ public final class RiskQueries {
             CoreGuards.rejectStateIf(instrument == null || mark == null, "risk query source is missing");
             long quantity = position.signedQuantitySteps();
             long pnl = CoreContractMath.pnlUnits(instrument, quantity, position.entryPriceTicks(), mark.markPriceTicks());
-            long maintenance = CoreContractMath.maintenanceMarginUnits(instrument, quantity,
-                    mark.markPriceTicks(), mark.indexPriceTicks(), mark.forwardPriceTicks());
+            long maintenance = CoreContractMath.maintenanceMarginUnits(instrument, quantity, mark.markPriceTicks(), mark.indexPriceTicks(), mark.forwardPriceTicks());
             long equityDelta = instrument.contractType().isOption() ? OptionContractMath.optionMarketValueUnits(instrument, quantity, mark.markPriceTicks()) : pnl;
             long notional = CoreContractMath.notionalUnits(instrument, Math.absExact(quantity), mark.markPriceTicks());
             values.add(new PositionValuation(position, instrument, mark, pnl, maintenance, equityDelta, notional));
@@ -65,8 +63,7 @@ public final class RiskQueries {
                 maintenance = value.maintenance();
             }
             long ratio = maintenance == 0 ? 0 : equity <= 0 ? Long.MAX_VALUE : multiplyDivideCapped(maintenance, PPM, equity);
-            result.add(new CoreRiskSnapshotView(userId, value.instrument().instrumentId(), position.marginMode(),
-                    position.positionSide(), asset, position.signedQuantitySteps(), position.entryPriceTicks(),
+            result.add(new CoreRiskSnapshotView(userId, value.instrument().instrumentId(), position.marginMode(), position.positionSide(), asset, position.signedQuantitySteps(), position.entryPriceTicks(),
                     value.mark().markPriceTicks(), value.notional(), position.positionMarginUnits(),
                     value.mark().priceSequence(), wallet, equity, value.pnl(), value.maintenance(), ratio, CoreRiskStatus.of(ratio).name()));
         }
@@ -83,19 +80,16 @@ public final class RiskQueries {
         MarkPrice mark = markets.mark(position.symbolId());
         CoreInstrument instrument = markets.instrument(position.symbolId());
         if (position.signedQuantitySteps() == 0 || !identities.asset(position.assetId()).equals(asset) || mark == null || instrument == null
-                || !(instrument.contractType().isPerpetual() || instrument.contractType().isDelivery()
-                || instrument.contractType().isOption()) || !instrument.settleAsset().equals(asset)) return null;
+                || !(instrument.contractType().isPerpetual() || instrument.contractType().isDelivery() || instrument.contractType().isOption()) || !instrument.settleAsset().equals(asset)) return null;
         long profit = CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(), mark.markPriceTicks());
         if (profit <= 0) return null;
-        long notional = com.surprising.instrument.api.math.PerpetualContractMath.notionalUnits(
-                instrument.contractType(), position.signedQuantitySteps(), mark.markPriceTicks(),
+        long notional = com.surprising.instrument.api.math.PerpetualContractMath.notionalUnits(instrument.contractType(), position.signedQuantitySteps(), mark.markPriceTicks(),
                 instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
         long margin = position.marginMode() == CoreMarginMode.ISOLATED ? position.positionMarginUnits() : totalBalance(accountBook, userId, asset, markets);
         long profitRate = ratio(profit, notional);
         long leverage = margin <= 0 ? Long.MAX_VALUE : ratio(notional, margin);
         long priority = multiplyDivideCapped(profitRate, leverage, PPM);
-        return new CoreAdlCandidateView(userId, instrument.instrumentId(), asset, position.marginMode(),
-                position.positionSide(), position.signedQuantitySteps(), position.entryPriceTicks(),
+        return new CoreAdlCandidateView(userId, instrument.instrumentId(), asset, position.marginMode(), position.positionSide(), position.signedQuantitySteps(), position.entryPriceTicks(),
                 mark.markPriceTicks(), mark.priceSequence(), notional, profit, margin, profitRate, leverage, priority);
     }
     public static void addAdlCandidate(ArrayList<CoreAdlCandidateView> candidates, CoreAdlCandidateView candidate, int limit) {
@@ -145,9 +139,7 @@ public final class RiskQueries {
         AccountBalance balance = assetId == null ? null : accountBook.balance(userId, assetId);
         return balance == null ? 0 : Math.addExact(balance.availableUnits(), balance.lockedUnits());
     }
-    private static long ratio(long numerator, long denominator) {
-        return numerator <= 0 || denominator <= 0 ? 0 : multiplyDivideCapped(numerator, PPM, denominator);
-    }
+    private static long ratio(long numerator, long denominator) { return numerator <= 0 || denominator <= 0 ? 0 : multiplyDivideCapped(numerator, PPM, denominator); }
     private static long multiplyDivideCapped(long left, long right, long divisor) {
         try {
             return Math.multiplyExact(left, right) / divisor;

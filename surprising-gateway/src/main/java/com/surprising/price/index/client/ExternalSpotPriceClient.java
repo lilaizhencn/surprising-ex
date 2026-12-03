@@ -6,12 +6,9 @@ import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.http.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -70,17 +67,14 @@ public class ExternalSpotPriceClient {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return error(source, SourceStatus.ERROR, "request interrupted", Instant.now(), elapsedMillis(start, Instant.now()));
-        } catch (Exception ex) {
-            return error(source, SourceStatus.ERROR, ex.getMessage(), Instant.now(), elapsedMillis(start, Instant.now()));
-        }
+        } catch (Exception ex) { return error(source, SourceStatus.ERROR, ex.getMessage(), Instant.now(), elapsedMillis(start, Instant.now())); }
     }
     private HttpResponse<String> sendGet(String url) throws Exception {
         boolean acquired = false;
         try {
             requestPermits.acquire();
             acquired = true;
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(properties.getHttp().getRequestTimeout())
-                    .header("User-Agent", properties.getHttp().getUserAgent()).GET().build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(properties.getHttp().getRequestTimeout()).header("User-Agent", properties.getHttp().getUserAgent()).GET().build();
             return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         } finally {
             if (acquired) { requestPermits.release(); }
@@ -93,35 +87,28 @@ public class ExternalSpotPriceClient {
         }
         return parsePayload(source, response.body(), receivedAt, elapsedMillis(start, receivedAt));
     }
-    private SourceQuote toSourceQuote(IndexPriceProperties.SourceConfig source, String payload, Instant receivedAt,
-                                      Long latencyMillis, boolean websocket) throws Exception {
+    private SourceQuote toSourceQuote(IndexPriceProperties.SourceConfig source, String payload, Instant receivedAt, Long latencyMillis, boolean websocket) throws Exception {
         return toSourceQuote(source, objectMapper.readTree(payload), receivedAt, latencyMillis, websocket);
     }
-    private SourceQuote toSourceQuote(IndexPriceProperties.SourceConfig source, JsonNode root, Instant receivedAt,
-                                      Long latencyMillis, boolean websocket) throws Exception {
+    private SourceQuote toSourceQuote(IndexPriceProperties.SourceConfig source, JsonNode root, Instant receivedAt, Long latencyMillis, boolean websocket) throws Exception {
         String parser = parser(source, websocket);
         if (websocket && !ExternalSpotTickerParser.matchesWebSocketAncestry(source, parser, root)) return null;
         if ("OPTION_RISK_TICKER".equalsIgnoreCase(parser)) {
             Guards.rejectIf(!source.getSourceSymbol().equals(root.path("symbol").asString()) || !normalizedCurrency(source.getQuoteCurrency()).equals(normalizedCurrency(source.getTargetQuoteCurrency())), "option quote symbol and quote currency must match configuration");
             var reference = new com.surprising.price.api.model.PriceApiModels.OptionPriceReference(
-                    new BigDecimal(root.path("markPrice").asString()), new BigDecimal(root.path("sameExpiryForwardPrice").asString()),
-                    Instant.parse(root.path("expiryTime").asString()));
+                    new BigDecimal(root.path("markPrice").asString()), new BigDecimal(root.path("sameExpiryForwardPrice").asString()), Instant.parse(root.path("expiryTime").asString()));
             var index = new BigDecimal(root.path("indexPrice").asString());
             var timestamp = Instant.ofEpochMilli(root.path("timestamp").asLong());
             if (index.signum() <= 0 || timestamp.toEpochMilli() <= 0 || timestamp.isAfter(receivedAt) || !reference.expiryTime().isAfter(receivedAt))
                 throw new IllegalArgumentException("option quote requires positive index, non-future timestamp and unexpired expiry");
-            return new SourceQuote(source.getName(), source.getSourceSymbol(), index, null, null,
-                    source.getWeight(), SourceStatus.HEALTHY, null, timestamp, receivedAt, latencyMillis,
+            return new SourceQuote(source.getName(), source.getSourceSymbol(), index, null, null, source.getWeight(), SourceStatus.HEALTHY, null, timestamp, receivedAt, latencyMillis,
                     websocket ? QuoteTransport.PUBLIC_WEBSOCKET : QuoteTransport.REST, reference);
         }
         ParsedTicker ticker = ExternalSpotTickerParser.parseTicker(parser, root, properties.getCalculation().getScale());
-        if (websocket && ticker.instrument() != null && !ExternalSpotTickerParser.sameInstrument(ticker.instrument(), source.getSourceSymbol())) {
-            return null;
-        }
+        if (websocket && ticker.instrument() != null && !ExternalSpotTickerParser.sameInstrument(ticker.instrument(), source.getSourceSymbol())) { return null; }
         ConvertedTicker converted = convertToTargetQuote(source, ticker);
         BigDecimal configuredWeight = source.getWeight().multiply(converted.weightMultiplier());
-        return new SourceQuote(source.getName(), source.getSourceSymbol(), converted.price(), converted.bidPrice(),
-                converted.askPrice(), configuredWeight, SourceStatus.HEALTHY, converted.reason(),
+        return new SourceQuote(source.getName(), source.getSourceSymbol(), converted.price(), converted.bidPrice(), converted.askPrice(), configuredWeight, SourceStatus.HEALTHY, converted.reason(),
                 ticker.sourceTime(), receivedAt, latencyMillis, websocket ? QuoteTransport.PUBLIC_WEBSOCKET : QuoteTransport.REST);
     }
     private String parser(IndexPriceProperties.SourceConfig source, boolean websocket) {
@@ -136,14 +123,12 @@ public class ExternalSpotPriceClient {
         try {
             BigDecimal rate = fetchConversionRate(source);
             return new ConvertedTicker(applyConversion(ticker.price(), rate, source), applyConversion(ticker.bidPrice(), rate, source),
-                    applyConversion(ticker.askPrice(), rate, source), BigDecimal.ONE, "converted " + quote + " to " + targetQuote + " using rate=" + rate
-                            + " operation=" + conversionOperation(source));
+                    applyConversion(ticker.askPrice(), rate, source), BigDecimal.ONE, "converted " + quote + " to " + targetQuote + " using rate=" + rate + " operation=" + conversionOperation(source));
         } catch (Exception ex) {
             String mode = source.getConversionMode() == null ? "DISCOUNT" : source.getConversionMode().toUpperCase(Locale.ROOT);
             if ("DISABLE".equals(mode)) { throw new IllegalArgumentException("conversion failed and source disabled: " + ex.getMessage(), ex); }
             BigDecimal multiplier = source.getFallbackWeightMultiplier() == null ? BigDecimal.ZERO : source.getFallbackWeightMultiplier();
-            return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), multiplier,
-                    "conversion failed; used raw " + quote + " price with weight multiplier=" + multiplier);
+            return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), multiplier, "conversion failed; used raw " + quote + " price with weight multiplier=" + multiplier);
         }
     }
     private BigDecimal fetchConversionRate(IndexPriceProperties.SourceConfig source) throws Exception {
@@ -151,8 +136,7 @@ public class ExternalSpotPriceClient {
         String cacheKey = source.getConversionBaseUrl() + source.getConversionPath() + source.getConversionParser();
         CachedConversionRate cached = conversionRateCache.get(cacheKey);
         Instant now = Instant.now();
-        if (cached != null && Duration.between(cached.updatedAt(), now)
-                .compareTo(properties.getCalculation().getConversionCacheTtl()) <= 0) { return cached.rate(); }
+        if (cached != null && Duration.between(cached.updatedAt(), now).compareTo(properties.getCalculation().getConversionCacheTtl()) <= 0) { return cached.rate(); }
         BigDecimal rate = fetchTickerPrice(source.getConversionBaseUrl(), source.getConversionPath(), source.getConversionParser());
         conversionRateCache.put(cacheKey, new CachedConversionRate(rate, now));
         return rate;
@@ -169,8 +153,7 @@ public class ExternalSpotPriceClient {
         return Guards.isBlank(source.getConversionOperation()) ? "MULTIPLY" : source.getConversionOperation().trim().toUpperCase(Locale.ROOT);
     }
     private SourceQuote error(IndexPriceProperties.SourceConfig source, SourceStatus status, String reason, Instant receivedAt, Long latencyMillis) {
-        return new SourceQuote(source.getName(), source.getSourceSymbol(), null, null, null, source.getWeight(),
-                status, reason, null, receivedAt, latencyMillis, QuoteTransport.REST);
+        return new SourceQuote(source.getName(), source.getSourceSymbol(), null, null, null, source.getWeight(), status, reason, null, receivedAt, latencyMillis, QuoteTransport.REST);
     }
     private String normalizedCurrency(String currency) { return Guards.isBlank(currency) ? "USDT" : currency.trim().toUpperCase(Locale.ROOT); }
     private Long elapsedMillis(Instant start, Instant end) { return Duration.between(start, end).toMillis(); }

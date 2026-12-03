@@ -25,11 +25,8 @@ public class SymbolRegistryService {
     public void onApplicationReady() {
         if (snapshotCache.initialized(properties.getProductLine())) { refresh(); }
     }
-    @EventListener
-    public void onInstrumentEvent(InstrumentEvent event) {
-        if (event != null && event.productLine() == properties.getProductLine() && snapshotCache.initialized(properties.getProductLine())) {
-            refresh();
-        }
+    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
+        if (event != null && event.productLine() == properties.getProductLine() && snapshotCache.initialized(properties.getProductLine())) { refresh(); }
     }
 
     /** 从当前合约 JVM 快照重建 K 线交易对注册表。 */
@@ -40,8 +37,7 @@ public class SymbolRegistryService {
                         || instrument.status() == InstrumentStatus.TRADING || instrument.status() == InstrumentStatus.HALT
                         // Settling reductions and closed-contract replay are committed trades.
                         || instrument.status() == InstrumentStatus.SETTLING || instrument.status() == InstrumentStatus.CLOSED)
-                .map(instrument -> Integer.toString(instrument.instrumentId())).map(CandleKey::normalizeSymbol)
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                .map(instrument -> Integer.toString(instrument.instrumentId())).map(CandleKey::normalizeSymbol).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
     public boolean isEnabled(String instrumentId) { return enabledSymbols.contains(CandleKey.normalizeSymbol(instrumentId)); }
 }

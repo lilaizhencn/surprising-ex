@@ -4,8 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Consumer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -84,12 +83,9 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
     }
     @Override public boolean exists(String key) { return call(() -> Boolean.TRUE.equals(redis.hasKey(key))); }
     @Override public void delete(String... keys) { call(() -> redis.delete(List.of(keys))); }
-    @Override public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis) {
-        return renewSession(sessionKey, userKey, ttl, nowMillis, Duration.ZERO);
-    }
+    @Override public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis) { return renewSession(sessionKey, userKey, ttl, nowMillis, Duration.ZERO); }
     @Override public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis, Duration interval) {
-        Long renewed = call(() -> redis.execute(RENEW_SESSION, List.of(sessionKey, userKey),
-                Long.toString(ttl.toMillis()), Long.toString(nowMillis), Long.toString(interval.toMillis())));
+        Long renewed = call(() -> redis.execute(RENEW_SESSION, List.of(sessionKey, userKey), Long.toString(ttl.toMillis()), Long.toString(nowMillis), Long.toString(interval.toMillis())));
         return renewed != null && renewed == 1L;
     }
     @Override public void publish(String channel, String message) { call(() -> redis.convertAndSend(channel, message)); }
@@ -112,8 +108,6 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
     private <T> T call(java.util.function.Supplier<T> action) {
         try {
             return action.get();
-        } catch (RuntimeException ex) {
-            throw new AuthStateUnavailableException("auth state store is unavailable", ex);
-        }
+        } catch (RuntimeException ex) { throw new AuthStateUnavailableException("auth state store is unavailable", ex); }
     }
 }

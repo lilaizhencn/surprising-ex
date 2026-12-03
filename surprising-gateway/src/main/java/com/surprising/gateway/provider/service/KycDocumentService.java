@@ -74,17 +74,14 @@ public class KycDocumentService {
     public List<KycDocument> requireSubmissionDocuments(long userId, List<Long> documentIds, String documentType) {
         return requireSubmissionDocuments(userId, documentIds, documentType, null, null, null);
     }
-    public List<KycDocument> requireSubmissionDocuments(long userId, List<Long> documentIds, String documentType, String applicantType,
-                                                        String kycLevel, String faceVerificationStatus) {
+    public List<KycDocument> requireSubmissionDocuments(long userId, List<Long> documentIds, String documentType, String applicantType, String kycLevel, String faceVerificationStatus) {
         Guards.rejectIf(Guards.isEmpty(documentIds), "upload KYC documents before submitting verification");
         List<KycDocument> documents = repository.findOwnedForSubmission(userId, documentIds);
         Guards.rejectIf(documents.size() != documentIds.size(), "KYC document does not belong to the current user or is unavailable");
         String requestedType = normalizeDocumentType(documentType);
         if ("ID_CARD".equals(requestedType)) {
             for (String required : List.of("ID_CARD_FRONT", "ID_CARD_BACK", "ID_CARD_SELFIE")) {
-                if (documents.stream().noneMatch(document -> required.equals(document.documentType()))) {
-                    throw new IllegalArgumentException("KYC document does not match: missing " + required);
-                }
+                if (documents.stream().noneMatch(document -> required.equals(document.documentType()))) { throw new IllegalArgumentException("KYC document does not match: missing " + required); }
             }
         } else if (Set.of("DRIVING_LICENSE", "RESIDENCE_PERMIT").contains(requestedType)) {
             for (String side : List.of("_FRONT", "_BACK")) {
@@ -103,25 +100,19 @@ public class KycDocumentService {
         String normalizedApplicantType = normalizeProfileValue(applicantType, "applicantType");
         Guards.rejectIf(!Set.of("INDIVIDUAL", "BUSINESS").contains(normalizedApplicantType), "applicantType must be INDIVIDUAL or BUSINESS");
         String normalizedKycLevel = normalizeProfileValue(kycLevel, "kycLevel");
-        if (!Set.of("BASIC", "STANDARD", "ENHANCED").contains(normalizedKycLevel)) {
-            throw new IllegalArgumentException("kycLevel must be BASIC, STANDARD or ENHANCED");
-        }
-        String normalizedFaceStatus = Guards.isBlank(faceVerificationStatus)
-                ? "NOT_REQUIRED" : normalizeProfileValue(faceVerificationStatus, "faceVerificationStatus");
+        if (!Set.of("BASIC", "STANDARD", "ENHANCED").contains(normalizedKycLevel)) { throw new IllegalArgumentException("kycLevel must be BASIC, STANDARD or ENHANCED"); }
+        String normalizedFaceStatus = Guards.isBlank(faceVerificationStatus) ? "NOT_REQUIRED" : normalizeProfileValue(faceVerificationStatus, "faceVerificationStatus");
         Guards.rejectIf(!Set.of("NOT_REQUIRED", "PENDING").contains(normalizedFaceStatus), "faceVerificationStatus may only be NOT_REQUIRED or PENDING");
-        boolean identity = documents.stream().anyMatch(document ->
-                Set.of("ID_CARD_FRONT", "PASSPORT", "DRIVING_LICENSE_FRONT", "RESIDENCE_PERMIT_FRONT").contains(document.documentType()));
+        boolean identity = documents.stream().anyMatch(document -> Set.of("ID_CARD_FRONT", "PASSPORT", "DRIVING_LICENSE_FRONT", "RESIDENCE_PERMIT_FRONT").contains(document.documentType()));
         Guards.rejectIf(!identity, "an identity document is required for KYC");
         if ("BUSINESS".equals(normalizedApplicantType) && documents.stream().noneMatch(document -> "BUSINESS_LICENSE".equals(document.documentType()))) {
             throw new IllegalArgumentException("a business license is required for business KYC");
         }
-        if (Set.of("STANDARD", "ENHANCED").contains(normalizedKycLevel)
-                && documents.stream().noneMatch(document -> "ADDRESS_PROOF".equals(document.documentType()))) {
+        if (Set.of("STANDARD", "ENHANCED").contains(normalizedKycLevel) && documents.stream().noneMatch(document -> "ADDRESS_PROOF".equals(document.documentType()))) {
             throw new IllegalArgumentException("an address proof is required for this KYC level");
         }
         Guards.rejectIf("ENHANCED".equals(normalizedKycLevel) && !"PENDING".equals(normalizedFaceStatus), "enhanced KYC requires face verification");
-        if ("PENDING".equals(normalizedFaceStatus)
-                && documents.stream().noneMatch(document -> Set.of("FACE_IMAGE", "ID_CARD_SELFIE").contains(document.documentType()))) {
+        if ("PENDING".equals(normalizedFaceStatus) && documents.stream().noneMatch(document -> Set.of("FACE_IMAGE", "ID_CARD_SELFIE").contains(document.documentType()))) {
             throw new IllegalArgumentException("a face image is required when face verification is enabled");
         }
     }
@@ -138,29 +129,21 @@ public class KycDocumentService {
                 ids.add(Long.parseLong(value.substring("document:".length())));
             }
             requireSubmissionDocuments(profile.userId(), ids, documentType, profile.applicantType(), level, "ENHANCED".equals(level) ? "PENDING" : "NOT_REQUIRED");
-        } catch (tools.jackson.core.JacksonException | NumberFormatException ex) {
-            throw new IllegalArgumentException("manual approval evidence is invalid", ex);
-        }
+        } catch (tools.jackson.core.JacksonException | NumberFormatException ex) { throw new IllegalArgumentException("manual approval evidence is invalid", ex); }
     }
     private String normalizeProfileValue(String value, String field) {
         Guards.requireNonBlank(value, field + " is required");
         return value.trim().toUpperCase(Locale.ROOT);
     }
     public String references(List<KycDocument> documents) { return references(documents, null, null); }
-    public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate issuedOn) {
-        return references(documents, expiresOn, issuedOn, null);
-    }
+    public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate issuedOn) { return references(documents, expiresOn, issuedOn, null); }
     public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate addressIssuedOn, java.time.LocalDate documentIssuedOn) {
         try {
-            return validateReferences(objectMapper.writeValueAsString(documents.stream()
-                    .map(document -> Map.of("type", document.documentType(), "reference", "document:" + document.documentId(),
+            return validateReferences(objectMapper.writeValueAsString(documents.stream().map(document -> Map.of("type", document.documentType(), "reference", "document:" + document.documentId(),
                             "sha256", document.sha256(), "documentExpiresOn", expiresOn == null ? "" : expiresOn.toString(),
                             "documentIssuedOn", document.documentType().startsWith("ID_CARD_") && documentIssuedOn != null ? documentIssuedOn.toString() : "",
-                            "addressIssuedOn", "ADDRESS_PROOF".equals(document.documentType()) && addressIssuedOn != null ? addressIssuedOn.toString() : ""))
-                    .toList()));
-        } catch (JacksonException ex) {
-            throw new IllegalStateException("KYC document references cannot be serialized", ex);
-        }
+                            "addressIssuedOn", "ADDRESS_PROOF".equals(document.documentType()) && addressIssuedOn != null ? addressIssuedOn.toString() : "")).toList()));
+        } catch (JacksonException ex) { throw new IllegalStateException("KYC document references cannot be serialized", ex); }
     }
     public void markSubmitted(long userId, List<Long> documentIds) {
         int updated = repository.markSubmitted(userId, documentIds);
@@ -183,9 +166,7 @@ public class KycDocumentService {
                 String normalizedReference = reference == null ? "" : reference.asString("").trim();
                 Guards.rejectIf(!allowedTypes.contains(normalizedType) || normalizedReference.isBlank() || normalizedReference.length() > 240, "submitted document type or reference is invalid");
             }
-        } catch (JacksonException ex) {
-            throw new IllegalArgumentException("submittedDocuments must be valid JSON", ex);
-        }
+        } catch (JacksonException ex) { throw new IllegalArgumentException("submittedDocuments must be valid JSON", ex); }
         Guards.rejectIf(normalized.length() > 8000, "submittedDocuments must be a JSON array");
         return normalized;
     }

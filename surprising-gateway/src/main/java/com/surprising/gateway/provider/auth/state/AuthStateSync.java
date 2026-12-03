@@ -6,8 +6,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -48,8 +47,7 @@ public class AuthStateSync {
             throw failure;
         }
     }
-    @Scheduled(fixedDelay = 1000)
-    public void retryPendingConfiguration() {
+    @Scheduled(fixedDelay = 1000) public void retryPendingConfiguration() {
         if (System.nanoTime() < retryAt) return;
         int count = 0;
         for (var entry : pending.entrySet()) {
@@ -109,11 +107,9 @@ public class AuthStateSync {
             if (target != null) target.computeIfAbsent(rs.getLong(1), k -> new LinkedHashSet<>()).add(rs.getString(3));
         }, args);
         var activeApiKeyUsers = new HashSet<Long>();
-        jdbc.query("SELECT DISTINCT user_id FROM gateway_api_keys WHERE user_id IN (%s) AND status = 'ACTIVE'".formatted(in),
-                rs -> activeApiKeyUsers.add(rs.getLong(1)), args);
+        jdbc.query("SELECT DISTINCT user_id FROM gateway_api_keys WHERE user_id IN (%s) AND status = 'ACTIVE'".formatted(in), rs -> activeApiKeyUsers.add(rs.getLong(1)), args);
         var telegramUsers = new HashSet<Long>();
-        jdbc.query("SELECT DISTINCT user_id FROM gateway_telegram_identities WHERE user_id IN (%s) AND revoked_at IS NULL".formatted(in),
-                rs -> telegramUsers.add(rs.getLong(1)), args);
+        jdbc.query("SELECT DISTINCT user_id FROM gateway_telegram_identities WHERE user_id IN (%s) AND revoked_at IS NULL".formatted(in), rs -> telegramUsers.add(rs.getLong(1)), args);
         var subRel = new HashMap<Long, Object[]>();
         jdbc.query("SELECT sub_user_id, status, permissions, parent_user_id FROM gateway_sub_account_relations WHERE sub_user_id IN (%s)".formatted(in), rs -> {
             long parent = rs.getLong(4);
@@ -125,8 +121,7 @@ public class AuthStateSync {
             if (u == null) { state.deleteUser(userId); continue; }
             Object[] rel = subRel.getOrDefault(userId, new Object[]{null, null, null});
             var us = new UserState(userId, (String) u[0], (String) u[1], (String) u[2], (Instant) u[3], (String) u[4],
-                    rolesByUser.getOrDefault(userId, List.of("USER")), permsByUser.getOrDefault(userId, List.of()),
-                    blockedIps.getOrDefault(userId, Set.of()), blockedDevices.getOrDefault(userId, Set.of()),
+                    rolesByUser.getOrDefault(userId, List.of("USER")), permsByUser.getOrDefault(userId, List.of()), blockedIps.getOrDefault(userId, Set.of()), blockedDevices.getOrDefault(userId, Set.of()),
                     activeApiKeyUsers.contains(userId), telegramUsers.contains(userId), (String) rel[0], (String) rel[1], (Long) rel[2]);
             state.putUser(us);
             loaded.put(userId, us);

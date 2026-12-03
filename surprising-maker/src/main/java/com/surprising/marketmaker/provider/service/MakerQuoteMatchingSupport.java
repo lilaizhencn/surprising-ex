@@ -20,8 +20,7 @@ final class MakerQuoteMatchingSupport {
             var quantities = order.side() == OrderSide.BUY ? bids : asks;
             quantities.merge(order.priceTicks(), order.remainingQuantitySteps(), Long::sum);
         }
-        return new OrderBookSnapshotResponse(book.instrumentId(), book.sequence(), book.depth(),
-                excludeOwnSide(book.bids(), bids), excludeOwnSide(book.asks(), asks), book.eventTime());
+        return new OrderBookSnapshotResponse(book.instrumentId(), book.sequence(), book.depth(), excludeOwnSide(book.bids(), bids), excludeOwnSide(book.asks(), asks), book.eventTime());
     }
     static List<OrderBookLevel> excludeOwnSide(List<OrderBookLevel> levels, Map<Long, Long> ownQuantities) {
         return levels.stream().filter(level -> level.quantitySteps()
@@ -40,14 +39,12 @@ final class MakerQuoteMatchingSupport {
         for (OrderResponse order : orders) {
             if (order == null) continue;
             if (quoteLevel(order.clientOrderId(), accountPrefix, quote.side()) == quote.level()) return true;
-            if (isLive(order) && order.side() != quote.side() && (quote.side() == OrderSide.BUY
-                    ? quote.priceTicks() >= order.priceTicks() : quote.priceTicks() <= order.priceTicks())) return true;
+            if (isLive(order) && order.side() != quote.side() && (quote.side() == OrderSide.BUY ? quote.priceTicks() >= order.priceTicks() : quote.priceTicks() <= order.priceTicks())) return true;
         }
         return false;
     }
     static boolean matchesQuote(OrderResponse order, DesiredQuote quote, String accountPrefix, MarketMakerProperties.Quoting quoting) {
-        return order.side() == quote.side() && quoteLevel(order.clientOrderId(), accountPrefix, quote.side()) == quote.level()
-                && Math.abs(order.priceTicks() - quote.priceTicks())
+        return order.side() == quote.side() && quoteLevel(order.clientOrderId(), accountPrefix, quote.side()) == quote.level() && Math.abs(order.priceTicks() - quote.priceTicks())
                 <= Math.max(quoting.getRefreshThresholdTicks(), ppmFloor(quote.priceTicks(), quoting.getRefreshTolerancePpm()))
                 && quantityWithinRefreshTolerance(order.remainingQuantitySteps(), quote.quantitySteps(), quoting);
     }

@@ -6,8 +6,7 @@ import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
-import java.net.InetSocketAddress;
-import java.net.ProxySelector;
+import java.net.*;
 import java.time.Duration;
 import java.util.*;
 import lombok.Getter;
@@ -89,8 +88,7 @@ public class IndexPriceProperties {
         private String baseUrl = "https://open.er-api.com";
         private String path = "/v6/latest/{base}";
         private String baseCurrency = "USD";
-        private List<String> quoteCurrencies = new ArrayList<>(List.of("CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD", "SGD",
-                "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
+        private List<String> quoteCurrencies = new ArrayList<>(List.of("CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD", "SGD", "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
         private StableCoin stableCoin = new StableCoin();
     }
     @Getter

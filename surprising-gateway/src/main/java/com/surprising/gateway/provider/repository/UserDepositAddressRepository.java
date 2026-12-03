@@ -14,8 +14,7 @@ import org.springframework.stereotype.Repository;
 public class UserDepositAddressRepository {
     private static final String COLS = "id, user_id, network_code, address_family, address, memo, address_version, created_at, updated_at";
     private static final RowMapper<UserDepositAddressRecord> ROW_MAPPER = (rs, rowNum) -> new UserDepositAddressRecord(
-            rs.getLong("id"), rs.getLong("user_id"), rs.getString("network_code"), rs.getString("address_family"),
-            rs.getString("address"), rs.getString("memo"), rs.getLong("address_version"),
+            rs.getLong("id"), rs.getLong("user_id"), rs.getString("network_code"), rs.getString("address_family"), rs.getString("address"), rs.getString("memo"), rs.getLong("address_version"),
             JpaSqlOperations.toInstant(rs, "created_at"), JpaSqlOperations.toInstant(rs, "updated_at"));
     private final JpaSqlOperations jdbcTemplate;
     public UserDepositAddressRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
@@ -24,8 +23,7 @@ public class UserDepositAddressRepository {
                 ROW_MAPPER, userId, networkCode, addressVersion).stream().findFirst();
     }
     public Optional<UserDepositAddressRecord> findByFamily(long userId, String addressFamily, long addressVersion) {
-        return jdbcTemplate.query(
-                "SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? AND address_family = ? AND address_version = ? ORDER BY id ASC LIMIT 1",
+        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? AND address_family = ? AND address_version = ? ORDER BY id ASC LIMIT 1",
                 ROW_MAPPER, userId, addressFamily, addressVersion).stream().findFirst();
     }
     public List<UserDepositAddressRecord> listByUser(long userId) {

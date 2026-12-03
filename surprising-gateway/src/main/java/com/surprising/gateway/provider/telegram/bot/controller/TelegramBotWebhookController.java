@@ -2,12 +2,11 @@ package com.surprising.gateway.provider.telegram.bot.controller;
 
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUpdate;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramUpdateDispatcher;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 

@@ -11,15 +11,9 @@ public final class AuthPageRequestBinding {
     private static final Set<String> USER_STATUSES = Set.of("NORMAL", "FROZEN", "TRADE_DISABLED", "WITHDRAW_DISABLED");
     private static final Set<String> APPROVAL_STATUSES = Set.of("PENDING", "APPROVED", "REJECTED", "CONSUMED");
     private AuthPageRequestBinding() {}
-    public static AuthPageQuery created(int limit, String cursor, String sort) {
-        return bind(limit, cursor, sort, Order.CREATED_DESC, List.of(Order.CREATED_DESC, Order.CREATED_ASC));
-    }
-    public static AuthPageQuery requested(int limit, String cursor, String sort) {
-        return bind(limit, cursor, sort, Order.REQUESTED_DESC, List.of(Order.REQUESTED_DESC, Order.REQUESTED_ASC));
-    }
-    public static AuthPageQuery complianceUsers(int limit, String cursor, String sort) {
-        return bind(limit, cursor, sort, Order.UPDATED_DESC, List.of(Order.UPDATED_DESC, Order.UPDATED_ASC));
-    }
+    public static AuthPageQuery created(int limit, String cursor, String sort) { return bind(limit, cursor, sort, Order.CREATED_DESC, List.of(Order.CREATED_DESC, Order.CREATED_ASC)); }
+    public static AuthPageQuery requested(int limit, String cursor, String sort) { return bind(limit, cursor, sort, Order.REQUESTED_DESC, List.of(Order.REQUESTED_DESC, Order.REQUESTED_ASC)); }
+    public static AuthPageQuery complianceUsers(int limit, String cursor, String sort) { return bind(limit, cursor, sort, Order.UPDATED_DESC, List.of(Order.UPDATED_DESC, Order.UPDATED_ASC)); }
     public static AuthPageQuery riskTags(int limit, String cursor, String sort) {
         return bind(limit, cursor, sort, Order.CREATED_DESC, List.of(Order.CREATED_DESC, Order.CREATED_ASC, Order.UPDATED_DESC, Order.UPDATED_ASC));
     }
@@ -28,8 +22,7 @@ public final class AuthPageRequestBinding {
     }
     public static AuthPageQuery bind(int limit, String cursor, String sort, Order defaultOrder, List<Order> allowed) {
         String token = Guards.isBlank(sort) ? defaultOrder.token() : sort.trim();
-        Order order = allowed.stream().filter(v -> v.token().equals(token)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
+        Order order = allowed.stream().filter(v -> v.token().equals(token)).findFirst().orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
         try {
             return new AuthPageQuery(AdminCursorPage.limit(limit, 500), AdminCursorPage.decodeCursor(cursor), order);
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }

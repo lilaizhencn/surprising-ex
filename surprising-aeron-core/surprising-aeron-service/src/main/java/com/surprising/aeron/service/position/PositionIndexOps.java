@@ -9,9 +9,7 @@ public final class PositionIndexOps {
     private PositionIndexOps() {}
     public static void replacePositionIndexes(AccountPartition lane, long positionKey, Position previous, Position replacement) {
         if (previous == null) { indexPosition(lane, positionKey, replacement); return; }
-        if (previous.symbolId() == replacement.symbolId() && (previous.signedQuantitySteps() != 0) == (replacement.signedQuantitySteps() != 0)) {
-            return;
-        }
+        if (previous.symbolId() == replacement.symbolId() && (previous.signedQuantitySteps() != 0) == (replacement.signedQuantitySteps() != 0)) { return; }
         unindexOpenPosition(lane, positionKey, previous);
         indexOpenPosition(lane, positionKey, replacement);
     }

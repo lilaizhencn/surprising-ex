@@ -17,8 +17,6 @@ public class TradingMetricsRepository {
         try {
             return jdbc.queryOptional("SELECT cluster_position,generated_at_epoch_ms,metrics::text FROM trading_stats_snapshots WHERE product_line=? AND window_minutes=?",
                     StoredTradingMetrics.class, product, windowMinutes);
-        } catch (DataAccessException unavailable) {
-            throw new ReadViewUnavailableException("TRADING_METRICS_UNAVAILABLE", unavailable);
-        }
+        } catch (DataAccessException unavailable) { throw new ReadViewUnavailableException("TRADING_METRICS_UNAVAILABLE", unavailable); }
     }
 }

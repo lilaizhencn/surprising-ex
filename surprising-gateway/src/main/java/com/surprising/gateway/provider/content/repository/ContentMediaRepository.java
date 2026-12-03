@@ -23,8 +23,7 @@ public class ContentMediaRepository {
     }
     public List<UUID> lockForReference(List<UUID> ids) {
         if (ids.isEmpty()) return List.of();
-        return jpa.query("SELECT media_id FROM gateway_content_media WHERE media_id IN (:ids) ORDER BY media_id FOR KEY SHARE",
-                Map.of("ids", ids), (rs, row) -> rs.getObject("media_id", UUID.class));
+        return jpa.query("SELECT media_id FROM gateway_content_media WHERE media_id IN (:ids) ORDER BY media_id FOR KEY SHARE", Map.of("ids", ids), (rs, row) -> rs.getObject("media_id", UUID.class));
     }
     public Optional<ContentMedia> lockOldUnreferenced(Instant cutoff) {
         return jpa.query("""

@@ -2,6 +2,7 @@ package com.surprising.insurance.provider.controller;
 
 import com.surprising.insurance.api.InsuranceApiPaths;
 import com.surprising.insurance.api.model.*;
+import com.surprising.insurance.api.model.InsuranceModels.*;
 import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
 import com.surprising.insurance.provider.service.*;
 import com.surprising.trading.api.utils.*;
@@ -60,9 +61,7 @@ public class InsuranceController {
             @RequestParam(required = false) String sort) {
         try {
             return insuranceService.ledger(optionalAsset(asset), historyPage(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/admin/coverages")
     public InsuranceCoverageQueryResponse adminCoverages(
@@ -74,9 +73,7 @@ public class InsuranceController {
             @RequestParam(required = false) String sort) {
         try {
             return insuranceService.coverages(positiveUser(userId), optionalAsset(asset), historyPage(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/admin/runtime-config")
     public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
@@ -87,13 +84,10 @@ public class InsuranceController {
             if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
                     || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
-            return runtimeConfigService.update(
-                    adminUserId, request.expectedVersion(), request.coverageEnabled(), request.scanDelayMs(), request.batchSize(), request.reason().trim());
+            return runtimeConfigService.update(adminUserId, request.expectedVersion(), request.coverageEnabled(), request.scanDelayMs(), request.batchSize(), request.reason().trim());
         } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     public record RuntimeConfigUpdate(Boolean coverageEnabled, Long scanDelayMs, Integer batchSize, Long expectedVersion, String reason) {
     }

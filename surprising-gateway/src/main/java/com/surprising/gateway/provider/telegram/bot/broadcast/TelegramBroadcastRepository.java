@@ -47,15 +47,13 @@ public class TelegramBroadcastRepository {
     }
 
     public BroadcastRow require(long broadcastId) {
-        return jdbc.queryOptional(SELECT_BROADCAST + " WHERE broadcast_id = ?", BroadcastRow.class, broadcastId)
-                .orElseThrow(() -> new IllegalArgumentException("broadcast not found"));
+        return jdbc.queryOptional(SELECT_BROADCAST + " WHERE broadcast_id = ?", BroadcastRow.class, broadcastId).orElseThrow(() -> new IllegalArgumentException("broadcast not found"));
     }
     public List<BroadcastRow> list() { return jdbc.query(SELECT_BROADCAST + " ORDER BY broadcast_id DESC LIMIT 30", BroadcastRow.class); }
     public void releaseStaleClaims() {
         jdbc.update("UPDATE gateway_telegram_broadcast_recipients SET status = 'PENDING', claimed_at = NULL WHERE status = 'SENDING' AND claimed_at < now() - interval '2 minutes'");
     }
-    @Transactional
-    public List<PendingSend> claim(int limit) {
+    @Transactional public List<PendingSend> claim(int limit) {
         return jdbc.query("""
                 WITH picked AS (SELECT broadcast_id, subject FROM gateway_telegram_broadcast_recipients WHERE status = 'PENDING' ORDER BY broadcast_id, subject LIMIT ? FOR UPDATE SKIP LOCKED),
                 updated AS (UPDATE gateway_telegram_broadcast_recipients r SET status = 'SENDING', claimed_at = now() FROM picked WHERE r.broadcast_id = picked.broadcast_id AND r.subject = picked.subject RETURNING r.broadcast_id, r.subject, r.chat_id)
@@ -73,8 +71,7 @@ public class TelegramBroadcastRepository {
         jdbc.update("UPDATE gateway_telegram_broadcast_recipients SET status = 'FAILED', error = ?, claimed_at = NULL WHERE status IN ('PENDING', 'SENDING')", error);
         jdbc.update("UPDATE gateway_telegram_broadcasts b SET failed_count = (SELECT count(*) FROM gateway_telegram_broadcast_recipients r WHERE r.broadcast_id = b.broadcast_id AND r.status = 'FAILED'), status = 'COMPLETED', error = ?, finished_at = COALESCE(b.finished_at, now()) WHERE b.status IN ('QUEUED', 'SENDING')", error);
     }
-    @Transactional
-    public void refresh(long broadcastId) {
+    @Transactional public void refresh(long broadcastId) {
         jdbc.queryForObject("SELECT broadcast_id FROM gateway_telegram_broadcasts WHERE broadcast_id = ? FOR UPDATE", Long.class, broadcastId);
         jdbc.update("""
                 UPDATE gateway_telegram_broadcasts b
@@ -86,7 +83,6 @@ public class TelegramBroadcastRepository {
                           FROM gateway_telegram_broadcast_recipients WHERE broadcast_id = ?) c WHERE b.broadcast_id = ?""", broadcastId, broadcastId);
     }
 
-    public record BroadcastRow(long broadcastId, String status, int recipientCount, int sentCount, int failedCount,
-                               String bodyHtml, Instant createdAt, Instant finishedAt, String error) {}
+    public record BroadcastRow(long broadcastId, String status, int recipientCount, int sentCount, int failedCount, String bodyHtml, Instant createdAt, Instant finishedAt, String error) {}
     public record PendingSend(long broadcastId, String subject, long chatId, String html) {}
 }

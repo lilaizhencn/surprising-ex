@@ -44,8 +44,7 @@ public final class BrowserSessionCookies {
         return null;
     }
     public static ResponseCookie sessionCookie(GatewayProperties properties, String client, String token, Duration maxAge) {
-        var b = ResponseCookie.from(sessionCookieName(client), token).httpOnly(true)
-                .secure(properties.getSecurity().isBrowserCookieSecure()).sameSite("Lax").path("/").maxAge(maxAge);
+        var b = ResponseCookie.from(sessionCookieName(client), token).httpOnly(true).secure(properties.getSecurity().isBrowserCookieSecure()).sameSite("Lax").path("/").maxAge(maxAge);
         String domain = properties.getSecurity().getBrowserCookieDomain();
         if (Guards.hasText(domain)) b.domain(domain);
         return b.build();

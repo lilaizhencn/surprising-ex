@@ -43,9 +43,7 @@ public final class SectionedCoreSnapshotCodec {
         return recovery(snapshot, configuration.snapshot().maxBytes()).decodePassive(expectedProductLine, configuration, deploymentTopology);
     }
     public static CoreSnapshotManifest manifest(byte[] snapshot, ProductLine expectedProductLine) { return recovery(snapshot).manifest(expectedProductLine); }
-    private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot) {
-        return recovery(snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes());
-    }
+    private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot) { return recovery(snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes()); }
     private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot, int maximumSnapshotBytes) {
         if (snapshot == null) throw new ProtocolException("snapshot is null");
         SectionedCoreSnapshotRecovery recovery = new SectionedCoreSnapshotRecovery(maximumSnapshotBytes);

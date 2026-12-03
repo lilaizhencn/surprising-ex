@@ -15,8 +15,7 @@ public class CustodyWalletWebhookRepository {
                 VALUES (?, ?, ?, 'PROCESSING', 1, ?, ?) ON CONFLICT (event_id) DO NOTHING
                 """, eventId, eventType, bodySha256, now, now);
         if (inserted == 1) return ClaimResult.CLAIMED;
-        EventState state = jdbcTemplate.queryOptional(
-                "SELECT event_type, body_sha256, status FROM gateway_wallet_webhook_events WHERE event_id = ?", EventState.class, eventId)
+        EventState state = jdbcTemplate.queryOptional("SELECT event_type, body_sha256, status FROM gateway_wallet_webhook_events WHERE event_id = ?", EventState.class, eventId)
                 .orElseThrow(() -> new IllegalStateException("wallet webhook event disappeared during claim"));
         Guards.rejectIf(!state.bodySha256().equals(bodySha256) || !state.eventType().equals(eventType), "wallet webhook event payload changed");
         if ("PROCESSED".equals(state.status())) return ClaimResult.PROCESSED;
@@ -28,9 +27,7 @@ public class CustodyWalletWebhookRepository {
         return reclaimed == 1 ? ClaimResult.CLAIMED : ClaimResult.IN_PROGRESS;
     }
     public void markProcessed(String eventId, Instant now) {
-        jdbcTemplate.update(
-                "UPDATE gateway_wallet_webhook_events SET status = 'PROCESSED', error_message = NULL, processed_at = ?, updated_at = ? WHERE event_id = ?",
-                now, now, eventId);
+        jdbcTemplate.update("UPDATE gateway_wallet_webhook_events SET status = 'PROCESSED', error_message = NULL, processed_at = ?, updated_at = ? WHERE event_id = ?", now, now, eventId);
     }
     public void markFailed(String eventId, String errorMessage, Instant now) {
         String msg = errorMessage == null ? "wallet webhook processing failed" : errorMessage.substring(0, Math.min(errorMessage.length(), 500));

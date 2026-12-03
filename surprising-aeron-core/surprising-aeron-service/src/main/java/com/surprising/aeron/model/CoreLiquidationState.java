@@ -9,8 +9,7 @@ public record CoreLiquidationState(long liquidationId, long userId, String instr
         long executionPriceTicks, long liquidationFeeRatePpm, long liquidationFeeUnits, Status status, long nextCancelOrderId) {
     public CoreLiquidationState {
         instrumentId = InstrumentId.requireValid(instrumentId);
-        if (liquidationId <= 0 || userId <= 0 || marginMode == null || positionSide == null
-                || triggerPriceSequence <= 0 || signedQuantitySteps == 0 || closeQuantitySteps <= 0
+        if (liquidationId <= 0 || userId <= 0 || marginMode == null || positionSide == null || triggerPriceSequence <= 0 || signedQuantitySteps == 0 || closeQuantitySteps <= 0
                 || closeQuantitySteps > Math.absExact(signedQuantitySteps) || deficitUnits < 0 || executionPriceTicks < 0 || liquidationFeeRatePpm < 0
                 || liquidationFeeRatePpm > 1_000_000 || liquidationFeeUnits < 0 || status == null || nextCancelOrderId < 0
                 || status == Status.COMPLETED && deficitUnits != 0 || (status == Status.PLANNED || status == Status.CANCELED)
@@ -24,10 +23,8 @@ public record CoreLiquidationState(long liquidationId, long userId, String instr
         this(liquidationId, userId, instrumentId, marginMode, positionSide, triggerPriceSequence,
                 signedQuantitySteps, closeQuantitySteps, deficitUnits, executionPriceTicks, liquidationFeeRatePpm, liquidationFeeUnits, status, 0);
     }
-    public CoreLiquidationState(long liquidationId, long userId, String instrumentId,
-                                long triggerPriceSequence, long closeQuantitySteps, long deficitUnits, Status status) {
-        this(liquidationId, userId, instrumentId, CoreMarginMode.CROSS, CorePositionSide.NET,
-                triggerPriceSequence, closeQuantitySteps, closeQuantitySteps, deficitUnits, 0, 0, 0, status, 0);
+    public CoreLiquidationState(long liquidationId, long userId, String instrumentId, long triggerPriceSequence, long closeQuantitySteps, long deficitUnits, Status status) {
+        this(liquidationId, userId, instrumentId, CoreMarginMode.CROSS, CorePositionSide.NET, triggerPriceSequence, closeQuantitySteps, closeQuantitySteps, deficitUnits, 0, 0, 0, status, 0);
     }
 
     /** 强平流程的业务阶段。有剩余亏空时，平仓执行完也不能算整个流程结束。 */

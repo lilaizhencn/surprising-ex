@@ -22,8 +22,7 @@ public class UserCardController {
         catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "sign in required"); }
         catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, "access denied"); }
         long userId = parseUserId(request.qrCode());
-        var user = users.user(userId).filter(value -> !"FROZEN".equals(value.status()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "user is unavailable"));
+        var user = users.user(userId).filter(value -> !"FROZEN".equals(value.status())).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "user is unavailable"));
         String name = user.displayName();
         if (Guards.isBlank(name)) name = user.username();
         if (Guards.isBlank(name)) name = "UID " + userId;
@@ -32,8 +31,7 @@ public class UserCardController {
     private static final java.util.regex.Pattern USER_QR_PATTERN =
             java.util.regex.Pattern.compile("surprising://user/[1-9][0-9]{0,18}");
     public static long parseUserId(String code) {
-        if (code == null || !USER_QR_PATTERN.matcher(code).matches())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user QR code");
+        if (code == null || !USER_QR_PATTERN.matcher(code).matches()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user QR code");
         try { return Long.parseLong(code.substring("surprising://user/".length())); }
         catch (NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user QR code"); }
     }

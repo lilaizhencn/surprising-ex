@@ -42,9 +42,7 @@ public class AdminSubAccountController {
             return subAccountService.adminListSubAccounts(masterUserId, status, limit).stream().map(AdminSubAccountController::mapRecord).toList();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     @PostMapping("/{subUserId}/status")
     public Map<String, Object> updateStatus(
@@ -64,9 +62,7 @@ public class AdminSubAccountController {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
         } catch (JacksonException | IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     private static Map<String, Object> mapRecord(SubAccountRecord r) {
         Map<String, Object> row = new LinkedHashMap<>();

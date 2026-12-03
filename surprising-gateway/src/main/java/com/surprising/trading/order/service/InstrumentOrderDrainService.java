@@ -28,14 +28,11 @@ public class InstrumentOrderDrainService {
         this.triggerOrderService = triggerOrderService;
         this.eventPublisher = eventPublisher;
     }
-    @EventListener
-    public void onInstrumentEvent(InstrumentEvent event) {
+    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
         if (event != null) { drain(event); }
     }
     public void drain(InstrumentEvent event) {
-        if (event.status() != InstrumentStatus.SETTLING || event.productLine() != properties.getProductLine()) {
-            return;
-        }
+        if (event.status() != InstrumentStatus.SETTLING || event.productLine() != properties.getProductLine()) { return; }
         String instrumentId = Integer.toString(event.instrumentId());
         algoOrderService.cancelLifecycleOrders(instrumentId, BATCH_SIZE);
         triggerOrderService.cancelLifecycleOrders(instrumentId, BATCH_SIZE);

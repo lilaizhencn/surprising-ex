@@ -4,10 +4,8 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCoreOwner;
 import io.aeron.Publication;
 import io.aeron.cluster.client.AeronCluster;
-import io.aeron.cluster.codecs.MessageHeaderEncoder;
-import io.aeron.cluster.codecs.SessionMessageHeaderEncoder;
-import io.aeron.cluster.service.ClientSession;
-import io.aeron.cluster.service.Cluster;
+import io.aeron.cluster.codecs.*;
+import io.aeron.cluster.service.*;
 import java.util.Objects;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -80,8 +78,7 @@ public final class ClusterServiceEgress {
         return next;
     }
     public void leadershipTerm(long termId) { leadershipTermId = termId; }
-    public void publishResponse(TradingCoreOwner processor, long sessionId, CoreMessageHeader header, CoreResponse response,
-            long committedSequence, long ownerEpoch) {
+    public void publishResponse(TradingCoreOwner processor, long sessionId, CoreMessageHeader header, CoreResponse response, long committedSequence, long ownerEpoch) {
         try {
             if (ownerEpoch != epoch || cluster == null || cluster.role() != Cluster.Role.LEADER) return;
             TransportSession session = sessions.get(sessionId);
@@ -91,9 +88,7 @@ public final class ClusterServiceEgress {
             if (sendScratch.length < length) { sendScratch = new byte[length]; sendBuffer.wrap(sendScratch); }
             CoreMessageCodec.encodeResponse(header, response, committedSequence, sendScratch);
             deferred.offer(session, sendBuffer, length);
-        } finally {
-            if (processor != null) processor.releaseResponse(response);
-        }
+        } finally { if (processor != null) processor.releaseResponse(response); }
     }
     public int drainResponses() { return deferred.size() == 0 ? 0 : deferred.poll(System.nanoTime(), 256); }
     public void clear() {
@@ -116,9 +111,7 @@ public final class ClusterServiceEgress {
         }
         boolean isClosing() { return closeRequested || actual.isClosing(); }
         void close() { closeRequested = true; closeRequests = true; }
-        long offer(DirectBuffer buffer, int offset, int length) {
-            return egress == null ? io.aeron.Publication.NOT_CONNECTED : egress.offer(leadershipTermId, cluster.time(), buffer, offset, length);
-        }
+        long offer(DirectBuffer buffer, int offset, int length) { return egress == null ? io.aeron.Publication.NOT_CONNECTED : egress.offer(leadershipTermId, cluster.time(), buffer, offset, length); }
     }
 
     /** 实际 Aeron 会话响应出口，持有独立 Publication 和复用会话头，由回调线程发送与关闭。 */

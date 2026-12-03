@@ -23,7 +23,6 @@ public class C2cStatusController {
         boolean business=runtimeEnabled && markets.configuration().enabled();
         boolean spot=runtimeEnabled && products.enabled().contains(ProductLine.SPOT);
         String reason=!runtimeEnabled?"C2C 尚未启用":!business?"C2C 市场暂未开放":!spot?"现货资金服务暂不可用":"";
-        return Map.of("runtimeEnabled",runtimeEnabled,"businessEnabled",business,"spotReady",spot,
-                "available",business && spot,"reason",reason,"serverTime",Instant.now().toString());
+        return Map.of("runtimeEnabled",runtimeEnabled,"businessEnabled",business,"spotReady",spot, "available",business && spot,"reason",reason,"serverTime",Instant.now().toString());
     }
 }

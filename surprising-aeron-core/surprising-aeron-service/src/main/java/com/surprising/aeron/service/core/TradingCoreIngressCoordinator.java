@@ -26,8 +26,7 @@ final class TradingCoreIngressCoordinator {
                 case PLACE_ORDER -> {
                     var command = decoded.placeOrder();
                     var instrument = core.accountBook.instrument(command.instrumentId());
-                    if (instrument != null && instrument.usesOpenInterestForUserLimit() && !command.reduceOnly())
-                        return rememberPipelineRoute(window, false);
+                    if (instrument != null && instrument.usesOpenInterestForUserLimit() && !command.reduceOnly()) return rememberPipelineRoute(window, false);
                     window.route(decoded.matcherShard(core.matchingAdapter, command.instrumentId()), core.accountBook.topology().accountLaneMask(user));
                     return rememberPipelineRoute(window, true);
                 }
@@ -42,8 +41,7 @@ final class TradingCoreIngressCoordinator {
                     int shard = -1;
                     for (var order : decoded.placeOrderBatch().orders()) {
                         var instrument = core.accountBook.instrument(order.instrumentId());
-                        if (instrument != null && instrument.usesOpenInterestForUserLimit() && !order.reduceOnly())
-                            return rememberPipelineRoute(window, false);
+                        if (instrument != null && instrument.usesOpenInterestForUserLimit() && !order.reduceOnly()) return rememberPipelineRoute(window, false);
                         int current = decoded.matcherShard(core.matchingAdapter, order.instrumentId());
                         if (shard >= 0 && current != shard) return rememberPipelineRoute(window, false);
                         if (shard < 0) { shard = current; window.route(shard, core.accountBook.topology().accountLaneMask(user)); }
@@ -64,9 +62,7 @@ final class TradingCoreIngressCoordinator {
                 }
                 default -> { return rememberPipelineRoute(window, false); }
             }
-        } catch (IllegalArgumentException | BufferUnderflowException invalid) {
-            return rememberPipelineRoute(window, false);
-        }
+        } catch (IllegalArgumentException | BufferUnderflowException invalid) { return rememberPipelineRoute(window, false); }
     }
     private boolean rememberPipelineRoute(OrderCommandQueue.IngressWindow window, boolean eligible) {
         core.state.preparedRouteUserLaneBit = eligible ? window.routeUserLaneBit() : 0;
@@ -74,16 +70,14 @@ final class TradingCoreIngressCoordinator {
         return eligible;
     }
     CoreResponse applyCommandIngress(CoreMessage message, long clusterTimestamp, long clusterPosition) {
-        CommandFingerprint fingerprint = message == core.state.decodedIngressMessage && core.state.preparedIngressFingerprint != null
-                ? core.state.preparedIngressFingerprint : core.fingerprints.of(message);
+        CommandFingerprint fingerprint = message == core.state.decodedIngressMessage && core.state.preparedIngressFingerprint != null ? core.state.preparedIngressFingerprint : core.fingerprints.of(message);
         CoreResponse replayResponse = checkCommandReplay(message, fingerprint);
         if (replayResponse != null) return replayResponse;
         long lastSourceSequence = core.sourceSequenceIndex.lookupOrDefault(message.header().source(), message.header().sourceId(), -1);
         TradingCore.SourceKey sourceKey = core.sourceSequenceIndex.lastLookupKey();
         if (sourceKey == null) { sourceKey = new TradingCore.SourceKey(message.header().source(), message.header().sourceId()); }
         if (TradingCore.isFundsIdempotencyCommand(message.header().messageType())) {
-            CoreResponse fundsReplay = fundsReplayResponse(core.completedOrderArchive.fundsCommandMatch(
-                    message.header().commandIdMsb(), message.header().commandIdLsb(), fingerprint));
+            CoreResponse fundsReplay = fundsReplayResponse(core.completedOrderArchive.fundsCommandMatch(message.header().commandIdMsb(), message.header().commandIdLsb(), fingerprint));
             if (fundsReplay != null) return fundsReplay;
         }
         CoreResponse sourceSequenceResponse = checkSourceSequence(message, lastSourceSequence);
@@ -91,22 +85,18 @@ final class TradingCoreIngressCoordinator {
         if (TradingCore.isFundsIdempotencyCommand(message.header().messageType())) { core.completedOrderArchive.reserveFundsCommandIdentity(); }
         if (TradingCore.isMatchingCommand(message.header().messageType())) {
             CoreGuards.rejectStateIf(core.pendingMatching.size() >= core.pendingMatching.capacity(), "matcher dispatch window is exhausted after Cluster Log append");
-            if (TradingCore.isOrderBatchCommand(message.header().messageType())) {
-                return core.batches.beginOrderBatchMatching(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint);
-            }
+            if (TradingCore.isOrderBatchCommand(message.header().messageType())) { return core.batches.beginOrderBatchMatching(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint); }
             return core.orderChecks.beginMatching(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint);
         }
         return applyDirectCommand(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint);
     }
-    private CoreResponse applyDirectCommand(CoreMessage message, long clusterTimestamp, long clusterPosition,
-                                            TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint) {
+    private CoreResponse applyDirectCommand(CoreMessage message, long clusterTimestamp, long clusterPosition, TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint) {
         ResponseStatus status;
         CoreResultCode resultCode = CoreResultCode.NONE;
         core.activateFactContext(message, fingerprint);
         long beforeRuntimeRevision = core.accountBook.revision();
         long positionIdentityCheckpoint = core.identities.positionCheckpoint();
-        core.directCommand.initialize(message, fingerprint, sourceKey, clusterTimestamp, clusterPosition,
-                beforeRuntimeRevision, beforeRuntimeRevision, positionIdentityCheckpoint);
+        core.directCommand.initialize(message, fingerprint, sourceKey, clusterTimestamp, clusterPosition, beforeRuntimeRevision, beforeRuntimeRevision, positionIdentityCheckpoint);
         core.resultBuilder.beginCommand();
         core.orderChecks.clearQueuedMatching();
         core.commits.publication.begin();
@@ -131,8 +121,7 @@ final class TradingCoreIngressCoordinator {
             resultCode = CoreResultCode.INVALID_COMMAND;
         }
         if (core.directCommand.hasControlWork()) return null;
-        return finishDirectCommand(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint,
-                beforeRuntimeRevision, beforeRuntimeRevision, positionIdentityCheckpoint, status, resultCode);
+        return finishDirectCommand(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint, beforeRuntimeRevision, beforeRuntimeRevision, positionIdentityCheckpoint, status, resultCode);
     }
     private CoreResponse checkCommandReplay(CoreMessage message, CommandFingerprint fingerprint) {
         if (core.commandResultLog.isEmpty() && core.pendingMatching.isEmpty()) return null;
@@ -146,11 +135,9 @@ final class TradingCoreIngressCoordinator {
             OrderCommand pendingDuplicate = core.pendingMatching.findByCommandId(msb, lsb);
             if (pendingDuplicate != null) {
                 if (!pendingDuplicate.fingerprint().equals(fingerprint)) {
-                    return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                            CoreResultCode.IDEMPOTENCY_CONFLICT, core.state.appliedCommandCount, TradingCore.EMPTY_RESPONSE_DATA);
+                    return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.IDEMPOTENCY_CONFLICT, core.state.appliedCommandCount, TradingCore.EMPTY_RESPONSE_DATA);
                 }
-                return new CoreResponse(ResponseStatus.DUPLICATE, ResponseStatus.OK,
-                        CoreResultCode.MATCHING_PENDING, pendingDuplicate.sequence(), TradingCore.EMPTY_RESPONSE_DATA);
+                return new CoreResponse(ResponseStatus.DUPLICATE, ResponseStatus.OK, CoreResultCode.MATCHING_PENDING, pendingDuplicate.sequence(), TradingCore.EMPTY_RESPONSE_DATA);
             }
         }
         return null;
@@ -158,28 +145,22 @@ final class TradingCoreIngressCoordinator {
     private CoreResponse fundsReplayResponse(FundsCommandIndex.Match match) {
         if (match == FundsCommandIndex.Match.ABSENT) return null;
         if (match == FundsCommandIndex.Match.CONFLICT) {
-            return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.IDEMPOTENCY_CONFLICT, core.state.appliedCommandCount, TradingCore.EMPTY_RESPONSE_DATA);
+            return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.IDEMPOTENCY_CONFLICT, core.state.appliedCommandCount, TradingCore.EMPTY_RESPONSE_DATA);
         }
-        return new CoreResponse(ResponseStatus.DUPLICATE, ResponseStatus.APPLIED, CoreResultCode.NONE,
-                core.state.appliedCommandCount, TradingCore.EMPTY_RESPONSE_DATA);
+        return new CoreResponse(ResponseStatus.DUPLICATE, ResponseStatus.APPLIED, CoreResultCode.NONE, core.state.appliedCommandCount, TradingCore.EMPTY_RESPONSE_DATA);
     }
     private CoreResponse checkSourceSequence(CoreMessage message, long lastSourceSequence) {
         if (lastSourceSequence >= 0 && message.header().sourceSequence() <= lastSourceSequence) {
             return new CoreResponse(ResponseStatus.DUPLICATE, ResponseStatus.DUPLICATE, CoreResultCode.STALE_SOURCE_SEQUENCE, core.state.appliedCommandCount);
         }
-        if (lastSourceSequence < 0 && core.sourceSequenceIndex.size() >= TradingCore.Limits.MAX_SOURCE_SEQUENCES) {
-            return core.rejected(CoreResultCode.SOURCE_SEQUENCE_TRACKING_FULL);
-        }
+        if (lastSourceSequence < 0 && core.sourceSequenceIndex.size() >= TradingCore.Limits.MAX_SOURCE_SEQUENCES) { return core.rejected(CoreResultCode.SOURCE_SEQUENCE_TRACKING_FULL); }
         return null;
     }
-    CoreResponse finishDirectCommand(CoreMessage message, long clusterTimestamp, long clusterPosition,
-            TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint,
+    CoreResponse finishDirectCommand(CoreMessage message, long clusterTimestamp, long clusterPosition, TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint,
             long beforeRuntimeRevision, long runtimeCommandCheckpoint, long positionIdentityCheckpoint, ResponseStatus status, CoreResultCode resultCode) {
         long nextAppliedCommandCount = Math.incrementExact(core.state.appliedCommandCount);
         if (!core.directCommand.finalizationPrepared()) {
-            if (status != ResponseStatus.APPLIED && (core.commits.publication.dirty() || core.accountBook.revision() != beforeRuntimeRevision
-                    || core.accountBook.hasUncommittedCommandChanges())) {
+            if (status != ResponseStatus.APPLIED && (core.commits.publication.dirty() || core.accountBook.revision() != beforeRuntimeRevision || core.accountBook.hasUncommittedCommandChanges())) {
                 core.rollbackCommandState(runtimeCommandCheckpoint, positionIdentityCheckpoint, Math.incrementExact(core.state.appliedCommandCount));
             }
             if (status == null) {
@@ -205,8 +186,7 @@ final class TradingCoreIngressCoordinator {
             if (status == ResponseStatus.APPLIED && !core.resultBuilder.commandChangedUserIds.isEmpty()) {
                 core.accountBook.releaseCompletedSequentialLaneStage();
                 core.directCommand.commitEvent(core.accountBook.dispatchLaneMutation(nextAppliedCommandCount, core.resultBuilder.commandChangedUserIds,
-                        core.accountBook.metadataOrderUsers(core.resultBuilder.commandChangedOrderIds),
-                        core.triggers.closingTriggerIds(), clusterTimestamp, clusterPosition));
+                        core.accountBook.metadataOrderUsers(core.resultBuilder.commandChangedOrderIds), core.triggers.closingTriggerIds(), clusterTimestamp, clusterPosition));
             }
             core.directCommand.markFinalizationPrepared();
         }
@@ -224,8 +204,7 @@ final class TradingCoreIngressCoordinator {
         core.commits.publication.complete();
         return finishResponseAfterFundsRetention(message, clusterTimestamp, clusterPosition, sourceKey, fingerprint, status, resultCode, nextAppliedCommandCount);
     }
-    private CoreResponse finishResponseAfterFundsRetention(CoreMessage message, long clusterTimestamp,
-            long clusterPosition, TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint,
+    private CoreResponse finishResponseAfterFundsRetention(CoreMessage message, long clusterTimestamp, long clusterPosition, TradingCore.SourceKey sourceKey, CommandFingerprint fingerprint,
             ResponseStatus status, CoreResultCode resultCode, long nextAppliedCommandCount) {
         if (TradingCore.isFundsIdempotencyCommand(message.header().messageType()) && status == ResponseStatus.APPLIED) {
             core.completedOrderArchive.retainFundsCommand(message.header().commandIdMsb(), message.header().commandIdLsb(), fingerprint);
@@ -248,9 +227,7 @@ final class TradingCoreIngressCoordinator {
         return true;
     }
     TradeSettlement prepareForMatching(OrderCommand pending) {
-        if (pending.operation() == OrderCommand.Operation.REPLACE || pending.operation() == OrderCommand.Operation.AMEND) {
-            return prepareReplacement(pending);
-        }
+        if (pending.operation() == OrderCommand.Operation.REPLACE || pending.operation() == OrderCommand.Operation.AMEND) { return prepareReplacement(pending); }
         return switch (pending.operation()) {
             case PLACE -> preparePlace(pending);
             case TRIGGER -> prepareTrigger(pending);
@@ -268,8 +245,7 @@ final class TradingCoreIngressCoordinator {
     }
     private TradeSettlement prepareReplacement(OrderCommand pending) {
         var orderCheck = core.requireMatchingOrderCheck(pending);
-        TradeSettlement direct = core.accountBook.prepareDirectReplacement(
-                pending.sequence(), pending.sequence(), directInitialLaneMask(orderCheck.userId()), orderCheck,
+        TradeSettlement direct = core.accountBook.prepareDirectReplacement(pending.sequence(), pending.sequence(), directInitialLaneMask(orderCheck.userId()), orderCheck,
                 pending.command().header().commandId(), core.matchingFlow.matcherShard(pending), core.identities,
                 pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.preMatchingCancellationOrderIds(), pending.laneResultTarget());
         reserveMatcherPublication(pending, direct);
@@ -280,8 +256,7 @@ final class TradingCoreIngressCoordinator {
         long[] execute = pending.decodedCommand().trigger();
         var trigger = Objects.requireNonNull(pending.sourceTrigger(), "admitted trigger is missing");
         Order triggerOrder = Objects.requireNonNull(pending.triggerOrderCheckOrder(), "trigger admission receipt is missing");
-        TradeSettlement direct = core.accountBook.prepareDirectMatcherSettlement(pending.sequence(),
-                directInitialLaneMask(triggerOrder.userId()), triggerOrder, null, 1,
+        TradeSettlement direct = core.accountBook.prepareDirectMatcherSettlement(pending.sequence(), directInitialLaneMask(triggerOrder.userId()), triggerOrder, null, 1,
                 pending.command().header().commandId(), core.matchingFlow.matcherShard(pending), core.identities,
                 pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.preMatchingCancellationOrderIds(), pending.laneResultTarget());
         direct.triggerCompletion(trigger, execute[3]);
@@ -290,8 +265,7 @@ final class TradingCoreIngressCoordinator {
         return direct;
     }
     private TradeSettlement prepareCancellation(OrderCommand pending) {
-        TradeSettlement direct = core.accountBook.prepareDirectCancellation(pending.sequence(),
-                pending.command().header().userId(), pending.decodedCommand().cancelOrder().orderId(),
+        TradeSettlement direct = core.accountBook.prepareDirectCancellation(pending.sequence(), pending.command().header().userId(), pending.decodedCommand().cancelOrder().orderId(),
                 pending.command().header().commandId(), core.matchingFlow.matcherShard(pending), core.identities,
                 pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.laneResultTarget());
         reserveMatcherPublication(pending, direct);

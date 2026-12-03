@@ -35,12 +35,8 @@ public final class OptionQuoteService {
         Guards.rejectIf(properties.getProductLine() != ProductLine.OPTION, "option market view requires OPTION product");
     }
     public OptionQuoteService(InstrumentSnapshotCache instruments, Clock clock) { this.instruments = instruments; this.clock = clock; }
-    @EventListener
-    public void onPrice(PricePublishedEvent publication) {
-        if (publication == null || publication.eventType() != PriceEventType.MARK_PRICE
-                || publication.markPrice() == null || publication.markPrice().result() == null) {
-            return;
-        }
+    @EventListener public void onPrice(PricePublishedEvent publication) {
+        if (publication == null || publication.eventType() != PriceEventType.MARK_PRICE || publication.markPrice() == null || publication.markPrice().result() == null) { return; }
         var mark = publication.markPrice();
         accept(InstrumentIds.parse(mark.result().instrumentId()), mark);
     }
@@ -63,8 +59,7 @@ public final class OptionQuoteService {
         var mark = publication.result();
         var index = publication.indexInput();
         var reference = index == null ? null : index.optionReference();
-        if (mark.instrumentChangeId() != instrument.changeId() || !usable(mark.status()) || !fresh(mark.eventTime(), now) || !fresh(mark.publishedAt(), now)
-                || mark.publishedAt().isBefore(mark.eventTime())
+        if (mark.instrumentChangeId() != instrument.changeId() || !usable(mark.status()) || !fresh(mark.eventTime(), now) || !fresh(mark.publishedAt(), now) || mark.publishedAt().isBefore(mark.eventTime())
                 || index == null || !instrumentId.equals(index.instrumentId()) || !usable(index.status()) || !positive(index.indexPrice())
                 || !fresh(index.eventTime(), now) || reference == null || reference.expiryTime().toEpochMilli() != instrument.expiryTime().toEpochMilli()
                 || !positive(mark.markPrice()) || !positive(mark.indexPrice()) || !positive(mark.sameExpiryForwardPrice())
@@ -85,30 +80,25 @@ public final class OptionQuoteService {
         if (units != mark.markPriceUnits() || ticks != mark.markPriceTicks()) throw unavailable();
         var strike = BigDecimal.valueOf(instrument.strikePriceUnits()).divide(BigDecimal.valueOf(scale));
         double years = Duration.between(now, instrument.expiryTime()).toMillis() / (365.0 * 86400 * 1000);
-        var greeks = Black76Reference.infer(instrument.optionType() == OptionType.CALL,
-                mark.sameExpiryForwardPrice().doubleValue(), strike.doubleValue(), mark.markPrice().doubleValue(), years);
-        var intrinsic = instrument.optionType() == OptionType.CALL ? mark.indexPrice().subtract(strike).max(BigDecimal.ZERO)
-                : strike.subtract(mark.indexPrice()).max(BigDecimal.ZERO);
+        var greeks = Black76Reference.infer(instrument.optionType() == OptionType.CALL, mark.sameExpiryForwardPrice().doubleValue(), strike.doubleValue(), mark.markPrice().doubleValue(), years);
+        var intrinsic = instrument.optionType() == OptionType.CALL ? mark.indexPrice().subtract(strike).max(BigDecimal.ZERO) : strike.subtract(mark.indexPrice()).max(BigDecimal.ZERO);
         Instant validUntil = mark.eventTime().plus(MAX_AGE);
         if (index.eventTime().plus(MAX_AGE).isBefore(validUntil)) validUntil = index.eventTime().plus(MAX_AGE);
         if (instrument.expiryTime().isBefore(validUntil)) validUntil = instrument.expiryTime();
         return new OptionQuote("OPTION", instrumentId, instrument.underlyingInstrumentId(), instrument.underlyingProductLine(),
                 instrument.optionType(), instrument.expiryTime(), Long.toString(instrument.strikePriceUnits()), strike,
-                instrument.baseAsset(), instrument.quoteAsset(), mark.markPrice(), mark.indexPrice(), mark.sameExpiryForwardPrice(),
-                intrinsic, mark.eventTime(), validUntil, Long.toString(mark.sequence()),
+                instrument.baseAsset(), instrument.quoteAsset(), mark.markPrice(), mark.indexPrice(), mark.sameExpiryForwardPrice(), intrinsic, mark.eventTime(), validUntil, Long.toString(mark.sequence()),
                 "BLACK_76_ZERO_RATE_ACT_365", BigDecimal.ONE, "PER_UNDERLYING_UNIT", greeks);
     }
     public void prune() {
         var now = clock.instant();
         latest.forEach((id, value) -> {
             var instrument = instruments.current(ProductLine.OPTION, InstrumentIds.parse(id)).orElse(null);
-            if (!active(instrument, now) || !fresh(value.result().eventTime(), now)
-                    || instrument.changeId() > value.result().instrumentChangeId()) latest.remove(id, value);
+            if (!active(instrument, now) || !fresh(value.result().eventTime(), now) || instrument.changeId() > value.result().instrumentChangeId()) latest.remove(id, value);
         });
     }
     private static boolean active(InstrumentResponse instrument, Instant now) {
-        return instrument != null && instrument.contractType() == ContractType.VANILLA_OPTION
-                && instrument.status() != null && java.util.Set.of(InstrumentStatus.PRE_TRADING, InstrumentStatus.TRADING,
+        return instrument != null && instrument.contractType() == ContractType.VANILLA_OPTION && instrument.status() != null && java.util.Set.of(InstrumentStatus.PRE_TRADING, InstrumentStatus.TRADING,
                         InstrumentStatus.HALT, InstrumentStatus.SETTLING).contains(instrument.status()) && instrument.expiryTime() != null
                 && instrument.expiryTime().isAfter(now) && instrument.optionType() != null;
     }

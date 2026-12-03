@@ -3,9 +3,7 @@ package com.surprising.gateway.provider.auth.client;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.http.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -24,11 +22,9 @@ public class ResendEmailMessageSender implements EmailMessageSender {
         GatewayProperties.Security security = properties.getSecurity();
         Guards.rejectStateIf(security.getResendApiKey().isBlank() || security.getResendFrom().isBlank(), "resend email provider is not configured");
         limits.checkEmail(recipient);
-        String payload = "{\"from\":\"" + escape(security.getResendFrom()) + "\",\"to\":[\"" + escape(recipient) + "\"],\"subject\":\"" + escape(subject)
-                + "\",\"text\":\"" + escape(text) + "\"}";
+        String payload = "{\"from\":\"" + escape(security.getResendFrom()) + "\",\"to\":[\"" + escape(recipient) + "\"],\"subject\":\"" + escape(subject) + "\",\"text\":\"" + escape(text) + "\"}";
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create(security.getResendBaseUrl() + "/emails")).timeout(java.time.Duration.ofSeconds(10))
-                .header("Authorization", "Bearer " + security.getResendApiKey()).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
+                .header("Authorization", "Bearer " + security.getResendApiKey()).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(payload)).build();
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "resend email delivery failed: HTTP " + response.statusCode());
@@ -37,7 +33,5 @@ public class ResendEmailMessageSender implements EmailMessageSender {
             throw new IllegalStateException("resend email delivery interrupted", ex);
         } catch (java.io.IOException ex) { throw new IllegalStateException("resend email delivery failed", ex); }
     }
-    private String escape(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n");
-    }
+    private String escape(String value) { return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n"); }
 }

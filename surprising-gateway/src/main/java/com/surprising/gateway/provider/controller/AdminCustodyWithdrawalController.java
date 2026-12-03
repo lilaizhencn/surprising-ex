@@ -49,9 +49,7 @@ public class AdminCustodyWithdrawalController {
     private CustodyWithdrawalService.WithdrawalResponse execute(String authorization, UUID withdrawalId, ActionRequest request, Action action) {
         JwtPrincipal principal = authService.requireAdminPermission(authorization, "admin.wallet.write");
         String reason = request == null || request.reason() == null ? "" : request.reason().trim();
-        if (reason.isBlank() || reason.length() > 500) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a non-blank reason up to 500 characters is required");
-        }
+        if (reason.isBlank() || reason.length() > 500) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a non-blank reason up to 500 characters is required"); }
         try {
             return switch (action) {
                 case APPROVE -> withdrawalService.approve(withdrawalId, principal.userId(), principal.username(), reason);
@@ -62,9 +60,7 @@ public class AdminCustodyWithdrawalController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (CustodyWithdrawalService.WithdrawalUnknownException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
     private enum Action {
         APPROVE, REJECT, RETRY

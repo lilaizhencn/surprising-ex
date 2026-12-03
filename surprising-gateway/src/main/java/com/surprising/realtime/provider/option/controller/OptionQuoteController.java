@@ -19,8 +19,7 @@ public final class OptionQuoteController {
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/options/quote")
     public OptionQuote quote(@RequestParam String instrumentId,
             @RequestHeader(value = "X-Product-Line", required = false) String productLine) {
-        if (productLine != null && !"OPTION".equals(productLine))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "product line is not enabled here");
+        if (productLine != null && !"OPTION".equals(productLine)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "product line is not enabled here");
         final int id;
         try { id = InstrumentIds.parse(instrumentId); }
         catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId", invalid); }

@@ -5,13 +5,11 @@ import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -56,8 +54,7 @@ public class TelegramMarketHandler {
             sb.append("<pre>\n档位   价格 (USD)     数量 (").append(base).append(")  深度\n───────────────────────────────────────\n");
             for (int i = snap.asks.size() - 1; i >= 0; i--) appendDepthRow(sb, "卖", i + 1, snap.asks.get(i), priceFmt, qtyFmt, snap.maxDepthQty);
             BigDecimal spread = snap.ask1 != null && snap.bid1 != null ? snap.ask1.subtract(snap.bid1) : null;
-            sb.append("───────────────────────────────────────\n")
-                    .append(String.format(" 参考价: %s  价差: %s\n", formatUsd(priceFmt, snap.lastPrice), spread == null ? "—" : priceFmt.format(spread)))
+            sb.append("───────────────────────────────────────\n").append(String.format(" 参考价: %s  价差: %s\n", formatUsd(priceFmt, snap.lastPrice), spread == null ? "—" : priceFmt.format(spread)))
                     .append("───────────────────────────────────────\n");
             for (int i = 0; i < snap.bids.size(); i++) appendDepthRow(sb, "买", i + 1, snap.bids.get(i), priceFmt, qtyFmt, snap.maxDepthQty);
             sb.append("</pre>\n💡 <i>提示: 绿色代表买方挂单厚度，红色代表卖方挂单厚度</i>\n");
@@ -66,8 +63,7 @@ public class TelegramMarketHandler {
                 row(cb("🟢 闪电买多", "trade:fast:" + sym + ":BUY"), cb("🔴 闪电做空", "trade:fast:" + sym + ":SELL")), row(backMain())));
     }
     private static void appendDepthRow(StringBuilder sb, String side, int idx, DepthLevel lvl, DecimalFormat pf, DecimalFormat qf, BigDecimal max) {
-        int blocks = max == null || max.compareTo(BigDecimal.ZERO) <= 0 ? 1
-                : Math.min(6, Math.max(1, (int) Math.round(lvl.quantity.divide(max, 2, RoundingMode.HALF_UP).doubleValue() * 6)));
+        int blocks = max == null || max.compareTo(BigDecimal.ZERO) <= 0 ? 1 : Math.min(6, Math.max(1, (int) Math.round(lvl.quantity.divide(max, 2, RoundingMode.HALF_UP).doubleValue() * 6)));
         sb.append(String.format("%s%d  %10s  %10s  %s\n", side, idx, pf.format(lvl.price), qf.format(lvl.quantity), "█".repeat(blocks)));
     }
     private static String formatUsd(DecimalFormat pf, BigDecimal v) { return v == null ? "—" : "$" + pf.format(v); }
@@ -86,8 +82,7 @@ public class TelegramMarketHandler {
             appendLevels(book.asks(), snap.asks, snap);
             snap.bid1 = snap.bids.isEmpty() ? null : snap.bids.getFirst().price;
             snap.ask1 = snap.asks.isEmpty() ? null : snap.asks.getFirst().price;
-            snap.lastPrice = snap.bid1 != null && snap.ask1 != null ? snap.bid1.add(snap.ask1).divide(BigDecimal.TWO, 2, RoundingMode.HALF_UP)
-                    : (snap.bid1 != null ? snap.bid1 : snap.ask1);
+            snap.lastPrice = snap.bid1 != null && snap.ask1 != null ? snap.bid1.add(snap.ask1).divide(BigDecimal.TWO, 2, RoundingMode.HALF_UP) : (snap.bid1 != null ? snap.bid1 : snap.ask1);
         } catch (Exception ex) {
             log.debug("Live book not available for {}: {}", symbol, ex.getMessage());
         }

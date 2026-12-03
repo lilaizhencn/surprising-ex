@@ -35,9 +35,7 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         try {
             return marketMakerService.strategy(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @GetMapping("/metrics")
     public MarketMakerAdminMetricsResponse metrics(
@@ -82,9 +80,7 @@ public class AdminMarketMakerController {
             return marketMakerService.saveStrategyDefinition(definition);
         } catch (MarketMakerSettingsConflictException conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, conflict.getMessage(), conflict);
-        } catch (IllegalArgumentException error) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
-        }
+        } catch (IllegalArgumentException error) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error); }
     }
     @GetMapping("/strategies/{strategyId}/config")
     public MarketMakerStrategyConfigResponse strategyConfig(
@@ -95,9 +91,7 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         try {
             return marketMakerService.strategyConfig(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/strategies/{strategyId}/config")
     public MarketMakerStrategyConfigResponse updateStrategyConfig(
@@ -109,9 +103,7 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         try {
             return marketMakerService.updateStrategyConfig(strategyId, productLine(productLineValue, productLineHeader), request, adminUserId);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/strategies/{strategyId}/pause")
     public MarketMakerStrategyResponse pause(
@@ -122,9 +114,7 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         try {
             return marketMakerService.pause(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/strategies/{strategyId}/resume")
     public MarketMakerStrategyResponse resume(
@@ -135,9 +125,7 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         try {
             return marketMakerService.resume(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/run-once")
     public MarketMakerStrategyQueryResponse runOnce(
@@ -151,9 +139,7 @@ public class AdminMarketMakerController {
             MarketMakerRunRequest safeRequest = request == null ? new MarketMakerRunRequest(null, null, productLine)
                     : new MarketMakerRunRequest(request.strategyId(), request.instrumentId(), request.productLine() == null ? productLine : request.productLine());
             return marketMakerService.runOnce(safeRequest);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     private void requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required"); }

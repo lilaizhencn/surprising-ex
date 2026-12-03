@@ -20,8 +20,7 @@ import lombok.experimental.Accessors;
 
 @Accessors(fluent = true, chain = false)
 public final class PendingOrderBatch implements OrderResultTarget, TradingOrderBatchCodec.ResultSource {
-    public record Decision(com.surprising.aeron.service.order.OrderCheckService.Context context,
-            long openInterestSteps, int baseAssetId, int quoteAssetId, int settleAssetId) { }
+    public record Decision(com.surprising.aeron.service.order.OrderCheckService.Context context, long openInterestSteps, int baseAssetId, int quoteAssetId, int settleAssetId) { }
     public com.surprising.aeron.protocol.PlaceOrderCommand intent(int index) { return (com.surprising.aeron.protocol.PlaceOrderCommand) items.get(index).command; }
     public Decision decision(int index) { return preparedDecisions[index]; }
     final Decision[] preparedDecisions;
@@ -77,9 +76,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             if (preparedResponseSlot != null) responseSlotPool.release(preparedResponseSlot);
             preparedResponseSlot = null;
             throw failure;
-        } finally {
-            responseOrder.clear();
-        }
+        } finally { responseOrder.clear(); }
     }
     void transferPreparedResponseOwnership() { preparedResponseSlot = null; }
     boolean hasPreparedResponseSlot() { return preparedResponseSlot != null; }
@@ -101,8 +98,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         for (int eventIndex = 0; eventIndex < item.executionEvents.size(); eventIndex++) {
             MatcherEvent event = item.executionEvents.get(eventIndex);
             if (event.eventType() != MatcherEventType.TRADE) continue;
-            output.putLong(item.orderId).putLong(event.matchedOrderId()).putLong(item.executionTakerUserId).putLong(event.matchedOrderUid())
-                    .putLong(event.price()).putLong(event.size());
+            output.putLong(item.orderId).putLong(event.matchedOrderId()).putLong(item.executionTakerUserId).putLong(event.matchedOrderUid()).putLong(event.price()).putLong(event.size());
         }
     }
     @Getter OrderBatchKind kind;
@@ -158,8 +154,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     @Getter com.surprising.aeron.service.core.change.AccountPartitionCommit laneCommitEvent;
     @Getter @Setter
     OrderMatchingResult lastMatchingResult;
-    final com.surprising.aeron.service.matcher.OrderMatchingResult.Control noNativeCommandResult =
-            new com.surprising.aeron.service.matcher.OrderMatchingResult.Control(true, "NO_NATIVE_COMMAND");
+    final com.surprising.aeron.service.matcher.OrderMatchingResult.Control noNativeCommandResult = new com.surprising.aeron.service.matcher.OrderMatchingResult.Control(true, "NO_NATIVE_COMMAND");
     final BatchPlaceReservation placeReservation = new BatchPlaceReservation();
     final OrderBatchProcessor.PipelinedPlaceBatchSubmission pipelinedPlaceBatchSubmission = new OrderBatchProcessor.PipelinedPlaceBatchSubmission();
     final OrderBatchProcessor.CancelBatchChunkSubmission cancelBatchChunkSubmission = new OrderBatchProcessor.CancelBatchChunkSubmission();
@@ -314,8 +309,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         private volatile boolean completed = true;
         private boolean accountDispatched;
         public void prepare(com.surprising.aeron.service.core.AccountBook accountBook, com.surprising.aeron.service.core.identity.IdIndex identities,
-                long sequence, long userId, UUID commandId, com.surprising.aeron.protocol.PlaceOrderCommand command, Decision decision,
-                PendingOrderBatch source, int sourceIndex) {
+                long sequence, long userId, UUID commandId, com.surprising.aeron.protocol.PlaceOrderCommand command, Decision decision, PendingOrderBatch source, int sourceIndex) {
             CoreGuards.rejectIf(accountBook == null || identities == null || sequence <= 0 || userId <= 0 || commandId == null || command == null || decision == null || source == null || sourceIndex < 0, "invalid batch place reservation");
             accountBook.assertOwner();
             CoreGuards.rejectStateIf(!completed, "Account Lane still owns this batch reservation");
@@ -369,9 +363,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             } catch (RuntimeException | Error failure) {
                 if (identity != 0) identities.rollbackClientKeyInLane(lane, userId, clientOrderId(), identity);
                 throw failure;
-            } finally {
-                completed = true;
-            }
+            } finally { completed = true; }
         }
         public Order admittedOrder() { CoreGuards.rejectStateIf(admittedOrder == null, "batch reservation has not completed"); return admittedOrder; }
         public void clear() {

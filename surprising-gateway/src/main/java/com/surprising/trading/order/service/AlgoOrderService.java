@@ -34,8 +34,7 @@ public class AlgoOrderService {
     private final AtomicLong lastScanNanos = new AtomicLong();
     private final Object[] orderLocks = createOrderLocks();
     @Autowired
-    public AlgoOrderService(TradingOrderProperties properties, OrderService orderService, AeronAlgoOrderStore store,
-                            com.surprising.trading.order.repository.AlgoOrderProjectionRepository projection,
+    public AlgoOrderService(TradingOrderProperties properties, OrderService orderService, AeronAlgoOrderStore store, com.surprising.trading.order.repository.AlgoOrderProjectionRepository projection,
                             com.surprising.trading.order.repository.AeronOrderProjectionRepository receipts) {
         this.properties = properties;
         this.orderService = orderService;
@@ -64,10 +63,8 @@ public class AlgoOrderService {
         ProductLine productLine = currentProductLine();
         requireLocalProductLine(productLine);
         long algoOrderId = StableOrderIdentity.algoOrderId(productLine, request.userId(), clientAlgoOrderId);
-        AlgoOrderRecord record = new AlgoOrderRecord(algoOrderId, productLine, request.userId(), clientAlgoOrderId,
-                instrumentId, request.algoType(), request.side(), request.priceTicks(),
-                request.quantitySteps(), request.childQuantitySteps(), request.intervalSeconds(),
-                request.durationSeconds(), request.marginMode(), request.positionSide(), request.reduceOnly(),
+        AlgoOrderRecord record = new AlgoOrderRecord(algoOrderId, productLine, request.userId(), clientAlgoOrderId, instrumentId, request.algoType(), request.side(), request.priceTicks(),
+                request.quantitySteps(), request.childQuantitySteps(), request.intervalSeconds(), request.durationSeconds(), request.marginMode(), request.positionSide(), request.reduceOnly(),
                 tif, AlgoOrderStatus.PENDING, null, null, request.startAt(), null, null, null);
         return store.response(store.create(record));
     }
@@ -83,8 +80,7 @@ public class AlgoOrderService {
         int limit = request.limit() == null ? MAX_OPEN_CANCEL_LIMIT : request.limit();
         Guards.rejectIf(limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT, "limit must be in [1, 1000]");
         String instrumentId = Guards.isBlank(request.instrumentId()) ? null : normalizeSymbol(request.instrumentId());
-        List<AlgoOrderResponse> canceled = store.query(request.userId(), instrumentId, 0, limit).stream()
-                .filter(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]))
+        List<AlgoOrderResponse> canceled = store.query(request.userId(), instrumentId, 0, limit).stream().filter(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]))
                 .map(value -> cancel(new CancelAlgoOrderRequest(value.userId(), value.algoOrderId()))).toList();
         List<AlgoOrderBatchItemResponse> results = new ArrayList<>(canceled.size());
         for (int i = 0; i < canceled.size(); i++) {
@@ -174,8 +170,7 @@ public class AlgoOrderService {
         }
         if (!now.isBefore(record.startAt().plusSeconds(record.durationSeconds()))) { cancelRecord(record, "执行时长已结束"); return; }
         if (current.activeChildOrderCount() > 0) {
-            store.update(withStatus(record, AlgoOrderStatus.RUNNING, null,
-                    now.plusMillis(properties.getAlgo().getScanDelayMs()), now, record.currentOrderId()), current.revision(), 0);
+            store.update(withStatus(record, AlgoOrderStatus.RUNNING, null, now.plusMillis(properties.getAlgo().getScanDelayMs()), now, record.currentOrderId()), current.revision(), 0);
             return;
         }
         long remainingTarget = Math.subtractExact(record.quantitySteps(), current.executedQuantitySteps());
@@ -212,8 +207,7 @@ public class AlgoOrderService {
             current = store.get(record.userId(), record.algoOrderId());
             if (isTerminal(ALGO_ORDER_STATUSES[current.statusCode()])) return store.response(current);
             if (current.activeChildOrderCount() > 0) { if (cancellationFailure != null) throw cancellationFailure; return store.response(current); }
-            AlgoOrderRecord canceled = withStatus(store.record(current), AlgoOrderStatus.CANCELED, reason,
-                    null, Instant.now(), current.currentOrderId() == 0 ? null : current.currentOrderId());
+            AlgoOrderRecord canceled = withStatus(store.record(current), AlgoOrderStatus.CANCELED, reason, null, Instant.now(), current.currentOrderId() == 0 ? null : current.currentOrderId());
             store.update(canceled, current.revision(), 0);
             return store.response(store.get(canceled.userId(), canceled.algoOrderId()));
         }
@@ -251,10 +245,8 @@ public class AlgoOrderService {
         return record.algoType() == AlgoOrderType.TWAP ? now.plusSeconds(record.intervalSeconds()) : now.plusMillis(properties.getAlgo().getScanDelayMs());
     }
     private AlgoOrderRecord withStatus(AlgoOrderRecord order, AlgoOrderStatus status, String reason, Instant nextSliceAt, Instant now, Long currentOrderId) {
-        return new AlgoOrderRecord(order.algoOrderId(), order.productLine(), order.userId(),
-                order.clientAlgoOrderId(), order.instrumentId(), order.algoType(), order.side(), order.priceTicks(),
-                order.quantitySteps(), order.childQuantitySteps(), order.intervalSeconds(), order.durationSeconds(),
-                order.marginMode(), order.positionSide(), order.reduceOnly(), order.timeInForce(),
+        return new AlgoOrderRecord(order.algoOrderId(), order.productLine(), order.userId(), order.clientAlgoOrderId(), order.instrumentId(), order.algoType(), order.side(), order.priceTicks(),
+                order.quantitySteps(), order.childQuantitySteps(), order.intervalSeconds(), order.durationSeconds(), order.marginMode(), order.positionSide(), order.reduceOnly(), order.timeInForce(),
                 status, currentOrderId, reason, order.startAt(), nextSliceAt, order.createdAt(), now);
     }
     private TimeInForce normalizeTimeInForce(PlaceAlgoOrderRequest request) {
@@ -264,16 +256,12 @@ public class AlgoOrderService {
         Guards.rejectIf(tif != TimeInForce.GTC && tif != TimeInForce.GTX, "ICEBERG timeInForce must be GTC or GTX");
         return request.postOnly() ? TimeInForce.GTX : tif;
     }
-    private void validateRange(long value, long min, long max, String name) {
-        Guards.rejectIf(value < min || value > max, name + " must be in [" + min + ", " + max + "]");
-    }
+    private void validateRange(long value, long min, long max, String name) { Guards.rejectIf(value < min || value > max, name + " must be in [" + min + ", " + max + "]"); }
     private AlgoOrderBatchResponse batchResponse(List<AlgoOrderBatchItemResponse> results) {
         int completed = (int) results.stream().filter(AlgoOrderBatchItemResponse::success).count();
         return new AlgoOrderBatchResponse(results.size(), completed, results.size() - completed, results);
     }
-    private boolean isTerminal(AlgoOrderStatus status) {
-        return status == AlgoOrderStatus.CANCELED || status == AlgoOrderStatus.COMPLETED || status == AlgoOrderStatus.FAILED;
-    }
+    private boolean isTerminal(AlgoOrderStatus status) { return status == AlgoOrderStatus.CANCELED || status == AlgoOrderStatus.COMPLETED || status == AlgoOrderStatus.FAILED; }
     private String childClientOrderId(long algoOrderId, int sliceIndex) { return "algo-" + algoOrderId + "-" + sliceIndex; }
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
@@ -284,7 +272,5 @@ public class AlgoOrderService {
     private String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
     private ProductLine currentProductLine() { return properties.getProductLine(); }
     private void requireLocalProductLine(ProductLine productLine) { Guards.rejectStateIf(productLine == null, "订单节点产品线未配置"); }
-    private void requireCurrentProductLine(AlgoOrderRecord order) {
-        Guards.rejectStateIf(order.productLine() != currentProductLine(), "算法单不属于当前产品线: " + order.algoOrderId());
-    }
+    private void requireCurrentProductLine(AlgoOrderRecord order) { Guards.rejectStateIf(order.productLine() != currentProductLine(), "算法单不属于当前产品线: " + order.algoOrderId()); }
 }

@@ -11,6 +11,5 @@ import org.springframework.stereotype.Component;
 public final class MarkPriceMarketLeaseTask {
     private final MarkPriceMarketSubscription service;
     public MarkPriceMarketLeaseTask(MarkPriceMarketSubscription service) { this.service = service; }
-    @Scheduled(fixedDelay = 3000)
-    public void renewSubscriptions() { service.renewSubscriptions(); }
+    @Scheduled(fixedDelay = 3000) public void renewSubscriptions() { service.renewSubscriptions(); }
 }

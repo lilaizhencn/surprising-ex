@@ -34,8 +34,7 @@ public class OrderBusinessSettingsService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public OrderSettingsSnapshot save(ProductLine requested, OrderBusinessSettings value, long expectedVersion, String admin, String reason) {
         current(requested);
-        var saved = settings.save(line, value, expectedVersion, admin, reason)
-                .orElseThrow(() -> new OptimisticLockingFailureException("order settings changed; reload before saving"));
+        var saved = settings.save(line, value, expectedVersion, admin, reason).orElseThrow(() -> new OptimisticLockingFailureException("order settings changed; reload before saving"));
         // 此单表 CAS 在返回前已提交；只安装成功保存的数据库版本。
         return installIfNewer(saved);
     }

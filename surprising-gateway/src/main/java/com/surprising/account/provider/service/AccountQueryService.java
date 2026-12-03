@@ -22,8 +22,7 @@ public class AccountQueryService {
     private final ProductLedgerRepository productLedgerRepository;
     private final ProductTransferRepository productTransferRepository;
     private final BalanceAdjustmentRepository adminBalanceAdjustmentRepository;
-    public AccountQueryService(AccountLedgerRepository accountLedgerRepository, ProductLedgerRepository productLedgerRepository,
-                               ProductTransferRepository productTransferRepository,
+    public AccountQueryService(AccountLedgerRepository accountLedgerRepository, ProductLedgerRepository productLedgerRepository, ProductTransferRepository productTransferRepository,
                                BalanceAdjustmentRepository adminBalanceAdjustmentRepository, AccountProperties properties) {
         this.properties = properties;
         this.accountLedgerRepository = accountLedgerRepository;
@@ -44,8 +43,7 @@ public class AccountQueryService {
         var page = productTransferRepository.page(userId, accountType, asset, pageQuery);
         return new ProductTransferRecordQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    public AdminBalanceAdjustmentQueryResponse adminBalanceAdjustments(Long adminUserId, Long userId, String adjustmentKind,
-                                                                       AccountType accountType, String asset, String referenceId,
+    public AdminBalanceAdjustmentQueryResponse adminBalanceAdjustments(Long adminUserId, Long userId, String adjustmentKind, AccountType accountType, String asset, String referenceId,
                                                                        AccountHistoryPageQuery pageQuery) {
         if (accountType != null) { requireProductAccount(accountType); }
         var page = adminBalanceAdjustmentRepository.page(currentProductLine(), adminUserId, userId, adjustmentKind, accountType, asset, referenceId, pageQuery);

@@ -35,7 +35,5 @@ public class MarkPriceQueryService {
                 event.fundingRate(), event.nextFundingTime(), event.timeUntilFundingSeconds(), event.basisAverage(),
                 event.basisWindowSeconds(), event.clampLow(), event.clampHigh(), event.sequence(), event.status(), event.eventTime());
     }
-    private void validateRange(Instant startTime, Instant endTime) {
-        Guards.rejectIf(startTime == null || endTime == null || !startTime.isBefore(endTime), "invalid time range");
-    }
+    private void validateRange(Instant startTime, Instant endTime) { Guards.rejectIf(startTime == null || endTime == null || !startTime.isBefore(endTime), "invalid time range"); }
 }

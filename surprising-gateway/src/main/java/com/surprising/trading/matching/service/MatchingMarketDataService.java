@@ -16,9 +16,7 @@ public class MatchingMarketDataService {
     private final ValkeyMarketData marketData;
     private final ProductLine product;
     @org.springframework.beans.factory.annotation.Autowired
-    public MatchingMarketDataService(StringRedisTemplate redis, TradingOrderProperties properties) {
-        this(new ValkeyMarketData(redis), properties.getProductLine());
-    }
+    public MatchingMarketDataService(StringRedisTemplate redis, TradingOrderProperties properties) { this(new ValkeyMarketData(redis), properties.getProductLine()); }
     public MatchingMarketDataService(ValkeyMarketData marketData, ProductLine product) {
         this.marketData = marketData;
         this.product = java.util.Objects.requireNonNull(product, "market product is required");

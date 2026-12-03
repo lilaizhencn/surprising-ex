@@ -39,8 +39,7 @@ public final class ValkeyRouteDirectory {
         if (requested.isEmpty()) return Map.of();
         var exact = new LinkedHashSet<>(requested);
         for (var route : requested)
-            if (route.userId() == 0 && !route.instrumentId().equals("*"))
-                exact.add(new RealtimeRoute(route.productLine(), 0, route.channel(), "*"));
+            if (route.userId() == 0 && !route.instrumentId().equals("*")) exact.add(new RealtimeRoute(route.productLine(), 0, route.channel(), "*"));
         var ordered = new ArrayList<>(exact);
         var memberships = redis.executePipelined((org.springframework.data.redis.core.RedisCallback<Object>) connection -> {
             for (var route : ordered) {
@@ -53,8 +52,7 @@ public final class ValkeyRouteDirectory {
         var members = new HashMap<RealtimeRoute, Set<String>>();
         var nodeIds = new LinkedHashSet<String>();
         for (int i = 0; i < ordered.size(); i++) {
-            @SuppressWarnings("unchecked")
-            var nodes = (Set<String>) memberships.get(i * 2 + 1);
+            @SuppressWarnings("unchecked") var nodes = (Set<String>) memberships.get(i * 2 + 1);
             members.put(ordered.get(i), nodes);
             nodeIds.addAll(nodes);
         }

@@ -10,9 +10,7 @@ public final class InstrumentIds {
     }
 
     public static int parse(String value) {
-        if (value == null || value.isEmpty() || value.length() > 10 || value.charAt(0) == '0') {
-            throw new IllegalArgumentException("positive canonical instrumentId is required");
-        }
+        if (value == null || value.isEmpty() || value.length() > 10 || value.charAt(0) == '0') { throw new IllegalArgumentException("positive canonical instrumentId is required"); }
         long result = 0;
         for (int index = 0; index < value.length(); index++) {
             char digit = value.charAt(index);

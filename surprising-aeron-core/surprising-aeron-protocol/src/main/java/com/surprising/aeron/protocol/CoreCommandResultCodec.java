@@ -35,12 +35,10 @@ public final class CoreCommandResultCodec {
         CoreGuards.rejectIf(offset > destination.length - length, "command result destination is too small");
         int ordersLength = Integer.BYTES * 2;
         for (CoreOrderStateSource order : orders) ordersLength = Math.addExact(ordersLength, CoreStateQueryCodec.encodedOrderStateLength(order));
-        ByteBuffer b = ByteBuffer.wrap(destination, offset, length).slice().order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(VERSION).putInt(ordersLength).putInt(1).putInt(orders.size());
+        ByteBuffer b = ByteBuffer.wrap(destination, offset, length).slice().order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION).putInt(ordersLength).putInt(1).putInt(orders.size());
         orders.forEach(order -> CoreStateQueryCodec.writeOrderState(b, order));
         b.putInt(executions.size());
-        executions.forEach(e -> b.putLong(e.takerOrderId()).putLong(e.makerOrderId())
-                .putLong(e.takerUserId()).putLong(e.makerUserId()).putLong(e.priceTicks()).putLong(e.quantitySteps()));
+        executions.forEach(e -> b.putLong(e.takerOrderId()).putLong(e.makerOrderId()).putLong(e.takerUserId()).putLong(e.makerUserId()).putLong(e.priceTicks()).putLong(e.quantitySteps()));
         return length;
     }
     public static byte[] encodeSingleOrder(CoreOrderStateSource order) {
@@ -75,9 +73,7 @@ public final class CoreCommandResultCodec {
         if (version != VERSION) throw new ProtocolException("unsupported Core protocol version: " + version);
         requireRemaining(buffer, Integer.BYTES);
         int ordersLength = buffer.getInt();
-        if (ordersLength < 0 || ordersLength > buffer.remaining() - Integer.BYTES) {
-            throw new ProtocolException("invalid command result orders length: " + ordersLength);
-        }
+        if (ordersLength < 0 || ordersLength > buffer.remaining() - Integer.BYTES) { throw new ProtocolException("invalid command result orders length: " + ordersLength); }
         List<CoreOrderStateView> orderViews = CoreStateQueryCodec.decodeOpenOrdersList(encoded, buffer.position(), ordersLength);
         buffer.position(buffer.position() + ordersLength);
         requireRemaining(buffer, Integer.BYTES);

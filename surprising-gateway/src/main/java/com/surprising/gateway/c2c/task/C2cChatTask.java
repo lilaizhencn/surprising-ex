@@ -11,6 +11,5 @@ import org.springframework.stereotype.Component;
 public class C2cChatTask {
     private final C2cChatRealtime realtime;
     public C2cChatTask(C2cChatRealtime realtime) {this.realtime=realtime;}
-    @Scheduled(fixedDelay=3000,scheduler="c2cChatScheduler")
-    public void poll() {realtime.poll();}
+    @Scheduled(fixedDelay=3000,scheduler="c2cChatScheduler") public void poll() {realtime.poll();}
 }

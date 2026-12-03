@@ -31,7 +31,5 @@ public class ExchangeRateRepository {
     }
 
     /** 启动恢复读取当前汇率快照；历史查询仍可单独走仓储。 */
-    public List<ExchangeRateResponse> snapshot() {
-        return jdbcTemplate.query(SELECT_SQL + " ORDER BY base_currency ASC, quote_currency ASC", ExchangeRateResponse.class);
-    }
+    public List<ExchangeRateResponse> snapshot() { return jdbcTemplate.query(SELECT_SQL + " ORDER BY base_currency ASC, quote_currency ASC", ExchangeRateResponse.class); }
 }

@@ -28,8 +28,7 @@ public class GatewayLoginLogRepository {
                 KnownIp.class, userId, limit, offset);
     }
     public int countSuccessfulLoginsFromIpSince(long userId, String ipAddress, Instant since) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM gateway_login_logs WHERE user_id = ? AND result = 'SUCCESS' AND ip_address = ? AND created_at >= ?",
+        Integer count = jdbcTemplate.queryForObject("SELECT count(*) FROM gateway_login_logs WHERE user_id = ? AND result = 'SUCCESS' AND ip_address = ? AND created_at >= ?",
                 Integer.class, userId, ipAddress, since);
         return count != null ? count : 0;
     }

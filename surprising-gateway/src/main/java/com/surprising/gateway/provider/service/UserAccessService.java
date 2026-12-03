@@ -32,12 +32,9 @@ public class UserAccessService {
     public List<UserDeviceStatus> devices(JwtPrincipal actor, int limit, int offset) {
         String currentDevice = sessions.deviceIdForSession(actor.userId(), actor.sessionId()).orElse(null);
         var devices = sessions.devices(actor.userId(), limit, offset);
-        var blocked = blocks.activeValues(actor.userId(), "DEVICE", devices.stream()
-                .map(LoginSessionRepository.DeviceView::deviceId).filter(java.util.Objects::nonNull).toList());
-        return devices.stream().map(device -> new UserDeviceStatus(device.sessionId(), device.deviceId(),
-                device.userAgent(), device.ipAddress(), device.lastSeen(), device.active(),
-                device.deviceId() == null ? device.sessionId() == actor.sessionId() : device.deviceId().equals(currentDevice),
-                device.deviceId() != null && blocked.contains(device.deviceId()))).toList();
+        var blocked = blocks.activeValues(actor.userId(), "DEVICE", devices.stream().map(LoginSessionRepository.DeviceView::deviceId).filter(java.util.Objects::nonNull).toList());
+        return devices.stream().map(device -> new UserDeviceStatus(device.sessionId(), device.deviceId(), device.userAgent(), device.ipAddress(), device.lastSeen(), device.active(),
+                device.deviceId() == null ? device.sessionId() == actor.sessionId() : device.deviceId().equals(currentDevice), device.deviceId() != null && blocked.contains(device.deviceId()))).toList();
     }
     @Transactional(readOnly = true)
     public List<UserIpStatus> ips(long userId, int limit, int offset) {
@@ -89,7 +86,6 @@ public class UserAccessService {
         return security.updateScene(userId, sceneCode, enabled, totpCode);
     }
     private void requireVerification(long userId, String scene, String emailCode, String totpCode, Instant now) {
-        if (!verification.verify(userId, scene, emailCode, totpCode, now))
-            throw new SecurityVerificationRequiredException();
+        if (!verification.verify(userId, scene, emailCode, totpCode, now)) throw new SecurityVerificationRequiredException();
     }
 }

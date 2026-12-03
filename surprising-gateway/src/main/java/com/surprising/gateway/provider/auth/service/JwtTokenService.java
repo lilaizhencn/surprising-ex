@@ -45,8 +45,7 @@ public class JwtTokenService {
         @SuppressWarnings("unchecked")
         List<String> roles = claims.get("roles") instanceof List<?> values ? values.stream().map(Object::toString).toList() : List.of("USER");
         Object usernameClaim = claims.get("username");
-        return new JwtPrincipal(Long.parseLong(asString(claims.get("sub"))), usernameClaim == null ? null : asString(usernameClaim),
-                "UNKNOWN", roles, expiresAt, optionalLong(claims.get("sid")));
+        return new JwtPrincipal(Long.parseLong(asString(claims.get("sub"))), usernameClaim == null ? null : asString(usernameClaim), "UNKNOWN", roles, expiresAt, optionalLong(claims.get("sid")));
     }
     private Map<String, Object> verify(String token) {
         Guards.requireNonBlank(token, "missing access token");
@@ -60,8 +59,7 @@ public class JwtTokenService {
     }
     private String base64Json(Object value) { return URL_ENCODER.encodeToString(objectMapper.writeValueAsBytes(value)); }
     private String sign(String unsigned) {
-        return URL_ENCODER.encodeToString(com.surprising.gateway.provider.support.Sha256Digests.hmacSha256(
-                secretKeySpec(), unsigned.getBytes(StandardCharsets.UTF_8)));
+        return URL_ENCODER.encodeToString(com.surprising.gateway.provider.support.Sha256Digests.hmacSha256(secretKeySpec(), unsigned.getBytes(StandardCharsets.UTF_8)));
     }
     private SecretKeySpec secretKeySpec() {
         String secret = properties.getSecurity().getJwtSecret();

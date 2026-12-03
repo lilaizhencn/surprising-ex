@@ -63,8 +63,7 @@ public class MarkPriceTickRepository {
         });
     }
     public int deleteBefore(Instant cutoff, int batchSize) {
-        return jdbcTemplate.update("DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM price_mark_ticks WHERE event_time < ? LIMIT ?)",
-                Timestamp.from(cutoff), batchSize);
+        return jdbcTemplate.update("DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM price_mark_ticks WHERE event_time < ? LIMIT ?)", Timestamp.from(cutoff), batchSize);
     }
     public List<MarkPriceResponse> history(String instrumentId, Instant startTime, Instant endTime, int limit) {
         return jdbcTemplate.query("SELECT * FROM price_mark_ticks WHERE instrument_id = ? AND event_time >= ? AND event_time < ? ORDER BY event_time ASC LIMIT ?",

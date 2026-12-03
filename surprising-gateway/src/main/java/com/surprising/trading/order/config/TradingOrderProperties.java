@@ -67,8 +67,7 @@ import lombok.Setter;
         private long limitPricePassiveBandPpm = 500_000L;
         private long limitPriceMaxMarkAgeMs = 5_000L;
         public com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection protection() {
-            return new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(marketMaxSlippagePpm, marketMaxMarkAgeMs,
-                    limitPriceProtectionEnabled, limitPriceBandPpm, limitPriceMaxMarkAgeMs);
+            return new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(marketMaxSlippagePpm, marketMaxMarkAgeMs, limitPriceProtectionEnabled, limitPriceBandPpm, limitPriceMaxMarkAgeMs);
         }
     }
     @Getter public static class Algo {

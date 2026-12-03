@@ -32,9 +32,7 @@ public class TradingTriggerController {
             return TradingControllerSupport.mapAsyncFailure(triggerOrderService.placeAsync(request), HttpStatus.CONFLICT);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
     @PostMapping("/api/v1/trading/trigger-orders/batch")
     public CompletionStage<TriggerOrderBatchResponse> placeTriggerBatch(@RequestBody BatchPlaceTriggerOrderRequest request) {
@@ -42,9 +40,7 @@ public class TradingTriggerController {
             return TradingControllerSupport.mapAsyncFailure(triggerOrderService.placeBatchAsync(request), HttpStatus.CONFLICT);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }
     @PostMapping("/api/v1/trading/trigger-orders/cancel")
     public CompletionStage<TriggerOrderResponse> cancelTrigger(@RequestBody CancelTriggerOrderRequest request) {
@@ -52,25 +48,19 @@ public class TradingTriggerController {
             return TradingControllerSupport.mapAsyncFailure(triggerOrderService.cancelAsync(request), HttpStatus.NOT_FOUND);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @PostMapping("/api/v1/trading/trigger-orders/batch-cancel")
     public TriggerOrderBatchResponse cancelTriggerBatch(@RequestBody BatchCancelTriggerOrdersRequest request) {
         try {
             return triggerOrderService.cancelBatch(request);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @PostMapping("/api/v1/trading/trigger-orders/cancel-open")
     public TriggerOrderBatchResponse cancelTriggerOpen(@RequestBody CancelOpenTriggerOrdersRequest request) {
         try {
             return triggerOrderService.cancelOpenOrders(request);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/api/v1/trading/trigger-orders/open")
     public TriggerOrderQueryResponse openTriggerOrders(
@@ -84,9 +74,7 @@ public class TradingTriggerController {
         try {
             Guards.rejectIf(userId <= 0, "userId must be positive");
             return triggerOrderService.openOrders(userId, TradingControllerSupport.activeInstrument(instrumentId), activeTriggerPage(limit, cursor));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/api/v1/trading/trigger-orders/oco-submission")
     public OrderCommandReceipt triggerOcoSubmission(
@@ -98,9 +86,7 @@ public class TradingTriggerController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             return orderQueryService.commandResult(userId, triggerOrderService.ocoCommandId(userId, takeProfitClientId, stopLossClientId));
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }
     }
     @GetMapping("/api/v1/trading/trigger-orders/submission")
     public OrderCommandReceipt triggerSubmission(
@@ -111,9 +97,7 @@ public class TradingTriggerController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             return orderQueryService.commandResult(userId, triggerOrderService.submissionCommandId(userId, clientTriggerOrderId));
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }
     }
     @GetMapping("/api/v1/trading/trigger-orders/cancellations/{triggerOrderId}")
     public OrderCommandReceipt triggerCancellation(
@@ -124,9 +108,7 @@ public class TradingTriggerController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             return orderQueryService.commandResult(userId, TriggerOrderAeronGateway.cancellationCommandId(userId, triggerOrderId));
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }
     }
     @GetMapping("/api/v1/trading/trigger-orders/{triggerOrderId}")
     public TriggerOrderResponse getTrigger(
@@ -139,9 +121,7 @@ public class TradingTriggerController {
             return triggerOrderService.get(userId, triggerOrderId);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     public static OpenTriggerPageQuery activeTriggerPage(int limit, String cursor) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");

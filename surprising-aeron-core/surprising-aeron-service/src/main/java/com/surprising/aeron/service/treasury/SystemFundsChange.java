@@ -96,8 +96,7 @@ public final class SystemFundsChange {
         for (int index = 0; index < size; index++) {
             int assetId = assetIds[index];
             systemFunds.setFee(assetId, Math.addExact(systemFunds.fee(assetId), feeUnits[index]));
-            systemFunds.setInsurance(assetId, Math.addExact(systemFunds.insurance(assetId), insuranceUnits[index]),
-                    Math.addExact(systemFunds.insuranceDeficit(assetId), deficitUnits[index]));
+            systemFunds.setInsurance(assetId, Math.addExact(systemFunds.insurance(assetId), insuranceUnits[index]), Math.addExact(systemFunds.insuranceDeficit(assetId), deficitUnits[index]));
             systemFunds.setFundingResidual(assetId, Math.addExact(systemFunds.fundingResidual(assetId), fundingResidualUnits[index]));
             systemFunds.setRoundingResidual(assetId, Math.addExact(systemFunds.roundingResidual(assetId), roundingResidualUnits[index]));
             systemFunds.setClearingPnl(assetId, Math.addExact(systemFunds.clearingPnl(assetId), clearingUnits[index]));

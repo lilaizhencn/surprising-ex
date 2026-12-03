@@ -21,9 +21,7 @@ public class C2cMarketService {
     public C2cConfiguration configuration() { return configuration(false); }
     public C2cConfiguration configuration(boolean lock) { return configuration.get(lock); }
     public List<C2cMarket> markets(boolean activeOnly) { return markets.list(activeOnly); }
-    public C2cMarket market(UUID id, boolean requireActive) {
-        return markets.find(id, requireActive).orElseThrow(() -> new IllegalArgumentException("C2C 市场不存在或尚未开放"));
-    }
+    public C2cMarket market(UUID id, boolean requireActive) { return markets.find(id, requireActive).orElseThrow(() -> new IllegalArgumentException("C2C 市场不存在或尚未开放")); }
     public boolean validMerchantBondIntent(C2cFundsRepository.Intent intent) {
         boolean reserve = intent.purpose().equals("MERCHANT_BOND");
         long owner = reserve ? intent.sourceUserId() : intent.targetUserId();

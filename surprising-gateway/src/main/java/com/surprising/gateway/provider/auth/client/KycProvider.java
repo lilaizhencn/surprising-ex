@@ -7,8 +7,6 @@ import java.util.*;
 public interface KycProvider {
     String code();
     KycProviderSession start(long userId, KycSubmissionRequest request, List<KycDocument> documents);
-    default KycProviderSession refreshSession(KycProfile profile, String redirectUrl) {
-        throw new IllegalStateException("provider session refresh is not supported");
-    }
+    default KycProviderSession refreshSession(KycProfile profile, String redirectUrl) { throw new IllegalStateException("provider session refresh is not supported"); }
     default Optional<KycProviderResult> verifyCallback(Map<String, String> headers, byte[] body) { return Optional.empty(); }
 }

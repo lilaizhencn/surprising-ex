@@ -11,11 +11,8 @@ import org.springframework.stereotype.Repository;
 public class LoginChallengeRepository {
     private final JpaSqlOperations jdbc;
     public LoginChallengeRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public Optional<Challenge> find(String tokenHash) {
-        return jdbc.queryOptional("SELECT * FROM gateway_login_challenges WHERE token_hash = ?", Challenge.class, tokenHash);
-    }
-    public boolean issue(long userId, String purpose, String tokenHash, String fingerprint, String methods,
-                         String emailHash, String phoneHash, String destination, boolean targetEnabled, Instant now) {
+    public Optional<Challenge> find(String tokenHash) { return jdbc.queryOptional("SELECT * FROM gateway_login_challenges WHERE token_hash = ?", Challenge.class, tokenHash); }
+    public boolean issue(long userId, String purpose, String tokenHash, String fingerprint, String methods, String emailHash, String phoneHash, String destination, boolean targetEnabled, Instant now) {
         Instant windowCutoff = now.minusSeconds(600);
         return jdbc.update("""
                 INSERT INTO gateway_login_challenges(user_id, purpose, token_hash, fingerprint, methods, email_hash, phone_hash, destination,
@@ -31,8 +28,6 @@ public class LoginChallengeRepository {
                 """, userId, purpose, tokenHash, fingerprint, methods, emailHash, phoneHash, destination, now.plusSeconds(300), now, now, targetEnabled,
                 windowCutoff, windowCutoff, windowCutoff, now.minusSeconds(60), windowCutoff) == 1;
     }
-    public void failed(String tokenHash) {
-        jdbc.update("UPDATE gateway_login_challenges SET attempts = attempts + 1 WHERE token_hash = ? AND attempts < 5", tokenHash);
-    }
+    public void failed(String tokenHash) { jdbc.update("UPDATE gateway_login_challenges SET attempts = attempts + 1 WHERE token_hash = ? AND attempts < 5", tokenHash); }
     public void consume(String tokenHash) { jdbc.update("UPDATE gateway_login_challenges SET consumed = true WHERE token_hash = ?", tokenHash); }
 }

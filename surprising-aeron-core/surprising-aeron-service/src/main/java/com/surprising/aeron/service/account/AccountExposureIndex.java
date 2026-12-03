@@ -44,8 +44,7 @@ public final class AccountExposureIndex {
     public OrderCheckSummary inspect(long userId, CorePositionSide positionSide, CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(userId);
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(symbolId);
-        return aggregate == null ? summary.set(0, 0, 0) : summary.set(aggregate.pending(positionSide, side), aggregate.reduceOnly(side),
-                aggregate.marginMode(positionSide, conflictingMarginMode));
+        return aggregate == null ? summary.set(0, 0, 0) : summary.set(aggregate.pending(positionSide, side), aggregate.reduceOnly(side), aggregate.marginMode(positionSide, conflictingMarginMode));
     }
     void updateInPlace(Order order, boolean previousActive, long previousRemaining) {
         boolean nextActive = active(order);
@@ -154,9 +153,7 @@ public final class AccountExposureIndex {
         private int shortCross;
         private int shortIsolated;
         private int orders;
-        void replaceQuantity(Order previous, Order replacement) {
-            replaceQuantity(previous.remainingQuantitySteps(), replacement.remainingQuantitySteps(), previous);
-        }
+        void replaceQuantity(Order previous, Order replacement) { replaceQuantity(previous.remainingQuantitySteps(), replacement.remainingQuantitySteps(), previous); }
         private void replaceQuantity(long previousRemaining, long nextRemaining, Order grouping) {
             CoreOrderSide side = grouping == null ? null : grouping.side();
             CorePositionSide positionSide = grouping == null ? null : grouping.positionSide();
@@ -224,8 +221,7 @@ public final class AccountExposureIndex {
             ImmutableLongArrayList.Builder selected = new ImmutableLongArrayArrayBuilder(limit).builder();
             Iterable<Long> usersAfterCursor = indexedUserIds;
             if (indexedUserIds instanceof NavigableSet<?> indexedSet) {
-                @SuppressWarnings("unchecked")
-                NavigableSet<Long> userIds = (NavigableSet<Long>) indexedSet;
+                @SuppressWarnings("unchecked") NavigableSet<Long> userIds = (NavigableSet<Long>) indexedSet;
                 usersAfterCursor = userIds.tailSet(startCursorUserId, false);
             }
             for (Long userId : usersAfterCursor) {
@@ -273,8 +269,7 @@ final class LaneColdState {
     final IdIndex.LookupScratch identityLookupScratch = new IdIndex.LookupScratch();
     AccountPartitionCommit.Delta userRevisionChanges;
     final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure advanceUserRevision;
-    final DerivativeTradeSettlementService.DerivativeSettlementAccumulator derivativeSettlementAccumulator =
-            new DerivativeTradeSettlementService.DerivativeSettlementAccumulator();
+    final DerivativeTradeSettlementService.DerivativeSettlementAccumulator derivativeSettlementAccumulator = new DerivativeTradeSettlementService.DerivativeSettlementAccumulator();
     final SpotTradeSettlementService.SpotSettlementAccumulator spotSettlementAccumulator = new SpotTradeSettlementService.SpotSettlementAccumulator();
     final RiskScanner.PositionRiskScratch positionRiskScratch = new RiskScanner.PositionRiskScratch();
     final DerivativeTradeSettlementService.FillCursor singleFillCursor = new DerivativeTradeSettlementService.FillCursor();

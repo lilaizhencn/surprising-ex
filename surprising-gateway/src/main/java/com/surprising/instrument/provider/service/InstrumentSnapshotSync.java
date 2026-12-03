@@ -28,8 +28,7 @@ public class InstrumentSnapshotSync {
             snapshotCache.replace(productLine, snapshot.instruments(), snapshot.assetScales());
         }
     }
-    @EventListener
-    public void onInstrumentEvent(InstrumentEvent event) {
+    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
         if (event != null) { InstrumentSnapshotSupport.apply(snapshotCache, InstrumentEventKeys.key(event), event, event.productLine(), "Gateway"); }
     }
 }

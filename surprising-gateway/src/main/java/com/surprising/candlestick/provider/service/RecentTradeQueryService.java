@@ -42,8 +42,7 @@ public class RecentTradeQueryService {
                                    @Value("${spring.kafka.bootstrap-servers:localhost:9092}") String defaultBootstrapServers) {
         this(properties, tradeMapper, mapper, () -> new KafkaConsumer<>(consumerConfig(properties, defaultBootstrapServers)));
     }
-    RecentTradeQueryService(CandlestickProperties properties, PublicTradeEventMapper tradeMapper,
-                            ObjectMapper mapper, Supplier<Consumer<String, String>> consumerFactory) {
+    RecentTradeQueryService(CandlestickProperties properties, PublicTradeEventMapper tradeMapper, ObjectMapper mapper, Supplier<Consumer<String, String>> consumerFactory) {
         this.properties = properties;
         this.tradeMapper = tradeMapper;
         this.mapper = mapper;
@@ -96,14 +95,11 @@ public class RecentTradeQueryService {
                     PublicTradeEvent event = mapper.readValue(record.value(), PublicTradeEvent.class);
                     Guards.rejectStateIf(!normalized.equals(event.instrumentId()), "trade instrument does not match Kafka key");
                     var trade = tradeMapper.toTradeEvent(event);
-                    found.add(new RecentTrade(trade.tradeId(), trade.sequence(), normalized,
-                            trade.side().name(), trade.price(), trade.quantity(), event.quantitySteps(), trade.tradeTime()));
+                    found.add(new RecentTrade(trade.tradeId(), trade.sequence(), normalized, trade.side().name(), trade.price(), trade.quantity(), event.quantitySteps(), trade.tradeTime()));
                 }
             }
             return found.stream().sorted(Comparator.comparingLong(RecentTrade::sequence).reversed()).limit(limit).toList();
-        } finally {
-            consumerLock.unlock();
-        }
+        } finally { consumerLock.unlock(); }
     }
     private static Duration remaining(long deadline) {
         long nanos = deadline - System.nanoTime();
@@ -116,10 +112,7 @@ public class RecentTradeQueryService {
         try {
             closed = true;
             if (consumer != null) { consumer.close(Duration.ofSeconds(2)); consumer = null; }
-        } finally {
-            consumerLock.unlock();
-        }
+        } finally { consumerLock.unlock(); }
     }
-    public record RecentTrade(String tradeId, long sequence, String instrumentId, String side,
-                              BigDecimal price, BigDecimal quantity, long quantitySteps, Instant eventTime) {}
+    public record RecentTrade(String tradeId, long sequence, String instrumentId, String side, BigDecimal price, BigDecimal quantity, long quantitySteps, Instant eventTime) {}
 }

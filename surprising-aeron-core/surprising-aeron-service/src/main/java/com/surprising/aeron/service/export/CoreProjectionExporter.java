@@ -34,8 +34,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
     ) {}
     public record ExportItem(long exportSequence, long clusterPosition, long occurredAt, List<RealtimeFrame> orderChanges,
             CommittedCommandResult commandResult, List<CoreAlgoOrderView> algoChanges, CommittedBalanceFlow balanceFlow,
-            List<LiquidationChange> liquidationChanges, List<CoreTradeFeeObservation> feeObservations, CommittedFundingPage fundingPage,
-            CommittedDeliveryPage deliveryPage, CommittedTradingActivity activity
+            List<LiquidationChange> liquidationChanges, List<CoreTradeFeeObservation> feeObservations, CommittedFundingPage fundingPage, CommittedDeliveryPage deliveryPage, CommittedTradingActivity activity
     ) {}
     private final ProductLine productLine;
     private final boolean enabled;
@@ -170,10 +169,8 @@ public final class CoreProjectionExporter implements AutoCloseable {
             if (item.deliveryPage() != null) deliveryPages.add(item.deliveryPage());
             if (item.activity() != null) latestActivity = item.activity();
         }
-        CoreProjectionBatchEvent.StatisticsEvent statsEvent = latestActivity == null ? null
-                : new CoreProjectionBatchEvent.StatisticsEvent(latestActivity, maxClusterPos, maxExportSeq, maxOccurredAt);
-        if (!orderChanges.isEmpty() || !commandResults.isEmpty() || !algoChanges.isEmpty()
-                || !balanceFlows.isEmpty() || !liquidationChanges.isEmpty() || !feeObservations.isEmpty()
+        CoreProjectionBatchEvent.StatisticsEvent statsEvent = latestActivity == null ? null : new CoreProjectionBatchEvent.StatisticsEvent(latestActivity, maxClusterPos, maxExportSeq, maxOccurredAt);
+        if (!orderChanges.isEmpty() || !commandResults.isEmpty() || !algoChanges.isEmpty() || !balanceFlows.isEmpty() || !liquidationChanges.isEmpty() || !feeObservations.isEmpty()
                 || !fundingPages.isEmpty() || !deliveryPages.isEmpty() || statsEvent != null) {
             var event = new CoreProjectionBatchEvent(productLine, maxExportSeq, maxClusterPos, maxOccurredAt, orderChanges, commandResults,
                     algoChanges, balanceFlows, liquidationChanges, feeObservations, fundingPages, deliveryPages, List.of(), statsEvent);
@@ -192,8 +189,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
         long quantity = b.getLong();
         b.getLong();
         int side = b.get();
-        var payload = new PublicTradePayload(frame.entityId(), ++tradeSequence, frame.instrumentId(), ORDER_SIDES[side].name(), price,
-                quantity, Instant.ofEpochMilli(frame.timestamp()));
+        var payload = new PublicTradePayload(frame.entityId(), ++tradeSequence, frame.instrumentId(), ORDER_SIDES[side].name(), price, quantity, Instant.ofEpochMilli(frame.timestamp()));
         try {
             String json = MAPPER.writeValueAsString(payload);
             producer.send(new ProducerRecord<>(tradesTopic, frame.instrumentId(), json));

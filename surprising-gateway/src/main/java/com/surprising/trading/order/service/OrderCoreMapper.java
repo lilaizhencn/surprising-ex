@@ -20,14 +20,11 @@ final class OrderCoreMapper {
     static OrderResponse toOrder(CoreOrderStateView view) { return view == null ? null : requireOrder(view, "order query returned no order"); }
     static OrderResponse requireOrder(CoreOrderStateView view, String message) {
         Guards.rejectStateIf(view == null, message);
-        return new OrderResponse(view.orderId(), view.userId(), emptyToNullStatic(view.clientOrderId()), view.instrumentId(),
-                OrderSide.valueOf(view.side().name()), OrderType.valueOf(view.orderType().name()),
+        return new OrderResponse(view.orderId(), view.userId(), emptyToNullStatic(view.clientOrderId()), view.instrumentId(), OrderSide.valueOf(view.side().name()), OrderType.valueOf(view.orderType().name()),
                 TimeInForce.valueOf(view.timeInForce().name()), view.priceTicks(), view.quantitySteps(),
                 view.executedQuantitySteps(), view.remainingQuantitySteps(), MarginMode.valueOf(view.marginMode().name()),
-                PositionSide.valueOf(view.positionSide().name()), view.makerFeeRatePpm(), view.takerFeeRatePpm(),
-                view.reduceOnly(), view.postOnly(), status(view), null,
-                Instant.ofEpochMilli(view.createdAtEpochMillis()), Instant.ofEpochMilli(view.updatedAtEpochMillis()),
-                view.cumulativeFeeUnits(), view.getExecutedValueTicks(), view.getAveragePriceTicks());
+                PositionSide.valueOf(view.positionSide().name()), view.makerFeeRatePpm(), view.takerFeeRatePpm(), view.reduceOnly(), view.postOnly(), status(view), null,
+                Instant.ofEpochMilli(view.createdAtEpochMillis()), Instant.ofEpochMilli(view.updatedAtEpochMillis()), view.cumulativeFeeUnits(), view.getExecutedValueTicks(), view.getAveragePriceTicks());
     }
     static OrderResponse requireLocalOrder(CoreOrderStateView view, ProductLine productLine) {
         Guards.rejectStateIf(view == null, "lifecycle order query returned a missing order");
@@ -36,8 +33,7 @@ final class OrderCoreMapper {
     }
     static CoreOrderStateView commandOrder(CoreResponse response, long orderId) {
         CoreCommandResultView result = requireCommandResult(response);
-        return result.orders().stream().filter(value -> value.orderId() == orderId).findFirst()
-                .orElseThrow(() -> new IllegalStateException("command response is missing order: " + orderId));
+        return result.orders().stream().filter(value -> value.orderId() == orderId).findFirst().orElseThrow(() -> new IllegalStateException("command response is missing order: " + orderId));
     }
     static CoreCommandResultView requireCommandResult(CoreResponse response) {
         if (response != null && response.status() == ResponseStatus.REJECTED) { throw new OrderCommandRejectedException(response.resultCode()); }
@@ -68,8 +64,7 @@ final class OrderCoreMapper {
             }
             case PLACE_BATCH, CANCEL_BATCH -> {
                 CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(data);
-                List<OrderBatchItemResponse> items = batch.items().stream()
-                        .map(item -> new OrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
+                List<OrderBatchItemResponse> items = batch.items().stream().map(item -> new OrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
                                 item.resultCode().name(), optionalOrder(item.order()))).toList();
                 int completed = (int) items.stream().filter(OrderBatchItemResponse::success).count();
                 yield new OrderBatchResponse(items.size(), completed, items.size() - completed, items);
@@ -91,9 +86,7 @@ final class OrderCoreMapper {
     }
     static long requireSingleUser(List<?> requests) {
         long userId = userId(requests.getFirst());
-        if (userId <= 0L || requests.stream().anyMatch(request -> userId(request) != userId)) {
-            throw new IllegalArgumentException("batch orders must belong to one positive user");
-        }
+        if (userId <= 0L || requests.stream().anyMatch(request -> userId(request) != userId)) { throw new IllegalArgumentException("batch orders must belong to one positive user"); }
         return userId;
     }
     static long userId(Object request) {

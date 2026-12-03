@@ -11,6 +11,5 @@ import org.springframework.stereotype.Component;
 public final class RealtimeWebSocketLeaseTask {
     private final RealtimeWebSocketDispatcher service;
     public RealtimeWebSocketLeaseTask(RealtimeWebSocketDispatcher service) { this.service = service; }
-    @Scheduled(fixedDelay = 1000)
-    public void heartbeat() { service.heartbeat(); }
+    @Scheduled(fixedDelay = 1000) public void heartbeat() { service.heartbeat(); }
 }

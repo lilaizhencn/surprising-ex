@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.repository;
 
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.sql.ResultSet;
@@ -15,18 +16,15 @@ public class TelegramBotSecurityRepository {
     public TelegramBotSecurityRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public Optional<TelegramSecuritySettings> findSettings(long userId) {
         try {
-            return jdbc.queryOptional(
-                    "SELECT user_id, security_mode, trade_pin_hash IS NOT NULL as has_pin, preferred_language, updated_at FROM gateway_user_telegram_security_settings WHERE user_id = ?",
+            return jdbc.queryOptional("SELECT user_id, security_mode, trade_pin_hash IS NOT NULL as has_pin, preferred_language, updated_at FROM gateway_user_telegram_security_settings WHERE user_id = ?",
                     (rs, n) -> mapRow(rs, true), userId);
         } catch (Exception ex) {
-            return jdbc.queryOptional(
-                    "SELECT user_id, security_mode, trade_pin_hash IS NOT NULL as has_pin, updated_at FROM gateway_user_telegram_security_settings WHERE user_id = ?",
+            return jdbc.queryOptional("SELECT user_id, security_mode, trade_pin_hash IS NOT NULL as has_pin, updated_at FROM gateway_user_telegram_security_settings WHERE user_id = ?",
                     (rs, n) -> mapRow(rs, false), userId);
         }
     }
     public Optional<String> findTradePinHash(long userId) {
-        return jdbc.queryOptional("SELECT trade_pin_hash FROM gateway_user_telegram_security_settings WHERE user_id = ?",
-                (rs, n) -> rs.getString("trade_pin_hash"), userId).filter(h -> Guards.hasText(h));
+        return jdbc.queryOptional("SELECT trade_pin_hash FROM gateway_user_telegram_security_settings WHERE user_id = ?", (rs, n) -> rs.getString("trade_pin_hash"), userId).filter(h -> Guards.hasText(h));
     }
     public void upsertMode(long userId, TelegramSecurityMode mode, Instant now) {
         jdbc.update("INSERT INTO gateway_user_telegram_security_settings(user_id, security_mode, updated_at) VALUES (?, ?, ?) "
@@ -38,13 +36,11 @@ public class TelegramBotSecurityRepository {
     }
     public void upsertLanguage(long userId, String languageCode, Instant now) {
         jdbc.update("INSERT INTO gateway_user_telegram_security_settings(user_id, security_mode, preferred_language, updated_at) VALUES (?, 'CONFIRM_ONLY', ?, ?) "
-                + "ON CONFLICT (user_id) DO UPDATE SET preferred_language = EXCLUDED.preferred_language, updated_at = EXCLUDED.updated_at",
-                userId, languageCode, now);
+                + "ON CONFLICT (user_id) DO UPDATE SET preferred_language = EXCLUDED.preferred_language, updated_at = EXCLUDED.updated_at", userId, languageCode, now);
     }
     private static TelegramSecuritySettings mapRow(ResultSet rs, boolean withLang) throws SQLException {
         String lang = null;
         if (withLang) { try { lang = rs.getString("preferred_language"); } catch (SQLException ignored) {} }
-        return new TelegramSecuritySettings(rs.getLong("user_id"), TelegramSecurityMode.fromString(rs.getString("security_mode")),
-                rs.getBoolean("has_pin"), lang, rs.getTimestamp("updated_at").toInstant());
+        return new TelegramSecuritySettings(rs.getLong("user_id"), TelegramSecurityMode.fromString(rs.getString("security_mode")), rs.getBoolean("has_pin"), lang, rs.getTimestamp("updated_at").toInstant());
     }
 }

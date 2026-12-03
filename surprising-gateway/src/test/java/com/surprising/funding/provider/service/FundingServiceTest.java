@@ -20,7 +20,7 @@ import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.funding.api.model.FundingApiModels.FundingRateResponse;
 import com.surprising.funding.provider.config.FundingProperties;
-import com.surprising.funding.provider.model.FundingRateInput;
+import com.surprising.funding.provider.model.FundingProviderModels.FundingRateInput;
 import com.surprising.funding.provider.repository.FundingLeaseRepository;
 import com.surprising.funding.provider.repository.FundingPaymentRepository;
 import com.surprising.funding.provider.repository.FundingRateInputRepository;

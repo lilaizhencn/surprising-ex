@@ -13,8 +13,7 @@ public final class ClusterProbeMain {
     private ClusterProbeMain() {}
     public static void main(String[] args) {
         ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "SPOT"));
-        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim)
-                .toList();
+        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).toList();
         String egressHostname = System.getProperty("surprising.aeron.egress-hostname", "localhost");
         long sourceId = Long.parseLong(System.getProperty("surprising.aeron.source-id", "0"));
         String mode = System.getProperty("surprising.aeron.probe-mode", "query");

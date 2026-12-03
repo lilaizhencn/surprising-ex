@@ -17,8 +17,7 @@ public final class GridStrategyModels {
             boolean isArithmetic
     ) {}
     public record GridStrategyRecord(long strategyId, long userId, String instrumentId, ProductLine productLine, long lowerPriceTicks,
-            long upperPriceTicks, int gridCount, boolean isArithmetic, long totalInvestmentUnits, String status, long totalProfitUnits,
-            int matchedTradeCount, Instant createdAt
+            long upperPriceTicks, int gridCount, boolean isArithmetic, long totalInvestmentUnits, String status, long totalProfitUnits, int matchedTradeCount, Instant createdAt
     ) {}
     public record GridLevel(int levelIndex, long priceTicks, String side, long quantitySteps, long orderId, String status) {}
     public record GridStrategyDetailResponse(GridStrategyRecord strategy, List<GridLevel> levels) {}

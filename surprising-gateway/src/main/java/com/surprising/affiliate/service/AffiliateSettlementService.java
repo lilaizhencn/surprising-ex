@@ -21,8 +21,7 @@ public class AffiliateSettlementService {
   private final ProductTransferService transfers;
   private final TransactionTemplate transaction;
   private final AffiliateProperties properties;
-  public AffiliateSettlementService(AffiliateRepository repository, AffiliateLedgerRepository ledger, ProductTransferService transfers,
-    PlatformTransactionManager manager, AffiliateProperties properties
+  public AffiliateSettlementService(AffiliateRepository repository, AffiliateLedgerRepository ledger, ProductTransferService transfers, PlatformTransactionManager manager, AffiliateProperties properties
   ) {
     this.repository = repository;
     this.ledger = ledger;
@@ -81,8 +80,7 @@ public class AffiliateSettlementService {
         var product = ProductLine.valueOf(row.get("product_line").toString());
         var account = AccountType.valueOf(product.accountTypeCode());
         var result = transfers.executeCommittedTransfer(new ProductTransferCommand(((Number) row.get("budget_user_id")).longValue(),
-            "affiliate:" + id, account, account, row.get("asset").toString(), ((Number) row.get("amount_units")).longValue(),
-            "affiliate:" + id, "邀请返佣结算", ((Number) row.get("beneficiary_id")).longValue()
+            "affiliate:" + id, account, account, row.get("asset").toString(), ((Number) row.get("amount_units")).longValue(), "affiliate:" + id, "邀请返佣结算", ((Number) row.get("beneficiary_id")).longValue()
           )
         );
         String status = switch (result.status()) {

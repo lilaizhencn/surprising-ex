@@ -79,11 +79,8 @@ public class C2cChatRealtime {
                 if(!subscription.connection.isOpen()) {closed(entry.getKey());continue;}
                 long user=requireUser(subscription.connection);
                 String signal=conversations.signal(user);
-                if(!signal.equals(subscription.signal)) {
-                    if(send(subscription,Map.of("op","c2c.changed","channel","c2c.inbox","eventTime",Instant.now().toString()))) subscription.signal=signal;
-                }
-                if(subscription.conversation!=null) deliver(subscription,
-                        messages.page(user,subscription.conversation,subscription.after,null,subscription.event,20),false);
+                if(!signal.equals(subscription.signal)) { if(send(subscription,Map.of("op","c2c.changed","channel","c2c.inbox","eventTime",Instant.now().toString()))) subscription.signal=signal; }
+                if(subscription.conversation!=null) deliver(subscription, messages.page(user,subscription.conversation,subscription.after,null,subscription.event,20),false);
             } catch(Exception failure) {
                 closed(entry.getKey());
                 // 身份失效由 requireUser 关闭整个连接；聊天存储暂不可用只停止聊天，保留行情。

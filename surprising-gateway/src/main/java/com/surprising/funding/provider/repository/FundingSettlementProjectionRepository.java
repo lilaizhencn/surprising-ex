@@ -23,10 +23,8 @@ public class FundingSettlementProjectionRepository {
                   FROM funding_settlements WHERE product_line = ? AND instrument_id = ?
                  ORDER BY settlement_id DESC LIMIT 1""", (rs, rowNum) -> {
             Instant occurredAt = Instant.ofEpochMilli(rs.getLong("occurred_at_epoch_ms"));
-            return new FundingSettlementResponse(rs.getLong("settlement_id"), rs.getString("instrument_id"),
-                    Instant.ofEpochMilli(rs.getLong("settlement_id")), rs.getLong("funding_rate_ppm"),
-                    rs.getLong("total_long_payment_units"), rs.getLong("total_short_payment_units"),
-                    rs.getInt("position_count"), rs.getString("command_status"), occurredAt, occurredAt);
+            return new FundingSettlementResponse(rs.getLong("settlement_id"), rs.getString("instrument_id"), Instant.ofEpochMilli(rs.getLong("settlement_id")), rs.getLong("funding_rate_ppm"),
+                    rs.getLong("total_long_payment_units"), rs.getLong("total_short_payment_units"), rs.getInt("position_count"), rs.getString("command_status"), occurredAt, occurredAt);
         }, properties.getProductLine(), instrumentId);
     }
 }

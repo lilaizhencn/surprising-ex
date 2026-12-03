@@ -2,8 +2,7 @@ package com.surprising.price.settings.config;
 
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.*;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 

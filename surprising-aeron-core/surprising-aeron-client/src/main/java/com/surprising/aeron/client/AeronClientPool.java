@@ -58,36 +58,30 @@ public final class AeronClientPool implements AutoCloseable {
     final AtomicReference<RuntimeException> dispatcherFailure = new AtomicReference<>();
     final AtomicLong adminActionRetries = new AtomicLong();
     public long adminActionRetries() { return adminActionRetries.get(); }
-    public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames,
-                           String egressHostname, Duration responseTimeout, int clientConnections) {
+    public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout, int clientConnections) {
         this(clientName, productLine, hostnames, egressHostname, responseTimeout, clientConnections, clientName);
     }
-    public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames,
-                           String egressHostname, Duration responseTimeout, int clientConnections, String sourceIdentity) {
+    public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout, int clientConnections, String sourceIdentity) {
         this(clientName, productLine, hostnames, egressHostname, responseTimeout, clientConnections, sourceIdentity, UUID.randomUUID().toString());
     }
     public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname,
                            Duration responseTimeout, int clientConnections, String sourceIdentity, MediaDriver driver) {
-        this(clientName, productLine, hostnames, egressHostname, responseTimeout, sourceIdentity,
-                UUID.randomUUID().toString(), AeronClientCapacity.defaults().withCommandSessions(clientConnections),
+        this(clientName, productLine, hostnames, egressHostname, responseTimeout, sourceIdentity, UUID.randomUUID().toString(), AeronClientCapacity.defaults().withCommandSessions(clientConnections),
                 null, true, Objects.requireNonNull(driver, "driver"));
     }
     public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname,
                            Duration responseTimeout, int clientConnections, String sourceIdentity, String sourceEpoch) {
-        this(clientName, productLine, hostnames, egressHostname, responseTimeout, sourceIdentity, sourceEpoch,
-                AeronClientCapacity.defaults().withCommandSessions(clientConnections), null, true);
+        this(clientName, productLine, hostnames, egressHostname, responseTimeout, sourceIdentity, sourceEpoch, AeronClientCapacity.defaults().withCommandSessions(clientConnections), null, true);
     }
     public AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname,
                            Duration responseTimeout, String sourceIdentity, String sourceEpoch, AeronClientCapacity capacity) {
         this(clientName, productLine, hostnames, egressHostname, responseTimeout, sourceIdentity, sourceEpoch, capacity, null, true);
     }
-    AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname,
-                    Duration responseTimeout, String sourceIdentity, String sourceEpoch, AeronClientCapacity capacity,
+    AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout, String sourceIdentity, String sourceEpoch, AeronClientCapacity capacity,
                     SessionFactory sessionFactory, boolean startAgents) {
         this(clientName, productLine, hostnames, egressHostname, responseTimeout, sourceIdentity, sourceEpoch, capacity, sessionFactory, startAgents, null);
     }
-    AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname,
-                    Duration responseTimeout, String sourceIdentity, String sourceEpoch, AeronClientCapacity capacity,
+    AeronClientPool(String clientName, ProductLine productLine, List<String> hostnames, String egressHostname, Duration responseTimeout, String sourceIdentity, String sourceEpoch, AeronClientCapacity capacity,
                     SessionFactory sessionFactory, boolean startAgents, MediaDriver borrowedDriver) {
         this.clientName = requireNonBlank(clientName, "clientName");
         this.productLine = Objects.requireNonNull(productLine, "productLine");
@@ -118,9 +112,7 @@ public final class AeronClientPool implements AutoCloseable {
         return value.trim();
     }
     private AeronAgentLane commandAgentFor(long key) { return commandAgents[Math.floorMod(Long.hashCode(key), commandAgents.length)]; }
-    public CoreCommandOutcome commandOutcome(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
-        return commandOutcomeAsync(type, commandId, userId, payload).join();
-    }
+    public CoreCommandOutcome commandOutcome(CoreMessageType type, UUID commandId, long userId, byte[] payload) { return commandOutcomeAsync(type, commandId, userId, payload).join(); }
     public CompletableFuture<CoreCommandOutcome> commandOutcomeAsync(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         requireKind(type, WireMessageKind.COMMAND, "command");
         Objects.requireNonNull(commandId, "commandId");
@@ -133,16 +125,12 @@ public final class AeronClientPool implements AutoCloseable {
         if (!agent.enqueue(request)) agent.rejectUnqueued(request, CoreCommandOutcome.notAccepted(Publication.BACK_PRESSURED));
         return future;
     }
-    public CoreResponse command(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
-        return requireTerminal(commandOutcome(type, commandId, userId, payload));
-    }
+    public CoreResponse command(CoreMessageType type, UUID commandId, long userId, byte[] payload) { return requireTerminal(commandOutcome(type, commandId, userId, payload)); }
     public CompletableFuture<CoreResponse> commandAsync(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         requireKind(type, WireMessageKind.COMMAND, "command");
         Objects.requireNonNull(commandId, "commandId");
         byte[] safePayload = requirePayload(payload);
-        if (closed.get()) {
-            return CompletableFuture.failedFuture(new CoreCommandOutcome.NotAcceptedException(CoreCommandOutcome.notAccepted(Publication.CLOSED)));
-        }
+        if (closed.get()) { return CompletableFuture.failedFuture(new CoreCommandOutcome.NotAcceptedException(CoreCommandOutcome.notAccepted(Publication.CLOSED))); }
         AeronAgentLane agent = commandAgentFor(userId);
         return enqueueResponse(agent, agent.commandResponseRequest(type, commandId, userId, safePayload));
     }
@@ -183,8 +171,7 @@ public final class AeronClientPool implements AutoCloseable {
         if (!agent.enqueue(request)) { agent.recycleUnqueued(request); return false; }
         return true;
     }
-    public int commandBatchOneWay(CoreMessageType type, UUID[] commandIds, long[] userIds, byte[][] payloads,
-                                  int offset, int length, CommandOrderCheckCallback callback) {
+    public int commandBatchOneWay(CoreMessageType type, UUID[] commandIds, long[] userIds, byte[][] payloads, int offset, int length, CommandOrderCheckCallback callback) {
         Objects.requireNonNull(commandIds, "commandIds");
         Objects.requireNonNull(userIds, "userIds");
         Objects.requireNonNull(payloads, "payloads");
@@ -208,12 +195,9 @@ public final class AeronClientPool implements AutoCloseable {
         CoreGuards.rejectIf(type != CoreMessageType.USER_OPEN_ORDERS_QUERY, "lifecycle control query type is required: " + type);
         return enqueueQuery(reservedControlAgent, type, queryId, userId, payload);
     }
-    public CoreResponse lifecycleControlQuery(CoreMessageType type, UUID queryId, long userId, byte[] payload) {
-        return lifecycleControlQueryAsync(type, queryId, userId, payload).join();
-    }
+    public CoreResponse lifecycleControlQuery(CoreMessageType type, UUID queryId, long userId, byte[] payload) { return lifecycleControlQueryAsync(type, queryId, userId, payload).join(); }
     public CoreResponse lifecycleOpenOrders(long userId, String instrumentId, int limit) {
-        return lifecycleControlQuery(CoreMessageType.USER_OPEN_ORDERS_QUERY, UUID.randomUUID(), userId,
-                com.surprising.aeron.protocol.CoreStateQueryCodec.encodeOpenOrdersQuery(
+        return lifecycleControlQuery(CoreMessageType.USER_OPEN_ORDERS_QUERY, UUID.randomUUID(), userId, com.surprising.aeron.protocol.CoreStateQueryCodec.encodeOpenOrdersQuery(
                         new com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenOrdersQuery(instrumentId, 0L, limit)));
     }
     private CompletableFuture<CoreResponse> enqueueQuery(AeronAgentLane agent, CoreMessageType type, UUID queryId, long userId, byte[] payload) {
@@ -221,9 +205,7 @@ public final class AeronClientPool implements AutoCloseable {
         return enqueueResponse(agent, agent.queryRequest(type, queryId, userId, requirePayload(payload)));
     }
     private CompletableFuture<CoreResponse> enqueueResponse(AeronAgentLane agent, AeronPoolRequest request) {
-        if (request == null) {
-            return CompletableFuture.failedFuture(new CoreCommandOutcome.NotAcceptedException(CoreCommandOutcome.notAccepted(Publication.BACK_PRESSURED)));
-        }
+        if (request == null) { return CompletableFuture.failedFuture(new CoreCommandOutcome.NotAcceptedException(CoreCommandOutcome.notAccepted(Publication.BACK_PRESSURED))); }
         CompletableFuture<CoreResponse> future = request.responseFuture;
         if (!agent.enqueue(request)) agent.rejectUnqueued(request, CoreCommandOutcome.notAccepted(Publication.BACK_PRESSURED));
         return future;
@@ -262,13 +244,11 @@ public final class AeronClientPool implements AutoCloseable {
         long requestGeneration = request.generation();
         UUID operationId = message.header().commandId();
         if (!lane.enqueue(request)) { lane.rejectUnqueued(request, CoreCommandOutcome.notAccepted(Publication.BACK_PRESSURED)); }
-        return commandRequest ? requireTerminal(awaitPrepared(request, requestGeneration, operationId, commandFuture))
-                : awaitPrepared(request, requestGeneration, operationId, responseFuture);
+        return commandRequest ? requireTerminal(awaitPrepared(request, requestGeneration, operationId, commandFuture)) : awaitPrepared(request, requestGeneration, operationId, responseFuture);
     }
     public CoreResponse commandResult(UUID commandId, long userId) {
         Objects.requireNonNull(commandId, "commandId");
-        return query(CoreMessageType.COMMAND_RESULT_QUERY, UUID.randomUUID(), userId,
-                com.surprising.aeron.protocol.CoreStateQueryCodec.encodeCommandResultQuery(commandId));
+        return query(CoreMessageType.COMMAND_RESULT_QUERY, UUID.randomUUID(), userId, com.surprising.aeron.protocol.CoreStateQueryCodec.encodeCommandResultQuery(commandId));
     }
     int commandMailboxCapacity() { return capacity.commandMailboxCapacity(); }
     int controlMailboxCapacity() { return capacity.queryMailboxCapacity(); }
@@ -286,8 +266,7 @@ public final class AeronClientPool implements AutoCloseable {
         synchronized (mediaDriver) {
             current = mediaDriver.get();
             if (current == null) {
-                String directoryName = Path.of(System.getProperty("java.io.tmpdir"), "surprising-aeron-" + stableLong(
-                                clientName + ':' + productLine + ':' + ProcessHandle.current().pid())).toString();
+                String directoryName = Path.of(System.getProperty("java.io.tmpdir"), "surprising-aeron-" + stableLong(clientName + ':' + productLine + ':' + ProcessHandle.current().pid())).toString();
                 current = SurprisingAeronClient.newMediaDriver(directoryName);
                 mediaDriver.set(current);
             }
@@ -297,8 +276,7 @@ public final class AeronClientPool implements AutoCloseable {
     private static CoreResponse requireTerminal(CoreCommandOutcome outcome) {
         if (outcome instanceof CoreCommandOutcome.Terminal(CoreResponse response)) return response;
         if (outcome instanceof CoreCommandOutcome.ResultUnknown(UUID originalCommandId)) {
-            throw new ResultUnknownException(originalCommandId, "Aeron command was admitted but its result is unknown; query with the same commandId="
-                            + originalCommandId);
+            throw new ResultUnknownException(originalCommandId, "Aeron command was admitted but its result is unknown; query with the same commandId=" + originalCommandId);
         }
         throw new CoreCommandOutcome.NotAcceptedException((CoreCommandOutcome.NotAccepted) outcome);
     }
@@ -329,9 +307,7 @@ public final class AeronClientPool implements AutoCloseable {
     private static void requireReservedControl(CoreMessageType type) {
         CoreGuards.rejectIf(CoreQueryClass.classify(type) != CoreQueryClass.RESERVED_CONTROL, "ordinary Core reads cannot use reserved control capacity: " + type);
     }
-    private static void requireKind(CoreMessageType type, WireMessageKind kind, String label) {
-        CoreGuards.rejectIf(type == null || type.kind() != kind, label + " message type is required");
-    }
+    private static void requireKind(CoreMessageType type, WireMessageKind kind, String label) { CoreGuards.rejectIf(type == null || type.kind() != kind, label + " message type is required"); }
     private static byte[] requirePayload(byte[] payload) { return Objects.requireNonNull(payload, "payload"); }
     private static long stableLong(String value) {
         UUID uuid = UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));

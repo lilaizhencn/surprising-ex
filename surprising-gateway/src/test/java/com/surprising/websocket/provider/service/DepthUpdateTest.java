@@ -1,6 +1,6 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.websocket.provider.model.DepthUpdate;
+import com.surprising.websocket.provider.model.WsProviderModels.DepthUpdate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.*;

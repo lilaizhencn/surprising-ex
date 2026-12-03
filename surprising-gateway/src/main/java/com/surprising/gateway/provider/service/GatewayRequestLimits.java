@@ -121,8 +121,7 @@ public final class GatewayRequestLimits {
         Rule rule;
         String operation;
         if (path.equals("/api/v1/auth/register")) { rule = properties.getRegistrationIp(); operation = "REGISTER"; }
-        else if (path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/login")
-                && !path.endsWith("/logout")) { rule = properties.getVerificationIp(); operation = "VERIFICATION"; }
+        else if (path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/login") && !path.endsWith("/logout")) { rule = properties.getVerificationIp(); operation = "VERIFICATION"; }
         else return;
         consume(List.of(new Charge(properties.getNamespace() + ":{ip:" + ip + "}:" + operation, rule, 1)), operation);
     }
@@ -131,22 +130,19 @@ public final class GatewayRequestLimits {
     public void checkEmail(String recipient) {
         String actor = properties.getNamespace() + ":{email}:";
         String destination = digest(recipient.strip().toLowerCase(Locale.ROOT));
-        consume(List.of(new Charge(actor + destination + ":cooldown", properties.getEmailCooldown(), 1),
-                new Charge(actor + destination + ":hour", properties.getEmailHourly(), 1, true),
+        consume(List.of(new Charge(actor + destination + ":cooldown", properties.getEmailCooldown(), 1), new Charge(actor + destination + ":hour", properties.getEmailHourly(), 1, true),
                 new Charge(actor + destination + ":day", properties.getEmailDaily(), 1, true), new Charge(actor + "provider", properties.getEmailGlobal(), 1),
                 new Charge(actor + "provider:day", properties.getEmailGlobal(), 1, true)), "EMAIL");
     }
     public void checkUpload(long user, long bytes) {
         int kibibytes = Math.toIntExact(Math.max(1, (bytes + 1023) / 1024));
         String actor = properties.getNamespace() + ":{uploads}:";
-        consume(List.of(new Charge(actor + user + ":count", properties.getUploadCount(), 1, true),
-                new Charge(actor + user + ":kib", properties.getUploadKibibytes(), kibibytes, true),
+        consume(List.of(new Charge(actor + user + ":count", properties.getUploadCount(), 1, true), new Charge(actor + user + ":kib", properties.getUploadKibibytes(), kibibytes, true),
                 new Charge(actor + "global-kib", properties.getUploadGlobalKibibytes(), kibibytes, true)), "UPLOAD");
     }
     public void checkUploadVerification(long user) {
         String actor = properties.getNamespace() + ":{uploads}:";
-        consume(List.of(new Charge(actor + user + ":verify", properties.getUploadVerification(), 1),
-                new Charge(actor + "global-verify", properties.getUploadGlobalVerification(), 1)), "UPLOAD_VERIFY");
+        consume(List.of(new Charge(actor + user + ":verify", properties.getUploadVerification(), 1), new Charge(actor + "global-verify", properties.getUploadGlobalVerification(), 1)), "UPLOAD_VERIFY");
     }
     private static String digest(String value) { return com.surprising.gateway.provider.support.Sha256Digests.hex(value); }
     public void checkUser(long user, String apiKey, Group group, ProductLine product, int cost) {
@@ -170,21 +166,18 @@ public final class GatewayRequestLimits {
         Object[] args;
         if (charges.size() == 1) {
             var charge = charges.get(0);
-            if (charge.cost() < 1 || charge.cost() > charge.rule().burst())
-                throw new Rejection(Reason.REQUEST_EXCEEDS_RATE_BURST, group, 1000);
+            if (charge.cost() < 1 || charge.cost() > charge.rule().burst()) throw new Rejection(Reason.REQUEST_EXCEEDS_RATE_BURST, group, 1000);
             long periodMillis = charge.rule().period().toMillis();
             keys = List.of(charge.key() + (charge.fixedWindow() ? ":w" : ":p") + periodMillis);
             args = new Object[] {
-                    Integer.toString(charge.rule().rate()), Integer.toString(charge.rule().burst()), Integer.toString(charge.cost()),
-                    Long.toString(periodMillis), charge.fixedWindow() ? "1" : "0"
+                    Integer.toString(charge.rule().rate()), Integer.toString(charge.rule().burst()), Integer.toString(charge.cost()), Long.toString(periodMillis), charge.fixedWindow() ? "1" : "0"
             };
         } else {
             keys = new ArrayList<>(charges.size());
             args = new Object[charges.size() * 5];
             int argIndex = 0;
             for (var charge : charges) {
-                if (charge.cost() < 1 || charge.cost() > charge.rule().burst())
-                    throw new Rejection(Reason.REQUEST_EXCEEDS_RATE_BURST, group, 1000);
+                if (charge.cost() < 1 || charge.cost() > charge.rule().burst()) throw new Rejection(Reason.REQUEST_EXCEEDS_RATE_BURST, group, 1000);
                 long periodMillis = charge.rule().period().toMillis();
                 keys.add(charge.key() + (charge.fixedWindow() ? ":w" : ":p") + periodMillis);
                 args[argIndex++] = Integer.toString(charge.rule().rate());
@@ -253,8 +246,7 @@ public final class GatewayRequestLimits {
     }
     private void socket(String key, String id, int capacity) {
         try {
-            Long wait = redis.execute(SOCKET, List.of(key), instanceId + ":" + id, Integer.toString(capacity),
-                    Integer.toString(properties.getSocketLeaseSeconds() * 1000));
+            Long wait = redis.execute(SOCKET, List.of(key), instanceId + ":" + id, Integer.toString(capacity), Integer.toString(properties.getSocketLeaseSeconds() * 1000));
             if (wait == null) throw unavailable("WEBSOCKET");
             if (wait > 0) throw new Rejection(Reason.WEBSOCKET_CONNECTION_LIMIT, "WEBSOCKET", wait);
         } catch (DataAccessException failure) { throw unavailable("WEBSOCKET"); }

@@ -29,8 +29,7 @@ public class LatestFundingRateCache {
     public boolean update(PerpFundingRateEvent event) {
         Guards.rejectIf(event == null || event.fundingRate() == null, "funding rate event is required");
         long fundingRatePpm = event.fundingRate().movePointRight(6).longValueExact();
-        return update(new FundingRateResponse(event.instrumentId(), event.sequence(), fundingRatePpm, 0L, 0L,
-                event.nextFundingTime(), event.fundingIntervalHours(), "PREDICTED", event.eventTime()));
+        return update(new FundingRateResponse(event.instrumentId(), event.sequence(), fundingRatePpm, 0L, 0L, event.nextFundingTime(), event.fundingIntervalHours(), "PREDICTED", event.eventTime()));
     }
     public FundingRateResponse requireFresh(String instrumentId) {
         String normalizedSymbol = normalizeSymbol(instrumentId);
@@ -52,8 +51,7 @@ public class LatestFundingRateCache {
         ratesByFundingTime.keySet().removeIf(key -> key.instrumentId().equals(normalized) && !key.fundingTime().isAfter(fundingTime));
     }
     private boolean fresh(FundingRateResponse rate, Instant now) {
-        return rate.eventTime() != null && !rate.eventTime().isAfter(now.plusSeconds(1))
-                && !rate.eventTime().isBefore(now.minus(properties.getCalculation().getMaxRateAge()));
+        return rate.eventTime() != null && !rate.eventTime().isAfter(now.plusSeconds(1)) && !rate.eventTime().isBefore(now.minus(properties.getCalculation().getMaxRateAge()));
     }
     private boolean newer(FundingRateResponse candidate, FundingRateResponse current) {
         return candidate.sequence() > current.sequence() || candidate.sequence() == current.sequence() && candidate.eventTime().isAfter(current.eventTime());

@@ -59,8 +59,7 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
         private void schedule() {
             long token = ++generation;
             long now = System.nanoTime();
-            long remaining = lastStartedNanos == 0 ? 0 : Math.max(TimeUnit.MILLISECONDS.toNanos(periodMillis) - (now - lastStartedNanos),
-                            TimeUnit.MILLISECONDS.toNanos(25) - (now - lastCompletedNanos));
+            long remaining = lastStartedNanos == 0 ? 0 : Math.max(TimeUnit.MILLISECONDS.toNanos(periodMillis) - (now - lastStartedNanos), TimeUnit.MILLISECONDS.toNanos(25) - (now - lastCompletedNanos));
             future = scheduler.schedule(() -> run(token), scheduler.getClock().instant().plusNanos(Math.max(0, remaining)));
         }
         private void run(long token) {

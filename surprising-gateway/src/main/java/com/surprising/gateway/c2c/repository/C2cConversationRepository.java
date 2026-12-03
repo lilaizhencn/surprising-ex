@@ -17,8 +17,7 @@ public class C2cConversationRepository {
     public C2cConversationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public UUID ensure(UUID id, long low, long high, UUID order) {
         jdbc.update("INSERT INTO c2c_conversations(conversation_id, low_user_id, high_user_id, order_id) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING", id, low, high, order);
-        return jdbc.queryForObject("SELECT conversation_id FROM c2c_conversations WHERE low_user_id=? AND high_user_id=? AND order_id IS NOT DISTINCT FROM CAST(? AS uuid)",
-                UUID.class, low, high, order);
+        return jdbc.queryForObject("SELECT conversation_id FROM c2c_conversations WHERE low_user_id=? AND high_user_id=? AND order_id IS NOT DISTINCT FROM CAST(? AS uuid)", UUID.class, low, high, order);
     }
     public Optional<C2cConversation> find(UUID id, boolean lock) {
         return jdbc.queryOptional("SELECT conversation_id AS id, low_user_id AS low, high_user_id AS high, order_id FROM c2c_conversations WHERE conversation_id=?" + (lock ? " FOR UPDATE" : ""),

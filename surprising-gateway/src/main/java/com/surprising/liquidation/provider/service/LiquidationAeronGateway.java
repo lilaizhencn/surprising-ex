@@ -16,8 +16,7 @@ public class LiquidationAeronGateway {
     private final AeronClientPool clients;
     public LiquidationAeronGateway(LiquidationProperties properties, AeronClientPool clients) { this.properties = properties; this.clients = clients; }
     public CoreLiquidationWorkView work(long afterLiquidationId, int limit, int maxBytes) {
-        return queryLiquidationWork(clients, properties.getProductLine(), CoreLiquidationWorkView.Purpose.EXECUTION, afterLiquidationId, limit, maxBytes,
-                false, "Aeron liquidation work query failed");
+        return queryLiquidationWork(clients, properties.getProductLine(), CoreLiquidationWorkView.Purpose.EXECUTION, afterLiquidationId, limit, maxBytes, false, "Aeron liquidation work query failed");
     }
     public CoreLiquidationBatchResultView executeBatch(CoreLiquidationWorkView work, long liquidationFeeRatePpm, int maxRiskScanUsers) {
         var command = ExecuteLiquidationBatchCommand.fromWork(work, liquidationFeeRatePpm, maxRiskScanUsers);
@@ -38,8 +37,7 @@ public class LiquidationAeronGateway {
     }
     UUID stableBatchCommandId(byte[] canonicalPayload) {
         byte[] productLine = properties.getProductLine().name().getBytes(StandardCharsets.UTF_8);
-        ByteBuffer identity = ByteBuffer.allocate(Integer.BYTES + productLine.length + canonicalPayload.length)
-                .putInt(productLine.length).put(productLine).put(canonicalPayload);
+        ByteBuffer identity = ByteBuffer.allocate(Integer.BYTES + productLine.length + canonicalPayload.length).putInt(productLine.length).put(productLine).put(canonicalPayload);
         return UUID.nameUUIDFromBytes(identity.array());
     }
 }

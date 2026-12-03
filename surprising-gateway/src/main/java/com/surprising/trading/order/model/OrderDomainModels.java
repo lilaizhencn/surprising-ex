@@ -43,16 +43,13 @@ public final class OrderDomainModels {
     public record InstrumentRule(String instrumentId, long changeId, String status, InstrumentType instrumentType,
             ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, Set<String> supportedOrderTypes,
             Set<String> supportedTimeInForce, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled,
-            long quantityStepUnits, long minQuantitySteps, long maxQuantitySteps, long minNotionalUnits, long maxNotionalUnits,
-            long notionalMultiplierUnits, long maxLeveragePpm, long initialMarginRatePpm) {
+            long quantityStepUnits, long minQuantitySteps, long maxQuantitySteps, long minNotionalUnits, long maxNotionalUnits, long notionalMultiplierUnits, long maxLeveragePpm, long initialMarginRatePpm) {
         public InstrumentRule(String instrumentId, long changeId, String status, ContractType contractType, Set<String> supportedOrderTypes,
                               Set<String> supportedTimeInForce, boolean marketOrderEnabled, boolean postOnlyEnabled,
                               boolean reduceOnlyEnabled, long minQuantitySteps, long maxQuantitySteps, long minNotionalUnits,
                               long maxNotionalUnits, long notionalMultiplierUnits, long maxLeveragePpm, long initialMarginRatePpm) {
-            this(instrumentId, changeId, status, InstrumentType.PERPETUAL, contractType, "", "", "",
-                    supportedOrderTypes, supportedTimeInForce, marketOrderEnabled, postOnlyEnabled,
-                    reduceOnlyEnabled, 1L, minQuantitySteps, maxQuantitySteps, minNotionalUnits,
-                    maxNotionalUnits, notionalMultiplierUnits, maxLeveragePpm, initialMarginRatePpm);
+            this(instrumentId, changeId, status, InstrumentType.PERPETUAL, contractType, "", "", "", supportedOrderTypes, supportedTimeInForce, marketOrderEnabled, postOnlyEnabled,
+                    reduceOnlyEnabled, 1L, minQuantitySteps, maxQuantitySteps, minNotionalUnits, maxNotionalUnits, notionalMultiplierUnits, maxLeveragePpm, initialMarginRatePpm);
         }
         public boolean spot() { return instrumentType == InstrumentType.SPOT; }
     }
@@ -63,19 +60,14 @@ public final class OrderDomainModels {
             java.util.Objects.requireNonNull(risk, "risk settings required");
             java.util.Objects.requireNonNull(algo, "algo settings required");
         }
-        public record Algo(boolean enabled, int claimBatchSize, long scanDelayMs,
-                long minIntervalSeconds, long maxIntervalSeconds, long minDurationSeconds, long maxDurationSeconds, long claimLeaseMs) {
+        public record Algo(boolean enabled, int claimBatchSize, long scanDelayMs, long minIntervalSeconds, long maxIntervalSeconds, long minDurationSeconds, long maxDurationSeconds, long claimLeaseMs) {
             public Algo {
-                if (claimBatchSize < 1 || claimBatchSize > 1000 || scanDelayMs < 25 || scanDelayMs > 60_000
-                        || minIntervalSeconds < 1 || maxIntervalSeconds < minIntervalSeconds || maxIntervalSeconds > 86_400
-                        || minDurationSeconds < 1 || maxDurationSeconds < minDurationSeconds || maxDurationSeconds > 604_800
-                        || claimLeaseMs < 1000 || claimLeaseMs > 600_000)
+                if (claimBatchSize < 1 || claimBatchSize > 1000 || scanDelayMs < 25 || scanDelayMs > 60_000 || minIntervalSeconds < 1 || maxIntervalSeconds < minIntervalSeconds || maxIntervalSeconds > 86_400
+                        || minDurationSeconds < 1 || maxDurationSeconds < minDurationSeconds || maxDurationSeconds > 604_800 || claimLeaseMs < 1000 || claimLeaseMs > 600_000)
                     throw new IllegalArgumentException("invalid algorithm order limits");
             }
         }
-        public static OrderBusinessSettings initial() {
-            return new OrderBusinessSettings(CoreOrderProtection.initial(),new Algo(true,100,250,1,86_400,5,86_400,30_000));
-        }
+        public static OrderBusinessSettings initial() { return new OrderBusinessSettings(CoreOrderProtection.initial(),new Algo(true,100,250,1,86_400,5,86_400,30_000)); }
     }
     public record OrderFeeSnapshot(ProductLine productLine, long makerFeeRatePpm, long takerFeeRatePpm, String source) {
         private static final long MAX_ABS_FEE_RATE_PPM = 1_000_000L;
@@ -98,24 +90,18 @@ public final class OrderDomainModels {
         }
         public static ValidationResult ok() { return ok(0L); }
         public static ValidationResult ok(long instrumentChangeId) { return ok(instrumentChangeId, InstrumentType.PERPETUAL); }
-        public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType) {
-            return ok(instrumentChangeId, instrumentType, defaultContractType(instrumentType));
-        }
+        public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType) { return ok(instrumentChangeId, instrumentType, defaultContractType(instrumentType)); }
         public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType, ContractType contractType) {
             return new ValidationResult(true, null, instrumentChangeId, instrumentType, contractType);
         }
         public static ValidationResult reject(String rejectReason) { return reject(rejectReason, 0L); }
-        public static ValidationResult reject(String rejectReason, long instrumentChangeId) {
-            return reject(rejectReason, instrumentChangeId, InstrumentType.PERPETUAL);
-        }
+        public static ValidationResult reject(String rejectReason, long instrumentChangeId) { return reject(rejectReason, instrumentChangeId, InstrumentType.PERPETUAL); }
         public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType) {
             return reject(rejectReason, instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
         public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType, ContractType contractType) {
             return new ValidationResult(false, rejectReason, instrumentChangeId, instrumentType, contractType);
         }
-        private static ContractType defaultContractType(InstrumentType instrumentType) {
-            return instrumentType == InstrumentType.SPOT ? ContractType.SPOT : ContractType.LINEAR_PERPETUAL;
-        }
+        private static ContractType defaultContractType(InstrumentType instrumentType) { return instrumentType == InstrumentType.SPOT ? ContractType.SPOT : ContractType.LINEAR_PERPETUAL; }
     }
 }

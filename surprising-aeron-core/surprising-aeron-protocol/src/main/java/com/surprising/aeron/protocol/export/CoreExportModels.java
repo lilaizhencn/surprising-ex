@@ -15,8 +15,7 @@ public final class CoreExportModels {
 
     /** 一次已提交命令尝试的最终导出收据，含可空下单身份及有界批撤逐项结果。 */
     public record CommittedCommandResult(ProductLine product, long userId, UUID commandId, CoreMessageType commandType, String clientOrderId, String instrumentId,
-                                         ResponseStatus status, CoreResultCode code, long appliedCommandCount,
-                                         long clusterPosition, long occurredAt, List<CancelBatchItem> cancelResults) {
+                                         ResponseStatus status, CoreResultCode code, long appliedCommandCount, long clusterPosition, long occurredAt, List<CancelBatchItem> cancelResults) {
         public CommittedCommandResult {
             cancelResults = cancelResults == null ? List.of() : List.copyOf(cancelResults);
             CoreGuards.rejectIf(cancelResults.size() > 50 || (!cancelResults.isEmpty() && commandType != CoreMessageType.CANCEL_ORDER_BATCH), "invalid committed cancellation items");
@@ -79,22 +78,19 @@ public final class CoreExportModels {
     }
 
     /** 交易活动汇总。 */
-    public record CommittedTradingActivity(long openOrders, long usersWithPositions, long openPositions,
-                                           long pendingTriggers, long expiredPendingTriggers, List<Instrument> instruments) {
+    public record CommittedTradingActivity(long openOrders, long usersWithPositions, long openPositions, long pendingTriggers, long expiredPendingTriggers, List<Instrument> instruments) {
         public CommittedTradingActivity {
             instruments = instruments == null ? List.of() : List.copyOf(instruments);
         }
         /** 单个币对的挂单及非空持仓统计。数量使用任意精度整数求和，多空分别以正的绝对步数累计。 */
-        public record Instrument(String instrumentId, long openOrders, BigInteger openQuantitySteps,
-                                 long openPositions, long users, long longPositions, long shortPositions,
+        public record Instrument(String instrumentId, long openOrders, BigInteger openQuantitySteps, long openPositions, long users, long longPositions, long shortPositions,
                                  BigInteger longQuantitySteps, BigInteger shortQuantitySteps) {}
     }
 
     /** Core 异步导出到 Kafka 的已提交投影增量批次（无状态 Gateway 消费后直接落库）。 */
     public record CoreProjectionBatchEvent(ProductLine product, long exportSequence, long clusterPosition, long occurredAt,
             List<RealtimeFrame> orderChanges, List<CommittedCommandResult> commandResults, List<CoreAlgoOrderView> algoChanges,
-            List<CommittedBalanceFlow> balanceFlows, List<LiquidationChange> liquidationChanges,
-            List<CoreTradeFeeObservation> feeObservations, List<CommittedFundingPage> fundingPages,
+            List<CommittedBalanceFlow> balanceFlows, List<LiquidationChange> liquidationChanges, List<CoreTradeFeeObservation> feeObservations, List<CommittedFundingPage> fundingPages,
             List<CommittedDeliveryPage> deliveryPages, List<PortfolioCutoffEvent> portfolioCutoffs, StatisticsEvent statistics
     ) {
         public CoreProjectionBatchEvent {
@@ -119,10 +115,8 @@ public final class CoreExportModels {
     public record LiquidationChange(LiquidationOrder state, long logPosition, long occurredAt) {}
 
     /** 强平单不可变投影视图（协议层扁平化字段，不依赖服务内部状态类型）。 */
-    public record LiquidationOrder(long liquidationId, long userId, String instrumentId, String contractTypeCode,
-                                   String settleAsset, CoreMarginMode marginMode, CorePositionSide positionSide,
-                                   long triggerPriceSequence, long signedQuantitySteps, long closeQuantitySteps,
-                                   long executionPriceTicks, long liquidationFeeRatePpm, long liquidationFeeUnits, String status) {
+    public record LiquidationOrder(long liquidationId, long userId, String instrumentId, String contractTypeCode, String settleAsset, CoreMarginMode marginMode, CorePositionSide positionSide,
+                                   long triggerPriceSequence, long signedQuantitySteps, long closeQuantitySteps, long executionPriceTicks, long liquidationFeeRatePpm, long liquidationFeeUnits, String status) {
         public LiquidationOrder {
             if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId) || CoreGuards.isBlank(contractTypeCode) || CoreGuards.isBlank(settleAsset)
                     || marginMode == null || positionSide == null || triggerPriceSequence <= 0 || signedQuantitySteps == 0

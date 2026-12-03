@@ -10,8 +10,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/help")
 public class PublicHelpController {
     private static final Instant CONTENT_UPDATED_AT = Instant.parse("2026-08-01T00:00:00Z");
-    private static final List<HelpArticle> ARTICLES = List.of(new HelpArticle("account-security", "Account security basics", "SECURITY",
-                    "Protect login access before moving funds or trading.",
+    private static final List<HelpArticle> ARTICLES = List.of(new HelpArticle("account-security", "Account security basics", "SECURITY", "Protect login access before moving funds or trading.",
                     "Use a unique password, enable an authenticator, and review high-risk verification scenes before using funding features."),
             new HelpArticle("trading-orders", "How spot orders work", "TRADING", "Understand limit and market order submission.",
                     "A limit order waits at the requested price. A market order executes against available liquidity and may have price impact. The final state always comes from the order service."),
@@ -34,8 +33,6 @@ public class PublicHelpController {
     }
     private String normalize(String value) { return value == null ? "" : value.trim().toLowerCase(Locale.ROOT); }
     public record HelpArticle(String articleId, String title, String category, String summary, String body, Instant updatedAt) {
-        public HelpArticle(String articleId, String title, String category, String summary, String body) {
-            this(articleId, title, category, summary, body, CONTENT_UPDATED_AT);
-        }
+        public HelpArticle(String articleId, String title, String category, String summary, String body) { this(articleId, title, category, summary, body, CONTENT_UPDATED_AT); }
     }
 }

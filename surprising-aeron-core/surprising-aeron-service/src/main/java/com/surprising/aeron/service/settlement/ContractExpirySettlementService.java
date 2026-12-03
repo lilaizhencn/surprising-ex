@@ -21,8 +21,7 @@ import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 /** 在线到期或固定价格结算的续步入口。Owner 校验命令后保存本页工作对象，按原控制派发器依次让账户 Lane 撤单、准备后值、应用账户，让 System Ledger 核对保险并记录财库及进度。Owner 通过 poll 收集完成状态。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ContractExpirySettlementService {
-    public static SettlementWork prepare(SettlementWork reuse, SettleInstrumentCommand command, Iterable<Long> indexedUserIds,
-            ActiveOrderIndex activeOrderIndex, AccountBook accountBook, IdIndex identities) {
+    public static SettlementWork prepare(SettlementWork reuse, SettleInstrumentCommand command, Iterable<Long> indexedUserIds, ActiveOrderIndex activeOrderIndex, AccountBook accountBook, IdIndex identities) {
         CoreGuards.rejectIf(command == null || indexedUserIds == null || activeOrderIndex == null || accountBook == null || identities == null, "invalid asynchronous runtime settlement");
         CoreInstrument instrument = requireInstrument(accountBook, command);
         int symbolId = identities.symbolId(instrument.instrumentIdValue());
@@ -45,9 +44,7 @@ public final class ContractExpirySettlementService {
             moreOrders = page.nextCursorOrderId() != 0;
         }
         int assetId = identities.assetId(instrument.settleAsset());
-        if (reuse == null || !reuse.reusable()) {
-            return new SettlementWork(command, accountBook, instrument, kernel, symbolId, assetId, selectedOrders, moreOrders, indexedUserIds);
-        }
+        if (reuse == null || !reuse.reusable()) { return new SettlementWork(command, accountBook, instrument, kernel, symbolId, assetId, selectedOrders, moreOrders, indexedUserIds); }
         return reuse.reset(command, accountBook, instrument, kernel, symbolId, assetId, selectedOrders, moreOrders, indexedUserIds);
     }
 
@@ -88,8 +85,7 @@ public final class ContractExpirySettlementService {
             this.ordersByLane = newLaneOrderGroups(laneCount);
             reset(command, accountBook, instrument, kernel, symbolId, assetId, selectedOrders, moreOrders, indexedUserIds);
         }
-        @SuppressWarnings("unchecked")
-        private SettlementWork(AccountBook accountBook, CoreSettlementProgressView result) {
+        @SuppressWarnings("unchecked") private SettlementWork(AccountBook accountBook, CoreSettlementProgressView result) {
             initializeLedgerCommand(accountBook);
             this.command = null;
             this.instrument = null; this.kernel = null;
@@ -102,10 +98,8 @@ public final class ContractExpirySettlementService {
         }
         @SuppressWarnings("unchecked")
         private static ArrayList<CancellationOrder>[] newLaneOrderGroups(int laneCount) { return (ArrayList<CancellationOrder>[]) new ArrayList<?>[laneCount]; }
-        @SuppressWarnings("unchecked")
-        private SettlementWork reset(SettleInstrumentCommand command, AccountBook accountBook,
-                CoreInstrument instrument, ProductTradingRules kernel, int symbolId, int assetId, List<CancellationOrder> selectedOrders,
-                boolean moreOrders, Iterable<Long> indexedUserIds) {
+        @SuppressWarnings("unchecked") private SettlementWork reset(SettleInstrumentCommand command, AccountBook accountBook,
+                CoreInstrument instrument, ProductTradingRules kernel, int symbolId, int assetId, List<CancellationOrder> selectedOrders, boolean moreOrders, Iterable<Long> indexedUserIds) {
             initializeLedgerCommand(accountBook);
             CoreGuards.rejectStateIf(usersByLane.length != accountBook.topology().accountLaneCount(), "settlement continuation lane topology changed");
             this.command = command;
@@ -226,8 +220,7 @@ public final class ContractExpirySettlementService {
                         result = new CoreSettlementProgressView(command.settlementId(), false, false, nextOrderCursor, 0, selectedOrders.size(), 0);
                     else {
                         boolean complete = userPage.complete() || userPage.userIds().isEmpty();
-                        result = new CoreSettlementProgressView(command.settlementId(), complete, true,
-                                0, complete ? 0 : userPage.nextCursorUserId(), selectedOrders.size(), userPage.userIds().size());
+                        result = new CoreSettlementProgressView(command.settlementId(), complete, true, 0, complete ? 0 : userPage.nextCursorUserId(), selectedOrders.size(), userPage.userIds().size());
                     }
                     phase = Phase.DONE;
                     return true;
@@ -288,8 +281,7 @@ public final class ContractExpirySettlementService {
 
     /** 一个用户尚未应用的结算后值。键与持仓数组保留原容量，只能应用非空持仓槽。 */
     record UserSettlement(AccountBalance balance, long[] keys, Position[] positions, long clearing, long insurance) { }
-    static List<UserSettlement> prepareLane(AccountBook accountBook, CoreInstrument instrument, ProductTradingRules kernel, SettleInstrumentCommand command,
-                                            LongArrayList users, int symbolId, int assetId) {
+    static List<UserSettlement> prepareLane(AccountBook accountBook, CoreInstrument instrument, ProductTradingRules kernel, SettleInstrumentCommand command, LongArrayList users, int symbolId, int assetId) {
         ArrayList<UserSettlement> plans = new ArrayList<>();
         for (int userIndex = 0; userIndex < users.size(); userIndex++) {
             long userId = users.get(userIndex);
@@ -308,8 +300,7 @@ public final class ContractExpirySettlementService {
                 long key = indexedKeys.get(positionIndex);
                 Position position = accountBook.position(key);
                 if (position == null || position.signedQuantitySteps() == 0) continue;
-                long pnl = kernel.lifecycleSettlementCashDeltaUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(),
-                        command.settlementPriceTicks());
+                long pnl = kernel.lifecycleSettlementCashDeltaUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(), command.settlementPriceTicks());
                 totalPnl = Math.addExact(totalPnl, pnl);
                 long margin = position.positionMarginUnits();
                 locked = Math.subtractExact(locked, margin);
@@ -322,8 +313,7 @@ public final class ContractExpirySettlementService {
                     if (equity < 0) insurance = Math.addExact(insurance, Math.negateExact(equity));
                 }
                 keys[index] = key;
-                positions[index++] = new Position(userId, symbolId, assetId, position.marginMode(),
-                        position.positionSide(), position.instrument(), 0, 0, 0, Math.addExact(position.realizedPnlUnits(), pnl), 0);
+                positions[index++] = new Position(userId, symbolId, assetId, position.marginMode(), position.positionSide(), position.instrument(), 0, 0, 0, Math.addExact(position.realizedPnlUnits(), pnl), 0);
             }
             if (index == 0) continue;
             long equity = Math.addExact(Math.addExact(available, crossMargin), crossPnl);
@@ -337,8 +327,7 @@ public final class ContractExpirySettlementService {
         long clearing = 0;
         for (UserSettlement plan : plans) {
             for (int index = 0; index < plan.keys().length; index++) {
-                if (plan.positions()[index] != null)
-                    accountBook.replacePosition(plan.keys()[index], plan.positions()[index]);
+                if (plan.positions()[index] != null) accountBook.replacePosition(plan.keys()[index], plan.positions()[index]);
             }
             accountBook.replaceBalance(plan.balance());
             accountBook.advanceUserRevision(plan.balance().userId());
@@ -373,12 +362,9 @@ public final class ContractExpirySettlementService {
         return instrument;
     }
     static void validateProgress(SystemFunds.LifecycleProgressRuntime progress, SettleInstrumentCommand command) {
-        if (progress == null && (command.cursorUserId() != 0 || command.cursorOrderId() != 0)) {
-            throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor must start at zero");
-        }
+        if (progress == null && (command.cursorUserId() != 0 || command.cursorOrderId() != 0)) { throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor must start at zero"); }
         if (progress != null && (progress.settlementId() != command.settlementId() || progress.settlementPriceTicks() != command.settlementPriceTicks()
-                || progress.ordersComplete() != (command.cursorOrderId() == 0) || progress.nextCursorOrderId() != command.cursorOrderId()
-                || progress.nextCursorUserId() != command.cursorUserId())) {
+                || progress.ordersComplete() != (command.cursorOrderId() == 0) || progress.nextCursorOrderId() != command.cursorOrderId() || progress.nextCursorUserId() != command.cursorUserId())) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor does not match progress");
         }
     }

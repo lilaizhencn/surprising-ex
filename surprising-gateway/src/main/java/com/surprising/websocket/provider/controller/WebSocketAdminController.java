@@ -1,6 +1,6 @@
 package com.surprising.websocket.provider.controller;
 
-import com.surprising.websocket.provider.model.WebSocketAdminMetrics;
+import com.surprising.websocket.provider.model.WsProviderModels.WebSocketAdminMetrics;
 import com.surprising.websocket.provider.service.SubscriptionRegistry;
 import org.springframework.web.bind.annotation.*;
 

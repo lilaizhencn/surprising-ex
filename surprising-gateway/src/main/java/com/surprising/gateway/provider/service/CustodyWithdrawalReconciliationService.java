@@ -32,8 +32,7 @@ public class CustodyWithdrawalReconciliationService {
     public void reconcile(WithdrawalRecord record) {
         if (Guards.isBlank(record.externalReference())) return;
         List<Map<String, Object>> matches = walletClient.withdrawalsByExternalReference(record.externalReference(), record.chain(), record.assetSymbol(), 2);
-        if (matches == null || matches.size() != 1 || !record.externalReference().equals(matches.getFirst().get("externalReference"))
-                || !matchesRecord(record, matches.getFirst())) return;
+        if (matches == null || matches.size() != 1 || !record.externalReference().equals(matches.getFirst().get("externalReference")) || !matchesRecord(record, matches.getFirst())) return;
         Map<String, Object> walletRecord = matches.getFirst();
         String walletId = stringValue(walletRecord.get("withdrawalId"), stringValue(walletRecord.get("id"), record.walletWithdrawalId()));
         String status = stringValue(walletRecord.get("status"), "").toUpperCase(Locale.ROOT);
@@ -41,8 +40,7 @@ public class CustodyWithdrawalReconciliationService {
         if ("CONFIRMED".equals(status)) {
             states.markCompleted(record.withdrawalId(), response, walletId);
         } else if (FAILED_STATUSES.contains(status) && Boolean.TRUE.equals(walletRecord.get("refundable"))) {
-            refundService.refund(record, "custody wallet withdrawal failed", "custody wallet withdrawal failed",
-                    json(objectMapper, Map.of("kind", "PRINCIPAL_RELEASED", "receipt", walletRecord)));
+            refundService.refund(record, "custody wallet withdrawal failed", "custody wallet withdrawal failed", json(objectMapper, Map.of("kind", "PRINCIPAL_RELEASED", "receipt", walletRecord)));
         } else if (!SKIP_SUBMIT_STATUSES.contains(record.status())) {
             states.markSubmitted(record.withdrawalId(), response, walletId);
         }

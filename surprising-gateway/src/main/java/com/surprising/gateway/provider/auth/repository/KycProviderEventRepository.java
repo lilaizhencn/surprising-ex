@@ -10,7 +10,6 @@ public class KycProviderEventRepository {
     private final JpaSqlOperations jdbc;
     public KycProviderEventRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public boolean record(String provider, String eventKey, Instant now) {
-        return jdbc.update("INSERT INTO gateway_kyc_provider_events(provider, event_key, received_at) VALUES (?, ?, ?) ON CONFLICT(provider, event_key) DO NOTHING",
-                provider, eventKey, now) == 1;
+        return jdbc.update("INSERT INTO gateway_kyc_provider_events(provider, event_key, received_at) VALUES (?, ?, ?) ON CONFLICT(provider, event_key) DO NOTHING", provider, eventKey, now) == 1;
     }
 }

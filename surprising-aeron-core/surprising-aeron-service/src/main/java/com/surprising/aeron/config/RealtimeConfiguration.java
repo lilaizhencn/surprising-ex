@@ -1,12 +1,9 @@
 package com.surprising.aeron.config;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import io.aeron.ChannelUri;
-import io.aeron.CommonContext;
+import io.aeron.*;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.*;
 import org.springframework.core.env.StandardEnvironment;
 
 /** 可选实时传输配置。 */
@@ -23,7 +20,5 @@ public record RealtimeConfiguration(@DefaultValue("") String channel, String dir
         if (!controlChannel.isEmpty()) ChannelUri.parse(controlChannel);
         CoreGuards.rejectIf(channel.isEmpty() && !controlChannel.isEmpty(), "realtime control channel requires an output channel");
     }
-    public static RealtimeConfiguration standalone() {
-        return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.realtime", Bindable.of(RealtimeConfiguration.class));
-    }
+    public static RealtimeConfiguration standalone() { return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.realtime", Bindable.of(RealtimeConfiguration.class)); }
 }

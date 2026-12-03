@@ -10,8 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PriceSequenceRepository {
     private final ObjectProvider<EntityManager> entityManagerProvider;
     public PriceSequenceRepository(ObjectProvider<EntityManager> entityManagerProvider) { this.entityManagerProvider = entityManagerProvider; }
-    @Transactional
-    public long next(String module, String instrumentId) {
+    @Transactional public long next(String module, String instrumentId) {
         EntityManager entityManager = entityManagerProvider.getObject();
         Object result = entityManager.createNativeQuery("""
                 INSERT INTO price_symbol_sequences (module, instrument_id, sequence, updated_at)

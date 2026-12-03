@@ -23,9 +23,7 @@ import lombok.NoArgsConstructor;
 /** 把已解码的交易状态装回可变运行时的恢复入口。完成后清除本次装载变化并释放线程归属，交给后续运行线程接管。这里只恢复内存，不负责读取快照字节或启动 Cluster。构造约定：工具类仅提供恢复转换，不创建实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SnapshotLoader {
-    public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities) {
-        return loadSnapshot(source, identities, CoreConfiguration.standaloneLaneTopology());
-    }
+    public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities) { return loadSnapshot(source, identities, CoreConfiguration.standaloneLaneTopology()); }
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities, LaneTopology topology) {
         return loadSnapshot(source, identities, topology, CoreRuntimeConfiguration.standalone());
     }
@@ -42,14 +40,12 @@ public final class SnapshotLoader {
         });
         source.users().forEach((userId, user) -> {
             accountBook.putUser(new UserAccount(user.productLine(), userId, user.revision(), user.positionMode()));
-            user.balances().forEach((asset, balance) -> accountBook.putBalance(new AccountBalance(
-                    userId, identities.assetId(asset), balance.availableUnits(), balance.lockedUnits())));
+            user.balances().forEach((asset, balance) -> accountBook.putBalance(new AccountBalance(userId, identities.assetId(asset), balance.availableUnits(), balance.lockedUnits())));
             user.reservations().forEach((orderId, reservation) -> accountBook.putReservation(toRuntimeReservation(userId, reservation, identities)));
             user.positions().forEach((positionKey, position) -> accountBook.putPosition(identities.positionKey(userId, positionKey), new Position(userId,
                             identities.symbolId(position.instrumentId()), identities.assetId(position.marginAsset()),
                             position.marginMode(), position.positionSide(), requireInstrument(source, position.instrumentId()),
-                            position.signedQuantitySteps(), position.entryPriceTicks(), position.entryValueTicks(),
-                            position.realizedPnlUnits(), position.positionMarginUnits())));
+                            position.signedQuantitySteps(), position.entryPriceTicks(), position.entryValueTicks(), position.realizedPnlUnits(), position.positionMarginUnits())));
         });
         source.treasuryState().feeBalances().forEach((asset, units) -> accountBook.systemFunds().setFee(identities.assetId(asset), units));
         source.treasuryState().insuranceBalances().forEach((asset, units) -> accountBook.systemFunds().setInsurance(identities.assetId(asset), units,
@@ -61,38 +57,29 @@ public final class SnapshotLoader {
         source.treasuryState().fundingResidualBalances().forEach((asset, units) -> accountBook.systemFunds().setFundingResidual(identities.assetId(asset), units));
         source.treasuryState().roundingResidualBalances().forEach((asset, units) -> accountBook.systemFunds().setRoundingResidual(identities.assetId(asset), units));
         source.treasuryState().clearingPnlBalances().forEach((asset, units) -> accountBook.systemFunds().setClearingPnl(identities.assetId(asset), units));
-        source.treasuryState().fundingSettlements().forEach((instrumentId, settlementId) ->
-                accountBook.systemFunds().setFundingSettlement(identities.symbolId(instrumentId), settlementId));
+        source.treasuryState().fundingSettlements().forEach((instrumentId, settlementId) -> accountBook.systemFunds().setFundingSettlement(identities.symbolId(instrumentId), settlementId));
         source.treasuryState().fundingProgress().forEach((instrumentId, progress) -> accountBook.systemFunds().setFundingProgress(identities.symbolId(instrumentId),
                         new SystemFunds.FundingProgressRuntime(progress.settlementId(), requireInstrument(source, instrumentId), progress.fundingRatePpm(),
                                 progress.nextCursorUserId(), progress.markPriceTicks())));
-        source.treasuryState().lifecycleSettlements().forEach((instrumentId, settlementId) ->
-                accountBook.systemFunds().setLifecycleSettlement(identities.symbolId(instrumentId), settlementId));
+        source.treasuryState().lifecycleSettlements().forEach((instrumentId, settlementId) -> accountBook.systemFunds().setLifecycleSettlement(identities.symbolId(instrumentId), settlementId));
         source.treasuryState().lifecycleProgress().forEach((instrumentId, progress) -> {
             requireInstrument(source, instrumentId);
-            accountBook.systemFunds().setLifecycleProgress(identities.symbolId(instrumentId),
-                    new SystemFunds.LifecycleProgressRuntime(progress.settlementId(), progress.settlementPriceTicks(),
+            accountBook.systemFunds().setLifecycleProgress(identities.symbolId(instrumentId), new SystemFunds.LifecycleProgressRuntime(progress.settlementId(), progress.settlementPriceTicks(),
                             progress.ordersComplete(), progress.nextCursorOrderId(), progress.nextCursorUserId(), progress.requiredInsuranceUnits()));
         });
-        source.riskState().liquidations().forEach((liquidationId, liquidation) ->
-                accountBook.putLiquidation(new RiskScanner.LiquidationOrder(liquidationId, liquidation.userId(),
-                        identities.symbolId(liquidation.instrumentId()), liquidation.marginMode(),
-                        liquidation.positionSide(), requireInstrument(source, liquidation.instrumentId()),
+        source.riskState().liquidations().forEach((liquidationId, liquidation) -> accountBook.putLiquidation(new RiskScanner.LiquidationOrder(liquidationId, liquidation.userId(),
+                        identities.symbolId(liquidation.instrumentId()), liquidation.marginMode(), liquidation.positionSide(), requireInstrument(source, liquidation.instrumentId()),
                         liquidation.triggerPriceSequence(), liquidation.signedQuantitySteps(), liquidation.closeQuantitySteps(), liquidation.deficitUnits(),
-                        liquidation.executionPriceTicks(), liquidation.liquidationFeeRatePpm(),
-                        liquidation.liquidationFeeUnits(), liquidation.status(), liquidation.nextCancelOrderId())));
-        source.riskState().markPrices().forEach((instrumentId, mark) -> accountBook.putMarkPrice(new MarkPrice(
-                identities.symbolId(instrumentId), requireInstrument(source, instrumentId), mark.markPriceTicks(),
+                        liquidation.executionPriceTicks(), liquidation.liquidationFeeRatePpm(), liquidation.liquidationFeeUnits(), liquidation.status(), liquidation.nextCancelOrderId())));
+        source.riskState().markPrices().forEach((instrumentId, mark) -> accountBook.putMarkPrice(new MarkPrice(identities.symbolId(instrumentId), requireInstrument(source, instrumentId), mark.markPriceTicks(),
                 mark.indexPriceTicks(), mark.forwardPriceTicks(), mark.priceSequence(), mark.generatedAtEpochMillis(), mark.lastPriceTicks())));
-        source.riskState().snapshots().forEach((key, risk) -> accountBook.putRiskSnapshot(
-                identities.positionKey(risk.userId(), positionKey(risk.instrumentId(), risk.positionSide())),
+        source.riskState().snapshots().forEach((key, risk) -> accountBook.putRiskSnapshot(identities.positionKey(risk.userId(), positionKey(risk.instrumentId(), risk.positionSide())),
                 new RiskMarginCalculator.Snapshot(risk.userId(), identities.symbolId(risk.instrumentId()), risk.positionSide(),
                         risk.priceSequence(), risk.equityUnits(), risk.unrealizedPnlUnits(), risk.maintenanceMarginUnits(), risk.marginRatioPpm())));
         source.riskState().scans().forEach((instrumentId, scan) -> accountBook.putRiskScan(new RiskScanner.State(
                 identities.symbolId(instrumentId), scan.accountLaneId(), scan.priceSequence(), scan.scanStartPriceSequence(),
                 scan.riskComplete(), scan.triggerComplete(), scan.triggerPhase(), scan.triggerPriceCursor(), scan.triggerOrderCursor(), scan.triggerUpperId(),
-                scan.triggerMarkPriceTicks(), scan.triggerGeneratedAtEpochMillis(), scan.triggerOcoOrderId(),
-                scan.triggerOcoCursor(), scan.lastScheduledRevision(), scan.laneProgress())));
+                scan.triggerMarkPriceTicks(), scan.triggerGeneratedAtEpochMillis(), scan.triggerOcoOrderId(), scan.triggerOcoCursor(), scan.lastScheduledRevision(), scan.laneProgress())));
         accountBook.setNextLiquidationId(source.riskState().nextLiquidationId());
         accountBook.setMarketRevision(source.riskState().marketRevision());
         source.orders().forEach((orderId, order) -> {
@@ -108,8 +95,7 @@ public final class SnapshotLoader {
         CancelAllAfterIndex cancelAllAfterIndex = new CancelAllAfterIndex(source);
         ActiveOrderIndex activeOrderIndex = new ActiveOrderIndex(source);
         AdlPositionIndex adlPositionIndex = new AdlPositionIndex(source, identities);
-        BizIndex bizIndex = new BizIndex(positionUserIndex, openInterestIndex, triggerOrderIndex, algoOrderIndex,
-                liquidationIndex, cancelAllAfterIndex, activeOrderIndex, adlPositionIndex);
+        BizIndex bizIndex = new BizIndex(positionUserIndex, openInterestIndex, triggerOrderIndex, algoOrderIndex, liquidationIndex, cancelAllAfterIndex, activeOrderIndex, adlPositionIndex);
         accountBook.bindFactIndexes(bizIndex, identities);
         accountBook.rebuildAccountLaneHashes();
         accountBook.clearChangedKeys();
@@ -126,17 +112,14 @@ public final class SnapshotLoader {
         }
     }
     public static Order toRuntimeOrder(CoreOrderState order, IdIndex identities, CoreInstrument instrument) {
-        return new Order(order.orderId(), order.productLine(), order.userId(),
-                identities.symbolId(order.instrumentId()), instrument, order.side(), order.matchingPriceTicks(),
-                order.quantitySteps(), order.executedQuantitySteps(), order.remainingQuantitySteps(),
-                order.reduceOnly(), order.marginMode(), order.positionSide(), order.orderType(), order.timeInForce(),
+        return new Order(order.orderId(), order.productLine(), order.userId(), identities.symbolId(order.instrumentId()), instrument, order.side(), order.matchingPriceTicks(),
+                order.quantitySteps(), order.executedQuantitySteps(), order.remainingQuantitySteps(), order.reduceOnly(), order.marginMode(), order.positionSide(), order.orderType(), order.timeInForce(),
                 order.postOnly(), order.clientOrderId(), order.commandId(), order.makerFeeRatePpm(),
                 order.takerFeeRatePpm(), order.cumulativeFeeUnits(), order.executedValueHigh(), order.executedValueLow(), order.createdAtEpochMillis(),
                 order.updatedAtEpochMillis(), order.clusterPosition(), order.status(), order.revision());
     }
     static OrderFundsReservation toRuntimeReservation(long userId, OrderFundsReservation.Snapshot reservation, IdIndex identities) {
-        return new OrderFundsReservation(reservation.orderId(), userId, identities.symbolId(reservation.instrumentId()),
-                reservation.kind(), identities.assetId(reservation.asset()),
+        return new OrderFundsReservation(reservation.orderId(), userId, identities.symbolId(reservation.instrumentId()), reservation.kind(), identities.assetId(reservation.asset()),
                 reservation.reservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps());
     }
     private static String positionKey(String instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side) {

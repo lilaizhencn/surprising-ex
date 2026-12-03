@@ -26,8 +26,7 @@ public class ClientWebSocketHandler {
     private final com.surprising.gateway.provider.product.GatewayProductServices products;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
     public ClientWebSocketHandler(ObjectMapper objectMapper, SubscriptionRegistry registry, WebSocketProperties properties, WebSocketAuthenticator authenticator,
-                                  com.surprising.gateway.provider.product.GatewayProductServices products,
-                                  com.surprising.gateway.provider.service.GatewayRequestLimits limits) {
+                                  com.surprising.gateway.provider.product.GatewayProductServices products, com.surprising.gateway.provider.service.GatewayRequestLimits limits) {
         this.objectMapper = objectMapper;
         this.registry = registry;
         this.properties = properties;
@@ -113,8 +112,7 @@ public class ClientWebSocketHandler {
             log.debug("ws.command.end session={} op={} result=OK", session.id(), op);
         } catch (com.surprising.gateway.provider.service.GatewayRequestLimits.Rejection limited) {
             connection.send(objectMapper.writeValueAsString(new WsServerMessage("error", null, null, null, null, null, null,
-                    java.util.Map.of("code", limited.reason().name(), "retryAfterSeconds", limited.retryAfterSeconds()),
-                    limited.reason().name(), java.time.Instant.now())));
+                    java.util.Map.of("code", limited.reason().name(), "retryAfterSeconds", limited.retryAfterSeconds()), limited.reason().name(), java.time.Instant.now())));
             if (limited.reason() != com.surprising.gateway.provider.service.GatewayRequestLimits.Reason.RATE_LIMITED || connection.rejectLimit())
                 connection.close(WsCloseStatus.SERVICE_OVERLOAD.withReason(limited.reason().name()));
         } catch (Exception ex) {

@@ -23,12 +23,8 @@ public final class KycDocumentFormats {
         return "image/jpg".equals(normalized) ? "image/jpeg" : normalized;
     }
     public static String detectedContentType(byte[] content) {
-        if (content.length >= 5 && content[0] == '%' && content[1] == 'P' && content[2] == 'D' && content[3] == 'F' && content[4] == '-') {
-            return "application/pdf";
-        }
-        if (content.length >= 3 && (content[0] & 0xff) == 0xff && (content[1] & 0xff) == 0xd8 && (content[2] & 0xff) == 0xff) {
-            return "image/jpeg";
-        }
+        if (content.length >= 5 && content[0] == '%' && content[1] == 'P' && content[2] == 'D' && content[3] == 'F' && content[4] == '-') { return "application/pdf"; }
+        if (content.length >= 3 && (content[0] & 0xff) == 0xff && (content[1] & 0xff) == 0xd8 && (content[2] & 0xff) == 0xff) { return "image/jpeg"; }
         if (content.length >= 8 && (content[0] & 0xff) == 0x89 && content[1] == 'P' && content[2] == 'N'
                 && content[3] == 'G' && (content[4] & 0xff) == 0x0d && (content[5] & 0xff) == 0x0a && (content[6] & 0xff) == 0x1a && content[7] == '\n') {
             return "image/png";

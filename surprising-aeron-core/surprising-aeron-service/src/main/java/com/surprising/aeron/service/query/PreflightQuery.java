@@ -8,15 +8,13 @@ import com.surprising.aeron.service.order.*;
 import java.util.concurrent.CompletableFuture;
 
 /** 一次下单预检的查询任务：由用户所属 Lane 检查订单和所需预留，只返回估算结果，不创建真实订单或冻结。 */
-final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResult> implements AccountLaneCommand,
-        java.util.function.Function<AccountPartition, CoreResponse> {
+final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResult> implements AccountLaneCommand, java.util.function.Function<AccountPartition, CoreResponse> {
     private final TradingCore owner;
     private final long commandCount, userId;
     private final long openInterest;
     private final com.surprising.aeron.protocol.PlaceOrderCommand command;
     private final com.surprising.aeron.service.order.OrderCheckService.Context context;
-    PreflightQuery(TradingCore owner, long commandCount, long userId, com.surprising.aeron.protocol.PlaceOrderCommand command,
-            com.surprising.aeron.service.order.OrderCheckService.Context context) {
+    PreflightQuery(TradingCore owner, long commandCount, long userId, com.surprising.aeron.protocol.PlaceOrderCommand command, com.surprising.aeron.service.order.OrderCheckService.Context context) {
         this.owner = owner;
         this.commandCount = commandCount; this.userId = userId;
         this.command = command; this.context = context;

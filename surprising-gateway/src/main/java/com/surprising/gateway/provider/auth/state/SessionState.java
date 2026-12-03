@@ -14,8 +14,7 @@ public record SessionState(long sessionId, long userId, String deviceId, long au
     public SessionState(long sessionId, long userId, String deviceId, long authenticatedAtMillis, long ttlSeconds, long renewedAtMillis) {
         this(sessionId, userId, deviceId, authenticatedAtMillis, ttlSeconds, renewedAtMillis, null, null, renewedAtMillis, userId);
     }
-    public SessionState(long sessionId, long userId, String deviceId, long authenticatedAtMillis, long ttlSeconds, long renewedAtMillis,
-                        String userAgent, String ipAddress, long createdAtMillis) {
+    public SessionState(long sessionId, long userId, String deviceId, long authenticatedAtMillis, long ttlSeconds, long renewedAtMillis, String userAgent, String ipAddress, long createdAtMillis) {
         this(sessionId, userId, deviceId, authenticatedAtMillis, ttlSeconds, renewedAtMillis, userAgent, ipAddress, createdAtMillis, userId);
     }
     public long effectiveOperatingUserId() { return operatingUserId > 0 ? operatingUserId : userId; }
@@ -37,17 +36,13 @@ public record SessionState(long sessionId, long userId, String deviceId, long au
         long userId = Long.parseLong(fields.get("uid"));
         String operating = fields.get("operatingUserId");
         long operatingUserId = Guards.isBlank(operating) ? userId : Long.parseLong(operating);
-        return new SessionState(sessionId, userId, fields.get("deviceId"), Long.parseLong(fields.getOrDefault("authenticatedAt", "0")),
-                Long.parseLong(fields.getOrDefault("ttlSeconds", "0")),
-                Long.parseLong(fields.getOrDefault("renewedAt", "0")), fields.get("userAgent"), fields.get("ipAddress"),
-                Long.parseLong(fields.get("createdAt")), operatingUserId > 0 ? operatingUserId : userId);
+        return new SessionState(sessionId, userId, fields.get("deviceId"), Long.parseLong(fields.getOrDefault("authenticatedAt", "0")), Long.parseLong(fields.getOrDefault("ttlSeconds", "0")),
+                Long.parseLong(fields.getOrDefault("renewedAt", "0")), fields.get("userAgent"), fields.get("ipAddress"), Long.parseLong(fields.get("createdAt")), operatingUserId > 0 ? operatingUserId : userId);
     }
     SessionState renewedAt(long millis) {
-        return new SessionState(sessionId, userId, deviceId, authenticatedAtMillis,
-                ttlSeconds, millis, userAgent, ipAddress, createdAtMillis, effectiveOperatingUserId());
+        return new SessionState(sessionId, userId, deviceId, authenticatedAtMillis, ttlSeconds, millis, userAgent, ipAddress, createdAtMillis, effectiveOperatingUserId());
     }
     public SessionState withOperatingUserId(long operatingUserId) {
-        return new SessionState(sessionId, userId, deviceId, authenticatedAtMillis,
-                ttlSeconds, renewedAtMillis, userAgent, ipAddress, createdAtMillis, operatingUserId > 0 ? operatingUserId : userId);
+        return new SessionState(sessionId, userId, deviceId, authenticatedAtMillis, ttlSeconds, renewedAtMillis, userAgent, ipAddress, createdAtMillis, operatingUserId > 0 ? operatingUserId : userId);
     }
 }

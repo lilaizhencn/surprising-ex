@@ -32,9 +32,7 @@ public final class CoreMessageCodec {
         Objects.requireNonNull(header, "header");
         return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
     }
-    public static int encodedResponseLength(CoreResponse response) {
-        return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
-    }
+    public static int encodedResponseLength(CoreResponse response) { return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response)); }
     public static int encodeResponse(CoreMessageHeader header, CoreResponse response, long committedCoreSequence, byte[] destination) {
         Objects.requireNonNull(header, "header");
         int payloadLength = CoreProtocol.responsePayloadLength(response);
@@ -86,8 +84,7 @@ public final class CoreMessageCodec {
         }
         byte[] payload = payloadLength == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLength];
         if (payloadLength > 0) buffer.get(payload);
-        CoreMessageHeader header = new CoreMessageHeader(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine,
-                source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
+        CoreMessageHeader header = new CoreMessageHeader(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
         return CoreMessage.owned(header, payload);
     }
 }

@@ -31,9 +31,7 @@ public class LatestMarkPriceCache {
     }
     public MarkPriceEvent requireFresh(String instrumentId) {
         MarkPriceEvent event = latest(instrumentId).orElseThrow(() -> new StaleMarkPriceException("mark price unavailable: " + normalizeSymbol(instrumentId)));
-        if (!isFresh(event)) {
-            throw new StaleMarkPriceException("mark price is stale: " + event.instrumentId() + " eventTime=" + event.eventTime());
-        }
+        if (!isFresh(event)) { throw new StaleMarkPriceException("mark price is stale: " + event.instrumentId() + " eventTime=" + event.eventTime()); }
         return event;
     }
     public boolean isFresh(MarkPriceEvent event) { return isFresh(event, properties.getMaxAge()); }

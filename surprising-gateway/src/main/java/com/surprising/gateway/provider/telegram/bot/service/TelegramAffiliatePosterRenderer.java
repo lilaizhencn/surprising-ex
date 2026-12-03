@@ -20,8 +20,7 @@ final class TelegramAffiliatePosterRenderer {
     private static final Color SLATE_50 = new Color(0xf8, 0xfa, 0xfc);
     private static final Color SLATE_300 = new Color(0xcb, 0xd5, 0xe1);
     private static final Color SLATE_400 = new Color(0x94, 0xa3, 0xb8);
-    private static final String SANS = pickFont("PingFang SC", "Noto Sans CJK SC", "Noto Sans SC",
-            "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", "Helvetica Neue", "Inter", Font.SANS_SERIF);
+    private static final String SANS = pickFont("PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", "Helvetica Neue", "Inter", Font.SANS_SERIF);
     private static final String MONO = pickFont("JetBrains Mono", "SF Mono", "Menlo", "DejaVu Sans Mono", Font.MONOSPACED);
     private TelegramAffiliatePosterRenderer() {}
     static byte[] renderPng(String inviteCode, String inviteLink, double rebateRatePercent, long userId, BufferedImage qrImage) throws IOException {
@@ -38,16 +37,13 @@ final class TelegramAffiliatePosterRenderer {
             drawInviteCodeCard(g, inviteCode, userId);
             drawBottomQrCard(g, inviteLink, qrImage);
             text(g, "AETERN · High-Performance Exchange & Derivatives", 76, 1306, SANS, Font.PLAIN, 15, new Color(0x64, 0x74, 0x8b));
-        } finally {
-            g.dispose();
-        }
+        } finally { g.dispose(); }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image, "PNG", out);
         return out.toByteArray();
     }
     private static void drawBackground(Graphics2D g) {
-        g.setPaint(new LinearGradientPaint(0f, 0f, WIDTH, HEIGHT, new float[]{0f, 0.5f, 1f},
-                new Color[]{new Color(0x07, 0x09, 0x12), new Color(0x0d, 0x13, 0x24), new Color(0x07, 0x09, 0x10)}));
+        g.setPaint(new LinearGradientPaint(0f, 0f, WIDTH, HEIGHT, new float[]{0f, 0.5f, 1f}, new Color[]{new Color(0x07, 0x09, 0x12), new Color(0x0d, 0x13, 0x24), new Color(0x07, 0x09, 0x10)}));
         g.fillRect(0, 0, WIDTH, HEIGHT);
         fillGlow(g, WIDTH * 0.8f, 180f, 440f, new Color(245, 196, 81, 56), new Color(245, 196, 81, 0));
         fillGlow(g, 140f, HEIGHT * 0.65f, 420f, new Color(45, 212, 191, 36), new Color(45, 212, 191, 0));
@@ -120,9 +116,7 @@ final class TelegramAffiliatePosterRenderer {
         g.setFont(new Font(font, style, size));
         g.drawString(s, cx - g.getFontMetrics().stringWidth(s) / 2, y);
     }
-    static String formatPercent(double value) {
-        return !Double.isFinite(value) || value <= 0d ? "0" : BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
-    }
+    static String formatPercent(double value) { return !Double.isFinite(value) || value <= 0d ? "0" : BigDecimal.valueOf(value).stripTrailingZeros().toPlainString(); }
     private static String pickFont(String... candidates) {
         try {
             Set<String> available = new HashSet<>(Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));

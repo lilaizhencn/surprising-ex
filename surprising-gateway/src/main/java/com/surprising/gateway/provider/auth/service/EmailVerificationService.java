@@ -18,26 +18,22 @@ public class EmailVerificationService {
     private final GatewayAuthChallengeRepository repository;
     private final EmailMessageSender sender;
     private final GatewayUserRepository users;
-    public EmailVerificationService(GatewayProperties properties, GatewayAuthChallengeRepository repository, GatewayUserRepository users,
-                                    EmailMessageSender sender) {
+    public EmailVerificationService(GatewayProperties properties, GatewayAuthChallengeRepository repository, GatewayUserRepository users, EmailMessageSender sender) {
         this.properties = properties;
         this.repository = repository;
         this.sender = sender;
         this.users = users;
     }
-    @Transactional
-    public IssuedChallenge issueEmailVerification(long userId, String email, String requestIp, Instant now) {
+    @Transactional public IssuedChallenge issueEmailVerification(long userId, String email, String requestIp, Instant now) {
         String destination = normalizeEmail(email);
         boolean simulated = properties.getSecurity().isSimulatedVerificationCodesEnabled();
         String code = AuthCodeFormats.sixDigitCode(simulated);
         Instant expiresAt = now.plus(properties.getSecurity().getVerificationCodeTtl());
         AuthChallenge challenge = repository.create(userId, PURPOSE, "EMAIL", destination, digest(code, PURPOSE, destination), expiresAt, requestIp, now);
-        if (!simulated) sender.send(destination, "Verify your Surprising account",
-                "Your verification code is " + code + ". It expires in 10 minutes. If you did not request this, ignore this email.");
+        if (!simulated) sender.send(destination, "Verify your Surprising account", "Your verification code is " + code + ". It expires in 10 minutes. If you did not request this, ignore this email.");
         return new IssuedChallenge(challenge.challengeId(), destination, expiresAt);
     }
-    @Transactional
-    public boolean verifyEmail(long userId, String email, String code, Instant now) {
+    @Transactional public boolean verifyEmail(long userId, String email, String code, Instant now) {
         String destination = normalizeEmail(email);
         AuthChallenge challenge = repository.findActive(userId, PURPOSE, destination, now).orElse(null);
         if (challenge == null || challenge.attempts() >= 5 || code == null || !code.matches("\\d{6}")) {

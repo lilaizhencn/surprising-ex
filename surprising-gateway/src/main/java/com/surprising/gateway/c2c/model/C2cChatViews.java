@@ -16,6 +16,5 @@ public final class C2cChatViews {
     public record Read(@JsonFormat(shape=JsonFormat.Shape.STRING) long userId,@JsonFormat(shape=JsonFormat.Shape.STRING) long messageId,
                         @JsonFormat(shape=JsonFormat.Shape.STRING) long eventId,@JsonFormat(shape=JsonFormat.Shape.STRING) long revision) { }
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Page(UUID conversationId,List<Message> messages,boolean hasMore,List<Event> orderEvents,boolean eventsHaveMore,
-                        List<Read> reads,Map<String,Object> conversation,String serverTime) { }
+    public record Page(UUID conversationId,List<Message> messages,boolean hasMore,List<Event> orderEvents,boolean eventsHaveMore, List<Read> reads,Map<String,Object> conversation,String serverTime) { }
 }

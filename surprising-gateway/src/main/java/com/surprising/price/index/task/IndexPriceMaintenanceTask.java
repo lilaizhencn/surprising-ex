@@ -14,8 +14,7 @@ public class IndexPriceMaintenanceTask {
     private final ExternalSpotWebSocketManager externalSpotWebSocketManager;
     private final ExchangeRateService exchangeRateService;
     private final IndexPriceService indexPriceService;
-    public IndexPriceMaintenanceTask(ExternalSpotWebSocketManager externalSpotWebSocketManager, ExchangeRateService exchangeRateService,
-                                     IndexPriceService indexPriceService) {
+    public IndexPriceMaintenanceTask(ExternalSpotWebSocketManager externalSpotWebSocketManager, ExchangeRateService exchangeRateService, IndexPriceService indexPriceService) {
         this.externalSpotWebSocketManager = externalSpotWebSocketManager;
         this.exchangeRateService = exchangeRateService;
         this.indexPriceService = indexPriceService;

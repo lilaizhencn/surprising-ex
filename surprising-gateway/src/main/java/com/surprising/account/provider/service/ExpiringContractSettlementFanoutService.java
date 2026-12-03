@@ -45,8 +45,7 @@ public class ExpiringContractSettlementFanoutService {
         }
         for (;;) {
             UUID commandId = UUID.nameUUIDFromBytes((identity + ':' + orderCursor + ':' + cursor).getBytes(StandardCharsets.UTF_8));
-            CoreResponse response = aeron.command(CoreMessageType.SETTLE_INSTRUMENT, commandId, 0,
-                    TradingCommandCodec.encodeSettleInstrument(new SettleInstrumentCommand(settlementId, instrumentId,
+            CoreResponse response = aeron.command(CoreMessageType.SETTLE_INSTRUMENT, commandId, 0, TradingCommandCodec.encodeSettleInstrument(new SettleInstrumentCommand(settlementId, instrumentId,
                             settlementPriceTicks, cursor, SettleInstrumentCommand.DEFAULT_MAX_USERS, orderCursor, SettleInstrumentCommand.DEFAULT_MAX_ORDERS)));
             Guards.rejectStateIf(response == null, "Aeron settlement response missing");
             CoreSettlementProgressView progress = decodeProgressOrQuery(instrumentId, settlementId, response);
@@ -77,13 +76,11 @@ public class ExpiringContractSettlementFanoutService {
         if (progress.settlementId() != 0 && progress.settlementId() != settlementId) {
             // An early administrative clearance replaces the later scheduled expiry, only after Core closes it.
             if (response == null && progress.complete()) {
-                var gateResponse = aeron.query(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, UUID.randomUUID(),
-                        com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
+                var gateResponse = aeron.query(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, UUID.randomUUID(), com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
                                 new com.surprising.aeron.protocol.CoreMaintenanceCodec.Query(instrumentId, 0, 1)));
                 Guards.rejectStateIf(gateResponse == null || gateResponse.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK, "Aeron maintenance state unavailable");
                 var gate = com.surprising.aeron.protocol.CoreMaintenanceCodec.decodePage(gateResponse.data()).state();
-                if (gate.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED
-                        && gate.taskId() == progress.settlementId()) return progress;
+                if (gate.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED && gate.taskId() == progress.settlementId()) return progress;
             }
             throw new IllegalStateException("Aeron settlement progress mismatch");
         }

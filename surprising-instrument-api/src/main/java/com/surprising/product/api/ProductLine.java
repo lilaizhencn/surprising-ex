@@ -90,9 +90,7 @@ public enum ProductLine {
         return fromContractTypeCode(contractTypeCode).orElseThrow(() -> new IllegalArgumentException("unsupported product contract type: " + contractTypeCode));
     }
 
-    public static ProductLine requireExternalCode(String value) {
-        return fromExternalCode(value).orElseThrow(() -> new IllegalArgumentException("unsupported product filter: " + value));
-    }
+    public static ProductLine requireExternalCode(String value) { return fromExternalCode(value).orElseThrow(() -> new IllegalArgumentException("unsupported product filter: " + value)); }
 
     private static String normalize(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
 }

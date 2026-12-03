@@ -132,8 +132,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     public exchange.core2.core.common.MatcherResult replacementCancellationSlot() {
         CoreGuards.rejectStateIf(batchStorage == null || directPublished, "replacement cancellation is not writable");
-        if (batchStorage.replacementCancellation == null)
-            batchStorage.replacementCancellation = exchange.core2.core.common.MatcherResult.commandSlot();
+        if (batchStorage.replacementCancellation == null) batchStorage.replacementCancellation = exchange.core2.core.common.MatcherResult.commandSlot();
         return batchStorage.replacementCancellation;
     }
     public BatchStorage batchStorage(int size) {
@@ -147,8 +146,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
                        IdIndex identities, int count, java.util.List<Long> cancellations, OrderResultTarget target) {
         prepareDirect(sequence, sequence, laneMask, timestamp, position, commandId, shard, accountBook, identities, count, cancellations, target);
     }
-    public void prepareDirect(long coreSequence, long commitSequence, long laneMask, long timestamp, long position,
-                       java.util.UUID commandId, int shard, AccountBook accountBook,
+    public void prepareDirect(long coreSequence, long commitSequence, long laneMask, long timestamp, long position, java.util.UUID commandId, int shard, AccountBook accountBook,
                        IdIndex identities, int count, java.util.List<Long> cancellations, OrderResultTarget target) {
         CoreGuards.rejectIf(coreSequence <= 0 || commitSequence < 0 || laneMask == 0 || timestamp < 0 || position < 0 || commandId == null || count <= 0 || batchStorage == null || count > batchStorage.plans.length, "invalid direct settlement reservation");
         state.cancellation = false; directPublished = false; state.matcherPublicationDeferred = false;
@@ -198,9 +196,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     public boolean ready() { return directPublished && !state.matcherPublicationDeferred; }
     public boolean readyForLane() { return directPublished; }
-    public String orderCheckResultCode() {
-        return state.orderCheckResultCode == CoreResultCode.NONE.wireCode() ? "SUCCESS" : CoreResultCode.fromWireCode(state.orderCheckResultCode).name();
-    }
+    public String orderCheckResultCode() { return state.orderCheckResultCode == CoreResultCode.NONE.wireCode() ? "SUCCESS" : CoreResultCode.fromWireCode(state.orderCheckResultCode).name(); }
     public boolean orderCheckAccepted() { return !state.orderCheckRequired || state.orderCheckAccepted; }
     public void orderCheckOrder(ResolvedPlaceOrder order, long userId) {
         CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !state.orderCheckRequired || order == null || userId <= 0, "invalid place admission order");
@@ -214,9 +210,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         state.orderCheckResultCode = resultCode;
         state.orderCheckResolved = true;
     }
-    public boolean resultPrepared() {
-        return state.directNativeResult != null || state.directSyntheticResultCode != null || state.directFailure != null;
-    }
+    public boolean resultPrepared() { return state.directNativeResult != null || state.directSyntheticResultCode != null || state.directFailure != null; }
     public void beginMatcherPublication() {
         CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !state.dispatched || directPublished || state.matcherPublicationDeferred, "invalid matcher publication start");
         state.matcherPublicationDeferred = true;
@@ -228,8 +222,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     public void publishDirectNativeResult(exchange.core2.core.common.MatcherResult result,
             long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits, long orderId, long matcherSequence, int matcherShard) {
-        requireProof(state.dispatched && !directPublished && state.batchPlanCount == 1 && result != null,
-                coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard,
+        requireProof(state.dispatched && !directPublished && state.batchPlanCount == 1 && result != null, coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard,
                 matcherSequence > 0, "direct native matcher result proof is inconsistent");
         try {
             Order admitted = batchStorage.admittedOrders[0];
@@ -238,8 +231,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
                 batchStorage.plans[0].buildDirectNativeCancellation(state.directCoreSequence, state.cancellationUserId, orderId, result, accountBook);
             } else if (state.orderCheckRequired && state.orderCheckAccepted) {
                 CoreGuards.rejectStateIf(state.orderCheckOrder == null || state.orderCheckOrder.orderId() != orderId, "direct admission order is inconsistent");
-                batchStorage.plans[0].buildDirectNative(state.directCoreSequence, state.orderCheckUserId, state.orderCheckOrder,
-                        batchStorage.instruments[0], result, accountBook);
+                batchStorage.plans[0].buildDirectNative(state.directCoreSequence, state.orderCheckUserId, state.orderCheckOrder, batchStorage.instruments[0], result, accountBook);
             } else {
                 CoreGuards.rejectStateIf(admitted == null || admitted.orderId() != orderId, "direct matcher order is inconsistent");
                 batchStorage.plans[0].buildDirectNative(state.directCoreSequence, admitted, batchStorage.instruments[0], result, accountBook);
@@ -251,8 +243,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
             state.directNativeAccepted = nativeAccepted(result);
             state.directNativeStateChanged = state.directAcceptedCancellationCount != 0 && !state.directNativeAccepted;
             if (state.sourceTrigger != null) {
-                batchStorage.plans[0].completeTrigger(state.directNativeAccepted
-                        ? state.sourceTrigger.toMatchedCompletion(batchStorage.admittedOrders[0].orderId(), state.triggeredAt)
+                batchStorage.plans[0].completeTrigger(state.directNativeAccepted ? state.sourceTrigger.toMatchedCompletion(batchStorage.admittedOrders[0].orderId(), state.triggeredAt)
                         : state.sourceTrigger.toRejectedCompletion(result.resultCode().name(), state.triggeredAt));
             }
             batchStorage.plans[0].acceptedPreCancellations(state.directAcceptedCancellations, state.directAcceptedCancellationCount);
@@ -261,10 +252,8 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     public void publishDirectNativeBatchItem(exchange.core2.core.common.MatcherResult result, int index, long coreSequence,
             long commandIdMostSignificantBits, long commandIdLeastSignificantBits, long orderId, long matcherSequence, int matcherShard) {
-        requireProof(state.dispatched && !directPublished && result != null && state.batchPlanCount > 0
-                        && index == state.directNativeItemCount && index >= 0 && index < state.batchPlanCount,
-                coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard,
-                matcherSequence > state.directLastMatcherSequence, "direct native matcher batch proof is inconsistent");
+        requireProof(state.dispatched && !directPublished && result != null && state.batchPlanCount > 0 && index == state.directNativeItemCount && index >= 0 && index < state.batchPlanCount,
+                coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard, matcherSequence > state.directLastMatcherSequence, "direct native matcher batch proof is inconsistent");
         try {
             Order admitted = batchStorage.admittedOrders[index];
             CoreGuards.rejectStateIf(state.cancellation ? batchStorage.cancellationOrderIds[index] != orderId : admitted == null || admitted.orderId() != orderId, "direct matcher batch order is inconsistent");
@@ -288,19 +277,16 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     public void publishDirectNativeReplacement(exchange.core2.core.common.MatcherResult cancelResult, exchange.core2.core.common.MatcherResult result,
             long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits, long orderId, long matcherSequence, int matcherShard) {
         requireProof(state.dispatched && !directPublished && state.replacement != null && state.batchPlanCount == 1 && cancelResult != null && result != null,
-                coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard,
-                matcherSequence > 0 && state.replacement != null && state.replacement.resolved().orderId() == orderId,
+                coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard, matcherSequence > 0 && state.replacement != null && state.replacement.resolved().orderId() == orderId,
                 "direct native replacement proof is inconsistent");
         try {
             boolean cancellationAccepted = nativeAccepted(cancelResult);
             boolean placementAccepted = cancellationAccepted && nativeAccepted(result);
-            boolean businessRejection = cancellationAccepted && !placementAccepted
-                    && result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_POST_ONLY_FAILED;
+            boolean businessRejection = cancellationAccepted && !placementAccepted && result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_POST_ONLY_FAILED;
             Order admitted = batchStorage.admittedOrders[0];
             CoreGuards.rejectStateIf(admitted == null, "replacement order is missing");
             batchStorage.plans[0].buildDirectNative(state.directCoreSequence, admitted, batchStorage.instruments[0], result, accountBook);
-            if (placementAccepted || businessRejection)
-                batchStorage.plans[0].acceptedReplacementCancellation(state.replacement.originalOrderId());
+            if (placementAccepted || businessRejection) batchStorage.plans[0].acceptedReplacementCancellation(state.replacement.originalOrderId());
             batchStorage.plans[0].acceptedPreCancellations(state.directAcceptedCancellations, state.directAcceptedCancellationCount);
             if (!placementAccepted) batchStorage.plans[0].omitUnplacedOrder();
             state.directNativeResult = result;
@@ -312,10 +298,8 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
             finishDirectPublication();
         } catch (Throwable failure) { failDirect(failure); throw failure; }
     }
-    public void publishDirectRejection(String resultCode, long coreSequence,
-            long commandIdMostSignificantBits, long commandIdLeastSignificantBits, long orderId, long matcherSequence, int matcherShard) {
-        requireProof(state.batchPlanCount != 0 && state.dispatched && !directPublished && state.orderCheckRequired
-                        && !state.orderCheckAccepted && CoreGuards.hasText(resultCode),
+    public void publishDirectRejection(String resultCode, long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits, long orderId, long matcherSequence, int matcherShard) {
+        requireProof(state.batchPlanCount != 0 && state.dispatched && !directPublished && state.orderCheckRequired && !state.orderCheckAccepted && CoreGuards.hasText(resultCode),
                 coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard,
                 orderId == state.orderCheckOrderId && matcherSequence > 0, "direct matcher rejection proof is inconsistent");
         try {
@@ -327,17 +311,14 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
             finishDirectPublication();
         } catch (Throwable failure) { failDirect(failure); throw failure; }
     }
-    private void requireProof(boolean publishable, long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits,
-                              int matcherShard, boolean itemEvidence, String message) {
-        if (!publishable || coreSequence != state.directCoreSequence || state.directCommandId == null
-                || commandIdMostSignificantBits != state.directCommandId.getMostSignificantBits()
+    private void requireProof(boolean publishable, long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits, int matcherShard, boolean itemEvidence, String message) {
+        if (!publishable || coreSequence != state.directCoreSequence || state.directCommandId == null || commandIdMostSignificantBits != state.directCommandId.getMostSignificantBits()
                 || commandIdLeastSignificantBits != state.directCommandId.getLeastSignificantBits() || matcherShard != state.directShard || !itemEvidence) {
             throw new IllegalStateException(message);
         }
     }
     static boolean nativeAccepted(exchange.core2.core.common.MatcherResult result) {
-        return result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
+        return result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
     }
     public void addOrderCheckCancellations(java.util.List<Long> orderIds) {
         CoreGuards.rejectStateIf(state.batchPlanCount == 0 || directPublished || !state.orderCheckResolved || !state.orderCheckAccepted, "place admission cancellations are not ready");
@@ -366,8 +347,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         boolean authorized = state.authorizedCancellations instanceof com.surprising.aeron.support.collection.ImmutableLongArrayList primitive
                 ? primitive.containsLong(orderId) : state.authorizedCancellations.contains(orderId);
         CoreGuards.rejectStateIf(state.batchPlanCount == 0 || directPublished || orderId <= 0 || !authorized, "unauthorized direct pre-cancellation");
-        if (state.directAcceptedCancellations == null)
-            state.directAcceptedCancellations = new long[Math.max(4, state.authorizedCancellations.size())];
+        if (state.directAcceptedCancellations == null) state.directAcceptedCancellations = new long[Math.max(4, state.authorizedCancellations.size())];
         if (state.directAcceptedCancellationCount == state.directAcceptedCancellations.length)
             state.directAcceptedCancellations = java.util.Arrays.copyOf(state.directAcceptedCancellations, state.directAcceptedCancellations.length * 2);
         state.directAcceptedCancellations[state.directAcceptedCancellationCount++] = orderId;
@@ -427,20 +407,16 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     @Override public java.util.List<com.surprising.aeron.service.matcher.OrderCancelResult> cancellations() { return java.util.List.of(); }
     @Override public com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome outcome() {
         if (state.directNativeStateChanged) {
-            return state.directNativeResult != null
-                    && state.directNativeResult.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_POST_ONLY_FAILED
-                    ? com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.KNOWN_PREFIX_APPLIED
-                    : com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.FATAL_DIVERGENCE;
+            return state.directNativeResult != null && state.directNativeResult.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_POST_ONLY_FAILED
+                    ? com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.KNOWN_PREFIX_APPLIED : com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.FATAL_DIVERGENCE;
         }
-        return state.directNativeAccepted ? com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.APPLIED
-                : com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.REJECTED_UNCHANGED;
+        return state.directNativeAccepted ? com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.APPLIED : com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.REJECTED_UNCHANGED;
     }
     @Override public long nativeCoreSequence() { return state.directCoreSequence; }
     @Override public long nativeMatcherSequence() { return state.directMatcherSequence; }
     @Override public int nativeMatcherShardId() { return state.directShard; }
     @Override public boolean nativeMatches(long most, long least) {
-        return state.directCommandId == null ? most == 0 && least == 0 : state.directCommandId.getMostSignificantBits() == most
-                && state.directCommandId.getLeastSignificantBits() == least;
+        return state.directCommandId == null ? most == 0 && least == 0 : state.directCommandId.getMostSignificantBits() == most && state.directCommandId.getLeastSignificantBits() == least;
     }
     @Override public java.util.List<exchange.core2.core.common.MatcherResult.MatcherEvent> matcherEvents() {
         if (state.directSyntheticResultCode != null) return java.util.List.of();
@@ -495,10 +471,8 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     static Order requireOpen(AccountPartition lane, long orderId) { return requireOpen(lane.order(orderId), orderId); }
     static Order cancelImmediateTakerIfNeeded(AccountBook accountBook, AccountPartition lane, long takerOrderId, long commitTimestamp, long commitPosition) {
         Order localTaker = lane.order(takerOrderId);
-        if (localTaker != null && !localTaker.canceled() && (localTaker.timeInForce().immediate()
-                || localTaker.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET)) {
-            accountBook.updateOrderStatusInLane(lane, localTaker.orderId(), CoreOrderStatus.CANCELED,
-                    Math.incrementExact(localTaker.revision()), commitTimestamp, commitPosition);
+        if (localTaker != null && !localTaker.canceled() && (localTaker.timeInForce().immediate() || localTaker.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET)) {
+            accountBook.updateOrderStatusInLane(lane, localTaker.orderId(), CoreOrderStatus.CANCELED, Math.incrementExact(localTaker.revision()), commitTimestamp, commitPosition);
         }
         return localTaker;
     }
@@ -540,8 +514,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
             for (int index = 0; index < state.batchPlanCount; index++) {
                 TradeSettlementPlan batchPlan = batchStorage.plans[index];
                 if ((batchPlan.requiredLaneMask() & laneMask) == 0) continue;
-                applyPlan(lane, laneId, batchPlan, batchStorage.instruments[index],
-                        batchStorage.baseAssetIds[index], batchStorage.quoteAssetIds[index], batchStorage.settleAssetIds[index], delta,
+                applyPlan(lane, laneId, batchPlan, batchStorage.instruments[index], batchStorage.baseAssetIds[index], batchStorage.quoteAssetIds[index], batchStorage.settleAssetIds[index], delta,
                         batchStorage.admittedOrders[index]);
                 if (commitSequence != 0 || state.cancellation) accountBook.stampMatcherOrders(lane, batchPlan, state.commitTimestamp, state.commitClusterPosition);
             }
@@ -554,9 +527,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
                 lane.committed(state.directShard, commitSequence);
                 accountBook.publishLaneCommittedSequence(lane);
             }
-        } finally {
-            accountBook.exitMatcherSettlementScope(lane, changes);
-        }
+        } finally { accountBook.exitMatcherSettlementScope(lane, changes); }
         // 每个 Lane 独立发布自己的完成位，Owner 核对事件整体完成边界， 避免所有账户线程竞争写同一个原子 OR 位图。
         publishCompletion(lane);
     }
@@ -572,8 +543,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     private void applyPlan(AccountPartition lane, int laneId, TradeSettlementPlan value, CoreInstrument valueInstrument, int valueBaseAssetId,
                            int valueQuoteAssetId, int valueSettleAssetId, SystemFundsChange delta, Order orderCheckVersion) {
         if (state.cancellation) {
-            if (!value.rejectedTaker()) accountBook.cancelOrderInLane(lane, value.activeUserId(), value.takerOrderId(),
-                        state.commitTimestamp, state.commitClusterPosition);
+            if (!value.rejectedTaker()) accountBook.cancelOrderInLane(lane, value.activeUserId(), value.takerOrderId(), state.commitTimestamp, state.commitClusterPosition);
             return;
         }
         if (state.replacement != null) { applyReplacement(lane, value); if (!accepted()) return; }
@@ -613,8 +583,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         long userId = state.replacement.userId();
         Order original = lane.order(state.replacement.originalOrderId());
         UserAccount user = lane.user(userId);
-        if (original == null || original.revision() != state.replacement.originalOrderRevision()
-                || user == null || user.revision() != state.replacement.userRevision())
+        if (original == null || original.revision() != state.replacement.originalOrderRevision() || user == null || user.revision() != state.replacement.userRevision())
             throw new IllegalStateException("replace admission changed before Lane execution: order=" + (original == null ? "missing" : original.revision()) + '/'
                     + state.replacement.originalOrderRevision() + " user=" + (user == null ? "missing" : user.revision()) + '/' + state.replacement.userRevision());
         for (int index = 0; index < value.preCancellationCount(); index++)
@@ -624,8 +593,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         CoreGuards.rejectStateIf(lane.order(state.replacement.originalOrderId()).status() != CoreOrderStatus.CANCELED, "accepted replacement did not cancel original order");
         long clientKey = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, userId, prepared.clientOrderId()));
         accountBook.accountRollback().captureBalanceBefore(lane, userId, state.replacementAssetId);
-        accountBook.placeOrderInLane(lane, userId, state.replacement.resolved(), state.directCommandId,
-                state.replacement.requiredReservationUnits(), clientKey, prepared.symbolId(), state.replacementAssetId,
+        accountBook.placeOrderInLane(lane, userId, state.replacement.resolved(), state.directCommandId, state.replacement.requiredReservationUnits(), clientKey, prepared.symbolId(), state.replacementAssetId,
                 state.directCoreSequence, prepared, state.commitTimestamp, state.commitClusterPosition);
         accountBook.publishUser(lane, userId, lane.user(userId));
         accountBook.publishOrder(lane, prepared.orderId(), lane.order(prepared.orderId()));
@@ -637,8 +605,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
             int touchedLaneCount = Long.bitCount(laneMask);
             int capacity = touchedLaneSystemFundsChanges == null ? 0 : touchedLaneSystemFundsChanges.length;
             if (capacity < touchedLaneCount) {
-                touchedLaneSystemFundsChanges = capacity == 0 ? new SystemFundsChange[touchedLaneCount]
-                        : java.util.Arrays.copyOf(touchedLaneSystemFundsChanges, touchedLaneCount);
+                touchedLaneSystemFundsChanges = capacity == 0 ? new SystemFundsChange[touchedLaneCount] : java.util.Arrays.copyOf(touchedLaneSystemFundsChanges, touchedLaneCount);
                 for (int index = capacity; index < touchedLaneCount; index++) {
                     touchedLaneSystemFundsChanges[index] = new SystemFundsChange();
                 }
@@ -658,8 +625,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
             int laneId = Long.numberOfTrailingZeros(remaining);
             long bit = 1L << laneId;
             remaining &= ~bit;
-            if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0)
-                state.observedCompletedLaneMask |= bit;
+            if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0) state.observedCompletedLaneMask |= bit;
         }
         return state.observedCompletedLaneMask;
     }
@@ -678,8 +644,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         if (!ready()) return false;
         ensureLanesExecuted();
         if (completedLaneMask() != routedLaneMask()) return false;
-        if (hasLedgerSettlement() && !systemFundsSettlement.completed)
-            systemFundsSettlement.apply(accountBook.systemFunds());
+        if (hasLedgerSettlement() && !systemFundsSettlement.completed) systemFundsSettlement.apply(accountBook.systemFunds());
         state.ownerObservedComplete = true;
         return true;
     }

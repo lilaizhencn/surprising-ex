@@ -17,8 +17,7 @@ public class AffiliateAccrualService {
   private final AffiliateService affiliates;
   private final AffiliateFeeSourceRepository source;
   private final AffiliateProperties properties;
-  public AffiliateAccrualService(AffiliateRepository repository, AffiliateLedgerRepository ledger, AffiliateService affiliates,
-    AffiliateFeeSourceRepository source, AffiliateProperties properties
+  public AffiliateAccrualService(AffiliateRepository repository, AffiliateLedgerRepository ledger, AffiliateService affiliates, AffiliateFeeSourceRepository source, AffiliateProperties properties
   ) {
     this.repository = repository;
     this.ledger = ledger;
@@ -41,8 +40,7 @@ public class AffiliateAccrualService {
     timeoutString = "${surprising.affiliate.transaction-timeout-seconds:5}"
   )
   public BatchResult accrueBatch(String product) {
-    if (!repository.tryProductLock(product) || !repository.tryReadLock()
-    ) return new BatchResult(0, true, true);
+    if (!repository.tryProductLock(product) || !repository.tryReadLock() ) return new BatchResult(0, true, true);
     var position = ledger.readPosition(product);
     var facts = source.read(product, position, properties.getFeeBatchSize());
     long deadline = System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
@@ -79,8 +77,7 @@ public class AffiliateAccrualService {
     timeoutString = "${surprising.affiliate.transaction-timeout-seconds:5}"
   )
   public BatchResult retryDeferred(String product) {
-    if (!repository.tryProductLock(product) || !repository.tryReadLock()
-    ) return new BatchResult(0, true, true);
+    if (!repository.tryProductLock(product) || !repository.tryReadLock() ) return new BatchResult(0, true, true);
     var fees = ledger.deferredFees(product, properties.getDeferredBatchSize());
     long deadline = System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
     int processed = 0, rows = 0;
@@ -143,8 +140,7 @@ public class AffiliateAccrualService {
     );
     return allocations.size();
   }
-  private void record(Fee fee, Long inviter, Long root, Long settings, long pool, String disposition, List<Allocation> rows,
-    List<TeamTerm> path, Map<Long, BigInteger> prior
+  private void record(Fee fee, Long inviter, Long root, Long settings, long pool, String disposition, List<Allocation> rows, List<TeamTerm> path, Map<Long, BigInteger> prior
   ) {
     long receipt = ledger.receipt(fee, inviter, root, settings, pool, disposition
     );

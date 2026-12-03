@@ -4,8 +4,7 @@ import com.surprising.aeron.protocol.*;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.*;
 import java.util.*;
 import java.util.function.Function;
 import lombok.AccessLevel;
@@ -29,8 +28,7 @@ final class SnapshotFields {
         Writer bool(int id, boolean value) { return number(id, value ? 1 : 0); }
         Writer text(int id, String value) { return bytes(id, value.getBytes(StandardCharsets.UTF_8)); }
         Writer uuid(int id, UUID value) {
-            return bytes(id, ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
-                    .putLong(value.getMostSignificantBits()).putLong(value.getLeastSignificantBits()).array());
+            return bytes(id, ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putLong(value.getMostSignificantBits()).putLong(value.getLeastSignificantBits()).array());
         }
         <T> Writer list(int id, Collection<T> values, Function<T, byte[]> encode) {
             var out = new ByteArrayOutputStream();
@@ -79,9 +77,7 @@ final class SnapshotFields {
             if (value.length > 2048) throw new ProtocolException("snapshot text too long: " + id);
             try {
                 return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(value)).toString();
-            } catch (java.nio.charset.CharacterCodingException invalid) {
-                throw new ProtocolException("invalid UTF-8 snapshot field: " + id, invalid);
-            }
+            } catch (java.nio.charset.CharacterCodingException invalid) { throw new ProtocolException("invalid UTF-8 snapshot field: " + id, invalid); }
         }
         UUID uuid(int id) {
             byte[] value = bytes(id);

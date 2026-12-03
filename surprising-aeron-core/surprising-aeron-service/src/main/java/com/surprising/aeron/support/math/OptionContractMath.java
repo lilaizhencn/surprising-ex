@@ -41,16 +41,13 @@ public final class OptionContractMath {
                 : Math.max(0, Math.subtractExact(forwardPriceTicks, instrument.strikePriceTicks()));
     }
     public static void requireOptionRiskPrices(long indexPriceTicks, long forwardPriceTicks) {
-        if (indexPriceTicks <= 0 || forwardPriceTicks <= 0) {
-            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING", "option margin requires index and same-expiry forward prices");
-        }
+        if (indexPriceTicks <= 0 || forwardPriceTicks <= 0) { throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING", "option margin requires index and same-expiry forward prices"); }
     }
     public static long optionSettlementCashUnits(CoreInstrument instrument, long underlyingSettlementPriceTicks) {
         CoreGuards.rejectIf(!instrument.contractType().isOption() || underlyingSettlementPriceTicks <= 0 || instrument.optionType() == null || instrument.strikePriceTicks() <= 0, "invalid option settlement input");
         BigInteger settlement = big(underlyingSettlementPriceTicks);
         BigInteger strike = big(instrument.strikePriceTicks());
-        BigInteger intrinsic = instrument.optionType() == OptionType.CALL ? settlement.subtract(strike).max(BigInteger.ZERO)
-                : strike.subtract(settlement).max(BigInteger.ZERO);
+        BigInteger intrinsic = instrument.optionType() == OptionType.CALL ? settlement.subtract(strike).max(BigInteger.ZERO) : strike.subtract(settlement).max(BigInteger.ZERO);
         return intrinsic.multiply(big(instrument.notionalMultiplierUnits())).longValueExact();
     }
     public static long openingMarginUnits(CoreInstrument instrument, CoreOrderSide side, long priceTicks,
@@ -72,8 +69,7 @@ public final class OptionContractMath {
         long quantity = Math.absExact(signedQuantitySteps);
         long factor = bracket.optionMarginFactorPpm();
         long underlyingRiskTicks = scalePpmSquaredCeiling(indexPriceTicks, maintenanceMarginRatePpm, factor);
-        long riskTicks = instrument.optionType() == OptionType.PUT ? Math.max(underlyingRiskTicks,
-                scalePpmSquaredCeiling(markPriceTicks, maintenanceMarginRatePpm, factor)) : underlyingRiskTicks;
+        long riskTicks = instrument.optionType() == OptionType.PUT ? Math.max(underlyingRiskTicks, scalePpmSquaredCeiling(markPriceTicks, maintenanceMarginRatePpm, factor)) : underlyingRiskTicks;
         return Math.addExact(optionPremiumUnits(instrument, markPriceTicks, quantity), optionPremiumUnits(instrument, riskTicks, quantity));
     }
 }

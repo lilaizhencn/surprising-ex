@@ -22,8 +22,6 @@ public class TradingMarketController {
             return marketDataService.orderBookSnapshot(instrumentId, depth);
         } catch (ReadViewUnavailableException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, unavailable.getMessage(), unavailable);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
 }

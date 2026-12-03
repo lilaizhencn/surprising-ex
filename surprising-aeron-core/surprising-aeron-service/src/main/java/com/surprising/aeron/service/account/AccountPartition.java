@@ -46,9 +46,7 @@ public final class AccountPartition {
     volatile Thread owner;
     @Getter @Setter
     TradeSettlementChanges matcherSettlementChanges;
-    public AccountPartition(int laneId, int queueCapacity) {
-        this(laneId, queueCapacity, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().laneInitialEntities());
-    }
+    public AccountPartition(int laneId, int queueCapacity) { this(laneId, queueCapacity, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().laneInitialEntities()); }
     public AccountPartition(int laneId, int queueCapacity, int initialEntityCapacity) {
         CoreGuards.rejectIf(initialEntityCapacity < 16, "initial entity capacity must be at least 16");
         this.userIds = new LongHashSet(initialEntityCapacity);
@@ -129,9 +127,7 @@ public final class AccountPartition {
         users.put(userId, advanced);
         cold.userRevisionChanges.putUser(userId, advanced);
     }
-    public void releaseOrderClientIdentities(IdIndex identities, long orderId, long userId) {
-        clientIdentities.releaseOrderClientIdentities(identities, orderId, userId);
-    }
+    public void releaseOrderClientIdentities(IdIndex identities, long orderId, long userId) { clientIdentities.releaseOrderClientIdentities(identities, orderId, userId); }
     public void removeClientOrdersForOrder(long userId, long orderId) { clientIdentities.removeClientOrdersForOrder(userId, orderId); }
     public void bindWorker(Thread worker) {
         assertOwner();
@@ -254,8 +250,7 @@ public final class AccountPartition {
     public int pendingReservationCount(long userId) { assertOwner(); return orderCheckOrderIndex.pendingReservationCountsByUser.get(userId); }
     public int pendingReservationCount() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations; }
     boolean hasPendingReservations() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations != 0; }
-    public java.util.List<Long> preMatchingCancellations(long userId, int symbolId,
-            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, long matchingPrice,
+    public java.util.List<Long> preMatchingCancellations(long userId, int symbolId, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, long matchingPrice,
             long excludedOrderId, long newOrderId, java.util.List<Long> closeCapacity) {
         assertOwner();
         var active = orderCheckOrderIndex.activeOrderIdsByUser.get(userId);
@@ -267,8 +262,7 @@ public final class AccountPartition {
             if (id == excludedOrderId || id == newOrderId || pendingReservation(id)) continue;
             Order order = orders.get(id);
             if (order == null || order.symbolId() != symbolId || order.side() == side) continue;
-            boolean crosses = side == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
-                    ? matchingPrice >= order.priceTicks() : matchingPrice <= order.priceTicks();
+            boolean crosses = side == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY ? matchingPrice >= order.priceTicks() : matchingPrice <= order.priceTicks();
             if (crosses) {
                 if (cancellations == null) { cancellations = new LongHashSet(); for (long closeId : closeCapacity) cancellations.add(closeId); }
                 cancellations.add(id);
@@ -300,8 +294,7 @@ public final class AccountPartition {
         orderCheckOrderIndex.replace(previous, null);
         return previous;
     }
-    public Order updateOrderInPlace(long orderId, long executed, long remaining, long feeUnits,
-                                    CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
+    public Order updateOrderInPlace(long orderId, long executed, long remaining, long feeUnits, CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
         assertOwner();
         Order order = orders.get(orderId);
         CoreGuards.rejectIf(order == null, "runtime order is not registered: " + orderId);
@@ -332,8 +325,7 @@ public final class AccountPartition {
         while (iterator.hasNext()) {
             long orderId = iterator.nextValue();
             Order order = orders.get(orderId);
-            if (order != null && order.symbolId() == symbolId && order.reduceOnly() && order.positionSide() == positionSide && order.side() == side
-                    && order.marginMode() == marginMode) {
+            if (order != null && order.symbolId() == symbolId && order.reduceOnly() && order.positionSide() == positionSide && order.side() == side && order.marginMode() == marginMode) {
                 total = Math.addExact(total, order.remainingQuantitySteps());
             }
         }
@@ -359,8 +351,7 @@ public final class AccountPartition {
                         + ", incoming=" + coreSequence + ", applied=" + lastShardSeq + ", committed=" + cold.committedSequencesByShard[shard]);
             }
         } else if (coreSequence <= appliedSequence) {
-            throw new IllegalStateException("account lane apply is out of order: lane=" + laneId + ", incoming=" + coreSequence + ", applied=" + appliedSequence
-                    + ", committed=" + committedSequence);
+            throw new IllegalStateException("account lane apply is out of order: lane=" + laneId + ", incoming=" + coreSequence + ", applied=" + appliedSequence + ", committed=" + committedSequence);
         }
     }
     public void committed(long coreSequence) { committed(0, coreSequence); }
@@ -554,8 +545,7 @@ public final class AccountPartition {
     public RiskScanner.LiquidationOrder storeLiquidation(long key, RiskScanner.LiquidationOrder value) { return cold.liquidations.put(key, value); }
     public com.surprising.aeron.service.risk.RiskMarginCalculator.Snapshot storeRiskSnapshot(long key, com.surprising.aeron.service.risk.RiskMarginCalculator.Snapshot value) { return cold.riskSnapshots.put(key, value); }
     public RiskScanner.LiquidationOrder removeLiquidationValue(long key) { return cold.liquidations.remove(key); }
-    @SuppressWarnings("deprecation")
-    public void forEachOrder(org.agrona.collections.LongObjConsumer<Order> consumer) { orders.longForEach(consumer); }
+    @SuppressWarnings("deprecation") public void forEachOrder(org.agrona.collections.LongObjConsumer<Order> consumer) { orders.longForEach(consumer); }
     @SuppressWarnings("deprecation")
     public void forEachReservation(org.agrona.collections.LongObjConsumer<OrderFundsReservation> consumer) { reservations.longForEach(consumer); }
     public boolean hasOrder(long key) { return orders.containsKey(key); }
@@ -599,9 +589,7 @@ public final class AccountPartition {
         return copy;
     }
     public LongObjectHashMap<IntObjectHashMap<AccountBalance>> balancesSnapshot() { return AccountBook.copyAllBalances(balances); }
-    public LongObjectHashMap<org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap> clientOrdersSnapshot() {
-        return AccountBook.copyClientOrderIndex(clientIdentities.clientOrderIndex);
-    }
+    public LongObjectHashMap<org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap> clientOrdersSnapshot() { return AccountBook.copyClientOrderIndex(clientIdentities.clientOrderIndex); }
     public LongObjectHashMap<Position> positionsSnapshot() { return new LongObjectHashMap<>(positions); }
     public LongObjectHashMap<RiskScanner.LiquidationOrder> liquidationsSnapshot() { return new LongObjectHashMap<>(cold.liquidations); }
     public LongObjectHashMap<com.surprising.aeron.service.risk.RiskMarginCalculator.Snapshot> riskSnapshotsSnapshot() { return new LongObjectHashMap<>(cold.riskSnapshots); }
@@ -614,9 +602,7 @@ public final class AccountPartition {
         try {
             id = Long.parseLong(key.substring(5, separator));
             slice = Integer.parseInt(key.substring(separator + 1));
-        } catch (RuntimeException invalid) {
-            throw new com.surprising.aeron.exception.CoreStateRejectedException("INVALID_ALGO_CHILD", "invalid algo child identity");
-        }
+        } catch (RuntimeException invalid) { throw new com.surprising.aeron.exception.CoreStateRejectedException("INVALID_ALGO_CHILD", "invalid algo child identity"); }
         var parent = algoOrder(id);
         if (parent == null || !("algo-" + id + "-" + slice).equals(key) || parent.userId() != userId || parent.statusCode() >= 2
                 || !parent.instrumentId().equals(child.instrumentId()) || parent.side() != child.side()

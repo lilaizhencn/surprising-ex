@@ -27,14 +27,12 @@ public class C2cAdService {
     private final GatewayUserRepository users;
     private final C2cMerchantRepository merchants;
     private final C2cPaymentMethodRepository paymentMethods;
-    public C2cAdService(C2cAdsRepository ads,C2cMarketService markets,C2cPaymentAccountService payments,C2cAccessService access,
-                        C2cFundsRepository funds,C2cSubmissions submissions,GatewayUserRepository users,
+    public C2cAdService(C2cAdsRepository ads,C2cMarketService markets,C2cPaymentAccountService payments,C2cAccessService access, C2cFundsRepository funds,C2cSubmissions submissions,GatewayUserRepository users,
                         C2cMerchantRepository merchants,C2cPaymentMethodRepository paymentMethods) {
         this.ads=ads;this.markets=markets;this.payments=payments;this.access=access;this.funds=funds;
         this.submissions=submissions;this.users=users;this.merchants=merchants;this.paymentMethods=paymentMethods;
     }
-    @Transactional
-    public C2cAd publish(JwtPrincipal user,String authorization,String key,String hash,C2cAdPublish request,String email,String totp) {
+    @Transactional public C2cAd publish(JwtPrincipal user,String authorization,String key,String hash,C2cAdPublish request,String email,String totp) {
         var receipt=submissions.begin(user.userId(),key,"AD_PUBLISH",hash);
         if ("SUCCEEDED".equals(receipt.status())) {
             var accepted=ads.get(receipt.resultId(),false);requireOwner(user,accepted);return accepted;
@@ -63,16 +61,14 @@ public class C2cAdService {
             require(actual.equals(new HashSet<>(methods)),"收款账号与广告方式不匹配");
         }
         var ad=ads.create(UUID.randomUUID(),user.userId(),market.id(),request.side().name(),request.price(),units,
-                request.minFiat(),request.maxFiat(),methods,accounts,request.paymentWindowSeconds(),request.terms(),
-                request.minCompleted(),sell?"RESERVING":"ACTIVE");
+                request.minFiat(),request.maxFiat(),methods,accounts,request.paymentWindowSeconds(),request.terms(), request.minCompleted(),sell?"RESERVING":"ACTIVE");
         if (sell) {
             access.verifyFunds(user,authorization,email,totp);
             funds.createOrGet("AD",ad.id(),"AD_RESERVE",user.userId(),configuration.escrowUserId(),market.asset(),units);
         }
         submissions.succeed(user.userId(),key,ad.id());return ad;
     }
-    @Transactional
-    public C2cAd status(JwtPrincipal user,String authorization,UUID id,long revision,String action,String email,String totp) {
+    @Transactional public C2cAd status(JwtPrincipal user,String authorization,UUID id,long revision,String action,String email,String totp) {
         require(action!=null,"广告操作无效");
         var ad=ads.get(id,true);requireOwner(user,ad);
         conflictIf(ad.revision()!=revision,"广告版本已变更，请刷新");
@@ -89,8 +85,7 @@ public class C2cAdService {
         }
         return ads.get(id,false);
     }
-    @Transactional
-    public C2cAd moderate(UUID id,long revision,String action) {
+    @Transactional public C2cAd moderate(UUID id,long revision,String action) {
         var ad=lockEditable(id,revision,"广告已变更或资金尚在确认中");
         switch (Objects.requireNonNullElse(action, "")) {
             case "PAUSE" -> ads.setStatus(id,"PAUSED");
@@ -99,12 +94,10 @@ public class C2cAdService {
         }
         return ads.get(id,false);
     }
-    @Transactional
-    public C2cAd closeByAdministrator(UUID id,long revision) {
+    @Transactional public C2cAd closeByAdministrator(UUID id,long revision) {
         closeAvailable(lockEditable(id,revision,"广告已变更或资金尚在确认中"));return ads.get(id,false);
     }
-    @Transactional
-    public C2cAd edit(JwtPrincipal user,UUID id,long revision,String price,String min,String max,String terms,int minCompleted) {
+    @Transactional public C2cAd edit(JwtPrincipal user,UUID id,long revision,String price,String min,String max,String terms,int minCompleted) {
         var ad=ads.get(id,true);requireOwner(user,ad);
         conflictIf(ad.revision()!=revision || !EDITABLE.contains(ad.status()),"广告已变更或资金尚在处理中");
         var market=markets.market(ad.marketId(),true);access.requireTrading(user,market);requireMerchant(user.userId());
@@ -113,8 +106,7 @@ public class C2cAdService {
         ads.edit(ad,p,low,high,terms==null?"":terms.trim(),minCompleted);
         return ads.get(id,false);
     }
-    @Transactional
-    public void finishFunding(UUID id) {
+    @Transactional public void finishFunding(UUID id) {
         var ad=ads.get(id,true);
         if (!Set.of("RESERVING","CLOSING").contains(ad.status())) return;
         String purpose="RESERVING".equals(ad.status())?"AD_RESERVE":"AD_REFUND";
@@ -155,8 +147,7 @@ public class C2cAdService {
     private void requireMerchant(long userId) { markets.requireMerchantBond(userId);conflictIf(!merchants.approved(userId),"请先完成认证商家申请"); }
     private static void requireOwner(JwtPrincipal user,C2cAd ad) { conflictIf(user.userId()!=ad.makerUserId(),"只能管理本人广告"); }
     private static void validateTerms(C2cMarket market,BigDecimal p,BigDecimal low,BigDecimal high,String terms,int minCompleted) {
-        require(p.compareTo(market.minPrice())>=0 && p.compareTo(market.maxPrice())<=0 && p.scale()<=18
-                && low.compareTo(market.minFiat())>=0 && high.compareTo(market.maxFiat())<=0 && low.compareTo(high)<=0
+        require(p.compareTo(market.minPrice())>=0 && p.compareTo(market.maxPrice())<=0 && p.scale()<=18 && low.compareTo(market.minFiat())>=0 && high.compareTo(market.maxFiat())<=0 && low.compareTo(high)<=0
                 && low.stripTrailingZeros().scale()<=market.fiatDecimals() && high.stripTrailingZeros().scale()<=market.fiatDecimals()
                 && (terms==null || terms.length()<=2000) && minCompleted>=0 && minCompleted<=1000000,"广告价格、限额或交易条件超出市场范围");
     }

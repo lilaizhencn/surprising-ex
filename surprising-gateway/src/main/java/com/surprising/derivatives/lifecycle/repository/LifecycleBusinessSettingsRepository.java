@@ -28,8 +28,7 @@ public class LifecycleBusinessSettingsRepository {
                 """, line.name(), json.writeValueAsString(initial));
     }
     public LifecycleSettingsSnapshot find(ProductLine line) {
-        return jdbc.queryForObject("SELECT version,settings,updated_by,reason,updated_at FROM lifecycle_business_settings WHERE product_line=?",
-                (rs, row) -> decode(rs), line.name());
+        return jdbc.queryForObject("SELECT version,settings,updated_by,reason,updated_at FROM lifecycle_business_settings WHERE product_line=?", (rs, row) -> decode(rs), line.name());
     }
     public Optional<LifecycleSettingsSnapshot> save(ProductLine line, LifecycleBusinessSettings settings, long expectedVersion, String admin, String reason) {
         return jdbc.queryOptional("""
@@ -38,7 +37,6 @@ public class LifecycleBusinessSettingsRepository {
                 """, (rs, row) -> decode(rs), json.writeValueAsString(settings), admin, reason, line.name(), expectedVersion);
     }
     private LifecycleSettingsSnapshot decode(ResultSet rs) throws SQLException {
-        return new LifecycleSettingsSnapshot(rs.getLong("version"), rules.readValue(rs.getString("settings")),
-                rs.getString("updated_by"), rs.getString("reason"), rs.getTimestamp("updated_at").toInstant());
+        return new LifecycleSettingsSnapshot(rs.getLong("version"), rules.readValue(rs.getString("settings")), rs.getString("updated_by"), rs.getString("reason"), rs.getTimestamp("updated_at").toInstant());
     }
 }

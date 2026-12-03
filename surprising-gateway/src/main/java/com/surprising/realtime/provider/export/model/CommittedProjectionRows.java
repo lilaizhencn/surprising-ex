@@ -5,8 +5,7 @@ import com.surprising.aeron.protocol.*;
 /** 本批提交事实的原生持久化行；不保存在线账户状态或平行历史缓存。 */
 public final class CommittedProjectionRows {
     private CommittedProjectionRows() { }
-    public record ExecutionWrite(String tradeId, long position, int index, long takerOrder, long makerOrder,
-            long takerUser, long makerUser, String instrument, String side, String takerPositionSide,
+    public record ExecutionWrite(String tradeId, long position, int index, long takerOrder, long makerOrder, long takerUser, long makerUser, String instrument, String side, String takerPositionSide,
             String makerPositionSide, long takerFeeRate, long makerFeeRate, long price, long quantity, long timestamp) {}
     public record TriggerWrite(CoreTriggerOrderStateView state, byte[] raw) {}
     public record FundingCursor(long current, long next, long rate, boolean complete) {}

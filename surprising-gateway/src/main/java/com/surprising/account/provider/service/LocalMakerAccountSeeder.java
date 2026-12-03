@@ -5,8 +5,7 @@ import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -62,10 +61,8 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
                     long available = availableUnits(target.userId(), target.asset());
                     if (available < target.minThreshold()) {
                         long delta = target.targetUnits() - available;
-                        String ref = "local-auto-seed-" + product.name().toLowerCase() + "-" + target.userId() + "-" + target.asset().toLowerCase()
-                                + "-" + System.currentTimeMillis();
-                        commandGateway.adjustBalance(new BalanceAdjustmentRequest(target.userId(), target.asset(), delta, ref, "local maker auto seed"),
-                                "3", "system_admin");
+                        String ref = "local-auto-seed-" + product.name().toLowerCase() + "-" + target.userId() + "-" + target.asset().toLowerCase() + "-" + System.currentTimeMillis();
+                        commandGateway.adjustBalance(new BalanceAdjustmentRequest(target.userId(), target.asset(), delta, ref, "local maker auto seed"), "3", "system_admin");
                         log.info("Auto-seeded local maker account productLine={} userId={} asset={} deltaUnits={}", product, target.userId(), target.asset(), delta);
                     }
                 }

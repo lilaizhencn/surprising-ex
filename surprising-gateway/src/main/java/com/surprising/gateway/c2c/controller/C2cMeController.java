@@ -24,10 +24,8 @@ public class C2cMeController {
     public record Alert(UUID alertId,String revision,UUID marketId,String side,String targetPrice,boolean enabled) {}
     public record ReadNotifications(String throughId) {}
     private static final List<Map<String,String>> HELP_ITEMS=List.of(Map.of("title","如何购买？","text","选择广告和收款方式，核对金额后下单。按订单当时的收款资料使用本人账户转账，再确认已付款。"),
-            Map.of("title","如何出售？","text","先设置并审核本人实名收款账号。下单时数字资产进入托管，核对实际到账后再完成安全验证并放币。"),
-            Map.of("title","平台是否代扣法币？","text","C2C 法币转账由双方在站外完成。确认已付款或上传凭证不会自动认定到账，也不会自动放币。"),
-            Map.of("title","付款超时怎么办？","text","付款窗口结束后不要继续转账。已付款但出现争议时，保留凭证并发起订单申诉或联系客服。"),
-            Map.of("title","何时可以取消？","text","买方可取消尚未确认付款的订单。已付款订单不自动退款，需双方核对或由申诉流程处理。"),
+            Map.of("title","如何出售？","text","先设置并审核本人实名收款账号。下单时数字资产进入托管，核对实际到账后再完成安全验证并放币。"), Map.of("title","平台是否代扣法币？","text","C2C 法币转账由双方在站外完成。确认已付款或上传凭证不会自动认定到账，也不会自动放币。"),
+            Map.of("title","付款超时怎么办？","text","付款窗口结束后不要继续转账。已付款但出现争议时，保留凭证并发起订单申诉或联系客服。"), Map.of("title","何时可以取消？","text","买方可取消尚未确认付款的订单。已付款订单不自动退款，需双方核对或由申诉流程处理。"),
             Map.of("title","如何保护验证信息？","text","验证码只填写在平台安全验证表单，不在聊天中提供给交易对手。放币前以实际账户到账为准。"));
     private final C2cAccessService access;
     private final C2cProfileService profiles;
@@ -50,9 +48,7 @@ public class C2cMeController {
         return profiles.submitUnblockAppeal(access.user(auth),text(req.reason(),5,1000,"申请解除原因"));
     }
     @GetMapping("/me/quick-replies")
-    public Map<String,Object> quickReplies(@RequestHeader(value="Authorization",required=false) String auth) {
-        return Map.of("items",profiles.quickReplies(access.user(auth).userId()));
-    }
+    public Map<String,Object> quickReplies(@RequestHeader(value="Authorization",required=false) String auth) { return Map.of("items",profiles.quickReplies(access.user(auth).userId())); }
     @PostMapping("/me/quick-replies")
     public Map<String,Object> quickReply(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody QuickReply req) {
         return profiles.saveReply(access.user(auth).userId(),req.replyId(),text(req.text(),1,1000,"快捷回复"));
@@ -85,9 +81,7 @@ public class C2cMeController {
         var user=access.user(auth);requirePage(limit,offset,100,"分页参数无效");return profiles.reports(user.userId(),limit,offset);
     }
     @GetMapping("/me/price-alerts")
-    public Map<String,Object> alerts(@RequestHeader(value="Authorization",required=false) String auth) {
-        return Map.of("items",profiles.alerts(access.user(auth).userId()));
-    }
+    public Map<String,Object> alerts(@RequestHeader(value="Authorization",required=false) String auth) { return Map.of("items",profiles.alerts(access.user(auth).userId())); }
     @PostMapping("/me/price-alerts")
     public Map<String,Object> alert(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody Alert req) {
         var user=access.user(auth);require(req.marketId()!=null,"请选择预警市场");

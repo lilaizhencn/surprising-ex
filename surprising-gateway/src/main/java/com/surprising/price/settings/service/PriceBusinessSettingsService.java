@@ -25,8 +25,7 @@ public class PriceBusinessSettingsService {
     private final ProductLine line;
     private final ApplicationEventPublisher events;
     private final java.util.concurrent.atomic.AtomicReference<PriceSettingsSnapshot> current = new java.util.concurrent.atomic.AtomicReference<>();
-    public PriceBusinessSettingsService(PriceBusinessSettingsRepository settings, ObjectMapper json,
-            IndexPriceProperties index, MarkPriceProperties mark, ApplicationEventPublisher events) {
+    public PriceBusinessSettingsService(PriceBusinessSettingsRepository settings, ObjectMapper json, IndexPriceProperties index, MarkPriceProperties mark, ApplicationEventPublisher events) {
         this.settings = settings; this.json = json; this.index = index; this.mark = mark; this.events = events;
         this.line = index.getProductLine();
         Guards.rejectIf(line == null || line != mark.getProductLine(), "index and mark settings product line mismatch");
@@ -39,8 +38,7 @@ public class PriceBusinessSettingsService {
     }
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PriceSettingsSnapshot save(PriceBusinessSettings value, long expectedVersion, String admin, String reason) {
-        var saved = settings.save(line, value, expectedVersion, admin, reason)
-                .orElseThrow(() -> new OptimisticLockingFailureException("price settings changed; reload before saving"));
+        var saved = settings.save(line, value, expectedVersion, admin, reason).orElseThrow(() -> new OptimisticLockingFailureException("price settings changed; reload before saving"));
         return installIfNewer(saved);
     }
     public void reload() {

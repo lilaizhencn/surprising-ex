@@ -35,7 +35,5 @@ public final class BrowserCsrfTokens implements CsrfTokenRepository {
     }
     @Override public CsrfToken generateToken(HttpServletRequest request) { return repository(request).generateToken(request); }
     @Override public CsrfToken loadToken(HttpServletRequest request) { return repository(request).loadToken(request); }
-    @Override public void saveToken(CsrfToken token, HttpServletRequest request, HttpServletResponse response) {
-        repository(request).saveToken(token, request, response);
-    }
+    @Override public void saveToken(CsrfToken token, HttpServletRequest request, HttpServletResponse response) { repository(request).saveToken(token, request, response); }
 }

@@ -9,8 +9,7 @@ import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import com.surprising.realtime.api.*;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.*;
@@ -36,8 +35,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
     private final ValkeySnapshotRequests requests;
     private final AeronRealtimeReceiver receiver;
     @Autowired
-    public MarkPriceMarketSubscription(MarkPriceProperties properties, MarkPriceService prices,
-                                      MarkPriceEncodingService encodings, StringRedisTemplate redis, Environment env) {
+    public MarkPriceMarketSubscription(MarkPriceProperties properties, MarkPriceService prices, MarkPriceEncodingService encodings, StringRedisTemplate redis, Environment env) {
         this.properties = properties;
         this.prices = prices;
         this.encodings = encodings;
@@ -73,8 +71,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
         for (String instrumentId : prices.indexSymbols()) requests.renewBook(product, instrumentId, now + 15000);
     }
     void receive(RealtimeFrame frame) {
-        if (frame.productLine() != properties.getProductLine() || frame.userId() != 0
-                || (frame.kind() != RealtimeFrame.Kind.BOOK && frame.kind() != RealtimeFrame.Kind.TRADE)) return;
+        if (frame.productLine() != properties.getProductLine() || frame.userId() != 0 || (frame.kind() != RealtimeFrame.Kind.BOOK && frame.kind() != RealtimeFrame.Kind.TRADE)) return;
         MarkPriceEncoding encoding = encodings.currentEncoding(frame.instrumentId());
         Instant time = Instant.ofEpochMilli(frame.timestamp());
         if (frame.kind() == RealtimeFrame.Kind.BOOK) {
@@ -86,8 +83,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
                 else ask = Math.min(ask, level.priceTicks());
             }
             // 单边/空盘口也覆盖旧输入；不能继续用旧买卖价计算。
-            prices.acceptBookTicker(new PerpBookTickerEvent(frame.instrumentId(), bid == 0 ? null : price(bid, encoding),
-                    ask == Long.MAX_VALUE ? null : price(ask, encoding), frame.sequence(), time));
+            prices.acceptBookTicker(new PerpBookTickerEvent(frame.instrumentId(), bid == 0 ? null : price(bid, encoding), ask == Long.MAX_VALUE ? null : price(ask, encoding), frame.sequence(), time));
         } else {
             Guards.rejectIf(frame.payloadLength() != 25, "invalid market trade payload");
             var bytes = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
@@ -101,8 +97,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
         }
     }
     private BigDecimal price(long ticks, MarkPriceEncoding encoding) {
-        return BigDecimal.valueOf(ticks).multiply(BigDecimal.valueOf(encoding.priceTickUnits()))
-                .divide(BigDecimal.valueOf(encoding.quoteScaleUnits()), 18, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(ticks).multiply(BigDecimal.valueOf(encoding.priceTickUnits())).divide(BigDecimal.valueOf(encoding.quoteScaleUnits()), 18, RoundingMode.HALF_UP);
     }
     @Override
     @PreDestroy public void close() {

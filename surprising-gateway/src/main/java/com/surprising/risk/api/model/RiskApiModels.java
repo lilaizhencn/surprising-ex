@@ -7,8 +7,7 @@ import java.util.List;
 
 public final class RiskApiModels {
     private RiskApiModels() {}
-    public record LiquidationCandidateQueryResponse(int count, List<LiquidationCandidateResponse> candidates, String nextCursor,
-            boolean hasMore, String sort, int limit) {
+    public record LiquidationCandidateQueryResponse(int count, List<LiquidationCandidateResponse> candidates, String nextCursor, boolean hasMore, String sort, int limit) {
     }
 
     /** 已提交候选事实；snapshotId及四项风险指标来自当前Core快照，缺失时为null，不代表候选发生时的风险值。 */
@@ -29,8 +28,7 @@ public final class RiskApiModels {
     }
     public record RiskPositionSnapshotResponse(long snapshotId, long userId, String instrumentId, MarginMode marginMode,
             PositionSide positionSide, String settleAsset, long signedQuantitySteps, long entryPriceTicks, long markPriceTicks,
-            long notionalUnits, long unrealizedPnlUnits, long maintenanceMarginUnits, long positionMarginUnits, long marginRatioPpm,
-            RiskStatus status, Instant eventTime, Long liquidationPriceTicks) {
+            long notionalUnits, long unrealizedPnlUnits, long maintenanceMarginUnits, long positionMarginUnits, long marginRatioPpm, RiskStatus status, Instant eventTime, Long liquidationPriceTicks) {
         public RiskPositionSnapshotResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);

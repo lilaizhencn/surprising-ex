@@ -13,8 +13,7 @@ import org.springframework.stereotype.Service;
 public class UploadContentScanner implements AutoCloseable {
     private final UploadSecurityProperties properties;
     private final Semaphore scans;
-    private final java.util.concurrent.ScheduledThreadPoolExecutor deadlines = new java.util.concurrent.ScheduledThreadPoolExecutor(
-            1, Thread.ofPlatform().daemon().name("upload-scan-timeout").factory());
+    private final java.util.concurrent.ScheduledThreadPoolExecutor deadlines = new java.util.concurrent.ScheduledThreadPoolExecutor(1, Thread.ofPlatform().daemon().name("upload-scan-timeout").factory());
     public UploadContentScanner(UploadSecurityProperties properties) {
         this.properties = properties; scans = new Semaphore(properties.getConcurrentScans());
         deadlines.setRemoveOnCancelPolicy(true);
@@ -23,8 +22,7 @@ public class UploadContentScanner implements AutoCloseable {
         if (!properties.isScanEnabled()) return;
         if (!scans.tryAcquire()) throw new GatewayRequestLimits.Rejection(GatewayRequestLimits.Reason.GATEWAY_BUSY, "UPLOAD_SCAN", 1000);
         try (var socket = new Socket()) {
-            var deadline = deadlines.schedule(() -> { try { socket.close(); } catch (IOException ignored) { } },
-                    properties.getTimeoutMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+            var deadline = deadlines.schedule(() -> { try { socket.close(); } catch (IOException ignored) { } }, properties.getTimeoutMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
             try {
                 socket.connect(new InetSocketAddress(properties.getScannerHost(), properties.getScannerPort()), properties.getTimeoutMillis());
                 socket.setSoTimeout(properties.getTimeoutMillis());

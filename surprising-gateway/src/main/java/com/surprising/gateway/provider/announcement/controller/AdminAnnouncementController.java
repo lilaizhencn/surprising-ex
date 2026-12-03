@@ -64,9 +64,7 @@ public class AdminAnnouncementController {
             if(request==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"request body is required");
             AnnouncementParameters.version(request.version());
             return service.publish(authorization,announcementId,request.version(),AnnouncementParameters.reason(request.reason(),false),requestMetadata(httpRequest),body);
-        } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
-        }
+        } catch (AdminApprovalRequiredException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }
     }
     @PostMapping("/{announcementId}/withdraw")
     public Announcement withdraw(@RequestHeader("Authorization") String authorization,
@@ -79,9 +77,7 @@ public class AdminAnnouncementController {
             if(request==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"request body is required");
             AnnouncementParameters.version(request.version());
             return service.withdraw(authorization,announcementId,request.version(),AnnouncementParameters.reason(request.reason(),true),requestMetadata(httpRequest),body);
-        } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
-        }
+        } catch (AdminApprovalRequiredException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }
     }
     @GetMapping("/{announcementId}/audit")
     public List<AuditEntry> audit(@RequestHeader("Authorization") String authorization,
@@ -90,14 +86,11 @@ public class AdminAnnouncementController {
         return service.audit(authorization, announcementId);
     }
     private AdminRequestMetadata requestMetadata(HttpServletRequest request) {
-        return new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvals.approvalHeaderName())), request.getMethod(),
-                request.getRequestURI(), request.getQueryString());
+        return new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvals.approvalHeaderName())), request.getMethod(), request.getRequestURI(), request.getQueryString());
     }
     private <T> T readBody(byte[] body, Class<T> type) {
         try {
             return json.readValue(body == null ? new byte[0] : body, type);
-        } catch (JacksonException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid request body", ex);
-        }
+        } catch (JacksonException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid request body", ex); }
     }
 }

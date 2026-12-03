@@ -48,8 +48,7 @@ public final class Position {
         }
     }
     public Position snapshot() {
-        Position copy = new Position(userId, symbolId, assetId, marginMode, positionSide,
-                instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
+        Position copy = new Position(userId, symbolId, assetId, marginMode, positionSide, instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
         copy.mutable = false;
         return copy;
     }
@@ -76,12 +75,10 @@ public final class Position {
         positionSide = null;
     }
     public Position laneValue() {
-        return mutable ? this : new Position(userId, symbolId, assetId, marginMode, positionSide,
-                instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
+        return mutable ? this : new Position(userId, symbolId, assetId, marginMode, positionSide, instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
     }
     public Position publicationValue() { return mutable ? snapshot() : this; }
-    public void applyInPlace(CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks,
-                      long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
+    public void applyInPlace(CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks, long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
         CoreGuards.rejectIf(this.instrument != instrument && (instrument == null || !this.instrument.instrumentId().equals(instrument.instrumentId())), "position instrument mismatch");
         validate(userId, symbolId, assetId, marginMode, positionSide, this.instrument, signedQuantitySteps, entryPriceTicks, entryValueTicks, positionMarginUnits);
         this.signedQuantitySteps = signedQuantitySteps;
@@ -96,20 +93,17 @@ public final class Position {
         return userId == value.userId && symbolId == value.symbolId && assetId == value.assetId
                 && (instrument == value.instrument || (instrument != null && value.instrument != null && instrument.instrumentId().equals(value.instrument.instrumentId())))
                 && signedQuantitySteps == value.signedQuantitySteps && entryPriceTicks == value.entryPriceTicks && entryValueTicks == value.entryValueTicks
-                && realizedPnlUnits == value.realizedPnlUnits && positionMarginUnits == value.positionMarginUnits
-                && marginMode == value.marginMode && positionSide == value.positionSide;
+                && realizedPnlUnits == value.realizedPnlUnits && positionMarginUnits == value.positionMarginUnits && marginMode == value.marginMode && positionSide == value.positionSide;
     }
     @Override public int hashCode() {
         return java.util.Objects.hash(userId, symbolId, assetId, marginMode, positionSide,
                 System.identityHashCode(instrument), signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
     }
     @Override public String toString() {
-        return "Position[userId=" + userId + ", symbolId=" + symbolId + ", assetId=" + assetId
-                + ", positionSide=" + positionSide + ", signedQuantitySteps=" + signedQuantitySteps + "]";
+        return "Position[userId=" + userId + ", symbolId=" + symbolId + ", assetId=" + assetId + ", positionSide=" + positionSide + ", signedQuantitySteps=" + signedQuantitySteps + "]";
     }
     public static final class CloseCapacity {
-        private static final Comparator<Order> NEWEST_FIRST = Comparator.comparingLong(Order::createdAtEpochMillis).reversed()
-                        .thenComparing(Comparator.comparingLong(Order::orderId).reversed());
+        private static final Comparator<Order> NEWEST_FIRST = Comparator.comparingLong(Order::createdAtEpochMillis).reversed().thenComparing(Comparator.comparingLong(Order::orderId).reversed());
         private CloseCapacity() {}
         public static List<Long> conflictsFor(AccountPartition lane, long userId, int symbolId,
                 long positionKey, CorePositionSide positionSide, CoreOrderSide closeSide, long excludedOrderId, long incomingQuantitySteps) {
@@ -153,8 +147,7 @@ public final class Position {
             return ImmutableLongArrayList.takeOwnership(count == conflicts.length ? conflicts : Arrays.copyOf(conflicts, count));
         }
         private static boolean matches(Order order, long userId, int symbolId, CorePositionSide positionSide, CoreOrderSide closeSide) {
-            return order != null && order.status() == CoreOrderStatus.OPEN && order.userId() == userId
-                    && order.symbolId() == symbolId && order.positionSide() == positionSide && order.side() == closeSide;
+            return order != null && order.status() == CoreOrderStatus.OPEN && order.userId() == userId && order.symbolId() == symbolId && order.positionSide() == positionSide && order.side() == closeSide;
         }
     }
     public record IndexValue(long userId, String instrumentId, String asset, CorePositionSide positionSide, long signedQuantitySteps) {

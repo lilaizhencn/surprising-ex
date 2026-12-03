@@ -16,9 +16,7 @@ public final class UserAccount {
     private final boolean laneOwned;
     private final boolean commandSlot;
     public UserAccount(long userId) { this(ProductLine.LINEAR_PERPETUAL, userId, 0, CorePositionMode.ONE_WAY); }
-    public UserAccount(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) {
-        this(productLine, userId, revision, positionMode, false, false);
-    }
+    public UserAccount(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) { this(productLine, userId, revision, positionMode, false, false); }
     private UserAccount(ProductLine productLine, long userId, long revision, CorePositionMode positionMode, boolean laneOwned, boolean commandSlot) {
         validate(productLine, userId, revision, positionMode);
         this.productLine = productLine;
@@ -57,8 +55,7 @@ public final class UserAccount {
         positionMode = null;
     }
     @Override public boolean equals(Object other) {
-        return other instanceof UserAccount user && productLine == user.productLine && userId == user.userId
-                && revision == user.revision && positionMode == user.positionMode;
+        return other instanceof UserAccount user && productLine == user.productLine && userId == user.userId && revision == user.revision && positionMode == user.positionMode;
     }
     @Override public int hashCode() {
         int hash = productLine == null ? 0 : productLine.hashCode();
@@ -66,7 +63,5 @@ public final class UserAccount {
         hash = 31 * hash + Long.hashCode(revision);
         return 31 * hash + (positionMode == null ? 0 : positionMode.hashCode());
     }
-    @Override public String toString() {
-        return "UserAccount[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision + ", positionMode=" + positionMode + "]";
-    }
+    @Override public String toString() { return "UserAccount[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision + ", positionMode=" + positionMode + "]"; }
 }

@@ -6,8 +6,7 @@ import com.surprising.product.api.ProductLine;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.EOFException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.*;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -27,9 +26,7 @@ public final class OfflineReplayMain {
                 } catch (EOFException endOfFile) { break; }
                 CoreGuards.rejectIf(length <= 0 || length > MAX_MESSAGE_LENGTH, "invalid replay message length: " + length);
                 byte[] encoded = input.readNBytes(length);
-                if (encoded.length != length) {
-                    throw new EOFException("truncated replay message: expected=" + length + ", actual=" + encoded.length);
-                }
+                if (encoded.length != length) { throw new EOFException("truncated replay message: expected=" + length + ", actual=" + encoded.length); }
                 CoreMessage message = CoreMessageCodec.decode(encoded);
                 int pendingBefore = state.pendingMatching().size();
                 long position = messages + 1;
@@ -41,9 +38,7 @@ public final class OfflineReplayMain {
                     if (response == null) java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
                 }
                 CoreGuards.rejectStateIf(response == null, "replay command has no response");
-                if (response.resultCode() == CoreResultCode.MATCHING_PENDING || state.pendingMatching().size() > pendingBefore) {
-                    drainMatching(state, pendingBefore, message, position);
-                }
+                if (response.resultCode() == CoreResultCode.MATCHING_PENDING || state.pendingMatching().size() > pendingBefore) { drainMatching(state, pendingBefore, message, position); }
                 if (response.resultCode() == CoreResultCode.MATCHING_PENDING) {
                     var queryId = message.header().commandId();
                     if (state.bookQueries.hasPendingQuery(queryId)) drainQuery(state, queryId);

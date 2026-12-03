@@ -10,8 +10,7 @@ public final class CoreCancelAllAfterCodec {
     private static final int MAX_TEXT_BYTES = 64;
     private CoreCancelAllAfterCodec() {}
     public static byte[] encodeCommand(CoreCancelAllAfterCommand command) {
-        Writer w = new Writer(64).intValue(COMMAND_VERSION).intValue(command.action().wireCode())
-                .text(command.symbolScope(), MAX_TEXT_BYTES, true).longValue(command.updatedAtEpochMillis());
+        Writer w = new Writer(64).intValue(COMMAND_VERSION).intValue(command.action().wireCode()).text(command.symbolScope(), MAX_TEXT_BYTES, true).longValue(command.updatedAtEpochMillis());
         w.longValue(command.action() == CoreCancelAllAfterAction.SET ? command.countdownMillis() : command.expectedRevision());
         return w.toByteArray();
     }
@@ -31,8 +30,7 @@ public final class CoreCancelAllAfterCodec {
         return command;
     }
     public static byte[] encodeQuery(long userId, String symbolScope, long dueAtEpochMillis, int limit) {
-        return new Writer(64).intValue(VERSION).longValue(userId).text(Objects.requireNonNullElse(symbolScope, ""), MAX_TEXT_BYTES, true)
-                .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
+        return new Writer(64).intValue(VERSION).longValue(userId).text(Objects.requireNonNullElse(symbolScope, ""), MAX_TEXT_BYTES, true).longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
     public static Query decodeQuery(byte[] payload) {
         Reader reader = new Reader(payload);
@@ -44,8 +42,7 @@ public final class CoreCancelAllAfterCodec {
     public static byte[] encodeList(List<CoreCancelAllAfterView> values) {
         Writer w = new Writer(8 + values.size() * 48).intValue(VERSION).intValue(values.size());
         for (CoreCancelAllAfterView v : values) {
-            w.longValue(v.userId()).text(v.symbolScope(), MAX_TEXT_BYTES, true).intValue(v.status().wireCode()).longValue(v.triggerAtEpochMillis())
-                    .longValue(v.updatedAtEpochMillis()).longValue(v.revision());
+            w.longValue(v.userId()).text(v.symbolScope(), MAX_TEXT_BYTES, true).intValue(v.status().wireCode()).longValue(v.triggerAtEpochMillis()).longValue(v.updatedAtEpochMillis()).longValue(v.revision());
         }
         return w.toByteArray();
     }

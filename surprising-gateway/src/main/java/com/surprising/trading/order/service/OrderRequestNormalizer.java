@@ -26,15 +26,11 @@ final class OrderRequestNormalizer {
         }
         throw new IllegalStateException(receipt.code() + ": batch result is unavailable");
     }
-    static void validateCancelRequest(CancelOrderRequest request) {
-        Guards.rejectIf(request == null || request.userId() <= 0L || request.orderId() <= 0L, "userId and orderId must be positive");
-    }
+    static void validateCancelRequest(CancelOrderRequest request) { Guards.rejectIf(request == null || request.userId() <= 0L || request.orderId() <= 0L, "userId and orderId must be positive"); }
     static PlaceOrderRequest normalize(PlaceOrderRequest request, ProductLine currentProductLine, MatchingMarketDataService bboOrderBook) {
         Guards.requireNonNull(request, "order request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
-        if (request.side() == null || request.orderType() == null || request.timeInForce() == null) {
-            throw new IllegalArgumentException("side, orderType and timeInForce are required");
-        }
+        if (request.side() == null || request.orderType() == null || request.timeInForce() == null) { throw new IllegalArgumentException("side, orderType and timeInForce are required"); }
         Guards.rejectIf(request.priceTicks() < 0 || request.quantitySteps() <= 0, "priceTicks must be non-negative and quantitySteps must be positive");
         String clientOrderId = normalizeClientOrderId(request.clientOrderId());
         String instrumentId = normalizeInstrumentId(request.instrumentId());
@@ -43,8 +39,7 @@ final class OrderRequestNormalizer {
         Guards.rejectIf(currentProductLine == ProductLine.SPOT && positionSide.isHedgeSide(), "现货订单不支持 LONG/SHORT 仓位方向");
         MarginMode marginMode = MarginMode.defaultIfNull(request.marginMode());
         boolean reduceOnly = request.reduceOnly() || positionSide.isHedgeSide() && positionSide.isClosingSide(request.side());
-        if (request.bboPriceMode() == null && clientOrderId.equals(request.clientOrderId())
-                && instrumentId.equals(request.instrumentId()) && priceTicks == request.priceTicks()
+        if (request.bboPriceMode() == null && clientOrderId.equals(request.clientOrderId()) && instrumentId.equals(request.instrumentId()) && priceTicks == request.priceTicks()
                 && marginMode == request.marginMode() && positionSide == request.positionSide() && reduceOnly == request.reduceOnly()) {
             return request;
         }
@@ -62,9 +57,7 @@ final class OrderRequestNormalizer {
         var book = bboOrderBook.orderBookSnapshot(instrumentId, mode.depth());
         var prices = (buyBook ? book.bids() : book.asks()).stream().filter(level -> level.quantitySteps() > 0 && level.priceTicks() > 0)
                 .map(OrderBookLevel::priceTicks).distinct().sorted(buyBook ? Comparator.reverseOrder() : Comparator.naturalOrder()).toList();
-        if (prices.size() < mode.depth()) {
-            throw new IllegalArgumentException("BBO_DEPTH_UNAVAILABLE: requested " + mode.depth() + " levels on " + bookSide + ", available " + prices.size());
-        }
+        if (prices.size() < mode.depth()) { throw new IllegalArgumentException("BBO_DEPTH_UNAVAILABLE: requested " + mode.depth() + " levels on " + bookSide + ", available " + prices.size()); }
         return prices.get(mode.depth() - 1);
     }
     static AmendOrderRequest normalizeAmend(AmendOrderRequest request) {
@@ -77,8 +70,7 @@ final class OrderRequestNormalizer {
             throw new IllegalArgumentException("amend request must change price, quantity, timeInForce or postOnly");
         }
         Guards.rejectIf(request.timeInForce() == TimeInForce.IOC || request.timeInForce() == TimeInForce.FOK, "amended resting order requires GTC or GTX");
-        return new AmendOrderRequest(request.userId(), request.orderId(), newClientOrderId,
-                request.priceTicks(), request.quantitySteps(), request.timeInForce(), request.postOnly(), request.clientRequestId());
+        return new AmendOrderRequest(request.userId(), request.orderId(), newClientOrderId, request.priceTicks(), request.quantitySteps(), request.timeInForce(), request.postOnly(), request.clientRequestId());
     }
     static String normalizeInstrumentId(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");

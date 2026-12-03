@@ -30,8 +30,7 @@ public class InstrumentOutboxPublisher {
     private final SettlementDispatcher dispatcher;
     private final AtomicBoolean publishing = new AtomicBoolean(false);
     @Autowired
-    public InstrumentOutboxPublisher(InstrumentProperties properties, InstrumentOutboxRepository outboxRepository,
-                                     ObjectMapper objectMapper, ObjectProvider<GatewayProductServices> productServices) {
+    public InstrumentOutboxPublisher(InstrumentProperties properties, InstrumentOutboxRepository outboxRepository, ObjectMapper objectMapper, ObjectProvider<GatewayProductServices> productServices) {
         this(properties, outboxRepository, objectMapper, (line, event) -> {
             var services = productServices.getIfAvailable();
             Guards.rejectStateIf(services == null, "GatewayProductServices unavailable");
@@ -45,8 +44,7 @@ public class InstrumentOutboxPublisher {
             }
         });
     }
-    InstrumentOutboxPublisher(InstrumentProperties properties, InstrumentOutboxRepository outboxRepository, ObjectMapper objectMapper,
-                              SettlementDispatcher dispatcher) {
+    InstrumentOutboxPublisher(InstrumentProperties properties, InstrumentOutboxRepository outboxRepository, ObjectMapper objectMapper, SettlementDispatcher dispatcher) {
         this.properties = properties;
         this.outboxRepository = outboxRepository;
         this.objectMapper = objectMapper;
@@ -61,9 +59,7 @@ public class InstrumentOutboxPublisher {
             if (lease.compareTo(MINIMUM_LEASE) < 0) { lease = MINIMUM_LEASE; }
             var rows = outboxRepository.claimPending(Math.max(1, properties.getOutbox().getBatchSize()), now.plus(lease), now);
             for (InstrumentOutboxRecord row : rows) { publish(row); }
-        } finally {
-            publishing.set(false);
-        }
+        } finally { publishing.set(false); }
     }
     public void cleanupPublished() {
         int batchSize = Math.max(1, properties.getOutbox().getCleanupBatchSize());

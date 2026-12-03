@@ -2,8 +2,7 @@ package com.surprising.aeron.config;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
-import io.aeron.ChannelUriStringBuilder;
-import io.aeron.CommonContext;
+import io.aeron.*;
 import java.nio.file.Path;
 import java.util.*;
 import lombok.Getter;
@@ -28,8 +27,7 @@ public final class ClusterTopology {
     public static ClusterTopology fromSystemProperties() {
         ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "SPOT"));
         int nodeId = Integer.parseInt(System.getProperty("surprising.aeron.node-id", "0"));
-        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim)
-                .toList();
+        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).toList();
         Path dataDirectory = Path.of(System.getProperty("surprising.aeron.data-dir", "data/aeron"));
         return new ClusterTopology(productLine, nodeId, hostnames, dataDirectory);
     }
@@ -42,7 +40,6 @@ public final class ClusterTopology {
     public String ingressEndpoints() { return ProductLineClusterLayout.ingressEndpoints(productLine, hostnames); }
     public String replicationChannel() { return new ChannelUriStringBuilder().media("udp").endpoint(hostname() + ":0").build(); }
     private String udpChannel(int memberId, String host, int offset) {
-        return new ChannelUriStringBuilder().media("udp").termLength(TERM_LENGTH)
-                .endpoint(host + ":" + ProductLineClusterLayout.port(productLine, memberId, offset)).build();
+        return new ChannelUriStringBuilder().media("udp").termLength(TERM_LENGTH).endpoint(host + ":" + ProductLineClusterLayout.port(productLine, memberId, offset)).build();
     }
 }

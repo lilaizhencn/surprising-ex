@@ -30,9 +30,7 @@ public class AdminRiskController {
             return riskService.updateRiskRule(RiskRequestBinding.ruleCode(ruleCode), requireAdmin(adminUserId), RiskRequestBinding.command(request));
         } catch (RiskScanControlConflictException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/liquidation-candidates")
     public LiquidationCandidateQueryResponse liquidationCandidates(
@@ -46,9 +44,7 @@ public class AdminRiskController {
             return riskService.liquidationCandidates(RiskRequestBinding.candidates(status, limit, cursor, sort));
         } catch (ReadViewUnavailableException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     private String requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required"); }

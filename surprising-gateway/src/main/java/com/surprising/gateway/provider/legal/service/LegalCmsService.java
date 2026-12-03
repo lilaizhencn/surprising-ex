@@ -25,8 +25,7 @@ public class LegalCmsService {
     private final ContentMediaService media;
     private final AuthService auth;
     private final AdminApprovalService approvals;
-    public LegalCmsService(LegalRevisionRepository revisions,LegalTranslationRepository translations,LegalAuditRepository audit,
-                           ContentMediaService media,AuthService auth,AdminApprovalService approvals) {
+    public LegalCmsService(LegalRevisionRepository revisions,LegalTranslationRepository translations,LegalAuditRepository audit, ContentMediaService media,AuthService auth,AdminApprovalService approvals) {
         this.revisions=revisions;this.translations=translations;this.audit=audit;this.media=media;this.auth=auth;this.approvals=approvals;
     }
     public AdminPage list(String authorization,int offset,int limit) {
@@ -36,8 +35,7 @@ public class LegalCmsService {
     }
     public Revision get(String authorization,long id) { admin(authorization,"admin.legal.read");return revision(id); }
     public List<Audit> audit(String authorization,long id) { admin(authorization,"admin.legal.read");row(id);return audit.list(id); }
-    @Transactional
-    public Revision create(String authorization,Content content) {
+    @Transactional public Revision create(String authorization,Content content) {
         var actor=admin(authorization,"admin.legal.write");revisions.lockType(content.type());
         validateMedia(content.translations());
         var now=Instant.now();
@@ -48,8 +46,7 @@ public class LegalCmsService {
         media.retainArticleMedia("LEGAL",id,content.translations().stream().map(Translation::bodyHtml).toList());
         return audited(id,"CREATE",actor,null,now);
     }
-    @Transactional
-    public Revision update(String authorization,long id,long version,Content content) {
+    @Transactional public Revision update(String authorization,long id,long version,Content content) {
         var actor=admin(authorization,"admin.legal.write");
         revisions.lockType(row(id).type());var current=row(id);
         if(!current.type().equals(content.type()))throw new LegalProblem(Kind.INVALID,"The document type cannot change within a revision.");
@@ -61,8 +58,7 @@ public class LegalCmsService {
         media.retainArticleMedia("LEGAL",id,content.translations().stream().map(Translation::bodyHtml).toList());
         return audited(id,"UPDATE",actor,null,now);
     }
-    @Transactional
-    public Revision publish(String authorization,long id,long version,String reason,AdminRequestMetadata metadata,byte[] rawBody) {
+    @Transactional public Revision publish(String authorization,long id,long version,String reason,AdminRequestMetadata metadata,byte[] rawBody) {
         var actor=approvals.requireWrite(authorization,"admin.legal.publish","gateway-admin",metadata,rawBody);
         revisions.lockType(row(id).type());var current=row(id);requireDraft(current,version);
         var content=revision(id);
@@ -76,8 +72,7 @@ public class LegalCmsService {
         previous.ifPresent(old->audited(old.revisionId(),"SUPERSEDE",actor,"Replaced by revision "+id,now));
         return audited(id,"PUBLISH",actor,reason,now);
     }
-    @Transactional
-    public Revision withdraw(String authorization,long id,long version,String reason,AdminRequestMetadata metadata,byte[] rawBody) {
+    @Transactional public Revision withdraw(String authorization,long id,long version,String reason,AdminRequestMetadata metadata,byte[] rawBody) {
         var actor=approvals.requireWrite(authorization,"admin.legal.publish","gateway-admin",metadata,rawBody);
         revisions.lockType(row(id).type());var current=row(id);
         if(current.version()!=version)throw changed();

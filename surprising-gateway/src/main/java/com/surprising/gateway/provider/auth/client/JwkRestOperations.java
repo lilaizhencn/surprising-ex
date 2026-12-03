@@ -3,8 +3,7 @@ package com.surprising.gateway.provider.auth.client;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
 import org.springframework.http.RequestEntity;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestOperations;
+import org.springframework.web.client.*;
 
 /**
  * NimbusJwtDecoder still accepts only {@link RestOperations}. This adapter forwards the
@@ -24,10 +23,8 @@ final class JwkRestOperations {
                             default -> null;
                         };
                     }
-                    if ("exchange".equals(method.getName()) && args != null && args.length == 2
-                            && args[0] instanceof RequestEntity<?> request && args[1] instanceof Class<?> type) {
-                        RestClient.RequestBodySpec spec = client.method(Objects.requireNonNull(request.getMethod())).uri(request.getUrl())
-                                .headers(headers -> headers.addAll(request.getHeaders()));
+                    if ("exchange".equals(method.getName()) && args != null && args.length == 2 && args[0] instanceof RequestEntity<?> request && args[1] instanceof Class<?> type) {
+                        RestClient.RequestBodySpec spec = client.method(Objects.requireNonNull(request.getMethod())).uri(request.getUrl()).headers(headers -> headers.addAll(request.getHeaders()));
                         if (request.getBody() != null) { spec = spec.body(request.getBody()); }
                         return spec.retrieve().toEntity(type);
                     }

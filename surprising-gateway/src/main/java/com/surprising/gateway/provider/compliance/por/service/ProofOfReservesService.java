@@ -4,15 +4,13 @@ import com.surprising.gateway.provider.compliance.por.model.PorModels.*;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.security.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -40,9 +38,7 @@ public class ProofOfReservesService {
         snapshotLock.lock();
         try {
             return generateSnapshotLocked(userBalancesUsd, totalReserveUsd);
-        } finally {
-            snapshotLock.unlock();
-        }
+        } finally { snapshotLock.unlock(); }
     }
     private PorSnapshotSummary generateSnapshotLocked(Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
         String snapshotId = nextSnapshotId();
@@ -96,14 +92,12 @@ public class ProofOfReservesService {
         );
         snapshots.put(snapshotId, summary);
         latestSnapshotId = snapshotId;
-        log.info("PoR snapshot created: id={}, root={}, liability={}, reserve={}, ratio={}%",
-                snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm / 10000.0);
+        log.info("PoR snapshot created: id={}, root={}, liability={}, reserve={}, ratio={}%", snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm / 10000.0);
         return summary;
     }
     public PorSnapshotSummary getLatestSummary() { return snapshots.get(latestSnapshotId); }
     public List<PorSnapshotSummary> listSnapshots() {
-        return snapshots.values().stream().sorted(Comparator.comparing(PorSnapshotSummary::snapshotTime).reversed()
-                        .thenComparing(Comparator.comparing(PorSnapshotSummary::snapshotId).reversed())).toList();
+        return snapshots.values().stream().sorted(Comparator.comparing(PorSnapshotSummary::snapshotTime).reversed().thenComparing(Comparator.comparing(PorSnapshotSummary::snapshotId).reversed())).toList();
     }
 
     /**
@@ -148,16 +142,12 @@ public class ProofOfReservesService {
                         long bal = rs.getLong("total_usd");
                         if (uid > 0 && bal > 0) { userBalancesUsd.put(uid, bal); }
                     });
-                } catch (RuntimeException ex) {
-                    throw new IllegalStateException("PoR database ledger query failed: " + ex.getMessage(), ex);
-                }
+                } catch (RuntimeException ex) { throw new IllegalStateException("PoR database ledger query failed: " + ex.getMessage(), ex); }
             }
             if (userBalancesUsd.isEmpty()) { return recordEmptySnapshot(); }
             // 未接入真实链上储备对账前不伪造超额储备，储备金额诚实记为 0
             return generateSnapshotLocked(userBalancesUsd, 0L);
-        } finally {
-            snapshotLock.unlock();
-        }
+        } finally { snapshotLock.unlock(); }
     }
     private PorSnapshotSummary recordEmptySnapshot() {
         String snapshotId = nextSnapshotId();

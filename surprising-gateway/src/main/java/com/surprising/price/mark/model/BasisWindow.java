@@ -1,7 +1,6 @@
 package com.surprising.price.mark.model;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 import java.time.*;
 import java.util.ArrayDeque;
 import java.util.Deque;

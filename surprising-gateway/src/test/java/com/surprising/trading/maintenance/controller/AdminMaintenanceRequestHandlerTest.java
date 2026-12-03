@@ -1,6 +1,7 @@
 package com.surprising.trading.maintenance.controller;
 
 import com.surprising.trading.maintenance.model.*;
+import com.surprising.trading.maintenance.model.MaintenanceModels.*;
 import com.surprising.trading.maintenance.service.MaintenanceService;
 
 import static org.mockito.Mockito.*;

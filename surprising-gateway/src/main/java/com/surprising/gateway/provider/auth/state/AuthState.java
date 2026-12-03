@@ -7,8 +7,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -64,9 +63,7 @@ public class AuthState {
         backend.hashPut(key, state.toFields(), ttl);
         sessions.remove(key);
     }
-    public void replaceSession(SessionState state, Duration ttl) {
-        putAndBroadcast(sessions, sessionKey(state.sessionId()), state.toFields(), ttl, "session:" + state.sessionId());
-    }
+    public void replaceSession(SessionState state, Duration ttl) { putAndBroadcast(sessions, sessionKey(state.sessionId()), state.toFields(), ttl, "session:" + state.sessionId()); }
     public boolean sessionExists(long sessionId) { return backend.exists(sessionKey(sessionId)); }
     public void endSessions(Collection<Long> sessionIds) {
         if (sessionIds.isEmpty()) return;
@@ -104,9 +101,7 @@ public class AuthState {
             return uid == null ? null : Long.parseLong(uid);
         });
     }
-    public void putTelegramIdentity(String subject, long userId) {
-        putAndBroadcast(telegramIds, telegramKey(subject), Map.of("uid", Long.toString(userId)), null, "telegram:" + subject);
-    }
+    public void putTelegramIdentity(String subject, long userId) { putAndBroadcast(telegramIds, telegramKey(subject), Map.of("uid", Long.toString(userId)), null, "telegram:" + subject); }
     public void deleteTelegramIdentity(String subject) { deleteAndBroadcast(telegramIds, telegramKey(subject), "telegram:" + subject); }
     static String sessionKey(long sessionId) { return "auth:session:" + sessionId; }
     static String userKey(long userId) { return "auth:user:" + userId; }

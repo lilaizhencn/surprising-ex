@@ -41,8 +41,7 @@ public class AdminProductLinesController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "只接受整数 expectedVersion 和文本 reason");
         long version = request.get("expectedVersion").asLong();
         String reason = request.get("reason").asString();
-        if (version < 1 || reason.isBlank() || reason.length() > 1000)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "需要配置版本和 1 至 1000 字的修改原因");
+        if (version < 1 || reason.isBlank() || reason.length() > 1000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "需要配置版本和 1 至 1000 字的修改原因");
         try { return settings.enable(productLine, version, reason.trim(), principal); }
         catch (org.springframework.dao.OptimisticLockingFailureException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
     }

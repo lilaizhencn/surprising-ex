@@ -52,10 +52,8 @@ public class GoogleIdentityClient {
             case "IOS" -> properties.iosEnabled() && properties.getIosClientId().equals(presenter);
             default -> false;
         };
-        if (!properties.enabled() || !validPresenter || !isGoogleIssuer(token.getClaimAsString("iss"))
-                || !List.of(properties.getWebClientId()).equals(token.getAudience())
-                || token.getSubject() == null || !GOOGLE_SUBJECT.matcher(token.getSubject()).matches()
-                || token.getIssuedAt() == null || token.getIssuedAt().isAfter(now.plusSeconds(30))
+        if (!properties.enabled() || !validPresenter || !isGoogleIssuer(token.getClaimAsString("iss")) || !List.of(properties.getWebClientId()).equals(token.getAudience())
+                || token.getSubject() == null || !GOOGLE_SUBJECT.matcher(token.getSubject()).matches() || token.getIssuedAt() == null || token.getIssuedAt().isAfter(now.plusSeconds(30))
                 || token.getExpiresAt() == null || !token.getExpiresAt().isAfter(now))
             throw new IllegalArgumentException("Invalid Google identity");
         String name = token.getClaimAsString("name");

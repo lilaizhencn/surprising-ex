@@ -19,8 +19,7 @@ import org.springframework.stereotype.Repository;
 public class TradeProjectionRepository {
     private final JpaSqlOperations jdbc;
     public TradeProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public TradeFillQueryResponse ownFills(ProductLine product, long userId, String instrumentId,
-            Long orderId, Long startTime, Long endTime, int limit, TradeReadCursor.Fill after) {
+    public TradeFillQueryResponse ownFills(ProductLine product, long userId, String instrumentId, Long orderId, Long startTime, Long endTime, int limit, TradeReadCursor.Fill after) {
         var sql = new StringBuilder("""
                 SELECT * FROM (
                   SELECT trade_id,instrument_id,price_ticks,quantity_steps,occurred_at_epoch_ms,export_sequence,execution_index,
@@ -48,8 +47,7 @@ public class TradeProjectionRepository {
             try {
                 var fill = new TradeFillResponse(rs.getString("trade_id"), product, rs.getString("instrument_id"),
                         rs.getLong("order_id"), OrderSide.valueOf(rs.getString("side")), PositionSide.valueOf(rs.getString("position_side")),
-                        rs.getString("liquidity_role"), rs.getLong("price_ticks"), rs.getLong("quantity_steps"),
-                        rs.getLong("fee_rate_ppm"), Instant.ofEpochMilli(rs.getLong("occurred_at_epoch_ms")));
+                        rs.getString("liquidity_role"), rs.getLong("price_ticks"), rs.getLong("quantity_steps"), rs.getLong("fee_rate_ppm"), Instant.ofEpochMilli(rs.getLong("occurred_at_epoch_ms")));
                 long seq = rs.getLong("export_sequence"); int idx = rs.getInt("execution_index");
                 if (fill.tradeId() == null || !fill.tradeId().startsWith(product.name() + ":") || !InstrumentIds.valid(fill.instrumentId())
                         || fill.orderId() <= 0 || fill.priceTicks() <= 0 || fill.quantitySteps() <= 0 || fill.feeRatePpm() < -1_000_000
@@ -65,8 +63,7 @@ public class TradeProjectionRepository {
         return new TradeFillQueryResponse(userId, product, page.size(), page.stream().map(ProjectedFill::fill).toList(), next, more, "eventTime.desc", limit);
     }
     private record ProjectedFill(TradeFillResponse fill, long sequence, int index) {}
-    public AdminTradeQueryResponse search(ProductLine product, Long userId, String instrumentId,
-            Long orderId, int limit, TradeReadCursor.Execution after, boolean ascending) {
+    public AdminTradeQueryResponse search(ProductLine product, Long userId, String instrumentId, Long orderId, int limit, TradeReadCursor.Execution after, boolean ascending) {
         var sql = new StringBuilder("SELECT * FROM trading_trades WHERE product_line=?");
         var args = new ArrayList<Object>(List.of(product.name()));
         if (userId != null && orderId != null) {

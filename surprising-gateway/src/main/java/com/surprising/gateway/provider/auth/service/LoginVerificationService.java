@@ -35,8 +35,7 @@ public class LoginVerificationService {
     private final ObjectProvider<SmsMessageSender> sms;
     private final PasswordHasher passwordHasher;
     public LoginVerificationService(LoginChallengeRepository challenges, LoginFactorRepository factors, GatewayUserRepository userRows, GatewayUserMfaRepository mfa,
-                                    AuthPersistenceService users, GatewayProperties properties, TotpService totp,
-                                    EmailMessageSender email, ObjectProvider<SmsMessageSender> sms, PasswordHasher passwordHasher) {
+                                    AuthPersistenceService users, GatewayProperties properties, TotpService totp, EmailMessageSender email, ObjectProvider<SmsMessageSender> sms, PasswordHasher passwordHasher) {
         this.challenges = challenges;
         this.factorRows = factors;
         this.userRows = userRows;
@@ -52,8 +51,7 @@ public class LoginVerificationService {
     public ChallengeResponse begin(long userId, String checkedPasswordHash, Instant now) {
         userRows.lockForUpdate(userId);
         var cred = users.credential(userId).orElseThrow();
-        if ("FROZEN".equals(cred.status()) || !Objects.equals(cred.passwordHash(), checkedPasswordHash))
-            throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
+        if ("FROZEN".equals(cred.status()) || !Objects.equals(cred.passwordHash(), checkedPasswordHash)) throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
         List<Method> methods = methods(userId);
         return methods.isEmpty() ? null : issue(userId, "LOGIN", methods, null, true, now);
     }
@@ -98,8 +96,7 @@ public class LoginVerificationService {
         var mfaCred = users.mfaCredential(userId).orElse(null);
         boolean enrolled = mfaCred != null && mfaCred.enabled() && mfaCred.verifiedAt() != null;
         boolean admin = users.user(userId).orElseThrow().roles().stream().anyMatch(properties.getSecurity().getAdminRoles()::contains);
-        if (admin && properties.getSecurity().isRequireAdminMfa() && !enrolled)
-            throw new VerificationFailure("LOGIN_MFA_ENROLLMENT_REQUIRED");
+        if (admin && properties.getSecurity().isRequireAdminMfa() && !enrolled) throw new VerificationFailure("LOGIN_MFA_ENROLLMENT_REQUIRED");
         if (enrolled) methods.add(new Method("TOTP", null));
         return List.copyOf(methods);
     }
@@ -117,17 +114,14 @@ public class LoginVerificationService {
         result.add(new Setting("TOTP", verified, verified && mfaCred.enabled(), null));
         return List.copyOf(result);
     }
-    public void verifySettingPassword(long userId, String method, String currentPassword) {
-        verifySettingPassword(userId, method, currentPassword, Instant.now(), null);
-    }
+    public void verifySettingPassword(long userId, String method, String currentPassword) { verifySettingPassword(userId, method, currentPassword, Instant.now(), null); }
     public void verifySettingPassword(long userId, String method, String currentPassword, Instant now, Instant authenticatedAt) {
         requireSettingMethod(method);
         requirePassword(userId, currentPassword, now, authenticatedAt);
     }
     public PrimaryAuthentication primaryAuthentication(long userId, Instant now, Instant authenticatedAt) {
         boolean pwdRequired = users.credential(userId).orElseThrow().passwordHash() != null;
-        return new PrimaryAuthentication(pwdRequired, !pwdRequired && !recent(authenticatedAt, now),
-                pwdRequired || authenticatedAt == null ? null : authenticatedAt.plusSeconds(300));
+        return new PrimaryAuthentication(pwdRequired, !pwdRequired && !recent(authenticatedAt, now), pwdRequired || authenticatedAt == null ? null : authenticatedAt.plusSeconds(300));
     }
     @Transactional(noRollbackFor = VerificationFailure.class)
     public BindingResponse beginBinding(long userId, String method, SettingRequest request, Instant now) { return beginBinding(userId, method, request, now, null); }
@@ -137,8 +131,7 @@ public class LoginVerificationService {
         userRows.lockForUpdate(userId);
         requirePassword(userId, req.currentPassword(), now, authenticatedAt);
         var account = users.credential(userId).orElseThrow();
-        if ("TOTP".equals(method) && !req.enabled() && properties.getSecurity().isRequireAdminMfa()
-                && users.roles(userId).stream().anyMatch(properties.getSecurity().getAdminRoles()::contains))
+        if ("TOTP".equals(method) && !req.enabled() && properties.getSecurity().isRequireAdminMfa() && users.roles(userId).stream().anyMatch(properties.getSecurity().getAdminRoles()::contains))
             throw new VerificationFailure("LOGIN_MFA_ENROLLMENT_REQUIRED");
         String destination = null, enrollmentSecret = null;
         List<Setting> currentSettings = settings(userId);
@@ -157,8 +150,7 @@ public class LoginVerificationService {
             if (Guards.isBlank(destination)) throw new VerificationFailure("LOGIN_CONTACT_MISSING");
             if ("EMAIL".equals(method)) {
                 destination = destination.toLowerCase(Locale.ROOT);
-                if (!EMAIL_PATTERN.matcher(destination).matches() || destination.length() > 254)
-                    throw new VerificationFailure("LOGIN_CONTACT_INVALID");
+                if (!EMAIL_PATTERN.matcher(destination).matches() || destination.length() > 254) throw new VerificationFailure("LOGIN_CONTACT_INVALID");
             } else if (!PHONE_PATTERN.matcher(destination).matches()) {
                 throw new VerificationFailure("LOGIN_CONTACT_INVALID");
             }
@@ -230,9 +222,7 @@ public class LoginVerificationService {
         throw new VerificationFailure("LOGIN_CONTACT_MISSING");
     }
     private void requireSettingMethod(String method) { Guards.rejectIf(!SETTING_METHODS.contains(method), "unsupported verification method"); }
-    private boolean recent(Instant authenticatedAt, Instant now) {
-        return authenticatedAt != null && !authenticatedAt.isAfter(now) && authenticatedAt.isAfter(now.minusSeconds(300));
-    }
+    private boolean recent(Instant authenticatedAt, Instant now) { return authenticatedAt != null && !authenticatedAt.isAfter(now) && authenticatedAt.isAfter(now.minusSeconds(300)); }
     private void requirePassword(long userId, String password, Instant now, Instant authenticatedAt) {
         var cred = users.credential(userId).orElseThrow();
         if ("FROZEN".equals(cred.status())) throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
@@ -251,8 +241,7 @@ public class LoginVerificationService {
         String phoneCode = methods.stream().anyMatch(m -> m.type().equals("PHONE")) ? (sim ? "123456" : AuthCodeFormats.sixDigitCode(false)) : null;
         SmsMessageSender sender = phoneCode == null || sim ? null : sms.getIfAvailable();
         if (phoneCode != null && !sim && sender == null) throw new VerificationFailure("LOGIN_SMS_UNAVAILABLE");
-        if (!challenges.issue(userId, purpose, hash, fingerprint(userId), String.join(",", methods.stream().map(Method::type).toList()),
-                emailCode == null ? null : codeHash(emailCode, hash, "EMAIL"),
+        if (!challenges.issue(userId, purpose, hash, fingerprint(userId), String.join(",", methods.stream().map(Method::type).toList()), emailCode == null ? null : codeHash(emailCode, hash, "EMAIL"),
                 phoneCode == null ? null : codeHash(phoneCode, hash, "PHONE"), destination, targetEnabled, now))
             throw new VerificationFailure("LOGIN_VERIFICATION_RATE_LIMITED");
         if (sim) return new ChallengeResponse(true, token, now.plusSeconds(300), methods, true);
@@ -283,16 +272,14 @@ public class LoginVerificationService {
     private String fingerprint(long userId) {
         var c = users.credential(userId).orElseThrow();
         var mfaCred = users.mfaCredential(userId).orElse(null);
-        return Sha256Digests.base64Url(c.passwordHash() + "|" + c.status() + "|" + c.email() + "|" + c.phone()
-                + "|" + users.roles(userId) + "|" + factorRows.factors(userId) + "|"
+        return Sha256Digests.base64Url(c.passwordHash() + "|" + c.status() + "|" + c.email() + "|" + c.phone() + "|" + users.roles(userId) + "|" + factorRows.factors(userId) + "|"
                 + (mfaCred == null ? "" : mfaCred.totpSecretCiphertext() + ":" + mfaCred.enabled() + ":" + mfaCred.verifiedAt()));
     }
     private String codeHash(String code, String tokenHash, String method) {
         return Sha256Digests.base64Url(properties.getSecurity().getVerificationCodePepper() + "|" + tokenHash + "|" + method + "|" + code);
     }
     private boolean matches(String expected, String code, String tokenHash, String method) {
-        return expected != null && code != null && SIX_DIGIT_PATTERN.matcher(code).matches()
-                && Sha256Digests.constantTimeEquals(expected, codeHash(code, tokenHash, method));
+        return expected != null && code != null && SIX_DIGIT_PATTERN.matcher(code).matches() && Sha256Digests.constantTimeEquals(expected, codeHash(code, tokenHash, method));
     }
     private String mask(String value) {
         if (value == null) return null;

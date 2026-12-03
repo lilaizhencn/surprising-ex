@@ -17,9 +17,7 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 public final class AdlPositionIndex {
     private Thread businessOwner;
     void bindBusinessOwner(Thread thread) { businessOwner = thread; }
-    private void assertBusinessOwner() {
-        CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
-    }
+    private void assertBusinessOwner() { CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread"); }
     private final Map<String, LongHashSet> keysByAsset = new HashMap<>();
     private final LongObjectHashMap<IndexedPosition> positions = new LongObjectHashMap<>();
     public AdlPositionIndex(TradingCoreState state, IdIndex identities) {
@@ -47,20 +45,17 @@ public final class AdlPositionIndex {
     }
     public IndexedPosition value(long positionKey) { assertBusinessOwner(); return positions.get(positionKey); }
     void apply(long positionKey, IndexedPosition previous, Position.IndexValue current) {
-        apply(positionKey, previous, current == null ? 0 : current.userId(),
-                current == null ? null : current.instrumentId(), current == null ? null : current.asset(),
+        apply(positionKey, previous, current == null ? 0 : current.userId(), current == null ? null : current.instrumentId(), current == null ? null : current.asset(),
                 current == null ? null : current.positionSide(), current == null ? 0 : current.signedQuantitySteps());
     }
-    void apply(long positionKey, IndexedPosition previous, long userId, String instrumentId, String asset,
-            com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
+    void apply(long positionKey, IndexedPosition previous, long userId, String instrumentId, String asset, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         assertBusinessOwner();
         CoreGuards.rejectStateIf(positions.get(positionKey) != previous, "ADL position index differs from shared position index");
         boolean previousActive = previous != null && previous.signedQuantitySteps() != 0;
         boolean currentActive = userId != 0 && quantity != 0;
         boolean membershipChanged = previousActive != currentActive || (previousActive && !previous.asset().equals(asset));
         if (membershipChanged && previousActive) remove(previous, positionKey);
-        if (membershipChanged && currentActive)
-            keysByAsset.computeIfAbsent(asset, ignored -> new LongHashSet()).add(positionKey);
+        if (membershipChanged && currentActive) keysByAsset.computeIfAbsent(asset, ignored -> new LongHashSet()).add(positionKey);
         if (userId == 0) { positions.remove(positionKey); }
         else {
             IndexedPosition entry = previous;

@@ -12,12 +12,9 @@ public class C2cMessageRepository {
     private static final String SELECT = "SELECT message_id, conversation_id, sender_user_id, request_id, text, attachment_id, author_kind, created_at FROM c2c_messages";
     private final JpaSqlOperations jdbc;
     public C2cMessageRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public Optional<C2cMessage> byRequest(UUID conversation, UUID request) {
-        return jdbc.queryOptional(SELECT + " WHERE conversation_id=? AND request_id=?", C2cMessage.class, conversation, request);
-    }
+    public Optional<C2cMessage> byRequest(UUID conversation, UUID request) { return jdbc.queryOptional(SELECT + " WHERE conversation_id=? AND request_id=?", C2cMessage.class, conversation, request); }
     public void insert(UUID conversation, long user, UUID request, String text, UUID attachment, String kind) {
-        jdbc.update("INSERT INTO c2c_messages(conversation_id, sender_user_id, request_id, text, attachment_id, author_kind) VALUES(?, ?, ?, ?, ?, ?)",
-                conversation, user, request, text, attachment, kind);
+        jdbc.update("INSERT INTO c2c_messages(conversation_id, sender_user_id, request_id, text, attachment_id, author_kind) VALUES(?, ?, ?, ?, ?, ?)", conversation, user, request, text, attachment, kind);
     }
     public Activity activity(long userId) {
         return jdbc.queryForObject(
@@ -31,7 +28,5 @@ public class C2cMessageRepository {
     public boolean exists(UUID conversation, long id) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_messages WHERE conversation_id=? AND message_id=?)", Boolean.class, conversation, id));
     }
-    public boolean referencesAttachment(UUID id) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_messages WHERE attachment_id=?)", Boolean.class, id));
-    }
+    public boolean referencesAttachment(UUID id) { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_messages WHERE attachment_id=?)", Boolean.class, id)); }
 }

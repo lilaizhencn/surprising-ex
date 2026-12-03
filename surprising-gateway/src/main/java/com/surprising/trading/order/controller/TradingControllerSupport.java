@@ -22,44 +22,35 @@ import org.springframework.web.server.ResponseStatusException;
 public final class TradingControllerSupport {
     private TradingControllerSupport() {
     }
-    public static EffectiveTradingFeeResponse effectiveFee(TradingFeeService service, long userId, String instrumentId, long instrumentChangeId,
-                                                           String headerProductLine, String queryProductLine) {
+    public static EffectiveTradingFeeResponse effectiveFee(TradingFeeService service, long userId, String instrumentId, long instrumentChangeId, String headerProductLine, String queryProductLine) {
         try {
             String normalized = normalizeOptionalSymbol(instrumentId);
             Guards.requireNonNull(normalized, "instrumentId is required");
             return service.effectiveFee(userId, normalized, instrumentChangeId, productLine(queryProductLine, headerProductLine));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     public static LeverageSettingResponse setLeverage(LeverageService service, LeverageSettingRequest request, String headerProductLine, String queryProductLine) {
         try {
             ProductLine line = productLine(queryProductLine, headerProductLine);
-            LeverageSettingRequest bound = request == null || request.productLine() != null || line == null ? request
-                    : new LeverageSettingRequest(request.userId(), line, request.instrumentId(),
+            LeverageSettingRequest bound = request == null || request.productLine() != null || line == null ? request : new LeverageSettingRequest(request.userId(), line, request.instrumentId(),
                             request.marginMode(), request.leveragePpm(), request.reason(), request.repriceCrossMargin());
             return service.set(bound);
         } catch (OrderCommandRejectedException rejected) {
             throw conflict(rejected);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
-    public static LeverageSettingResponse getLeverage(LeverageService service, long userId, String instrumentId,
-                                                      MarginMode marginMode, String headerProductLine, String queryProductLine) {
+    public static LeverageSettingResponse getLeverage(LeverageService service, long userId, String instrumentId, MarginMode marginMode, String headerProductLine, String queryProductLine) {
         try {
             return service.get(userId, instrumentId, marginMode, productLine(queryProductLine, headerProductLine));
         } catch (OrderCommandRejectedException rejected) {
             throw conflict(rejected);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     public static ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
@@ -87,27 +78,21 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex); }
     }
     public static <T> T callUnavailable(Supplier<T> action, String unavailableMessage) {
         try {
             return action.get();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (DataAccessException | IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, unavailableMessage, ex);
-        }
+        } catch (DataAccessException | IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, unavailableMessage, ex); }
     }
     public static <T> CompletionStage<T> callAsync(Supplier<CompletionStage<T>> action, HttpStatus illegalStateStatus) {
         try {
             return mapAsyncFailure(action.get(), illegalStateStatus);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(illegalStateStatus, ex.getMessage(), ex); }
     }
     public static <T> CompletionStage<T> mapAsyncFailure(CompletionStage<T> stage, HttpStatus illegalStateStatus) {
         CompletableFuture<T> mapped = new CompletableFuture<>();

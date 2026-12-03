@@ -21,8 +21,7 @@ public class C2cQuoteRepository {
                 """, limit);
     }
     public C2cQuote get(UUID id, boolean lock) {
-        return jdbc.queryOptional(
-                "SELECT *, quote_id AS id, buyer_fee_units AS fee_units, payment_account_revision AS account_revision FROM c2c_quotes WHERE quote_id=?" + (lock ? " FOR UPDATE" : ""),
+        return jdbc.queryOptional("SELECT *, quote_id AS id, buyer_fee_units AS fee_units, payment_account_revision AS account_revision FROM c2c_quotes WHERE quote_id=?" + (lock ? " FOR UPDATE" : ""),
                 C2cQuote.class, id).orElseThrow(() -> new IllegalArgumentException("报价不存在或已过期"));
     }
     public void insert(UUID id, long userId, C2cAd ad, C2cMarket market, long units, long fee, BigDecimal fiat, C2cPaymentAccount account, int validSeconds) {

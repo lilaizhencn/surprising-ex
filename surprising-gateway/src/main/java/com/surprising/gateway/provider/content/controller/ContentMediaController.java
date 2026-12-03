@@ -18,7 +18,5 @@ public class ContentMediaController {
         try (var input=file.getInputStream()) { return service.upload(authorization,file.getContentType(),file.getSize(),input); }
     }
     @GetMapping("/api/v1/content/media/{mediaId}")
-    public ResponseEntity<Void> media(@PathVariable UUID mediaId) {
-        return ResponseEntity.status(HttpStatus.FOUND).location(service.publicUrl(mediaId)).cacheControl(CacheControl.noCache()).build();
-    }
+    public ResponseEntity<Void> media(@PathVariable UUID mediaId) { return ResponseEntity.status(HttpStatus.FOUND).location(service.publicUrl(mediaId)).cacheControl(CacheControl.noCache()).build(); }
 }

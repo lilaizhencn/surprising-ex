@@ -17,8 +17,7 @@ import org.springframework.stereotype.Repository;
 public class ProductLedgerRepository {
     private final JpaSqlOperations jdbcTemplate;
     public ProductLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public AdminCursorPage.CursorPage<ProductLedgerEntryResponse> page(Long userId, AccountType accountType, String asset,
-                                                                       String referenceType, AccountHistoryPageQuery pageQuery) {
+    public AdminCursorPage.CursorPage<ProductLedgerEntryResponse> page(Long userId, AccountType accountType, String asset, String referenceType, AccountHistoryPageQuery pageQuery) {
         String normalizedAccountType = accountType == null ? null : accountType.name();
         int safeLimit = pageQuery.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "entry_id", pageQuery.descending());

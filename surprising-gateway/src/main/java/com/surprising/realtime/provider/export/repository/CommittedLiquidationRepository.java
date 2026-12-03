@@ -48,8 +48,7 @@ public class CommittedLiquidationRepository {
                 });
     }
     private static boolean sameIdentity(LiquidationOrder a, LiquidationOrder b) {
-        return a.userId() == b.userId() && a.instrumentId().equals(b.instrumentId())
-                && a.settleAsset().equals(b.settleAsset()) && a.marginMode() == b.marginMode() && a.positionSide() == b.positionSide();
+        return a.userId() == b.userId() && a.instrumentId().equals(b.instrumentId()) && a.settleAsset().equals(b.settleAsset()) && a.marginMode() == b.marginMode() && a.positionSide() == b.positionSide();
     }
     private static boolean sameState(LiquidationOrder a, LiquidationOrder b) {
         return a.signedQuantitySteps() == b.signedQuantitySteps() && a.closeQuantitySteps() == b.closeQuantitySteps()

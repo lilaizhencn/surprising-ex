@@ -22,8 +22,7 @@ public class C2cQuickQuoteService {
             var ad=candidate.ad();
             var accountId=request.paymentAccountId();
             if(request.side()==C2cOfferFilter.Side.BUY) {
-                var options=queries.paymentOptions(ad).stream().filter(option ->
-                        request.methodCode()==null || request.methodCode().equals(option.methodCode())).toList();
+                var options=queries.paymentOptions(ad).stream().filter(option -> request.methodCode()==null || request.methodCode().equals(option.methodCode())).toList();
                 if(options.isEmpty()) continue;
                 accountId=options.getFirst().accountId();
             }

@@ -31,8 +31,7 @@ public class MarketSummaryRepository {
                      WHERE c.period = '1m' AND c.status = 'CLOSED' AND c.open_time >= :since AND c.open_time < :until
                 )
                 SELECT instrument_id, open_price, high_price, low_price, close_price, base_volume, quote_volume
-                  FROM samples ORDER BY instrument_id, sample_time, sample_order""", args, (rs, i) -> new Sample(Integer.parseInt(rs.getString("instrument_id")), rs.getBigDecimal("open_price"),
-                        rs.getBigDecimal("high_price"), rs.getBigDecimal("low_price"), rs.getBigDecimal("close_price"),
+                  FROM samples ORDER BY instrument_id, sample_time, sample_order""", args, (rs, i) -> new Sample(Integer.parseInt(rs.getString("instrument_id")), rs.getBigDecimal("open_price"), rs.getBigDecimal("high_price"), rs.getBigDecimal("low_price"), rs.getBigDecimal("close_price"),
                         rs.getBigDecimal("base_volume"), rs.getBigDecimal("quote_volume")));
     }
 }

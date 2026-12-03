@@ -6,8 +6,7 @@ import com.surprising.price.index.controller.ExchangeRateController;
 import com.surprising.price.index.repository.ExchangeRateRepository;
 import com.surprising.price.index.service.*;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.*;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.TaskScheduler;
@@ -37,8 +36,7 @@ public class GatewayExchangeRateConfiguration {
         return new ExternalSpotWebSocketManager(bindHttpAndFiat(environment), externalSpotPriceClient, latestSourceQuoteStore, taskScheduler);
     }
     @Bean public ExchangeRateService exchangeRateService(Environment environment, ExchangeRateRepository exchangeRateRepository,
-                                                   ExternalSpotPriceClient externalSpotPriceClient, FiatRateClient fiatRateClient,
-                                                   ExchangeRateSnapshotCache snapshotCache) {
+                                                   ExternalSpotPriceClient externalSpotPriceClient, FiatRateClient fiatRateClient, ExchangeRateSnapshotCache snapshotCache) {
         return new ExchangeRateService(bindHttpAndFiat(environment), exchangeRateRepository, externalSpotPriceClient, fiatRateClient, snapshotCache);
     }
 }

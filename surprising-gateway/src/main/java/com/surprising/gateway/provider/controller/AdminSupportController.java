@@ -35,8 +35,7 @@ public class AdminSupportController {
                                               @RequestParam(value = "cursor", required = false) String cursor,
                                               @RequestParam(value = "sort", required = false) String sort) {
         return execute(() -> {
-            var page = supportTicketService.adminTicketsPage(
-                    authorization, userId, SupportRequestBinding.optionalStatus(status), SupportRequestBinding.tickets(limit, cursor, sort));
+            var page = supportTicketService.adminTicketsPage(authorization, userId, SupportRequestBinding.optionalStatus(status), SupportRequestBinding.tickets(limit, cursor, sort));
             return new SupportTicketQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
         });
     }
@@ -93,9 +92,7 @@ public class AdminSupportController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         } catch (SupportTicketNotFoundException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     public record SupportUserOverviewResponse(Instant generatedAt, SupportUserSummary user, SupportComplianceSummary compliance) {
     }

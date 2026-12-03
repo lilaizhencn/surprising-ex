@@ -22,25 +22,20 @@ public class CustodyWithdrawalWebhookHandler {
         this.states = states;
         this.objectMapper = JsonMappers.orDefault(objectMapper);
     }
-    @Transactional
-    public void handleWebhook(String eventType, Map<String, Object> event) { handleWebhook(null, eventType, event); }
-    @Transactional
-    public void handleWebhook(String providerEventId, String eventType, Map<String, Object> event) {
+    @Transactional public void handleWebhook(String eventType, Map<String, Object> event) { handleWebhook(null, eventType, event); }
+    @Transactional public void handleWebhook(String providerEventId, String eventType, Map<String, Object> event) {
         if (!(event.get("data") instanceof Map<?, ?> raw)) throw new IllegalArgumentException("withdrawal webhook data is invalid");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> data = (Map<String, Object>) raw;
+        @SuppressWarnings("unchecked") Map<String, Object> data = (Map<String, Object>) raw;
         String walletId = stringValue(data.get("withdrawalId"), null);
         String extRef = stringValue(data.get("externalReference"), null);
         Guards.rejectIf(walletId == null || extRef == null, "withdrawal webhook wallet id and external reference are required");
-        WithdrawalRecord record = providerEventId == null ? states.findByWalletReference(walletId, extRef)
-                : states.findByWalletReference(walletId, extRef, providerEventId);
+        WithdrawalRecord record = providerEventId == null ? states.findByWalletReference(walletId, extRef) : states.findByWalletReference(walletId, extRef, providerEventId);
         Guards.requireNonNull(record, "withdrawal webhook does not match a local withdrawal");
         String type = eventType.toUpperCase(Locale.ROOT);
         validateWebhookData(record, data);
         String response = json(objectMapper, event);
         if (TERMINAL_STATUSES.contains(record.status())) {
-            boolean idempotent = ("COMPLETED".equals(record.status()) && "WITHDRAWAL.CONFIRMED".equals(type))
-                    || ("REFUNDED".equals(record.status()) && "WITHDRAWAL.FAILED".equals(type));
+            boolean idempotent = ("COMPLETED".equals(record.status()) && "WITHDRAWAL.CONFIRMED".equals(type)) || ("REFUNDED".equals(record.status()) && "WITHDRAWAL.FAILED".equals(type));
             Guards.rejectStateIf(!idempotent, "withdrawal webhook conflicts with terminal local status");
             String msg = "idempotent terminal webhook: " + type;
             if (providerEventId == null) states.recordWebhookObservation(record.withdrawalId(), walletId, response, msg);
@@ -53,8 +48,7 @@ public class CustodyWithdrawalWebhookHandler {
                 else states.markSubmitted(record.withdrawalId(), response, walletId, providerEventId);
             }
             case "WITHDRAWAL.BROADCAST_UNKNOWN" -> {
-                if (!states.recordLateBroadcastUnknownObservation(record.withdrawalId(), walletId, response,
-                        "late broadcast-unknown webhook ignored after local status advanced", providerEventId)) {
+                if (!states.recordLateBroadcastUnknownObservation(record.withdrawalId(), walletId, response, "late broadcast-unknown webhook ignored after local status advanced", providerEventId)) {
                     if (providerEventId == null)
                         states.markBroadcastUnknown(record.withdrawalId(), response, "custody wallet broadcast status is unknown", walletId);
                     else
@@ -83,8 +77,6 @@ public class CustodyWithdrawalWebhookHandler {
         Guards.requireNonNull(amount, "withdrawal webhook amount does not match local intent");
         try {
             Guards.rejectIf(new BigDecimal(amount).compareTo(new BigDecimal(record.fees().receivedAmount())) != 0, "withdrawal webhook amount does not match local intent");
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("withdrawal webhook amount is invalid", ex);
-        }
+        } catch (NumberFormatException ex) { throw new IllegalArgumentException("withdrawal webhook amount is invalid", ex); }
     }
 }

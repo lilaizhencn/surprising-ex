@@ -5,11 +5,9 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.SubscriptionTopic;
 import com.surprising.websocket.api.model.WsApiModels.*;
-import com.surprising.websocket.provider.model.DepthUpdate;
+import com.surprising.websocket.provider.model.WsProviderModels.DepthUpdate;
 import com.surprising.websocket.provider.session.ClientConnection;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufAllocator;
-import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -95,8 +93,7 @@ final class DepthSubscriptionFanout {
                         if (topic.depth() != null && previous != null && update.bids().isEmpty() && update.asks().isEmpty()) {
                             encoded = EncodedDepth.EMPTY;
                         } else {
-                            String message = objectMapper.writeValueAsString(WsServerMessage.event(topic,
-                                    new RealtimeWebSocketDispatcher.VersionedEvent(version, entityId, update), eventTime));
+                            String message = objectMapper.writeValueAsString(WsServerMessage.event(topic, new RealtimeWebSocketDispatcher.VersionedEvent(version, entityId, update), eventTime));
                             ByteBuf frame = connection.supportsZeroCopyFrames() ? ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, message) : null;
                             encoded = new EncodedDepth(message, frame);
                         }

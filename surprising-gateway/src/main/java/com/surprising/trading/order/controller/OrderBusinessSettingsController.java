@@ -50,8 +50,7 @@ public class OrderBusinessSettingsController {
         var risk = value.get("risk");
         var algo = value.get("algo");
         requireKeys(risk, Set.of("marketMaxSlippagePpm", "marketMaxMarkAgeMs", "limitPriceProtectionEnabled", "limitPriceBandPpm", "limitPriceMaxMarkAgeMs"));
-        requireKeys(algo, Set.of("enabled", "claimBatchSize", "scanDelayMs", "minIntervalSeconds", "maxIntervalSeconds",
-                "minDurationSeconds", "maxDurationSeconds", "claimLeaseMs"));
+        requireKeys(algo, Set.of("enabled", "claimBatchSize", "scanDelayMs", "minIntervalSeconds", "maxIntervalSeconds", "minDurationSeconds", "maxDurationSeconds", "claimLeaseMs"));
         for (var section : List.of(risk, algo)) for (var entry : section.properties()) {
             var name = entry.getKey();
             var field = entry.getValue();

@@ -25,32 +25,24 @@ final class AlgoOrderOperations {
                 long triggerAt;
                 try {
                     triggerAt = command.countdownMillis() == 0 ? 0 : Math.addExact(command.updatedAtEpochMillis(), command.countdownMillis());
-                } catch (ArithmeticException overflow) {
-                    throw new CoreStateRejectedException("INVALID_CANCEL_ALL_AFTER_TRIGGER", "timer deadline overflow");
-                }
-                next = new CoreCancelAllAfterState(userId, command.symbolScope(), status, triggerAt, command.updatedAtEpochMillis(),
-                        current == null ? 1 : Math.incrementExact(current.revision()));
+                } catch (ArithmeticException overflow) { throw new CoreStateRejectedException("INVALID_CANCEL_ALL_AFTER_TRIGGER", "timer deadline overflow"); }
+                next = new CoreCancelAllAfterState(userId, command.symbolScope(), status, triggerAt, command.updatedAtEpochMillis(), current == null ? 1 : Math.incrementExact(current.revision()));
             }
             case CLAIM -> {
                 requireCancelAllAfterRevision(current, command);
                 if (!current.claimableAt(command.updatedAtEpochMillis())) { throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_DUE", "timer is not due"); }
-                next = new CoreCancelAllAfterState(userId, current.symbolScope(),
-                        CoreCancelAllAfterStatus.TRIGGERING, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(),
+                next = new CoreCancelAllAfterState(userId, current.symbolScope(), CoreCancelAllAfterStatus.TRIGGERING, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(),
                         Math.incrementExact(current.revision()));
             }
             case COMPLETE -> {
                 requireCancelAllAfterRevision(current, command);
-                if (current.status() != CoreCancelAllAfterStatus.TRIGGERING) {
-                    throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_CLAIMED", "timer is not claimed");
-                }
+                if (current.status() != CoreCancelAllAfterStatus.TRIGGERING) { throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_CLAIMED", "timer is not claimed"); }
                 next = new CoreCancelAllAfterState(userId, current.symbolScope(),
                         CoreCancelAllAfterStatus.TRIGGERED, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(), Math.incrementExact(current.revision()));
             }
             case RETRY -> {
                 requireCancelAllAfterRevision(current, command);
-                if (current.status() != CoreCancelAllAfterStatus.TRIGGERING) {
-                    throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_CLAIMED", "timer is not claimed");
-                }
+                if (current.status() != CoreCancelAllAfterStatus.TRIGGERING) { throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_CLAIMED", "timer is not claimed"); }
                 next = new CoreCancelAllAfterState(userId, current.symbolScope(),
                         CoreCancelAllAfterStatus.ACTIVE, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(), Math.incrementExact(current.revision()));
             }
@@ -83,15 +75,11 @@ final class AlgoOrderOperations {
                 if (current != null) throw new CoreStateRejectedException("INVALID_ALGO_ORDER_CREATE", "algo order already exists");
                 CoreGuards.rejectIf(symbolId < 0 || clusterTimestamp <= 0, "invalid algo creation context");
                 if (create.clientAlgoOrderId().isBlank()) { throw new CoreStateRejectedException("INVALID_COMMAND", "clientAlgoOrderId is required"); }
-                if (book.hasAlgoClient(userId, create.clientAlgoOrderId())) {
-                    throw new CoreStateRejectedException("DUPLICATE_CLIENT_ALGO_ORDER_ID", "clientAlgoOrderId already exists");
-                }
+                if (book.hasAlgoClient(userId, create.clientAlgoOrderId())) { throw new CoreStateRejectedException("DUPLICATE_CLIENT_ALGO_ORDER_ID", "clientAlgoOrderId already exists"); }
                 long start = Math.max(create.startAtEpochMillis(), clusterTimestamp);
-                next = new CoreAlgoOrderState(create.algoOrderId(), userId, create.clientAlgoOrderId(),
-                        create.instrumentId(), create.algoTypeCode(), create.side(), create.priceTicks(),
+                next = new CoreAlgoOrderState(create.algoOrderId(), userId, create.clientAlgoOrderId(), create.instrumentId(), create.algoTypeCode(), create.side(), create.priceTicks(),
                         create.quantitySteps(), create.childQuantitySteps(), create.intervalSeconds(), create.durationSeconds(),
-                        create.marginMode(), create.positionSide(), create.reduceOnly(), create.timeInForce(),
-                        0, 0, "", start, start, clusterTimestamp, clusterTimestamp, 1, List.of());
+                        create.marginMode(), create.positionSide(), create.reduceOnly(), create.timeInForce(), 0, 0, "", start, start, clusterTimestamp, clusterTimestamp, 1, List.of());
             }
             case CoreAlgoOrderCommand.Update update -> {
                 if (current == null) throw new CoreStateRejectedException("ENTITY_NOT_FOUND", "algo order is missing");
@@ -99,12 +87,8 @@ final class AlgoOrderOperations {
                 if (current.terminal() || current.statusCode() == 2 && update.statusCode() < 2) {
                     throw new CoreStateRejectedException("INVALID_ALGO_ORDER_REVISION", "terminal or cancel-requested algo cannot resume execution");
                 }
-                if (update.expectedRevision() < current.revision()) {
-                    throw new CoreStateRejectedException("STALE_ALGO_ORDER_REVISION", "algo order revision is stale");
-                }
-                if (update.expectedRevision() != current.revision()) {
-                    throw new CoreStateRejectedException("INVALID_ALGO_ORDER_REVISION", "algo order revision is not monotonic");
-                }
+                if (update.expectedRevision() < current.revision()) { throw new CoreStateRejectedException("STALE_ALGO_ORDER_REVISION", "algo order revision is stale"); }
+                if (update.expectedRevision() != current.revision()) { throw new CoreStateRejectedException("INVALID_ALGO_ORDER_REVISION", "algo order revision is not monotonic"); }
                 List<Long> children = current.childOrderIds();
                 long pending = current.pendingClosedChildId();
                 long appended = update.appendedChildOrderId();
@@ -119,12 +103,10 @@ final class AlgoOrderOperations {
                     children = appendedChildren;
                     if (pending == appended) pending = 0;
                 }
-                next = new CoreAlgoOrderState(current.algoOrderId(), current.userId(), current.clientAlgoOrderId(),
-                        current.instrumentId(), current.algoTypeCode(), current.side(), current.priceTicks(),
+                next = new CoreAlgoOrderState(current.algoOrderId(), current.userId(), current.clientAlgoOrderId(), current.instrumentId(), current.algoTypeCode(), current.side(), current.priceTicks(),
                         current.quantitySteps(), current.childQuantitySteps(), current.intervalSeconds(), current.durationSeconds(),
                         current.marginMode(), current.positionSide(), current.reduceOnly(), current.timeInForce(),
-                        update.statusCode(), update.currentOrderId(), update.rejectReason(), current.startAtEpochMillis(),
-                        update.nextSliceAtEpochMillis(), current.createdAtEpochMillis(),
+                        update.statusCode(), update.currentOrderId(), update.rejectReason(), current.startAtEpochMillis(), update.nextSliceAtEpochMillis(), current.createdAtEpochMillis(),
                         update.updatedAtEpochMillis(), Math.incrementExact(current.revision()), children, current.retiredExecutedQuantitySteps(), pending);
             }
         }

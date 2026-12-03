@@ -28,8 +28,7 @@ public class GoogleLoginService {
         this.auth = auth;
         this.affiliates = affiliates;
     }
-    @Transactional
-    public Challenge challenge(String device) {
+    @Transactional public Challenge challenge(String device) {
         requireDevice(device);
         byte[] bytes = new byte[32];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(bytes);

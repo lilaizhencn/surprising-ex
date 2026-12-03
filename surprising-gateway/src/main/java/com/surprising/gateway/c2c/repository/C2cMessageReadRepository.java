@@ -15,9 +15,7 @@ public class C2cMessageReadRepository {
         jdbc.update("INSERT INTO c2c_message_reads(conversation_id, user_id) VALUES(?, ?), (?, ?) ON CONFLICT DO NOTHING", id, low, id, high);
     }
     public List<C2cReadPosition> forConversation(UUID id) {
-        return jdbc.query(
-                "SELECT user_id, last_message_id AS message_id, last_event_id AS event_id, revision FROM c2c_message_reads WHERE conversation_id=? ORDER BY user_id",
-                C2cReadPosition.class, id);
+        return jdbc.query("SELECT user_id, last_message_id AS message_id, last_event_id AS event_id, revision FROM c2c_message_reads WHERE conversation_id=? ORDER BY user_id", C2cReadPosition.class, id);
     }
     public void advance(UUID id, long user, long message, long event) {
         jdbc.update("""

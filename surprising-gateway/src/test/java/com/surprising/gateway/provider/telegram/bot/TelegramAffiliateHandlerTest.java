@@ -7,7 +7,7 @@ import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.handler.TelegramAffiliateHandler;
 import com.surprising.gateway.provider.telegram.bot.handler.TelegramAuthHandler;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;

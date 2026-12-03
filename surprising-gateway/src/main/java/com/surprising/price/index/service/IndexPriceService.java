@@ -35,8 +35,7 @@ public class IndexPriceService {
     private final String nodeId;
     @Autowired
     public IndexPriceService(IndexPriceProperties properties, IndexInstrumentConfigService indexInstrumentConfigService,
-                             ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore,
-                             IndexPriceCalculator indexPriceCalculator, PriceLeaseRepository leaseRepository,
+                             ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore, IndexPriceCalculator indexPriceCalculator, PriceLeaseRepository leaseRepository,
                              PriceSequenceRepository sequenceRepository, LatestIndexPriceCache latestIndexPriceCache,
                              @Qualifier("indexKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
                              MarkPriceService markPriceService,
@@ -75,8 +74,7 @@ public class IndexPriceService {
         markPriceService.acceptIndexPrice(event);
         kafkaTemplate.send(properties.getKafka().getPriceEventsTopic(), instrumentId, PricePublishedEvent.index(event));
         if (realtime != null) {
-            realtime.publish(properties.getProductLine(),
-                    com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.INDEX,instrumentId,instrumentId,event.sequence(),event.eventTime(),event);
+            realtime.publish(properties.getProductLine(), com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.INDEX,instrumentId,instrumentId,event.sequence(),event.eventTime(),event);
         }
     }
     private boolean ownsSymbol(String instrumentId) {
@@ -86,8 +84,7 @@ public class IndexPriceService {
     private CompletableFuture<SourceQuote> websocketQuoteOrRest(String instrumentId, IndexPriceProperties.SourceConfig source, Instant now) {
         if (properties.getWebSocket().isEnabled() && source.isWebsocketEnabled()) {
             return latestSourceQuoteStore.latest(instrumentId, source).filter(quote -> freshEnough(quote, now)).map(CompletableFuture::completedFuture)
-                    .orElseGet(() -> properties.getWebSocket().isRestFallbackEnabled() ? externalSpotPriceClient.fetch(source)
-                            : CompletableFuture.completedFuture(webSocketUnavailable(source, now)));
+                    .orElseGet(() -> properties.getWebSocket().isRestFallbackEnabled() ? externalSpotPriceClient.fetch(source) : CompletableFuture.completedFuture(webSocketUnavailable(source, now)));
         }
         return externalSpotPriceClient.fetch(source);
     }

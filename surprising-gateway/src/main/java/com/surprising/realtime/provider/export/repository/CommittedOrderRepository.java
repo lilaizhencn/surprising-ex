@@ -29,12 +29,10 @@ public class CommittedOrderRepository {
         var args = new ArrayList<Object>(ids.size() + 1);
         args.add(product.name());
         args.addAll(ids);
-        return jdbc.queryForList("SELECT order_id FROM trading_orders WHERE product_line=? AND order_id IN ("
-                + String.join(",", Collections.nCopies(ids.size(), "?")) + ")", Long.class, args.toArray());
+        return jdbc.queryForList("SELECT order_id FROM trading_orders WHERE product_line=? AND order_id IN (" + String.join(",", Collections.nCopies(ids.size(), "?")) + ")", Long.class, args.toArray());
     }
     public CoreOrderStateView feeBaseline(ProductLine product, long orderId) {
-        return jdbc.queryOptional("SELECT raw_order_state FROM trading_orders WHERE product_line=? AND order_id=?",
-                (r, n) -> CoreStateQueryCodec.decodeOrderState(r.getBytes(1)), product, orderId).orElse(null);
+        return jdbc.queryOptional("SELECT raw_order_state FROM trading_orders WHERE product_line=? AND order_id=?", (r, n) -> CoreStateQueryCodec.decodeOrderState(r.getBytes(1)), product, orderId).orElse(null);
     }
     public void persist(ProductLine product, Collection<OrderWrite> writes, long exportSequence) {
         jdbc.batchUpdate(UPSERT, writes, 512, (s, write) -> {

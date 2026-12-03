@@ -8,9 +8,7 @@ import java.net.URI;
 import java.util.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -46,13 +44,9 @@ public class MarketMakerClient {
             return ResponseEntity.status(response.getStatusCode()).headers(responseHeaders).body(response.getBody());
         } catch (HttpStatusCodeException ex) {
             HttpHeaders responseHeaders = new HttpHeaders();
-            if (ex.getResponseHeaders() != null && ex.getResponseHeaders().getContentType() != null) {
-                responseHeaders.setContentType(ex.getResponseHeaders().getContentType());
-            }
+            if (ex.getResponseHeaders() != null && ex.getResponseHeaders().getContentType() != null) { responseHeaders.setContentType(ex.getResponseHeaders().getContentType()); }
             return ResponseEntity.status(ex.getStatusCode()).headers(responseHeaders).body(ex.getResponseBodyAsByteArray());
-        } catch (ResourceAccessException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "market-maker backend unreachable", ex);
-        }
+        } catch (ResourceAccessException ex) { throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "market-maker backend unreachable", ex); }
     }
     private HttpHeaders buildForwardHeaders(HttpServletRequest request, GatewayIdentity identity) {
         HttpHeaders headers = new HttpHeaders();

@@ -18,54 +18,40 @@ public final class CoreInstrument {
     @Getter private final int instrumentIdValue;
     @Getter private volatile Configuration configuration;
     @Getter private volatile CoreInstrumentMaintenance maintenance;
-    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
-            long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
-            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
-            OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance) {
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
+            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance) {
+        this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
+                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType, strikePriceTicks, maintenance, InstrumentStatus.TRADING, true, true, true, 0b11, 0b1111);
+    }
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
+            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
+            InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask) {
         this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
                 settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
-                strikePriceTicks, maintenance, InstrumentStatus.TRADING, true, true, true, 0b11, 0b1111);
+                strikePriceTicks, maintenance, instrumentStatus, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled, supportedOrderTypeMask, supportedTimeInForceMask, 1L);
     }
-    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
-            long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
-            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
-            OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
-            InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled,
-            boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask) {
-        this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
-                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
-                strikePriceTicks, maintenance, instrumentStatus, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
-                supportedOrderTypeMask, supportedTimeInForceMask, 1L);
-    }
-    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
-            long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
-            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
-            OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
-            InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled,
-            boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits) {
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
+            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
+            InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits) {
         this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
                 settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
                 strikePriceTicks, maintenance, instrumentStatus, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
                 supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits, contractType == ContractType.SPOT ? null : CoreOrderProtection.initial());
     }
-    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
-            long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
-            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
-            OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
+            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
             InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled,
             boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
         this.instrumentIdValue = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         this.instrumentId = instrumentId;
         this.configuration = new Configuration(Objects.requireNonNull(contractType, "contractType"), AssetBalance.normalizeAsset(baseAsset),
-                AssetBalance.normalizeAsset(quoteAsset), AssetBalance.normalizeAsset(settleAsset),
-                notionalMultiplierUnits, priceTickUnits, settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm,
+                AssetBalance.normalizeAsset(quoteAsset), AssetBalance.normalizeAsset(settleAsset), notionalMultiplierUnits, priceTickUnits, settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm,
                 expiryEpochMillis, optionType, strikePriceTicks, Objects.requireNonNull(instrumentStatus, "instrumentStatus"), marketOrderEnabled, postOnlyEnabled,
                 reduceOnlyEnabled, supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits, orderProtection);
         this.maintenance = Objects.requireNonNull(maintenance, "maintenance");
         validate();
     }
-    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
-            long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
+    public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, OptionType optionType, long strikePriceTicks) {
         this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
                 settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType, strikePriceTicks, CoreInstrumentMaintenance.TRADING);
@@ -119,9 +105,7 @@ public final class CoreInstrument {
         if (status != InstrumentStatus.TRADING && !(status == InstrumentStatus.SETTLING && reduceOnly)) {
             throw new CoreStateRejectedException("INSTRUMENT_NOT_TRADING", "instrument status does not allow this order");
         }
-        if (reduceOnly && contractType().productLine() == ProductLine.SPOT) {
-            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "spot assets do not support reduce-only orders");
-        }
+        if (reduceOnly && contractType().productLine() == ProductLine.SPOT) { throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "spot assets do not support reduce-only orders"); }
         var mode = maintenance().mode();
         if (mode != com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.TRADING
                 && !(mode == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.REDUCE_ONLY && reduceOnly)) {
@@ -151,13 +135,10 @@ public final class CoreInstrument {
     }
     private void validate() {
         Configuration configuration = this.configuration;
-        if (configuration.baseAsset().equals(configuration.quoteAsset())) {
-            throw new CoreStateRejectedException("INVALID_COMMAND", "base and quote assets must differ");
-        }
+        if (configuration.baseAsset().equals(configuration.quoteAsset())) { throw new CoreStateRejectedException("INVALID_COMMAND", "base and quote assets must differ"); }
         if (configuration.notionalMultiplierUnits() <= 0 || configuration.priceTickUnits() <= 0 || configuration.quantityStepUnits() <= 0
                 || configuration.settleScaleUnits() <= 0 || configuration.instrumentStatus() == null || configuration.supportedOrderTypeMask() <= 0
-                || (configuration.supportedOrderTypeMask() & ~0b11) != 0 || configuration.supportedTimeInForceMask() <= 0
-                || (configuration.supportedTimeInForceMask() & ~0b1111) != 0) {
+                || (configuration.supportedOrderTypeMask() & ~0b11) != 0 || configuration.supportedTimeInForceMask() <= 0 || (configuration.supportedTimeInForceMask() & ~0b1111) != 0) {
             throw new IllegalArgumentException("invalid instrument");
         }
         CoreGuards.rejectIf(configuration.contractType().isDelivery() && configuration.expiryEpochMillis() <= 0, "delivery instrument requires expiry time");
@@ -175,34 +156,26 @@ public final class CoreInstrument {
     @Override public int hashCode() { return Objects.hash(instrumentId, configuration); }
     @Override public String toString() {
         Configuration current = configuration;
-        return "CoreInstrument[instrumentId=" + instrumentId + ", contractType=" + current.contractType()
-                + ", baseAsset=" + current.baseAsset() + ", quoteAsset=" + current.quoteAsset()
+        return "CoreInstrument[instrumentId=" + instrumentId + ", contractType=" + current.contractType() + ", baseAsset=" + current.baseAsset() + ", quoteAsset=" + current.quoteAsset()
                 + ", settleAsset=" + current.settleAsset() + ", maintenance=" + maintenance + ']';
     }
     public static CoreInstrument from(ProductLine productLine, RegisterInstrumentCommand command) {
         ContractType contractType = ContractType.valueOf(productLine.contractTypeCode());
         OptionType optionType = null;
         if (contractType.isOption()) {
-            if (command.optionTypeCode() < 0 || command.optionTypeCode() >= OptionType.values().length) {
-                throw new CoreStateRejectedException("INVALID_OPTION_TYPE", "option type code is unknown");
-            }
+            if (command.optionTypeCode() < 0 || command.optionTypeCode() >= OptionType.values().length) { throw new CoreStateRejectedException("INVALID_OPTION_TYPE", "option type code is unknown"); }
             optionType = OptionType.values()[command.optionTypeCode()];
         }
         return new CoreInstrument(command.instrumentId(), contractType, command.baseAsset(), command.quoteAsset(), command.settleAsset(),
-                command.notionalMultiplierUnits(), command.priceTickUnits(), command.settleScaleUnits(),
-                command.riskLimits(), command.makerFeeRatePpm(), command.takerFeeRatePpm(), command.expiryEpochMillis(),
-                optionType, command.strikePriceTicks(), CoreInstrumentMaintenance.TRADING,
-                InstrumentStatus.values()[command.instrumentStatusCode()], command.marketOrderEnabled(),
-                command.postOnlyEnabled(), command.reduceOnlyEnabled(), command.supportedOrderTypeMask(),
-                command.supportedTimeInForceMask(), command.quantityStepUnits(), command.orderProtection());
+                command.notionalMultiplierUnits(), command.priceTickUnits(), command.settleScaleUnits(), command.riskLimits(), command.makerFeeRatePpm(), command.takerFeeRatePpm(), command.expiryEpochMillis(),
+                optionType, command.strikePriceTicks(), CoreInstrumentMaintenance.TRADING, InstrumentStatus.values()[command.instrumentStatusCode()], command.marketOrderEnabled(),
+                command.postOnlyEnabled(), command.reduceOnlyEnabled(), command.supportedOrderTypeMask(), command.supportedTimeInForceMask(), command.quantityStepUnits(), command.orderProtection());
     }
 
     /** 一整版不可变的合约、费率、风险及订单开关配置。 */
-    public record Configuration(ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
-            long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
+    public record Configuration(ContractType contractType, String baseAsset, String quoteAsset, String settleAsset, long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
-            OptionType optionType, long strikePriceTicks, InstrumentStatus instrumentStatus, boolean marketOrderEnabled,
-            boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask,
+            OptionType optionType, long strikePriceTicks, InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled, boolean reduceOnlyEnabled, int supportedOrderTypeMask,
             int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
         public Configuration {
             Objects.requireNonNull(contractType, "contractType");

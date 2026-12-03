@@ -24,8 +24,7 @@ public final class GatewayOpenApiProperties {
         }
         public String externalSymbol(String instrumentId, ProductLine line) {
             String prefix = line.name() + ":";
-            return symbolAliases.entrySet().stream().filter(e -> e.getKey().startsWith(prefix) && e.getValue().equals(instrumentId))
-                    .map(e -> e.getKey().substring(prefix.length()))
+            return symbolAliases.entrySet().stream().filter(e -> e.getKey().startsWith(prefix) && e.getValue().equals(instrumentId)).map(e -> e.getKey().substring(prefix.length()))
                     .findFirst().orElseThrow(() -> new IllegalArgumentException("external symbol alias is not configured"));
         }
         public GatewayProperties.SymbolScale scale(String symbol) {

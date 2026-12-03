@@ -33,8 +33,6 @@ public final class OrderMarginMath {
     }
     private static BigInteger big(long value) { return BigInteger.valueOf(value); }
     private static long boundedSlippagePpm(long marketMaxSlippagePpm) { return Math.max(0L, Math.min(MAX_MARKET_SLIPPAGE_PPM, marketMaxSlippagePpm)); }
-    private static void requireFreshMarkTicks(Long markPriceTicks) {
-        Guards.rejectIf(markPriceTicks == null || markPriceTicks <= 0, "fresh mark price ticks are required");
-    }
+    private static void requireFreshMarkTicks(Long markPriceTicks) { Guards.rejectIf(markPriceTicks == null || markPriceTicks <= 0, "fresh mark price ticks are required"); }
     private static void requirePositive(long value, String name) { Guards.rejectIf(value <= 0, name + " must be positive"); }
 }

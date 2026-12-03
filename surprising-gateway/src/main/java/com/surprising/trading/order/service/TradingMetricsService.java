@@ -19,8 +19,7 @@ public class TradingMetricsService {
     public ObjectNode require(ProductLine product, int window, int limit) {
         var row = repository.find(product, window).orElseThrow(() -> new ReadViewUnavailableException("TRADING_METRICS_INITIALIZING"));
         long now = System.currentTimeMillis();
-        if (row.generatedAtEpochMs() > now + 1000 || now - row.generatedAtEpochMs() > 180000)
-            throw new ReadViewUnavailableException("TRADING_METRICS_STALE");
+        if (row.generatedAtEpochMs() > now + 1000 || now - row.generatedAtEpochMs() > 180000) throw new ReadViewUnavailableException("TRADING_METRICS_STALE");
         try {
             var data = (ObjectNode) json.readTree(row.metricsJson());
             if (!"committed-trading-v1".equals(data.path("schema").asText()) || !product.name().equals(data.path("productLine").asText())
@@ -38,9 +37,7 @@ public class TradingMetricsService {
             data.put("limit", limit);
             data.put("dataAgeMs", Math.max(0, now - row.generatedAtEpochMs()));
             return data;
-        } catch (RuntimeException invalid) {
-            throw new ReadViewUnavailableException("TRADING_METRICS_INVALID", invalid);
-        }
+        } catch (RuntimeException invalid) { throw new ReadViewUnavailableException("TRADING_METRICS_INVALID", invalid); }
     }
     private ArrayNode first(ArrayNode source, int limit) {
         var result = json.createArrayNode();

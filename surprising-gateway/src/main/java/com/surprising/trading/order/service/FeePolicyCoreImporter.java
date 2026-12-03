@@ -14,8 +14,7 @@ public final class FeePolicyCoreImporter {
     public void importPolicy(FeeScheduleResponse policy) {
         long revision = policy.updatedAt().toEpochMilli();
         UpsertFeePolicyCommand command = new UpsertFeePolicyCommand(policy.feeScheduleId(), revision, policy.userId(), policy.instrumentId(),
-                policy.makerFeeRatePpm(), policy.takerFeeRatePpm(), sourcePriority(policy.sourceType()),
-                policy.status() == FeeScheduleStatus.ACTIVE, policy.effectiveTime().toEpochMilli(),
+                policy.makerFeeRatePpm(), policy.takerFeeRatePpm(), sourcePriority(policy.sourceType()), policy.status() == FeeScheduleStatus.ACTIVE, policy.effectiveTime().toEpochMilli(),
                 policy.expireTime() == null ? 0 : policy.expireTime().toEpochMilli());
         // Policy ID + revision provide durable idempotency in Core. A command identity
         // must be new for each startup/import attempt: old command outcomes can expire

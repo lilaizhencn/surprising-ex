@@ -9,21 +9,16 @@ import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
 import com.surprising.aeron.support.ingress.*;
 import com.surprising.product.api.ProductLine;
-import io.aeron.ExclusivePublication;
-import io.aeron.Image;
-import io.aeron.Publication;
+import io.aeron.*;
 import io.aeron.cluster.codecs.CloseReason;
-import io.aeron.cluster.service.ClientSession;
-import io.aeron.cluster.service.Cluster;
-import io.aeron.cluster.service.ClusteredService;
+import io.aeron.cluster.service.*;
 import io.aeron.logbuffer.Header;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongConsumer;
 import org.agrona.DirectBuffer;
 import org.agrona.concurrent.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -55,8 +50,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         this(topology.productLine(), egress, affinity, laneTopology, configuration, realtimeConfiguration, roleChangeListeners, exportConfiguration);
     }
     public AeronTradingClusterService(ClusterTopology topology, ClusterServiceEgress egress, TradingCpuAffinity affinity,
-            LaneTopology laneTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration,
-            List<ClusterRoleChangeListener> roleChangeListeners) {
+            LaneTopology laneTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration, List<ClusterRoleChangeListener> roleChangeListeners) {
         this(topology.productLine(), egress, affinity, laneTopology, configuration, realtimeConfiguration, roleChangeListeners, null);
     }
     public AeronTradingClusterService(ClusterTopology topology, ClusterServiceEgress egress, TradingCpuAffinity affinity,
@@ -67,15 +61,12 @@ public final class AeronTradingClusterService implements ClusteredService {
             TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration) {
         this(productLine, egress, affinity, laneTopology, configuration, realtimeConfiguration, null, null);
     }
-    public AeronTradingClusterService(ProductLine productLine, ClusterServiceEgress egress,
-            TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration,
+    public AeronTradingClusterService(ProductLine productLine, ClusterServiceEgress egress, TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration, List<ClusterRoleChangeListener> roleChangeListeners) {
         this(productLine, egress, affinity, laneTopology, configuration, realtimeConfiguration, roleChangeListeners, null);
     }
-    public AeronTradingClusterService(ProductLine productLine, ClusterServiceEgress egress,
-            TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration,
-            RealtimeConfiguration realtimeConfiguration, List<ClusterRoleChangeListener> roleChangeListeners,
-            com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
+    public AeronTradingClusterService(ProductLine productLine, ClusterServiceEgress egress, TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration,
+            RealtimeConfiguration realtimeConfiguration, List<ClusterRoleChangeListener> roleChangeListeners, com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
         this.affinityConfiguration = java.util.Objects.requireNonNull(affinity);
         this.egress = java.util.Objects.requireNonNull(egress);
         this.snapshotTimeoutNanos = TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds());

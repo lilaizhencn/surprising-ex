@@ -5,8 +5,8 @@ import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.TelegramInlineKeyboardMarkup;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
@@ -14,8 +14,7 @@ import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -45,8 +44,7 @@ public class TelegramPositionHandler {
             for (PositionResponse p : active) {
                 BigDecimal qty = BigDecimal.valueOf(Math.abs(p.signedQuantitySteps())).movePointLeft(4);
                 BigDecimal entry = BigDecimal.valueOf(p.entryPriceTicks()).movePointLeft(2);
-                sb.append("<b>#").append(idx++).append(" ").append(p.instrumentId()).append("</b> (")
-                        .append(p.signedQuantitySteps() > 0 ? "🟢 做多 (LONG)" : "🔴 做空 (SHORT)").append(")\n")
+                sb.append("<b>#").append(idx++).append(" ").append(p.instrumentId()).append("</b> (").append(p.signedQuantitySteps() > 0 ? "🟢 做多 (LONG)" : "🔴 做空 (SHORT)").append(")\n")
                         .append("• 模式: <code>").append(p.marginMode()).append("</code>\n").append("• 持仓数量: <code>").append(qf.format(qty)).append("</code>\n")
                         .append("• 开仓均价: <code>$").append(pf.format(entry)).append("</code>\n")
                         .append("• 开仓名义价值: <code>$").append(pf.format(qty.multiply(entry))).append("</code>\n").append("────────────────────────────\n");
@@ -70,8 +68,7 @@ public class TelegramPositionHandler {
                 ⚡ <b>操作类型:</b> <b>%s</b>
 
                 <i>点击确认后，系统将立即以撮合市价撮合成交，请核对后确认。</i>""".formatted(DIV_LONG, instrumentId, marginModeStr, actionName);
-        botClient.editMessageText(chatId, messageId, text, singleRowKb(
-                cb("✅ 确认平仓", "pos:do_close:" + instrumentId + ":" + marginModeStr + ":" + pct), cb("❌ 取消返回", "menu:positions")));
+        botClient.editMessageText(chatId, messageId, text, singleRowKb(cb("✅ 确认平仓", "pos:do_close:" + instrumentId + ":" + marginModeStr + ":" + pct), cb("❌ 取消返回", "menu:positions")));
     }
 
     public void executeClosePosition(long chatId, long messageId, TelegramUser tgUser, String instrumentId, String marginModeStr, String percent) {
@@ -98,8 +95,7 @@ public class TelegramPositionHandler {
                     状态: 🟢 撮合核心已受理成交""".formatted(DIV_LONG, instrumentId, "50".equals(percent) ? "平半仓 (50%)" : "市价全平 (100%)", clientOrderId);
             botClient.editMessageText(chatId, messageId, text, kb(row(cb("📈 查看最新持仓", "menu:positions")), row(backMain())));
         } else {
-            botClient.editMessageText(chatId, messageId, "❌ <b>平仓未完成:</b> " + errMsg(errorMsg, "未找到对应活跃仓位或交易核心暂不可用。") + "\n\n请核对仓位状态后重试。",
-                    kb(row(cb("📈 返回持仓", "menu:positions")), row(backMain())));
+            botClient.editMessageText(chatId, messageId, "❌ <b>平仓未完成:</b> " + errMsg(errorMsg, "未找到对应活跃仓位或交易核心暂不可用。") + "\n\n请核对仓位状态后重试。", kb(row(cb("📈 返回持仓", "menu:positions")), row(backMain())));
         }
     }
     private List<PositionResponse> loadActivePositions(long userId, ProductLine line) {

@@ -37,12 +37,10 @@ public class InstrumentService {
     }
     @Autowired
     public InstrumentService(InstrumentStorageService storageService, InstrumentValidator instrumentValidator,
-                             InstrumentProperties properties, InstrumentOutboxService outboxService, MarketSummaryService marketSummaries,
-                             ApplicationEventPublisher eventPublisher) {
+                             InstrumentProperties properties, InstrumentOutboxService outboxService, MarketSummaryService marketSummaries, ApplicationEventPublisher eventPublisher) {
         this(storageService, instrumentValidator, properties, outboxService, marketSummaries, eventPublisher, System::nanoTime);
     }
-    InstrumentService(InstrumentStorageService storageService, InstrumentValidator instrumentValidator,
-                      InstrumentProperties properties, InstrumentOutboxService outboxService,
+    InstrumentService(InstrumentStorageService storageService, InstrumentValidator instrumentValidator, InstrumentProperties properties, InstrumentOutboxService outboxService,
                       MarketSummaryService marketSummaries, ApplicationEventPublisher eventPublisher, java.util.function.LongSupplier nanoTime) {
         this.nanoTime = nanoTime;
         this.storageService = storageService;
@@ -58,8 +56,7 @@ public class InstrumentService {
     }
     public InstrumentResponse latest(int instrumentId, ProductLine productLine) {
         Guards.rejectIf(instrumentId <= 0 || productLine == null, "productLine and positive instrumentId are required");
-        var value = storageService.latest(instrumentId, productLine)
-                .orElseThrow(() -> new InstrumentOperationException(NOT_FOUND, "instrument not found for productLine: " + productLine + ":" + instrumentId));
+        var value = storageService.latest(instrumentId, productLine).orElseThrow(() -> new InstrumentOperationException(NOT_FOUND, "instrument not found for productLine: " + productLine + ":" + instrumentId));
         Guards.rejectStateIf(value.contractType().productLine() != productLine || value.instrumentId() != instrumentId, "instrument product current mismatch");
         return value;
     }
@@ -75,8 +72,7 @@ public class InstrumentService {
         var visible = allVisible.stream().filter(row -> type == null || row.instrumentType() == type).filter(row -> status == null || row.status() == status)
                 .sorted(Comparator.comparing(InstrumentResponse::symbol)).toList();
         var response = new InstrumentQueryResponse(visible.size(), visible);
-        var summaries = includeSummary ? marketSummaries.summaries(line,
-                allVisible.stream().map(InstrumentResponse::instrumentId).distinct().sorted().toList(), Instant.now())
+        var summaries = includeSummary ? marketSummaries.summaries(line, allVisible.stream().map(InstrumentResponse::instrumentId).distinct().sorted().toList(), Instant.now())
                 : java.util.Map.<Integer, com.surprising.instrument.provider.model.MarketSummaryRows.Summary>of();
         return new InstrumentCatalog(response, summaries);
     }
@@ -94,9 +90,7 @@ public class InstrumentService {
     }
     public Map<String, Long> assetScales() {
         long now = nanoTime.getAsLong();
-        for (CatalogSnapshot snapshot : catalogSnapshots.values()) {
-            if (now - snapshot.checkedAt() < CONFIG_RECHECK_NANOS) return snapshot.response().assetScales();
-        }
+        for (CatalogSnapshot snapshot : catalogSnapshots.values()) { if (now - snapshot.checkedAt() < CONFIG_RECHECK_NANOS) return snapshot.response().assetScales(); }
         return snapshot(ProductLine.SPOT).assetScales();
     }
     public InstrumentQueryResponse list(ProductLine productLine, InstrumentType type, InstrumentStatus status) {
@@ -129,9 +123,7 @@ public class InstrumentService {
             var response = new InstrumentSnapshotResponse(productLine, sequence, rows, scales);
             catalogSnapshots.put(productLine, new CatalogSnapshot(configuration.version(), response, now));
             return response;
-        } finally {
-            snapshotLock.unlock();
-        }
+        } finally { snapshotLock.unlock(); }
     }
 
     /** 本节点配置事务提交后失效；其他节点每五秒核对持久版本。 */
@@ -145,24 +137,20 @@ public class InstrumentService {
         var page = storageService.listPage(productLine, type, status, query);
         return new InstrumentQueryResponse(page.instruments().size(), page.instruments(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    public java.util.List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(
-            int instrumentId,ProductLine line,long beforeId,int limit) {
+    public java.util.List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(int instrumentId,ProductLine line,long beforeId,int limit) {
         return storageService.changes(line,instrumentId,beforeId,limit);
     }
-    @Transactional
-    public InstrumentResponse upsert(InstrumentUpsertRequest request) {
+    @Transactional public InstrumentResponse upsert(InstrumentUpsertRequest request) {
         // 内部配置安装入口不经过HTTP；先验证配置表示，再由业务规则校验金融/产品约束。
         com.surprising.instrument.provider.utils.InstrumentConfigurationFormats.validate(request);
         return upsert(request, InstrumentEventType.UPSERTED);
     }
-    @Transactional
-    public InstrumentResponse upsert(InstrumentUpsertRequest request,String operator,String reason) {
+    @Transactional public InstrumentResponse upsert(InstrumentUpsertRequest request,String operator,String reason) {
         return upsert(request,InstrumentEventType.UPSERTED,operator,reason);
     }
 
     /** Admin edits hold the row lock until the new configuration and audit are committed. */
-    @Transactional
-    public InstrumentResponse edit(InstrumentUpsertRequest request, String operator, String reason, long expectedChangeId) {
+    @Transactional public InstrumentResponse edit(InstrumentUpsertRequest request, String operator, String reason, long expectedChangeId) {
         instrumentValidator.validate(request);
         requireEditVersion(request.instrumentId(), request.contractType().productLine(), expectedChangeId);
         return upsert(request, InstrumentEventType.UPSERTED, operator, reason);
@@ -178,21 +166,17 @@ public class InstrumentService {
         if (expectedChangeId <= 0 || latest(instrumentId, line).lastChangeId() != expectedChangeId)
             throw new InstrumentOperationException(CONFLICT, "合约配置已更新，请重新加载后检查修改；本次修改未保存");
     }
-    private InstrumentResponse upsert(InstrumentUpsertRequest request, InstrumentEventType eventType) {
-        return upsert(request,eventType,"SYSTEM:INSTRUMENT",eventType.name());
-    }
+    private InstrumentResponse upsert(InstrumentUpsertRequest request, InstrumentEventType eventType) { return upsert(request,eventType,"SYSTEM:INSTRUMENT",eventType.name()); }
     private InstrumentResponse upsert(InstrumentUpsertRequest request,InstrumentEventType eventType,String operator,String reason) {
         instrumentValidator.validate(request);
         InstrumentResponse response=storageService.save(normalizeSymbol(request.symbol()),request,operator,reason,Instant.now());
         publish(response,eventType);
         return response;
     }
-    @Transactional
-    public InstrumentResponse updateStatus(int instrumentId, ProductLine productLine, InstrumentStatus status) {
+    @Transactional public InstrumentResponse updateStatus(int instrumentId, ProductLine productLine, InstrumentStatus status) {
         return updateStatus(instrumentId,productLine,status,"SYSTEM:LIFECYCLE","Lifecycle state update");
     }
-    @Transactional
-    public InstrumentResponse updateStatus(int instrumentId,ProductLine productLine,InstrumentStatus status,String operator,String reason) {
+    @Transactional public InstrumentResponse updateStatus(int instrumentId,ProductLine productLine,InstrumentStatus status,String operator,String reason) {
         InstrumentResponse current = latest(instrumentId, productLine);
         storageService.lockForUpdate(current.instrumentId(), current.contractType().productLine());
         current = latest(instrumentId, productLine);
@@ -200,16 +184,12 @@ public class InstrumentService {
                 current.instrumentId(), current.symbol(), current.instrumentType(), current.contractType(), current.baseAssetId(), current.quoteAssetId(), current.settleAssetId(), current.contractMultiplierPpm(), current.contractValueAssetId(),
                 current.priceTickUnits(), current.quantityStepUnits(), current.minQuantitySteps(), current.maxQuantitySteps(),
                 current.minNotionalUnits(), current.maxNotionalUnits(), current.notionalMultiplierUnits(), current.pricePrecision(), current.quantityPrecision(),
-                current.supportedOrderTypes(), current.supportedTimeInForce(), current.postOnlyEnabled(),
-                current.reduceOnlyEnabled(), current.marketOrderEnabled(), current.maxLeveragePpm(),
-                current.initialMarginRatePpm(), current.maintenanceMarginRatePpm(), current.makerFeeRatePpm(),
-                current.takerFeeRatePpm(), current.maxPositionNotionalUnits(),
+                current.supportedOrderTypes(), current.supportedTimeInForce(), current.postOnlyEnabled(), current.reduceOnlyEnabled(), current.marketOrderEnabled(), current.maxLeveragePpm(),
+                current.initialMarginRatePpm(), current.maintenanceMarginRatePpm(), current.makerFeeRatePpm(), current.takerFeeRatePpm(), current.maxPositionNotionalUnits(),
                 current.userOpenInterestLimitRatePpm(), current.userOpenInterestLimitFloorUnits(), current.fundingIntervalHours(),
-                current.interestRatePpm(), current.fundingRateCapPpm(), current.fundingRateFloorPpm(),
-                current.impactNotionalUnits(), current.minValidIndexSources(), current.expiryTime(),
+                current.interestRatePpm(), current.fundingRateCapPpm(), current.fundingRateFloorPpm(), current.impactNotionalUnits(), current.minValidIndexSources(), current.expiryTime(),
                 current.deliveryTime(), current.underlyingInstrumentId(), current.underlyingProductLine(), current.strikePriceUnits(),
-                current.optionType(), current.optionExerciseStyle(), current.settlementMethod(), status, Instant.now(),
-                current.riskLimitBrackets(), current.indexSources());
+                current.optionType(), current.optionExerciseStyle(), current.settlementMethod(), status, Instant.now(), current.riskLimitBrackets(), current.indexSources());
         // 这里校验的是数据库重建出的完整配置，防止状态变更传播损坏的持久化配置。
         com.surprising.instrument.provider.utils.InstrumentConfigurationFormats.validate(request);
         return upsert(request, InstrumentEventType.STATUS_CHANGED,operator,reason);
@@ -228,12 +208,10 @@ public class InstrumentService {
             }
         }
     }
-    @Transactional
-    public void publishProductLifecycleEvent(InstrumentResponse response) { throw new IllegalStateException("生命周期事件必须由结算价确认入口发布"); }
+    @Transactional public void publishProductLifecycleEvent(InstrumentResponse response) { throw new IllegalStateException("生命周期事件必须由结算价确认入口发布"); }
 
     /** 只有带不可变结算价的入口才能发布到期结算事件。 */
-    @Transactional
-    public void publishProductLifecycleEvent(InstrumentResponse response, long settlementPriceTicks, long underlyingSettlementPriceUnits) {
+    @Transactional public void publishProductLifecycleEvent(InstrumentResponse response, long settlementPriceTicks, long underlyingSettlementPriceUnits) {
         Instant eventTime = Instant.now();
         if (response.instrumentType() == InstrumentType.DELIVERY) {
             outboxService.enqueue("INSTRUMENT", response.lastChangeId(), response.contractType().productLine().name(),
@@ -243,27 +221,22 @@ public class InstrumentService {
             return;
         }
         if (response.instrumentType() == InstrumentType.OPTION) {
-            outboxService.enqueue("INSTRUMENT", response.lastChangeId(), response.contractType().productLine().name(),
-                    Integer.toString(response.instrumentId()), "OPTION_EXERCISE", new OptionExerciseEvent(
-                    Integer.toString(response.instrumentId()), response.changeId(),
-                    response.underlyingInstrumentId(), response.underlyingProductLine(), response.strikePriceUnits(),
+            outboxService.enqueue("INSTRUMENT", response.lastChangeId(), response.contractType().productLine().name(), Integer.toString(response.instrumentId()), "OPTION_EXERCISE", new OptionExerciseEvent(
+                    Integer.toString(response.instrumentId()), response.changeId(), response.underlyingInstrumentId(), response.underlyingProductLine(), response.strikePriceUnits(),
                     underlyingSettlementPriceUnits, optionCashSettlementUnitsPerContract(response, underlyingSettlementPriceUnits),
-                    response.optionType(), response.optionExerciseStyle(), response.expiryTime(), response.deliveryTime(),
-                    response.settlementMethod(), response.status(), eventTime, response), eventTime);
+                    response.optionType(), response.optionExerciseStyle(), response.expiryTime(), response.deliveryTime(), response.settlementMethod(), response.status(), eventTime, response), eventTime);
         }
     }
 
     /**
      * 关闭到期品种时，把状态变更和产品结算事件写入同一个数据库事务。
      */
-    @Transactional
-    public InstrumentResponse closeForSettlement(int instrumentId) { throw new IllegalStateException("关闭到期合约前必须确认结算价"); }
+    @Transactional public InstrumentResponse closeForSettlement(int instrumentId) { throw new IllegalStateException("关闭到期合约前必须确认结算价"); }
     @Transactional
     public InstrumentResponse closeForSettlement(int instrumentId, ProductLine productLine, long settlementPriceTicks, long underlyingSettlementPriceUnits) {
         return closeForSettlement(instrumentId,productLine,settlementPriceTicks,underlyingSettlementPriceUnits,"SYSTEM:LIFECYCLE","Confirm settlement");
     }
-    @Transactional
-    public InstrumentResponse closeForSettlement(int instrumentId, ProductLine productLine, long settlementPriceTicks,
+    @Transactional public InstrumentResponse closeForSettlement(int instrumentId, ProductLine productLine, long settlementPriceTicks,
             long underlyingSettlementPriceUnits, String operator, String reason) {
         Guards.rejectIf(productLine == null || (!productLine.isDeliveryProduct() && productLine != ProductLine.OPTION), "交割或行权必须指定到期产品线");
         InstrumentResponse current = latest(instrumentId, productLine);

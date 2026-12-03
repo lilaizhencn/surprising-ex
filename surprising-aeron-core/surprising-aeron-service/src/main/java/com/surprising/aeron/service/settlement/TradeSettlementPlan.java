@@ -63,17 +63,14 @@ public final class TradeSettlementPlan {
     }
     void buildDirectNative(long sequence, Order taker, CoreInstrument instrument, exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
-        buildDirectNative(sequence, taker.orderId(), taker.userId(), taker.side(), taker.symbolId(),
-                taker.instrument(), taker.remainingQuantitySteps(), taker, result, accountBook);
+        buildDirectNative(sequence, taker.orderId(), taker.userId(), taker.side(), taker.symbolId(), taker.instrument(), taker.remainingQuantitySteps(), taker, result, accountBook);
     }
-    void buildDirectNative(long sequence, long userId, ResolvedPlaceOrder taker, CoreInstrument instrument,
-                           exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
+    void buildDirectNative(long sequence, long userId, ResolvedPlaceOrder taker, CoreInstrument instrument, exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(userId <= 0 || taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
         buildDirectNative(sequence, taker.orderId(), userId, taker.side(), taker.symbolId(), taker.instrument(), taker.quantitySteps(), null, result, accountBook);
     }
     private void buildDirectNative(long sequence, long orderId, long userId, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, int symbolId,
-                                   CoreInstrument takerInstrument, long remainingQuantity, Order taker,
-                                   exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
+                                   CoreInstrument takerInstrument, long remainingQuantity, Order taker, exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         clearReferences();
         coreSequence = sequence; admittedTaker = taker;
         directTakerSide = side; directTakerSymbolId = symbolId; directTakerInstrument = takerInstrument;
@@ -237,8 +234,7 @@ public final class TradeSettlementPlan {
         laneEventsIndexed = true;
         if (makerLaneHeads == null || makerLaneHeads.length != accountBook.topology().accountLaneCount())
             makerLaneHeads = new int[accountBook.topology().accountLaneCount()];
-        if (makerLaneNext == null || makerLaneNext.length < matcherEvents.size())
-            makerLaneNext = new int[matcherEvents.size()];
+        if (makerLaneNext == null || makerLaneNext.length < matcherEvents.size()) makerLaneNext = new int[matcherEvents.size()];
         java.util.Arrays.fill(makerLaneHeads, -1);
         for (int index = matcherEvents.size() - 1; index >= 0; index--) {
             MatcherEvent event = matcherEvents.get(index);

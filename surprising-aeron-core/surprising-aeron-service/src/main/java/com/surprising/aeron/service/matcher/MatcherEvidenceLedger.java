@@ -52,9 +52,7 @@ final class MatcherEvidenceLedger {
         LONGS.setRelease(issuedSequences, offset, next);
         return next;
     }
-    void recordControlNative(int shardId, long nativeSequence) {
-        advanceStrictly(shardNativeSequences, index(shardId), nativeSequence, "matcher shard native sequence is not strictly increasing");
-    }
+    void recordControlNative(int shardId, long nativeSequence) { advanceStrictly(shardNativeSequences, index(shardId), nativeSequence, "matcher shard native sequence is not strictly increasing"); }
     OrderMatchingResult.Control bindControl(long coreSequence, UUID commandId, long sequence, OrderMatchingResult.Control result) {
         CoreGuards.rejectIf(commandId == null || result == null, "matcher evidence is required");
         advanceStrictly(shardSequences, index(-1), sequence, "matcher shard sequence is not strictly increasing");
@@ -65,9 +63,7 @@ final class MatcherEvidenceLedger {
         CoreGuards.rejectIf(result == null || target == null, "native matcher publication is required");
         int matcherIndex = index(matcherShardId);
         long nativeSequence = result.sequence();
-        if (nativeSequence > 0) {
-            advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence, "matcher shard native sequence is not strictly increasing");
-        }
+        if (nativeSequence > 0) { advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence, "matcher shard native sequence is not strictly increasing"); }
         advanceStrictly(shardSequences, matcherIndex, sequence, "matcher shard sequence is not strictly increasing");
         target.publishDirectNativeResult(result, coreSequence, commandIdMsb, commandIdLsb, orderId, sequence, matcherShardId);
         return result;
@@ -76,9 +72,7 @@ final class MatcherEvidenceLedger {
             long sequence, int matcherShardId, int nativeMatcherShardId, MatcherResult cancellation, MatcherResult result, TradeSettlement target) {
         CoreGuards.rejectIf(cancellation == null || result == null || target == null, "native matcher replacement publication is required");
         long nativeSequence = result.sequence();
-        if (nativeSequence > 0) {
-            advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence, "matcher shard native sequence is not strictly increasing");
-        }
+        if (nativeSequence > 0) { advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence, "matcher shard native sequence is not strictly increasing"); }
         advanceStrictly(shardSequences, index(matcherShardId), sequence, "matcher shard sequence is not strictly increasing");
         target.publishDirectNativeReplacement(cancellation, result, coreSequence, commandIdMsb, commandIdLsb, orderId, sequence, matcherShardId);
         return result;
@@ -87,15 +81,12 @@ final class MatcherEvidenceLedger {
             long sequence, int matcherShardId, int nativeMatcherShardId, MatcherResult result, int index, TradeSettlement target) {
         CoreGuards.rejectIf(result == null || target == null, "native matcher batch publication is required");
         long nativeSequence = result.sequence();
-        if (nativeSequence > 0) {
-            advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence, "matcher shard native sequence is not strictly increasing");
-        }
+        if (nativeSequence > 0) { advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence, "matcher shard native sequence is not strictly increasing"); }
         advanceStrictly(shardSequences, index(matcherShardId), sequence, "matcher shard sequence is not strictly increasing");
         target.publishDirectNativeBatchItem(result, index, coreSequence, commandIdMsb, commandIdLsb, orderId, sequence, matcherShardId);
         return result;
     }
-    void publishRejection(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
-            long sequence, int matcherShardId, String resultCode, TradeSettlement target) {
+    void publishRejection(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId, long sequence, int matcherShardId, String resultCode, TradeSettlement target) {
         CoreGuards.rejectIf(CoreGuards.isBlank(resultCode) || target == null, "matcher rejection publication is required");
         advanceStrictly(shardSequences, index(matcherShardId), sequence, "matcher shard sequence is not strictly increasing");
         target.publishDirectRejection(resultCode, coreSequence, commandIdMsb, commandIdLsb, orderId, sequence, matcherShardId);

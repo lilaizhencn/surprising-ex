@@ -29,8 +29,7 @@ public final class OrderFundsReservation {
     private boolean mutable;
     private boolean orderSlot;
     private boolean publicationSlot;
-    public OrderFundsReservation(long orderId, long userId, int symbolId, ReservationKind kind, int assetId, long totalReservedUnits,
-                              long releasedUnits, long consumedUnits, long orderQuantitySteps) {
+    public OrderFundsReservation(long orderId, long userId, int symbolId, ReservationKind kind, int assetId, long totalReservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
         validate(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
         this.orderId = orderId; this.userId = userId; this.symbolId = symbolId;
         this.kind = kind; this.assetId = assetId;
@@ -38,15 +37,13 @@ public final class OrderFundsReservation {
         this.consumedUnits = consumedUnits; this.orderQuantitySteps = orderQuantitySteps;
         this.mutable = true;
     }
-    private static void validate(long orderId, long userId, int symbolId, ReservationKind kind,
-                                 int assetId, long totalReservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
+    private static void validate(long orderId, long userId, int symbolId, ReservationKind kind, int assetId, long totalReservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
         if (orderId <= 0 || userId <= 0 || symbolId < 0 || kind == null || assetId < 0 || totalReservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0
                 || Math.addExact(releasedUnits, consumedUnits) > totalReservedUnits || orderQuantitySteps <= 0) {
             throw new IllegalArgumentException("invalid runtime reservation");
         }
     }
-    public static OrderFundsReservation prepareForOrderSlot(OrderFundsReservation target, long orderId, long userId,
-            int symbolId, ReservationKind kind, int assetId, long reservedUnits, long quantitySteps) {
+    public static OrderFundsReservation prepareForOrderSlot(OrderFundsReservation target, long orderId, long userId, int symbolId, ReservationKind kind, int assetId, long reservedUnits, long quantitySteps) {
         validate(orderId, userId, symbolId, kind, assetId, reservedUnits, 0, 0, quantitySteps);
         if (target == null) {
             target = new OrderFundsReservation(orderId, userId, symbolId, kind, assetId, reservedUnits, 0, 0, quantitySteps);
@@ -62,8 +59,7 @@ public final class OrderFundsReservation {
     }
     public long reservedUnits() { return Math.subtractExact(totalReservedUnits, Math.addExact(releasedUnits, consumedUnits)); }
     public OrderFundsReservation snapshot() {
-        OrderFundsReservation copy = new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
-                totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
+        OrderFundsReservation copy = new OrderFundsReservation(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
         copy.mutable = false;
         return copy;
     }
@@ -86,8 +82,7 @@ public final class OrderFundsReservation {
         kind = null;
     }
     public OrderFundsReservation laneValue() {
-        return mutable ? this : new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
-                totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
+        return mutable ? this : new OrderFundsReservation(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
     }
     public OrderFundsReservation publicationValue() { return mutable ? snapshot() : this; }
     public void releaseInPlace(long units) {
@@ -101,8 +96,7 @@ public final class OrderFundsReservation {
     public OrderFundsReservation release(long units) {
         CoreGuards.rejectIf(units < 0 || units > reservedUnits(), "invalid runtime release");
         if (units == 0) return this;
-        return new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
-                totalReservedUnits, Math.addExact(releasedUnits, units), consumedUnits, orderQuantitySteps);
+        return new OrderFundsReservation(orderId, userId, symbolId, kind, assetId, totalReservedUnits, Math.addExact(releasedUnits, units), consumedUnits, orderQuantitySteps);
     }
     @Override public boolean equals(Object other) {
         if (this == other) return true;
@@ -111,9 +105,7 @@ public final class OrderFundsReservation {
                 && totalReservedUnits == value.totalReservedUnits && releasedUnits == value.releasedUnits
                 && consumedUnits == value.consumedUnits && orderQuantitySteps == value.orderQuantitySteps && kind == value.kind;
     }
-    @Override public int hashCode() {
-        return java.util.Objects.hash(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
-    }
+    @Override public int hashCode() { return java.util.Objects.hash(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps); }
     @Override public String toString() {
         return "OrderFundsReservation[orderId=" + orderId + ", userId=" + userId + ", assetId=" + assetId
                 + ", totalReservedUnits=" + totalReservedUnits + ", releasedUnits=" + releasedUnits + ", consumedUnits=" + consumedUnits + "]";
@@ -127,8 +119,7 @@ public static final class Snapshot {
     @Getter private final long releasedUnits;
     @Getter private final long consumedUnits;
     @Getter private final long orderQuantitySteps;
-    public Snapshot(long orderId, String instrumentId, ReservationKind kind,
-                            String asset, long reservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
+    public Snapshot(long orderId, String instrumentId, ReservationKind kind, String asset, long reservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
         CoreGuards.rejectIf(orderId <= 0 || kind == null || reservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0 || Math.addExact(releasedUnits, consumedUnits) > reservedUnits || orderQuantitySteps <= 0, "invalid order reservation");
         this.orderId = orderId;
         this.instrumentId = InstrumentId.requireValid(instrumentId);
@@ -156,8 +147,7 @@ public static final class Snapshot {
     }
     @Override public String toString() {
         return "OrderFundsReservation.Snapshot[orderId=" + orderId + ", instrumentId=" + instrumentId + ", kind=" + kind + ", asset=" + asset
-                + ", reservedUnits=" + reservedUnits + ", releasedUnits=" + releasedUnits
-                + ", consumedUnits=" + consumedUnits + ", orderQuantitySteps=" + orderQuantitySteps + "]";
+                + ", reservedUnits=" + reservedUnits + ", releasedUnits=" + releasedUnits + ", consumedUnits=" + consumedUnits + ", orderQuantitySteps=" + orderQuantitySteps + "]";
     }
     public long remainingUnits() { return Math.subtractExact(reservedUnits, Math.addExact(releasedUnits, consumedUnits)); }
 }
@@ -414,8 +404,7 @@ public static final class PendingTracker {
             lanePendingReservations = Math.addExact(lanePendingReservations, owner.onLane(currentLaneId, AccountPartition::pendingReservationCount));
         }
         if (lanePendingReservations != totalPendingReservations) {
-            throw new IllegalStateException("pending reservation counters differ from account lanes, lane="
-                    + lanePendingReservations + ", total=" + totalPendingReservations);
+            throw new IllegalStateException("pending reservation counters differ from account lanes, lane=" + lanePendingReservations + ", total=" + totalPendingReservations);
         }
     }
 

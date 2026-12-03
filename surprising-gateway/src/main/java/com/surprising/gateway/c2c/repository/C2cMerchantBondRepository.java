@@ -12,8 +12,7 @@ public class C2cMerchantBondRepository {
     private final JpaSqlOperations jdbc;
     public C2cMerchantBondRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public boolean matches(UUID bondId, String asset, long amount, long owner) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds WHERE bond_id=? AND asset=? AND amount_units=? AND user_id=?)",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds WHERE bond_id=? AND asset=? AND amount_units=? AND user_id=?)",
                 Boolean.class, bondId, asset, amount, owner));
     }
     /** 关联唯一质押政策，原子读取已锁定质押是否覆盖当前政策；只读，不更新政策表。 */
@@ -22,9 +21,7 @@ public class C2cMerchantBondRepository {
                 "SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds b JOIN c2c_merchant_bond_policy p ON p.asset=b.asset AND b.amount_units>=p.amount_units WHERE b.user_id=? AND b.status='LOCKED')",
                 Boolean.class, userId));
     }
-    public boolean anyOutstanding() {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds WHERE status NOT IN ('RETURNED','FAILED'))", Boolean.class));
-    }
+    public boolean anyOutstanding() { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds WHERE status NOT IN ('RETURNED','FAILED'))", Boolean.class)); }
     public boolean outstanding(long userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds WHERE user_id=? AND status NOT IN ('RETURNED','FAILED'))", Boolean.class, userId));
     }
@@ -39,8 +36,7 @@ public class C2cMerchantBondRepository {
                 C2cMerchantBond.class, userId, requestId, requestId);
     }
     public void insert(UUID id, long userId, UUID requestId, String asset, long units) {
-        jdbc.update("INSERT INTO c2c_merchant_bonds(bond_id, user_id, request_id, asset, amount_units, status) VALUES(?, ?, ?, ?, ?, 'RESERVING')",
-                id, userId, requestId, asset, units);
+        jdbc.update("INSERT INTO c2c_merchant_bonds(bond_id, user_id, request_id, asset, amount_units, status) VALUES(?, ?, ?, ?, ?, 'RESERVING')", id, userId, requestId, asset, units);
     }
     public void updateStatus(UUID id, String status) { jdbc.update("UPDATE c2c_merchant_bonds SET status=?, updated_at=now() WHERE bond_id=?", status, id); }
     /** 当前最早在途质押为批次根；只读原资金意图终态，锁仅由业务事务持有质押行。 */

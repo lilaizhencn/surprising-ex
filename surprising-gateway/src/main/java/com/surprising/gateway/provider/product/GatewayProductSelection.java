@@ -17,8 +17,7 @@ public final class GatewayProductSelection {
     public static final String RESOLVED_PRODUCT = GatewayProductSelection.class.getName() + ".product";
     private static final String RESOLVED_BODY = GatewayProductSelection.class.getName() + ".body";
     private static final List<String> HEADER_SELECTORS = List.of("X-Product-Line", "X-Account-Type", "X-Contract-Type");
-    private static final List<String> SELECTORS = List.of("productLine", "product-line", "product_line",
-            "accountType", "account-type", "account_type", "contractType", "contract-type", "contract_type");
+    private static final List<String> SELECTORS = List.of("productLine", "product-line", "product_line", "accountType", "account-type", "account_type", "contractType", "contract-type", "contract_type");
     private final GatewayProductServices products;
     private final ObjectMapper mapper;
     public GatewayProductSelection(GatewayProductServices products, ObjectMapper mapper) { this.products = products; this.mapper = mapper; }

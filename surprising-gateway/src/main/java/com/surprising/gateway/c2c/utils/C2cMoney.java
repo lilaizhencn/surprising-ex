@@ -1,8 +1,7 @@
 package com.surprising.gateway.c2c.utils;
 
 import com.surprising.trading.api.utils.Guards;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.math.*;
 
 /** C2C 报价边界只使用资产整数及精确十进制；不接受浮点、科学计数法或隐式舍入的数量。 */
 public final class C2cMoney {
@@ -31,8 +30,7 @@ public final class C2cMoney {
     }
     public static long buyerFee(long quantityUnits, int feePpm) {
         Guards.rejectIf(quantityUnits <= 0 || feePpm < 0 || feePpm >= 1_000_000, "手续费配置或数量无效");
-        long fee = BigDecimal.valueOf(quantityUnits).multiply(BigDecimal.valueOf(feePpm))
-                .divide(BigDecimal.valueOf(1_000_000), 0, RoundingMode.UP).longValueExact();
+        long fee = BigDecimal.valueOf(quantityUnits).multiply(BigDecimal.valueOf(feePpm)).divide(BigDecimal.valueOf(1_000_000), 0, RoundingMode.UP).longValueExact();
         Guards.rejectIf(fee >= quantityUnits, "数量不足以支付手续费");
         return fee;
     }

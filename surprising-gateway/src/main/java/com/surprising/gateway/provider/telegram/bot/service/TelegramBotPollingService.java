@@ -2,11 +2,10 @@ package com.surprising.gateway.provider.telegram.bot.service;
 
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUpdate;
 import com.surprising.trading.api.utils.Guards;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -21,8 +20,7 @@ public class TelegramBotPollingService implements SmartLifecycle {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Thread pollingThread;
     private long lastOffset = 0L;
-    public TelegramBotPollingService(TelegramBotProperties properties, TelegramBotClient botClient,
-                                     TelegramUpdateDispatcher dispatcher, TelegramSessionService sessionService) {
+    public TelegramBotPollingService(TelegramBotProperties properties, TelegramBotClient botClient, TelegramUpdateDispatcher dispatcher, TelegramSessionService sessionService) {
         this.properties = properties;
         this.botClient = botClient;
         this.dispatcher = dispatcher;
@@ -55,8 +53,7 @@ public class TelegramBotPollingService implements SmartLifecycle {
         }
         log.info("Telegram Bot Long-Polling daemon stopped.");
     }
-    @Scheduled(fixedRate = 60000)
-    public void scheduledCleanup() { sessionService.cleanupExpired(); }
+    @Scheduled(fixedRate = 60000) public void scheduledCleanup() { sessionService.cleanupExpired(); }
     @Override public void stop() { if (running.compareAndSet(true, false) && pollingThread != null) pollingThread.interrupt(); }
     @Override public boolean isRunning() { return running.get(); }
 }

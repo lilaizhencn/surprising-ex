@@ -71,9 +71,7 @@ public class C2cChatController {
         return attachments.upload(user.userId(),id,purpose,orderId,conversationId,name,file.getContentType(),bytes);
     }
     @GetMapping("/attachments/{id}")
-    public Map<String,Object> attachment(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
-        return attachments.own(access.user(auth).userId(),id);
-    }
+    public Map<String,Object> attachment(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) { return attachments.own(access.user(auth).userId(),id); }
     @PostMapping("/attachments/{id}/presigned-put")
     public Map<String,Object> presign(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@RequestBody Upload req) {
         var user=access.user(auth);String name=fileName(req.name());
@@ -82,9 +80,7 @@ public class C2cChatController {
         return attachments.presign(user.userId(),id,req.purpose(),req.orderId(),req.conversationId(),name,req.contentType(),req.byteCount(),req.sha256());
     }
     @PostMapping("/attachments/{id}/confirm")
-    public Map<String,Object> confirm(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) {
-        return attachments.confirm(access.user(auth).userId(),id);
-    }
+    public Map<String,Object> confirm(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id) { return attachments.confirm(access.user(auth).userId(),id); }
     @GetMapping("/attachments/{id}/content")
     public ResponseEntity<byte[]> content(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable UUID id,@RequestParam(required=false) UUID orderId) {
         return file(attachments.download(access.user(auth).userId(),id,orderId));
@@ -95,25 +91,20 @@ public class C2cChatController {
         return text;
     }
     public static void requireMessage(UUID request,String text,UUID attachment) { require(request!=null && (!text.isBlank() || attachment!=null),"请输入消息或选择附件"); }
-    public static void pageRange(long after,Long before,long event,int limit) {
-        require(after>=0 && event>=0 && (before==null || (before>=1 && after==0)) && limit>=1 && limit<=50,"消息查询条件无效");
-    }
+    public static void pageRange(long after,Long before,long event,int limit) { require(after>=0 && event>=0 && (before==null || (before>=1 && after==0)) && limit>=1 && limit<=50,"消息查询条件无效"); }
     private static String fileName(String name) {
-        require(Guards.hasText(name) && name.length()<=160 && name.indexOf('/')<0 && name.indexOf('\\')<0
-                && name.codePoints().noneMatch(Character::isISOControl),"文件名无效");
+        require(Guards.hasText(name) && name.length()<=160 && name.indexOf('/')<0 && name.indexOf('\\')<0 && name.codePoints().noneMatch(Character::isISOControl),"文件名无效");
         return name.trim();
     }
     private static void uploadMetadata(UUID id,String purpose,UUID order,UUID conversation,String mime,int bytes) {
-        require(id!=null && purpose!=null && Set.of("PAYMENT_QR","PROOF","MESSAGE").contains(purpose)
-                && mime!=null && Set.of("image/jpeg","image/png","application/pdf").contains(mime)
+        require(id!=null && purpose!=null && Set.of("PAYMENT_QR","PROOF","MESSAGE").contains(purpose) && mime!=null && Set.of("image/jpeg","image/png","application/pdf").contains(mime)
                 && !("PAYMENT_QR".equals(purpose) && "application/pdf".equals(mime)) && bytes>=8 && bytes<=10485760,"文件格式、大小或用途无效");
         require(!"PAYMENT_QR".equals(purpose) || (order==null && conversation==null),"收款码不能绑定其他用途");
         require(!"PROOF".equals(purpose) || (order!=null && conversation==null),"付款凭证必须绑定订单");
         require(!"MESSAGE".equals(purpose) || conversation!=null,"消息附件必须绑定会话");
     }
     public static ResponseEntity<byte[]> file(C2cAttachmentContent content) {
-        return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff")
-                .header("Content-Security-Policy","sandbox; default-src 'none'")
+        return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").header("Content-Security-Policy","sandbox; default-src 'none'")
                 .header("Content-Disposition",(content.mime().startsWith("image/")?"inline":"attachment")+"; filename=\""+content.filename()+"\"")
                 .contentType(MediaType.parseMediaType(content.mime())).body(content.bytes());
     }

@@ -25,11 +25,9 @@ public final class GatewayTradingModels {
     public record AdminCancelOrderRequest(
             @Size(max = 500) String reason) {
     }
-    public record AdminCancelOrderResult(long orderId, long userId, String instrumentId, OrderStatus status, boolean cancelRequested,
-            String message, OrderResponse order) {
+    public record AdminCancelOrderResult(long orderId, long userId, String instrumentId, OrderStatus status, boolean cancelRequested, String message, OrderResponse order) {
     }
-    public record AdminCancelOrdersPreviewResponse(Long userId, String instrumentId, int matched, int sampleSize,
-            long totalRemainingQuantitySteps, int buyOrders, int sellOrders, List<OrderResponse> orders) {
+    public record AdminCancelOrdersPreviewResponse(Long userId, String instrumentId, int matched, int sampleSize, long totalRemainingQuantitySteps, int buyOrders, int sellOrders, List<OrderResponse> orders) {
     }
     public record AdminCancelOrdersResponse(int requested, int canceled, int skipped, List<AdminCancelOrderResult> results) {
     }
@@ -59,8 +57,7 @@ public final class GatewayTradingModels {
             @Positive long userId,
             @Positive long triggerOrderId) {
     }
-    public record EffectiveTradingFeeResponse(long userId, ProductLine productLine, String instrumentId, long changeId,
-            long makerFeeRatePpm, long takerFeeRatePpm, String source, Instant resolvedAt) {
+    public record EffectiveTradingFeeResponse(long userId, ProductLine productLine, String instrumentId, long changeId, long makerFeeRatePpm, long takerFeeRatePpm, String source, Instant resolvedAt) {
     }
     public record FeeScheduleQueryResponse(int count, List<FeeScheduleResponse> schedules, String nextCursor, boolean hasMore, String sort, int limit) {
     }

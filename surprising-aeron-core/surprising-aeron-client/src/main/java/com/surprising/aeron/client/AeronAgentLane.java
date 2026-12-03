@@ -54,8 +54,7 @@ final class AeronAgentLane {
     AeronPoolRequest oneWayCallbackRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload, AeronClientPool.CommandOrderCheckCallback callback) {
         return commandRequest(type, commandId, userId, payload, AeronPoolRequest.Mode.ONE_WAY_CALLBACK, callback);
     }
-    private AeronPoolRequest commandRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload,
-                                            AeronPoolRequest.Mode mode, AeronClientPool.CommandOrderCheckCallback callback) {
+    private AeronPoolRequest commandRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload, AeronPoolRequest.Mode mode, AeronClientPool.CommandOrderCheckCallback callback) {
         AeronPoolRequest request = availableRequests.poll();
         if (request == null) return null;
         long correlationId = nextCorrelation.incrementAndGet();
@@ -72,8 +71,7 @@ final class AeronAgentLane {
         AeronPoolRequest request = availableRequests.poll();
         if (request == null) return null;
         long correlationId = nextCorrelation.incrementAndGet();
-        CoreMessage message = new CoreMessage(CoreMessageHeader.query(type, queryId, pool.productLine,
-                CommandSource.GATEWAY, sourceId, 0, userId, Instant.now().toEpochMilli(), correlationId), payload);
+        CoreMessage message = new CoreMessage(CoreMessageHeader.query(type, queryId, pool.productLine, CommandSource.GATEWAY, sourceId, 0, userId, Instant.now().toEpochMilli(), correlationId), payload);
         request.reset(message, queryId, AeronPoolRequest.Mode.QUERY, null, false);
         return request;
     }

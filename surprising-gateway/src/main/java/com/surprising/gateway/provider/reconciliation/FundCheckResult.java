@@ -11,8 +11,7 @@ public record FundCheckResult(boolean healthy, long totalAccountsChecked, long n
         return new FundCheckResult(true, totalAccounts, 0, pendingWithdrawals, BigDecimal.ZERO, List.of(), Instant.now(), durationMs
         );
     }
-    public static FundCheckResult anomaly(long totalAccounts, long negativeBalances, long pendingWithdrawals,
-                                          BigDecimal discrepancy, List<String> issues, long durationMs) {
+    public static FundCheckResult anomaly(long totalAccounts, long negativeBalances, long pendingWithdrawals, BigDecimal discrepancy, List<String> issues, long durationMs) {
         return new FundCheckResult(false, totalAccounts, negativeBalances, pendingWithdrawals, discrepancy, issues, Instant.now(), durationMs
         );
     }

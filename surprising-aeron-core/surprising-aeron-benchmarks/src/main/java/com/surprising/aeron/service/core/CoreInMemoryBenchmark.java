@@ -19,20 +19,16 @@ public final class CoreInMemoryBenchmark {
         int warmupOrders = positive(args, 1, 10_000);
         run(warmupOrders, false);
         Result result = run(orders, true);
-        log.info("{}", String.format(java.util.Locale.ROOT, "inMemoryCoreBenchmark=PASS orders=%d elapsedSeconds=%.3f "
-                        + "ordersPerSec=%.3f p50Micros=%d p95Micros=%d p99Micros=%d maxMicros=%d%n",
-                result.orders(), result.elapsedNanos() / 1_000_000_000.0, result.orders() / (result.elapsedNanos() / 1_000_000_000.0),
-                percentile(result.latencies(), 0.50), percentile(result.latencies(), 0.95),
+        log.info("{}", String.format(java.util.Locale.ROOT, "inMemoryCoreBenchmark=PASS orders=%d elapsedSeconds=%.3f " + "ordersPerSec=%.3f p50Micros=%d p95Micros=%d p99Micros=%d maxMicros=%d%n",
+                result.orders(), result.elapsedNanos() / 1_000_000_000.0, result.orders() / (result.elapsedNanos() / 1_000_000_000.0), percentile(result.latencies(), 0.50), percentile(result.latencies(), 0.95),
                 percentile(result.latencies(), 0.99), percentile(result.latencies(), 1.0)).stripTrailing());
     }
     private static Result run(int orderCount, boolean measured) {
         try (TradingCore state = new TradingCore(ProductLine.SPOT)) {
             long gatewaySequence = 1;
             long operationsSequence = 1;
-            applied(state, CoreMessageType.REGISTER_INSTRUMENT, CommandSource.OPERATIONS, operationsSequence++, 1,
-                    TradingCommandCodec.encodeRegisterInstrument(instrument(), ProductLine.SPOT));
-            applied(state, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, gatewaySequence++, 2,
-                    TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
+            applied(state, CoreMessageType.REGISTER_INSTRUMENT, CommandSource.OPERATIONS, operationsSequence++, 1, TradingCommandCodec.encodeRegisterInstrument(instrument(), ProductLine.SPOT));
+            applied(state, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, gatewaySequence++, 2, TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
             long[] latencies = measured ? new long[orderCount] : new long[0];
             long started = System.nanoTime();
             for (int index = 0; index < orderCount; index++) {
@@ -40,8 +36,7 @@ public final class CoreInMemoryBenchmark {
                 long placeSequence = gatewaySequence++;
                 long cancelSequence = gatewaySequence++;
                 long operationStarted = System.nanoTime();
-                applied(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, placeSequence,
-                        10L + index * 2, TradingCommandCodec.encodePlaceOrder(place(orderId)));
+                applied(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, placeSequence, 10L + index * 2, TradingCommandCodec.encodePlaceOrder(place(orderId)));
                 applied(state, CoreMessageType.CANCEL_ORDER, CommandSource.GATEWAY, cancelSequence, 11L + index * 2,
                         TradingCommandCodec.encodeCancelOrder(new com.surprising.aeron.protocol.CancelOrderCommand(orderId)));
                 if (measured) latencies[index] = System.nanoTime() - operationStarted;

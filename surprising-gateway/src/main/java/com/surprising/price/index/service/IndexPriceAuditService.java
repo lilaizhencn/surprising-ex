@@ -23,14 +23,12 @@ public class IndexPriceAuditService {
         this.tickRepository = tickRepository;
         this.componentRepository = componentRepository;
     }
-    @Transactional
-    public void saveBatch(List<IndexPriceEvent> events) {
+    @Transactional public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) { return; }
         tickRepository.saveBatch(events);
         componentRepository.saveBatch(events);
     }
-    @Transactional
-    public int deleteBefore(Instant cutoff, int limit) {
+    @Transactional public int deleteBefore(Instant cutoff, int limit) {
         List<TickKey> keys = tickRepository.findExpiredForDeletion(cutoff, limit);
         if (keys.isEmpty()) { return 0; }
         componentRepository.deleteByKeys(keys);

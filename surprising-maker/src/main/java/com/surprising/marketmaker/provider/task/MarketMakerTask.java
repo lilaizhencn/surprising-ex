@@ -56,8 +56,7 @@ public class MarketMakerTask {
                 try {
                     if (!taking) wakeups.await(strategy, properties.getEngine().getQuoteWatchdogInterval());
                     if (!running.get()) break;
-                    completed = taking ? service.runScheduledTrades(strategy.getStrategyId(), strategy.getProductLine())
-                            : service.runScheduledStrategy(strategy.getStrategyId(), strategy.getProductLine());
+                    completed = taking ? service.runScheduledTrades(strategy.getStrategyId(), strategy.getProductLine()) : service.runScheduledStrategy(strategy.getStrategyId(), strategy.getProductLine());
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     break;

@@ -27,8 +27,7 @@ public class IndexInstrumentConfigService {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     @EventListener(ContextRefreshedEvent.class)
     public void onApplicationReady() { refresh(); }
-    @EventListener
-    public void onInstrumentEvent(InstrumentEvent event) {
+    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
         if (event != null) { refresh(); }
     }
     public void refresh() {

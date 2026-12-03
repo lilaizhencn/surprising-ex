@@ -30,8 +30,7 @@ public final class OrderMatchingFlow {
         }
         long sequence = owner.nextAppliedSequence();
         owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
-        owner.commandResultLog().storeOwnedResult(message.header().commandIdMsb(), message.header().commandIdLsb(), fingerprint,
-                ResponseStatus.REJECTED, resultCode, sequence, TradingCore.EMPTY_RESPONSE_DATA);
+        owner.commandResultLog().storeOwnedResult(message.header().commandIdMsb(), message.header().commandIdLsb(), fingerprint, ResponseStatus.REJECTED, resultCode, sequence, TradingCore.EMPTY_RESPONSE_DATA);
         return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, resultCode, sequence, TradingCore.EMPTY_RESPONSE_DATA);
     }
     public OrderCommand removePendingMatching(long sequence) {
@@ -62,9 +61,7 @@ public final class OrderMatchingFlow {
         pending.clusterIndependent = owner.clusterPipelineOrderCheck();
         CoreGuards.rejectStateIf(owner.pendingMatching().size() >= owner.pendingMatching().capacity(), "matching pending capacity is exhausted");
         try {
-            if (owner.clusterPipelineOrderCheck() && owner.preparedRouteUserLaneBit() != 0 && owner.preparedRouteMatcherShard() >= 0) {
-                pending.cachedMatcherShard(owner.preparedRouteMatcherShard());
-            }
+            if (owner.clusterPipelineOrderCheck() && owner.preparedRouteUserLaneBit() != 0 && owner.preparedRouteMatcherShard() >= 0) { pending.cachedMatcherShard(owner.preparedRouteMatcherShard()); }
             owner.pendingMatching().put(pending);
             CoreMessageType type = pending.command().header().messageType();
             if (!TradingCore.isOrderBatchCommand(type)) { owner.pendingMatching().registerSubmission(pending.sequence(), matcherShard(pending)); }
@@ -92,8 +89,7 @@ public final class OrderMatchingFlow {
             if (!pending.liquidationCheck().cancelsOrders(index)) continue;
             var action = command.actions().get(index);
             var liquidation = pending.liquidationCheck().liquidation(index);
-            if (liquidation == null || (liquidation.status() != CoreLiquidationState.Status.PLANNED
-                    && liquidation.status() != CoreLiquidationState.Status.ORDERED)) continue;
+            if (liquidation == null || (liquidation.status() != CoreLiquidationState.Status.PLANNED && liquidation.status() != CoreLiquidationState.Status.ORDERED)) continue;
             ActiveOrderIndex.LifecycleOrderChunk chunk = owner.activeOrderIndex().lifecycleOrders(
                     liquidation.userId(), owner.identities().instrumentId(liquidation.symbolId()), action.cursorOrderId(), remaining);
             orders.addAll(chunk.orders());
@@ -102,16 +98,14 @@ public final class OrderMatchingFlow {
         return orders;
     }
     void submitMatching(OrderCommand pending) {
-        boolean batchContinuation = pending.orderBatch != null && pending.orderBatch.commitStarted()
-                && pending.orderBatch.nextIndex > 0 && pending.isMatchingSubmitted();
+        boolean batchContinuation = pending.orderBatch != null && pending.orderBatch.commitStarted() && pending.orderBatch.nextIndex > 0 && pending.isMatchingSubmitted();
         if (pending.crossShardCancellationStarted || !batchContinuation && owner.matchingProgress.submissionDeferred(pending.sequence())) return;
         if (!collectReplaceOrderCheckIfReady(pending) || hasPendingMatchingRejection(pending.sequence())) return;
         if (!collectLiquidationChecksIfReady(pending) || pending.hasMatchingRejection()) return;
         pending.prepareLaneResultTarget(owner.responseSlotPool());
         if (pending.orderBatch != null) {
             owner.batches().submitOrderBatchMatching(pending);
-            if (pending.isMatchingSubmitted() && owner.pendingMatching().submissionShard(pending.sequence()) >= 0
-                    && owner.batches().remainingMatcherShardMask(pending.orderBatch) == 0)
+            if (pending.isMatchingSubmitted() && owner.pendingMatching().submissionShard(pending.sequence()) >= 0 && owner.batches().remainingMatcherShardMask(pending.orderBatch) == 0)
                 owner.matchingProgress.submissionCompleted(pending);
             return;
         }
@@ -127,9 +121,7 @@ public final class OrderMatchingFlow {
         var direct = owner.prepareForMatching(pending);
         var command = prepareMatchingCommand(pending, direct);
         java.util.function.Supplier<?> matcherSubmission = command;
-        if (direct != null && pending.placeOrderCheck() != null) {
-            matcherSubmission = pending.gateOrderCheck(owner, pending.placeOrderCheck(), matcherShard(pending), direct, matcherSubmission);
-        }
+        if (direct != null && pending.placeOrderCheck() != null) { matcherSubmission = pending.gateOrderCheck(owner, pending.placeOrderCheck(), matcherShard(pending), direct, matcherSubmission); }
         owner.matcherPipeline().submit(matcherShard(pending), pending.sequence(), matcherSubmission, direct);
         pending.matchingSubmitted();
         if (pending.placeOrderCheck() == null) owner.matchingProgress.submissionCompleted(pending);
@@ -160,13 +152,11 @@ public final class OrderMatchingFlow {
         try {
             if (rejection != null) throw rejection;
             var orderCheck = event.orderCheck();
-            if (orderCheck.resolved().orderId() != orderCheck.originalOrderId())
-                owner.requireOrderIdentityAvailable(orderCheck.userId(), orderCheck.command());
+            if (orderCheck.resolved().orderId() != orderCheck.originalOrderId()) owner.requireOrderIdentityAvailable(orderCheck.userId(), orderCheck.command());
             pending.withOrderCheck(orderCheck);
             pending.withPreMatchingCancellations(pending.replacementOrderCheck().closeCapacityCancellations());
         } catch (com.surprising.aeron.exception.CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
-            pending.rejectMatching(failure instanceof com.surprising.aeron.exception.CoreStateRejectedException rejected
-                    ? CoreResultCode.fromRejectionCode(rejected.code())
+            pending.rejectMatching(failure instanceof com.surprising.aeron.exception.CoreStateRejectedException rejected ? CoreResultCode.fromRejectionCode(rejected.code())
                     : failure instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND);
             owner.matchingProgress.submissionCompleted(pending);
         }
@@ -221,13 +211,9 @@ public final class OrderMatchingFlow {
         }
     }
     private void completePlaceOrderCheckSubmission(OrderCommand pending) {
-        if (pending != null && pending.isMatchingSubmitted() && owner.pendingMatching().submissionShard(pending.sequence()) >= 0) {
-            owner.matchingProgress.submissionCompleted(pending);
-        }
+        if (pending != null && pending.isMatchingSubmitted() && owner.pendingMatching().submissionShard(pending.sequence()) >= 0) { owner.matchingProgress.submissionCompleted(pending); }
     }
-    public boolean hasPendingMatchingRejection(long sequence) {
-        return owner.pendingMatching().claimed(sequence) && owner.pendingMatching().required(sequence).hasMatchingRejection();
-    }
+    public boolean hasPendingMatchingRejection(long sequence) { return owner.pendingMatching().claimed(sequence) && owner.pendingMatching().required(sequence).hasMatchingRejection(); }
     Supplier<?> prepareMatchingCommand(OrderCommand pending, com.surprising.aeron.service.settlement.TradeSettlement direct) {
         if (isControlCommand(pending)) return prepareControlCancellations(pending);
         java.util.Objects.requireNonNull(direct, "trading command requires its direct settlement slot");
@@ -235,8 +221,7 @@ public final class OrderMatchingFlow {
         long userId = pending.command().header().userId();
         int shard = matcherShard(pending);
         return switch (pending.operation()) {
-            case PLACE -> pending.preparePlaceMatching(owner, shard, userId,
-                    java.util.Objects.requireNonNull(pending.placeOrderCheck(), "place admission receipt").matchingOrder(), direct);
+            case PLACE -> pending.preparePlaceMatching(owner, shard, userId, java.util.Objects.requireNonNull(pending.placeOrderCheck(), "place admission receipt").matchingOrder(), direct);
             case CANCEL -> {
                 var command = pending.decodedCommand().cancelOrder();
                 var route = java.util.Objects.requireNonNull(owner.activeOrderIndex().activeOrderRoute(command.orderId()), "admitted cancellation route");
@@ -244,17 +229,14 @@ public final class OrderMatchingFlow {
             }
             case REPLACE, AMEND -> {
                 var orderCheck = owner.requireMatchingOrderCheck(pending);
-                yield pending.prepareReplaceMatching(owner, shard, orderCheck.resolved().orderId(), userId,
-                        orderCheck.originalOrderId(), orderCheck.command().instrumentId(), orderCheck.resolved(), direct);
+                yield pending.prepareReplaceMatching(owner, shard, orderCheck.resolved().orderId(), userId, orderCheck.originalOrderId(), orderCheck.command().instrumentId(), orderCheck.resolved(), direct);
             }
-            case TRIGGER -> pending.prepareAdmittedPlaceMatching(owner, shard, userId,
-                    java.util.Objects.requireNonNull(pending.triggerOrderCheckOrder(), "trigger admission receipt"), direct);
+            case TRIGGER -> pending.prepareAdmittedPlaceMatching(owner, shard, userId, java.util.Objects.requireNonNull(pending.triggerOrderCheckOrder(), "trigger admission receipt"), direct);
             default -> throw new IllegalStateException("unsupported trading operation " + pending.operation());
         };
     }
     private boolean isControlCommand(OrderCommand pending) {
-        return pending.operation() == OrderCommand.Operation.LIQUIDATION || pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH
-                || pending.operation() == OrderCommand.Operation.SETTLEMENT;
+        return pending.operation() == OrderCommand.Operation.LIQUIDATION || pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH || pending.operation() == OrderCommand.Operation.SETTLEMENT;
     }
     private Supplier<?> prepareControlCancellations(OrderCommand pending) {
         List<CancellationOrder> orders;
@@ -263,15 +245,13 @@ public final class OrderMatchingFlow {
                 var command = pending.decodedCommand().liquidation();
                 var liquidation = pending.liquidationCheck().liquidation(0);
                 orders = liquidation == null || !pending.liquidationCheck().executable(0) ? List.of()
-                        : owner.activeOrderIndex().lifecycleOrders(liquidation.userId(), owner.identities().instrumentId(liquidation.symbolId()),
-                                command.cursorOrderId(), command.maxOrders()).orders();
+                        : owner.activeOrderIndex().lifecycleOrders(liquidation.userId(), owner.identities().instrumentId(liquidation.symbolId()), command.cursorOrderId(), command.maxOrders()).orders();
             }
             case LIQUIDATION_BATCH -> orders = batchCancellationOrders(pending);
             case SETTLEMENT -> {
                 var command = pending.decodedCommand().settlement();
                 var progress = owner.lifecycleProgress(command.instrumentId());
-                orders = progress != null && progress.ordersComplete() ? List.of() : owner.activeOrderIndex().lifecycleOrders(0, command.instrumentId(),
-                                command.cursorOrderId(), command.maxOrders()).orders();
+                orders = progress != null && progress.ordersComplete() ? List.of() : owner.activeOrderIndex().lifecycleOrders(0, command.instrumentId(), command.cursorOrderId(), command.maxOrders()).orders();
             }
             default -> throw new IllegalStateException("unsupported cancellation control");
         }
@@ -321,9 +301,7 @@ public static final class Progress {
         int shard = owner.matchingFlow.pendingSubmissionShard(pending);
         owner.pendingMatching().completeSubmission(pending.sequence());
         // 提交头释放后立即提示同分片后继，避免普通下单后的撤单或控制项还在等一个不会再来的 Lane 通知。
-        if (pending.orderBatch != null || owner.pendingMatching().submissionHead(shard) != null || owner.pendingMatching().hasDeferred()) {
-            readyShardMask |= 1L << shard;
-        }
+        if (pending.orderBatch != null || owner.pendingMatching().submissionHead(shard) != null || owner.pendingMatching().hasDeferred()) { readyShardMask |= 1L << shard; }
     }
     public void progressPlaceBatchOrderChecks() {
         drainPlaceOrderCheckNotifications();
@@ -344,8 +322,7 @@ public static final class Progress {
                 PlaceBatchCheckEvent batchOrderCheck = orderBatch == null ? null : orderBatch.placeBatchOrderCheckEvent;
                 if (pending != null && pending.hasMatchingRejection()) { readyShardMask &= ~shardBit; break; }
                 if (orderCheck == null && batchOrderCheck == null) {
-                    if (orderBatch != null && pending.clusterIndependent && orderBatch.kind == OrderBatchKind.CANCEL && orderBatch.activated()
-                            && !pending.isMatchingSubmitted()) {
+                    if (orderBatch != null && pending.clusterIndependent && orderBatch.kind == OrderBatchKind.CANCEL && orderBatch.activated() && !pending.isMatchingSubmitted()) {
                         owner.matchingFlow.submitMatching(pending);
                     }
                     // 顺序批次自己的项游标仍归批次执行器，不能在这里重复提交。
@@ -371,11 +348,9 @@ public static final class Progress {
                         orderBatch.pipelined = false;
                         orderBatch.sequentialOrderCheck = true;
                         // 只有一项时，Lane 已校验并回滚，无需重做部分批次准入。
-                        if (orderBatch.items.size() == 1 && (rejection instanceof CoreStateRejectedException || rejection instanceof ArithmeticException
-                                || rejection instanceof IllegalArgumentException)) {
+                        if (orderBatch.items.size() == 1 && (rejection instanceof CoreStateRejectedException || rejection instanceof ArithmeticException || rejection instanceof IllegalArgumentException)) {
                             CoreResultCode code = rejection instanceof CoreStateRejectedException stateRejection
-                                    ? CoreResultCode.fromRejectionCode(stateRejection.code()) : rejection instanceof ArithmeticException
-                                    ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND;
+                                    ? CoreResultCode.fromRejectionCode(stateRejection.code()) : rejection instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND;
                             owner.batches().appendOrderBatchResult(orderBatch.items.getFirst(), ResponseStatus.REJECTED, code);
                             orderBatch.nextIndex = 1;
                         }
@@ -384,9 +359,7 @@ public static final class Progress {
                             owner.restoreMatchingCommitContext(pending);
                             try {
                                 owner.batches().startOrderBatchItem(orderBatch, pending, orderBatch.clusterTimestamp, orderBatch.clusterPosition, true);
-                            } finally {
-                                owner.clearFactContext();
-                            }
+                            } finally { owner.clearFactContext(); }
                         } else {
                             orderBatch.activated(false);
                             submitDeferredMatchingAfterBatch();
@@ -447,9 +420,7 @@ public static final class Progress {
     public void drainMatchingCompletions() {
         if (owner.crossShardCancellations().hasPending()) owner.crossShardCancellations().poll();
         drainPlaceOrderCheckCompletions();
-        if (readyShardMask != 0 || owner.accountBook().hasPlaceOrderCheckNotifications() || hasDeferredMatchingSubmission()) {
-            progressPlaceBatchOrderChecks();
-        }
+        if (readyShardMask != 0 || owner.accountBook().hasPlaceOrderCheckNotifications() || hasDeferredMatchingSubmission()) { progressPlaceBatchOrderChecks(); }
         if (owner.matcherPipeline().hasMatchingCompletions()) {
             owner.matcherPipeline().drainMatchingCompletions();
             owner.pendingMatching().progressChanged();
@@ -479,8 +450,7 @@ public static final class Progress {
         PendingOrderBatch batch = head == null ? null : head.orderBatch;
         // 交接和最终元数据提交可能没有新的结算通知，仍要推进这些有界 Owner 续步。
         return batch != null && (!batch.activated() || batch.laneCommitEvent != null || batch.itemOrderCheck != null)
-                || head != null && !head.isMatchingSubmitted() && head.placeOrderCheck() == null && !head.deferredMatching()
-                || head != null && owner.commits.matchingCommitReady(head);
+                || head != null && !head.isMatchingSubmitted() && head.placeOrderCheck() == null && !head.deferredMatching() || head != null && owner.commits.matchingCommitReady(head);
     }
     private boolean hasDeferredMatchingSubmission() {
         OrderCommand head = owner.pendingMatching().get(owner.pendingMatching().firstSequence());
@@ -504,8 +474,7 @@ final class ControlMatchCallback implements Supplier<Object> {
     }
     void clear() { owner = null; orders = null; }
     @Override public Object get() {
-        return owner.matchingAdapter().cancelControlOrders(slot.coreSequence, slot.command().header().commandId(),
-                slot.command().header().submittedAtEpochMillis(), orders);
+        return owner.matchingAdapter().cancelControlOrders(slot.coreSequence, slot.command().header().commandId(), slot.command().header().submittedAtEpochMillis(), orders);
     }
 }
 final class AfterCheckMatchCallback implements Supplier<Object> {
@@ -545,12 +514,10 @@ final class AfterCheckMatchCallback implements Supplier<Object> {
             var result = owner.matchingAdapter().cancelDirectPrefix(slot.command().header().submittedAtEpochMillis(), slot.command().header().userId(),
                     orderId, orderCheck.matchingOrder().instrument().instrumentIdValue());
             if (result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_UNKNOWN_ORDER_ID) { continue; }
-            if (result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                    || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED) {
+            if (result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED) {
                 settlement.recordDirectPreCancellation(orderId);
             } else {
-                return owner.matchingAdapter().publishDirectPrefixFailure(
-                        matcherShard, slot.coreSequence, slot.command().header().commandId(), place.orderId(), result, settlement);
+                return owner.matchingAdapter().publishDirectPrefixFailure(matcherShard, slot.coreSequence, slot.command().header().commandId(), place.orderId(), result, settlement);
             }
         }
         return original.get();
@@ -589,8 +556,7 @@ final class OrderMatchCallback implements Supplier<Object> {
         this.permanentSymbolId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         this.direct = Objects.requireNonNull(direct, "direct settlement");
     }
-    void prepareReplace(TradingCore owner, int matcherShard, long orderId,
-            long userId, long originalOrderId, String instrumentId, ResolvedPlaceOrder replacement, TradeSettlement direct) {
+    void prepareReplace(TradingCore owner, int matcherShard, long orderId, long userId, long originalOrderId, String instrumentId, ResolvedPlaceOrder replacement, TradeSettlement direct) {
         this.owner = Objects.requireNonNull(owner);
         this.action = Action.REPLACE;
         this.matcherShard = matcherShard;
@@ -622,11 +588,9 @@ final class OrderMatchCallback implements Supplier<Object> {
         long lsb = slot.command().header().commandIdLsb();
         return switch (action) {
             case PLACE -> admittedOrder != null ? owner.matchingAdapter().placeAdmittedDirect(matcherShard, slot.coreSequence, msb, lsb,
-                            slot.command().header().submittedAtEpochMillis(), userId, admittedOrder, direct)
-                    : owner.matchingAdapter().placeDirect(matcherShard, slot.coreSequence, msb, lsb,
+                            slot.command().header().submittedAtEpochMillis(), userId, admittedOrder, direct) : owner.matchingAdapter().placeDirect(matcherShard, slot.coreSequence, msb, lsb,
                             slot.command().header().submittedAtEpochMillis(), userId, resolvedOrder, direct);
-            case CANCEL -> owner.matchingAdapter().cancelDirect(matcherShard, slot.coreSequence, msb, lsb,
-                    orderId, slot.command().header().submittedAtEpochMillis(), userId, permanentSymbolId, direct);
+            case CANCEL -> owner.matchingAdapter().cancelDirect(matcherShard, slot.coreSequence, msb, lsb, orderId, slot.command().header().submittedAtEpochMillis(), userId, permanentSymbolId, direct);
             case REPLACE -> owner.matchingAdapter().replaceDirect(matcherShard, slot.coreSequence, msb, lsb,
                     orderId, slot.command().header().submittedAtEpochMillis(), userId, originalOrderId, permanentSymbolId, resolvedOrder, direct);
         };

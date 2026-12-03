@@ -6,10 +6,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import lombok.Getter;
 import lombok.Setter;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.*;
+import org.springframework.boot.context.properties.bind.*;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.StandardEnvironment;
 
@@ -26,12 +24,9 @@ public class CoreConfiguration {
     @Setter private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
     @Setter private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
     @Bean public LaneTopology laneTopology() { return createLaneTopology(); }
-    private LaneTopology createLaneTopology() {
-        return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize, matchingCompletionCapacity, accountLaneQueueCapacity);
-    }
+    private LaneTopology createLaneTopology() { return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize, matchingCompletionCapacity, accountLaneQueueCapacity); }
     public static LaneTopology standaloneLaneTopology() {
-        return Binder.get(new StandardEnvironment()).bind("surprising.aeron", Bindable.of(CoreConfiguration.class))
-                .orElseGet(CoreConfiguration::new).createLaneTopology();
+        return Binder.get(new StandardEnvironment()).bind("surprising.aeron", Bindable.of(CoreConfiguration.class)).orElseGet(CoreConfiguration::new).createLaneTopology();
     }
     private final CpuAffinity cpuAffinity = new CpuAffinity();
     @Setter

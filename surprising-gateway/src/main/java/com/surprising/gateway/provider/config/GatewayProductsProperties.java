@@ -29,10 +29,8 @@ public class GatewayProductsProperties {
         private int clientConnections = 4;
         public void setHostnames(List<String> hostnames) { this.hostnames = hostnames == null ? List.of() : List.copyOf(hostnames); }
         void validate() {
-            if ((hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(String::isBlank)
-                    || Guards.isBlank(egressHostname) || responseTimeout == null
-                    || responseTimeout.compareTo(Duration.ofMillis(1)) < 0 || responseTimeout.compareTo(Duration.ofMinutes(1)) > 0
-                    || clientConnections < 1 || clientConnections > 64)
+            if ((hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(String::isBlank) || Guards.isBlank(egressHostname) || responseTimeout == null
+                    || responseTimeout.compareTo(Duration.ofMillis(1)) < 0 || responseTimeout.compareTo(Duration.ofMinutes(1)) > 0 || clientConnections < 1 || clientConnections > 64)
                 throw new IllegalArgumentException("invalid Gateway Core connection configuration");
         }
     }

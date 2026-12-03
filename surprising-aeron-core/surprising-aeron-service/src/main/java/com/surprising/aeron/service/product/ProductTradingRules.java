@@ -18,8 +18,7 @@ public interface ProductTradingRules {
     default void validateLifecycleSettlement(CoreInstrument instrument, SettleInstrumentCommand command) {
         requireInstrument(instrument);
         CoreGuards.rejectIf(command == null, "settlement command is required");
-        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                && !instrument.administrativeSettlement(command)) {
+        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT && !instrument.administrativeSettlement(command)) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement differs from approved maintenance task");
         }
         validateLifecycleSettlementProductRule(instrument, command);
@@ -105,15 +104,11 @@ public interface ProductTradingRules {
         if (openSteps == 0) return 0;
         long projectedNotional = CoreContractMath.riskNotionalUnits(instrument, Math.absExact(projectedQuantity), priceTicks);
         var bracket = CoreContractMath.maintenanceRiskBracket(instrument, projectedNotional);
-        long rate = Math.max(Math.max(instrument.initialMarginRatePpm(), bracket.initialMarginRatePpm()),
-                CoreContractMath.initialMarginRateFromLeverage(leveragePpm));
-        return com.surprising.instrument.api.math.PerpetualContractMath.initialMarginUnits(
-                instrument.contractType(), openSteps, priceTicks, instrument.notionalMultiplierUnits(),
+        long rate = Math.max(Math.max(instrument.initialMarginRatePpm(), bracket.initialMarginRatePpm()), CoreContractMath.initialMarginRateFromLeverage(leveragePpm));
+        return com.surprising.instrument.api.math.PerpetualContractMath.initialMarginUnits(instrument.contractType(), openSteps, priceTicks, instrument.notionalMultiplierUnits(),
                 instrument.priceTickUnits(), instrument.settleScaleUnits(), rate);
     }
-    @Override public long lifecycleSettlementCashDeltaUnits(CoreInstrument instrument, long quantity, long entry, long settlement) {
-        return realizedPnlUnits(instrument, quantity, entry, settlement);
-    }
+    @Override public long lifecycleSettlementCashDeltaUnits(CoreInstrument instrument, long quantity, long entry, long settlement) { return realizedPnlUnits(instrument, quantity, entry, settlement); }
 }
     final class Perpetual extends AbstractFutures {
     public Perpetual(ContractType contractType) {
@@ -121,9 +116,7 @@ public interface ProductTradingRules {
         CoreGuards.rejectIf(contractType != ContractType.LINEAR_PERPETUAL && contractType != ContractType.INVERSE_PERPETUAL, "perpetual contract type is required");
     }
     @Override public void validateLifecycleSettlementProductRule(CoreInstrument instrument, SettleInstrumentCommand command) {
-        if (!instrument.administrativeSettlement(command)) {
-            throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "perpetual settlement requires an approved maintenance gate");
-        }
+        if (!instrument.administrativeSettlement(command)) { throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "perpetual settlement requires an approved maintenance gate"); }
     }
     @Override public long fundingDeltaUnits(CoreInstrument instrument, long quantity, long mark, long rate) {
         requireInstrument(instrument);

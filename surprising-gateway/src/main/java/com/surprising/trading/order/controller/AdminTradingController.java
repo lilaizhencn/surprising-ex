@@ -37,9 +37,7 @@ public class AdminTradingController {
         this.triggerOrderService = triggerOrderService;
         this.gridStrategyService = gridStrategyService;
     }
-    public AdminTradingController(OrderAdminService orderAdminService, TriggerOrderService triggerOrderService) {
-        this(orderAdminService, null, triggerOrderService, null);
-    }
+    public AdminTradingController(OrderAdminService orderAdminService, TriggerOrderService triggerOrderService) { this(orderAdminService, null, triggerOrderService, null); }
     @GetMapping("/api/v1/admin/trading/orders/metrics")
     public ObjectNode metrics(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -53,9 +51,7 @@ public class AdminTradingController {
                 throw new IllegalArgumentException("statistics window must be 60,360,1440,10080 and limit in [1,100]");
             }
             return orderQueryService.tradingMetrics(windowMinutes, limit, TradingControllerSupport.productLine(queryProductLine, headerProductLine));
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }
     }
     @GetMapping("/api/v1/admin/trading/orders/trades")
     public AdminTradeQueryResponse trades(
@@ -80,9 +76,7 @@ public class AdminTradingController {
             ProductLine effective = requested == null ? orderQueryService.currentProductLine() : requested;
             var after = Guards.isBlank(cursor) ? null : TradeReadCursors.execution(cursor);
             return orderQueryService.adminTrades(userId, instrumentId, orderId, limit, after, ascending, requested);
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }
     }
     @PostMapping("/api/v1/admin/trading/orders/cancel-by-instrument")
     public AdminCancelOrdersResponse cancelByInstrument(
@@ -91,8 +85,7 @@ public class AdminTradingController {
             @RequestParam(value = "productLine", required = false) String queryProductLine,
             @Valid @RequestBody AdminCancelByInstrumentRequest request) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> orderAdminService.adminCancelByInstrument(
-                request, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
+        return TradingControllerSupport.call(() -> orderAdminService.adminCancelByInstrument(request, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
     @GetMapping("/api/v1/admin/trading/orders/cancel-preview")
     public AdminCancelOrdersPreviewResponse cancelPreview(
@@ -103,8 +96,7 @@ public class AdminTradingController {
             @RequestParam(value = "instrumentId", required = false) String instrumentId,
             @RequestParam(value = "limit", defaultValue = "100") int limit) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> orderAdminService.adminCancelPreview(
-                userId, instrumentId, limit, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
+        return TradingControllerSupport.call(() -> orderAdminService.adminCancelPreview(userId, instrumentId, limit, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
     @GetMapping("/api/v1/admin/trading/trigger-orders")
     public TriggerOrderQueryResponse triggerOrders(
@@ -143,8 +135,7 @@ public class AdminTradingController {
             @RequestParam(value = "productLine", required = false) String queryProductLine,
             @PathVariable("triggerOrderId") long triggerOrderId) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> triggerOrderService.adminTimeline(
-                triggerOrderId, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
+        return TradingControllerSupport.call(() -> triggerOrderService.adminTimeline(triggerOrderId, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
     @GetMapping("/api/v1/admin/trading/trigger-orders/{triggerOrderId}")
     public TriggerOrderResponse triggerOrder(
@@ -153,8 +144,7 @@ public class AdminTradingController {
             @RequestParam(value = "productLine", required = false) String queryProductLine,
             @PathVariable("triggerOrderId") long triggerOrderId) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> triggerOrderService.get(
-                triggerOrderId, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
+        return TradingControllerSupport.call(() -> triggerOrderService.get(triggerOrderId, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
     @PostMapping("/api/v1/admin/trading/orders/cancel")
     public AdminCancelOrdersResponse cancelOrders(
@@ -163,8 +153,7 @@ public class AdminTradingController {
             @RequestParam(value = "productLine", required = false) String queryProductLine,
             @Valid @RequestBody(required = false) AdminBatchCancelOrdersRequest request) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> orderAdminService.adminCancelOrders(
-                request, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
+        return TradingControllerSupport.call(() -> orderAdminService.adminCancelOrders(request, TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
     @GetMapping("/api/v1/admin/trading/orders")
     public OrderQueryResponse orders(
@@ -212,9 +201,7 @@ public class AdminTradingController {
         try {
             GridStrategyRecord stopped = gridStrategyService.adminStopGrid(strategyId);
             return Map.of("ok", true, "strategy", mapGridStrategy(stopped));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     private static Map<String, Object> mapGridStrategy(GridStrategyRecord r) {
         Map<String, Object> row = new LinkedHashMap<>();

@@ -26,9 +26,7 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
     private final FundsCommandIndex fundsCommands;
     public CompletedOrderArchive() { this(new CompletedOrderStore(), new FundsCommandIndex()); }
     public void activate() { fundsCommands.bindOwner(); }
-    @Override public void accept(long orderId, long userId, String clientOrderId) {
-        completedOrders.putIfAbsent(orderId, userId, normalizeClientId(clientOrderId));
-    }
+    @Override public void accept(long orderId, long userId, String clientOrderId) { completedOrders.putIfAbsent(orderId, userId, normalizeClientId(clientOrderId)); }
     @Override public void acceptBatch(AccountPartitionCommit.Delta delta) {
         for (int index = 0; index < delta.terminalOrderCount(); index++) {
             accept(delta.terminalOrderId(index), delta.terminalOrderUser(index), delta.terminalOrderClient(index));
@@ -70,9 +68,7 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
             fundsCommands.write(output);
             output.flush();
             return bytes.toByteArray();
-        } catch (IOException exception) {
-            throw new IllegalStateException("failed to encode terminal retention", exception);
-        }
+        } catch (IOException exception) { throw new IllegalStateException("failed to encode terminal retention", exception); }
     }
     public static CompletedOrderArchive decode(byte[] encoded) {
         CoreGuards.rejectIf(encoded == null, "terminal retention payload is required");
@@ -96,9 +92,7 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
                 fundsCommands.close();
                 throw failure;
             }
-        } catch (IOException exception) {
-            throw new IllegalArgumentException("invalid terminal retention payload", exception);
-        }
+        } catch (IOException exception) { throw new IllegalArgumentException("invalid terminal retention payload", exception); }
     }
     private static CompletedOrderStore readCompletedOrders(DataInputStream input) throws IOException {
         int count = input.readInt();

@@ -44,15 +44,13 @@ public class AnnouncementService {
     public List<AuditEntry> audit(String authorization,long id) {
         admin(authorization,"admin.announcements.read");requireRow(id);return audit.list(id);
     }
-    @Transactional
-    public Announcement create(String authorization,Content content) {
+    @Transactional public Announcement create(String authorization,Content content) {
         var actor=admin(authorization,"admin.announcements.write");var now=Instant.now();
         long id=repository.create(content,actor.userId(),now);
         replaceContent(id,content);
         return auditResult(id,"CREATE",actor,null,now);
     }
-    @Transactional
-    public Announcement update(String authorization,long id,Content content,long version) {
+    @Transactional public Announcement update(String authorization,long id,Content content,long version) {
         var actor=admin(authorization,"admin.announcements.write");var current=requireRow(id);
         if(current.version()!=version)throw conflict("announcement was changed by another operator");
         var now=Instant.now();
@@ -61,8 +59,7 @@ public class AnnouncementService {
         reads.clear(id);
         return auditResult(id,"UPDATE",actor,null,now);
     }
-    @Transactional
-    public Announcement publish(String authorization,long id,long version,String reason, AdminRequestMetadata metadata,byte[] rawBody) {
+    @Transactional public Announcement publish(String authorization,long id,long version,String reason, AdminRequestMetadata metadata,byte[] rawBody) {
         var actor=approvedActor(authorization,metadata,rawBody);var current=findAdmin(id);
         if(current.version()!=version)throw conflict("announcement was changed by another operator");
         if(current.status().equals("WITHDRAWN"))throw invalid("withdrawn announcements must be saved as a draft before publishing");
@@ -76,8 +73,7 @@ public class AnnouncementService {
         if(!repository.publish(id,version,actor.userId(),now))throw conflict("announcement cannot be published in its current state");
         return auditResult(id,"PUBLISH",actor,reason,now);
     }
-    @Transactional
-    public Announcement withdraw(String authorization,long id,long version,String reason, AdminRequestMetadata metadata,byte[] rawBody) {
+    @Transactional public Announcement withdraw(String authorization,long id,long version,String reason, AdminRequestMetadata metadata,byte[] rawBody) {
         var actor=approvedActor(authorization,metadata,rawBody);requireRow(id);var now=Instant.now();
         if(!repository.withdraw(id,version,actor.userId(),now))throw conflict("announcement was changed or already withdrawn");
         return auditResult(id,"WITHDRAW",actor,reason,now);
@@ -103,8 +99,7 @@ public class AnnouncementService {
     }
     public Announcement clientGet(String authorization,long id,ClientFilter filter) { return findClient(id,filter,optionalUserId(authorization)); }
     public int unreadCount(String authorization,ClientFilter filter) { return repository.countClient(filter,user(authorization).userId(),true,Instant.now()); }
-    @Transactional
-    public Announcement markRead(String authorization,long id,ClientFilter filter) {
+    @Transactional public Announcement markRead(String authorization,long id,ClientFilter filter) {
         long userId=user(authorization).userId();
         if(!repository.lockForReading(id))throw missing();
         findClient(id,filter,userId); // 仅当前可见公告可写本人已读；主表共享锁覆盖资格检查、写入和结果读取。
@@ -131,11 +126,9 @@ public class AnnouncementService {
     private List<Announcement> adminViews(List<BaseRow> rows) {
         if(rows.isEmpty())return List.of();
         var ids=rows.stream().map(BaseRow::id).toList();
-        var translationsById=translations.findFor(ids).stream().collect(Collectors.groupingBy(TranslationRow::announcementId,
-                Collectors.mapping(TranslationRow::translation,Collectors.toList())));
+        var translationsById=translations.findFor(ids).stream().collect(Collectors.groupingBy(TranslationRow::announcementId, Collectors.mapping(TranslationRow::translation,Collectors.toList())));
         var targetsById=targets.findFor(ids).stream().collect(Collectors.groupingBy(TargetRow::announcementId));
-        return rows.stream().map(row->new Announcement(row.id(),row.category(),row.status(),row.priority(),
-                targetValues(targetsById,row.id(),"PLACEMENT"),targetValues(targetsById,row.id(),"PRODUCT_LINE"),
+        return rows.stream().map(row->new Announcement(row.id(),row.category(),row.status(),row.priority(), targetValues(targetsById,row.id(),"PLACEMENT"),targetValues(targetsById,row.id(),"PRODUCT_LINE"),
                 targetValues(targetsById,row.id(),"PLATFORM"),row.startsAt(),row.expiresAt(),row.version(),
                 translationsById.getOrDefault(row.id(),List.of()),null,null,null,null,null,null,row.createdAt(),row.updatedAt(), effectiveStatus(row))).toList();
     }

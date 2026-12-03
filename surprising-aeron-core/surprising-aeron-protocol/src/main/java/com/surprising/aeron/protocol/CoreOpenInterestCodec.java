@@ -11,9 +11,7 @@ public final class CoreOpenInterestCodec {
     public static byte[] encode(List<CoreOpenInterestView> values) {
         CoreGuards.rejectIf(values == null, "open interest values are required");
         int size = Integer.BYTES;
-        for (CoreOpenInterestView value : values) {
-            size = Math.addExact(size, Math.addExact(Integer.BYTES + CoreStateQueryCodec.utf8Length(value.instrumentId()), Long.BYTES * 2));
-        }
+        for (CoreOpenInterestView value : values) { size = Math.addExact(size, Math.addExact(Integer.BYTES + CoreStateQueryCodec.utf8Length(value.instrumentId()), Long.BYTES * 2)); }
         ByteBuffer buffer = ByteBuffer.allocate(size);
         buffer.putInt(values.size());
         for (CoreOpenInterestView value : values) {

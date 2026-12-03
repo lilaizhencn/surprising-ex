@@ -15,8 +15,7 @@ public final class GatewayAccountModels {
     }
     public record AccountLedgerQueryResponse(int count, List<AccountLedgerEntryResponse> entries, String nextCursor, boolean hasMore, String sort, int limit) {
     }
-    public record AdminBalanceAdjustmentQueryResponse(int count, List<AdminBalanceAdjustmentRecord> adjustments, String nextCursor,
-            boolean hasMore, String sort, int limit) {
+    public record AdminBalanceAdjustmentQueryResponse(int count, List<AdminBalanceAdjustmentRecord> adjustments, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record AdminBalanceAdjustmentRecord(long adjustmentId, String adjustmentKind, long adminUserId, String adminUsername,
             long userId, AccountType accountType, String asset, long amountUnits, long balanceAfterUnits, String referenceId, String reason, Instant createdAt) {
@@ -34,8 +33,7 @@ public final class GatewayAccountModels {
      *
      * <p>账户模块只发布分片的绝对值，消费方可以按修订号幂等替换，避免重复消费增量造成重复累加。</p>
      */
-    public record OpenInterestShardSnapshot(ProductLine productLine, String instrumentId, int shardId, long longQuantitySteps,
-            long shortQuantitySteps, long revision, Instant updatedAt) {
+    public record OpenInterestShardSnapshot(ProductLine productLine, String instrumentId, int shardId, long longQuantitySteps, long shortQuantitySteps, long revision, Instant updatedAt) {
         public OpenInterestShardSnapshot {
             Guards.requireNonNull(productLine, "productLine is required");
             Guards.requireNonBlank(instrumentId, "instrumentId is required");
@@ -88,14 +86,12 @@ public final class GatewayAccountModels {
             @Size(max = 256) String reason,
             @Positive long recipientUserId) {
         /** Same-user product allocation. */
-        public ProductTransferOperationRequest(long transferId, long userId, ProductLine sourceProductLine,
-                ProductLine targetProductLine, AccountType sourceAccountType, AccountType targetAccountType,
+        public ProductTransferOperationRequest(long transferId, long userId, ProductLine sourceProductLine, ProductLine targetProductLine, AccountType sourceAccountType, AccountType targetAccountType,
                 String asset, long amountUnits, String referenceId, String reason) {
             this(transferId, userId, sourceProductLine, targetProductLine, sourceAccountType, targetAccountType, asset, amountUnits, referenceId, reason, userId);
         }
     }
-    public record ProductTransferRecordQueryResponse(int count, List<ProductTransferRecordResponse> transfers, String nextCursor,
-            boolean hasMore, String sort, int limit) {
+    public record ProductTransferRecordQueryResponse(int count, List<ProductTransferRecordResponse> transfers, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record ProductTransferRecordResponse(long transferId, long userId, AccountType sourceAccountType, AccountType targetAccountType,
             String asset, long amountUnits, String referenceId, String status, String reason, Instant createdAt, Instant updatedAt) {

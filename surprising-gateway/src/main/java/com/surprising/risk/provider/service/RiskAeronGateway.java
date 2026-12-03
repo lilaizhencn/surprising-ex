@@ -23,9 +23,7 @@ public class RiskAeronGateway {
     }
     public CoreUserStateView userState(long userId) {
         var response = query(CoreMessageType.USER_STATE_QUERY, userId);
-        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
-            return null;
-        }
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) { return null; }
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron user state query failed");
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
@@ -57,9 +55,7 @@ public class RiskAeronGateway {
         Throwable current = failure;
         while (current != null) {
             if (current instanceof ResultUnknownException) { return true; }
-            if (current instanceof CoreCommandOutcome.NotAcceptedException rejected) {
-                return rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED;
-            }
+            if (current instanceof CoreCommandOutcome.NotAcceptedException rejected) { return rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED; }
             current = current.getCause();
         }
         return false;

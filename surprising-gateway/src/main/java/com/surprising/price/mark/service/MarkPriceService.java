@@ -127,21 +127,17 @@ public class MarkPriceService {
             basisAverage = window.average(now, properties.getCalculation().getBasisWindow(), properties.getCalculation().getScale());
         }
         long sequence = coordinationService.nextSequence(SEQUENCE_MODULE, instrumentId);
-        MarkPriceEvent event = markPriceCalculator.calculate(instrumentId, sequence, index, book, trade,
-                fundingRates.get(instrumentId), basisAverage, encoding, now);
+        MarkPriceEvent event = markPriceCalculator.calculate(instrumentId, sequence, index, book, trade, fundingRates.get(instrumentId), basisAverage, encoding, now);
         if (generation != marketGeneration.get()) return false;
         latestMarkPriceCache.update(event);
-        if (log.isDebugEnabled()) log.debug("mark.calculated instrumentId={} indexSequence={} tradeSequence={}", instrumentId,
-                index.sequence(), trade == null ? null : trade.sequence());
+        if (log.isDebugEnabled()) log.debug("mark.calculated instrumentId={} indexSequence={} tradeSequence={}", instrumentId, index.sequence(), trade == null ? null : trade.sequence());
         if (corePublisher != null) { corePublisher.publish(event); }
-        MarkPricePublishedEvent publication = new MarkPricePublishedEvent(event, index, book, trade,
-                fundingRates.get(instrumentId), basisAverage, properties.getCalculation().getBasisWindow().toSeconds(), now);
+        MarkPricePublishedEvent publication = new MarkPricePublishedEvent(event, index, book, trade, fundingRates.get(instrumentId), basisAverage, properties.getCalculation().getBasisWindow().toSeconds(), now);
         PricePublishedEvent publishedEvent = PricePublishedEvent.mark(publication);
         kafkaTemplate.send(properties.priceEventsTopic(), instrumentId, publishedEvent);
         if (eventPublisher != null) { eventPublisher.publishEvent(publishedEvent); }
         if (realtime != null) {
-            realtime.publish(properties.getProductLine(), com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.MARK, instrumentId, instrumentId,
-                    event.sequence(), event.eventTime(), event);
+            realtime.publish(properties.getProductLine(), com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.MARK, instrumentId, instrumentId, event.sequence(), event.eventTime(), event);
         }
         return true;
     }
@@ -166,13 +162,10 @@ public class MarkPriceService {
         if (!properties.getCoordination().isEnabled()) { return true; }
         return coordinationService.acquireLease(SEQUENCE_MODULE, instrumentId, nodeId, properties.getCoordination().getLeaseDuration());
     }
-    private boolean fresh(IndexPriceEvent event, Instant now) {
-        return event != null && event.indexPrice() != null && usableIndexStatus(event.status()) && fresh(event.eventTime(), now);
-    }
+    private boolean fresh(IndexPriceEvent event, Instant now) { return event != null && event.indexPrice() != null && usableIndexStatus(event.status()) && fresh(event.eventTime(), now); }
     private boolean usableIndexStatus(PriceStatus status) { return status == PriceStatus.HEALTHY || status == PriceStatus.DEGRADED; }
     private boolean fresh(PerpBookTickerEvent event, Instant now) {
-        return event != null && event.bestBidPrice() != null && event.bestAskPrice() != null
-                && event.bestBidPrice().signum() > 0 && event.bestAskPrice().signum() > 0
+        return event != null && event.bestBidPrice() != null && event.bestAskPrice() != null && event.bestBidPrice().signum() > 0 && event.bestAskPrice().signum() > 0
                 && event.bestBidPrice().compareTo(event.bestAskPrice()) < 0 && fresh(event.eventTime(), now);
     }
     private boolean usableLastTrade(PerpTradeEvent event, Instant now) {

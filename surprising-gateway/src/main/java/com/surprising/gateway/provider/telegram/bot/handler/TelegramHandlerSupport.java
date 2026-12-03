@@ -3,7 +3,9 @@ package com.surprising.gateway.provider.telegram.bot.handler;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.*;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
@@ -44,10 +46,8 @@ final class TelegramHandlerSupport {
         } catch (Exception ex) { bot.sendMessage(chatId, invalidMsg, null); }
         return null;
     }
-    static void sendSecurityConfirm(TelegramBotClient bot, TelegramSessionService sessions, long chatId, long tgUserId,
-                                    TelegramSecurityMode mode, TelegramSessionState state, StringBuilder sb,
-                                    String confirmLabel, String confirmCb, String cancelLabel, String cancelShortLabel,
-                                    String cancelCb, TelegramSessionState.Step credStep, String actionDesc) {
+    static void sendSecurityConfirm(TelegramBotClient bot, TelegramSessionService sessions, long chatId, long tgUserId, TelegramSecurityMode mode, TelegramSessionState state, StringBuilder sb,
+                                    String confirmLabel, String confirmCb, String cancelLabel, String cancelShortLabel, String cancelCb, TelegramSessionState.Step credStep, String actionDesc) {
         var markup = TelegramInlineKeyboardMarkup.builder();
         if (mode == TelegramSecurityMode.CONFIRM_ONLY) {
             sb.append("🛡 <b>安全确认:</b> 快速确认模式\n请核对上述信息无误后，点击确认").append(actionDesc).append("：");
@@ -55,8 +55,7 @@ final class TelegramHandlerSupport {
             sessions.setState(tgUserId, TelegramSessionState.Step.IDLE, state);
         } else {
             boolean isPin = mode == TelegramSecurityMode.TRADE_PASSWORD;
-            sb.append(isPin ? "🔐 <b>安全保护:</b> 交易密码验证\n\n⚠️ 请在下方输入框中回复您的 <b>6 位交易密码</b> 以确认"
-                            : "🛡 <b>安全保护:</b> 2FA / 邮箱验证码\n\n⚠️ 请在下方输入框中回复您的 <b>6 位动态验证码 (OTP)</b> 以确认").append(actionDesc).append("：");
+            sb.append(isPin ? "🔐 <b>安全保护:</b> 交易密码验证\n\n⚠️ 请在下方输入框中回复您的 <b>6 位交易密码</b> 以确认" : "🛡 <b>安全保护:</b> 2FA / 邮箱验证码\n\n⚠️ 请在下方输入框中回复您的 <b>6 位动态验证码 (OTP)</b> 以确认").append(actionDesc).append("：");
             markup.addRow(cb(cancelLabel, cancelCb));
             sessions.setState(tgUserId, credStep, state);
         }

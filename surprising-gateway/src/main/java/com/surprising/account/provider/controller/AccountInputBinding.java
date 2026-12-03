@@ -22,12 +22,8 @@ public final class AccountInputBinding {
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
-    public static MarginMode marginMode(String value) {
-        return Guards.isBlank(value) ? MarginMode.CROSS : MarginMode.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
-    }
-    public static PositionSide positionSide(String value) {
-        return Guards.isBlank(value) ? PositionSide.NET : PositionSide.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
-    }
+    public static MarginMode marginMode(String value) { return Guards.isBlank(value) ? MarginMode.CROSS : MarginMode.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
+    public static PositionSide positionSide(String value) { return Guards.isBlank(value) ? PositionSide.NET : PositionSide.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
     private static String reference(String value) {
         Guards.rejectIf(Guards.isBlank(value) || value.length() > 128, "referenceId is required and must be <= 128 characters");
         return value.trim();
@@ -39,8 +35,7 @@ public final class AccountInputBinding {
     }
     public static ProductBalanceAdjustmentRequest productAdjustment(ProductBalanceAdjustmentRequest value) {
         request(value);
-        return new ProductBalanceAdjustmentRequest(value.userId(), value.accountType(), asset(value.asset()),
-                value.amountUnits(), reference(value.referenceId()), value.reason());
+        return new ProductBalanceAdjustmentRequest(value.userId(), value.accountType(), asset(value.asset()), value.amountUnits(), reference(value.referenceId()), value.reason());
     }
     public static PositionModeUpdateRequest positionMode(PositionModeUpdateRequest value) {
         request(value);

@@ -3,6 +3,7 @@ package com.surprising.trading.maintenance.repository;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.maintenance.model.*;
+import com.surprising.trading.maintenance.model.MaintenanceModels.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -19,21 +20,17 @@ public class MaintenanceRepository {
                 INSERT INTO trading_maintenance_task(product_line,request_id,instrument_id,user_id,mode,price_ticks,reason,admin_user_id)
                 VALUES(?,?::uuid,?,?,?,?,?,?) ON CONFLICT(product_line,request_id) DO NOTHING
                 """, line.name(), request.requestId().toString(), request.instrumentId(), request.userId(), request.mode().name(), request.priceTicks(), request.reason(), admin);
-        var task = jdbc.queryForObject("SELECT * FROM trading_maintenance_task WHERE product_line=? AND request_id=?::uuid",
-                this::map, line.name(), request.requestId().toString());
+        var task = jdbc.queryForObject("SELECT * FROM trading_maintenance_task WHERE product_line=? AND request_id=?::uuid", this::map, line.name(), request.requestId().toString());
         return task;
     }
     public MaintenanceTask get(ProductLine line, long id, boolean lock) {
-        return jdbc.queryOptional("SELECT * FROM trading_maintenance_task WHERE product_line=? AND id=?" + (lock ? " FOR UPDATE" : ""),
-                this::map, line.name(), id).orElse(null);
+        return jdbc.queryOptional("SELECT * FROM trading_maintenance_task WHERE product_line=? AND id=?" + (lock ? " FOR UPDATE" : ""), this::map, line.name(), id).orElse(null);
     }
     public MaintenanceTask next(ProductLine line) {
-        return jdbc.queryOptional("SELECT * FROM trading_maintenance_task WHERE product_line=? AND status='RUNNING' ORDER BY updated_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",
-                this::map, line.name()).orElse(null);
+        return jdbc.queryOptional("SELECT * FROM trading_maintenance_task WHERE product_line=? AND status='RUNNING' ORDER BY updated_at,id LIMIT 1 FOR UPDATE SKIP LOCKED", this::map, line.name()).orElse(null);
     }
     public List<MaintenanceTask> list(ProductLine line, long beforeId) {
-        return jdbc.query("SELECT * FROM trading_maintenance_task WHERE product_line=? AND (?=0 OR id<?) ORDER BY id DESC LIMIT 50",
-                this::map, line.name(), beforeId, beforeId);
+        return jdbc.query("SELECT * FROM trading_maintenance_task WHERE product_line=? AND (?=0 OR id<?) ORDER BY id DESC LIMIT 50", this::map, line.name(), beforeId, beforeId);
     }
     public void update(MaintenanceTask t, String status, String phase, long cursor, int round, String error) {
         jdbc.update("""
@@ -46,9 +43,7 @@ public class MaintenanceRepository {
         // Keep the command identity and the immutable payload on unknown outcomes.
         jdbc.update("UPDATE trading_maintenance_task SET status='BLOCKED',error=?,updated_at=now() WHERE id=?", error, t.taskId());
     }
-    public void touch(MaintenanceTask task) {
-        jdbc.update("UPDATE trading_maintenance_task SET updated_at=now() WHERE id=? AND product_line=?", task.taskId(), task.productLine().name());
-    }
+    public void touch(MaintenanceTask task) { jdbc.update("UPDATE trading_maintenance_task SET updated_at=now() WHERE id=? AND product_line=?", task.taskId(), task.productLine().name()); }
     private MaintenanceTask map(ResultSet r, int row) throws SQLException {
         return new MaintenanceTask(r.getString("id"),ProductLine.valueOf(r.getString("product_line")),
                 new MaintenanceCommand(UUID.fromString(r.getString("request_id")),r.getString("instrument_id"),r.getLong("user_id"),

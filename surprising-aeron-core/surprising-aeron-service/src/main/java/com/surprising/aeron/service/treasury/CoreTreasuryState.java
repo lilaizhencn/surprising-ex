@@ -15,8 +15,7 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         Map<String, FundingProgress> fundingProgress, Map<String, LifecycleProgress> lifecycleProgress) {
     public CoreTreasuryState {
         if (feeBalances == null || insuranceBalances == null || insuranceDeficits == null || liquidationFeeBalances == null || fundingResidualBalances == null
-                || roundingResidualBalances == null || clearingPnlBalances == null
-                || fundingSettlements == null || lifecycleSettlements == null || fundingProgress == null || lifecycleProgress == null) {
+                || roundingResidualBalances == null || clearingPnlBalances == null || fundingSettlements == null || lifecycleSettlements == null || fundingProgress == null || lifecycleProgress == null) {
             throw new IllegalArgumentException("invalid treasury state");
         }
         feeBalances = normalized(feeBalances);
@@ -31,9 +30,7 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         fundingProgress = progresses(fundingProgress);
         lifecycleProgress = lifecycleProgresses(lifecycleProgress);
     }
-    public static CoreTreasuryState empty() {
-        return new CoreTreasuryState(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
-    }
+    public static CoreTreasuryState empty() { return new CoreTreasuryState(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()); }
     private static Map<String, Long> normalized(Map<String, Long> source) {
         if (StateMapSupport.isFrozen(source)) return source;
         Map<String, Long> result = new TreeMap<>();
@@ -88,8 +85,7 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
     }
 
     /** 到期结算的固定价格、撤单/用户游标及本页保险需求。 */
-    public record LifecycleProgress(long settlementId, long settlementPriceTicks,
-            boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
+    public record LifecycleProgress(long settlementId, long settlementPriceTicks, boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
         public LifecycleProgress {
             if (settlementId <= 0 || settlementPriceTicks < 0 || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
                     || nextCursorOrderId < 0 || nextCursorUserId < 0 || (!ordersComplete && nextCursorUserId != 0) || (ordersComplete && nextCursorOrderId != 0)) {

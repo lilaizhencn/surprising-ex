@@ -12,8 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PriceLeaseRepository {
     private final ObjectProvider<EntityManager> entityManagerProvider;
     public PriceLeaseRepository(ObjectProvider<EntityManager> entityManagerProvider) { this.entityManagerProvider = entityManagerProvider; }
-    @Transactional
-    public boolean acquire(String module, String instrumentId, String ownerId, Duration leaseDuration) {
+    @Transactional public boolean acquire(String module, String instrumentId, String ownerId, Duration leaseDuration) {
         EntityManager entityManager = entityManagerProvider.getObject();
         Instant now = Instant.now();
         Instant leaseUntil = now.plus(leaseDuration);
@@ -27,8 +26,7 @@ public class PriceLeaseRepository {
                 WHERE price_symbol_leases.owner_id = EXCLUDED.owner_id
                    OR price_symbol_leases.lease_until <= EXCLUDED.updated_at
                 RETURNING TRUE
-                """).setParameter("module", module).setParameter("instrumentId", instrumentId).setParameter("ownerId", ownerId).setParameter("leaseUntil", leaseUntil)
-                .setParameter("now", now).getResultList();
+                """).setParameter("module", module).setParameter("instrumentId", instrumentId).setParameter("ownerId", ownerId).setParameter("leaseUntil", leaseUntil).setParameter("now", now).getResultList();
         return !rows.isEmpty() && Boolean.TRUE.equals(rows.get(0));
     }
 }

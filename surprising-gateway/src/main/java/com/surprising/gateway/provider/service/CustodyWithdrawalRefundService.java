@@ -27,8 +27,7 @@ public class CustodyWithdrawalRefundService {
         Guards.rejectStateIf(!authorized(record,evidence), "withdrawal refund has no matching permanent refusal or principal-release receipt");
         var pending=states.markRefundPending(record.withdrawalId(),stateReason,evidence);
         if (pending==null || !"REFUND_PENDING".equals(pending.status())) return;
-        CustodyWithdrawalService.adjustSpotBalance(products,pending.userId(),pending.assetSymbol(),pending.amountUnits(),
-                pending.spotDebitReference()+":refund",spotReason);
+        CustodyWithdrawalService.adjustSpotBalance(products,pending.userId(),pending.assetSymbol(),pending.amountUnits(), pending.spotDebitReference()+":refund",spotReason);
         states.markRefunded(pending.withdrawalId(),pending.walletResponse(),stateReason);
     }
     private boolean authorized(CustodyWithdrawalModels.WithdrawalRecord record,String json) {
@@ -37,8 +36,7 @@ public class CustodyWithdrawalRefundService {
             var evidence=mapper.readValue(json,Map.class);
             if (!(evidence.get("receipt") instanceof Map<?,?> receipt)) return false;
             if ("SUBMISSION_REFUSAL".equals(evidence.get("kind"))) {
-                return "REJECTED".equals(receipt.get("status")) && record.externalReference().equals(receipt.get("idempotencyKey"))
-                        && record.externalReference().equals(receipt.get("externalReference"))
+                return "REJECTED".equals(receipt.get("status")) && record.externalReference().equals(receipt.get("idempotencyKey")) && record.externalReference().equals(receipt.get("externalReference"))
                         && CustodyWalletClient.withdrawalRequestHash(CustodyWithdrawalModels.custodyRequest(record)).equals(receipt.get("requestHash"));
             }
             if (!"PRINCIPAL_RELEASED".equals(evidence.get("kind"))) return false;
@@ -46,8 +44,7 @@ public class CustodyWithdrawalRefundService {
             return Boolean.TRUE.equals(receipt.get("refundable")) && Set.of("FAILED","REJECTED","CANCELLED").contains(receipt.get("status"))
                     && !id.isBlank() && !"null".equals(id) && (record.walletWithdrawalId()==null || record.walletWithdrawalId().equals(id))
                     && record.externalReference().equals(receipt.get("externalReference")) && record.fundingSource().equals(receipt.get("fundingSource"))
-                    && ("user:"+record.userId()).equals(receipt.get("subject")) && record.toAddress().equals(receipt.get("toAddress"))
-                    && record.chain().equals(receipt.get("chain"))
+                    && ("user:"+record.userId()).equals(receipt.get("subject")) && record.toAddress().equals(receipt.get("toAddress")) && record.chain().equals(receipt.get("chain"))
                     && record.assetSymbol().equals(receipt.get("assetSymbol") == null ? receipt.get("asset") : receipt.get("assetSymbol"))
                     && new BigDecimal(String.valueOf(receipt.get("amount"))).compareTo(new BigDecimal(record.fees().receivedAmount()))==0;
         } catch (RuntimeException invalid) { return false; }

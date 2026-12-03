@@ -22,9 +22,7 @@ final class OrderBatchService {
     private final OrderService orders;
     private final OrderQueryService queries;
     OrderBatchService(OrderService orders, OrderQueryService queries) { this.orders = orders; this.queries = queries; }
-    OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) {
-        return OrderRequestNormalizer.terminalBatchResult(placeBatchCommand(request), OrderBatchResponse.class);
-    }
+    OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) { return OrderRequestNormalizer.terminalBatchResult(placeBatchCommand(request), OrderBatchResponse.class); }
     OrderCommandReceipt placeBatchCommand(BatchPlaceOrderRequest request) {
         List<PlaceOrderRequest> prepared = prepareBatchOrders(request);
         orders.requireAeron();
@@ -41,9 +39,7 @@ final class OrderBatchService {
     CompletionStage<OrderService.CommandExecution> submitPlaceBatchCommandAsync(String batchKey, List<PlaceOrderRequest> requests) {
         return submitBatchAsync(preparePlaceBatch(batchKey, requests), CoreMessageType.PLACE_ORDER_BATCH, OrderService.CommandKind.PLACE_BATCH);
     }
-    AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) {
-        return OrderRequestNormalizer.terminalBatchResult(amendBatchCommand(request), AmendOrderBatchResponse.class);
-    }
+    AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) { return OrderRequestNormalizer.terminalBatchResult(amendBatchCommand(request), AmendOrderBatchResponse.class); }
     OrderCommandReceipt amendBatchCommand(BatchAmendOrdersRequest request) {
         List<AmendOrderRequest> normalized = prepareAmendOrders(request);
         orders.requireAeron();
@@ -60,9 +56,7 @@ final class OrderBatchService {
     CompletionStage<OrderService.CommandExecution> submitAmendBatchCommandAsync(String batchKey, List<AmendOrderRequest> requests) {
         return submitBatchAsync(prepareAmendBatch(batchKey, requests), CoreMessageType.AMEND_ORDER_BATCH, OrderService.CommandKind.AMEND_BATCH);
     }
-    OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) {
-        return OrderRequestNormalizer.terminalBatchResult(cancelBatchCommand(request), OrderBatchResponse.class);
-    }
+    OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) { return OrderRequestNormalizer.terminalBatchResult(cancelBatchCommand(request), OrderBatchResponse.class); }
     OrderCommandReceipt cancelBatchCommand(BatchCancelOrdersRequest request) {
         validateCancelBatch(request);
         return orders.receipt(submitCancelBatchCommand(request.batchKey(), request.orders()));
@@ -81,8 +75,7 @@ final class OrderBatchService {
         return orders.submit(new OrderService.PreparedCommand(type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
     }
     private CompletionStage<OrderService.CommandExecution> submitBatchAsync(PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
-        return orders.submitAsync(new OrderService.PreparedCommand(
-                type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
+        return orders.submitAsync(new OrderService.PreparedCommand(type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
     }
     OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
         Guards.requireNonNull(request, "cancel open orders request is required");
@@ -96,8 +89,7 @@ final class OrderBatchService {
         return orderBatchResponse(cancelOrderChunks(requests));
     }
     OrderBatchResponse cancelTimerOrders(long userId, String instrumentId, int limit) {
-        List<CancelOrderRequest> requests = queries.openOrdersFromCore(userId, instrumentId, 0, limit).stream()
-                .map(order -> new CancelOrderRequest(userId, order.orderId())).toList();
+        List<CancelOrderRequest> requests = queries.openOrdersFromCore(userId, instrumentId, 0, limit).stream().map(order -> new CancelOrderRequest(userId, order.orderId())).toList();
         return orderBatchResponse(cancelOrderChunks(requests));
     }
     List<OrderBatchItemResponse> cancelOrderChunks(List<CancelOrderRequest> requests) {
@@ -116,14 +108,10 @@ final class OrderBatchService {
                 OrderBatchResponse response;
                 try {
                     response = cancelBatch(new BatchCancelOrdersRequest(chunkRequests));
-                } catch (RuntimeException exception) {
-                    response = failedCancelBatch(chunkRequests, exception.getMessage());
-                }
+                } catch (RuntimeException exception) { response = failedCancelBatch(chunkRequests, exception.getMessage()); }
                 OrderBatchItemResponse[] byIndex = new OrderBatchItemResponse[chunk.size()];
                 for (OrderBatchItemResponse value : response.results()) {
-                    if (value != null && value.index() >= 0 && value.index() < byIndex.length && byIndex[value.index()] == null) {
-                        byIndex[value.index()] = value;
-                    }
+                    if (value != null && value.index() >= 0 && value.index() < byIndex.length && byIndex[value.index()] == null) { byIndex[value.index()] = value; }
                 }
                 for (int localIndex = 0; localIndex < chunk.size(); localIndex++) {
                     IndexedCancelRequest indexed = chunk.get(localIndex);

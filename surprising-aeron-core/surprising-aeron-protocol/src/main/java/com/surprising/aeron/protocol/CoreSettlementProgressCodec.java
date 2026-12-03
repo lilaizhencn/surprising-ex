@@ -21,8 +21,7 @@ public final class CoreSettlementProgressCodec {
         byte ordersComplete = buffer.get();
         if (ordersComplete != 0 && ordersComplete != 1) { throw new ProtocolException("invalid settlement order completion flag"); }
         try {
-            return new CoreSettlementProgressView(settlementId, complete == 1, ordersComplete == 1,
-                    buffer.getLong(), buffer.getLong(), buffer.getInt(), buffer.getInt(), buffer.getLong());
+            return new CoreSettlementProgressView(settlementId, complete == 1, ordersComplete == 1, buffer.getLong(), buffer.getLong(), buffer.getInt(), buffer.getInt(), buffer.getLong());
         } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 }

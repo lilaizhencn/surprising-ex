@@ -84,16 +84,13 @@ public final class CommandResultLog {
         }
         CoreGuards.rejectIf(bytes > MAX_RESULT_LEDGER_BYTES, "result ledger exceeds byte bound");
     }
-    public void storeOwnedResult(UUID commandId, CommandFingerprint fingerprint, ResponseStatus status,
-                          CoreResultCode resultCode, long appliedCommandCount, byte[] responseData) {
+    public void storeOwnedResult(UUID commandId, CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount, byte[] responseData) {
         java.util.Objects.requireNonNull(commandId, "command id");
         storeOwnedResult(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(),
                 fingerprint, status, resultCode, appliedCommandCount, responseData, 0, responseData == null ? 0 : responseData.length);
     }
-    public void storeOwnedResult(long commandIdMsb, long commandIdLsb, CommandFingerprint fingerprint, ResponseStatus status,
-                          CoreResultCode resultCode, long appliedCommandCount, byte[] responseData) {
-        storeOwnedResult(commandIdMsb, commandIdLsb, fingerprint, status, resultCode, appliedCommandCount, responseData, 0,
-                responseData == null ? 0 : responseData.length);
+    public void storeOwnedResult(long commandIdMsb, long commandIdLsb, CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount, byte[] responseData) {
+        storeOwnedResult(commandIdMsb, commandIdLsb, fingerprint, status, resultCode, appliedCommandCount, responseData, 0, responseData == null ? 0 : responseData.length);
     }
     public void storeOwnedResult(long commandIdMsb, long commandIdLsb, CommandFingerprint fingerprint, ResponseStatus status,
                           CoreResultCode resultCode, long appliedCommandCount, byte[] responseData, int responseOffset, int responseLength) {
@@ -240,21 +237,17 @@ public final class CommandResultLog {
             resultCode = null;
             responseData = TradingCore.EMPTY_RESPONSE_DATA;
         }
-        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
-                     byte[] responseData, long retentionSequence) {
+        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount, byte[] responseData, long retentionSequence) {
             this(fingerprint, status, resultCode, appliedCommandCount, responseData, retentionSequence, false);
         }
-        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
-                     byte[] responseData, long retentionSequence, boolean ownedResponseData) {
-            this(fingerprint, status, resultCode, appliedCommandCount,
-                    responseData, 0, responseData == null ? 0 : responseData.length, retentionSequence, ownedResponseData);
+        public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount, byte[] responseData, long retentionSequence, boolean ownedResponseData) {
+            this(fingerprint, status, resultCode, appliedCommandCount, responseData, 0, responseData == null ? 0 : responseData.length, retentionSequence, ownedResponseData);
         }
         public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
                      byte[] responseData, int responseOffset, int responseLength, long retentionSequence, boolean ownedResponseData) {
             this.ringSlot = -1;
             if (fingerprint == null || status == null || resultCode == null || appliedCommandCount < 0 || retentionSequence < 0 || responseOffset < 0
-                    || responseLength < 0 || responseData == null && (responseOffset != 0 || responseLength != 0) || responseData != null
-                    && responseOffset > responseData.length - responseLength) {
+                    || responseLength < 0 || responseData == null && (responseOffset != 0 || responseLength != 0) || responseData != null && responseOffset > responseData.length - responseLength) {
                 throw new IllegalArgumentException("invalid stored result");
             }
             set(fingerprint, status, resultCode, appliedCommandCount, responseData, responseOffset, responseLength, retentionSequence, ownedResponseData);
@@ -262,8 +255,7 @@ public final class CommandResultLog {
         private void set(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode, long appliedCommandCount,
                           byte[] responseData, int responseOffset, int responseLength, long retentionSequence, boolean ownedResponseData) {
             if (fingerprint == null || status == null || resultCode == null || appliedCommandCount < 0 || retentionSequence < 0 || responseOffset < 0
-                    || responseLength < 0 || responseData == null && (responseOffset != 0 || responseLength != 0) || responseData != null
-                    && responseOffset > responseData.length - responseLength) {
+                    || responseLength < 0 || responseData == null && (responseOffset != 0 || responseLength != 0) || responseData != null && responseOffset > responseData.length - responseLength) {
                 throw new IllegalArgumentException("invalid stored result");
             }
             this.fingerprint = fingerprint.isSlotValue() ? (fingerprintSlot = fingerprint.copyIntoSlot(fingerprintSlot)) : fingerprint;
@@ -287,17 +279,13 @@ public final class CommandResultLog {
             this.retentionSequence = retentionSequence;
         }
         private void copyFrom(StoredResult other) {
-            set(other.fingerprint, other.status, other.resultCode, other.appliedCommandCount, other.responseData, other.responseOffset,
-                    other.responseLength, other.retentionSequence, true);
+            set(other.fingerprint, other.status, other.resultCode, other.appliedCommandCount, other.responseData, other.responseOffset, other.responseLength, other.retentionSequence, true);
         }
         public CommandFingerprint fingerprint() { return fingerprint.immutableValue(); }
         public byte[] responseDataUnsafe() { return responseData; }
         public int responseDataOffsetUnsafe() { return responseOffset; }
         public int responseDataLength() { return responseLength; }
-        public byte[] responseData() {
-            return responseLength == 0 ? TradingCore.EMPTY_RESPONSE_DATA
-                    : java.util.Arrays.copyOfRange(responseData, responseOffset, responseOffset + responseLength);
-        }
+        public byte[] responseData() { return responseLength == 0 ? TradingCore.EMPTY_RESPONSE_DATA : java.util.Arrays.copyOfRange(responseData, responseOffset, responseOffset + responseLength); }
         @Override public boolean equals(Object other) {
             if (this == other) return true;
             if (!(other instanceof StoredResult result)) return false;

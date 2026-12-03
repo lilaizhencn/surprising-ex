@@ -5,8 +5,7 @@ import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.risk.provider.config.RiskProperties;
 import com.surprising.trading.api.utils.Guards;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.*;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 

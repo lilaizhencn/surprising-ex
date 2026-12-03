@@ -28,8 +28,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
     private final InstrumentRpcApi instrumentRpcApi;
     private final MakerQuoteWakeups wakeups;
     private final ObjectProvider<MarketMakerService> marketMakerServiceProvider;
-    public InstrumentSnapshotInitializer(MarketMakerProperties properties, InstrumentRpcApi instrumentRpcApi,
-                                          InstrumentSnapshotCache snapshotCache, MakerQuoteWakeups wakeups,
+    public InstrumentSnapshotInitializer(MarketMakerProperties properties, InstrumentRpcApi instrumentRpcApi, InstrumentSnapshotCache snapshotCache, MakerQuoteWakeups wakeups,
                                           ObjectProvider<MarketMakerService> marketMakerServiceProvider) {
         super(instrumentRpcApi, snapshotCache);
         this.properties = properties;
@@ -53,8 +52,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
     /**
      * 定时通过 RPC 拉取合约最新快照，检测状态或规格变更并实时调整做市状态。
      */
-    @Scheduled(fixedDelayString = "${surprising.market-maker.instrument.refresh-interval:5000}", initialDelay = 5000)
-    public void refreshSnapshots() {
+    @Scheduled(fixedDelayString = "${surprising.market-maker.instrument.refresh-interval:5000}", initialDelay = 5000) public void refreshSnapshots() {
         for (ProductLine productLine : productLines()) {
             try {
                 refreshProductLine(productLine);
@@ -81,8 +79,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
                         || !Objects.equals(existing.makerFeeRatePpm(), latest.makerFeeRatePpm()) || existing.priceTickUnits() != latest.priceTickUnits()
                         || existing.quantityStepUnits() != latest.quantityStepUnits()) {
                     isChanged = true;
-                    log.info("检测到合约规格/状态变更: productLine={} instrumentId={} 旧状态={} 新状态={} 版本={}",
-                            productLine, instrumentId, existing.status(), latest.status(), latest.changeId());
+                    log.info("检测到合约规格/状态变更: productLine={} instrumentId={} 旧状态={} 新状态={} 版本={}", productLine, instrumentId, existing.status(), latest.status(), latest.changeId());
                 }
             }
             if (isChanged) {

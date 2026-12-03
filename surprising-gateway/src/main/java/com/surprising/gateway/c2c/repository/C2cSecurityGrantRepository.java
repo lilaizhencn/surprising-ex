@@ -17,8 +17,7 @@ public class C2cSecurityGrantRepository {
                 """, limit);
     }
     public boolean active(long userId, String tokenHash) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_security_grants WHERE user_id=? AND token_hash=? AND expires_at>now())",
-                Boolean.class, userId, tokenHash));
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_security_grants WHERE user_id=? AND token_hash=? AND expires_at>now())", Boolean.class, userId, tokenHash));
     }
     public void save(long userId, String tokenHash, Instant expiresAt) {
         jdbc.update("INSERT INTO c2c_security_grants(user_id, token_hash, expires_at) VALUES (?, ?, ?) ON CONFLICT(user_id, token_hash) DO UPDATE SET expires_at=EXCLUDED.expires_at",

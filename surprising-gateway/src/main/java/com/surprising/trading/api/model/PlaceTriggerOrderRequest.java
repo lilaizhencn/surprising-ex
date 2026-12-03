@@ -25,11 +25,9 @@ public record PlaceTriggerOrderRequest(
         priceSource = priceSource == null ? TriggerPriceSource.MARK : priceSource;
     }
     public PlaceTriggerOrderRequest(long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId, OrderSide side, TriggerOrderType triggerType,
-                                    long triggerPriceTicks, Long activationPriceTicks, Long callbackRatePpm,
-                                    OrderType orderType, TimeInForce timeInForce, long priceTicks,
+                                    long triggerPriceTicks, Long activationPriceTicks, Long callbackRatePpm, OrderType orderType, TimeInForce timeInForce, long priceTicks,
                                     long quantitySteps, MarginMode marginMode, PositionSide positionSide, Instant expiresAt) {
-        this(userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType, triggerPriceTicks,
-                activationPriceTicks, callbackRatePpm, orderType, timeInForce, priceTicks, quantitySteps,
+        this(userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType, triggerPriceTicks, activationPriceTicks, callbackRatePpm, orderType, timeInForce, priceTicks, quantitySteps,
                 marginMode, positionSide, expiresAt, TriggerPriceSource.MARK);
     }
     public PlaceTriggerOrderRequest(long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId, OrderSide side,
@@ -41,7 +39,6 @@ public record PlaceTriggerOrderRequest(
     public PlaceTriggerOrderRequest(long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId, OrderSide side,
                                     TriggerOrderType triggerType, long triggerPriceTicks, OrderType orderType, TimeInForce timeInForce,
                                     long priceTicks, long quantitySteps, MarginMode marginMode, PositionSide positionSide, Instant expiresAt) {
-        this(userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType,
-                triggerPriceTicks, null, null, orderType, timeInForce, priceTicks, quantitySteps, marginMode, positionSide, expiresAt);
+        this(userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType, triggerPriceTicks, null, null, orderType, timeInForce, priceTicks, quantitySteps, marginMode, positionSide, expiresAt);
     }
 }

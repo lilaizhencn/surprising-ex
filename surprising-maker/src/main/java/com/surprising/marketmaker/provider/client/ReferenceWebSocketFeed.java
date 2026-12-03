@@ -4,8 +4,7 @@ import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.product.api.ProductLine;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
+import java.net.http.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -37,18 +36,14 @@ final class ReferenceWebSocketFeed {
         }
         webSockets.clear();
     }
-    void ensureConnections(MarketMakerProperties.ReferenceMarket referenceMarket, ProductLine productLine, String instrumentId,
-                           InstrumentResponse instrument, Instant now) {
+    void ensureConnections(MarketMakerProperties.ReferenceMarket referenceMarket, ProductLine productLine, String instrumentId, InstrumentResponse instrument, Instant now) {
         if (!referenceMarket.isWebSocketEnabled()) { return; }
         for (MarketMakerProperties.ReferenceMarket.Source source : referenceMarket.getSources()) {
-            if (!RestReferenceMarketProvider.matches(source, productLine, instrumentId) || !RestReferenceMarketProvider.hasText(source.getWebSocketUrl())) {
-                continue;
-            }
+            if (!RestReferenceMarketProvider.matches(source, productLine, instrumentId) || !RestReferenceMarketProvider.hasText(source.getWebSocketUrl())) { continue; }
             String resolvedUrl = RestReferenceMarketProvider.template(source.getWebSocketUrl(), source);
             WebSocketState state = webSockets.computeIfAbsent(resolvedUrl, ignored -> new WebSocketState());
             String bindingKey = RestReferenceMarketProvider.liveKey(source, instrumentId);
-            String subscribeMessage = RestReferenceMarketProvider.hasText(source.getWebSocketSubscribeMessage())
-                    ? RestReferenceMarketProvider.template(source.getWebSocketSubscribeMessage(), source) : null;
+            String subscribeMessage = RestReferenceMarketProvider.hasText(source.getWebSocketSubscribeMessage()) ? RestReferenceMarketProvider.template(source.getWebSocketSubscribeMessage(), source) : null;
             WebSocketBinding binding = new WebSocketBinding(bindingKey, source, instrumentId, instrument, subscribeMessage);
             state.attach(binding);
             WebSocket activeSocket = state.webSocket;
@@ -62,8 +57,7 @@ final class ReferenceWebSocketFeed {
                 state.lastAttempt = now;
             }
             try {
-                httpClient.newWebSocketBuilder().connectTimeout(timeout())
-                        .buildAsync(URI.create(resolvedUrl), new ReferenceMarketWebSocketListener(resolvedUrl, state)).whenComplete((webSocket, error) -> {
+                httpClient.newWebSocketBuilder().connectTimeout(timeout()).buildAsync(URI.create(resolvedUrl), new ReferenceMarketWebSocketListener(resolvedUrl, state)).whenComplete((webSocket, error) -> {
                             if (error != null) {
                                 state.connecting = false;
                                 state.webSocket = null;
@@ -98,8 +92,7 @@ final class ReferenceWebSocketFeed {
         Duration reconnectBackoff = properties.getReferenceMarket().getReconnectBackoff();
         return reconnectBackoff == null || reconnectBackoff.isNegative() || reconnectBackoff.isZero() ? Duration.ofSeconds(5) : reconnectBackoff;
     }
-    private record WebSocketBinding(String key, MarketMakerProperties.ReferenceMarket.Source source,
-                                    String instrumentId, InstrumentResponse instrument, String subscribeMessage) {
+    private record WebSocketBinding(String key, MarketMakerProperties.ReferenceMarket.Source source, String instrumentId, InstrumentResponse instrument, String subscribeMessage) {
     }
     private static final class WebSocketState {
         private volatile WebSocket webSocket;
@@ -145,9 +138,7 @@ final class ReferenceWebSocketFeed {
                 Instant now = Instant.now();
                 int totalBindings = state.bindings.size();
                 for (WebSocketBinding binding : state.bindings.values()) {
-                    if (matchesBinding(binding, externalSymbol, root, totalBindings)) {
-                        payloadHandler.onPayload(binding.source(), binding.instrumentId(), binding.instrument(), root, now);
-                    }
+                    if (matchesBinding(binding, externalSymbol, root, totalBindings)) { payloadHandler.onPayload(binding.source(), binding.instrumentId(), binding.instrument(), root, now); }
                 }
             } catch (Exception ex) {
                 log.debug("Reference market websocket message ignored url={} error={}", url, ex.getMessage());

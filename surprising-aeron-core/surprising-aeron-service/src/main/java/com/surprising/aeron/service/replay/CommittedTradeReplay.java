@@ -29,9 +29,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
     @Getter private List<CoreAlgoOrderView> algoChanges = List.of();
     private final ArrayList<LiquidationChange> liquidationChanges = new ArrayList<>();
     public List<LiquidationChange> liquidationChanges() { return List.copyOf(liquidationChanges); }
-    public CommittedTradeReplay(ProductLine product, byte[] snapshot) {
-        this(product, snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().selfTradeAllowedUsers());
-    }
+    public CommittedTradeReplay(ProductLine product, byte[] snapshot) { this(product, snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().selfTradeAllowedUsers()); }
     public CommittedTradeReplay(ProductLine product, byte[] snapshot, Set<Long> selfTradeAllowedUsers) {
         var config = com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().withSelfTradeAllowedUsers(selfTradeAllowedUsers);
         state = snapshot == null ? new TradingCore(product, config) : TradingCore.fromSnapshot(product, snapshot, config);
@@ -67,9 +65,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 response = state.directCommand.poll();
                 if (response == null) Thread.onSpinWait();
             }
-            if (response == null && state.directCommand.active()) {
-                throw new AssertionError("Direct command timed out in CommittedTradeReplay: " + command.header().messageType());
-            }
+            if (response == null && state.directCommand.active()) { throw new AssertionError("Direct command timed out in CommittedTradeReplay: " + command.header().messageType()); }
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             long idleNanos = 1_000L;
             while (state.pendingMatching().firstSequence() != 0) {
@@ -83,8 +79,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
             }
             state.assertClusterCallbackComplete();
             if (command.header().userId() > 0 && !isRepeatOfFinishedCommand(response)) {
-                var retained = response != null && response.resultCode() == CoreResultCode.IDEMPOTENCY_CONFLICT
-                        ? null : state.commandResultLog().get(command.header().commandId());
+                var retained = response != null && response.resultCode() == CoreResultCode.IDEMPOTENCY_CONFLICT ? null : state.commandResultLog().get(command.header().commandId());
                 CoreGuards.rejectStateIf(retained == null && response == null, "committed replay has no command result");
                 var status = retained == null ? response.commandStatus() : retained.status();
                 var code = retained == null ? response.resultCode() : retained.resultCode();
@@ -121,23 +116,19 @@ public final class CommittedTradeReplay implements AutoCloseable {
                     }
                     cancelResults = List.copyOf(items);
                 }
-                commandResult = new CommittedCommandResult(state.productLine(), command.header().userId(),
-                        command.header().commandId(), command.header().messageType(), clientOrderId, instrumentId,
+                commandResult = new CommittedCommandResult(state.productLine(), command.header().userId(), command.header().commandId(), command.header().messageType(), clientOrderId, instrumentId,
                         status, code, applied, logPosition, timestamp, cancelResults);
             }
             if (balanceTarget != null && commandResult != null && commandResult.status() == ResponseStatus.APPLIED) {
                 var afterBalance = balanceUnits(balanceTarget.userId(), balanceTarget.asset());
                 var delta = afterBalance.subtract(beforeBalance);
-                if (delta.signum() != 0 || command.header().messageType() == CoreMessageType.ADJUST_BALANCE
-                        && response != null && response.status() == ResponseStatus.APPLIED)
-                    balanceFlow = new CommittedBalanceFlow(state.productLine(), balanceTarget.userId(),
-                            command.header().commandId(), balanceTarget.asset(), delta.toString(), afterBalance.toString(),
+                if (delta.signum() != 0 || command.header().messageType() == CoreMessageType.ADJUST_BALANCE && response != null && response.status() == ResponseStatus.APPLIED)
+                    balanceFlow = new CommittedBalanceFlow(state.productLine(), balanceTarget.userId(), command.header().commandId(), balanceTarget.asset(), delta.toString(), afterBalance.toString(),
                             logPosition, timestamp, balanceTarget.transfer());
             }
             if (fundingResult != null) {
                 CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "funding payments without an applied committed command");
-                fundingPage = new CommittedFundingPage(state.productLine(), logPosition, timestamp,
-                        TradingCommandCodec.decodeApplyFunding(command.payloadUnsafe()), fundingResult.progress(),
+                fundingPage = new CommittedFundingPage(state.productLine(), logPosition, timestamp, TradingCommandCodec.decodeApplyFunding(command.payloadUnsafe()), fundingResult.progress(),
                         response.resultCode().name(), fundingResult.payments());
                 fundingResult = null;
             }
@@ -153,21 +144,17 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 if (!flows.isEmpty()) deliveryPage = new CommittedDeliveryPage(state.productLine(), timestamp, delivery, flows);
             }
             capture.commit(state.realtimeExportSequence());
-            if (outbox.droppedBatches() != dropped || capture.failures() != failures) throw new IllegalStateException(
-                        "reliable replay event capture incomplete; checkpoint must not advance");
+            if (outbox.droppedBatches() != dropped || capture.failures() != failures) throw new IllegalStateException("reliable replay event capture incomplete; checkpoint must not advance");
             var changes = new ArrayList<RealtimeFrame>();
             byte[] encoded;
             while ((encoded = outbox.poll()) != null) {
                 var frame = RealtimeFrameCodec.decode(encoded);
-                if (frame.kind() == RealtimeFrame.Kind.TRADE || frame.kind() == RealtimeFrame.Kind.ORDER
-                        || frame.kind() == RealtimeFrame.Kind.EXECUTION || frame.kind() == RealtimeFrame.Kind.TRIGGER)
+                if (frame.kind() == RealtimeFrame.Kind.TRADE || frame.kind() == RealtimeFrame.Kind.ORDER || frame.kind() == RealtimeFrame.Kind.EXECUTION || frame.kind() == RealtimeFrame.Kind.TRIGGER)
                     changes.add(frame);
             }
             collectAlgoChanges(command, changes);
             return List.copyOf(changes);
-        } finally {
-            capture.abort();
-        }
+        } finally { capture.abort(); }
     }
     public long clusterTimestamp() { return state.currentClusterTimestamp(); }
     public List<CoreTradeFeeObservation> retainedTradeFeeBaselines() {
@@ -189,9 +176,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                         order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
             }
             return List.copyOf(result);
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     public List<CoreTradeFeeObservation> tradeFeeObservations(List<RealtimeFrame> changes) {
         var latest = new LinkedHashMap<Long, CoreOrderStateView>();
@@ -218,8 +203,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
      * 来源序号过期（STALE_SOURCE_SEQUENCE）是对本次新命令号的拒绝，仍要产生自己的回执。
      */
     private static boolean isRepeatOfFinishedCommand(CoreResponse response) {
-        return response != null && response.status() == ResponseStatus.DUPLICATE && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
-                && response.resultCode() != CoreResultCode.MATCHING_PENDING;
+        return response != null && response.status() == ResponseStatus.DUPLICATE && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE && response.resultCode() != CoreResultCode.MATCHING_PENDING;
     }
     private BalanceFlowTarget balanceFlowTarget(CoreMessage command) {
         long user = command.header().userId();
@@ -254,11 +238,8 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 acquired = true;
             }
             var balance = accountBook.balance(user, id);
-            return balance == null ? java.math.BigInteger.ZERO : java.math.BigInteger.valueOf(balance.availableUnits())
-                            .add(java.math.BigInteger.valueOf(balance.lockedUnits()));
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+            return balance == null ? java.math.BigInteger.ZERO : java.math.BigInteger.valueOf(balance.availableUnits()).add(java.math.BigInteger.valueOf(balance.lockedUnits()));
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
 
     /** 本次余额或转账命令要比较的用户、资产与可空转账元数据，由辅助解析构造，不另存账户状态。 */
@@ -280,8 +261,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
         });
     }
     private CoreAlgoOrderView readAlgo(long userId, long algoId) {
-        var response = replayQuery(CoreMessageType.ALGO_ORDER_QUERY, userId,
-                CoreAlgoOrderCodec.encodeQuery(userId, algoId, "", 0, 1), state.currentClusterTimestamp(), 1);
+        var response = replayQuery(CoreMessageType.ALGO_ORDER_QUERY, userId, CoreAlgoOrderCodec.encodeQuery(userId, algoId, "", 0, 1), state.currentClusterTimestamp(), 1);
         CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "committed algo query failed");
         return CoreAlgoOrderCodec.decodeList(response.data()).stream().findFirst().orElse(null);
     }
@@ -327,8 +307,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
     public List<CoreTriggerOrderStateView> retainedTriggersBefore(long before, int limit) {
         CoreGuards.rejectIf(before < 0 || limit < 1 || limit > 512, "invalid retained trigger page");
         long now = System.currentTimeMillis();
-        return CoreTriggerOrderCodec.decodeList(replayQuery(CoreMessageType.TRIGGER_ORDER_QUERY, 0,
-                CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(0, "", before, limit)), now, 1).data());
+        return CoreTriggerOrderCodec.decodeList(replayQuery(CoreMessageType.TRIGGER_ORDER_QUERY, 0, CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(0, "", before, limit)), now, 1).data());
     }
     private SettleInstrumentCommand deliveryCommand(CoreMessage message) {
         if (!state.productLine().isDeliveryProduct() || message.header().messageType() != CoreMessageType.SETTLE_INSTRUMENT) return null;
@@ -343,8 +322,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
         long cursor = command.cursorUserId();
         while (balances.size() < command.maxUsers()) {
             var page = CoreMaintenanceCodec.decodePage(replayQuery(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, 0,
-                    CoreMaintenanceCodec.encodeQuery(new CoreMaintenanceCodec.Query(command.instrumentId(), cursor,
-                            Math.min(32, command.maxUsers() - balances.size()))), timestamp, position).data());
+                    CoreMaintenanceCodec.encodeQuery(new CoreMaintenanceCodec.Query(command.instrumentId(), cursor, Math.min(32, command.maxUsers() - balances.size()))), timestamp, position).data());
             for (long user : page.userIds()) {
                 CoreGuards.rejectStateIf(user <= cursor, "nonadvancing committed delivery user page");
                 balances.add(new BeforeDeliveryBalance(user, instrument.settleAsset(), deliveryBalance(user, instrument.settleAsset())));
@@ -373,13 +351,10 @@ public final class CommittedTradeReplay implements AutoCloseable {
             var balance = assetId == null ? null : accountBook.balance(user, assetId);
             CoreGuards.rejectStateIf(balance == null, "delivery position has no settlement balance");
             return Math.addExact(balance.availableUnits(), balance.lockedUnits());
-        } finally {
-            if (acquired) accountBook.releaseOwnerLaneAccess();
-        }
+        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
     }
     private CoreResponse replayQuery(CoreMessageType type, long user, byte[] payload, long timestamp, long position) {
-        var request = new CoreMessage(CoreMessageHeader.query(type, UUID.randomUUID(), state.productLine(),
-                CommandSource.OPERATIONS, 0, timestamp, user, timestamp, timestamp), payload);
+        var request = new CoreMessage(CoreMessageHeader.query(type, UUID.randomUUID(), state.productLine(), CommandSource.OPERATIONS, 0, timestamp, user, timestamp, timestamp), payload);
         var response = state.apply(request, timestamp, position);
         if (response.resultCode() == CoreResultCode.MATCHING_PENDING) {
             var id = request.header().commandId();

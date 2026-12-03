@@ -37,7 +37,6 @@ public final class GatewayControllerSupport {
         } catch (JacksonException ex) { throw new IllegalArgumentException("invalid request body", ex); }
     }
     public static AdminRequestMetadata adminMetadata(HttpServletRequest request, String approvalHeaderName) {
-        return new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvalHeaderName)), request.getMethod(),
-                request.getRequestURI(), request.getQueryString());
+        return new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvalHeaderName)), request.getMethod(), request.getRequestURI(), request.getQueryString());
     }
 }

@@ -29,8 +29,7 @@ public final class GatewayLimitRequestBinding {
         else if (path.startsWith("/api/v1/admin/")) resolved = Group.ADMIN;
         else if (!read && (path.equals("/api/v1/compliance/kyc/documents") || path.startsWith("/api/v1/c2c/attachments/"))) resolved = Group.UPLOAD;
         else {
-            boolean trading = path.startsWith("/api/v3/") || path.startsWith("/fapi/") || path.startsWith("/dapi/")
-                    || path.startsWith("/eapi/") || path.contains("/trading");
+            boolean trading = path.startsWith("/api/v3/") || path.startsWith("/fapi/") || path.startsWith("/dapi/") || path.startsWith("/eapi/") || path.contains("/trading");
             if (!read && trading && (path.contains("cancel-open") || ("DELETE".equals(method) && path.endsWith("/openorders")))) resolved = Group.CANCEL_ALL;
             else if (!read && trading && ("DELETE".equals(method) || path.contains("cancel"))) resolved = Group.CANCEL;
             else if (!read && (path.contains("withdraw") || path.contains("transfer"))) resolved = Group.FUNDS;
@@ -61,8 +60,7 @@ public final class GatewayLimitRequestBinding {
             if (separator >= start && separator < end && isLimitOrDepthParam(query, start, separator)) {
                 try {
                     String rawValue = query.substring(separator + 1, end);
-                    String decodedValue = rawValue.indexOf('%') >= 0 || rawValue.indexOf('+') >= 0
-                            ? java.net.URLDecoder.decode(rawValue, java.nio.charset.StandardCharsets.UTF_8) : rawValue;
+                    String decodedValue = rawValue.indexOf('%') >= 0 || rawValue.indexOf('+') >= 0 ? java.net.URLDecoder.decode(rawValue, java.nio.charset.StandardCharsets.UTF_8) : rawValue;
                     long count = Long.parseLong(decodedValue);
                     if (count > 0) cost = Math.max(cost, (int) Math.min(10000, 1 + (count - 1) / 50));
                 } catch (NumberFormatException invalid) { throw new IllegalArgumentException("limit is invalid", invalid); }

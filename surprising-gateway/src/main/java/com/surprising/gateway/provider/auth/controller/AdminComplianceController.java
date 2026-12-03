@@ -64,8 +64,7 @@ public class AdminComplianceController {
                                          @RequestParam(value = "cursor", required = false) String cursor,
                                          @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            var p = complianceService.adminRiskTagsPage(auth, userId, ComplianceValidation.nullableUpper(status),
-                    AuthPageRequestBinding.riskTags(limit, cursor, sort));
+            var p = complianceService.adminRiskTagsPage(auth, userId, ComplianceValidation.nullableUpper(status), AuthPageRequestBinding.riskTags(limit, cursor, sort));
             return new RiskTagQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
@@ -77,21 +76,17 @@ public class AdminComplianceController {
                                          @RequestParam(value = "cursor", required = false) String cursor,
                                          @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            var p = complianceService.adminAmlCasesPage(auth, userId, ComplianceValidation.nullableUpper(status),
-                    AuthPageRequestBinding.amlCases(limit, cursor, sort));
+            var p = complianceService.adminAmlCasesPage(auth, userId, ComplianceValidation.nullableUpper(status), AuthPageRequestBinding.amlCases(limit, cursor, sort));
             return new AmlCaseQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
     @PostMapping("/users/{userId}/kyc")
     public KycProfile updateKyc(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
                                 @RequestBody byte[] body, HttpServletRequest req) {
-        return run(() -> complianceService.adminUpsertKyc(auth, userId,
-                ComplianceRequestBinding.review(readBody(objectMapper, body, KycUpdateRequest.class)), meta(req), body));
+        return run(() -> complianceService.adminUpsertKyc(auth, userId, ComplianceRequestBinding.review(readBody(objectMapper, body, KycUpdateRequest.class)), meta(req), body));
     }
     @GetMapping("/users/{userId}/kyc/documents")
-    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth, @PathVariable long userId) {
-        return run(() -> complianceService.adminKycDocuments(auth, userId));
-    }
+    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth, @PathVariable long userId) { return run(() -> complianceService.adminKycDocuments(auth, userId)); }
     @GetMapping("/users/{userId}/kyc/documents/{documentId}")
     public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String auth, @PathVariable long userId, @PathVariable long documentId) {
         return run(() -> ComplianceRequestBinding.documentResponse(() -> complianceService.adminKycDocument(auth, userId, documentId)));
@@ -99,8 +94,7 @@ public class AdminComplianceController {
     @PostMapping("/users/{userId}/risk-tags")
     public RiskTag createRiskTag(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
                                  @RequestBody byte[] body, HttpServletRequest req) {
-        return run(() -> complianceService.adminCreateRiskTag(auth, userId,
-                ComplianceRequestBinding.riskTag(readBody(objectMapper, body, RiskTagCreateRequest.class)), meta(req), body));
+        return run(() -> complianceService.adminCreateRiskTag(auth, userId, ComplianceRequestBinding.riskTag(readBody(objectMapper, body, RiskTagCreateRequest.class)), meta(req), body));
     }
     @PostMapping("/risk-tags/{tagId}/resolve")
     public RiskTag resolveRiskTag(@RequestHeader("Authorization") String auth, @PathVariable("tagId") long tagId,
@@ -110,14 +104,12 @@ public class AdminComplianceController {
     @PostMapping("/users/{userId}/aml-cases")
     public AmlCase createAmlCase(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
                                  @RequestBody byte[] body, HttpServletRequest req) {
-        return run(() -> complianceService.adminCreateAmlCase(auth, userId,
-                ComplianceRequestBinding.amlCase(readBody(objectMapper, body, AmlCaseCreateRequest.class)), meta(req), body));
+        return run(() -> complianceService.adminCreateAmlCase(auth, userId, ComplianceRequestBinding.amlCase(readBody(objectMapper, body, AmlCaseCreateRequest.class)), meta(req), body));
     }
     @PostMapping("/aml-cases/{caseId}/status")
     public AmlCase updateAmlCaseStatus(@RequestHeader("Authorization") String auth, @PathVariable("caseId") long caseId,
                                        @RequestBody byte[] body, HttpServletRequest req) {
-        return run(() -> complianceService.adminUpdateAmlCaseStatus(auth, caseId,
-                ComplianceRequestBinding.amlStatus(readBody(objectMapper, body, AmlCaseStatusUpdateRequest.class)), meta(req), body));
+        return run(() -> complianceService.adminUpdateAmlCaseStatus(auth, caseId, ComplianceRequestBinding.amlStatus(readBody(objectMapper, body, AmlCaseStatusUpdateRequest.class)), meta(req), body));
     }
     @GetMapping("/por/latest")
     public Map<String, Object> latestPor(@RequestHeader("Authorization") String auth) {

@@ -37,8 +37,7 @@ public class C2cProfileRepository {
         jdbc.update("UPDATE c2c_profiles SET unblock_appeal_status='PENDING', unblock_appeal_reason=?, unblock_review_note=NULL, updated_at=now() WHERE user_id=?", reason, userId);
     }
     public void reviewUnblockAppeal(long userId, boolean approve, String reviewNote) {
-        jdbc.update(approve
-                ? "UPDATE c2c_profiles SET blacklisted=false, timeout_strikes=0, blacklist_reason=NULL, unblock_appeal_status='APPROVED', unblock_review_note=?, updated_at=now() WHERE user_id=?"
+        jdbc.update(approve ? "UPDATE c2c_profiles SET blacklisted=false, timeout_strikes=0, blacklist_reason=NULL, unblock_appeal_status='APPROVED', unblock_review_note=?, updated_at=now() WHERE user_id=?"
                 : "UPDATE c2c_profiles SET unblock_appeal_status='REJECTED', unblock_review_note=?, updated_at=now() WHERE user_id=?", reviewNote, userId);
     }
     public List<Map<String, Object>> adminBlacklistAppeals(String status, int limit, int offset) {
@@ -67,7 +66,6 @@ public class C2cProfileRepository {
         jdbc.update("INSERT INTO c2c_profiles(user_id, nickname, receive_strangers, verification_minutes) VALUES(?, ?, ?, ?)", userId, nickname, strangers, minutes);
     }
     public void update(long userId, String nickname, boolean strangers, int minutes) {
-        jdbc.update("UPDATE c2c_profiles SET nickname=?, receive_strangers=?, verification_minutes=?, revision=revision+1, updated_at=now() WHERE user_id=?",
-                nickname, strangers, minutes, userId);
+        jdbc.update("UPDATE c2c_profiles SET nickname=?, receive_strangers=?, verification_minutes=?, revision=revision+1, updated_at=now() WHERE user_id=?", nickname, strangers, minutes, userId);
     }
 }

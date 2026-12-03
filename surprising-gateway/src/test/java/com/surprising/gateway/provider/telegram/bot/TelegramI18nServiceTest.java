@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.telegram.bot;
 
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
 import org.junit.jupiter.api.BeforeEach;

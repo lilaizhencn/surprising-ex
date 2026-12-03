@@ -26,8 +26,7 @@ public final class ProductLineClusterLayout {
         for (int memberId = 0; memberId < hostnames.size(); memberId++) {
             String host = hostnames.get(memberId);
             members.append(memberId).append(',').append(host).append(':').append(port(productLine, memberId, CLIENT_FACING_OFFSET))
-                    .append(',').append(host).append(':').append(port(productLine, memberId, MEMBER_FACING_OFFSET))
-                    .append(',').append(host).append(':').append(port(productLine, memberId, LOG_OFFSET))
+                    .append(',').append(host).append(':').append(port(productLine, memberId, MEMBER_FACING_OFFSET)).append(',').append(host).append(':').append(port(productLine, memberId, LOG_OFFSET))
                     .append(',').append(host).append(':').append(port(productLine, memberId, TRANSFER_OFFSET))
                     .append(',').append(host).append(':').append(port(productLine, memberId, ARCHIVE_CONTROL_OFFSET)).append('|');
         }

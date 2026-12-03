@@ -26,16 +26,10 @@ public class C2cNotificationRepository {
                 userId, orderId, orderId.toString(), status, message);
     }
     public List<Notification> byUser(long userId, Long before, int count) {
-        return jdbc.query(
-                "SELECT * FROM c2c_notifications WHERE user_id=? AND (CAST(? AS bigint) IS NULL OR notification_id<?) ORDER BY notification_id DESC LIMIT ?",
+        return jdbc.query("SELECT * FROM c2c_notifications WHERE user_id=? AND (CAST(? AS bigint) IS NULL OR notification_id<?) ORDER BY notification_id DESC LIMIT ?",
                 (r, n) -> new Notification(r.getLong("notification_id"), r.getString("kind"), r.getObject("entity_id", UUID.class),
-                        json.readTree(r.getString("details")), r.getTimestamp("read_at") != null, JpaSqlOperations.toInstant(r, "created_at")),
-                userId, before, before, count);
+                        json.readTree(r.getString("details")), r.getTimestamp("read_at") != null, JpaSqlOperations.toInstant(r, "created_at")), userId, before, before, count);
     }
-    public long unreadCount(long userId) {
-        return jdbc.queryForObject("SELECT count(*) FROM c2c_notifications WHERE user_id=? AND read_at IS NULL", Long.class, userId);
-    }
-    public void readThrough(long userId, long through) {
-        jdbc.update("UPDATE c2c_notifications SET read_at=now() WHERE user_id=? AND read_at IS NULL AND notification_id<=?", userId, through);
-    }
+    public long unreadCount(long userId) { return jdbc.queryForObject("SELECT count(*) FROM c2c_notifications WHERE user_id=? AND read_at IS NULL", Long.class, userId); }
+    public void readThrough(long userId, long through) { jdbc.update("UPDATE c2c_notifications SET read_at=now() WHERE user_id=? AND read_at IS NULL AND notification_id<=?", userId, through); }
 }

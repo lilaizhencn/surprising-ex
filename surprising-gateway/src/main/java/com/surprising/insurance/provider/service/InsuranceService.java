@@ -4,6 +4,7 @@ import com.surprising.aeron.client.AeronLifecycleRetry;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.insurance.api.model.*;
+import com.surprising.insurance.api.model.InsuranceModels.*;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
 import com.surprising.insurance.provider.repository.*;
@@ -22,8 +23,7 @@ import org.springframework.stereotype.Service;
     private final InsuranceCoverageRepository coverageRepository;
     private final InsuranceAeronGateway aeron;
     private final AeronLifecycleRetry lifecycleRetry = AeronLifecycleRetry.shared();
-    public InsuranceService(InsuranceProperties properties, InsuranceFundLedgerRepository ledgerRepository,
-                            InsuranceCoverageRepository coverageRepository, InsuranceAeronGateway aeron) {
+    public InsuranceService(InsuranceProperties properties, InsuranceFundLedgerRepository ledgerRepository, InsuranceCoverageRepository coverageRepository, InsuranceAeronGateway aeron) {
         this.properties = properties;
         this.ledgerRepository = ledgerRepository;
         this.coverageRepository = coverageRepository;
@@ -34,9 +34,7 @@ import org.springframework.stereotype.Service;
         if (!covering.compareAndSet(false, true)) return CoverageCycle.disabled();
         try {
             return lifecycleRetry.execute(this::coverDeficitsInternal);
-        } finally {
-            covering.set(false);
-        }
+        } finally { covering.set(false); }
     }
     private CoverageCycle coverDeficitsInternal() {
         if (!properties.getCoverage().isEnabled()) { return CoverageCycle.disabled(); }
@@ -65,8 +63,7 @@ import org.springframework.stereotype.Service;
         long nextBalance = Math.addExact(currentBalance, request.amountUnits());
         Guards.rejectIf(nextBalance < 0, "insufficient insurance fund balance");
         UUID commandId = stableId("INSURANCE_FUND:" + properties.getProductLine() + ':' + referenceId);
-        aeron.command(CoreMessageType.ADJUST_INSURANCE_FUND, commandId, TradingCommandCodec.encodeAdjustInsuranceFund(
-                        new AdjustInsuranceFundCommand(asset, request.amountUnits())));
+        aeron.command(CoreMessageType.ADJUST_INSURANCE_FUND, commandId, TradingCommandCodec.encodeAdjustInsuranceFund(new AdjustInsuranceFundCommand(asset, request.amountUnits())));
         long committedBalance = aeron.balance(asset);
         return new InsuranceFundBalanceResponse(asset, committedBalance, now);
     }
@@ -99,9 +96,7 @@ import org.springframework.stereotype.Service;
         String providerAccountType = accountType();
         Guards.rejectIf(!Objects.equals(eventAccountType, providerAccountType), "liquidation fee account type " + eventAccountType + " does not match insurance provider account type " + providerAccountType);
     }
-    private String normalizeAccountType(String accountType) {
-        return Guards.isBlank(accountType) ? DEFAULT_ACCOUNT_TYPE : accountType.trim().toUpperCase();
-    }
+    private String normalizeAccountType(String accountType) { return Guards.isBlank(accountType) ? DEFAULT_ACCOUNT_TYPE : accountType.trim().toUpperCase(); }
     private String normalizeAsset(String asset) {
         Guards.requireNonBlank(asset, "asset is required");
         String normalized = asset.trim().toUpperCase();

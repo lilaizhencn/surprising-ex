@@ -28,8 +28,7 @@ public final class IdIndex {
     public static final class LookupScratch {
         private final PositionLookup position = new PositionLookup();
         private final PositionMapLookup positionMap = new PositionMapLookup();
-        private final org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap<PositionEntry> positionEntries =
-                new org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap<>();
+        private final org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap<PositionEntry> positionEntries = new org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap<>();
     }
     private Long findPositionIdentity(long userId, String key) {
         PositionLookup lookup = lookupScratch().position;
@@ -44,9 +43,7 @@ public final class IdIndex {
         long userId;
         String key;
         @Override public int hashCode() { return 31 * Long.hashCode(userId) + key.hashCode(); }
-        @Override public boolean equals(Object other) {
-            return other instanceof PositionIdentity identity && userId == identity.userId() && key.equals(identity.positionKey());
-        }
+        @Override public boolean equals(Object other) { return other instanceof PositionIdentity identity && userId == identity.userId() && key.equals(identity.positionKey()); }
     }
     // 资产、标的正向字典及分配记录只由 Owner 修改。
     // 只增身份的反向数组通过 volatile 发布。
@@ -85,9 +82,7 @@ public final class IdIndex {
     private static final class PositionMapKey {
         final long value;
         @Override public int hashCode() { return Long.hashCode(value); }
-        @Override public boolean equals(Object other) {
-            return other instanceof PositionMapKey key && value == key.value || other instanceof PositionMapLookup lookup && value == lookup.value;
-        }
+        @Override public boolean equals(Object other) { return other instanceof PositionMapKey key && value == key.value || other instanceof PositionMapLookup lookup && value == lookup.value; }
     }
 
     /** 单个查找暂存复用的长整数探针，查询时避免新建存储键对象。 */

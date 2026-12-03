@@ -34,9 +34,7 @@ public record CoreTransportConfiguration(
     /** 未显式配置时按可用 CPU 数量选择驱动模式。 */
     public record Driver(ThreadingMode threadingMode) {
         public Driver {
-            if (threadingMode == null) {
-                threadingMode = Runtime.getRuntime().availableProcessors() >= 12 ? ThreadingMode.DEDICATED : ThreadingMode.SHARED_NETWORK;
-            }
+            if (threadingMode == null) { threadingMode = Runtime.getRuntime().availableProcessors() >= 12 ? ThreadingMode.DEDICATED : ThreadingMode.SHARED_NETWORK; }
         }
     }
 

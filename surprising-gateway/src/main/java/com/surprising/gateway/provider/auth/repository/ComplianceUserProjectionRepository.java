@@ -26,8 +26,7 @@ public class ComplianceUserProjectionRepository {
     private final JpaSqlOperations jdbcTemplate;
     public ComplianceUserProjectionRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public AdminCursorPage.CursorPage<ComplianceUserSummary> usersPage(Long userId, String kycStatus, String tagCode, AuthPageQuery pageQuery) {
-        return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, AuthCursorQueries.resolveSort(SORTS, pageQuery),
-                pageQuery.after(), pageQuery.limit(), ComplianceUserSummary.class,
+        return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, AuthCursorQueries.resolveSort(SORTS, pageQuery), pageQuery.after(), pageQuery.limit(), ComplianceUserSummary.class,
                 ComplianceUserSummary::updatedAt, ComplianceUserSummary::userId, userId, userId, kycStatus, kycStatus, tagCode, tagCode);
     }
 }

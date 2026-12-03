@@ -49,8 +49,7 @@ public class GlobalGatewayExceptionHandler {
     public ResponseEntity<Map<String, Object>> rateLimited(Rejection failure) { return limitResponse(failure); }
     @ExceptionHandler(tools.jackson.core.exc.StreamConstraintsException.class)
     public ResponseEntity<Map<String, Object>> oversizedJson() {
-        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
-                .body(Map.of("code", "INVALID_REQUEST", "message", "Request JSON exceeds parser limits"));
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("code", "INVALID_REQUEST", "message", "Request JSON exceeds parser limits"));
     }
     public static ResponseEntity<Map<String, Object>> limitResponse(Rejection failure) {
         HttpStatus status = switch (failure.reason()) {
@@ -89,13 +88,10 @@ public class GlobalGatewayExceptionHandler {
     @ExceptionHandler(C2cProblem.class)
     public ResponseEntity<Map<String, String>> c2cProblem(C2cProblem problem) { return C2cHttpErrors.handle(problem); }
     @ExceptionHandler({ArithmeticException.class, HttpMessageNotReadableException.class,
-            MethodArgumentTypeMismatchException.class, DataIntegrityViolationException.class,
-            DataAccessException.class, KycDocumentStorageException.class, MaxUploadSizeExceededException.class})
+            MethodArgumentTypeMismatchException.class, DataIntegrityViolationException.class, DataAccessException.class, KycDocumentStorageException.class, MaxUploadSizeExceededException.class})
     public ResponseEntity<?> dataOrUploadException(RuntimeException failure, HandlerMethod handler) throws Exception {
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
-        if (isAffiliate(handler) && (failure instanceof QueryTimeoutException || failure instanceof DataAccessResourceFailureException)) {
-            return affiliateUnavailable();
-        }
+        if (isAffiliate(handler) && (failure instanceof QueryTimeoutException || failure instanceof DataAccessResourceFailureException)) { return affiliateUnavailable(); }
         throw failure;
     }
     @ExceptionHandler(AnnouncementProblem.class)
@@ -130,8 +126,7 @@ public class GlobalGatewayExceptionHandler {
     }
     @ExceptionHandler(GoogleIdentityClient.Unavailable.class)
     public ResponseEntity<Map<String, String>> googleUnavailable() {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(CacheControl.noStore())
-                .body(Map.of("message", "Google sign-in is temporarily unavailable"));
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(CacheControl.noStore()).body(Map.of("message", "Google sign-in is temporarily unavailable"));
     }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> illegalArgument(IllegalArgumentException failure, HandlerMethod handler) {
@@ -140,19 +135,14 @@ public class GlobalGatewayExceptionHandler {
         return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
     }
     @ExceptionHandler(ProjectionReadResult.ResponseTooLargeException.class)
-    public ProblemDetail projectionTooLarge(ProjectionReadResult.ResponseTooLargeException failure) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, failure.getMessage());
-    }
+    public ProblemDetail projectionTooLarge(ProjectionReadResult.ResponseTooLargeException failure) { return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, failure.getMessage()); }
     @ExceptionHandler(StatusException.class)
     public ResponseEntity<Map<String, String>> statusException(StatusException failure) {
-        return ResponseEntity.status(failure.status()).cacheControl(CacheControl.noStore())
-                .body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
+        return ResponseEntity.status(failure.status()).cacheControl(CacheControl.noStore()).body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
     }
     @ExceptionHandler(ResponseStatusException.class)
     public Object responseStatusException(ResponseStatusException failure, HandlerMethod handler) {
-        if (isAffiliate(handler)) {
-            return ResponseEntity.status(failure.getStatusCode()).body(Map.of("message", failure.getReason() == null ? "返佣请求暂不可用，请稍后重试" : failure.getReason()));
-        }
+        if (isAffiliate(handler)) { return ResponseEntity.status(failure.getStatusCode()).body(Map.of("message", failure.getReason() == null ? "返佣请求暂不可用，请稍后重试" : failure.getReason())); }
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         throw failure;
     }
@@ -162,13 +152,7 @@ public class GlobalGatewayExceptionHandler {
         if (isAffiliate(handler) && failure instanceof IllegalStateException) { return affiliateUnavailable(); }
         throw failure;
     }
-    private static ResponseEntity<Map<String, String>> affiliateUnavailable() {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "返佣资料暂不可用，请稍后刷新或联系平台核对"));
-    }
-    private static boolean isC2c(HandlerMethod handler) {
-        return handler != null && handler.getBeanType().getPackageName().startsWith("com.surprising.gateway.c2c");
-    }
-    private static boolean isAffiliate(HandlerMethod handler) {
-        return handler != null && handler.getBeanType().getPackageName().startsWith("com.surprising.affiliate.controller");
-    }
+    private static ResponseEntity<Map<String, String>> affiliateUnavailable() { return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "返佣资料暂不可用，请稍后刷新或联系平台核对")); }
+    private static boolean isC2c(HandlerMethod handler) { return handler != null && handler.getBeanType().getPackageName().startsWith("com.surprising.gateway.c2c"); }
+    private static boolean isAffiliate(HandlerMethod handler) { return handler != null && handler.getBeanType().getPackageName().startsWith("com.surprising.affiliate.controller"); }
 }

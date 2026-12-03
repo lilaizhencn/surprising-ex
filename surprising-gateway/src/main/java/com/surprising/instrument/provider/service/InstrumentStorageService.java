@@ -23,15 +23,13 @@ public class InstrumentStorageService {
     private final AssetRepository assetScaleRepository;
     private final ObjectMapper json;
     public InstrumentStorageService(InstrumentRepository instrumentRepository, InstrumentChangeLogRepository changeLog,
-            InstrumentRiskBracketRepository riskBracketRepository, InstrumentIndexSourceRepository indexSourceRepository,
-            AssetRepository assetScaleRepository, ObjectMapper json) {
+            InstrumentRiskBracketRepository riskBracketRepository, InstrumentIndexSourceRepository indexSourceRepository, AssetRepository assetScaleRepository, ObjectMapper json) {
         this.instrumentRepository=instrumentRepository; this.changeLog=changeLog;
         this.riskBracketRepository=riskBracketRepository; this.indexSourceRepository=indexSourceRepository;
         this.assetScaleRepository=assetScaleRepository; this.json=json;
     }
     public void lockForUpdate(int instrumentId, ProductLine line) { instrumentRepository.lockForUpdate(instrumentId, line); }
-    @Transactional
-    public InstrumentResponse save(String symbol,InstrumentUpsertRequest request,String operator,String reason,Instant now) {
+    @Transactional public InstrumentResponse save(String symbol,InstrumentUpsertRequest request,String operator,String reason,Instant now) {
         var line=request.contractType().productLine();
         int instrumentId;
         InstrumentResponse before;
@@ -48,8 +46,7 @@ public class InstrumentStorageService {
             Guards.rejectIf(before.status() == InstrumentStatus.CLOSED && request.status() != InstrumentStatus.CLOSED, "closed instruments cannot reopen");
             Guards.rejectIf(before.status() == InstrumentStatus.SETTLING && request.status() != InstrumentStatus.SETTLING && request.status() != InstrumentStatus.CLOSED, "settling instruments cannot return to trading");
         }
-        for (int assetId : new java.util.TreeSet<>(java.util.List.of(request.baseAssetId(), request.quoteAssetId(),
-                request.settleAssetId(), request.contractValueAssetId()))) {
+        for (int assetId : new java.util.TreeSet<>(java.util.List.of(request.baseAssetId(), request.quoteAssetId(), request.settleAssetId(), request.contractValueAssetId()))) {
             var asset = assetScaleRepository.lock(assetId).orElseThrow(() -> new IllegalArgumentException("instrument asset not found: " + assetId));
             if (assetId == request.quoteAssetId() && request.indexSources() != null) {
                 for (var source : request.indexSources()) {
@@ -96,9 +93,7 @@ public class InstrumentStorageService {
         requireUnchanged("optionExerciseStyle", before.optionExerciseStyle(), after.optionExerciseStyle());
         requireUnchanged("settlementMethod", before.settlementMethod(), after.settlementMethod());
     }
-    private void requireUnchanged(String field, Object before, Object after) {
-        Guards.rejectIf(!java.util.Objects.equals(before, after), "existing instrument contract term cannot change: " + field);
-    }
+    private void requireUnchanged(String field, Object before, Object after) { Guards.rejectIf(!java.util.Objects.equals(before, after), "existing instrument contract term cannot change: " + field); }
     private boolean sameCalculation(InstrumentResponse before, InstrumentUpsertRequest after) {
         var left = (tools.jackson.databind.node.ObjectNode) json.valueToTree(before);
         var right = (tools.jackson.databind.node.ObjectNode) json.valueToTree(after);
@@ -123,12 +118,8 @@ public class InstrumentStorageService {
     public Optional<InstrumentResponse> firstTrading(ProductLine line) { return instrumentRepository.firstTradingId(line).flatMap(id -> latest(id, line)); }
     public Optional<InstrumentResponse> latest(int instrumentId, ProductLine line) { return instrumentRepository.current(instrumentId,line).map(this::enrich); }
     public List<InstrumentResponse> list(InstrumentType type,InstrumentStatus status) { return list(null,type,status); }
-    public List<InstrumentResponse> list(ProductLine line,InstrumentType type,InstrumentStatus status) {
-        return enrich(instrumentRepository.list(line,type,status));
-    }
-    public InstrumentRepository.InstrumentPage listPage(InstrumentType type,InstrumentStatus status,InstrumentPageQuery query) {
-        return listPage(null,type,status,query);
-    }
+    public List<InstrumentResponse> list(ProductLine line,InstrumentType type,InstrumentStatus status) { return enrich(instrumentRepository.list(line,type,status)); }
+    public InstrumentRepository.InstrumentPage listPage(InstrumentType type,InstrumentStatus status,InstrumentPageQuery query) { return listPage(null,type,status,query); }
     public InstrumentRepository.InstrumentPage listPage(ProductLine line,InstrumentType type,InstrumentStatus status,InstrumentPageQuery query) {
         return enrich(instrumentRepository.listPage(line,type,status,query));
     }
@@ -152,8 +143,7 @@ public class InstrumentStorageService {
     private InstrumentResponse enrich(InstrumentResponse instrument) { return enrich(List.of(instrument)).getFirst(); }
     private List<InstrumentResponse> enrich(List<InstrumentResponse> instruments) {
         if (instruments.isEmpty()) { return List.of(); }
-        List<InstrumentKey> keys = instruments.stream().map(instrument -> new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId()))
-                .toList();
+        List<InstrumentKey> keys = instruments.stream().map(instrument -> new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId())).toList();
         Map<InstrumentKey, List<RiskLimitBracket>> brackets = riskBracketRepository.findAll(keys);
         Map<InstrumentKey, List<IndexSourceConfig>> sources = indexSourceRepository.findAll(keys);
         List<InstrumentResponse> enriched = instruments.stream().map(instrument -> withDetails(instrument, brackets.getOrDefault(key(instrument), List.of()),
@@ -164,19 +154,13 @@ public class InstrumentStorageService {
     private InstrumentResponse withDetails(InstrumentResponse value, List<RiskLimitBracket> brackets, List<IndexSourceConfig> sources) {
         return new InstrumentResponse(
                 value.instrumentId(), value.baseAssetId(), value.quoteAssetId(), value.settleAssetId(), value.contractValueAssetId(), value.symbol(), value.changeId(), value.instrumentType(), value.contractType(),
-                value.baseAsset(), value.quoteAsset(), value.settleAsset(), value.contractMultiplierPpm(),
-                value.contractValueAsset(), value.priceTickUnits(), value.quantityStepUnits(),
-                value.minQuantitySteps(), value.maxQuantitySteps(), value.minNotionalUnits(),
-                value.maxNotionalUnits(), value.notionalMultiplierUnits(), value.pricePrecision(),
-                value.quantityPrecision(), value.supportedOrderTypes(), value.supportedTimeInForce(),
-                value.postOnlyEnabled(), value.reduceOnlyEnabled(), value.marketOrderEnabled(),
-                value.maxLeveragePpm(), value.initialMarginRatePpm(), value.maintenanceMarginRatePpm(),
-                value.makerFeeRatePpm(), value.takerFeeRatePpm(), value.maxPositionNotionalUnits(),
-                value.userOpenInterestLimitRatePpm(), value.userOpenInterestLimitFloorUnits(),
-                value.fundingIntervalHours(), value.interestRatePpm(), value.fundingRateCapPpm(),
+                value.baseAsset(), value.quoteAsset(), value.settleAsset(), value.contractMultiplierPpm(), value.contractValueAsset(), value.priceTickUnits(), value.quantityStepUnits(),
+                value.minQuantitySteps(), value.maxQuantitySteps(), value.minNotionalUnits(), value.maxNotionalUnits(), value.notionalMultiplierUnits(), value.pricePrecision(),
+                value.quantityPrecision(), value.supportedOrderTypes(), value.supportedTimeInForce(), value.postOnlyEnabled(), value.reduceOnlyEnabled(), value.marketOrderEnabled(),
+                value.maxLeveragePpm(), value.initialMarginRatePpm(), value.maintenanceMarginRatePpm(), value.makerFeeRatePpm(), value.takerFeeRatePpm(), value.maxPositionNotionalUnits(),
+                value.userOpenInterestLimitRatePpm(), value.userOpenInterestLimitFloorUnits(), value.fundingIntervalHours(), value.interestRatePpm(), value.fundingRateCapPpm(),
                 value.fundingRateFloorPpm(), value.impactNotionalUnits(), value.minValidIndexSources(),
                 value.expiryTime(), value.deliveryTime(), value.underlyingInstrumentId(), value.underlyingProductLine(), value.strikePriceUnits(),
-                value.optionType(), value.optionExerciseStyle(), value.settlementMethod(), value.status(),
-                value.effectiveTime(), value.createdAt(), value.updatedAt(), brackets, sources, value.lastChangeId());
+                value.optionType(), value.optionExerciseStyle(), value.settlementMethod(), value.status(), value.effectiveTime(), value.createdAt(), value.updatedAt(), brackets, sources, value.lastChangeId());
     }
 }

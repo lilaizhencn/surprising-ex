@@ -21,10 +21,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class OpenCapitalApiService {
     private static final Map<String, AccountType[]> TRANSFER_ROUTES = Map.of("MAIN_UMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.USDT_PERPETUAL},
-            "UMFUTURE_MAIN", new AccountType[]{AccountType.USDT_PERPETUAL, AccountType.FUNDING},
-            "MAIN_CM", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
-            "CM_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
-            "MAIN_CMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
+            "UMFUTURE_MAIN", new AccountType[]{AccountType.USDT_PERPETUAL, AccountType.FUNDING}, "MAIN_CM", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
+            "CM_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING}, "MAIN_CMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
             "CMFUTURE_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
             "MAIN_SPOT", new AccountType[]{AccountType.FUNDING, AccountType.SPOT}, "SPOT_MAIN", new AccountType[]{AccountType.SPOT, AccountType.FUNDING});
     private final GatewayProperties properties;
@@ -40,8 +38,7 @@ public class OpenCapitalApiService {
     @Autowired
     public OpenCapitalApiService(GatewayProperties properties,
                                  @Autowired(required = false) AccountService accountService,
-                                 SensitiveActionVerificationService verificationService, ComplianceService complianceService,
-                                 CustodyWalletClient custodyWalletClient, CustodyWithdrawalService withdrawalService,
+                                 SensitiveActionVerificationService verificationService, ComplianceService complianceService, CustodyWalletClient custodyWalletClient, CustodyWithdrawalService withdrawalService,
                                  @Autowired(required = false) UserDepositAddressRepository depositAddressRepository,
                                  @Autowired(required = false) AssetRepository assetRepository,
                                  @Autowired(required = false) AssetNetworkRepository networkRepository,
@@ -75,8 +72,7 @@ public class OpenCapitalApiService {
     }
     public ResponseEntity<byte[]> depositHistory(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
-        return support.json(HttpStatus.OK, custodyWalletClient.deposits(
-                userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
+        return support.json(HttpStatus.OK, custodyWalletClient.deposits(userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
     }
     public ResponseEntity<byte[]> capitalConfig(HttpServletRequest request) {
         support.authenticate(request, "READ");
@@ -137,8 +133,7 @@ public class OpenCapitalApiService {
                 String norm = String.valueOf(asset).trim().toUpperCase(Locale.ROOT);
                 if (norm.isBlank()) continue;
                 var list = byAsset.computeIfAbsent(norm, k -> new ArrayList<>());
-                list.add(Map.of("coin", norm, "network", network.toUpperCase(Locale.ROOT),
-                        "depositEnable", true, "withdrawEnable", withdrawEnabled, "isDefault", list.isEmpty()));
+                list.add(Map.of("coin", norm, "network", network.toUpperCase(Locale.ROOT), "depositEnable", true, "withdrawEnable", withdrawEnabled, "isDefault", list.isEmpty()));
             }
         }
         return byAsset.entrySet().stream().map(e -> Map.<String, Object>of("coin", e.getKey(), "name", e.getKey(), "networkList", e.getValue())).toList();
@@ -146,8 +141,7 @@ public class OpenCapitalApiService {
     public ResponseEntity<byte[]> withdrawQuote(HttpServletRequest request, byte[] body) {
         support.authenticate(request, "WITHDRAW", body);
         var params = support.parameters(request, body);
-        return support.json(HttpStatus.OK, withdrawalService.quote(
-                support.required(params, "coin"), support.required(params, "network"), support.required(params, "amount")));
+        return support.json(HttpStatus.OK, withdrawalService.quote(support.required(params, "coin"), support.required(params, "network"), support.required(params, "amount")));
     }
     public ResponseEntity<byte[]> withdraw(HttpServletRequest request, byte[] body) {
         Map<String, Object> params = support.parameters(request, body);
@@ -159,8 +153,7 @@ public class OpenCapitalApiService {
                 support.required(params, "address"), support.required(params, "amount"), null, Long.parseLong(support.required(params, "networkRevision")));
         var result = withdrawalService.replay(userId, key, intent);
         if (result == null) {
-            if (!verificationService.verify(userId, apiKeyRequest ? "API_WITHDRAWAL" : "WITHDRAWAL",
-                    request.getHeader("X-Security-Email-Code"), request.getHeader("X-Security-TOTP-Code"), Instant.now()))
+            if (!verificationService.verify(userId, apiKeyRequest ? "API_WITHDRAWAL" : "WITHDRAWAL", request.getHeader("X-Security-Email-Code"), request.getHeader("X-Security-TOTP-Code"), Instant.now()))
                 throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "security verification is required or invalid");
             if (!support.isKycVerified(complianceService.kyc(userId)))
                 throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "verified KYC is required for withdrawals");
@@ -173,7 +166,6 @@ public class OpenCapitalApiService {
     }
     public ResponseEntity<byte[]> withdrawHistory(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
-        return support.json(HttpStatus.OK, withdrawalService.history(
-                userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
+        return support.json(HttpStatus.OK, withdrawalService.history(userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
     }
 }

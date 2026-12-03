@@ -61,8 +61,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                 var purpose = requested.purpose();
                 if (purpose == CoreLiquidationWorkView.Purpose.EXECUTION) {
                     var mark = marks[index];
-                    if ((value.status() != com.surprising.aeron.model.CoreLiquidationState.Status.PLANNED
-                            && value.status() != com.surprising.aeron.model.CoreLiquidationState.Status.ORDERED)
+                    if ((value.status() != com.surprising.aeron.model.CoreLiquidationState.Status.PLANNED && value.status() != com.surprising.aeron.model.CoreLiquidationState.Status.ORDERED)
                             || mark == null || mark.priceSequence() != value.triggerPriceSequence()) continue;
                     actions[index] = new com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView(value.liquidationId(),
                             value.userId(), instruments[index].instrumentId(), value.marginMode(), value.positionSide(),
@@ -75,8 +74,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                 if (value.status() != required) continue;
                 var instrument = instruments[index];
                 if (instrument == null || instrument != value.instrument() || instrument.contractType().productLine() != owner.productLine()) continue;
-                receipts[index] = new CoreLiquidationWorkView.Resolution(value.liquidationId(), value.userId(),
-                        instrument.instrumentId(), instrument.settleAsset(), value.marginMode(), value.positionSide(),
+                receipts[index] = new CoreLiquidationWorkView.Resolution(value.liquidationId(), value.userId(), instrument.instrumentId(), instrument.settleAsset(), value.marginMode(), value.positionSide(),
                         value.triggerPriceSequence(), value.signedQuantitySteps(), value.deficitUnits(), 0, purpose);
             }
             if (requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE)
@@ -85,9 +83,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
         }); }
         catch (QueryTooLargeException tooLarge) {
             failures[lane.laneId()] = CoreResultCode.QUERY_RESPONSE_TOO_LARGE;
-        } catch (IllegalArgumentException | ArithmeticException invalid) {
-            failures[lane.laneId()] = CoreResultCode.INVALID_COMMAND;
-        }
+        } catch (IllegalArgumentException | ArithmeticException invalid) { failures[lane.laneId()] = CoreResultCode.INVALID_COMMAND; }
         completed.getAndUpdate(mask -> mask | (1L << lane.laneId()));
     }
     public boolean ready() { return completed.get() == laneMask; }

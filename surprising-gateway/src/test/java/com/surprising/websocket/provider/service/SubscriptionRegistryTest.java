@@ -2,7 +2,7 @@ package com.surprising.websocket.provider.service;
 
 import com.surprising.websocket.provider.session.ClientConnection;
 
-import com.surprising.websocket.provider.model.ChannelMetric;
+import com.surprising.websocket.provider.model.WsProviderModels.ChannelMetric;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;

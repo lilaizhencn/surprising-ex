@@ -17,7 +17,6 @@ public class CommittedFundingSettlementRepository {
         jdbc.update("""
                 INSERT INTO funding_settlements(product_line,settlement_id,export_sequence,instrument_id,funding_rate_ppm,
                   command_status,result_code,total_long_payment_units,total_short_payment_units,position_count,occurred_at_epoch_ms)
-                VALUES (?,?,?,?,?,'APPLIED',?,?,?,?,?) ON CONFLICT (product_line,instrument_id,settlement_id) DO NOTHING""", page.product(), c.settlementId(), page.clusterPosition(), c.instrumentId(), c.fundingRatePpm(),
-                page.resultCode(), totals.longPayment(), totals.shortPayment(), totals.positions(), page.occurredAt());
+                VALUES (?,?,?,?,?,'APPLIED',?,?,?,?,?) ON CONFLICT (product_line,instrument_id,settlement_id) DO NOTHING""", page.product(), c.settlementId(), page.clusterPosition(), c.instrumentId(), c.fundingRatePpm(), page.resultCode(), totals.longPayment(), totals.shortPayment(), totals.positions(), page.occurredAt());
     }
 }

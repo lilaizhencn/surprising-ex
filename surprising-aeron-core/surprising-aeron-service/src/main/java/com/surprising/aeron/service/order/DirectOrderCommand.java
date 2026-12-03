@@ -62,8 +62,7 @@ public final class DirectOrderCommand {
             return true;
         };
     }
-    public void initialize(CoreMessage command, CommandFingerprint fingerprint,
-            TradingCore.SourceKey sourceKey, long timestamp, long position, long beforeRevision, long checkpoint, long identityCheckpoint) {
+    public void initialize(CoreMessage command, CommandFingerprint fingerprint, TradingCore.SourceKey sourceKey, long timestamp, long position, long beforeRevision, long checkpoint, long identityCheckpoint) {
         CoreGuards.rejectStateIf(active, "direct command slot is occupied");
         this.command = Objects.requireNonNull(command);
         this.fingerprint = Objects.requireNonNull(fingerprint);
@@ -141,8 +140,7 @@ public final class DirectOrderCommand {
         accountControl.preparePositionMarginAdjustment(owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
-    public void deferTriggerMutationControl(long userId, TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2,
-            long arg3, boolean flag, String text) {
+    public void deferTriggerMutationControl(long userId, TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2, long arg3, boolean flag, String text) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareMutation(userId, mutation, triggerOrderId, arg1, arg2, arg3, flag, text);
         owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
@@ -154,8 +152,7 @@ public final class DirectOrderCommand {
         owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
         controlWork = triggerControl;
     }
-    public void deferTriggerOcoPairControl(long userId, CoreTriggerOrderStateView first, CoreTriggerOrderStateView second,
-            int symbolId, long positionKey, boolean instrumentSettled) {
+    public void deferTriggerOcoPairControl(long userId, CoreTriggerOrderStateView first, CoreTriggerOrderStateView second, int symbolId, long positionKey, boolean instrumentSettled) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareTriggerUpsert(userId, first, symbolId, positionKey, instrumentSettled);
         triggerControl.secondTrigger = second;
@@ -188,8 +185,7 @@ public final class DirectOrderCommand {
             }
             controlWork = null;
         }
-        if (status != ResponseStatus.APPLIED && (owner.commits.publication.dirty() || owner.accountBook().revision() != beforeRevision
-                || owner.accountBook().hasUncommittedCommandChanges())) {
+        if (status != ResponseStatus.APPLIED && (owner.commits.publication.dirty() || owner.accountBook().revision() != beforeRevision || owner.accountBook().hasUncommittedCommandChanges())) {
             if (controlWork == null) {
                 owner.commits.publication.clearBatchState();
                 controlWork = owner.accountBook().beginCommandRollback(checkpoint, Math.incrementExact(owner.appliedCommandCount()));
@@ -198,8 +194,7 @@ public final class DirectOrderCommand {
             owner.identities().rollbackPositionKeys(identityCheckpoint);
             controlWork = null;
         }
-        return owner.finishDirectCommand(command, commitFenceTimestamp, commitFenceClusterPosition,
-                sourceKey, fingerprint, beforeRevision, checkpoint, identityCheckpoint, status, resultCode);
+        return owner.finishDirectCommand(command, commitFenceTimestamp, commitFenceClusterPosition, sourceKey, fingerprint, beforeRevision, checkpoint, identityCheckpoint, status, resultCode);
     }
     public void clear() {
         riskScanControl.clear();
@@ -262,8 +257,7 @@ public final class DirectOrderCommand {
                 if (owner.accountBook().revision() != beforeRevision) owner.requestCommitPublication();
                 int remaining = maxUsers - (risk == null ? 0 : risk.completedWork());
                 var completedScan = owner.accountBook().riskScan(symbolId);
-                triggers = remaining > 0 && completedScan != null && !completedScan.triggerComplete()
-                        ? owner.pendingTriggerScan(instrumentId, remaining) : COMPLETE_CONTROL;
+                triggers = remaining > 0 && completedScan != null && !completedScan.triggerComplete() ? owner.pendingTriggerScan(instrumentId, remaining) : COMPLETE_CONTROL;
             }
             if (!triggers.getAsBoolean()) return false;
             owner.logRiskScan("continuation", instrumentId, maxUsers, pendingBefore, startedAt);
@@ -339,8 +333,7 @@ public final class DirectOrderCommand {
                 case TRIGGER_UPSERT -> {
                     if (secondTrigger == null) accountBook.triggerOrders().upsertTriggerOrder(userId, trigger, symbolId, positionKey, instrumentSettled);
                     else accountBook.triggerOrders().placeOcoPair(userId, trigger, secondTrigger, symbolId, positionKey, instrumentSettled);
-                    yield secondTrigger == null ? accountBook.triggerOrder(trigger.triggerOrderId()).view()
-                            : java.util.List.of(accountBook.triggerOrder(trigger.triggerOrderId()).view(),
+                    yield secondTrigger == null ? accountBook.triggerOrder(trigger.triggerOrderId()).view() : java.util.List.of(accountBook.triggerOrder(trigger.triggerOrderId()).view(),
                                     accountBook.triggerOrder(secondTrigger.triggerOrderId()).view());
                 }
                 case ALGO_UPSERT -> {

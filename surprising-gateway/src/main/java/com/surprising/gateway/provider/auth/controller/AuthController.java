@@ -59,18 +59,13 @@ public class AuthController {
             throw ex;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     @PostMapping("/login/verify")
-    public AuthResponse verifyLogin(@Valid @RequestBody LoginVerificationModels.VerifyRequest req, HttpServletRequest httpReq) {
-        return authService.verifyLogin(req, clients.bind(httpReq));
-    }
+    public AuthResponse verifyLogin(@Valid @RequestBody LoginVerificationModels.VerifyRequest req, HttpServletRequest httpReq) { return authService.verifyLogin(req, clients.bind(httpReq)); }
     @ExceptionHandler(LoginVerificationService.VerificationFailure.class)
     public ResponseEntity<Map<String, String>> verificationFailure(LoginVerificationService.VerificationFailure ex) {
-        int status = ex.getMessage().contains("RATE_LIMITED") ? 429
-                : ex.getMessage().contains("UNAVAILABLE") || ex.getMessage().contains("DELIVERY_FAILED") ? 503 : 400;
+        int status = ex.getMessage().contains("RATE_LIMITED") ? 429 : ex.getMessage().contains("UNAVAILABLE") || ex.getMessage().contains("DELIVERY_FAILED") ? 503 : 400;
         return ResponseEntity.status(status).body(Map.of("message", ex.getMessage()));
     }
     @GetMapping("/session")

@@ -32,8 +32,7 @@ public final class LiquidationIndex {
         if (previous != null && previous.unresolved()) remove(liquidationId, previous.key());
         if (after != null) {
             LiquidationRoute current = new LiquidationRoute(after.userId(), identities.instrumentId(after.symbolId()),
-                    after.positionSide(), isActive(after), after.status() == CoreLiquidationState.Status.PLANNED
-                    || after.status() == CoreLiquidationState.Status.ORDERED);
+                    after.positionSide(), isActive(after), after.status() == CoreLiquidationState.Status.PLANNED || after.status() == CoreLiquidationState.Status.ORDERED);
             keysById.put(liquidationId, current);
             if (current.unresolved()) add(liquidationId, current.key());
         }
@@ -52,8 +51,7 @@ public final class LiquidationIndex {
     }
     private void add(CoreLiquidationState value) {
         LiquidationKey key = new LiquidationKey(value.userId(), value.instrumentId(), value.positionSide());
-        keysById.put(value.liquidationId(), new LiquidationRoute(value.userId(), value.instrumentId(),
-                value.positionSide(), isActive(value), value.status() == CoreLiquidationState.Status.PLANNED
+        keysById.put(value.liquidationId(), new LiquidationRoute(value.userId(), value.instrumentId(), value.positionSide(), isActive(value), value.status() == CoreLiquidationState.Status.PLANNED
                 || value.status() == CoreLiquidationState.Status.ORDERED));
         if (isActive(value)) add(value.liquidationId(), key);
     }

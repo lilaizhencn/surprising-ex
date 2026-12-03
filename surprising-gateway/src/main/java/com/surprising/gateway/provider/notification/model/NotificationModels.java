@@ -21,12 +21,10 @@ public final class NotificationModels {
 
     /** 系统推送出件箱条目 */
     public record PushOutboxItem(UUID pushId, long userId, String deviceToken, String platform, String category, String title, String body,
-            String route, String routeParams, String status, int attempts, Instant nextAttemptAt, String lastError, String idempotencyKey,
-            Instant createdAt, Instant sentAt
+            String route, String routeParams, String status, int attempts, Instant nextAttemptAt, String lastError, String idempotencyKey, Instant createdAt, Instant sentAt
     ) {}
 
     /** 客户端推送设备标识与环境配置 */
-    public record UserDeviceToken(long tokenId, long userId, String deviceToken, String platform, String deviceName, String locale,
-            boolean enabled, Instant lastActiveAt, Instant createdAt, Instant updatedAt
+    public record UserDeviceToken(long tokenId, long userId, String deviceToken, String platform, String deviceName, String locale, boolean enabled, Instant lastActiveAt, Instant createdAt, Instant updatedAt
     ) {}
 }

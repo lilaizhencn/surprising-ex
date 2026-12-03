@@ -2,22 +2,19 @@ package com.surprising.gateway.provider.telegram.bot.client;
 
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUpdate;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.TelegramInlineKeyboardMarkup;
 import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.*;
 
 @Component
 public class TelegramBotClient {
@@ -32,9 +29,7 @@ public class TelegramBotClient {
         this.restClient = RestClient.builder().requestFactory(factory).build();
     }
     public boolean isConfigured() { return properties.isConfigured(); }
-    public boolean sendMessage(long chatId, String text, Object replyMarkup) {
-        return postJson("sendMessage", htmlBody(chatId, text, replyMarkup), "chatId=" + chatId, false);
-    }
+    public boolean sendMessage(long chatId, String text, Object replyMarkup) { return postJson("sendMessage", htmlBody(chatId, text, replyMarkup), "chatId=" + chatId, false); }
 
     /** Sends one HTML notice. HTTP 429 stays claimed so the worker retries after the stale-claim window. */
     public SendOutcome sendHtml(long chatId, String html) {

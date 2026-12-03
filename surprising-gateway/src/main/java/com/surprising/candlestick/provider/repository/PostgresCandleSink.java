@@ -39,8 +39,7 @@ public class PostgresCandleSink {
     /** 使用 JDBC batch 持久化完整分钟快照；旧版本和重复重试不覆盖较新成交。 */
     public void upsertBatch(List<CandleSnapshot> candles) {
         if (Guards.isEmpty(candles)) return;
-        List<CandleSnapshot> closed = candles.stream()
-                .filter(c -> c != null && c.getStatus() == CandleStatus.CLOSED && CandlePeriod.M1.code().equals(c.getPeriod())).toList();
+        List<CandleSnapshot> closed = candles.stream().filter(c -> c != null && c.getStatus() == CandleStatus.CLOSED && CandlePeriod.M1.code().equals(c.getPeriod())).toList();
         if (closed.isEmpty()) return;
         jdbcTemplate.batchUpdate(UPSERT_SQL, new BatchSetter() {
             @Override public void setValues(PreparedStatement ps, int i) throws SQLException {

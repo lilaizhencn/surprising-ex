@@ -17,11 +17,9 @@ public final class CoreFeePolicySnapshotCodec {
     private static final int FIXED_LENGTH = Long.BYTES * 7 + Integer.BYTES + Byte.BYTES + Short.BYTES;
     private static final int TAIL_LENGTH = Long.BYTES * 4 + Integer.BYTES + Byte.BYTES;
     public static byte[] encode(Map<Long, CoreFeePolicyState> policies) {
-        byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(policies).values(), policy ->
-                new SnapshotFields.Writer().number(1, policy.policyId()).number(2, policy.policyRevision())
+        byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(policies).values(), policy -> new SnapshotFields.Writer().number(1, policy.policyId()).number(2, policy.policyRevision())
                         .number(3, policy.userId()).text(4, policy.instrumentId()).number(5, policy.makerFeeRatePpm()).number(6, policy.takerFeeRatePpm())
-                        .number(7, policy.sourcePriority()).bool(8, policy.active())
-                        .number(9, policy.effectiveFromEpochMillis()).number(10, policy.expireAtEpochMillis()).encode()).encode();
+                        .number(7, policy.sourcePriority()).bool(8, policy.active()).number(9, policy.effectiveFromEpochMillis()).number(10, policy.expireAtEpochMillis()).encode()).encode();
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(2).put(fields).array();
     }
     private static Map<Long, CoreFeePolicyState> decodeFields(byte[] payload) {
@@ -29,8 +27,7 @@ public final class CoreFeePolicySnapshotCodec {
         var root = new SnapshotFields.Reader(java.util.Arrays.copyOfRange(payload, 4, payload.length));
         try {
             for (var r : root.list(1, SnapshotFields.Reader::new)) {
-                var policy = new CoreFeePolicyState(r.number(1), r.number(2), r.number(3), r.text(4),
-                        r.number(5), r.number(6), r.integer(7), r.bool(8), r.number(9), r.number(10));
+                var policy = new CoreFeePolicyState(r.number(1), r.number(2), r.number(3), r.text(4), r.number(5), r.number(6), r.integer(7), r.bool(8), r.number(9), r.number(10));
                 if (policies.size() >= 1_000_000 || policies.put(policy.policyId(), policy) != null)
                     throw new ProtocolException("invalid/duplicate fee policy snapshot");
             }

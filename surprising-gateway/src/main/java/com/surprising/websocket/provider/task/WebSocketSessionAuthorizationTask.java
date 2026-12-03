@@ -22,17 +22,14 @@ public final class WebSocketSessionAuthorizationTask implements AutoCloseable {
         this.authorization = authorization;
         this.checks = checks;
     }
-    @Scheduled(fixedDelay = 1000)
-    public void revalidateSessions() {
+    @Scheduled(fixedDelay = 1000) public void revalidateSessions() {
         if (checks.isShutdown()) return;
         long now = System.currentTimeMillis();
         long monotonicNow = System.nanoTime();
         for (var connection : registry.connections()) {
-            if (connection.limitLeaseExpired(monotonicNow))
-                connection.close(WsCloseStatus.SERVICE_OVERLOAD.withReason("websocket limit lease expired"));
+            if (connection.limitLeaseExpired(monotonicNow)) connection.close(WsCloseStatus.SERVICE_OVERLOAD.withReason("websocket limit lease expired"));
             // Expiry is enforced even if every database worker is currently blocked.
-            if (connection.authorizationExpired(now))
-                connection.close(WsCloseStatus.POLICY_VIOLATION.withReason("websocket authorization expired"));
+            if (connection.authorizationExpired(now)) connection.close(WsCloseStatus.POLICY_VIOLATION.withReason("websocket authorization expired"));
             if (connection.isOpen() && !connection.authorizationRefreshDue(now)) continue;
             if (!checking.add(connection.id())) continue;
             try {

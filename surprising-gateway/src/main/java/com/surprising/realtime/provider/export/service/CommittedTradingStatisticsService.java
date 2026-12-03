@@ -22,8 +22,7 @@ public class CommittedTradingStatisticsService {
     private final StatisticsSnapshotRepository snapshots;
     private final CommittedExecutionRepository executions;
     public static final List<Integer> WINDOWS = List.of(60,360,1440,10080);
-    public CommittedTradingStatisticsService(StatisticsCursorRepository cursors, CommandStatisticsRepository commandStatistics,
-            StatisticsSnapshotRepository snapshots, CommittedExecutionRepository executions,
+    public CommittedTradingStatisticsService(StatisticsCursorRepository cursors, CommandStatisticsRepository commandStatistics, StatisticsSnapshotRepository snapshots, CommittedExecutionRepository executions,
             @org.springframework.beans.factory.annotation.Qualifier("committedProjectionTransactions") TransactionTemplate transaction) {
         this.cursors = cursors; this.commandStatistics = commandStatistics;
         this.snapshots = snapshots; this.executions = executions; this.transaction = transaction;

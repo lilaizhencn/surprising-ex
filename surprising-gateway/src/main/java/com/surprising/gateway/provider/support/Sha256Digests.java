@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.support;
 
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.security.*;
 import java.util.Base64;
 import java.util.HexFormat;
 import javax.crypto.Mac;
@@ -41,15 +39,9 @@ public final class Sha256Digests {
         } catch (GeneralSecurityException ex) { throw new IllegalStateException("HmacSHA256 is unavailable", ex); }
     }
     public static String hmacSha256Hex(byte[] key, byte[] data) { return HexFormat.of().formatHex(hmacSha256(key, data)); }
-    public static String hmacSha256Hex(String secret, String data) {
-        return hmacSha256Hex(secret.getBytes(StandardCharsets.UTF_8), data.getBytes(StandardCharsets.UTF_8));
-    }
+    public static String hmacSha256Hex(String secret, String data) { return hmacSha256Hex(secret.getBytes(StandardCharsets.UTF_8), data.getBytes(StandardCharsets.UTF_8)); }
     public static String hmacSha256Base64Url(byte[] key, byte[] data) { return Base64.getUrlEncoder().withoutPadding().encodeToString(hmacSha256(key, data)); }
-    public static String hmacSha256Base64Url(String secret, String data) {
-        return hmacSha256Base64Url(secret.getBytes(StandardCharsets.UTF_8), data.getBytes(StandardCharsets.UTF_8));
-    }
-    public static boolean constantTimeEquals(String a, String b) {
-        return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
-    }
+    public static String hmacSha256Base64Url(String secret, String data) { return hmacSha256Base64Url(secret.getBytes(StandardCharsets.UTF_8), data.getBytes(StandardCharsets.UTF_8)); }
+    public static boolean constantTimeEquals(String a, String b) { return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8)); }
     public static boolean constantTimeEquals(byte[] a, byte[] b) { return a != null && b != null && MessageDigest.isEqual(a, b); }
 }

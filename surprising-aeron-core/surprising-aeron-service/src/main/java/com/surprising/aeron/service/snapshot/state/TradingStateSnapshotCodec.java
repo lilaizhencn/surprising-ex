@@ -29,8 +29,7 @@ public final class TradingStateSnapshotCodec {
     private static final int VERSION = 56;
     public static byte[] encode(TradingCoreState value) {
         byte[] fields = new SnapshotFields.Writer().number(1, SnapshotEnumCodes.encode(value.productLine())).number(2, value.revision())
-                .bytes(3, writeValues(value.users(), TradingStateSnapshotCodec::writeCoreUserState))
-                .bytes(4, writeValues(value.orders(), TradingStateSnapshotCodec::writeCoreOrderState))
+                .bytes(3, writeValues(value.users(), TradingStateSnapshotCodec::writeCoreUserState)).bytes(4, writeValues(value.orders(), TradingStateSnapshotCodec::writeCoreOrderState))
                 .bytes(5, writeValues(value.instruments(), item -> writeCoreInstrument(item, value.productLine())))
                 .bytes(6, writeCoreRiskState(value.riskState(), value.productLine())).bytes(7, writeCoreTreasuryState(value.treasuryState()))
                 .bytes(8, writeMap(value.leverages(), TradingStateSnapshotCodec::writeCoreLeverageKey, item -> new SnapshotFields.Writer().number(1, item).encode()))
@@ -60,17 +59,14 @@ public final class TradingStateSnapshotCodec {
         } catch (ProtocolException invalid) { throw invalid; }
         catch (RuntimeException invalid) { throw new ProtocolException("invalid trading snapshot: " + invalid.getMessage(), invalid); }
     }
-    private static <K, V> byte[] writeValues(Map<K, V> values, Function<V, byte[]> encode) {
-        return new SnapshotFields.Writer().list(1, values.values(), encode).encode();
-    }
+    private static <K, V> byte[] writeValues(Map<K, V> values, Function<V, byte[]> encode) { return new SnapshotFields.Writer().list(1, values.values(), encode).encode(); }
     private static <K, V> Map<K, V> readValues(byte[] encoded, Function<byte[], V> decode, Function<V, K> key) {
         Map<K, V> values = new TreeMap<>();
         for (V value : new SnapshotFields.Reader(encoded).list(1, decode)) putUnique(values, key.apply(value), value);
         return values;
     }
     private static <K, V> byte[] writeMap(Map<K, V> values, Function<K, byte[]> key, Function<V, byte[]> value) {
-        return new SnapshotFields.Writer().list(1, values.entrySet(), entry -> new SnapshotFields.Writer()
-                .bytes(1, key.apply(entry.getKey())).bytes(2, value.apply(entry.getValue())).encode()).encode();
+        return new SnapshotFields.Writer().list(1, values.entrySet(), entry -> new SnapshotFields.Writer().bytes(1, key.apply(entry.getKey())).bytes(2, value.apply(entry.getValue())).encode()).encode();
     }
     private static <K, V> Map<K, V> readMap(byte[] encoded, Function<byte[], K> key, Function<byte[], V> value) {
         Map<K, V> values = new TreeMap<>();
@@ -78,25 +74,19 @@ public final class TradingStateSnapshotCodec {
             putUnique(values, key.apply(entry.bytes(1)), value.apply(entry.bytes(2)));
         return values;
     }
-    private static <K, V> void putUnique(Map<K, V> values, K key, V value) {
-        if (values.put(key, value) != null) throw new ProtocolException("duplicate trading snapshot key: " + key);
-    }
-    private static byte[] writeAssetBalance(AssetBalance value) {
-        return new SnapshotFields.Writer().text(1, value.asset()).number(2, value.availableUnits()).number(3, value.lockedUnits()).encode();
-    }
+    private static <K, V> void putUnique(Map<K, V> values, K key, V value) { if (values.put(key, value) != null) throw new ProtocolException("duplicate trading snapshot key: " + key); }
+    private static byte[] writeAssetBalance(AssetBalance value) { return new SnapshotFields.Writer().text(1, value.asset()).number(2, value.availableUnits()).number(3, value.lockedUnits()).encode(); }
     private static AssetBalance readAssetBalance(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
         return new AssetBalance(r.text(1), r.number(2), r.number(3));
     }
     private static byte[] writeOrderReservation(OrderFundsReservation.Snapshot value) {
         return new SnapshotFields.Writer().number(1, value.orderId()).text(2, value.instrumentId()).number(3, SnapshotEnumCodes.encode(value.kind()))
-                .text(4, value.asset()).number(5, value.reservedUnits()).number(6, value.releasedUnits()).number(7, value.consumedUnits())
-                .number(8, value.orderQuantitySteps()).encode();
+                .text(4, value.asset()).number(5, value.reservedUnits()).number(6, value.releasedUnits()).number(7, value.consumedUnits()).number(8, value.orderQuantitySteps()).encode();
     }
     private static OrderFundsReservation.Snapshot readOrderReservation(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
-        return new OrderFundsReservation.Snapshot(r.number(1), r.text(2), SnapshotEnumCodes.readReservationKind(r.integer(3)), r.text(4),
-                r.number(5), r.number(6), r.number(7), r.number(8));
+        return new OrderFundsReservation.Snapshot(r.number(1), r.text(2), SnapshotEnumCodes.readReservationKind(r.integer(3)), r.text(4), r.number(5), r.number(6), r.number(7), r.number(8));
     }
     private static byte[] writeCorePositionState(CorePositionState value) {
         return new SnapshotFields.Writer().text(1, value.instrumentId()).text(2, value.marginAsset()).number(3, SnapshotEnumCodes.encode(value.marginMode()))
@@ -116,8 +106,7 @@ public final class TradingStateSnapshotCodec {
                 .number(15, SnapshotEnumCodes.encode(value.timeInForce())).bool(16, value.postOnly()).text(17, value.clientOrderId()).uuid(18, value.commandId())
                 .number(19, value.makerFeeRatePpm()).number(20, value.takerFeeRatePpm()).number(21, value.cumulativeFeeUnits())
                 .number(22, value.executedValueHigh()).number(23, value.executedValueLow()).number(24, value.createdAtEpochMillis())
-                .number(25, value.updatedAtEpochMillis()).number(26, value.clusterPosition()).number(27, SnapshotEnumCodes.encode(value.status()))
-                .number(28, value.revision()).encode();
+                .number(25, value.updatedAtEpochMillis()).number(26, value.clusterPosition()).number(27, SnapshotEnumCodes.encode(value.status())).number(28, value.revision()).encode();
     }
     private static CoreOrderState readCoreOrderState(byte[] encoded, ProductLine productLine) {
         var r = new SnapshotFields.Reader(encoded);
@@ -125,18 +114,15 @@ public final class TradingStateSnapshotCodec {
                 r.number(7), r.number(8), r.number(9), r.bool(11), SnapshotEnumCodes.readCoreMarginMode(r.integer(12)),
                 SnapshotEnumCodes.readCorePositionSide(r.integer(13)), SnapshotEnumCodes.readCoreOrderType(r.integer(14)),
                 SnapshotEnumCodes.readCoreTimeInForce(r.integer(15)), r.bool(16), r.text(17), r.uuid(18), r.number(19), r.number(20),
-                r.number(21), r.number(22), r.number(23), r.number(24), r.number(25), r.number(26),
-                SnapshotEnumCodes.readCoreOrderStatus(r.integer(27)), r.number(28));
+                r.number(21), r.number(22), r.number(23), r.number(24), r.number(25), r.number(26), SnapshotEnumCodes.readCoreOrderStatus(r.integer(27)), r.number(28));
     }
     private static byte[] writeCoreRiskSnapshot(CoreRiskSnapshot value) {
         return new SnapshotFields.Writer().number(1, value.userId()).text(2, value.instrumentId()).number(3, SnapshotEnumCodes.encode(value.positionSide()))
-                .number(4, value.priceSequence()).number(5, value.equityUnits()).number(6, value.unrealizedPnlUnits()).number(7, value.maintenanceMarginUnits())
-                .number(8, value.marginRatioPpm()).encode();
+                .number(4, value.priceSequence()).number(5, value.equityUnits()).number(6, value.unrealizedPnlUnits()).number(7, value.maintenanceMarginUnits()).number(8, value.marginRatioPpm()).encode();
     }
     private static CoreRiskSnapshot readCoreRiskSnapshot(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
-        return new CoreRiskSnapshot(r.number(1), r.text(2), SnapshotEnumCodes.readCorePositionSide(r.integer(3)), r.number(4), r.number(5),
-                r.number(6), r.number(7), r.number(8));
+        return new CoreRiskSnapshot(r.number(1), r.text(2), SnapshotEnumCodes.readCorePositionSide(r.integer(3)), r.number(4), r.number(5), r.number(6), r.number(7), r.number(8));
     }
     private static byte[] writeCoreMarkPriceState(CoreMarkPriceState value, ProductLine productLine) {
         var writer = new SnapshotFields.Writer().text(1, value.instrumentId()).number(2, value.markPriceTicks()).number(3, value.indexPriceTicks())
@@ -169,8 +155,7 @@ public final class TradingStateSnapshotCodec {
     }
     private static RiskLaneProgress readRiskLaneProgress(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
-        return new RiskLaneProgress(r.number(1), r.bool(2), r.number(3), r.integer(4), r.text(5), r.number(6), r.number(7), r.number(8),
-                r.number(9), r.number(10), r.number(11), r.number(12));
+        return new RiskLaneProgress(r.number(1), r.bool(2), r.number(3), r.integer(4), r.text(5), r.number(6), r.number(7), r.number(8), r.number(9), r.number(10), r.number(11), r.number(12));
     }
     private static byte[] writeCoreRiskScanControlView(CoreRiskScanControlView value) {
         return new SnapshotFields.Writer().number(1, value.version()).text(2, value.ruleName()).bool(3, value.enabled()).number(4, value.scanDelayMs())
@@ -189,12 +174,10 @@ public final class TradingStateSnapshotCodec {
     }
     private static CoreRiskLimitBracket readCoreRiskLimitBracket(byte[] encoded, ProductLine productLine) {
         var r = new SnapshotFields.Reader(encoded);
-        return new CoreRiskLimitBracket(r.number(3), productLine.isOptionProduct() ? 0 : r.number(4),
-                r.number(5), r.number(6), productLine.isOptionProduct() ? r.number(7) : 0);
+        return new CoreRiskLimitBracket(r.number(3), productLine.isOptionProduct() ? 0 : r.number(4), r.number(5), r.number(6), productLine.isOptionProduct() ? r.number(7) : 0);
     }
     private static byte[] writeCoreInstrumentMaintenance(CoreInstrumentMaintenance value) {
-        return new SnapshotFields.Writer().number(1, value.taskId()).number(2, SnapshotEnumCodes.encode(value.mode())).number(3, value.settlementPriceTicks())
-                .encode();
+        return new SnapshotFields.Writer().number(1, value.taskId()).number(2, SnapshotEnumCodes.encode(value.mode())).number(3, value.settlementPriceTicks()).encode();
     }
     private static CoreInstrumentMaintenance readCoreInstrumentMaintenance(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
@@ -205,10 +188,8 @@ public final class TradingStateSnapshotCodec {
                 .text(4, value.instrumentId()).number(5, value.algoTypeCode()).number(6, SnapshotEnumCodes.encode(value.side())).number(7, value.priceTicks())
                 .number(8, value.quantitySteps()).number(9, value.childQuantitySteps());
         if (value.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) writer.number(10, value.intervalSeconds());
-        writer.number(11, value.durationSeconds()).number(12, SnapshotEnumCodes.encode(value.marginMode()))
-                .number(13, SnapshotEnumCodes.encode(value.positionSide())).bool(14, value.reduceOnly());
-        if (value.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE)
-            writer.number(16, SnapshotEnumCodes.encode(value.timeInForce()));
+        writer.number(11, value.durationSeconds()).number(12, SnapshotEnumCodes.encode(value.marginMode())).number(13, SnapshotEnumCodes.encode(value.positionSide())).bool(14, value.reduceOnly());
+        if (value.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) writer.number(16, SnapshotEnumCodes.encode(value.timeInForce()));
         return writer.number(17, value.statusCode()).number(18, value.currentOrderId()).text(19, value.rejectReason()).number(21, value.startAtEpochMillis())
                 .number(22, value.nextSliceAtEpochMillis()).number(24, value.createdAtEpochMillis()).number(25, value.updatedAtEpochMillis())
                 .number(26, value.revision()).list(27, value.childOrderIds(), item -> new SnapshotFields.Writer().number(1, item).encode())
@@ -217,11 +198,9 @@ public final class TradingStateSnapshotCodec {
     private static CoreAlgoOrderState readCoreAlgoOrderState(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
         int algoType = r.integer(5);
-        return new CoreAlgoOrderState(r.number(1), r.number(2), r.text(3), r.text(4), algoType,
-                SnapshotEnumCodes.readCoreOrderSide(r.integer(6)), r.number(7), r.number(8), r.number(9),
+        return new CoreAlgoOrderState(r.number(1), r.number(2), r.text(3), r.text(4), algoType, SnapshotEnumCodes.readCoreOrderSide(r.integer(6)), r.number(7), r.number(8), r.number(9),
                 algoType == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : r.number(10), r.number(11),
-                SnapshotEnumCodes.readCoreMarginMode(r.integer(12)), SnapshotEnumCodes.readCorePositionSide(r.integer(13)), r.bool(14),
-                algoType == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC
+                SnapshotEnumCodes.readCoreMarginMode(r.integer(12)), SnapshotEnumCodes.readCorePositionSide(r.integer(13)), r.bool(14), algoType == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC
                         : SnapshotEnumCodes.readCoreTimeInForce(r.integer(16)), r.integer(17), r.number(18), r.text(19), r.number(21),
                 r.number(22), r.number(24), r.number(25), r.number(26), r.list(27, item -> new SnapshotFields.Reader(item).number(1)), r.number(28), r.number(29));
     }
@@ -231,8 +210,7 @@ public final class TradingStateSnapshotCodec {
     }
     private static CoreCancelAllAfterState readCoreCancelAllAfterState(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
-        return new CoreCancelAllAfterState(r.number(1), r.text(2), SnapshotEnumCodes.readCoreCancelAllAfterStatus(r.integer(4)),
-                r.number(5), r.number(6), r.number(9));
+        return new CoreCancelAllAfterState(r.number(1), r.text(2), SnapshotEnumCodes.readCoreCancelAllAfterStatus(r.integer(4)), r.number(5), r.number(6), r.number(9));
     }
     private static byte[] writeCoreLeverageKey(CoreLeverageKey value) {
         return new SnapshotFields.Writer().number(1, value.userId()).text(2, value.instrumentId()).number(3, SnapshotEnumCodes.encode(value.marginMode())).encode();
@@ -261,12 +239,9 @@ public final class TradingStateSnapshotCodec {
         CoreInstrument instrument = instruments.get(instrumentId);
         if (instrument == null) throw new ProtocolException("trigger instrument is missing");
         CoreGuards.rejectIf(instrument.contractType().productLine() != productLine, "trigger order instrument mismatch");
-        return new CoreTriggerOrderState(r.number(1), r.number(3), r.text(4), r.text(5), instrument,
-                SnapshotEnumCodes.readCoreOrderSide(r.integer(7)), SnapshotEnumCodes.readCoreTriggerOrderType(r.integer(8)),
-                SnapshotEnumCodes.readCoreTriggerCondition(r.integer(9)), r.number(10), r.number(11), r.number(12), r.number(13),
-                r.number(14), r.number(15), SnapshotEnumCodes.readCoreOrderType(r.integer(16)),
-                SnapshotEnumCodes.readCoreTimeInForce(r.integer(17)), r.number(18), r.number(19),
-                SnapshotEnumCodes.readCoreMarginMode(r.integer(20)), SnapshotEnumCodes.readCorePositionSide(r.integer(21)),
+        return new CoreTriggerOrderState(r.number(1), r.number(3), r.text(4), r.text(5), instrument, SnapshotEnumCodes.readCoreOrderSide(r.integer(7)), SnapshotEnumCodes.readCoreTriggerOrderType(r.integer(8)),
+                SnapshotEnumCodes.readCoreTriggerCondition(r.integer(9)), r.number(10), r.number(11), r.number(12), r.number(13), r.number(14), r.number(15), SnapshotEnumCodes.readCoreOrderType(r.integer(16)),
+                SnapshotEnumCodes.readCoreTimeInForce(r.integer(17)), r.number(18), r.number(19), SnapshotEnumCodes.readCoreMarginMode(r.integer(20)), SnapshotEnumCodes.readCorePositionSide(r.integer(21)),
                 SnapshotEnumCodes.readCoreTriggerOrderStatus(r.integer(22)), r.number(23), r.number(24), r.number(25), r.text(26),
                 r.number(28), r.number(29), r.number(30), r.number(31), r.number(32), SnapshotEnumCodes.readCoreTriggerPriceSource(r.integer(35)));
     }
@@ -275,8 +250,7 @@ public final class TradingStateSnapshotCodec {
                 .number(4, value.scanStartPriceSequence()).bool(6, value.riskComplete()).bool(15, value.triggerComplete()).number(16, value.triggerPhase())
                 .number(17, value.triggerPriceCursor()).number(18, value.triggerOrderCursor()).number(19, value.triggerUpperId())
                 .number(20, value.triggerMarkPriceTicks()).number(21, value.triggerGeneratedAtEpochMillis()).number(22, value.triggerOcoOrderId())
-                .number(23, value.triggerOcoCursor()).number(24, value.lastScheduledRevision()).list(25, value.laneProgress(), item -> writeRiskLaneProgress(item))
-                .encode();
+                .number(23, value.triggerOcoCursor()).number(24, value.lastScheduledRevision()).list(25, value.laneProgress(), item -> writeRiskLaneProgress(item)).encode();
     }
     private static RiskScan readRiskScan(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
@@ -284,8 +258,7 @@ public final class TradingStateSnapshotCodec {
                 r.number(18), r.number(19), r.number(20), r.number(21), r.number(22), r.number(23), r.number(24), r.list(25, item -> readRiskLaneProgress(item)));
     }
     private static byte[] writeFundingProgress(FundingProgress value) {
-        return new SnapshotFields.Writer().number(1, value.settlementId()).number(2, value.fundingRatePpm()).number(4, value.nextCursorUserId())
-                .number(6, value.markPriceTicks()).encode();
+        return new SnapshotFields.Writer().number(1, value.settlementId()).number(2, value.fundingRatePpm()).number(4, value.nextCursorUserId()).number(6, value.markPriceTicks()).encode();
     }
     private static FundingProgress readFundingProgress(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);
@@ -300,8 +273,7 @@ public final class TradingStateSnapshotCodec {
         return new LifecycleProgress(r.number(1), r.number(2), r.bool(4), r.number(6), r.number(7), r.number(9));
     }
     private static byte[] writeCoreUserState(UserAccountSnapshot value) {
-        return new SnapshotFields.Writer().number(2, value.userId()).number(3, value.revision())
-                .bytes(4, writeValues(value.balances(), item -> writeAssetBalance(item)))
+        return new SnapshotFields.Writer().number(2, value.userId()).number(3, value.revision()).bytes(4, writeValues(value.balances(), item -> writeAssetBalance(item)))
                 .bytes(5, writeValues(value.reservations(), item -> writeOrderReservation(item)))
                 .bytes(6, writeValues(value.positions(), item -> writeCorePositionState(item))).number(7, SnapshotEnumCodes.encode(value.positionMode())).encode();
     }
@@ -312,28 +284,22 @@ public final class TradingStateSnapshotCodec {
                 readValues(r.bytes(6), item -> readCorePositionState(item), CorePositionState::key), SnapshotEnumCodes.readCorePositionMode(r.integer(7)));
     }
     private static byte[] writeCoreInstrument(CoreInstrument value, ProductLine productLine) {
-        if (value.contractType().productLine() != productLine)
-            throw new ProtocolException("snapshot instrument product line mismatch");
+        if (value.contractType().productLine() != productLine) throw new ProtocolException("snapshot instrument product line mismatch");
         SnapshotFields.Writer writer = new SnapshotFields.Writer().text(1, value.instrumentId())
                 .text(3, value.baseAsset()).text(4, value.quoteAsset()).text(5, value.settleAsset()).number(6, value.notionalMultiplierUnits())
                 .number(11, value.makerFeeRatePpm()).number(12, value.takerFeeRatePpm()).bytes(21, writeCoreInstrumentMaintenance(value.maintenance()))
-                .number(22, SnapshotEnumCodes.encode(value.instrumentStatus()))
-                .bool(23, value.marketOrderEnabled()).bool(24, value.postOnlyEnabled()).bool(25, value.reduceOnlyEnabled())
+                .number(22, SnapshotEnumCodes.encode(value.instrumentStatus())).bool(23, value.marketOrderEnabled()).bool(24, value.postOnlyEnabled()).bool(25, value.reduceOnlyEnabled())
                 .number(26, value.supportedOrderTypeMask()).number(27, value.supportedTimeInForceMask());
-        if (value.contractType().isInverse())
-            writer.number(7, value.priceTickUnits()).number(8, value.settleScaleUnits());
+        if (value.contractType().isInverse()) writer.number(7, value.priceTickUnits()).number(8, value.settleScaleUnits());
         if (productLine.isDeliveryProduct()) writer.number(13, value.expiryEpochMillis());
-        if (productLine.isOptionProduct())
-            writer.number(14, SnapshotEnumCodes.encode(value.optionType())).number(15, value.strikePriceTicks());
+        if (productLine.isOptionProduct()) writer.number(14, SnapshotEnumCodes.encode(value.optionType())).number(15, value.strikePriceTicks());
         if (!productLine.isDerivative()) writer.number(28, value.quantityStepUnits());
         if (productLine.isDerivative()) {
             var protection = value.orderProtection();
-            writer.number(29, protection.marketMaxSlippagePpm()).number(30, protection.marketMaxMarkAgeMs())
-                    .number(31, protection.limitPriceProtectionEnabled() ? 1 : 0)
+            writer.number(29, protection.marketMaxSlippagePpm()).number(30, protection.marketMaxMarkAgeMs()).number(31, protection.limitPriceProtectionEnabled() ? 1 : 0)
                     .number(32, protection.limitPriceBandPpm()).number(33, protection.limitPriceMaxMarkAgeMs());
             var risk = value.riskLimits();
-            writer.number(9, risk.initialMarginRatePpm()).number(17, risk.maxPositionNotionalUnits())
-                    .number(18, risk.userOpenInterestLimitRatePpm()).number(19, risk.userOpenInterestLimitFloorUnits())
+            writer.number(9, risk.initialMarginRatePpm()).number(17, risk.maxPositionNotionalUnits()).number(18, risk.userOpenInterestLimitRatePpm()).number(19, risk.userOpenInterestLimitFloorUnits())
                     .list(20, risk.riskLimitBrackets(), item -> writeCoreRiskLimitBracket(item, productLine));
             if (!productLine.isOptionProduct()) writer.number(16, risk.maxLeveragePpm());
         }
@@ -342,34 +308,29 @@ public final class TradingStateSnapshotCodec {
     private static CoreInstrument readCoreInstrument(byte[] encoded, ProductLine productLine) {
         var r = new SnapshotFields.Reader(encoded);
         var contractType = ContractType.valueOf(productLine.contractTypeCode());
-        var risk = productLine.isDerivative() ? new CoreInstrumentRiskLimits(
-                r.number(9), productLine.isOptionProduct() ? 0 : r.number(16), r.number(17), r.number(18), r.number(19),
+        var risk = productLine.isDerivative() ? new CoreInstrumentRiskLimits(r.number(9), productLine.isOptionProduct() ? 0 : r.number(16), r.number(17), r.number(18), r.number(19),
                 r.list(20, item -> readCoreRiskLimitBracket(item, productLine))) : null;
         return new CoreInstrument(r.text(1), contractType, r.text(3), r.text(4), r.text(5), r.number(6), contractType.isInverse() ? r.number(7) : 1,
                 contractType.isInverse() ? r.number(8) : 1, risk, r.number(11), r.number(12), productLine.isDeliveryProduct() ? r.number(13) : 0,
                 productLine.isOptionProduct() ? SnapshotEnumCodes.readOptionType(r.integer(14)) : null, productLine.isOptionProduct() ? r.number(15) : 0,
                 readCoreInstrumentMaintenance(r.bytes(21)), SnapshotEnumCodes.readInstrumentStatus(r.integer(22)),
                 r.bool(23), r.bool(24), r.bool(25), r.integer(26), r.integer(27), productLine.isDerivative() ? 1 : r.number(28),
-                productLine.isDerivative() ? new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(r.number(29), r.number(30),
-                        r.number(31) != 0, r.number(32), r.number(33)) : null);
+                productLine.isDerivative() ? new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(r.number(29), r.number(30), r.number(31) != 0, r.number(32), r.number(33)) : null);
     }
     private static byte[] writeCoreRiskState(CoreRiskState value, ProductLine productLine) {
         return new SnapshotFields.Writer().bytes(1, writeValues(value.markPrices(), item -> writeCoreMarkPriceState(item, productLine)))
-                .bytes(2, writeValues(value.snapshots(), item -> writeCoreRiskSnapshot(item)))
-                .bytes(3, writeValues(value.liquidations(), item -> writeCoreLiquidationState(item)))
+                .bytes(2, writeValues(value.snapshots(), item -> writeCoreRiskSnapshot(item))).bytes(3, writeValues(value.liquidations(), item -> writeCoreLiquidationState(item)))
                 .bytes(4, writeValues(value.scans(), item -> writeRiskScan(item))).number(5, value.nextLiquidationId())
                 .bytes(6, writeCoreRiskScanControlView(value.scanControl())).number(7, value.marketRevision()).encode();
     }
     private static CoreRiskState readCoreRiskState(byte[] encoded, ProductLine productLine) {
         var r = new SnapshotFields.Reader(encoded);
         return new CoreRiskState(readValues(r.bytes(1), item -> readCoreMarkPriceState(item, productLine), CoreMarkPriceState::instrumentId),
-                readValues(r.bytes(2), item -> readCoreRiskSnapshot(item), CoreRiskSnapshot::key),
-                readValues(r.bytes(3), item -> readCoreLiquidationState(item), CoreLiquidationState::liquidationId),
+                readValues(r.bytes(2), item -> readCoreRiskSnapshot(item), CoreRiskSnapshot::key), readValues(r.bytes(3), item -> readCoreLiquidationState(item), CoreLiquidationState::liquidationId),
                 readValues(r.bytes(4), item -> readRiskScan(item), RiskScan::instrumentId), r.number(5), readCoreRiskScanControlView(r.bytes(6)), r.number(7));
     }
     private static byte[] writeCoreTreasuryState(CoreTreasuryState value) {
-        return new SnapshotFields.Writer()
-                .bytes(1, writeMap(value.feeBalances(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
+        return new SnapshotFields.Writer().bytes(1, writeMap(value.feeBalances(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
                 .bytes(2, writeMap(value.insuranceBalances(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
                 .bytes(3, writeMap(value.insuranceDeficits(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
                 .bytes(4, writeMap(value.liquidationFeeBalances(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
@@ -380,8 +341,7 @@ public final class TradingStateSnapshotCodec {
                 .bytes(8, writeMap(value.fundingSettlements(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
                 .bytes(9, writeMap(value.lifecycleSettlements(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> new SnapshotFields.Writer().number(1, item).encode()))
                 .bytes(10, writeMap(value.fundingProgress(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> writeFundingProgress(item)))
-                .bytes(11, writeMap(value.lifecycleProgress(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> writeLifecycleProgress(item)))
-                .encode();
+                .bytes(11, writeMap(value.lifecycleProgress(), key -> new SnapshotFields.Writer().text(1, key).encode(), item -> writeLifecycleProgress(item))).encode();
     }
     private static CoreTreasuryState readCoreTreasuryState(byte[] encoded) {
         var r = new SnapshotFields.Reader(encoded);

@@ -12,8 +12,7 @@ public final class AuthRequestBinding {
     private AuthRequestBinding() {}
     public static RegisterRequest register(RegisterRequest r) {
         Guards.rejectIf(r.password() == null || r.password().length() < 8 || r.password().length() > 128, "password length must be 8-128");
-        return new RegisterRequest(Guards.isBlank(r.username()) ? null : normalizeUsername(r.username()),
-                r.password(), normalizeEmail(r.email()), normalizePhone(r.phone()), r.inviteCode());
+        return new RegisterRequest(Guards.isBlank(r.username()) ? null : normalizeUsername(r.username()), r.password(), normalizeEmail(r.email()), normalizePhone(r.phone()), r.inviteCode());
     }
     public static LoginRequest login(LoginRequest r) {
         Guards.requireNonBlank(r.identifier(), "email, phone or username is required");

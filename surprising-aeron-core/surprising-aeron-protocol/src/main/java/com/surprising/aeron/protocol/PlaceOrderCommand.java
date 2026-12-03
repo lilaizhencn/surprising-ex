@@ -3,9 +3,7 @@ package com.surprising.aeron.protocol;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.*;
 
 /** Immutable API values, or a decoder-owned slot retained until command retirement. */
 public final class PlaceOrderCommand {
@@ -26,8 +24,7 @@ public final class PlaceOrderCommand {
     private ByteBuffer clientNameBytes;
     private CharBuffer clientNameChars;
     public PlaceOrderCommand(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks, long quantitySteps,
-        boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce,
-        boolean postOnly, String clientOrderId) {
+        boolean reduceOnly, CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly, String clientOrderId) {
         commandSlot = false;
         assign(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId);
     }
@@ -39,8 +36,7 @@ public final class PlaceOrderCommand {
         for (int index = offset; index < offset + length; index++) {
             if (payload[index] >= 0) continue;
             if (clientNameDecoder == null) {
-                clientNameDecoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE)
-                        .onUnmappableCharacter(CodingErrorAction.REPLACE);
+                clientNameDecoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE);
                 // The command wire format permits at most 64 client-name bytes. Decoding,
                 // including replacement of malformed bytes, cannot exceed 64 UTF-16 units.
                 clientNameBytes = ByteBuffer.allocate(64);
@@ -84,8 +80,7 @@ public final class PlaceOrderCommand {
     }
     boolean isCommandSlot() { return commandSlot; }
     PlaceOrderCommand immutableValue() {
-        return commandSlot ? new PlaceOrderCommand(orderId, instrumentId, side, limitPriceTicks, quantitySteps,
-                reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId) : this;
+        return commandSlot ? new PlaceOrderCommand(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId) : this;
     }
     public void clearCommandSlot() {
         CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable order command");

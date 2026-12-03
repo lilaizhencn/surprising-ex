@@ -25,8 +25,7 @@ public final class FeePolicyBook {
             if (next.policyRevision() < current.policyRevision())
                 throw new CoreStateRejectedException("STALE_FEE_POLICY_VERSION", "fee policy version must increase");
             if (next.policyRevision() == current.policyRevision()) {
-                if (!current.equals(next))
-                    throw new CoreStateRejectedException("FEE_POLICY_VERSION_CONFLICT", "fee policy version contains different data");
+                if (!current.equals(next)) throw new CoreStateRejectedException("FEE_POLICY_VERSION_CONFLICT", "fee policy version contains different data");
                 return this;
             }
             found = i;

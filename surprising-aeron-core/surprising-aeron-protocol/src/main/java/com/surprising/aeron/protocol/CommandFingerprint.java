@@ -1,8 +1,6 @@
 package com.surprising.aeron.protocol;
 
-import java.security.DigestException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.security.*;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -79,9 +77,7 @@ public final class CommandFingerprint {
             digest.update(payload, 0, payloadLength);
             try {
                 digest.digest(target, targetOffset, LENGTH);
-            } catch (DigestException impossible) {
-                throw new IllegalStateException("invalid fingerprint destination", impossible);
-            }
+            } catch (DigestException impossible) { throw new IllegalStateException("invalid fingerprint destination", impossible); }
         }
     }
     public static CommandFingerprint fromBytes(byte[] value) {

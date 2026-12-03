@@ -34,21 +34,17 @@ public final class AccountApiModels {
         }
     }
     public record PositionMarginAdjustmentResponse(long userId, String instrumentId, String asset, MarginMode marginMode,
-            PositionSide positionSide, long amountUnits, long positionMarginUnits, long availableUnits, long lockedUnits, long equityUnits,
-            String referenceId, Instant updatedAt) {
+            PositionSide positionSide, long amountUnits, long positionMarginUnits, long availableUnits, long lockedUnits, long equityUnits, String referenceId, Instant updatedAt) {
         public PositionMarginAdjustmentResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
         public PositionMarginAdjustmentResponse(long userId, String instrumentId, String asset, MarginMode marginMode, long amountUnits,
-                                                long positionMarginUnits, long availableUnits, long lockedUnits, long equityUnits,
-                                                String referenceId, Instant updatedAt) {
-            this(userId, instrumentId, asset, marginMode, PositionSide.NET, amountUnits, positionMarginUnits, availableUnits,
-                    lockedUnits, equityUnits, referenceId, updatedAt);
+                                                long positionMarginUnits, long availableUnits, long lockedUnits, long equityUnits, String referenceId, Instant updatedAt) {
+            this(userId, instrumentId, asset, marginMode, PositionSide.NET, amountUnits, positionMarginUnits, availableUnits, lockedUnits, equityUnits, referenceId, updatedAt);
         }
     }
-    public record PositionMarginResponse(long userId, String instrumentId, String asset, MarginMode marginMode, PositionSide positionSide,
-            long marginUnits, Instant updatedAt) {
+    public record PositionMarginResponse(long userId, String instrumentId, String asset, MarginMode marginMode, PositionSide positionSide, long marginUnits, Instant updatedAt) {
         public PositionMarginResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
@@ -74,14 +70,12 @@ public final class AccountApiModels {
     }
     public record PositionQueryResponse(int count, List<PositionResponse> positions) {
     }
-    public record PositionResponse(long userId, String instrumentId, MarginMode marginMode, PositionSide positionSide,
-            long signedQuantitySteps, long entryPriceTicks, long realizedPnlUnits, Instant updatedAt) {
+    public record PositionResponse(long userId, String instrumentId, MarginMode marginMode, PositionSide positionSide, long signedQuantitySteps, long entryPriceTicks, long realizedPnlUnits, Instant updatedAt) {
         public PositionResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-        public PositionResponse(long userId, String instrumentId, MarginMode marginMode, long signedQuantitySteps, long entryPriceTicks,
-                                long realizedPnlUnits, Instant updatedAt) {
+        public PositionResponse(long userId, String instrumentId, MarginMode marginMode, long signedQuantitySteps, long entryPriceTicks, long realizedPnlUnits, Instant updatedAt) {
             this(userId, instrumentId, marginMode, PositionSide.NET, signedQuantitySteps, entryPriceTicks, realizedPnlUnits, updatedAt);
         }
         public PositionResponse(long userId, String instrumentId, long signedQuantitySteps, long entryPriceTicks, long realizedPnlUnits, Instant updatedAt) {
@@ -90,8 +84,7 @@ public final class AccountApiModels {
     }
     public record ProductBalanceQueryResponse(int count, List<ProductBalanceResponse> balances) {
     }
-    public record ProductBalanceResponse(long userId, AccountType accountType, String asset, long availableUnits, long lockedUnits,
-            long equityUnits, Instant updatedAt) {
+    public record ProductBalanceResponse(long userId, AccountType accountType, String asset, long availableUnits, long lockedUnits, long equityUnits, Instant updatedAt) {
     }
     public record ProductTransferRequest(
             @Positive long userId,
@@ -103,7 +96,6 @@ public final class AccountApiModels {
             @Size(max = 128) String reason) {
     }
     public record ProductTransferResponse(long transferId, long userId, AccountType sourceAccountType, AccountType targetAccountType,
-            String asset, long amountUnits, String referenceId, String status, ProductBalanceResponse sourceBalance,
-            ProductBalanceResponse targetBalance, Instant createdAt) {
+            String asset, long amountUnits, String referenceId, String status, ProductBalanceResponse sourceBalance, ProductBalanceResponse targetBalance, Instant createdAt) {
     }
 }

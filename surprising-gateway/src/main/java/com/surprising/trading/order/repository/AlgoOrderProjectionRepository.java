@@ -34,23 +34,17 @@ public class AlgoOrderProjectionRepository {
     private List<CoreAlgoOrderView> query(String sql, Object... values) {
         try {
             return jdbc.query(sql + " ORDER BY " + ORDER_BY, this::decode, values);
-        } catch (DataAccessException unavailable) {
-            throw new ReadViewUnavailableException("ALGO_READ_VIEW_UNAVAILABLE", unavailable);
-        }
+        } catch (DataAccessException unavailable) { throw new ReadViewUnavailableException("ALGO_READ_VIEW_UNAVAILABLE", unavailable); }
     }
     private CoreAlgoOrderView decode(ResultSet rs, int row) throws SQLException {
         try {
             var v = CoreAlgoOrderCodec.decode(rs.getBytes("raw_algo_state"));
             if (v.algoOrderId() != rs.getLong("algo_order_id") || v.userId() != rs.getLong("user_id") || !v.instrumentId().equals(rs.getString("instrument_id"))
-                    || !v.clientAlgoOrderId().equals(rs.getString("client_algo_order_id"))
-                    || v.statusCode() != rs.getInt("status_code") || v.revision() != rs.getLong("revision")
+                    || !v.clientAlgoOrderId().equals(rs.getString("client_algo_order_id")) || v.statusCode() != rs.getInt("status_code") || v.revision() != rs.getLong("revision")
                     || v.createdAtEpochMillis() != rs.getLong("created_at_epoch_ms") || v.updatedAtEpochMillis() != rs.getLong("updated_at_epoch_ms")
-                    || v.executedQuantitySteps() < 0 || v.activeQuantitySteps() < 0
-                    || Math.addExact(v.executedQuantitySteps(), v.activeQuantitySteps()) > v.quantitySteps())
+                    || v.executedQuantitySteps() < 0 || v.activeQuantitySteps() < 0 || Math.addExact(v.executedQuantitySteps(), v.activeQuantitySteps()) > v.quantitySteps())
                 throw new IllegalStateException("algo read view identity or progress mismatch");
             return v;
-        } catch (RuntimeException invalid) {
-            throw new ReadViewUnavailableException("ALGO_READ_VIEW_INVALID", invalid);
-        }
+        } catch (RuntimeException invalid) { throw new ReadViewUnavailableException("ALGO_READ_VIEW_INVALID", invalid); }
     }
 }

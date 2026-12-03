@@ -9,10 +9,8 @@ import java.util.*;
  * 有有效 API Key 或永久 Telegram 绑定的用户常驻；其余用户跟会话滑动过期。
  * 子账号关系状态和权限一并发布，请求路径只读这里，不回源数据库决定能否交易或划转。
  */
-public record UserState(long userId, String username, String email, String displayName, Instant createdAt,
-                        String status, List<String> roles, List<String> permissions,
-                        Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound,
-                        String subAccountStatus, String subAccountPermissions, Long subAccountParentUserId) {
+public record UserState(long userId, String username, String email, String displayName, Instant createdAt, String status, List<String> roles, List<String> permissions,
+                        Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound, String subAccountStatus, String subAccountPermissions, Long subAccountParentUserId) {
     public UserState(long userId, String username, String email, String displayName, Instant createdAt, String status, List<String> roles, List<String> permissions,
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey) {
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, false, null, null, null);
@@ -49,8 +47,7 @@ public record UserState(long userId, String username, String email, String displ
         String subStatus = emptyToNull(fields.get("subAccountStatus"));
         String subPermissions = emptyToNull(fields.get("subAccountPermissions"));
         Guards.rejectIf(subStatus != null && !Set.of("ACTIVE", "FROZEN").contains(subStatus), "invalid user auth state");
-        return new UserState(userId, fields.get("username"), fields.get("email"), fields.get("displayName"),
-                createdAt == null ? null : Instant.ofEpochMilli(Long.parseLong(createdAt)),
+        return new UserState(userId, fields.get("username"), fields.get("email"), fields.get("displayName"), createdAt == null ? null : Instant.ofEpochMilli(Long.parseLong(createdAt)),
                 fields.get("status"), split(fields.get("roles")), split(fields.get("permissions")), new LinkedHashSet<>(split(fields.get("blockedIps"))),
                 new LinkedHashSet<>(split(fields.get("blockedDevices"))), "1".equals(fields.get("hasApiKey")), "1".equals(fields.get("telegramBound")),
                 subStatus, subPermissions, parseParent(fields.get("subAccountParentUserId")));

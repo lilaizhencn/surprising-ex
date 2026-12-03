@@ -7,8 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -48,8 +47,7 @@ public class TelegramWebAppInitDataVerifier {
             String userJson = params.get("user");
             if (Guards.isBlank(userJson)) return Optional.empty();
             Map<?, ?> u = objectMapper.readValue(userJson, Map.class);
-            return Optional.of(new VerifiedUser(((Number) u.get("id")).longValue(), (String) u.get("first_name"), (String) u.get("last_name"),
-                    (String) u.get("username"), (String) u.get("language_code")));
+            return Optional.of(new VerifiedUser(((Number) u.get("id")).longValue(), (String) u.get("first_name"), (String) u.get("last_name"), (String) u.get("username"), (String) u.get("language_code")));
         } catch (Exception ex) {
             log.error("Failed to verify Telegram WebApp initData: {}", ex.getMessage());
             return Optional.empty();

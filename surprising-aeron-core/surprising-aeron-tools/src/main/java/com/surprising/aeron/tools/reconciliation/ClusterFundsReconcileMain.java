@@ -23,8 +23,7 @@ public final class ClusterFundsReconcileMain {
         String checkpointValue = value("RECONCILE_CHECKPOINT", "");
         Path checkpoint = checkpointValue.isEmpty() ? null : Path.of(checkpointValue);
         var config = new FundsReconciliation.Config(productLine, users, makers, ledger, pageSize, maxPages, checkpoint);
-        List<String> hosts = Arrays.stream(value("AERON_HOSTNAMES", "localhost,localhost,localhost").split(","))
-                .map(String::trim).filter(host -> !host.isEmpty()).toList();
+        List<String> hosts = Arrays.stream(value("AERON_HOSTNAMES", "localhost,localhost,localhost").split(",")).map(String::trim).filter(host -> !host.isEmpty()).toList();
         CoreGuards.rejectIf(hosts.isEmpty(), "AERON_HOSTNAMES must contain a host");
         FundsReconciliation.Result result;
         try (var client = SurprisingAeronClient.connect(productLine, hosts, value("AERON_EGRESS_HOSTNAME", "localhost"), Duration.ofSeconds(10))) {
@@ -33,8 +32,7 @@ public final class ClusterFundsReconcileMain {
         log.info("fundsReconcile=PASS productLine={} users={} makers={} treasury=1 liquidationPages={} fundsDiff={} coreStateHash={} stateHash={} fundsHash={} assets={}", productLine, result.userCount(), result.makerCount(), result.liquidationPages(),
                 result.fundsDifference(), result.coreStateHash(), result.stateHash(), result.fundsHash(), result.assets());
     }
-    private static com.surprising.aeron.protocol.CoreResponse query(
-            SurprisingAeronClient client, ProductLine productLine, CoreMessageType type, long userId, byte[] payload) {
+    private static com.surprising.aeron.protocol.CoreResponse query(SurprisingAeronClient client, ProductLine productLine, CoreMessageType type, long userId, byte[] payload) {
         long correlation = System.nanoTime();
         CoreMessage message = new CoreMessage(CoreMessageHeader.query(type, UUID.randomUUID(), productLine, CommandSource.OPERATIONS,
                 0x46554E4453524543L, correlation, userId, correlation, correlation), payload);
@@ -45,9 +43,7 @@ public final class ClusterFundsReconcileMain {
         int parsed;
         try {
             parsed = Integer.parseInt(configured);
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException(name + " must be an integer", exception);
-        }
+        } catch (NumberFormatException exception) { throw new IllegalArgumentException(name + " must be an integer", exception); }
         CoreGuards.rejectIf(parsed < 1 || parsed > maximum, name + " must be between 1 and " + maximum);
         return parsed;
     }

@@ -56,8 +56,7 @@ public class TotpService {
         long counter = now.getEpochSecond() / PERIOD_SECONDS;
         for (long offset = 1; offset >= -1; offset--) {
             String expected = code(secret, counter + offset);
-            if (com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, normalized))
-                return counter + offset;
+            if (com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, normalized)) return counter + offset;
         }
         return -1;
     }
@@ -90,8 +89,7 @@ public class TotpService {
     public String code(String secret, Instant now) { return code(secret, now.getEpochSecond() / PERIOD_SECONDS); }
     private String code(String secret, long counter) {
         try {
-            byte[] hash = com.surprising.gateway.provider.support.Sha256Digests.hmac(
-                    "HmacSHA1", base32Decode(secret), ByteBuffer.allocate(Long.BYTES).putLong(counter).array());
+            byte[] hash = com.surprising.gateway.provider.support.Sha256Digests.hmac("HmacSHA1", base32Decode(secret), ByteBuffer.allocate(Long.BYTES).putLong(counter).array());
             int offset = hash[hash.length - 1] & 0x0f;
             int binary = ((hash[offset] & 0x7f) << 24)
                     | ((hash[offset + 1] & 0xff) << 16)

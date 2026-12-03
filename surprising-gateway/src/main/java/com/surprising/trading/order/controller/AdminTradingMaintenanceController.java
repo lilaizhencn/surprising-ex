@@ -6,6 +6,7 @@ import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.maintenance.controller.MaintenanceRequest;
 import com.surprising.trading.maintenance.model.*;
+import com.surprising.trading.maintenance.model.MaintenanceModels.*;
 import com.surprising.trading.maintenance.service.MaintenanceService;
 import java.util.List;
 import java.util.Objects;
@@ -55,15 +56,13 @@ public class AdminTradingMaintenanceController {
             @RequestBody MaintenanceRequest request) {
         String verifiedAdmin = GatewayUserIdentity.requireAdminUserId(adminUserId);
         authorizeMaintenance(verifiedAdmin, headerProductLine, productLine);
-        if (request == null || request.requestId() == null || request.mode() == null
-                || request.instrumentId() == null || !InstrumentIds.valid(request.instrumentId())
+        if (request == null || request.requestId() == null || request.mode() == null || request.instrumentId() == null || !InstrumentIds.valid(request.instrumentId())
                 || Guards.isBlank(request.reason()) || request.reason().length() > 1024) {
             badRequest("requestId, explicit instrument_id, mode and maintenance reason are required");
         }
         long userId = parseDecimalLong(request.userId());
         long priceTicks = parseDecimalLong(request.priceTicks());
-        return maintenanceService.create(verifiedAdmin, new MaintenanceCommand(request.requestId(),
-                request.instrumentId(), userId, request.mode(), priceTicks, request.reason().trim()));
+        return maintenanceService.create(verifiedAdmin, new MaintenanceCommand(request.requestId(), request.instrumentId(), userId, request.mode(), priceTicks, request.reason().trim()));
     }
     @GetMapping("/api/v1/admin/trading/orders/maintenance/{id}/actions")
     public List<MaintenanceAction> maintenanceActions(
@@ -117,9 +116,7 @@ public class AdminTradingMaintenanceController {
         if (!DECIMAL_INT_PATTERN.matcher(value).matches()) { badRequest("identifiers and prices must be decimal integer strings"); }
         try {
             return Long.parseLong(value);
-        } catch (NumberFormatException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "identifiers and prices exceed 64-bit range", ex);
-        }
+        } catch (NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "identifiers and prices exceed 64-bit range", ex); }
     }
     private static void positiveId(long id) {
         if (id <= 0) { badRequest("maintenance task id must be positive"); }

@@ -48,24 +48,17 @@ public class C2cAdsRepository {
                     AND NOT EXISTS(SELECT 1 FROM c2c_relations r WHERE r.kind='BLOCK' AND
                         ((r.user_id=? AND r.target_user_id=a.maker_user_id) OR (r.target_user_id=? AND r.user_id=a.maker_user_id)))
                 ORDER BY %s LIMIT ? OFFSET ?
-                """.formatted(sort), (r, n) -> new C2cOffer(read(r, n), r.getString("merchant_nickname"), r.getString("tier"),
-                        r.getBoolean("premium_verified"), r.getBoolean("freeze_compensation"), r.getLong("completed_30d"),
+                """.formatted(sort), (r, n) -> new C2cOffer(read(r, n), r.getString("merchant_nickname"), r.getString("tier"), r.getBoolean("premium_verified"), r.getBoolean("freeze_compensation"), r.getLong("completed_30d"),
                         r.getLong("ended_30d"), r.getLong("completed_total"), r.getBigDecimal("paid_seconds"), r.getBigDecimal("released_seconds")),
-                market.id(), makerSide, amount, amount, market.assetScale(), market.fiatDecimals(), amount,
-                filter.method(), filter.method(), filter.merchantId(), filter.merchantId(), filter.vipOnly(),
-                filter.minCompleted(), filter.minCompletionRate(), filter.minCompletionRate(), filter.maxPaymentSeconds(),
-                viewerId, viewerId, viewerId, filter.limit() + 1, filter.offset());
+                market.id(), makerSide, amount, amount, market.assetScale(), market.fiatDecimals(), amount, filter.method(), filter.method(), filter.merchantId(), filter.merchantId(), filter.vipOnly(),
+                filter.minCompleted(), filter.minCompletionRate(), filter.minCompletionRate(), filter.maxPaymentSeconds(), viewerId, viewerId, viewerId, filter.limit() + 1, filter.offset());
     }
-    public Long activeCount(long userId) {
-        return jdbc.queryForObject("SELECT count(*) FROM c2c_ads WHERE maker_user_id=? AND status NOT IN ('CLOSED','REJECTED')", Long.class, userId);
-    }
+    public Long activeCount(long userId) { return jdbc.queryForObject("SELECT count(*) FROM c2c_ads WHERE maker_user_id=? AND status NOT IN ('CLOSED','REJECTED')", Long.class, userId); }
     public void pauseByMerchant(long userId) { pauseWhere("maker_user_id=? AND status='ACTIVE'", userId); }
     public void pauseUsingPaymentAccount(long userId, UUID accountId) { pauseWhere("maker_user_id=? AND status='ACTIVE' AND ?=ANY(payment_account_ids)", userId, accountId); }
     public void pauseByMarket(UUID marketId) { pauseWhere("market_id=? AND status='ACTIVE'", marketId); }
     public void pauseByMethod(String code) { pauseWhere("status='ACTIVE' AND ?=ANY(method_codes)", code); }
-    private void pauseWhere(String predicate, Object... args) {
-        jdbc.update("UPDATE c2c_ads SET status='PAUSED', revision=revision+1, updated_at=now() WHERE " + predicate, args);
-    }
+    private void pauseWhere(String predicate, Object... args) { jdbc.update("UPDATE c2c_ads SET status='PAUSED', revision=revision+1, updated_at=now() WHERE " + predicate, args); }
     public List<C2cAd> adminPage(String status, Long userId, UUID market, int count, int offset) {
         return jdbc.query("""
                 SELECT * FROM c2c_ads WHERE (CAST(? AS text) IS NULL OR status=?) AND (CAST(? AS bigint) IS NULL OR maker_user_id=?)
@@ -73,11 +66,9 @@ public class C2cAdsRepository {
                 """, this::read, status, status, userId, userId, market, market, count, offset);
     }
     public C2cAd get(UUID id, boolean lock) {
-        return jdbc.queryOptional("SELECT * FROM c2c_ads WHERE ad_id=?" + (lock ? " FOR UPDATE" : ""), this::read, id)
-                .orElseThrow(() -> new IllegalArgumentException("广告不存在"));
+        return jdbc.queryOptional("SELECT * FROM c2c_ads WHERE ad_id=?" + (lock ? " FOR UPDATE" : ""), this::read, id).orElseThrow(() -> new IllegalArgumentException("广告不存在"));
     }
-    public C2cAd create(UUID id, long userId, UUID market, String side, BigDecimal price, long quantity,
-                        BigDecimal minFiat, BigDecimal maxFiat, List<String> methods, List<UUID> accounts,
+    public C2cAd create(UUID id, long userId, UUID market, String side, BigDecimal price, long quantity, BigDecimal minFiat, BigDecimal maxFiat, List<String> methods, List<UUID> accounts,
                         int window, String terms, int minCompleted, String status) {
         return jdbc.queryForObject("""
                 INSERT INTO c2c_ads(ad_id, maker_user_id, market_id, side, price, total_units, available_units, min_fiat, max_fiat,
@@ -85,9 +76,7 @@ public class C2cAdsRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::uuid[], ?, ?, ?, ?) RETURNING *
                 """, this::read, id, userId, market, side, price, quantity, quantity, minFiat, maxFiat, array(methods), array(accounts), window, terms, minCompleted, status);
     }
-    public List<C2cAd> mine(long userId, int limit) {
-        return jdbc.query("SELECT * FROM c2c_ads WHERE maker_user_id=? ORDER BY created_at DESC, ad_id LIMIT ?", this::read, userId, limit);
-    }
+    public List<C2cAd> mine(long userId, int limit) { return jdbc.query("SELECT * FROM c2c_ads WHERE maker_user_id=? ORDER BY created_at DESC, ad_id LIMIT ?", this::read, userId, limit); }
     /** 只读关联原AD资金意图的确认进度，筛选当前有界续办批次；本Repository只写c2c_ads。 */
     public List<C2cAd> progress(int limit) {
         return jdbc.query("""
@@ -108,8 +97,7 @@ public class C2cAdsRepository {
         Guards.rejectStateIf(jdbc.update("UPDATE c2c_ads SET reserved_units=reserved_units-?, " + column + "=" + column + "+?, updated_at=now() WHERE ad_id=? AND reserved_units>=?", units, units, ad.id(), units) != 1, "广告订单库存对账不一致");
     }
     public void closeAvailable(C2cAd ad, String status) {
-        jdbc.update("UPDATE c2c_ads SET available_units=0, closed_units=closed_units+?, status=?, revision=revision+1, updated_at=now() WHERE ad_id=?",
-                ad.availableUnits(), status, ad.id());
+        jdbc.update("UPDATE c2c_ads SET available_units=0, closed_units=closed_units+?, status=?, revision=revision+1, updated_at=now() WHERE ad_id=?", ad.availableUnits(), status, ad.id());
     }
     public void edit(C2cAd ad, BigDecimal price, BigDecimal min, BigDecimal max, String terms, int minCompleted) {
         jdbc.update("UPDATE c2c_ads SET price=?, min_fiat=?, max_fiat=?, terms=?, min_counterparty_completed=?, revision=revision+1, updated_at=now() WHERE ad_id=?",
@@ -118,8 +106,7 @@ public class C2cAdsRepository {
     public C2cAd read(ResultSet r, int n) throws SQLException {
         return new C2cAd(r.getObject("ad_id", UUID.class), r.getLong("maker_user_id"), r.getObject("market_id", UUID.class), r.getString("side"),
                 r.getBigDecimal("price"), r.getLong("total_units"), r.getLong("available_units"), r.getLong("reserved_units"),
-                r.getLong("completed_units"), r.getLong("closed_units"), r.getBigDecimal("min_fiat"), r.getBigDecimal("max_fiat"),
-                Arrays.stream((String[]) r.getArray("method_codes").getArray()).toList(),
+                r.getLong("completed_units"), r.getLong("closed_units"), r.getBigDecimal("min_fiat"), r.getBigDecimal("max_fiat"), Arrays.stream((String[]) r.getArray("method_codes").getArray()).toList(),
                 Arrays.stream((UUID[]) r.getArray("payment_account_ids").getArray()).toList(),
                 r.getInt("payment_window_seconds"), r.getString("terms"), r.getInt("min_counterparty_completed"), r.getString("status"), r.getLong("revision"));
     }

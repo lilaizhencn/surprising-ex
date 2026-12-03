@@ -65,8 +65,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                 if (clients != null) {
                     try {
                         if (!sendAsync(event) && shouldLogFailure()) {
-                            log.warn("Mark price remains pending instrumentId={} sequence={} pendingSymbols={}",
-                                    event.instrumentId(), event.sequence(), pendingBySymbol.size());
+                            log.warn("Mark price remains pending instrumentId={} sequence={} pendingSymbols={}", event.instrumentId(), event.sequence(), pendingBySymbol.size());
                         }
                     } catch (RuntimeException exception) {
                         log.error("Failed to send mark price to Aeron instrumentId={} sequence={}", event.instrumentId(), event.sequence(), exception);
@@ -83,8 +82,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                 if (sent) {
                     pendingBySymbol.remove(entry.getKey(), event);
                 } else if (shouldLogFailure()) {
-                    log.warn("Mark price remains pending instrumentId={} sequence={} pendingSymbols={}",
-                            event.instrumentId(), event.sequence(), pendingBySymbol.size());
+                    log.warn("Mark price remains pending instrumentId={} sequence={} pendingSymbols={}", event.instrumentId(), event.sequence(), pendingBySymbol.size());
                 }
             }
         } finally {
@@ -104,15 +102,12 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
         long publishedAt = Objects.requireNonNull(event.publishedAt(), "mark price publishedAt is required").toEpochMilli();
         long last = optionalPriceTicks(event, event.lastTradePrice());
         if (event.productLine() != com.surprising.product.api.ProductLine.OPTION) {
-            return new ApplyMarkPriceCommand(event.instrumentId(), event.markPriceTicks(),
-                    optionalPriceTicks(event, event.indexPrice()), 0, event.sequence(), publishedAt, last);
+            return new ApplyMarkPriceCommand(event.instrumentId(), event.markPriceTicks(), optionalPriceTicks(event, event.indexPrice()), 0, event.sequence(), publishedAt, last);
         }
         return new ApplyMarkPriceCommand(event.instrumentId(), event.markPriceTicks(),
                 priceTicks(event, event.indexPrice()), priceTicks(event, event.sameExpiryForwardPrice()), event.sequence(), publishedAt, last);
     }
-    private static long optionalPriceTicks(MarkPriceEvent event, java.math.BigDecimal price) {
-        return price == null || price.signum() <= 0 ? 0 : priceTicks(event, price);
-    }
+    private static long optionalPriceTicks(MarkPriceEvent event, java.math.BigDecimal price) { return price == null || price.signum() <= 0 ? 0 : priceTicks(event, price); }
     private static long priceTicks(MarkPriceEvent event, java.math.BigDecimal price) {
         Guards.rejectIf(price == null || price.signum() <= 0 || event.markPrice() == null || event.markPrice().signum() <= 0, "index and forward prices are required");
         return price.multiply(java.math.BigDecimal.valueOf(event.markPriceTicks())).divide(event.markPrice(), 0, RoundingMode.HALF_UP).longValueExact();
@@ -126,9 +121,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
             log.warn("Mark price Aeron admission failed instrumentId={} sequence={} result={}", event.instrumentId(), event.sequence(), result);
         }
     }
-    private static UUID markPriceCommandId(MarkPriceEvent event) {
-        return UUID.nameUUIDFromBytes(("MARK_PRICE:" + event.instrumentId() + ':' + event.sequence()).getBytes(StandardCharsets.UTF_8));
-    }
+    private static UUID markPriceCommandId(MarkPriceEvent event) { return UUID.nameUUIDFromBytes(("MARK_PRICE:" + event.instrumentId() + ':' + event.sequence()).getBytes(StandardCharsets.UTF_8)); }
     private static ExecutorService newExecutor() {
         return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), runnable -> {
             Thread thread = new Thread(runnable, "price-mark-core-publisher");

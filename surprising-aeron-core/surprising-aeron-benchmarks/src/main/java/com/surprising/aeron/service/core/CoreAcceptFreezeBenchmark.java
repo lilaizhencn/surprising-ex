@@ -19,20 +19,17 @@ public final class CoreAcceptFreezeBenchmark {
             long gatewaySequence = 1;
             long operationsSequence = 1;
             long kafkaSequence = 1;
-            apply(state, CoreMessageType.REGISTER_INSTRUMENT, CommandSource.OPERATIONS, operationsSequence++, 1,
-                    TradingCommandCodec.encodeRegisterInstrument(instrument(), ProductLine.LINEAR_PERPETUAL));
+            apply(state, CoreMessageType.REGISTER_INSTRUMENT, CommandSource.OPERATIONS, operationsSequence++, 1, TradingCommandCodec.encodeRegisterInstrument(instrument(), ProductLine.LINEAR_PERPETUAL));
             apply(state, CoreMessageType.APPLY_MARK_PRICE, CommandSource.KAFKA_INPUT_BRIDGE, kafkaSequence++, 2, TradingCommandCodec.encodeApplyMarkPrice(
                             new ApplyMarkPriceCommand(SYMBOL, 1_000, 1, 1_000), ProductLine.LINEAR_PERPETUAL));
             apply(state, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, gatewaySequence++, 2, TradingCommandCodec.encodeBalanceAdjustment(
                             new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
             for (int index = 0; index < warmup; index++) {
-                apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, gatewaySequence++,
-                        10L + index, TradingCommandCodec.encodePlaceOrder(place(1_000_000L + index)));
+                apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, gatewaySequence++, 10L + index, TradingCommandCodec.encodePlaceOrder(place(1_000_000L + index)));
             }
             long started = System.nanoTime();
             for (int index = 0; index < orders; index++) {
-                CoreResponse response = apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY,
-                        gatewaySequence++, 1_000_000L + index, TradingCommandCodec.encodePlaceOrder(place(10_000_000L + index)));
+                CoreResponse response = apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, gatewaySequence++, 1_000_000L + index, TradingCommandCodec.encodePlaceOrder(place(10_000_000L + index)));
                 CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "order was not accepted: " + response.status());
             }
             long elapsed = System.nanoTime() - started;
@@ -60,8 +57,7 @@ public final class CoreAcceptFreezeBenchmark {
         return new PlaceOrderCommand(orderId, SYMBOL, CoreOrderSide.BUY, 1_000, 1, false, CoreMarginMode.CROSS, CorePositionSide.NET, CoreOrderType.LIMIT, CoreTimeInForce.IOC, false, "accept-freeze-" + orderId);
     }
     private static RegisterInstrumentCommand instrument() {
-        return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, new CoreInstrumentRiskLimits(
-                        100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
+        return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, new CoreInstrumentRiskLimits(100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
                         java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000))), 0, 0, 0, -1, 0);
     }
     private static int positive(String[] args, int index, int fallback) {

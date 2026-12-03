@@ -58,8 +58,7 @@ public final class RealtimeWebSocketDispatcher
         this(registry, redis, env, mapper, new WebSocketProperties());
     }
     @org.springframework.beans.factory.annotation.Autowired
-    public RealtimeWebSocketDispatcher(SubscriptionRegistry registry, StringRedisTemplate redis, Environment env, ObjectMapper mapper,
-            WebSocketProperties properties) {
+    public RealtimeWebSocketDispatcher(SubscriptionRegistry registry, StringRedisTemplate redis, Environment env, ObjectMapper mapper, WebSocketProperties properties) {
         this.registry = registry;
         this.mapper = mapper;
         Duration coalesce = properties == null ? Duration.ofMillis(50) : properties.getFanout().getDepthCoalesceWindow();
@@ -89,8 +88,7 @@ public final class RealtimeWebSocketDispatcher
     @Override public void subscribed(SubscriptionTopic topic) {
         if (topic.channel() == WsChannel.OPEN_INTEREST) return;
         if (topic.channel() == WsChannel.MARKET_LIST) {
-            if (registry.subscriberCount(topic) == 1)
-                lease(new RealtimeRoute(topic.productLine(), 0, "TRADE", "*"));
+            if (registry.subscriberCount(topic) == 1) lease(new RealtimeRoute(topic.productLine(), 0, "TRADE", "*"));
             if (marketList != null) marketList.arm(topic);
             return;
         }
@@ -187,12 +185,9 @@ public final class RealtimeWebSocketDispatcher
     @org.springframework.beans.factory.annotation.Autowired
     void registerMeters(io.micrometer.core.instrument.MeterRegistry meters) {
         io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.ready", this, bridge -> bridge.ready() ? 1 : 0).register(meters);
-        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this,
-                RealtimeWebSocketDispatcher::decodeFailures).tag("stage", "decode").register(meters);
-        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this,
-                RealtimeWebSocketDispatcher::handlerFailures).tag("stage", "handler").register(meters);
-        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this,
-                RealtimeWebSocketDispatcher::transportFailures).tag("stage", "transport").register(meters);
+        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this, RealtimeWebSocketDispatcher::decodeFailures).tag("stage", "decode").register(meters);
+        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this, RealtimeWebSocketDispatcher::handlerFailures).tag("stage", "handler").register(meters);
+        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this, RealtimeWebSocketDispatcher::transportFailures).tag("stage", "transport").register(meters);
     }
     public boolean ready() { return !closed && !continuityLost.get() && receiver.ready(); }
     public long decodeFailures() { return receiver.decodeFailures(); }
@@ -206,8 +201,7 @@ public final class RealtimeWebSocketDispatcher
     }
     private void receive(RealtimeFrame f) {
         if (closed || continuityLost.get()) return;
-        if (marketList != null && (f.kind() == RealtimeFrame.Kind.MARK || f.kind() == RealtimeFrame.Kind.TRADE))
-            marketList.observe(f);
+        if (marketList != null && (f.kind() == RealtimeFrame.Kind.MARK || f.kind() == RealtimeFrame.Kind.TRADE)) marketList.observe(f);
         if (f.kind() == RealtimeFrame.Kind.SNAPSHOT_UNAVAILABLE) {
             registry.publishUserSnapshot(f.productLine(), f.userId(), UserReadView.from(new ValkeyReadViewStore.ReadView("UNAVAILABLE", "", 0, List.of())));
             return;
@@ -216,20 +210,17 @@ public final class RealtimeWebSocketDispatcher
         WsChannel channel = channelFor(f.kind());
         if (channel == null) return;
         String instrumentId = f.instrumentId().isBlank() ? SubscriptionTopic.WILDCARD : f.instrumentId();
-        var topic = new SubscriptionTopic(channel, instrumentId, channel == WsChannel.CANDLES ? f.entityId() : null,
-                f.userId() > 0 ? f.userId() : null, f.productLine());
+        var topic = new SubscriptionTopic(channel, instrumentId, channel == WsChannel.CANDLES ? f.entityId() : null, f.userId() > 0 ? f.userId() : null, f.productLine());
         if (f.kind() == RealtimeFrame.Kind.BOOK) { handleBookFrame(f, topic, instrumentId); return; }
         if (f.kind() == RealtimeFrame.Kind.RISK) { handleRiskFrame(f, topic); return; }
         if (f.kind() == RealtimeFrame.Kind.CANDLE && "1m".equals(f.entityId()) && marketSummaryService != null) { observeMinuteCandle(f); }
         if (!registry.hasSubscribers(topic)) return;
-        registry.publish(topic, new VersionedEvent(RealtimeVersion.of(f.sequence(), f.ordinal()), f.entityId(), decodeFramePayload(f)),
-                Instant.ofEpochMilli(f.timestamp()));
+        registry.publish(topic, new VersionedEvent(RealtimeVersion.of(f.sequence(), f.ordinal()), f.entityId(), decodeFramePayload(f)), Instant.ofEpochMilli(f.timestamp()));
     }
     private void handleSnapshotFrame(RealtimeFrame f) {
         var complete = snapshots.accept(f, System.currentTimeMillis());
         if (complete.isEmpty()) return;
-        var view = UserReadView.from(new ValkeyReadViewStore.ReadView("READY", RealtimeVersion.fence(f.sequence()),
-                System.currentTimeMillis(), complete.subList(1, complete.size() - 1),
+        var view = UserReadView.from(new ValkeyReadViewStore.ReadView("READY", RealtimeVersion.fence(f.sequence()), System.currentTimeMillis(), complete.subList(1, complete.size() - 1),
                 RealtimeVersion.of(ValkeyReadViewStore.exportSequence(complete.getLast()), 0)));
         registry.publishUserSnapshot(f.productLine(), f.userId(), view);
     }
@@ -289,8 +280,7 @@ public final class RealtimeWebSocketDispatcher
         return switch (f.kind()) {
             case EXECUTION -> {
                 var b = java.nio.ByteBuffer.wrap(f.payload()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-                yield Map.of("orderId", Long.toString(b.getLong()), "priceTicks", b.getLong(), "quantitySteps", b.getLong(),
-                        "side", ORDER_SIDES[b.get()].name(), "maker", b.get() == 1);
+                yield Map.of("orderId", Long.toString(b.getLong()), "priceTicks", b.getLong(), "quantitySteps", b.getLong(), "side", ORDER_SIDES[b.get()].name(), "maker", b.get() == 1);
             }
             case ORDER -> CoreStateQueryCodec.decodeOrderState(f.payload());
             case TRIGGER -> CoreTriggerOrderCodec.decodeList(f.payload());
@@ -310,9 +300,7 @@ public final class RealtimeWebSocketDispatcher
             return;
         }
         pendingDepths.put(key, new PendingDepth(topic, book, version, entityId, eventTime));
-        if (depthFlushScheduled.compareAndSet(false, true)) {
-            depthFlusher.schedule(this::flushPendingDepths, depthCoalesceWindowNanos, java.util.concurrent.TimeUnit.NANOSECONDS);
-        }
+        if (depthFlushScheduled.compareAndSet(false, true)) { depthFlusher.schedule(this::flushPendingDepths, depthCoalesceWindowNanos, java.util.concurrent.TimeUnit.NANOSECONDS); }
     }
     private void flushPendingDepths() {
         depthFlushScheduled.set(false);
@@ -340,8 +328,7 @@ public final class RealtimeWebSocketDispatcher
                 if (ask == null || level.priceTicks() < ask.priceTicks()) ask = level;
             }
         }
-        LastTicker current = new LastTicker(bid == null ? 0L : bid.priceTicks(), bid == null ? 0L : bid.quantitySteps(),
-                ask == null ? 0L : ask.priceTicks(), ask == null ? 0L : ask.quantitySteps());
+        LastTicker current = new LastTicker(bid == null ? 0L : bid.priceTicks(), bid == null ? 0L : bid.quantitySteps(), ask == null ? 0L : ask.priceTicks(), ask == null ? 0L : ask.quantitySteps());
         if (current.equals(lastTickers.put(key, current))) { return; }
         registry.publish(tickerTopic, new VersionedEvent(version, entityId, new BookTicker(bid, ask)), eventTime);
     }
@@ -349,8 +336,7 @@ public final class RealtimeWebSocketDispatcher
     /** Public REST history uses this same entity ID; matcher sequence is a separate domain. */
     static Map<String, Object> publicTrade(RealtimeFrame frame) {
         var payload = java.nio.ByteBuffer.wrap(frame.payload()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        return Map.of("tradeId", frame.entityId(), "instrumentId", frame.instrumentId(), "priceTicks", payload.getLong(),
-                "quantitySteps", payload.getLong(), "coreSequence", Long.toString(payload.getLong()),
+        return Map.of("tradeId", frame.entityId(), "instrumentId", frame.instrumentId(), "priceTicks", payload.getLong(), "quantitySteps", payload.getLong(), "coreSequence", Long.toString(payload.getLong()),
                 "side", ORDER_SIDES[payload.get()].name(), "eventTime", Instant.ofEpochMilli(frame.timestamp()).toString());
     }
     private static RealtimeRoute route(SubscriptionTopic topic) {

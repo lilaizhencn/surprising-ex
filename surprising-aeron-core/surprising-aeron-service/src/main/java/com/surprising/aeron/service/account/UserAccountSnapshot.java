@@ -34,8 +34,7 @@ public final class UserAccountSnapshot {
         this.positions = StateMapSupport.freezeSorted(positions);
         this.positionMode = positionMode;
     }
-    private static void validateEntries(Map<String, AssetBalance> balances, Map<Long, OrderFundsReservation.Snapshot> reservations,
-                                        Map<String, CorePositionState> positions) {
+    private static void validateEntries(Map<String, AssetBalance> balances, Map<Long, OrderFundsReservation.Snapshot> reservations, Map<String, CorePositionState> positions) {
         balances.forEach((asset, balance) -> {
             CoreGuards.rejectIf(balance != null && !asset.equals(balance.asset()), "balance key does not match asset");
         });
@@ -46,8 +45,7 @@ public final class UserAccountSnapshot {
             CoreGuards.rejectIf(position != null && !key.equals(position.key()), "position key does not match position identity");
         });
     }
-    private static void validateLocks(Map<String, AssetBalance> balances, Map<Long, OrderFundsReservation.Snapshot> reservations,
-                                      Map<String, CorePositionState> positions) {
+    private static void validateLocks(Map<String, AssetBalance> balances, Map<Long, OrderFundsReservation.Snapshot> reservations, Map<String, CorePositionState> positions) {
         if (reservations.isEmpty() && positions.isEmpty()) return;
         Map<String, Long> locks = new HashMap<>();
         reservations.values().forEach(reservation -> {
@@ -66,8 +64,7 @@ public final class UserAccountSnapshot {
     @Override public boolean equals(Object value) {
         if (this == value) return true;
         if (!(value instanceof UserAccountSnapshot other)) return false;
-        return userId == other.userId && revision == other.revision && productLine == other.productLine
-                && balances.equals(other.balances) && reservations.equals(other.reservations)
+        return userId == other.userId && revision == other.revision && productLine == other.productLine && balances.equals(other.balances) && reservations.equals(other.reservations)
                 && positions.equals(other.positions) && positionMode == other.positionMode;
     }
     @Override public int hashCode() { return Objects.hash(productLine, userId, revision, balances, reservations, positions, positionMode); }

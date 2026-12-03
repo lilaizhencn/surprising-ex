@@ -27,24 +27,21 @@ public class LegalConsentService {
         return new ConsentStatus(required,required.stream().map(Document::revisionId).filter(id->!accepted.contains(id)).toList());
     }
     /** Called before registration creates any user or referral side effects. */
-    @Transactional
-    public void validateRegistration(List<Acceptance> choices) {
+    @Transactional public void validateRegistration(List<Acceptance> choices) {
         var normalized=validateAndLock(choices);
         var required=documents.requiredRevisionIds();
         Set<Long> ids=normalized.stream().map(Acceptance::revisionId).collect(java.util.stream.Collectors.toSet());
         if(required.stream().anyMatch(id->!ids.contains(id)))throw required();
     }
     /** Invoked in the same transaction as issuing an authenticated session, including MFA and OAuth. */
-    @Transactional
-    public void recordAndRequire(long userId,List<Acceptance> choices,Instant now) {
+    @Transactional public void recordAndRequire(long userId,List<Acceptance> choices,Instant now) {
         var normalized=validateAndLock(choices);
         if(!normalized.isEmpty())consents.insert(userId,normalized,now);
         var requiredIds=documents.requiredRevisionIds();
         var accepted=consents.findFor(userId,requiredIds).stream().map(Consent::revisionId).collect(java.util.stream.Collectors.toSet());
         if(!accepted.containsAll(requiredIds))throw required();
     }
-    @Transactional
-    public ConsentStatus acknowledge(long userId,List<Acceptance> choices,String locale) {
+    @Transactional public ConsentStatus acknowledge(long userId,List<Acceptance> choices,String locale) {
         if(Guards.isEmpty(choices))throw new LegalProblem(Kind.INVALID,"Select the documents you have reviewed.");
         var normalized=validateAndLock(choices);
         consents.insert(userId,normalized,Instant.now());

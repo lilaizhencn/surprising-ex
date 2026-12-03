@@ -30,8 +30,7 @@ public class AuthService {
     public AuthService(GatewayProperties properties, AuthPersistenceService repository, PasswordHasher passwordHasher,
                        JwtTokenService jwtTokenService, EmailVerificationService emailVerificationService, LoginVerificationService loginVerification,
                        GatewayUserAccessBlockRepository accessBlocks, AuthClientMetadataBinding currentClient,
-                       com.surprising.affiliate.service.AffiliateService affiliates, com.surprising.gateway.provider.legal.service.LegalConsentService legal,
-                       AuthState authState, AuthStateSync authStateSync) {
+                       com.surprising.affiliate.service.AffiliateService affiliates, com.surprising.gateway.provider.legal.service.LegalConsentService legal, AuthState authState, AuthStateSync authStateSync) {
         this.authState = authState;
         this.authStateSync = authStateSync;
         this.affiliates = affiliates;
@@ -45,8 +44,7 @@ public class AuthService {
         this.currentClient = currentClient;
         this.legal = legal;
     }
-    @Transactional
-    public AuthResponse register(RegisterRequest request, AuthClientMetadata httpRequest) {
+    @Transactional public AuthResponse register(RegisterRequest request, AuthClientMetadata httpRequest) {
         String username = request.username();
         String email = request.email();
         String phone = request.phone();
@@ -59,14 +57,11 @@ public class AuthService {
         Instant now = Instant.now();
         legal.validateRegistration(httpRequest==null?List.of():httpRequest.acknowledgements());
         String passwordHash = passwordHasher.hash(request.password());
-        AuthenticatedUser user = phone == null ? repository.createUser(username, email, passwordHash, now)
-                : repository.createUser(username, email, phone, passwordHash, now);
+        AuthenticatedUser user = phone == null ? repository.createUser(username, email, passwordHash, now) : repository.createUser(username, email, phone, passwordHash, now);
         affiliates.register(user.userId(), request.inviteCode());
         repository.ensureDefaultRole(user.userId(), now);
         AuthenticatedUser withRoles = repository.user(user.userId()).orElse(user);
-        if (email != null && properties.getSecurity().isRequireEmailVerification()) {
-            emailVerificationService.issueEmailVerification(user.userId(), email, ipAddress(httpRequest), now);
-        }
+        if (email != null && properties.getSecurity().isRequireEmailVerification()) { emailVerificationService.issueEmailVerification(user.userId(), email, ipAddress(httpRequest), now); }
         repository.loginLog(withRoles.userId(), "SUCCESS", "REGISTER", userAgent(httpRequest), ipAddress(httpRequest), now);
         return authResponse(withRoles, httpRequest, now, email != null && properties.getSecurity().isRequireEmailVerification());
     }
@@ -157,20 +152,17 @@ public class AuthService {
     }
 
     /** 登出：作废当前登录会话；Valkey 会话立即删除，Postgres 仅追加操作记录。 */
-    @Transactional
-    public void logout(JwtPrincipal principal) {
+    @Transactional public void logout(JwtPrincipal principal) {
         if (principal == null || principal.sessionId() <= 0) return;
         repository.revokeSession(principal.sessionId(), Instant.now());
     }
-    @Transactional
-    public boolean verifyEmail(String authorizationHeader, EmailVerificationRequest request) {
+    @Transactional public boolean verifyEmail(String authorizationHeader, EmailVerificationRequest request) {
         JwtPrincipal principal = authenticateBearer(authorizationHeader);
         AuthenticatedUser user = repository.user(principal.userId()).orElseThrow(() -> new IllegalStateException("user not found"));
         Guards.rejectIf(user.email() == null || !user.email().equalsIgnoreCase(request.email()), "email does not belong to current user");
         return emailVerificationService.verifyEmail(principal.userId(), request.email(), request.code(), Instant.now());
     }
-    @Transactional
-    public EmailVerificationService.IssuedChallenge resendEmailVerification(String authorizationHeader) {
+    @Transactional public EmailVerificationService.IssuedChallenge resendEmailVerification(String authorizationHeader) {
         JwtPrincipal principal = authenticateBearer(authorizationHeader);
         AuthenticatedUser user = repository.user(principal.userId()).orElseThrow(() -> new IllegalStateException("user not found"));
         Guards.requireNonNull(user.email(), "current user has no email");
@@ -205,8 +197,7 @@ public class AuthService {
         AuthClientMetadata client = currentClient.current();
         requireStateAccessAllowed(user, session.deviceId(), client == null ? null : client.ipAddress());
         long operatingUserId = resolveOperatingUserId(session, user.userId());
-        JwtPrincipal verified = new JwtPrincipal(user.userId(), user.username(), user.status(), user.roles(),
-                principal.expiresAt(), principal.sessionId(), operatingUserId);
+        JwtPrincipal verified = new JwtPrincipal(user.userId(), user.username(), user.status(), user.roles(), principal.expiresAt(), principal.sessionId(), operatingUserId);
         currentClient.cacheBearer(authorizationHeader, verified);
         return verified;
     }
@@ -237,8 +228,7 @@ public class AuthService {
     }
 
     /** 踢掉当前用户除本次登录以外的所有会话。 */
-    @Transactional
-    public AdminSessionRevokeResponse revokeOtherSessions(String authorizationHeader) {
+    @Transactional public AdminSessionRevokeResponse revokeOtherSessions(String authorizationHeader) {
         JwtPrincipal principal = authenticateBearer(authorizationHeader);
         Instant now = Instant.now();
         int revoked = repository.revokeActiveForUserExcept(principal.userId(), principal.sessionId(), now);
@@ -266,8 +256,7 @@ public class AuthService {
         Instant sessionExpiresAt = now.plus(ttl);
         String deviceId = deviceId(request);
         requireAccessAllowed(user.userId(), deviceId, ipAddress(request));
-        if(!admin || request==null || !request.administrativeClient())
-            legal.recordAndRequire(user.userId(),request==null?List.of():request.acknowledgements(),now);
+        if(!admin || request==null || !request.administrativeClient()) legal.recordAndRequire(user.userId(),request==null?List.of():request.acknowledgements(),now);
         authStateSync.reloadUser(user.userId());
         long sessionId = repository.createSession(user.userId(), ttl, userAgent(request), ipAddress(request), deviceId, now);
         String token = jwtTokenService.createSessionToken(user.userId(), user.username(), user.roles(), sessionId, now);
@@ -275,16 +264,14 @@ public class AuthService {
         return new AuthResponse(user, token, sessionExpiresAt, requiresEmailVerification, false, operatingAccount(published != null ? published : null, user, true));
     }
     private AuthResponse sessionAuthResponse(UserState loginUser, long operatingUserId) {
-        AuthenticatedUser user = new AuthenticatedUser(loginUser.userId(), loginUser.username(), loginUser.email(),
-                loginUser.status(), loginUser.roles(), loginUser.createdAt(), loginUser.displayName());
+        AuthenticatedUser user = new AuthenticatedUser(loginUser.userId(), loginUser.username(), loginUser.email(), loginUser.status(), loginUser.roles(), loginUser.createdAt(), loginUser.displayName());
         boolean parent = operatingUserId == loginUser.userId();
         UserState operating = parent ? loginUser : authState.user(operatingUserId);
         return new AuthResponse(user, null, null, false, false, operatingAccount(operating, user, parent));
     }
     private OperatingAccount operatingAccount(UserState operating, AuthenticatedUser fallback, boolean parent) {
         if (operating != null) {
-            return new OperatingAccount(operating.userId(), operating.username(), operating.displayName(),
-                    operating.status(), operating.subAccountStatus(), operating.subAccountPermissions(), parent);
+            return new OperatingAccount(operating.userId(), operating.username(), operating.displayName(), operating.status(), operating.subAccountStatus(), operating.subAccountPermissions(), parent);
         }
         if (fallback == null || !parent) return null;
         return new OperatingAccount(fallback.userId(), fallback.username(), fallback.displayName(), fallback.status(), null, null, true);

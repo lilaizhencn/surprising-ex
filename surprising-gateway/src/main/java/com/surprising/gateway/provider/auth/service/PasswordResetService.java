@@ -20,16 +20,14 @@ public class PasswordResetService {
     private final GatewayAuthChallengeRepository challenges;
     private final EmailMessageSender sender;
     private final PasswordHasher passwordHasher;
-    public PasswordResetService(GatewayProperties properties, AuthPersistenceService persistence, GatewayAuthChallengeRepository challenges,
-                                EmailMessageSender sender, PasswordHasher passwordHasher) {
+    public PasswordResetService(GatewayProperties properties, AuthPersistenceService persistence, GatewayAuthChallengeRepository challenges, EmailMessageSender sender, PasswordHasher passwordHasher) {
         this.properties = properties;
         this.persistence = persistence;
         this.challenges = challenges;
         this.sender = sender;
         this.passwordHasher = passwordHasher;
     }
-    @Transactional
-    public ResetResult requestPasswordReset(String identifier, String requestIp, Instant now) {
+    @Transactional public ResetResult requestPasswordReset(String identifier, String requestIp, Instant now) {
         String normalized = normalizeIdentifier(identifier);
         Optional<GatewayUserRepository.UserCredential> credential = credential(normalized);
         if (credential.isPresent() && credential.get().email() != null) {
@@ -38,13 +36,11 @@ public class PasswordResetService {
             String code = AuthCodeFormats.sixDigitCode(simulated);
             Instant expiresAt = now.plus(properties.getSecurity().getVerificationCodeTtl());
             challenges.create(credential.get().userId(), PURPOSE, "EMAIL", email, digest(code, PURPOSE, email), expiresAt, requestIp, now);
-            if (!simulated) sender.send(email, "Reset your Surprising password",
-                    "Your password reset code is " + code + ". It expires in 10 minutes. If you did not request this, ignore this email.");
+            if (!simulated) sender.send(email, "Reset your Surprising password", "Your password reset code is " + code + ". It expires in 10 minutes. If you did not request this, ignore this email.");
         }
         return new ResetResult(true);
     }
-    @Transactional
-    public ResetResult resetPassword(String identifier, String code, String newPassword, Instant now) {
+    @Transactional public ResetResult resetPassword(String identifier, String code, String newPassword, Instant now) {
         validatePassword(newPassword);
         String normalized = normalizeIdentifier(identifier);
         GatewayUserRepository.UserCredential credential = credential(normalized).orElse(null);
@@ -83,12 +79,9 @@ public class PasswordResetService {
         return normalized;
     }
     private String digest(String code, String purpose, String destination) {
-        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(properties.getSecurity().getVerificationCodePepper() + "|"
-                        + purpose + "|" + destination + "|" + code);
+        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(properties.getSecurity().getVerificationCodePepper() + "|" + purpose + "|" + destination + "|" + code);
     }
-    private void validatePassword(String password) {
-        Guards.rejectIf(password == null || password.length() < 8 || password.length() > 128, "password length must be 8-128");
-    }
+    private void validatePassword(String password) { Guards.rejectIf(password == null || password.length() < 8 || password.length() > 128, "password length must be 8-128"); }
     public record ResetResult(boolean accepted) {
     }
 }

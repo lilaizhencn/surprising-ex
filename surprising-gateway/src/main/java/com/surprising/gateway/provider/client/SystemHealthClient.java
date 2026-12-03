@@ -6,9 +6,7 @@ import java.net.URI;
 import java.time.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.*;
 
 /** 负责本地 Actuator 与外部健康端点的实际探测；不承担权限、目标去重和结果聚合。 */
 @Component
@@ -37,12 +35,9 @@ public class SystemHealthClient {
                     route.hasBasicAuth(), status, response.getStatusCode().value(), latencyMs, truncate(response.getBody(), 2000), null);
         } catch (ResourceAccessException ex) {
             return failed(routeType, service, route, baseUrl, healthUri, startedAt, "DOWN", "backend health request timed out");
-        } catch (RestClientException | IllegalArgumentException ex) {
-            return failed(routeType, service, route, baseUrl, healthUri, startedAt, "DOWN", ex.getMessage());
-        }
+        } catch (RestClientException | IllegalArgumentException ex) { return failed(routeType, service, route, baseUrl, healthUri, startedAt, "DOWN", ex.getMessage()); }
     }
-    private SystemHealthItem failed(String routeType, String service, BackendRoute route, String baseUrl, URI healthUri, Instant startedAt,
-                                    String status, String error) {
+    private SystemHealthItem failed(String routeType, String service, BackendRoute route, String baseUrl, URI healthUri, Instant startedAt, String status, String error) {
         return new SystemHealthItem(routeType, service, baseUrl, healthUri.toString(), route.getTargetPrefix(), route.isPrivateRoute(),
                 route.hasBasicAuth(), status, null, Duration.between(startedAt, Instant.now()).toMillis(), null, truncate(error, 1000));
     }

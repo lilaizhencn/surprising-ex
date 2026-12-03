@@ -11,6 +11,5 @@ import org.springframework.stereotype.Component;
 public final class OptionQuotePruneTask {
     private final OptionQuoteService service;
     public OptionQuotePruneTask(OptionQuoteService service) { this.service = service; }
-    @Scheduled(fixedDelay = 5000)
-    public void prune() { service.prune(); }
+    @Scheduled(fixedDelay = 5000) public void prune() { service.prune(); }
 }

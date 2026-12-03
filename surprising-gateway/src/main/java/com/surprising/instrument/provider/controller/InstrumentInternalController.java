@@ -27,9 +27,7 @@ public class InstrumentInternalController {
             return instrumentService.latest(instrumentId, productLine(productLineValue, productLineHeader));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @GetMapping("/trade-encoding")
     public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(@RequestParam ProductLine productLine,
@@ -45,9 +43,7 @@ public class InstrumentInternalController {
                                         String productLineHeader) {
         try {
             return instrumentService.list(productLine(productLineValue, productLineHeader), type, status);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/snapshot")
     public InstrumentSnapshotResponse snapshot(@RequestParam(value = "productLine", required = false)
@@ -58,9 +54,7 @@ public class InstrumentInternalController {
             ProductLine productLine = productLine(productLineValue, productLineHeader);
             Guards.requireNonNull(productLine, "productLine is required");
             return instrumentService.snapshot(productLine);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     private ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.hasText(queryValue) ? queryValue : headerValue;

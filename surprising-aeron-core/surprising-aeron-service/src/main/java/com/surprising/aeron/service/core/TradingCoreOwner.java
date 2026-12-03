@@ -42,12 +42,10 @@ public final class TradingCoreOwner {
     public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink) {
         this(productLine, responseSink, CoreConfiguration.standaloneLaneTopology(), CoreRuntimeConfiguration.standalone(), RealtimeConfiguration.standalone());
     }
-    public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink, LaneTopology startupTopology,
-            CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration) {
+    public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink, LaneTopology startupTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration) {
         this(productLine, responseSink, startupTopology, configuration, realtimeConfiguration, null);
     }
-    public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink, LaneTopology startupTopology,
-            CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration,
+    public TradingCoreOwner(ProductLine productLine, ResponseSink responseSink, LaneTopology startupTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration,
             com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
         this.configuration = java.util.Objects.requireNonNull(configuration);
         CoreGuards.rejectIf(productLine == null, "product line is required");
@@ -55,8 +53,7 @@ public final class TradingCoreOwner {
         this.startupTopology = java.util.Objects.requireNonNull(startupTopology, "startupTopology");
         this.responseSink = java.util.Objects.requireNonNull(responseSink, "response sink");
         this.realtimeBoundary = new TradingRealtimeBoundary(productLine, realtimeConfiguration);
-        this.projectionExporter = exportConfiguration == null ? null
-                : new com.surprising.aeron.service.export.CoreProjectionExporter(productLine, exportConfiguration);
+        this.projectionExporter = exportConfiguration == null ? null : new com.surprising.aeron.service.export.CoreProjectionExporter(productLine, exportConfiguration);
         this.projectionTap = (projectionExporter == null || !projectionExporter.enabled()) ? null : new com.surprising.aeron.service.export.CoreProjectionTap(
                         projectionExporter, exportConfiguration.getActivityIntervalMillis());
         commandPipeline = new OrderCommandQueue.PipelineState(configuration.ownerCommandWindow());
@@ -92,14 +89,12 @@ public final class TradingCoreOwner {
             logContext.position(next.position());
             if (!next.ownerObserved()) next.ownerObserved(true);
             boolean eligible = state.prepareClusterPipelineScope(next.command(), window);
-            boolean retry = eligible && !state.pendingMatching().isEmpty()
-                    && state.matchingSequence(next.command().header().commandIdMsb(), next.command().header().commandIdLsb()) != 0;
+            boolean retry = eligible && !state.pendingMatching().isEmpty() && state.matchingSequence(next.command().header().commandIdMsb(), next.command().header().commandIdLsb()) != 0;
             int prefix = !eligible || retry ? window.size() : window.conflictingPrefixSize();
             if (prefix != 0 && window.size() != 0) {
                 if (!commandPipeline.hasCommittingHead()) beginCommandCommit();
                 if (pollCommandCommitBatch(true, OrderCommandQueue.PipelineState.COMPLETION_BATCH_SIZE) > 0) {
-                    retry = eligible && !state.pendingMatching().isEmpty()
-                            && state.matchingSequence(next.command().header().commandIdMsb(), next.command().header().commandIdLsb()) != 0;
+                    retry = eligible && !state.pendingMatching().isEmpty() && state.matchingSequence(next.command().header().commandIdMsb(), next.command().header().commandIdLsb()) != 0;
                     prefix = !eligible || retry ? window.size() : window.conflictingPrefixSize();
                 }
             }
@@ -115,12 +110,10 @@ public final class TradingCoreOwner {
                 beginCapture(next.position(), next.timestamp());
                 if (projectionTap != null) projectionTap.beginControlCommand(state, next.command());
                 commandPipeline.startProgressDeadline();
-                commandPipeline.controlResponse(state.applyDecodedCommand(next.command(), next.timestamp(), next.position(),
-                        window.decodedIfPresent(next.command()), false, next.fingerprint()));
+                commandPipeline.controlResponse(state.applyDecodedCommand(next.command(), next.timestamp(), next.position(), window.decodedIfPresent(next.command()), false, next.fingerprint()));
                 commandPipeline.recordControlProgress();
                 boolean matching = TradingCore.isMatchingCommand(next.command().header().messageType());
-                commandPipeline.rememberMatchingResponseSequence(matching ? state.matchingSequence(
-                        next.command().header().commandIdMsb(), next.command().header().commandIdLsb()) : 0L);
+                commandPipeline.rememberMatchingResponseSequence(matching ? state.matchingSequence(next.command().header().commandIdMsb(), next.command().header().commandIdLsb()) : 0L);
                 pollControl();
                 break;
             }
@@ -129,8 +122,7 @@ public final class TradingCoreOwner {
             var fingerprint = next.fingerprint();
             ingress.remove();
             CoreResponse result = state.applyDecodedCommand(entry.request, entry.timestamp, entry.position, window.decoded(entry.request), true, fingerprint);
-            long sequence = result != null && result.resultCode() == com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING
-                    ? result.committedCoreSequence() : 0;
+            long sequence = result != null && result.resultCode() == com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING ? result.committedCoreSequence() : 0;
             window.bindSequence(entry, sequence);
             entry.response = sequence == 0 ? result : null;
             admittedInputs++;
@@ -183,8 +175,7 @@ public final class TradingCoreOwner {
             commandPipeline.controlResponse(state.directCommand.poll());
             if (commandPipeline.controlResponse() == null) { checkProgressDeadline(); return false; }
         }
-        state.commits.commitReadyMatching(OrderCommandQueue.PipelineState.COMPLETION_BATCH_SIZE,
-                activeControl.timestamp(), activeControl.position(), false, matchingCommitHandler);
+        state.commits.commitReadyMatching(OrderCommandQueue.PipelineState.COMPLETION_BATCH_SIZE, activeControl.timestamp(), activeControl.position(), false, matchingCommitHandler);
         if (state.pendingMatching().firstSequence() != 0) { checkProgressDeadline(); return false; }
         if (commandPipeline.hasMatchingResponseSequence()) {
             CoreGuards.rejectStateIf(commandPipeline.matchingResponse() == null, "missing terminal callback result");
@@ -198,16 +189,13 @@ public final class TradingCoreOwner {
         state.assertClusterCallbackComplete();
         if (realtimeBoundary.enabled()) {
             var projectionFrames = realtimeBoundary.commitAndDrainProjection(state, activeControl.position());
-            if (projectionTap != null) {
-                projectionTap.commitCommand(state, request, commandPipeline.controlResponse(), activeControl.position(), activeControl.timestamp(), projectionFrames);
-            }
+            if (projectionTap != null) { projectionTap.commitCommand(state, request, commandPipeline.controlResponse(), activeControl.position(), activeControl.timestamp(), projectionFrames); }
         }
         if (activeControl.sessionId() != NO_SESSION_ID) { offerResponse(activeControl.sessionId(), request, commandPipeline.controlResponse()); }
         state.accountBook.releaseOwnerLaneAccess();
         commandPipeline.finishControl();
         ingress.remove();
-        if (commandPipeline.commandWindow().decodedIfPresent(request) != null)
-            commandPipeline.commandWindow().releaseDecoded();
+        if (commandPipeline.commandWindow().decodedIfPresent(request) != null) commandPipeline.commandWindow().releaseDecoded();
         request.releaseDecoderSlot();
         commandPipeline.recordControlProgress();
         return true;
@@ -225,13 +213,11 @@ public final class TradingCoreOwner {
         return "window=" + (window == null ? 0 : window.size()) + " ingress=" + ingress.size()
                 + " control=" + (control == null ? "none" : control.command().header().messageType() + "/" + control.command().header().commandId())
                 + " head=" + (head == null ? "none" : head.sequence + "/" + head.request.header().messageType() + "/" + head.request.header().commandId())
-                + " pending=" + (pending == null ? "none" : pending.sequence() + "/" + pending.command().header().messageType() + "/"
-                        + pending.matchingLifecycleName())
+                + " pending=" + (pending == null ? "none" : pending.sequence() + "/" + pending.command().header().messageType() + "/" + pending.matchingLifecycleName())
                 + " ingressHead=" + (ingressHead == null || ingressHead.command() == null ? "none" : ingressHead.command().header().messageType()
                         + "/" + ingressHead.command().header().commandId()) + " matcherSubmissionDepth=" + state.matcherPipeline().submissionDepth()
                 + " matcherCompletionDepth=" + state.matcherPipeline().completionDepth() + " controlLanes=" + state.accountBook.controlLaneDiagnostics()
-                + " completionAvailable=" + ownerCompletionAvailable() + " localMatchingWork=" + state.matchingProgress.hasLocalMatchingWork()
-                + " drainWork=" + state.matchingProgress.hasDrainWork();
+                + " completionAvailable=" + ownerCompletionAvailable() + " localMatchingWork=" + state.matchingProgress.hasLocalMatchingWork() + " drainWork=" + state.matchingProgress.hasDrainWork();
     }
     private void finishSnapshotPrefix(long deadline) {
         while (hasCommandIngress() || commandPipeline.hasActiveControl() || commandPipeline.commandWindow().size() != 0) {
@@ -254,9 +240,7 @@ public final class TradingCoreOwner {
     public byte[] captureSnapshot(long snapshotId) { return captureSnapshot(snapshotId, snapshotDeadline()); }
     byte[] captureSnapshot(long snapshotId, long deadlineNanos) { return captureSnapshotSections(snapshotId, deadlineNanos).toByteArray(); }
     public SectionedCoreSnapshotCodec.SectionedSnapshot captureSnapshotSections(long snapshotId) { return captureSnapshotSections(snapshotId, snapshotDeadline()); }
-    private long snapshotDeadline() {
-        return Math.addExact(System.nanoTime(), java.util.concurrent.TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds()));
-    }
+    private long snapshotDeadline() { return Math.addExact(System.nanoTime(), java.util.concurrent.TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds())); }
     private SectionedCoreSnapshotCodec.SectionedSnapshot captureSnapshotSections(long snapshotId, long deadlineNanos) {
         finishSnapshotPrefix(deadlineNanos);
         state.assertClusterCallbackComplete();
@@ -288,9 +272,7 @@ public final class TradingCoreOwner {
             state = null;
         }
     }
-    boolean ownerCompletionAvailable() {
-        return state != null && (state.accountBook.hasMatchingNotifications() || state.matcherPipeline().hasMatchingCompletions() || state.hasCompletedLaneCommit());
-    }
+    boolean ownerCompletionAvailable() { return state != null && (state.accountBook.hasMatchingNotifications() || state.matcherPipeline().hasMatchingCompletions() || state.hasCompletedLaneCommit()); }
     public int pollCommands() {
         long before = commandPipeline.commandProgress();
         long matchingBefore = state.pendingMatching().dispatchRevision();
@@ -302,9 +284,7 @@ public final class TradingCoreOwner {
             throw fatal;
         } catch (RuntimeException failure) {
             throw new org.agrona.concurrent.AgentTerminationException(failure);
-        } finally {
-            retainPendingPreparation();
-        }
+        } finally { retainPendingPreparation(); }
     }
     public void finishCommands() { finishSnapshotPrefix(snapshotDeadline()); }
     public TradingCore state() { CoreGuards.rejectStateIf(state == null, "clustered service is not started"); return state; }
@@ -321,9 +301,7 @@ public final class TradingCoreOwner {
         if (projectionTap != null) projectionTap.attach(state);
         realtimeBoundary.rebindState(state);
     }
-    private void offerResponse(long sessionId, CoreMessage request, CoreResponse response) {
-        publishResponse(responseSink, sessionId, request, response, state.committedCoreSequence());
-    }
+    private void offerResponse(long sessionId, CoreMessage request, CoreResponse response) { publishResponse(responseSink, sessionId, request, response, state.committedCoreSequence()); }
     public static void publishResponse(ResponseSink sink, long sessionId, CoreMessage request, CoreResponse response, long committedSequence) {
         CoreMessageHeader header = request.responseHeader(responseType(request.header()));
         sink.offer(sessionId, header, response, committedSequence);

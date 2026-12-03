@@ -25,8 +25,7 @@ final class OrderBookSnapshotSupport {
         }
         return new OrderBookEngine.MatcherShardSnapshot(shardId, engineHash);
     }
-    OrderBookSnapshot finishShardedSnapshot(long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state,
-            List<OrderBookEngine.MatcherShardSnapshot> shardSnapshots) {
+    OrderBookSnapshot finishShardedSnapshot(long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state, List<OrderBookEngine.MatcherShardSnapshot> shardSnapshots) {
         CoreGuards.rejectIf(snapshotId <= 0 || coreSequence < 0 || businessStateHash == 0 || state == null || shardSnapshots == null || shardSnapshots.size() != engine.topology().matchingEngineCount(), "incomplete matcher shard snapshot set");
         int engineHash = aggregateEngineStateHash(shardSnapshots);
         try {
@@ -35,22 +34,15 @@ final class OrderBookSnapshotSupport {
             Set<Long> userSnapshot = engine.snapshotUsers();
             return new OrderBookSnapshot(state.productLine(), engine.topology(), snapshotId, coreSequence,
                     matcherSequence, engine.matcherEvidence.snapshot(), businessStateHash, engineHash, engine.symbols, userSnapshot, modules);
-        } finally {
-            engine.serializationProcessor.removeSnapshot(snapshotId);
-        }
+        } finally { engine.serializationProcessor.removeSnapshot(snapshotId); }
     }
     void reconcileOpenOrders(Iterable<CoreOrderState> activeOrders, long coreSequence, long snapshotId, String operation) {
         Map<Long, ReconciledOrder> expected = new HashMap<>();
         for (CoreOrderState order : activeOrders) {
-            if (order.status() != CoreOrderStatus.OPEN) {
-                throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "active-order index contains a terminal order");
-            }
+            if (order.status() != CoreOrderStatus.OPEN) { throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "active-order index contains a terminal order"); }
             Integer symbolId = engine.symbols.get(order.instrumentId());
-            if (symbolId == null) {
-                throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "Core open order references an unregistered matcher instrumentId");
-            }
-            if (expected.put(order.orderId(), new ReconciledOrder(symbolId, order.orderId(), order.userId(),
-                    order.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
+            if (symbolId == null) { throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "Core open order references an unregistered matcher instrumentId"); }
+            if (expected.put(order.orderId(), new ReconciledOrder(symbolId, order.orderId(), order.userId(), order.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
                     order.matchingPriceTicks(), order.quantitySteps(), order.executedQuantitySteps(), order.matchingPriceTicks())) != null) {
                 throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "active-order index contains duplicate order ID " + order.orderId());
             }
@@ -58,11 +50,9 @@ final class OrderBookSnapshotSupport {
         Map<Long, ReconciledOrder> actual = new HashMap<>();
         for (SynchronousMatchingEngine matcher : engine.engines) {
             for (SynchronousMatchingEngine.OpenOrder order : matcher.openOrders()) {
-                ReconciledOrder reconciled = new ReconciledOrder(order.symbolId(), order.orderId(), order.uid(),
-                        order.action(), order.price(), order.size(), order.filled(), order.reserveBidPrice());
+                ReconciledOrder reconciled = new ReconciledOrder(order.symbolId(), order.orderId(), order.uid(), order.action(), order.price(), order.size(), order.filled(), order.reserveBidPrice());
                 if (actual.put(order.orderId(), reconciled) != null) {
-                    throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId,
-                            "exchange-core returned duplicate open order ID " + order.orderId());
+                    throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "exchange-core returned duplicate open order ID " + order.orderId());
                 }
             }
         }
@@ -76,11 +66,8 @@ final class OrderBookSnapshotSupport {
         for (CoreOrderState order : activeOrders) {
             Integer symbolId = engine.symbols.get(order.instrumentId());
             if (symbolId == null || engine.topology().matcherShardId(symbolId) != shardId) continue;
-            if (order.status() != CoreOrderStatus.OPEN) {
-                throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "active-order index contains a terminal order");
-            }
-            ReconciledOrder value = new ReconciledOrder(symbolId, order.orderId(), order.userId(),
-                    order.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
+            if (order.status() != CoreOrderStatus.OPEN) { throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "active-order index contains a terminal order"); }
+            ReconciledOrder value = new ReconciledOrder(symbolId, order.orderId(), order.userId(), order.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
                     order.matchingPriceTicks(), order.quantitySteps(), order.executedQuantitySteps(), order.matchingPriceTicks());
             if (expected.put(order.orderId(), value) != null) {
                 throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "active-order index contains duplicate order ID " + order.orderId());
@@ -88,8 +75,7 @@ final class OrderBookSnapshotSupport {
         }
         Map<Long, ReconciledOrder> actual = new HashMap<>();
         for (SynchronousMatchingEngine.OpenOrder order : engine.engines[shardId].openOrders()) {
-            ReconciledOrder value = new ReconciledOrder(order.symbolId(), order.orderId(), order.uid(),
-                    order.action(), order.price(), order.size(), order.filled(), order.reserveBidPrice());
+            ReconciledOrder value = new ReconciledOrder(order.symbolId(), order.orderId(), order.uid(), order.action(), order.price(), order.size(), order.filled(), order.reserveBidPrice());
             if (actual.put(order.orderId(), value) != null) {
                 throw new FatalMatchingDivergenceException(operation, coreSequence, snapshotId, "exchange-core returned duplicate open order ID " + order.orderId());
             }
@@ -153,8 +139,7 @@ final class OrderBookSnapshotSupport {
         ArrayList<CoreBookLevelView> mergedLevels = new ArrayList<>();
         for (OrderBookDepthSnapshot shard : shards) { mergedSymbols.addAll(shard.symbols()); mergedLevels.addAll(shard.levels()); }
         mergedSymbols.sort(String::compareTo);
-        mergedLevels.sort(Comparator.comparing(CoreBookLevelView::instrumentId).thenComparing(CoreBookLevelView::side)
-                .thenComparingLong(CoreBookLevelView::priceTicks));
+        mergedLevels.sort(Comparator.comparing(CoreBookLevelView::instrumentId).thenComparing(CoreBookLevelView::side).thenComparingLong(CoreBookLevelView::priceTicks));
         return new OrderBookDepthSnapshot(mergedSymbols, mergedLevels);
     }
     private static List<CoreBookLevelView> bookLevels(String instrumentId, L2MarketData book) {

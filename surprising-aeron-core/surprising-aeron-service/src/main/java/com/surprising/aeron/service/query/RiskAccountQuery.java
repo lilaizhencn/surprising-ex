@@ -57,8 +57,7 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
                 int index = 0;
                 for (var route : routes) {
                     users[index] = route.userId();
-                    positionKeys[index++] = com.surprising.aeron.service.core.identity.IdIndex.positionIdentityKey(
-                            route.userId(), route.instrumentId(), route.positionSide());
+                    positionKeys[index++] = com.surprising.aeron.service.core.identity.IdIndex.positionIdentityKey(route.userId(), route.instrumentId(), route.positionSide());
                 }
             }
             for (long user : users) laneMask |= owner.accountBook().topology().accountLaneMask(user);
@@ -99,8 +98,7 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
             for (long user : users) {
                 if (topology.accountLaneId(user) != lane.laneId()) continue;
                 var rows = RiskQueries.userSnapshots(owner.accountBook(), owner.identities(), user, markets);
-                if (result.size() + rows.size() > OperationalQueries.MAX_QUERY_ENTITIES)
-                    throw new QueryTooLargeException();
+                if (result.size() + rows.size() > OperationalQueries.MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
                 result.addAll(rows);
             }
         } else {

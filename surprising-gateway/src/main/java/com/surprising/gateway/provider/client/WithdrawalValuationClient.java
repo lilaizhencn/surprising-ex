@@ -33,9 +33,7 @@ public class WithdrawalValuationClient {
             return response.convertedAmount();
         } catch (ValuationUnavailableException ex) {
             throw ex;
-        } catch (RuntimeException ex) {
-            throw new ValuationUnavailableException("withdrawal valuation is unavailable", ex);
-        }
+        } catch (RuntimeException ex) { throw new ValuationUnavailableException("withdrawal valuation is unavailable", ex); }
     }
     public static class ValuationUnavailableException extends IllegalStateException {
         public ValuationUnavailableException(String message) { super(message); }

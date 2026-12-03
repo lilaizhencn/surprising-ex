@@ -6,25 +6,23 @@ import com.surprising.gateway.provider.model.GatewayModels.ProductTransferComman
 import com.surprising.gateway.provider.service.ProductTransferService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramTransferHandler {
     private static final Logger log = LoggerFactory.getLogger(TelegramTransferHandler.class);
-    private static final Map<String, String> ACCOUNT_NAMES = Map.of("SPOT", "现货账户", "LINEAR_PERPETUAL", "U本位合约账户",
-            "USDT_PERPETUAL", "U本位合约账户", "INVERSE_PERPETUAL", "币本位合约账户", "COIN_PERPETUAL", "币本位合约账户");
+    private static final Map<String, String> ACCOUNT_NAMES = Map.of("SPOT", "现货账户", "LINEAR_PERPETUAL", "U本位合约账户", "USDT_PERPETUAL", "U本位合约账户", "INVERSE_PERPETUAL", "币本位合约账户", "COIN_PERPETUAL", "币本位合约账户");
     private final ProductTransferService transferCoordinator;
     private final TelegramAuthHandler authHandler;
     private final TelegramSessionService sessionService;
     private final TelegramBotClient botClient;
-    public TelegramTransferHandler(ProductTransferService transferCoordinator, TelegramAuthHandler authHandler,
-                                   TelegramSessionService sessionService, TelegramBotClient botClient) {
+    public TelegramTransferHandler(ProductTransferService transferCoordinator, TelegramAuthHandler authHandler, TelegramSessionService sessionService, TelegramBotClient botClient) {
         this.transferCoordinator = transferCoordinator;
         this.authHandler = authHandler;
         this.sessionService = sessionService;
@@ -87,16 +85,13 @@ public class TelegramTransferHandler {
                     状态: 🟢 立即到账""".formatted(DIV, accountName(from), accountName(to), amount.toPlainString(), asset, asset);
             botClient.sendMessage(chatId, text, kb(row(cb("💰 查看账户资产", "menu:assets"), cb("🔄 继续划转", "menu:transfer")), row(backMain())));
         } else {
-            botClient.sendMessage(chatId, "❌ <b>资金划转未完成:</b> " + errMsg(errorMsg, "账户余额不足或产品线不可用") + "\n\n请检查转出账户可用余额后重试。",
-                    kb(row(cb("🔄 重新划转", "menu:transfer")), row(backMain())));
+            botClient.sendMessage(chatId, "❌ <b>资金划转未完成:</b> " + errMsg(errorMsg, "账户余额不足或产品线不可用") + "\n\n请检查转出账户可用余额后重试。", kb(row(cb("🔄 重新划转", "menu:transfer")), row(backMain())));
         }
     }
     static AccountType parseAccountType(String raw) {
         Guards.requireNonBlank(raw, "account type is required");
         String norm = raw.trim().toUpperCase(Locale.ROOT);
-        for (AccountType type : AccountType.values()) {
-            if (type.name().equals(norm) || type.productLine().map(Enum::name).filter(norm::equals).isPresent()) return type;
-        }
+        for (AccountType type : AccountType.values()) { if (type.name().equals(norm) || type.productLine().map(Enum::name).filter(norm::equals).isPresent()) return type; }
         throw new IllegalArgumentException("Unsupported account type: " + raw);
     }
     private static String accountName(String typeStr) { return typeStr == null ? "" : ACCOUNT_NAMES.getOrDefault(typeStr.toUpperCase(Locale.ROOT), typeStr); }

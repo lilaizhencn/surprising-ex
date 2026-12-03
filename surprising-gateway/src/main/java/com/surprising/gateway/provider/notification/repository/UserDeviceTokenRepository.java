@@ -11,8 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserDeviceTokenRepository {
     private final UserDeviceTokenJpaRepository jpa;
     public UserDeviceTokenRepository(UserDeviceTokenJpaRepository jpa) { this.jpa = jpa; }
-    @Transactional
-    public void upsertToken(long userId, String deviceToken, String platform, String deviceName, String locale, Instant now) {
+    @Transactional public void upsertToken(long userId, String deviceToken, String platform, String deviceName, String locale, Instant now) {
         String cleanPlatform = Guards.isBlank(platform) ? "ANDROID" : platform.trim().toUpperCase();
         String cleanLocale = Guards.isBlank(locale) ? "en-US" : locale.trim();
         jpa.disableTokenForOtherUsers(now, deviceToken, userId);

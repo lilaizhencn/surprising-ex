@@ -15,9 +15,7 @@ public final class GatewayUserIdentity {
         if (Guards.isBlank(adminUserId)) {
             if (Guards.hasText(headerUserId)) {
                 long authenticated = parseUserId(headerUserId);
-                if (queryUserId != null && queryUserId != authenticated) {
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user");
-                }
+                if (queryUserId != null && queryUserId != authenticated) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user"); }
                 return authenticated;
             }
         }
@@ -34,8 +32,6 @@ public final class GatewayUserIdentity {
     private static long parseUserId(String value) {
         try {
             return Long.parseLong(value.trim());
-        } catch (NumberFormatException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid X-User-Id", ex);
-        }
+        } catch (NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid X-User-Id", ex); }
     }
 }

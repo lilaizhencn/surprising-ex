@@ -9,8 +9,7 @@ import java.util.*;
 
 /** 原生订单簿快照清单，配对产品线、拓扑、Core 水位与业务哈希、引擎哈希、注册表和序列化模块。账户和原生订单簿的逐项核对仍由恢复引擎负责。 */
 public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, long snapshotId, long coreSequence, long matcherSequence,
-        List<ShardProgress> matcherShardProgress, long coreBusinessStateHash, int engineStateHash, Map<String, Integer> symbols,
-        Set<Long> users, List<SerializedModule> modules) {
+        List<ShardProgress> matcherShardProgress, long coreBusinessStateHash, int engineStateHash, Map<String, Integer> symbols, Set<Long> users, List<SerializedModule> modules) {
     /** 保存一份订单簿分片的执行进度，把分片身份和已经到达的撮合序号放在一起。 */
     public record ShardProgress(int matcherShardId, long matcherSequence) {
         public ShardProgress {
@@ -24,9 +23,7 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
         matcherShardProgress = List.copyOf(matcherShardProgress);
         modules = List.copyOf(modules);
         java.util.HashSet<Integer> uniqueSymbolIds = new java.util.HashSet<>(symbols.size());
-        for (Integer symbolId : symbols.values()) {
-            CoreGuards.rejectIf(symbolId == null || symbolId <= 0 || !uniqueSymbolIds.add(symbolId), "invalid matcher registries");
-        }
+        for (Integer symbolId : symbols.values()) { CoreGuards.rejectIf(symbolId == null || symbolId <= 0 || !uniqueSymbolIds.add(symbolId), "invalid matcher registries"); }
         for (Long userId : users) { CoreGuards.rejectIf(userId == null || userId <= 0, "invalid matcher registries"); }
         CoreGuards.rejectIf(matcherShardProgress.size() != topology.matchingEngineCount() + 1, "incomplete matcher shard progress");
         for (int progressIndex = 0; progressIndex < matcherShardProgress.size(); progressIndex++) {
@@ -47,8 +44,7 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
     public void verifyCoreManifest(ProductLine expectedProductLine, long expectedCoreSequence, long expectedBusinessStateHash) {
         if (expectedProductLine != productLine || expectedCoreSequence != coreSequence || expectedBusinessStateHash != coreBusinessStateHash) {
             throw new IllegalStateException("Core and matcher snapshot manifests do not match" + " (productLine=" + productLine + '/' + expectedProductLine
-                    + ", coreSequence=" + coreSequence + '/' + expectedCoreSequence + ", businessStateHash=" + coreBusinessStateHash + '/'
-                    + expectedBusinessStateHash + ')');
+                    + ", coreSequence=" + coreSequence + '/' + expectedCoreSequence + ", businessStateHash=" + coreBusinessStateHash + '/' + expectedBusinessStateHash + ')');
         }
     }
 }

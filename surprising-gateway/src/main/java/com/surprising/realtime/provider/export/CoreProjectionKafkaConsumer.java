@@ -19,8 +19,7 @@ import org.apache.kafka.common.errors.WakeupException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.health.contributor.Health;
-import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.health.contributor.*;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -75,9 +74,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
                     state = "RETRYING";
                     log.error("CoreProjectionKafkaConsumer failed productLine={}; retrying in 2s", product, failure);
                     if (running.get()) LockSupport.parkNanos(Duration.ofSeconds(2).toNanos());
-                } finally {
-                    this.activeConsumer = null;
-                }
+                } finally { this.activeConsumer = null; }
             }
         } finally {
             running.set(false);
@@ -88,8 +85,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         if (Guards.isBlank(json)) return;
         CoreProjectionBatchEvent event = com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(json, CoreProjectionBatchEvent.class);
         Guards.rejectIf(event.product() != product, "Cross-product projection event: " + event.product() + " != " + product);
-        orders.persist(product, event.orderChanges(), event.commandResults(), event.exportSequence(), event.algoChanges(),
-                event.liquidationChanges(), event.balanceFlows(), event.feeObservations());
+        orders.persist(product, event.orderChanges(), event.commandResults(), event.exportSequence(), event.algoChanges(), event.liquidationChanges(), event.balanceFlows(), event.feeObservations());
         for (var funding : event.fundingPages()) { orders.persistFunding(funding); }
         for (var delivery : event.deliveryPages()) { orders.persistDelivery(delivery); }
         if (event.statistics() != null) {

@@ -22,9 +22,7 @@ public interface AuthStateBackend {
      * 返回会话是否还在。
      */
     boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis);
-    default boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis, Duration interval) {
-        return renewSession(sessionKey, userKey, ttl, nowMillis);
-    }
+    default boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis, Duration interval) { return renewSession(sessionKey, userKey, ttl, nowMillis); }
     void publish(String channel, String message);
     void subscribe(String channel, Consumer<String> listener);
 }

@@ -3,6 +3,7 @@ package com.surprising.liquidation.provider.service;
 import com.surprising.aeron.client.AeronLifecycleRetry;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView;
 import com.surprising.liquidation.api.model.*;
+import com.surprising.liquidation.api.model.LiquidationModels.*;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.liquidation.provider.model.CoreLiquidationProjection;
 import com.surprising.liquidation.provider.repository.CoreLiquidationProjectionRepository;
@@ -29,9 +30,7 @@ public class LiquidationService {
         if (!working.compareAndSet(false, true)) return new WorkCycle(false, 0, 0, 0, 0, 0);
         try {
             return lifecycleRetry.execute(this::processWorkInternal);
-        } finally {
-            working.set(false);
-        }
+        } finally { working.set(false); }
     }
     private WorkCycle processWorkInternal() {
         if (!properties.getExecution().isEnabled()) return new WorkCycle(false, 0, 0, 0, 0, 0);
@@ -94,16 +93,13 @@ public class LiquidationService {
         return new LiquidationOrderQueryResponse(rows.size(), rows, page.nextCursor(), page.hasMore(), page.sort(), normalizedLimit);
     }
     public LiquidationOrderQueryResponse ordersByCandidate(long candidateId) {
-        List<LiquidationOrderResponse> rows = projections.byLiquidationId(properties.getProductLine().name(), candidateId)
-                .stream().map(LiquidationService::response).toList();
+        List<LiquidationOrderResponse> rows = projections.byLiquidationId(properties.getProductLine().name(), candidateId).stream().map(LiquidationService::response).toList();
         return new LiquidationOrderQueryResponse(rows.size(), rows);
     }
     private static LiquidationOrderResponse response(CoreLiquidationProjection value) {
         OrderSide side = value.signedQuantitySteps() > 0 ? OrderSide.SELL : OrderSide.BUY;
-        return new LiquidationOrderResponse(value.liquidationId(), value.liquidationId(), value.liquidationId(),
-                value.userId(), value.instrumentId(), marginMode(value), positionSide(value), side,
-                value.closeQuantitySteps(), value.executionPriceTicks(), value.liquidationFeeRatePpm(),
-                value.liquidationFeeUnits(), status(value.status()), "AERON_CORE_" + value.status(), value.updatedAt());
+        return new LiquidationOrderResponse(value.liquidationId(), value.liquidationId(), value.liquidationId(), value.userId(), value.instrumentId(), marginMode(value), positionSide(value), side,
+                value.closeQuantitySteps(), value.executionPriceTicks(), value.liquidationFeeRatePpm(), value.liquidationFeeUnits(), status(value.status()), "AERON_CORE_" + value.status(), value.updatedAt());
     }
     private static MarginMode marginMode(CoreLiquidationProjection value) {
         return switch (value.marginMode()) { case CROSS -> MarginMode.CROSS; case ISOLATED -> MarginMode.ISOLATED; };

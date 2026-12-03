@@ -24,23 +24,19 @@ public final class ValkeyUserQueries {
         }
         return null;
     }
-    public java.util.Optional<com.surprising.aeron.protocol.CoreProtocolModels.CoreBalanceView> balance(
-            ProductLine product, long user, String asset, Long minExportSequence) {
+    public java.util.Optional<com.surprising.aeron.protocol.CoreProtocolModels.CoreBalanceView> balance(ProductLine product, long user, String asset, Long minExportSequence) {
         var account = requireAccount(require(product, user, minExportSequence, java.util.List.of("USER:user", "BALANCE:" + asset)), product, user);
         return account.balances().stream().filter(v -> v.asset().equals(asset)).findFirst();
     }
     public java.util.Optional<com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView> position(
             ProductLine product, long user, String instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode marginMode,
             com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, Long minExportSequence) {
-        var account = requireAccount(require(product, user, minExportSequence,
-                java.util.List.of("USER:user", "POSITION:" + instrumentId + ":" + side)), product, user);
-        return account.positions().stream().filter(v -> v.instrumentId().equals(instrumentId)
-                && v.marginMode() == marginMode && v.positionSide() == side).findFirst();
+        var account = requireAccount(require(product, user, minExportSequence, java.util.List.of("USER:user", "POSITION:" + instrumentId + ":" + side)), product, user);
+        return account.positions().stream().filter(v -> v.instrumentId().equals(instrumentId) && v.marginMode() == marginMode && v.positionSide() == side).findFirst();
     }
     private static com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView requireAccount(UserReadView view, ProductLine product, long user) {
         var account = view.account();
-        if (account == null || account.productLine() != product || account.userId() != user)
-            throw new ReadViewUnavailableException("READ_VIEW_ACCOUNT_UNAVAILABLE");
+        if (account == null || account.productLine() != product || account.userId() != user) throw new ReadViewUnavailableException("READ_VIEW_ACCOUNT_UNAVAILABLE");
         return account;
     }
     private UserReadView require(ProductLine product, long user, Long minExportSequence, java.util.List<String> fields) {
@@ -51,13 +47,9 @@ public final class ValkeyUserQueries {
         try {
             requests.renew(product, user, now + 30000);
             var source = fields == null ? views.read(product, user) : views.readFields(product, user, fields);
-            if (!source.status().equals("READY"))
-                throw new ReadViewUnavailableException("READ_VIEW_" + source.status());
-            if (minExportSequence != null && source.exportSequence() < minExportSequence)
-                throw new ReadViewUnavailableException("READ_VIEW_BEHIND");
+            if (!source.status().equals("READY")) throw new ReadViewUnavailableException("READ_VIEW_" + source.status());
+            if (minExportSequence != null && source.exportSequence() < minExportSequence) throw new ReadViewUnavailableException("READ_VIEW_BEHIND");
             return source;
-        } catch (org.springframework.dao.DataAccessException unavailable) {
-            throw new ReadViewUnavailableException("READ_VIEW_UNAVAILABLE");
-        }
+        } catch (org.springframework.dao.DataAccessException unavailable) { throw new ReadViewUnavailableException("READ_VIEW_UNAVAILABLE"); }
     }
 }

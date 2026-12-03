@@ -17,8 +17,7 @@ import org.springframework.stereotype.Repository;
 /** 订单费率仓储；只负责 {@code trading_fee_schedules} 单表读写。 */
 @Repository
 public class OrderFeeRepository {
-    private static final RowMapper<FeeScheduleResponse> ROW_MAPPER = (rs, rowNum) -> new FeeScheduleResponse(
-            rs.getLong("fee_schedule_id"), ProductLine.valueOf(rs.getString("product_line")),
+    private static final RowMapper<FeeScheduleResponse> ROW_MAPPER = (rs, rowNum) -> new FeeScheduleResponse(rs.getLong("fee_schedule_id"), ProductLine.valueOf(rs.getString("product_line")),
             rs.getLong("user_id"), rs.getString("instrument_id"), rs.getLong("maker_fee_rate_ppm"), rs.getLong("taker_fee_rate_ppm"),
             FeeScheduleSourceType.valueOf(rs.getString("source_type")), rs.getString("tier_code"), rs.getString("reason"),
             FeeScheduleStatus.valueOf(rs.getString("status")), JpaSqlOperations.toInstant(rs, "effective_time"), JpaSqlOperations.toInstant(rs, "expire_time"),
@@ -47,12 +46,10 @@ public class OrderFeeRepository {
                   status = EXCLUDED.status, effective_time = EXCLUDED.effective_time, expire_time = EXCLUDED.expire_time, updated_at = EXCLUDED.updated_at
                 WHERE trading_fee_schedules.updated_at IS NULL OR trading_fee_schedules.updated_at <= EXCLUDED.updated_at""", s.feeScheduleId(), s.productLine(), s.userId(), emptyToNull(s.instrumentId()), s.makerFeeRatePpm(), s.takerFeeRatePpm(),
                 s.sourceType() == null ? FeeScheduleSourceType.USER_OVERRIDE : s.sourceType(), emptyToNull(s.tierCode()), s.reason(),
-                s.status() == null ? FeeScheduleStatus.ACTIVE : s.status(), s.effectiveTime() == null ? now : s.effectiveTime(),
-                s.expireTime(), s.createdAt() == null ? now : s.createdAt(), now);
+                s.status() == null ? FeeScheduleStatus.ACTIVE : s.status(), s.effectiveTime() == null ? now : s.effectiveTime(), s.expireTime(), s.createdAt() == null ? now : s.createdAt(), now);
     }
 
-    public FeeScheduleQueryResponse querySchedulesPage(ProductLine productLine, long userId, String instrumentId,
-                                                       FeeScheduleStatus status, FeeSchedulePageQuery query) {
+    public FeeScheduleQueryResponse querySchedulesPage(ProductLine productLine, long userId, String instrumentId, FeeScheduleStatus status, FeeSchedulePageQuery query) {
         Guards.requireNonNull(productLine, "productLine is required");
         int limit = query.limit();
         String statusName = status == null ? null : status.name();
@@ -68,8 +65,7 @@ public class OrderFeeRepository {
         AdminCursorPage.addCursorArgs(args, cursor);
         args.add(limit + 1);
         String sql = "SELECT * FROM trading_fee_schedules WHERE (CAST(? AS text) IS NULL OR product_line = ?) AND (? <= 0 OR user_id = ?) AND (CAST(? AS text) IS NULL OR instrument_id = ?) AND (CAST(? AS text) IS NULL OR status = ?)"
-                + AdminCursorPage.seekCondition(sortSpec, cursor)
-                + " ORDER BY %s %s, fee_schedule_id %s LIMIT ?".formatted(sortSpec.column(), sortSpec.directionSql(), sortSpec.directionSql());
+                + AdminCursorPage.seekCondition(sortSpec, cursor) + " ORDER BY %s %s, fee_schedule_id %s LIMIT ?".formatted(sortSpec.column(), sortSpec.directionSql(), sortSpec.directionSql());
         Function<FeeScheduleResponse, Instant> tsExtractor = switch (sortSpec.field()) {
             case "createdAt" -> FeeScheduleResponse::createdAt;
             case "effectiveTime" -> FeeScheduleResponse::effectiveTime;

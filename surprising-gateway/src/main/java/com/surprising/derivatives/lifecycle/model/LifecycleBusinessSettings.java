@@ -46,7 +46,5 @@ public record LifecycleBusinessSettings(Funding funding, Liquidation liquidation
         return new LifecycleBusinessSettings(new Funding(true, true, true, 1_000, 10_000, 5_000, 1_000, 20, 8, 15_000),
                 new Liquidation(true, 3_000, 25, 256, 8, 1_048_576), new Insurance(true, 1_000, 100), new Adl(true, 1_000, 50, 20, 5));
     }
-    private static void range(String field, long value, long minimum, long maximum) {
-        Guards.rejectIf(value < minimum || value > maximum, field + " must be in [" + minimum + "," + maximum + "]");
-    }
+    private static void range(String field, long value, long minimum, long maximum) { Guards.rejectIf(value < minimum || value > maximum, field + " must be in [" + minimum + "," + maximum + "]"); }
 }

@@ -20,13 +20,11 @@ public class TelegramLoginService {
     private final AuthService auth;
     private final com.surprising.gateway.provider.telegram.bot.service.TelegramWebAppInitDataVerifier webAppVerifier;
     private final com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties botProperties;
-    public TelegramLoginService(TelegramLoginFlowRepository flows, TelegramIdentityService identities, GatewayUserRepository userRows, TelegramOidcClient oidc,
-                                AuthService auth) {
+    public TelegramLoginService(TelegramLoginFlowRepository flows, TelegramIdentityService identities, GatewayUserRepository userRows, TelegramOidcClient oidc, AuthService auth) {
         this(flows, identities, userRows, oidc, auth, null, null);
     }
     @org.springframework.beans.factory.annotation.Autowired
-    public TelegramLoginService(TelegramLoginFlowRepository flows, TelegramIdentityService identities, GatewayUserRepository userRows, TelegramOidcClient oidc,
-                                AuthService auth,
+    public TelegramLoginService(TelegramLoginFlowRepository flows, TelegramIdentityService identities, GatewayUserRepository userRows, TelegramOidcClient oidc, AuthService auth,
                                 @org.springframework.beans.factory.annotation.Autowired(required = false)
                                 com.surprising.gateway.provider.telegram.bot.service.TelegramWebAppInitDataVerifier webAppVerifier,
                                 @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -40,8 +38,7 @@ public class TelegramLoginService {
         this.botProperties = botProperties;
     }
     public boolean enabled() { return oidc.enabled(); }
-    @Transactional
-    public Started start(String deviceId, boolean returnToApp) {
+    @Transactional public Started start(String deviceId, boolean returnToApp) {
         requireDevice(deviceId);
         Guards.rejectStateIf(!enabled(), "Telegram login is not configured");
         flows.lockDevice(deviceId);
@@ -77,8 +74,7 @@ public class TelegramLoginService {
         requireToken(verifier);
         requireDevice(deviceId);
         String key = hash(state);
-        var result = flows.lockResult(key, hash(verifier), deviceId, Instant.now())
-                .orElseThrow(() -> new IllegalArgumentException("Telegram login expired or already used"));
+        var result = flows.lockResult(key, hash(verifier), deviceId, Instant.now()).orElseThrow(() -> new IllegalArgumentException("Telegram login expired or already used"));
         Guards.rejectIf(result.failed(), "Telegram authorization was not completed");
         if (result.subject() == null) return null;
         Instant now = Instant.now();

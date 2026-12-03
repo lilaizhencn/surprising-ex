@@ -27,16 +27,13 @@ public final class GatewayAccessSupport {
     }
     private GatewayAccessSupport() {
     }
-    public static GatewayIdentity authenticateApiKey(GatewayApiKeyService apiKeys, ApiKeyRequestBinding apiKeyRequests,
-            HttpServletRequest request, byte[] body, String requiredScope) {
+    public static GatewayIdentity authenticateApiKey(GatewayApiKeyService apiKeys, ApiKeyRequestBinding apiKeyRequests, HttpServletRequest request, byte[] body, String requiredScope) {
         try {
             long user = apiKeys.authenticate(apiKeyRequests.bindNative(request, body), requiredScope);
             return GatewayIdentity.user(Long.toString(user));
         } catch (ApiKeyAccessBlockedException blocked) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, blocked.getMessage(), blocked);
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, invalid.getMessage(), invalid);
-        }
+        } catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, invalid.getMessage(), invalid); }
     }
     public static JwtPrincipal authenticateBearerPrincipal(AuthService authService, String authorization) {
         if (authService == null) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user auth service is not configured"); }
@@ -44,9 +41,7 @@ public final class GatewayAccessSupport {
             return resolveBearerPrincipal(authService, authorization);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     public static GatewayIdentity authenticateBearerUser(AuthService authService, String authorization) {
         JwtPrincipal principal = authenticateBearerPrincipal(authService, authorization);
@@ -56,22 +51,17 @@ public final class GatewayAccessSupport {
         if (authService == null) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, missingAuthMessage); }
         try {
             JwtPrincipal principal = resolveBearerPrincipal(authService, request.getHeader(HttpHeaders.AUTHORIZATION));
-            if (principal.roles().stream().noneMatch(properties.getSecurity().getAdminRoles()::contains)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin role required");
-            }
+            if (principal.roles().stream().noneMatch(properties.getSecurity().getAdminRoles()::contains)) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin role required"); }
             return new GatewayIdentity(Long.toString(principal.userId()), principal.username(), principal.status(), principal.roles(), true);
         } catch (ResponseStatusException ex) {
             throw ex;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     private static JwtPrincipal resolveBearerPrincipal(AuthService authService, String authorization) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof JwtPrincipal principal
-                && (authorization == null || authorization.equals(auth.getCredentials()))) {
+        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof JwtPrincipal principal && (authorization == null || authorization.equals(auth.getCredentials()))) {
             return principal;
         }
         return authService.authenticateBearer(authorization);
@@ -85,9 +75,7 @@ public final class GatewayAccessSupport {
             authService.requireAdminPermission(Long.parseLong(identity.userId()), identity.roles(), permission);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
     }
     public static void consumeAdminApproval(AdminApprovalService adminOperations, GatewayProperties properties, String service,
             String method, HttpServletRequest request, String bodyHash, GatewayIdentity identity) {
@@ -98,31 +86,21 @@ public final class GatewayAccessSupport {
         long approvalId;
         try {
             approvalId = Long.parseLong(approvalHeader.trim());
-        } catch (NumberFormatException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "invalid admin approval id", ex);
-        }
+        } catch (NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "invalid admin approval id", ex); }
         try {
             adminOperations.consumeGatewayApproval(approvalId, Long.parseLong(identity.userId()), service,
                     Objects.requireNonNullElse(method, "GET"), request.getRequestURI(), request.getQueryString(), bodyHash, Instant.now());
-        } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
-        }
+        } catch (AdminApprovalRequiredException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }
     }
     public static void recordAdminOperation(AdminApprovalService adminOperations, GatewayIdentity identity, String service, String method,
-            HttpServletRequest request, String target, String bodyHash, Integer responseStatus, Long durationMs, boolean success,
-            String errorMessage, String clientIp) {
+            HttpServletRequest request, String target, String bodyHash, Integer responseStatus, Long durationMs, boolean success, String errorMessage, String clientIp) {
         if (adminOperations == null || identity == null || !identity.admin()) { return; }
         adminOperations.recordGatewayOperation(new AdminOperationRecord(parseLong(identity.userId()), identity.username(), identity.roles(),
                 Objects.requireNonNullElse(service, "unknown"), Objects.requireNonNullElse(method, "GET"), request.getRequestURI(),
-                request.getQueryString(), target, bodyHash, responseStatus, durationMs, success, errorMessage,
-                request.getHeader(HttpHeaders.USER_AGENT), clientIp, Instant.now()));
+                request.getQueryString(), target, bodyHash, responseStatus, durationMs, success, errorMessage, request.getHeader(HttpHeaders.USER_AGENT), clientIp, Instant.now()));
     }
-    public static boolean isReadMethod(HttpMethod method) {
-        return HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method) || HttpMethod.OPTIONS.equals(method);
-    }
-    public static boolean isReadMethod(String method) {
-        return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method) || HttpMethod.OPTIONS.matches(method);
-    }
+    public static boolean isReadMethod(HttpMethod method) { return HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method) || HttpMethod.OPTIONS.equals(method); }
+    public static boolean isReadMethod(String method) { return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method) || HttpMethod.OPTIONS.matches(method); }
     public static String bodySha256(byte[] body, boolean hashEmptyWhenNull) {
         if ((body == null || body.length == 0) && !hashEmptyWhenNull) { return null; }
         return com.surprising.gateway.provider.support.Sha256Digests.hex(Objects.requireNonNullElse(body, EMPTY_BYTES));

@@ -22,7 +22,5 @@ public class AdlAeronGateway {
     public CoreLiquidationWorkView resolutionWork(CoreLiquidationWorkView.Purpose purpose, long afterLiquidationId, int limit, int maxBytes) {
         return queryLiquidationWork(clients, productLine, purpose, afterLiquidationId, limit, maxBytes, false, "Aeron ADL work query failed");
     }
-    public void execute(UUID commandId, byte[] payload) {
-        commandApplied(clients, CoreMessageType.EXECUTE_ADL, commandId, payload, false, "Aeron ADL command rejected");
-    }
+    public void execute(UUID commandId, byte[] payload) { commandApplied(clients, CoreMessageType.EXECUTE_ADL, commandId, payload, false, "Aeron ADL command rejected"); }
 }

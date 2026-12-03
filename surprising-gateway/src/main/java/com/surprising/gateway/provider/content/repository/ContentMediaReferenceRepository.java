@@ -10,9 +10,7 @@ import org.springframework.stereotype.Repository;
 public class ContentMediaReferenceRepository {
     private final JpaSqlOperations jdbc;
     public ContentMediaReferenceRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public boolean exists(UUID mediaId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gateway_content_media_references WHERE media_id=?)", Boolean.class, mediaId));
-    }
+    public boolean exists(UUID mediaId) { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gateway_content_media_references WHERE media_id=?)", Boolean.class, mediaId)); }
     public void replace(String ownerType, long ownerId, List<UUID> mediaIds) {
         Guards.rejectIf(!List.of("ANNOUNCEMENT", "LEGAL").contains(ownerType) || ownerId < 1, "invalid article owner");
         jdbc.update("DELETE FROM gateway_content_media_references WHERE owner_type=? AND owner_id=?", ownerType, ownerId);

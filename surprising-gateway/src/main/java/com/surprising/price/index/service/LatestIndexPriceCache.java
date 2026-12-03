@@ -28,14 +28,9 @@ public class LatestIndexPriceCache {
     public IndexPriceResponse requireFresh(String instrumentId) {
         IndexPriceEvent event = latestBySymbol.get(normalizeSymbol(instrumentId));
         if (event == null) { throw new StaleIndexPriceException("index price unavailable: " + instrumentId); }
-        if (!isFresh(event)) {
-            throw new StaleIndexPriceException("index price is stale: " + event.instrumentId() + " eventTime=" + event.eventTime());
-        }
-        if (!usable(event.status()) || event.indexPrice() == null) {
-            throw new StaleIndexPriceException("index price is unavailable: " + event.instrumentId() + " status=" + event.status());
-        }
-        return new IndexPriceResponse(event.instrumentId(), event.indexPrice(), event.sequence(), event.status(),
-                event.componentCount(), event.validComponentCount(), event.eventTime(), event.components());
+        if (!isFresh(event)) { throw new StaleIndexPriceException("index price is stale: " + event.instrumentId() + " eventTime=" + event.eventTime()); }
+        if (!usable(event.status()) || event.indexPrice() == null) { throw new StaleIndexPriceException("index price is unavailable: " + event.instrumentId() + " status=" + event.status()); }
+        return new IndexPriceResponse(event.instrumentId(), event.indexPrice(), event.sequence(), event.status(), event.componentCount(), event.validComponentCount(), event.eventTime(), event.components());
     }
     boolean isFresh(IndexPriceEvent event) {
         Instant now = clock.instant();

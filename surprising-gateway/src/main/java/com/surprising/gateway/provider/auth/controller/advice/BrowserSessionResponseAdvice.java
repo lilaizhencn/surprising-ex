@@ -22,8 +22,7 @@ public class BrowserSessionResponseAdvice implements ResponseBodyAdvice<Object> 
         var http = servlet.getServletRequest();
         String client = BrowserSessionCookies.client(http);
         if (client == null || !"cookie".equals(http.getHeader("X-Auth-Transport"))) return body;
-        response.getHeaders().add(HttpHeaders.SET_COOKIE, BrowserSessionCookies.sessionCookie(properties, client,
-                session.accessToken(), properties.getSecurity().getSessionTokenMaxLifetime()).toString());
+        response.getHeaders().add(HttpHeaders.SET_COOKIE, BrowserSessionCookies.sessionCookie(properties, client, session.accessToken(), properties.getSecurity().getSessionTokenMaxLifetime()).toString());
         return new AuthResponse(session.user(), null, session.sessionExpiresAt(), session.requiresEmailVerification(), true, session.operatingAccount());
     }
 }

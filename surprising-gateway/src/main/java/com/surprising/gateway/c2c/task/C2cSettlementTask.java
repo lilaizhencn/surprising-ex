@@ -11,6 +11,5 @@ import org.springframework.stereotype.Component;
 public final class C2cSettlementTask {
     private final C2cSettlementService service;
     public C2cSettlementTask(C2cSettlementService service) { this.service = service; }
-    @Scheduled(fixedDelayString="${surprising.c2c.settlement-delay-ms:5000}",scheduler="c2cSettlementScheduler")
-    public void settle() { service.settle(); }
+    @Scheduled(fixedDelayString="${surprising.c2c.settlement-delay-ms:5000}",scheduler="c2cSettlementScheduler") public void settle() { service.settle(); }
 }

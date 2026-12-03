@@ -39,9 +39,7 @@ final class MarketMakerParameterSupport {
         if (normalized == null) { return null; }
         try {
             return MarginMode.valueOf(normalized);
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("invalid marginMode: " + value, ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid marginMode: " + value, ex); }
     }
     static Long positiveOrNull(Long value, String field) {
         if (value == null) { return null; }
@@ -63,9 +61,7 @@ final class MarketMakerParameterSupport {
         Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;
     }
-    static String strategyKey(MarketMakerProperties.Strategy strategy) {
-        return strategy == null ? strategyKey(null, null) : strategyKey(strategy.getProductLine(), strategy.getStrategyId());
-    }
+    static String strategyKey(MarketMakerProperties.Strategy strategy) { return strategy == null ? strategyKey(null, null) : strategyKey(strategy.getProductLine(), strategy.getStrategyId()); }
     static String strategyKey(ProductLine productLine, String strategyId) {
         ProductLine safeProductLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
         String safeStrategyId = strategyId == null ? "" : strategyId.trim().toLowerCase(Locale.ROOT);

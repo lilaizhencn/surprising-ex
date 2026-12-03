@@ -25,37 +25,24 @@ public final class StableOrderIdentity {
     private static final VarHandle LONG_LE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
     private StableOrderIdentity() {
     }
-    public static long orderId(ProductLine productLine, long userId, String clientOrderId) {
-        return positiveLong(digest(productLine, userId, PLACE_ORDER_NAMESPACE, clientOrderId));
-    }
-    public static long replacementOrderId(ProductLine productLine, long userId, String clientOrderId) {
-        return positiveLong(digest(productLine, userId, REPLACEMENT_ORDER_NAMESPACE, clientOrderId));
-    }
+    public static long orderId(ProductLine productLine, long userId, String clientOrderId) { return positiveLong(digest(productLine, userId, PLACE_ORDER_NAMESPACE, clientOrderId)); }
+    public static long replacementOrderId(ProductLine productLine, long userId, String clientOrderId) { return positiveLong(digest(productLine, userId, REPLACEMENT_ORDER_NAMESPACE, clientOrderId)); }
     public static long triggerOrderId(ProductLine productLine, long userId, String clientTriggerOrderId) {
         return positiveLong(digest(productLine, userId, TRIGGER_ORDER_NAMESPACE, clientTriggerOrderId));
     }
-    public static long algoOrderId(ProductLine productLine, long userId, String clientAlgoOrderId) {
-        return positiveLong(digest(productLine, userId, ALGO_ORDER_NAMESPACE, clientAlgoOrderId));
-    }
-    public static UUID commandId(ProductLine productLine, long userId, String clientRequestId) {
-        return uuid(digest(productLine, userId, COMMAND_NAMESPACE, clientRequestId));
-    }
-    public static UUID replacementCommandId(ProductLine productLine, long userId, String clientRequestId) {
-        return uuid(digest(productLine, userId, REPLACEMENT_COMMAND_NAMESPACE, clientRequestId));
-    }
+    public static long algoOrderId(ProductLine productLine, long userId, String clientAlgoOrderId) { return positiveLong(digest(productLine, userId, ALGO_ORDER_NAMESPACE, clientAlgoOrderId)); }
+    public static UUID commandId(ProductLine productLine, long userId, String clientRequestId) { return uuid(digest(productLine, userId, COMMAND_NAMESPACE, clientRequestId)); }
+    public static UUID replacementCommandId(ProductLine productLine, long userId, String clientRequestId) { return uuid(digest(productLine, userId, REPLACEMENT_COMMAND_NAMESPACE, clientRequestId)); }
     public static UUID triggerCommandId(ProductLine productLine, long userId, String clientTriggerOrderId) {
         return uuid(digest(productLine, userId, TRIGGER_COMMAND_NAMESPACE, clientTriggerOrderId));
     }
-    public static UUID algoCommandId(ProductLine productLine, long userId, String clientAlgoOrderId) {
-        return uuid(digest(productLine, userId, ALGO_COMMAND_NAMESPACE, clientAlgoOrderId));
-    }
+    public static UUID algoCommandId(ProductLine productLine, long userId, String clientAlgoOrderId) { return uuid(digest(productLine, userId, ALGO_COMMAND_NAMESPACE, clientAlgoOrderId)); }
     private static byte[] digest(ProductLine productLine, long userId, byte[] namespace, String clientKey) {
         Guards.requireNonNull(productLine, "product line is required");
         Guards.rejectIf(userId <= 0, "userId must be positive");
         byte[] keyBytes = requireKey(clientKey).getBytes(StandardCharsets.UTF_8);
         byte[] header = ByteBuffer.allocate(Integer.BYTES * 6 + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(Integer.BYTES).putInt(IDENTITY_VERSION)
-                .putInt(Integer.BYTES).putInt(ProductLineWireCode.encode(productLine)).putInt(Long.BYTES).putLong(userId).putInt(namespace.length + keyBytes.length)
-                .array();
+                .putInt(Integer.BYTES).putInt(ProductLineWireCode.encode(productLine)).putInt(Long.BYTES).putLong(userId).putInt(namespace.length + keyBytes.length).array();
         MessageDigest md = Sha256Digests.newDigest();
         md.update(header);
         md.update(namespace);

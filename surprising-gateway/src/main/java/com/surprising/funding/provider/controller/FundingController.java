@@ -2,7 +2,7 @@ package com.surprising.funding.provider.controller;
 
 import com.surprising.funding.api.FundingApiPaths;
 import com.surprising.funding.api.model.FundingApiModels.*;
-import com.surprising.funding.provider.model.FundingPageQuery;
+import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQuery;
 import com.surprising.funding.provider.service.*;
 import com.surprising.trading.api.utils.*;
 import java.util.Map;
@@ -26,17 +26,13 @@ public class FundingController {
                                                 @RequestParam(defaultValue = "100") int limit) {
         try {
             return fundingService.rateHistory(instrumentId(instrumentId), pageQuery(limit, null, null, "eventTime"));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/settlements/latest")
     public FundingSettlementResponse latestSettlement(@RequestParam String instrumentId) {
         try {
             return fundingService.latestSettlement(instrumentId);
-        } catch (java.util.NoSuchElementException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        }
+        } catch (java.util.NoSuchElementException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
     }
     @GetMapping("/payments")
     public FundingPaymentQueryResponse payments(@RequestParam long userId,
@@ -48,9 +44,7 @@ public class FundingController {
             Guards.rejectIf(userId <= 0, "userId must be positive");
             String id = Guards.isBlank(instrumentId) ? null : instrumentId(instrumentId);
             return fundingService.payments(userId, id, pageQuery(limit, cursor, sort, "createdAt"));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/admin/rates/latest")
     public FundingRateResponse adminLatestRate(@RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -66,9 +60,7 @@ public class FundingController {
             @RequestParam(required = false) String sort) {
         try {
             return fundingService.rateHistory(instrumentId(instrumentId), pageQuery(limit, cursor, sort, "eventTime"));
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     @GetMapping("/admin/settlements/latest")
     public FundingSettlementResponse adminLatestSettlement(@RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -102,14 +94,11 @@ public class FundingController {
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
             Guards.rejectIf(request.paymentPageSize() != null || request.reconcileBatchSize() != null, "paymentPageSize and reconcileBatchSize are not runtime business controls");
             return runtimeConfigService.update(adminUserId, request.expectedVersion(), request.calculationEnabled(),
-                    request.settlementEnabled(), request.coordinationEnabled(), request.calculationPublishDelayMs(),
-                    request.settleDelayMs(), request.settlementBatchSize(), request.maxPagesPerRun(),
+                    request.settlementEnabled(), request.coordinationEnabled(), request.calculationPublishDelayMs(), request.settleDelayMs(), request.settlementBatchSize(), request.maxPagesPerRun(),
                     request.maxMarkAgeMs(), request.maxRateAgeMs(), request.leaseDurationMs(), request.reason().trim());
         } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     }
     public record RuntimeConfigUpdate(Boolean calculationEnabled, Boolean settlementEnabled, Boolean coordinationEnabled,
             Long calculationPublishDelayMs, Long settleDelayMs, Integer settlementBatchSize, Integer paymentPageSize,

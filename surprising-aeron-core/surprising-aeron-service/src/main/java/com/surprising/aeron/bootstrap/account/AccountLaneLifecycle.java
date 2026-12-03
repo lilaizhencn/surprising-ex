@@ -35,8 +35,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         CoreGuards.rejectStateIf(started, "account lanes are already started");
         try {
             for (int laneId = 0; laneId < lanes.length; laneId++) {
-                workers[laneId] = new SettlementLaneWorker("account", lanes[laneId],
-                        topology.accountLaneQueueCapacity(), this::recordFailure, topology.matchingEngineCount(), affinity);
+                workers[laneId] = new SettlementLaneWorker("account", lanes[laneId], topology.accountLaneQueueCapacity(), this::recordFailure, topology.matchingEngineCount(), affinity);
             }
             started = true;
             ownerHasAccess = false;
