@@ -61,10 +61,10 @@ public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAg
     }
     private static void range(String name, long value, long min, long max) { Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]"); }
     private static void decimal(String name, BigDecimal value, long max) {
-        Guards.rejectIf(value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0, name + " outside [0," + max + "]");
+        Guards.rejectIf(value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0, () -> name + " outside [0," + max + "]");
     }
     private static void text(String name, String value, int min, int max) {
-        Guards.rejectIf(value == null || value.length() < min || value.length() > max, name + " length outside [" + min + "," + max + "]");
+        Guards.rejectIf(value == null || value.length() < min || value.length() > max, () -> name + " length outside [" + min + "," + max + "]");
     }
     private static void currency(String value) {
         if (value == null || !value.matches("[A-Z][A-Z0-9]{1,15}"))
@@ -72,6 +72,6 @@ public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAg
     }
     private static void endpoint(String baseUrl, String path, String prefix) {
         var uri = URI.create(baseUrl);
-        Guards.rejectIf(!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null || !path.startsWith("/"), "invalid " + prefix + " feed endpoint");
+        Guards.rejectIf(!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null || !path.startsWith("/"), () -> "invalid " + prefix + " feed endpoint");
     }
 }

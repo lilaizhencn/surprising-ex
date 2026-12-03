@@ -1,5 +1,6 @@
 package com.surprising.gateway.c2c.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.C2cChatRows.Inbox;
 import com.surprising.gateway.c2c.model.C2cModels.*;
@@ -30,7 +31,7 @@ public class C2cConversationService {
             other=order.buyerUserId()==user?order.sellerUserId():order.buyerUserId();
         } else {
             other=target;
-            if(other==user || users.find(other).filter(value -> "NORMAL".equals(value.status())).isEmpty()) throw new IllegalArgumentException("咨询对象不可用");
+            Guards.rejectIf(other==user || users.find(other).filter(value -> "NORMAL".equals(value.status())).isEmpty(), "咨询对象不可用");
             requireDirectAllowed(user,other);
         }
         return view(user,byId(ensure(Math.min(user,other),Math.max(user,other),orderId),false));
@@ -70,7 +71,7 @@ public class C2cConversationService {
     }
     private Map<String,Object> view(long user,Inbox inbox) {
         var conversation=inbox.conversation();var result=new LinkedHashMap<String,Object>();
-        result.put("conversationId",conversation.id().toString());result.put("orderId",conversation.orderId()==null?null:conversation.orderId().toString());
+        result.put("conversationId",conversation.id().toString());result.put("orderId",java.util.Objects.toString(conversation.orderId(), null));
         result.put("peer",Map.of("userId",Long.toString(conversation.peer(user)),"nickname",inbox.peerNickname()));
         var last=inbox.lastMessage();
         result.put("lastMessage",last==null?null:Map.of("messageId",Long.toString(last.id()),"text",last.text(),"authorKind",last.kind(),

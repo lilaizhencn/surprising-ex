@@ -9,7 +9,7 @@ public final class AuditLogRequestBinding {
     private AuditLogRequestBinding() {}
     public static CreatedAtPageQuery page(int limit, String cursor, String sort) {
         String token = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
-        Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), "unsupported sort: " + sort);
+        Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), () -> "unsupported sort: " + sort);
         try {
             return new CreatedAtPageQuery(AdminCursorPage.limit(limit,500), AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
         } catch (java.time.DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor",invalid); }

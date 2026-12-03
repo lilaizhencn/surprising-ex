@@ -108,7 +108,7 @@ public final class AeronClientPool implements AutoCloseable {
         if (startAgents) egressDispatcher.start();
     }
     private static String requireNonBlank(String value, String name) {
-        CoreGuards.rejectIf(CoreGuards.isBlank(value), name + " is required");
+        if (CoreGuards.isBlank(value)) throw new IllegalArgumentException(name + " is required");
         return value.trim();
     }
     private AeronAgentLane commandAgentFor(long key) { return commandAgents[Math.floorMod(Long.hashCode(key), commandAgents.length)]; }
@@ -192,7 +192,7 @@ public final class AeronClientPool implements AutoCloseable {
     }
     public CompletableFuture<CoreResponse> lifecycleControlQueryAsync(CoreMessageType type, UUID queryId, long userId, byte[] payload) {
         if (closed.get()) return CompletableFuture.failedFuture(new IllegalStateException("CLOSED"));
-        CoreGuards.rejectIf(type != CoreMessageType.USER_OPEN_ORDERS_QUERY, "lifecycle control query type is required: " + type);
+        if (type != CoreMessageType.USER_OPEN_ORDERS_QUERY) throw new IllegalArgumentException("lifecycle control query type is required: " + type);
         return enqueueQuery(reservedControlAgent, type, queryId, userId, payload);
     }
     public CoreResponse lifecycleControlQuery(CoreMessageType type, UUID queryId, long userId, byte[] payload) { return lifecycleControlQueryAsync(type, queryId, userId, payload).join(); }
@@ -305,7 +305,7 @@ public final class AeronClientPool implements AutoCloseable {
         };
     }
     private static void requireReservedControl(CoreMessageType type) {
-        CoreGuards.rejectIf(CoreQueryClass.classify(type) != CoreQueryClass.RESERVED_CONTROL, "ordinary Core reads cannot use reserved control capacity: " + type);
+        if (CoreQueryClass.classify(type) != CoreQueryClass.RESERVED_CONTROL) throw new IllegalArgumentException("ordinary Core reads cannot use reserved control capacity: " + type);
     }
     private static void requireKind(CoreMessageType type, WireMessageKind kind, String label) { CoreGuards.rejectIf(type == null || type.kind() != kind, label + " message type is required"); }
     private static byte[] requirePayload(byte[] payload) { return Objects.requireNonNull(payload, "payload"); }

@@ -48,7 +48,7 @@ public class CoreConfiguration {
     public void setHostnames(String hostnames) { if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim(); }
     public void setDataDir(Path dataDir) { if (dataDir != null) this.dataDir = dataDir; }
     @Bean public ClusterTopology clusterTopology() {
-        CoreGuards.rejectStateIf(CoreGuards.isBlank(productLine), "surprising.aeron.product-line is required");
+        if (CoreGuards.isBlank(productLine)) throw new IllegalStateException("surprising.aeron.product-line is required");
         return new ClusterTopology(ProductLine.requireExternalCode(productLine), nodeId, Arrays.stream(hostnames.split(",")).map(String::trim).toList(), dataDir);
     }
 }

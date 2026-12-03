@@ -25,7 +25,7 @@ public record CoreRuntimeConfiguration(
         requireRange("snapshot-timeout-seconds", snapshotTimeoutSeconds, 1, 1800);
         requireRange("owner-input-batch-size", ownerInputBatchSize, 1, 256);
         requireRange("owner-command-window", ownerCommandWindow, 64, 4096);
-        CoreGuards.rejectIf(Integer.bitCount(ownerCommandWindow) != 1, "surprising.aeron.owner-command-window must be a power of two");
+        if (Integer.bitCount(ownerCommandWindow) != 1) throw new IllegalArgumentException("surprising.aeron.owner-command-window must be a power of two");
         requireRange("decoder-cache-slots", decoderCacheSlots, 1, 1 << 20);
         requireRange("matcher-group-size", matcherGroupSize, 1, Integer.MAX_VALUE);
         requireRange("matcher-group-nanos", matcherGroupNanos, 1, Integer.MAX_VALUE);
@@ -34,7 +34,7 @@ public record CoreRuntimeConfiguration(
         selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of() : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
     private static void requireRange(String name, int value, int min, int max) {
-        CoreGuards.rejectIf(value < min || value > max, "surprising.aeron." + name + " must be in [" + min + "," + max + "]");
+        if (value < min || value > max) throw new IllegalArgumentException("surprising.aeron." + name + " must be in [" + min + "," + max + "]");
     }
     public static CoreRuntimeConfiguration standalone() { return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class)); }
     public CoreRuntimeConfiguration withSelfTradeAllowedUsers(java.util.Set<Long> users) {

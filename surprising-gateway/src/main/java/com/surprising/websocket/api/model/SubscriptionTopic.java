@@ -30,7 +30,7 @@ public record SubscriptionTopic(WsChannel channel, String instrumentId, String p
     public int effectiveDepth() { return Objects.requireNonNullElse(depth, MAX_DEPTH); }
     private static Integer normalizeDepth(Integer depth, WsChannel channel) {
         if (channel != WsChannel.DEPTH || depth == null) { return null; }
-        Guards.rejectIf(depth < 1 || depth > MAX_DEPTH, "depth must be between 1 and " + MAX_DEPTH);
+        Guards.rejectIf(depth < 1 || depth > MAX_DEPTH, () -> "depth must be between 1 and " + MAX_DEPTH);
         return depth;
     }
     private static Long privateUserId(Long requestedUserId, Long authenticatedUserId) {
@@ -46,7 +46,7 @@ public record SubscriptionTopic(WsChannel channel, String instrumentId, String p
         Guards.requireNonBlank(instrumentId, "instrumentId is required for channel " + channel.code());
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
         if (!channel.isPublicChannel() && WILDCARD.equals(normalized)) { return WILDCARD; }
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
     private static ProductLine parseProductLine(String value) {
@@ -66,7 +66,7 @@ public record SubscriptionTopic(WsChannel channel, String instrumentId, String p
         if (channel != WsChannel.CANDLES) { return null; }
         Guards.requireNonBlank(period, "period is required for candles");
         String normalized = period.trim().toLowerCase(Locale.ROOT);
-        Guards.rejectIf(!PERIOD_PATTERN.matcher(normalized).matches(), "invalid candle period: " + period);
+        Guards.rejectIf(!PERIOD_PATTERN.matcher(normalized).matches(), () -> "invalid candle period: " + period);
         return normalized;
     }
 }

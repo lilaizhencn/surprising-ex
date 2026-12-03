@@ -102,7 +102,7 @@ public class IndexPriceService {
         return "index-" + UUID.randomUUID();
     }
     private String normalizeSymbol(String instrumentId) {
-        Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "Invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), () -> "Invalid instrumentId: " + instrumentId);
         return instrumentId;
     }
 }

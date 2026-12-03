@@ -236,7 +236,7 @@ public final class LiquidationService {
                 Order order = accountBook.order(orderId);
                 CoreGuards.rejectIf(order == null || order.userId() != liquidation.userId() || order.canceled() || order.remainingQuantitySteps() == 0, "runtime liquidation cancellation requires open orders");
                 OrderFundsReservation reservation = accountBook.reservation(orderId);
-                CoreGuards.rejectStateIf(reservation == null, "runtime liquidation reservation is missing: " + orderId);
+                if (reservation == null) throw new IllegalStateException("runtime liquidation reservation is missing: " + orderId);
                 accountBook.cancelOrder(orderId, liquidation.userId(), reservation.reservedUnits());
             }
             if (obsolete) {

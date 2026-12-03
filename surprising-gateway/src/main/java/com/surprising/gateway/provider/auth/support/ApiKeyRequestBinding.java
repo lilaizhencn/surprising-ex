@@ -66,7 +66,7 @@ public final class ApiKeyRequestBinding {
     private static String single(Map<String, List<String>> params, String name) {
         var values = params.get(name);
         if (values == null) return null;
-        Guards.rejectIf(values.size() != 1, name + " must occur exactly once");
+        Guards.rejectIf(values.size() != 1, () -> name + " must occur exactly once");
         return values.getFirst();
     }
     private static long parseLong(String value, String field) {

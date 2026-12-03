@@ -51,7 +51,7 @@ public class CustodyWalletWebhookService {
     private ValidatedWebhook validateWebhook(String eventId, String eventType, String timestamp, String signature, byte[] body, boolean verificationOnly) {
         var wallet = properties.getCustodyWallet();
         Guards.rejectStateIf(!wallet.isEnabled() || Guards.isBlank(wallet.getWebhookSecret()), "custody wallet webhook is not configured");
-        Guards.rejectIf(isBlank(eventId) || isBlank(eventType) || isBlank(timestamp) || isBlank(signature), "wallet webhook headers are required");String normId = eventId.trim();
+        if (isBlank(eventId) || isBlank(eventType) || isBlank(timestamp) || isBlank(signature)) throw new IllegalArgumentException("wallet webhook headers are required");String normId = eventId.trim();
         String normType = eventType.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!eventId.equals(normId) || !eventType.equals(normType) || (verificationOnly && !"WEBHOOK.VERIFICATION".equals(normType)), verificationOnly ? "wallet webhook verification identity is invalid" : "wallet webhook identity headers must be normalized");
         long eventTs = parseTimestamp(timestamp);
@@ -94,7 +94,7 @@ public class CustodyWalletWebhookService {
     }
     private static String stringValue(Object value, String field) {
         String r = value == null ? "" : String.valueOf(value).trim();
-        Guards.rejectIf(r.isBlank() && !field.isBlank(), field + " is required");
+        Guards.rejectIf(r.isBlank() && !field.isBlank(), () -> field + " is required");
         return r;
     }
     private static String identityValue(Object value, String field) {

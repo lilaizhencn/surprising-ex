@@ -111,7 +111,7 @@ public class OrderService {
         if (orderValidator != null) {
             InstrumentRule instrument = orderValidator.currentRule(normalized.instrumentId()).orElse(null);
             ValidationResult validation = instrument == null ? orderValidator.validate(normalized) : orderValidator.validate(normalized, instrument);
-            Guards.rejectIf(!validation.accepted(), validation.rejectReason());
+            Guards.rejectIf(!validation.accepted(), () -> validation.rejectReason());
         }
         return normalized;
     }
@@ -198,10 +198,10 @@ public class OrderService {
     }
     long requireClosePosition(ProductLine line, long userId, String instrumentId, MarginMode mode, PositionSide side) {
         Guards.requireNonNull(line, "product line is required");
-        if (line == ProductLine.SPOT) throw new IllegalStateException("open position not found");
+        Guards.rejectStateIf(line == ProductLine.SPOT, "open position not found");
         CoreUserStateView state = requireAeron().userState(userId);
-        Guards.rejectStateIf(state == null, "Aeron user state not found: " + userId);
-        if (state.productLine() != line) throw new IllegalStateException("Aeron user product line mismatch");
+        Guards.rejectStateIf(state == null, () -> "Aeron user state not found: " + userId);
+        Guards.rejectStateIf(state.productLine() != line, "Aeron user product line mismatch");
         Guards.rejectIf(state.positionMode() == com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.HEDGE && !PositionSide.defaultIfNull(side).isHedgeSide(), "positionSide LONG or SHORT is required in HEDGE position mode");
         MarginMode normalizedMode = MarginMode.defaultIfNull(mode);
         PositionSide normalizedSide = PositionSide.defaultIfNull(side);

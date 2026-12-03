@@ -141,7 +141,7 @@ public class TriggerOrderService {
     public TriggerOrderResponse get(long userId, long triggerOrderId) {
         Guards.rejectIf(userId <= 0 || triggerOrderId <= 0, "userId and triggerOrderId must be positive");
         CoreTriggerOrderStateView value = requireTriggerProjection().get(currentProductLine(), userId, triggerOrderId).orElse(null);
-        Guards.rejectStateIf(value == null || value.userId() != userId || value.productLine() != currentProductLine(), "trigger order not found: " + triggerOrderId);
+        Guards.rejectStateIf(value == null || value.userId() != userId || value.productLine() != currentProductLine(), () -> "trigger order not found: " + triggerOrderId);
         return TriggerOrderAeronGateway.response(value);
     }
     public TriggerOrderResponse get(long triggerOrderId, ProductLine productLine) {
@@ -149,13 +149,13 @@ public class TriggerOrderService {
         ProductLine effective = productLine == null ? currentProductLine() : productLine;
         Guards.rejectIf(effective != currentProductLine(), "product line does not match provider");
         CoreTriggerOrderStateView value = requireTriggerProjection().get(effective, null, triggerOrderId).orElse(null);
-        Guards.rejectStateIf(value == null || value.productLine() != effective, "trigger order not found: " + triggerOrderId);
+        Guards.rejectStateIf(value == null || value.productLine() != effective, () -> "trigger order not found: " + triggerOrderId);
         return TriggerOrderAeronGateway.response(value);
     }
     public TriggerOrderResponse cancel(CancelTriggerOrderRequest request) {
         Guards.rejectIf(request == null || request.userId() <= 0 || request.triggerOrderId() <= 0, "userId and triggerOrderId must be positive");
         CoreTriggerOrderStateView current = aeronGateway.get(request.userId(), request.triggerOrderId());
-        Guards.rejectStateIf(current == null || current.productLine() != currentProductLine(), "trigger order not found: " + request.triggerOrderId());
+        Guards.rejectStateIf(current == null || current.productLine() != currentProductLine(), () -> "trigger order not found: " + request.triggerOrderId());
         if (current.status() == CoreTriggerOrderStatus.PENDING) {
             aeronGateway.cancel(request.userId(), request.triggerOrderId());
             current = aeronGateway.get(request.userId(), request.triggerOrderId());
@@ -275,7 +275,7 @@ public class TriggerOrderService {
     }
     private PlaceTriggerOrderRequest normalize(PlaceTriggerOrderRequest request) {
         Guards.requireNonNull(request, "trigger order request is required");
-        if (request.userId() <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         if (request.side() == null || request.triggerType() == null || request.orderType() == null || request.timeInForce() == null) {
             throw new IllegalArgumentException("side, triggerType, orderType and timeInForce are required");
         }
@@ -284,7 +284,7 @@ public class TriggerOrderService {
         validateExecutionOrder(request.orderType(), request.timeInForce(), request.priceTicks());
         String clientId = emptyToNull(request.clientTriggerOrderId());
         Guards.requireNonNull(clientId, "clientTriggerOrderId is required");
-        if (clientId.length() > 64) throw new IllegalArgumentException("clientTriggerOrderId length must be <= 64");
+        Guards.rejectIf(clientId.length() > 64, "clientTriggerOrderId length must be <= 64");
         String ocoId = emptyToNull(request.ocoGroupId());
         Guards.rejectIf(ocoId != null && ocoId.length() > 64, "ocoGroupId length must be <= 64");
         Guards.rejectIf(request.expiresAt() != null && !request.expiresAt().isAfter(Instant.now()), "expiresAt must be in the future");
@@ -299,12 +299,12 @@ public class TriggerOrderService {
             return;
         }
         Guards.rejectIf(priceTicks <= 0, "limit trigger execution priceTicks must be positive");
-        if (timeInForce == TimeInForce.GTX) throw new IllegalArgumentException("trigger execution does not support GTX");
+        Guards.rejectIf(timeInForce == TimeInForce.GTX, "trigger execution does not support GTX");
     }
     private void validateTriggerPriceFields(PlaceTriggerOrderRequest request) {
         if (request.triggerType() == TriggerOrderType.TRAILING_STOP) {
             Guards.rejectIf(request.orderType() != OrderType.MARKET, "trailing stop execution requires MARKET");
-            if (request.triggerPriceTicks() < 0) throw new IllegalArgumentException("triggerPriceTicks must be zero or positive");
+            Guards.rejectIf(request.triggerPriceTicks() < 0, "triggerPriceTicks must be zero or positive");
             Guards.rejectIf(request.activationPriceTicks() != null && request.activationPriceTicks() < 0, "activationPriceTicks must be zero or positive");
             Guards.rejectIf(request.callbackRatePpm() == null || request.callbackRatePpm() < MIN_TRAILING_CALLBACK_RATE_PPM || request.callbackRatePpm() > MAX_TRAILING_CALLBACK_RATE_PPM, "callbackRatePpm must be in [1000, 100000]");
             return;
@@ -340,7 +340,7 @@ public class TriggerOrderService {
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
     public ProductLine currentProductLine() {

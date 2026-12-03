@@ -84,7 +84,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     void applyRecord(String json) {
         if (Guards.isBlank(json)) return;
         CoreProjectionBatchEvent event = com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(json, CoreProjectionBatchEvent.class);
-        Guards.rejectIf(event.product() != product, "Cross-product projection event: " + event.product() + " != " + product);
+        Guards.rejectIf(event.product() != product, () -> "Cross-product projection event: " + event.product() + " != " + product);
         orders.persist(product, event.orderChanges(), event.commandResults(), event.exportSequence(), event.algoChanges(), event.liquidationChanges(), event.balanceFlows(), event.feeObservations());
         for (var funding : event.fundingPages()) { orders.persistFunding(funding); }
         for (var delivery : event.deliveryPages()) { orders.persistDelivery(delivery); }

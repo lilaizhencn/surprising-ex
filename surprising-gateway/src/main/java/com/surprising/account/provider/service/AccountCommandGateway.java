@@ -124,10 +124,10 @@ public class AccountCommandGateway {
     }
     private void requireProductAccount(AccountType accountType, String operation) {
         ProductLine current = properties.getProductLine();
-        Guards.rejectStateIf(accountType == null || accountType.productLine().orElse(null) != current, operation + "的账户类型与当前产品线不匹配: " + current);
+        Guards.rejectStateIf(accountType == null || accountType.productLine().orElse(null) != current, () -> operation + "的账户类型与当前产品线不匹配: " + current);
     }
     private void requireProductLine(ProductLine productLine, String operation) {
         ProductLine current = properties.getProductLine();
-        Guards.rejectStateIf(productLine != current, operation + "的产品线与当前 Core 不匹配: " + current);
+        Guards.rejectStateIf(productLine != current, () -> operation + "的产品线与当前 Core 不匹配: " + current);
     }
 }

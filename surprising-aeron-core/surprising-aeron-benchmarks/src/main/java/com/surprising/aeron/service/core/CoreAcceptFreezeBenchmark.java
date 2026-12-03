@@ -30,7 +30,7 @@ public final class CoreAcceptFreezeBenchmark {
             long started = System.nanoTime();
             for (int index = 0; index < orders; index++) {
                 CoreResponse response = apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, gatewaySequence++, 1_000_000L + index, TradingCommandCodec.encodePlaceOrder(place(10_000_000L + index)));
-                CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "order was not accepted: " + response.status());
+                CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "order was not accepted: " + response.status());
             }
             long elapsed = System.nanoTime() - started;
             log.info("{}", String.format(java.util.Locale.ROOT, "coreAcceptFreezeBenchmark=PASS productLine=%s orders=%d "
@@ -47,10 +47,10 @@ public final class CoreAcceptFreezeBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             response = state.directCommand.poll();
-            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "direct command timed out: " + type);
+            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, () -> "direct command timed out: " + type);
             if (response == null) Thread.onSpinWait();
         }
-        CoreGuards.rejectStateIf(response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK, "command rejected type=" + type + " status=" + response.status());
+        if (response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK) throw new IllegalStateException("command rejected type=" + type + " status=" + response.status());
         return response;
     }
     private static PlaceOrderCommand place(long orderId) {

@@ -583,7 +583,7 @@ public final class AccountBook implements AutoCloseable {
     public UserAccount user(long userId) { return entityQueries.user(userId); }
     public UserAccount requireUser(long userId) {
         UserAccount user = user(userId);
-        CoreGuards.rejectIf(user == null, "runtime user is not registered: " + userId);
+        if (user == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
         return user;
     }
     public UserAccount user(AccountPartition lane, long userId) { requireLaneAccess(lane, userId); return lane.user(userId); }
@@ -934,7 +934,7 @@ public final class AccountBook implements AutoCloseable {
         assertOwner();
         accountRollback.captureUserBefore(liquidation.userId());
         RiskScanner.LiquidationOrder previous = liquidation(liquidation.liquidationId());
-        CoreGuards.rejectIf(previous == null, "runtime liquidation is not registered: " + liquidation.liquidationId());
+        if (previous == null) throw new IllegalArgumentException("runtime liquidation is not registered: " + liquidation.liquidationId());
         if (previous.userId() != liquidation.userId()) {
             onLane(previous.userId(), lane -> {
                 removeActiveLiquidation(lane, previous);

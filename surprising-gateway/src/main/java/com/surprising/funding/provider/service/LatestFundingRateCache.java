@@ -58,13 +58,13 @@ public class LatestFundingRateCache {
     }
     private void validate(FundingRateResponse rate, Instant now) {
         Guards.rejectIf(rate == null || rate.sequence() <= 0 || rate.eventTime() == null || rate.fundingTime() == null || rate.fundingIntervalHours() <= 0, "funding rate sequence and timestamps are required");
-        Guards.rejectIf(rate.eventTime().isAfter(now.plusSeconds(1)), "funding rate eventTime is in the future: " + rate.eventTime());
+        Guards.rejectIf(rate.eventTime().isAfter(now.plusSeconds(1)), () -> "funding rate eventTime is in the future: " + rate.eventTime());
         normalizeSymbol(rate.instrumentId());
     }
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
     private record FundingRateKey(String instrumentId, Instant fundingTime) {

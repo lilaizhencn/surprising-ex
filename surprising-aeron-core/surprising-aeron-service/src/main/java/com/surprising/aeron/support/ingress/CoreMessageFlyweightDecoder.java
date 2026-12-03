@@ -24,7 +24,7 @@ public final class CoreMessageFlyweightDecoder {
     private final DirectMessageReader messageReader = new DirectMessageReader();
     public CoreMessageFlyweightDecoder() { this(DEFAULT_CACHE_SLOTS); }
     public CoreMessageFlyweightDecoder(int cacheSlots) {
-        CoreGuards.rejectIf(cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0, "cacheSlots must be a power of two: " + cacheSlots);
+        if (cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0) throw new IllegalArgumentException("cacheSlots must be a power of two: " + cacheSlots);
         this.cacheSlots = cacheSlots;
         this.cacheSlotsMask = cacheSlots - 1;
         this.commandSlots = new CoreMessage[cacheSlots];

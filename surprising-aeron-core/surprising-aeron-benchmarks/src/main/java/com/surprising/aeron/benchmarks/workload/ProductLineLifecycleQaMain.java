@@ -22,7 +22,7 @@ public final class ProductLineLifecycleQaMain {
     }
     private static String requiredProperty(String name) {
         String value = System.getProperty(name, "").trim();
-        CoreGuards.rejectIf(value.isEmpty(), "missing property: " + name);
+        CoreGuards.rejectIf(value.isEmpty(), () -> "missing property: " + name);
         return value;
     }
 }

@@ -33,7 +33,7 @@ public final class AuthRequestBinding {
     }
     private static String normalizeUsername(String username) {
         String s = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
-        if (!s.matches(USERNAME_PATTERN)) throw new IllegalArgumentException("username must be 3-32 letters, digits or underscore");
+        Guards.rejectIf(!s.matches(USERNAME_PATTERN), "username must be 3-32 letters, digits or underscore");
         return s;
     }
     private static String normalizeEmail(String email) {

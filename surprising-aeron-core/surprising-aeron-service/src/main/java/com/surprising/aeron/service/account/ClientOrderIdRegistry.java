@@ -57,7 +57,7 @@ public final class ClientOrderIdRegistry {
     public String name(long key, long userId) {
         assertOwner();
         int row = row(key);
-        CoreGuards.rejectIf(row < 0 || users[row] != userId, "unknown runtime client key: " + userId + '/' + key);
+        if (row < 0 || users[row] != userId) throw new IllegalArgumentException("unknown runtime client key: " + userId + '/' + key);
         return names[row];
     }
     public void rollback(long key, long userId, String name) {

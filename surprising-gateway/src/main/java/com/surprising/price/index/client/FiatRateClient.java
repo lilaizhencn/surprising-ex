@@ -24,9 +24,9 @@ public class FiatRateClient {
         HttpRequest request = HttpRequest.newBuilder(URI.create(fiat.getBaseUrl() + fiat.getPath().replace("{base}", baseCurrency)))
                 .timeout(properties.getHttp().getRequestTimeout()).header("User-Agent", properties.getHttp().getUserAgent()).GET().build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "fiat rate http status " + response.statusCode());
+        Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "fiat rate http status " + response.statusCode());
         JsonNode root = objectMapper.readTree(response.body());
-        Guards.rejectStateIf(!"success".equalsIgnoreCase(root.path("result").asString()), "fiat provider result=" + root.path("result").asString());
+        Guards.rejectStateIf(!"success".equalsIgnoreCase(root.path("result").asString()), () -> "fiat provider result=" + root.path("result").asString());
         var rates = new java.util.LinkedHashMap<String, String>();
         for (String currency : root.path("rates").propertyNames()) {
             JsonNode value = root.path("rates").path(currency);

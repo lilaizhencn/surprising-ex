@@ -94,7 +94,7 @@ import org.springframework.stereotype.Service;
     private String accountType() { return normalizeAccountType(properties.getAccountType()); }
     private void requireProviderAccountType(String eventAccountType) {
         String providerAccountType = accountType();
-        Guards.rejectIf(!Objects.equals(eventAccountType, providerAccountType), "liquidation fee account type " + eventAccountType + " does not match insurance provider account type " + providerAccountType);
+        Guards.rejectIf(!Objects.equals(eventAccountType, providerAccountType), () -> "liquidation fee account type " + eventAccountType + " does not match insurance provider account type " + providerAccountType);
     }
     private String normalizeAccountType(String accountType) { return Guards.isBlank(accountType) ? DEFAULT_ACCOUNT_TYPE : accountType.trim().toUpperCase(); }
     private String normalizeAsset(String asset) {

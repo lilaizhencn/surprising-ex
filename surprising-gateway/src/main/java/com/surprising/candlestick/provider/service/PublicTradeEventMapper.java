@@ -49,7 +49,7 @@ public class PublicTradeEventMapper {
             quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
         }
         return new TradeEvent(instrumentId, publicTrade.tradeId(), publicTrade.sequence(), publicTrade.eventTime(), price, quantity,
-                side(publicTrade.takerSide() == null ? null : publicTrade.takerSide().name()), null, null);
+                side(Guards.enumName(publicTrade.takerSide())), null, null);
     }
     private InstrumentScale loadScale(String instrumentId) {
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "K 线合约 JVM 快照尚未就绪");

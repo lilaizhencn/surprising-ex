@@ -26,7 +26,7 @@ public record LaneTopology(int matchingEngineCount, int accountLaneCount, long a
     }
     public long accountLaneMask(long userId) { return 1L << accountLaneId(userId); }
     private static void requirePowerOfTwo(int value, int minimum, int maximum, String name) {
-        CoreGuards.rejectIf(value < minimum || value > maximum || (value & (value - 1)) != 0, name + " must be a power of two in [" + minimum + ',' + maximum + ']');
+        if (value < minimum || value > maximum || (value & (value - 1)) != 0) throw new IllegalArgumentException(name + " must be a power of two in [" + minimum + ',' + maximum + ']');
     }
     private static long mix64(long value) {
         long mixed = value;

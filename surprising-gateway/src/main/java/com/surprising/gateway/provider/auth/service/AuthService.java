@@ -335,7 +335,7 @@ public class AuthService {
     public void requireApiKeyAccess(long userId, String ipAddress, String permission) {
         var user = authState.user(userId);
         Guards.requireNonNull(user, "user not found");
-        if ("FROZEN".equals(user.status())) throw new IllegalStateException("user is not active");
+        Guards.rejectStateIf("FROZEN".equals(user.status()), "user is not active");
         requireStateAccessAllowed(user, null, ipAddress);
         requireUserGatewayWrite(user.status(), "TRADE".equals(permission), "WITHDRAW".equals(permission));
         requireSubAccountWrite(user, "TRADE".equals(permission) || "WITHDRAW".equals(permission));
@@ -350,7 +350,7 @@ public class AuthService {
     void requireSubAccountWrite(UserState user, boolean write) {
         if (!write || user == null) return;
         Guards.rejectStateIf(user.subAccountFrozen(), "sub-account is not active");
-        if (user.subAccountReadOnly()) throw new IllegalStateException("sub-account is read-only");
+        Guards.rejectStateIf(user.subAccountReadOnly(), "sub-account is read-only");
     }
     public void recordSecurityChange(long userId, Instant now) { repository.recordSecurityChange(userId, now); }
     public java.time.Instant withdrawalRestrictedUntil(long userId) { return repository.withdrawalRestrictedUntil(userId).orElse(null); }

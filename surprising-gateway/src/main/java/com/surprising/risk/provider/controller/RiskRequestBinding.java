@@ -17,7 +17,7 @@ public final class RiskRequestBinding {
         LiquidationCandidateStatus requested = LiquidationCandidateStatus.valueOf(requireText(status, "status").toUpperCase(Locale.ROOT));
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be between 1 and 1000");
         String order = Guards.isBlank(sort) ? "eventTime.asc" : sort.trim();
-        Guards.rejectIf(!order.equals("eventTime.asc") && !order.equals("eventTime.desc"), "unsupported sort: " + sort);
+        Guards.rejectIf(!order.equals("eventTime.asc") && !order.equals("eventTime.desc"), () -> "unsupported sort: " + sort);
         var after = AdminCursorPage.decodeCursor(cursor);
         return new LiquidationCandidatePageQuery(requested, limit, after == null ? null : after.id(), order.equals("eventTime.desc"));
     }

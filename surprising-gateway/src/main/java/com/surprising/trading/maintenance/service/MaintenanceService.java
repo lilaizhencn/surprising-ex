@@ -72,7 +72,7 @@ public class MaintenanceService {
                 return get(id);
             }
             Guards.rejectIf(task.request().mode() == MaintenanceCommand.Mode.SETTLEMENT, "fixed-price clearance is irreversible and cannot resume trading");
-            if (!task.status().equals("COMPLETED") && !task.status().equals("BLOCKED")) throw new IllegalArgumentException("wait for completion or a blocked task before releasing maintenance");
+            Guards.rejectIf(!task.status().equals("COMPLETED") && !task.status().equals("BLOCKED"), "wait for completion or a blocked task before releasing maintenance");
             Guards.rejectIf(task.phase().equals("GATE"), "retry and reconcile the maintenance gate before releasing it");// Never resume trading while an unknown close command can still execute.
             Guards.rejectIf(actionRepository.pendingAction(task) != null, "retry and reconcile the pending command before releasing maintenance");
             repository.update(task,"RUNNING","RELEASE",task.cursorUserId(),task.roundNo(),null);

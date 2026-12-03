@@ -63,7 +63,7 @@ public class RecentTradeQueryService {
     }
     public List<RecentTrade> recent(String instrumentId, int limit) {
         Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "invalid instrumentId");
-        if (limit < 1 || limit > 50) throw new IllegalArgumentException("limit must be in [1,50]");
+        Guards.rejectIf(limit < 1 || limit > 50, "limit must be in [1,50]");
         String normalized = instrumentId.toUpperCase(java.util.Locale.ROOT);
         long deadline = System.nanoTime() + QUERY_TIMEOUT_NANOS;
         boolean locked;

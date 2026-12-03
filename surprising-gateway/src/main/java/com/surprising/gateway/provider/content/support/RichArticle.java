@@ -40,7 +40,7 @@ public final class RichArticle {
         String text = document.body().text().trim();
         Guards.rejectIf(text.isBlank() && media.isEmpty(), "article content is empty");
         if (text.isBlank()) text = media.stream().map(e -> "[" + e.tagName() + "]").collect(java.util.stream.Collectors.joining(" "));
-        Guards.rejectIf(text.length() > maxTextLength, "article text must be at most "+maxTextLength+" characters");
+        Guards.rejectIf(text.length() > maxTextLength, () -> "article text must be at most "+maxTextLength+" characters");
         String html = document.body().html();
         Guards.rejectIf(html.length() > MAX_HTML_LENGTH, "article HTML is too large");
         return new Article(html, text, media.stream().map(e -> UUID.fromString(e.attr("src").substring(MEDIA_PATH.length()))).distinct().toList());

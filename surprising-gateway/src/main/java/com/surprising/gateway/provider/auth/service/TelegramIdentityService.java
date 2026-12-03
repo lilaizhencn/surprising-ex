@@ -16,7 +16,7 @@ public class TelegramIdentityService {
         Guards.requireNonNull(userId, "telegram identity is unavailable");
         var user = state.user(userId);
         Guards.rejectIf(user == null || !user.telegramBound(), "telegram identity is unavailable");
-        if ("FROZEN".equals(user.status())) throw new IllegalStateException("user is not active");
+        Guards.rejectStateIf("FROZEN".equals(user.status()), "user is not active");
         return userId;
     }
 

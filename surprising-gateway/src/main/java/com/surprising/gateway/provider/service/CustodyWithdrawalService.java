@@ -74,7 +74,7 @@ public class CustodyWithdrawalService {
         return assets.withdrawalQuote(asset.trim().toUpperCase(Locale.ROOT), chain.trim().toUpperCase(Locale.ROOT), amount.trim());
     }
     public WithdrawalResponse submit(long userId, String idempotencyKey, WithdrawalRequest request) {
-        Guards.rejectStateIf(circuitBreaker != null && !circuitBreaker.isWithdrawalAllowed(), "🚨 平台资金风控熔断：提现通道已紧急暂停！原因: " + circuitBreaker.getStopReason());
+        Guards.rejectStateIf(circuitBreaker != null && !circuitBreaker.isWithdrawalAllowed(), () -> "🚨 平台资金风控熔断：提现通道已紧急暂停！原因: " + circuitBreaker.getStopReason());
         validateInput(userId, idempotencyKey, request);
         String normalizedKey = idempotencyKey.trim();
         String requestHash = sha256(canonical(objectMapper, request));
@@ -107,7 +107,7 @@ public class CustodyWithdrawalService {
     private static void validateDestinationAddress(String regex, String address, String chain) {
         if (regex.isBlank()) return;
         try {
-            Guards.rejectIf(!Pattern.compile(regex).matcher(address).matches(), "invalid withdrawal destination address format for " + chain);
+            Guards.rejectIf(!Pattern.compile(regex).matcher(address).matches(), () -> "invalid withdrawal destination address format for " + chain);
         } catch (PatternSyntaxException ex) { throw new IllegalStateException("invalid addressRegex configured for withdrawal chain " + chain, ex); }
     }
     public WithdrawalResponse replay(long userId, String key, WithdrawalRequest request) {

@@ -48,7 +48,7 @@ public final class ActiveOrderIndex {
         for (CoreOrderState order : state.orders().values()) {
             if (!isActive(order)) continue;
             CoreInstrument instrument = state.instruments().get(order.instrumentId());
-            CoreGuards.rejectStateIf(instrument == null, "instrument is not registered: " + order.instrumentId());
+            if (instrument == null) throw new IllegalStateException("instrument is not registered: " + order.instrumentId());
             applyRoute(order.orderId(), order.userId(), order.instrumentId());
         }
     }

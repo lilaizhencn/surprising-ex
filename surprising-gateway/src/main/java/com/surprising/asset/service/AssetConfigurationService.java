@@ -33,7 +33,7 @@ public class AssetConfigurationService {
     @Transactional public Asset save(AssetRequest request, long operatorId) {
         requireOperator(operatorId);
         requireScale(request.scaleUnits());
-        Guards.rejectIf(!VALID_ASSET_TYPES.contains(request.assetType()), "unsupported assetType: " + request.assetType());
+        Guards.rejectIf(!VALID_ASSET_TYPES.contains(request.assetType()), () -> "unsupported assetType: " + request.assetType());
         Guards.rejectIf(request.displayDecimals() == null || request.displayDecimals() < 0 || request.displayDecimals() > 18, "displayDecimals must be between 0 and 18");
         Guards.rejectIf(request.collateralHaircutPpm() == null || request.collateralHaircutPpm() < 0 || request.collateralHaircutPpm() > 1_000_000L, "collateralHaircutPpm must be between 0 and 1000000");
         if (!request.listed() && (request.tradingEnabled() || request.depositEnabled() || request.withdrawalEnabled() || request.transferEnabled()
@@ -114,7 +114,7 @@ public class AssetConfigurationService {
         BigDecimal gross = new BigDecimal(amount);
         Guards.rejectIf(gross.compareTo(route.minWithdrawal()) < 0, "amount is below the minimum withdrawal");
         Guards.rejectIf(route.maxWithdrawal() != null && gross.compareTo(route.maxWithdrawal()) > 0, "amount exceeds maximum single withdrawal");
-        Guards.rejectIf(gross.stripTrailingZeros().scale() > route.withdrawPrecision(), "amount exceeds network withdrawal precision (" + route.withdrawPrecision() + " decimals)");
+        Guards.rejectIf(gross.stripTrailingZeros().scale() > route.withdrawPrecision(), () -> "amount exceeds network withdrawal precision (" + route.withdrawPrecision() + " decimals)");
         requireAmount(gross, asset.scaleUnits(), route.chainDecimals(), false);
         requireAmount(route.withdrawalFee(), asset.scaleUnits(), route.chainDecimals(), true);
         long feeUnits = route.withdrawalFee().multiply(BigDecimal.valueOf(asset.scaleUnits())).longValueExact();
@@ -159,7 +159,7 @@ public class AssetConfigurationService {
     private static void requireOperator(long operatorId) { Guards.rejectIf(operatorId <= 0, "authenticated administrator is required"); }
     private static void requireRegex(String regex, String field) {
         if (Guards.isEmpty(regex)) return;
-        Guards.rejectIf(regex.length() > 300, field + " is too long");
+        Guards.rejectIf(regex.length() > 300, () -> field + " is too long");
         try {
             Pattern.compile(regex);
         } catch (PatternSyntaxException ex) { throw new IllegalArgumentException("invalid " + field + ": " + ex.getDescription(), ex); }

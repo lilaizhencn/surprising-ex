@@ -134,7 +134,7 @@ public final class GatewayProductServices implements AutoCloseable {
                 continue;
             }
             requireActivationOpen(child);
-            Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Core readiness rejected: " + response.resultCode());
+            Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "Core readiness rejected: " + response.resultCode());
             return;
         }
     }
@@ -145,7 +145,7 @@ public final class GatewayProductServices implements AutoCloseable {
     }
     private void requireActivationOpen(AnnotationConfigApplicationContext child) {
         Guards.rejectStateIf(Thread.currentThread().isInterrupted(), "Product activation interrupted");
-        if (closed || !child.isActive()) throw new IllegalStateException("Product activation stopped");
+        Guards.rejectStateIf(closed || !child.isActive(), "Product activation stopped");
     }
     private void awaitConsumerAssignments(AnnotationConfigApplicationContext child) {
         requireActivationOpen(child);

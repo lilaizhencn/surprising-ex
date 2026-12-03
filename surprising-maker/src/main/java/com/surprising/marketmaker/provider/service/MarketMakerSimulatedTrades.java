@@ -81,7 +81,7 @@ final class MarketMakerSimulatedTrades {
         int count = requests.size();
         OrderCommandReceipt receipt = aeronGateway.placeBatch(strategy.getProductLine(), new BatchPlaceOrderRequest(requests));
         OrderBatchResponse response = MakerQuoteMatchingSupport.receiptResult(receipt, OrderBatchResponse.class);
-        Guards.rejectStateIf(response == null, MakerQuoteMatchingSupport.receiptMessage(receipt));
+        Guards.rejectStateIf(response == null, () -> MakerQuoteMatchingSupport.receiptMessage(receipt));
         int accepted = 0;
         int executed = 0;
         int missingOrderDetails = 0;

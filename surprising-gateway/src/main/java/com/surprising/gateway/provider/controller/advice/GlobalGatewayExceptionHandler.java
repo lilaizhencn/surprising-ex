@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.controller.advice;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.controller.advice.C2cHttpErrors;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.provider.announcement.exception.AnnouncementProblem;
@@ -111,7 +112,7 @@ public class GlobalGatewayExceptionHandler {
     }
     @ExceptionHandler(LoginVerificationService.VerificationFailure.class)
     public ResponseEntity<Map<String, String>> verificationFailure(LoginVerificationService.VerificationFailure failure) {
-        String msg = failure.getMessage() == null ? "" : failure.getMessage();
+        String msg = Guards.orElse(failure.getMessage(), "");
         int status = msg.contains("RATE_LIMITED") ? 429 : msg.contains("UNAVAILABLE") || msg.contains("DELIVERY_FAILED") ? 503 : 400;
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of("message", msg));
     }
@@ -131,14 +132,14 @@ public class GlobalGatewayExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> illegalArgument(IllegalArgumentException failure, HandlerMethod handler) {
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
-        if (isAffiliate(handler)) { return ResponseEntity.badRequest().body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage())); }
-        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
+        if (isAffiliate(handler)) { return ResponseEntity.badRequest().body(Map.of("message", Guards.orElse(failure.getMessage(), ""))); }
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("message", Guards.orElse(failure.getMessage(), "")));
     }
     @ExceptionHandler(ProjectionReadResult.ResponseTooLargeException.class)
     public ProblemDetail projectionTooLarge(ProjectionReadResult.ResponseTooLargeException failure) { return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, failure.getMessage()); }
     @ExceptionHandler(StatusException.class)
     public ResponseEntity<Map<String, String>> statusException(StatusException failure) {
-        return ResponseEntity.status(failure.status()).cacheControl(CacheControl.noStore()).body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
+        return ResponseEntity.status(failure.status()).cacheControl(CacheControl.noStore()).body(Map.of("message", Guards.orElse(failure.getMessage(), "")));
     }
     @ExceptionHandler(ResponseStatusException.class)
     public Object responseStatusException(ResponseStatusException failure, HandlerMethod handler) {

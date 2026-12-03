@@ -97,7 +97,7 @@ public class InsuranceController {
     private InsuranceHistoryPageQuery historyPage(int limit, String cursor, String sort) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
         String order = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
-        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), "unsupported sort: " + sort);
+        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), () -> "unsupported sort: " + sort);
         try {
             var after = AdminCursorPage.decodeCursor(cursor);
             return new InsuranceHistoryPageQuery(limit, after == null ? null : after.timestamp(), after == null ? 0L : after.id(), order.equals("createdAt.desc"));

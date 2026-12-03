@@ -34,7 +34,7 @@ final class MarketMakerMarketFeed {
         this.referenceMarketProvider = referenceMarketProvider;
     }
     InstrumentResponse currentInstrument(ProductLine productLine, String instrumentId) {
-        Guards.rejectStateIf(productLine == null || instrumentSnapshotCache == null || !instrumentSnapshotCache.initialized(productLine), "做市合约 JVM 快照尚未就绪: " + productLine);
+        Guards.rejectStateIf(productLine == null || instrumentSnapshotCache == null || !instrumentSnapshotCache.initialized(productLine), () -> "做市合约 JVM 快照尚未就绪: " + productLine);
         return instrumentSnapshotCache.current(productLine, InstrumentIds.parse(instrumentId)).orElseThrow(() -> new IllegalStateException("合约快照中不存在品种: " + productLine + "/" + instrumentId));
     }
     List<OrderResponse> openOrders(ProductLine productLine, long accountId, String instrumentId, Instant now) {

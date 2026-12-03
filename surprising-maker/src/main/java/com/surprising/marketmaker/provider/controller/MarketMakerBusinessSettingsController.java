@@ -72,7 +72,7 @@ public class MarketMakerBusinessSettingsController {
         }
     }
     private static void requireDuration(java.time.Duration value, String name, boolean zeroAllowed) {
-        Guards.rejectIf(value == null || value.isNegative() || (!zeroAllowed && value.isZero()) || value.compareTo(java.time.Duration.ofHours(1)) > 0, name + " requires a positive duration at most one hour");
+        Guards.rejectIf(value == null || value.isNegative() || (!zeroAllowed && value.isZero()) || value.compareTo(java.time.Duration.ofHours(1)) > 0, () -> name + " requires a positive duration at most one hour");
     }
     private static void requireUrl(String value, boolean websocket) {
         try {

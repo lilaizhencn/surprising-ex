@@ -90,7 +90,7 @@ public class AlgoOrderService {
     }
     public AlgoOrderResponse get(long userId, long algoOrderId) {
         Guards.rejectIf(algoOrderId <= 0, "algoOrderId must be positive");
-        if (userId <= 0) throw new IllegalArgumentException("invalid algo owner");
+        Guards.rejectIf(userId <= 0, "invalid algo owner");
         var view = projection.byId(currentProductLine(), userId, algoOrderId);
         if (view == null) throw new java.util.NoSuchElementException( "algo order is not present in the committed read view");
         return store.response(view);
@@ -266,7 +266,7 @@ public class AlgoOrderService {
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
     private String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }

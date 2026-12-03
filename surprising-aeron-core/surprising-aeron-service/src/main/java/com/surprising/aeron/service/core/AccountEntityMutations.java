@@ -38,7 +38,7 @@ final class AccountEntityMutations {
         if (settlementChanges != null) {
             AccountPartition lane = book.currentLaneCommandScope();
             CoreGuards.rejectStateIf(lane == null || book.topology.accountLaneId(userId) != lane.laneId(), "user revision crossed its owner lane");
-            CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
+            if (lane.user(userId) == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
             settlementChanges.addUserRevision(lane.laneId(), userId, count);
             return;
         }
@@ -49,7 +49,7 @@ final class AccountEntityMutations {
         book.requireLaneAccess(lane, userId);
         if (count <= 0) return;
         if (lane.matcherSettlementChanges() == null) { advanceUserRevision(userId, count); return; }
-        CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
+        if (lane.user(userId) == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
         lane.matcherSettlementChanges().addUserRevision(lane.laneId(), userId, count);
     }
     void setUserState(long userId, long revision, CorePositionMode mode) {
@@ -211,7 +211,7 @@ final class AccountEntityMutations {
         lane.assertOwner();
         CoreGuards.rejectStateIf(lane == null, "reservation update must execute in its owning Account Lane");
         OrderFundsReservation reservation = lane.reservation(orderId);
-        CoreGuards.rejectIf(reservation == null, "runtime reservation is not registered: " + orderId);
+        if (reservation == null) throw new IllegalArgumentException("runtime reservation is not registered: " + orderId);
         long previousReserved = reservation.reservedUnits();
         CoreGuards.rejectIf(nextReleased < reservation.releasedUnits(), "reservation release moved backwards");
         reservation.setConsumedInPlace(nextConsumed);
@@ -241,7 +241,7 @@ final class AccountEntityMutations {
     void putLiquidation(RiskScanner.LiquidationOrder liquidation) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(liquidation.userId());
-        CoreGuards.rejectIf(book.liquidation(liquidation.liquidationId()) != null, "runtime liquidation already exists: " + liquidation.liquidationId());
+        if (book.liquidation(liquidation.liquidationId()) != null) throw new IllegalArgumentException("runtime liquidation already exists: " + liquidation.liquidationId());
         book.onLane(liquidation.userId(), lane -> {
             lane.storeLiquidation(liquidation.liquidationId(), liquidation);
             AccountBook.indexActiveLiquidation(lane, liquidation);

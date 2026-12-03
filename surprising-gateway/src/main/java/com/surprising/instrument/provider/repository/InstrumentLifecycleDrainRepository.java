@@ -21,7 +21,7 @@ public class InstrumentLifecycleDrainRepository {
                     product_line = EXCLUDED.product_line,
                     ready_at = GREATEST(instrument_lifecycle_drain_acks.ready_at, EXCLUDED.ready_at),
                     updated_at = EXCLUDED.updated_at""", InstrumentIds.parse(event.instrumentId()), event.instrumentChangeId(), event.productLine(), event.component(), event.readyAt(), now);
-        Guards.rejectStateIf(rows != 1, "生命周期清理确认写入失败: " + event.instrumentId() + ":" + event.component());
+        Guards.rejectStateIf(rows != 1, () -> "生命周期清理确认写入失败: " + event.instrumentId() + ":" + event.component());
     }
 
     public boolean isReady(ProductLine productLine, String instrumentId, long instrumentChangeId) {

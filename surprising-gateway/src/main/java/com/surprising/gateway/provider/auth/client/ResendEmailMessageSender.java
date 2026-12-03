@@ -27,7 +27,7 @@ public class ResendEmailMessageSender implements EmailMessageSender {
                 .header("Authorization", "Bearer " + security.getResendApiKey()).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(payload)).build();
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "resend email delivery failed: HTTP " + response.statusCode());
+            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "resend email delivery failed: HTTP " + response.statusCode());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("resend email delivery interrupted", ex);

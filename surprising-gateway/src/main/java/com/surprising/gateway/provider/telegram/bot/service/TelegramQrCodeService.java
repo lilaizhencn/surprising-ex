@@ -26,7 +26,7 @@ public class TelegramQrCodeService {
     /** 生成与 Web 返佣页同款逻辑的 900x1360 机构级专属邀请函海报 PNG。 */
     public byte[] generateInvitationPosterPng(String inviteCode, String inviteLink, double rebateRatePercent, long userId) {
         Guards.requireNonBlank(inviteCode, "inviteCode cannot be empty");
-        if (Guards.isBlank(inviteLink)) throw new IllegalArgumentException("inviteLink cannot be empty");
+        Guards.rejectIf(Guards.isBlank(inviteLink), "inviteLink cannot be empty");
         try {
             BitMatrix matrix = encodeMatrix(inviteLink, TelegramAffiliatePosterRenderer.QR_SIZE, TelegramAffiliatePosterRenderer.QR_SIZE, 2);
             var qrImage = MatrixToImageWriter.toBufferedImage(matrix, new MatrixToImageConfig(0xFF0A0D1A, 0xFFFFFFFF));

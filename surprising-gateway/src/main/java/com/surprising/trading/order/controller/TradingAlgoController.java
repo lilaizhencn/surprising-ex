@@ -50,7 +50,7 @@ public class TradingAlgoController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             Guards.rejectIf(userId <= 0, "userId must be positive");
-            if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1, 1000]");
+            Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
             instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId;
             if (instrumentId != null) InstrumentIds.parse(instrumentId);
             return algoOrderService.openOrders(userId, instrumentId, limit);
@@ -83,7 +83,7 @@ public class TradingAlgoController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             Guards.rejectIf(algoOrderId <= 0, "algoOrderId must be positive");
-            if (userId <= 0) throw new IllegalArgumentException("invalid algo owner");
+            Guards.rejectIf(userId <= 0, "invalid algo owner");
             return algoOrderService.get(userId, algoOrderId);
         } catch (NoSuchElementException missing) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage(), missing);

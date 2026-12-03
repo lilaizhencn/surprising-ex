@@ -143,7 +143,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(template(source.getUrl(), source))).timeout(timeout()).header("User-Agent", "surprising-market-maker/1.0").GET().build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, "http status " + response.statusCode());
+            Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "http status " + response.statusCode());
             return parsePayload(source, instrumentId, instrument, response.body(), Instant.now());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

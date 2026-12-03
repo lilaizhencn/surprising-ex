@@ -156,7 +156,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
         int remainingFragments = fragmentLimit;
         while (remainingFragments >= AERON_EGRESS_POLL_LIMIT) {
             int polled = cluster.pollEgress();
-            CoreGuards.rejectStateIf(polled < 0, "Aeron egress poll returned invalid fragment count: " + polled);
+            if (polled < 0) throw new IllegalStateException("Aeron egress poll returned invalid fragment count: " + polled);
             workCount += polled;
             remainingFragments -= AERON_EGRESS_POLL_LIMIT;
             if (polled < AERON_EGRESS_POLL_LIMIT) break;

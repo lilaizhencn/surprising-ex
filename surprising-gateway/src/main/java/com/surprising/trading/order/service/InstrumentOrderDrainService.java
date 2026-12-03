@@ -37,7 +37,7 @@ public class InstrumentOrderDrainService {
         algoOrderService.cancelLifecycleOrders(instrumentId, BATCH_SIZE);
         triggerOrderService.cancelLifecycleOrders(instrumentId, BATCH_SIZE);
         orderAdminService.requestLifecycleCancellation(instrumentId, BATCH_SIZE);
-        Guards.rejectStateIf(algoOrderService.hasLifecycleActiveOrders(instrumentId) || triggerOrderService.hasLifecycleActiveOrders(instrumentId) || orderAdminService.hasLifecycleActiveOrders(instrumentId), "订单尚未完成到期清理: " + instrumentId);
+        Guards.rejectStateIf(algoOrderService.hasLifecycleActiveOrders(instrumentId) || triggerOrderService.hasLifecycleActiveOrders(instrumentId) || orderAdminService.hasLifecycleActiveOrders(instrumentId), () -> "订单尚未完成到期清理: " + instrumentId);
         if (eventPublisher != null) {
             eventPublisher.publishEvent(new InstrumentLifecycleDrainEvent(InstrumentLifecycleDrainEvent.CURRENT_SCHEMA_VERSION,
                     instrumentId, event.changeId(), properties.getProductLine(), InstrumentLifecycleDrainComponent.ORDER, Instant.now()));

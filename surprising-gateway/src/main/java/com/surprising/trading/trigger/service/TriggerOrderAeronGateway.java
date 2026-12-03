@@ -17,12 +17,12 @@ public final class TriggerOrderAeronGateway {
     public TriggerOrderAeronGateway(AeronClientPool clients) { this.clients = Objects.requireNonNull(clients, "clients"); }
     public CoreResponse command(CoreMessageType type, UUID id, long userId, byte[] payload) {
         CoreResponse response = clients.command(type, id, userId, payload);
-        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, response.resultCode().name());
+        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> response.resultCode().name());
         return response;
     }
     public CompletionStage<CoreResponse> commandAsync(CoreMessageType type, UUID id, long userId, byte[] payload) {
         return clients.commandAsync(type, id, userId, payload).thenApply(response -> {
-            Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, response.resultCode().name());
+            Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> response.resultCode().name());
             return response;
         });
     }

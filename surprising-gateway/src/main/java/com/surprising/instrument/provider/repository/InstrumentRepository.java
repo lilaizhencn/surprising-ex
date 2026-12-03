@@ -117,7 +117,7 @@ public class InstrumentRepository {
         if (type != null) { sql.append(" AND i.instrument_type = ?"); args.add(type.name()); }
         if (status != null) { sql.append(" AND i.status = ?"); args.add(status.name()); }
     }
-    private static String enumName(Enum<?> value) { return value == null ? null : value.name(); }
+    private static String enumName(Enum<?> value) { return Guards.enumName(value); }
     private static Timestamp ts(Instant value) { return value == null ? null : Timestamp.from(value); }
     private static InstrumentResponse toResponse(ResultSet rs) throws SQLException {
         return new InstrumentResponse(rs.getInt("instrument_id"), rs.getInt("base_asset_id"), rs.getInt("quote_asset_id"),

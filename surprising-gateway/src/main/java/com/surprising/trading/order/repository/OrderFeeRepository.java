@@ -52,7 +52,7 @@ public class OrderFeeRepository {
     public FeeScheduleQueryResponse querySchedulesPage(ProductLine productLine, long userId, String instrumentId, FeeScheduleStatus status, FeeSchedulePageQuery query) {
         Guards.requireNonNull(productLine, "productLine is required");
         int limit = query.limit();
-        String statusName = status == null ? null : status.name();
+        String statusName = Guards.enumName(status);
         String col = switch (query.order()) {
             case UPDATED_DESC, UPDATED_ASC -> "updated_at";
             case CREATED_DESC, CREATED_ASC -> "created_at";

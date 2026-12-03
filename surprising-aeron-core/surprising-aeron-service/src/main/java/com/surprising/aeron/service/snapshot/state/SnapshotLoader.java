@@ -108,7 +108,7 @@ public final class SnapshotLoader {
             ClientOrderKey key = entry.getKey();
             long clientKey = identities.clientKey(key.userId(), key.clientOrderId());
             Long projectedOrderId = accountBook.orderIdByClient(key.userId(), clientKey);
-            CoreGuards.rejectStateIf(!Long.valueOf(entry.getValue()).equals(projectedOrderId), "runtime client order projection mismatch: " + key);
+            if (!Long.valueOf(entry.getValue()).equals(projectedOrderId)) throw new IllegalStateException("runtime client order projection mismatch: " + key);
         }
     }
     public static Order toRuntimeOrder(CoreOrderState order, IdIndex identities, CoreInstrument instrument) {
@@ -128,7 +128,7 @@ public final class SnapshotLoader {
     }
     private static CoreInstrument requireInstrument(TradingCoreState source, String instrumentId) {
         CoreInstrument instrument = source.instruments().get(InstrumentId.requireValid(instrumentId));
-        CoreGuards.rejectStateIf(instrument == null, "instrument is not registered: " + instrumentId);
+        if (instrument == null) throw new IllegalStateException("instrument is not registered: " + instrumentId);
         return instrument;
     }
 }

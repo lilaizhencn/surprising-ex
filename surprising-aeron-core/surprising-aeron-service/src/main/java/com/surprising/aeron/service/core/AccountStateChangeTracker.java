@@ -100,7 +100,7 @@ final class AccountStateChangeTracker {
     }
     void changedOrder(long orderId) {
         if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
-            CoreGuards.rejectStateIf(!book.changedOrders.containsKey(orderId), "order change requires a collected Lane receipt: " + orderId);
+            if (!book.changedOrders.containsKey(orderId)) throw new IllegalStateException("order change requires a collected Lane receipt: " + orderId);
             return;
         }
         changedOrder(orderId, book.order(orderId));
@@ -112,7 +112,7 @@ final class AccountStateChangeTracker {
     }
     void changedPosition(long positionKey) {
         if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
-            CoreGuards.rejectStateIf(!book.changedPositions.containsKey(positionKey), "position change requires a collected Lane receipt: " + positionKey);
+            if (!book.changedPositions.containsKey(positionKey)) throw new IllegalStateException("position change requires a collected Lane receipt: " + positionKey);
             return;
         }
         changedPosition(positionKey, book.position(positionKey));

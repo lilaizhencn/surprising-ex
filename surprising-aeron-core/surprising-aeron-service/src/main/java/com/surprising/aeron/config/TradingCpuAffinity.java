@@ -53,7 +53,7 @@ public final class TradingCpuAffinity {
         selected.set(cpus[index]);
         try {
             Affinity.setAffinity(selected);
-            CoreGuards.rejectStateIf(!selected.equals(Affinity.getAffinity()), role + " CPU affinity was not applied: " + selected);
+            if (!selected.equals(Affinity.getAffinity())) throw new IllegalStateException(role + " CPU affinity was not applied: " + selected);
         } catch (RuntimeException | Error failure) {
             try { Affinity.setAffinity(previous); }
             catch (RuntimeException | Error restoreFailure) { failure.addSuppressed(restoreFailure); }
@@ -71,7 +71,7 @@ public final class TradingCpuAffinity {
     }
     static void validateAllowedCpus(int[] cpus, BitSet allowed) {
         for (int cpu : cpus)
-            CoreGuards.rejectIf(!allowed.get(cpu), "trading CPU " + cpu + " is outside allowed mask " + allowed);
+            if (!allowed.get(cpu)) throw new IllegalArgumentException("trading CPU " + cpu + " is outside allowed mask " + allowed);
     }
     private static boolean isMac() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac"); }
     private static void requireLinux() {

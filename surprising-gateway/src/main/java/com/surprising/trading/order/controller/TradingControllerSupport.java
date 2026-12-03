@@ -60,7 +60,7 @@ public final class TradingControllerSupport {
     public static String normalizeOptionalSymbol(String instrumentId) {
         if (Guards.isBlank(instrumentId)) { return null; }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
     public static ActiveOrderPageQuery activePage(int limit, String cursor) {

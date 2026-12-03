@@ -133,7 +133,7 @@ public class AeronOrderProjectionRepository {
         requireLimit(limit);
         if (minimumOrderId != null) requirePositive(minimumOrderId, "orderId");
         Guards.rejectIf(startTimeMillis != null && startTimeMillis < 0, "startTime must be non-negative");
-        if (endTimeMillis != null && endTimeMillis < 0) throw new IllegalArgumentException("endTime must be non-negative");
+        Guards.rejectIf(endTimeMillis != null && endTimeMillis < 0, "endTime must be non-negative");
         Guards.rejectIf(startTimeMillis != null && endTimeMillis != null && startTimeMillis > endTimeMillis, "startTime must not be after endTime");
         return execute(productLine, minExportSequence, Query.history(userId, instrumentId, minimumOrderId, startTimeMillis, endTimeMillis, decodeCursor(cursor), limit, status));
     }
@@ -145,7 +145,7 @@ public class AeronOrderProjectionRepository {
     }
     private ProjectionReadResult execute(ProductLine productLine, Long minExportSequence, Query query) {
         Guards.requireNonNull(productLine, "productLine is required");
-        long required = minExportSequence == null ? 0L : minExportSequence;
+        long required = Guards.orElse(minExportSequence, 0L);
         Guards.rejectIf(required < 0L, "minExportSequence must not be negative");
         ProjectionReadResult readiness = minExportSequence == null ? ProjectionReadResult.ok(List.of(), null, false, 0L, 0L)
                 : watermarkWaiter.await(productLine, required, ProjectionWatermarkWaiter.DEFAULT_MAX_WAIT_MS);

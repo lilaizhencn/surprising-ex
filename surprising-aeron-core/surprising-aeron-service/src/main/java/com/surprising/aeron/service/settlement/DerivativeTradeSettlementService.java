@@ -173,9 +173,9 @@ public final class DerivativeTradeSettlementService {
         CoreGuards.rejectStateIf(fillQuantitySteps > order.remainingQuantitySteps(), "fill exceeds runtime order remaining quantity");
         OrderFundsReservation reservation = lane.reservation(order.orderId());
         AccountBalance balance = accountBook.balance(lane, order.userId(), settleAssetId);
-        CoreGuards.rejectStateIf(reservation == null || balance == null || reservation.userId() != order.userId() || reservation.assetId() != settleAssetId, "runtime fill entities are missing: " + order.orderId());
+        if (reservation == null || balance == null || reservation.userId() != order.userId() || reservation.assetId() != settleAssetId) throw new IllegalStateException("runtime fill entities are missing: " + order.orderId());
         Position current = lane.position(positionKey);
-        CoreGuards.rejectStateIf(current != null && current.userId() != order.userId(), "runtime position owner mismatch: " + positionKey);
+        if (current != null && current.userId() != order.userId()) throw new IllegalStateException("runtime position owner mismatch: " + positionKey);
         MarkPrice riskMark = accountBook.markPrice(lane, order.symbolId());
         if (instrument.contractType().isOption()) OptionTradingRules.requireRiskMark(riskMark);
         accountBook.requireLaneAccess(lane, order.userId());
@@ -258,7 +258,7 @@ public final class DerivativeTradeSettlementService {
         CoreGuards.rejectStateIf(cursor.originalOrder != null, "perpetual fill cursor is still active");
         AccountBalance balance = accountBook.balance(lane, order.userId(), assetId);
         OrderFundsReservation reservation = lane.reservation(order.orderId());
-        CoreGuards.rejectStateIf(balance == null || reservation == null || reservation.userId() != order.userId() || reservation.assetId() != assetId, "runtime fill entities are missing: " + order.orderId());
+        if (balance == null || reservation == null || reservation.userId() != order.userId() || reservation.assetId() != assetId) throw new IllegalStateException("runtime fill entities are missing: " + order.orderId());
         MarkPrice mark = accountBook.markPrice(lane, order.symbolId());
         if (instrument.contractType().isOption()) OptionTradingRules.requireRiskMark(mark);
         cursor.reset(instrument, order, reservation, lane.position(positionKey), balance.availableUnits(), balance.lockedUnits(), assetId, mark);

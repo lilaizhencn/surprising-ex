@@ -35,7 +35,7 @@ public final class ComplianceValidation {
     public static String providerReference(String provider, String value) {
         String normalized = blankToNull(value);
         Guards.rejectIf(THIRD_PARTY_PROVIDERS.contains(provider) && normalized == null, "providerReference is required for third-party KYC");
-        if (normalized != null && normalized.length() > 240) throw new IllegalArgumentException("providerReference is too long");
+        Guards.rejectIf(normalized != null && normalized.length() > 240, "providerReference is too long");
         return normalized;
     }
     public static String country(String value) {
@@ -51,7 +51,7 @@ public final class ComplianceValidation {
         return normalized;
     }
     public static int riskScore(Integer value) {
-        int score = value == null ? 0 : value;
+        int score = Guards.orElse(value, 0);
         Guards.rejectIf(score < 0 || score > 100, "riskScore must be between 0 and 100");
         return score;
     }

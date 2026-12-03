@@ -18,18 +18,18 @@ public class RiskAeronGateway {
     public RiskAeronGateway(AeronClientPool clients) { this.clients = clients; }
     public List<CoreRiskSnapshotView> riskState(long userId) {
         var response = query(CoreMessageType.RISK_STATE_QUERY, userId);
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron risk state query failed");
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> response.resultCode() + ": Aeron risk state query failed");
         return CoreRiskQueryCodec.decode(response.data());
     }
     public CoreUserStateView userState(long userId) {
         var response = query(CoreMessageType.USER_STATE_QUERY, userId);
         if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) { return null; }
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron user state query failed");
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> response.resultCode() + ": Aeron user state query failed");
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
     public CoreRiskScanControlView riskScanControl() {
         var response = query(CoreMessageType.RISK_SCAN_CONTROL_QUERY, 0);
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron risk scan control query failed");
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> response.resultCode() + ": Aeron risk scan control query failed");
         return CoreRiskScanControlCodec.decodeView(response.data());
     }
     public CoreRiskScanControlView updateRiskScanControl(UpdateRiskScanControlCommand command) {
@@ -38,7 +38,7 @@ public class RiskAeronGateway {
         if (response.commandStatus() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.STALE_RISK_SCAN_CONTROL_VERSION) {
             throw new RiskScanControlConflictException("risk scan control version is stale");
         }
-        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && response.commandStatus() != ResponseStatus.DUPLICATE, response.resultCode() + ": Aeron risk scan control update failed");
+        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && response.commandStatus() != ResponseStatus.DUPLICATE, () -> response.resultCode() + ": Aeron risk scan control update failed");
         return CoreRiskScanControlCodec.decodeView(response.data());
     }
     private CoreResponse query(CoreMessageType type, long userId) {

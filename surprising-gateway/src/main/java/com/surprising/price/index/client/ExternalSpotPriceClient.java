@@ -54,7 +54,7 @@ public class ExternalSpotPriceClient {
     }
     public BigDecimal fetchTickerPrice(String baseUrl, String path, String parser) throws Exception {
         HttpResponse<String> response = sendGet(baseUrl + path);
-        Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, "ticker http status " + response.statusCode());
+        Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "ticker http status " + response.statusCode());
         ParsedTicker ticker = ExternalSpotTickerParser.parseTicker(parser, objectMapper.readTree(response.body()), properties.getCalculation().getScale());
         return ticker.price();
     }
@@ -119,7 +119,7 @@ public class ExternalSpotPriceClient {
         String quote = normalizedCurrency(source.getQuoteCurrency());
         String targetQuote = normalizedCurrency(source.getTargetQuoteCurrency());
         if (quote.equals(targetQuote)) { return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), BigDecimal.ONE, null); }
-        Guards.rejectIf(!"USD".equals(quote) || !"USDT".equals(targetQuote), "Unsupported quote conversion: " + quote + " -> " + targetQuote);
+        Guards.rejectIf(!"USD".equals(quote) || !"USDT".equals(targetQuote), () -> "Unsupported quote conversion: " + quote + " -> " + targetQuote);
         try {
             BigDecimal rate = fetchConversionRate(source);
             return new ConvertedTicker(applyConversion(ticker.price(), rate, source), applyConversion(ticker.bidPrice(), rate, source),

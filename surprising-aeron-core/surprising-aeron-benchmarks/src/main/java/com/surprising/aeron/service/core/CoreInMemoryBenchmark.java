@@ -57,11 +57,11 @@ public final class CoreInMemoryBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             initial = state.directCommand.poll();
-            CoreGuards.rejectStateIf(System.nanoTime() >= directDeadline, "direct command timed out: " + type);
+            CoreGuards.rejectStateIf(System.nanoTime() >= directDeadline, () -> "direct command timed out: " + type);
             if (initial == null) Thread.onSpinWait();
         }
         ResponseStatus status = initial.status();
-        CoreGuards.rejectStateIf(status != ResponseStatus.APPLIED && status != ResponseStatus.OK, "benchmark command rejected type=" + type);
+        CoreGuards.rejectStateIf(status != ResponseStatus.APPLIED && status != ResponseStatus.OK, () -> "benchmark command rejected type=" + type);
         while (state.pendingMatching().size() > pendingBefore) {
             long sequence = state.pendingMatching().firstSequence();
             long deadline = System.nanoTime() + 30_000_000_000L;

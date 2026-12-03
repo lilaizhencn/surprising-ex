@@ -125,7 +125,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         CoreGuards.rejectIf(target == null, "place admission target is required");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         while (!completed) {
-            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "timed out waiting for place admission sequence=" + coreSequence + " lane=" + laneId);
+            if (System.nanoTime() >= deadline) throw new IllegalStateException("timed out waiting for place admission sequence=" + coreSequence + " lane=" + laneId);
             Thread.onSpinWait();
             CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "place admission wait was interrupted");
         }

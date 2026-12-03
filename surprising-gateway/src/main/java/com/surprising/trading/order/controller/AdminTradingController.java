@@ -114,7 +114,7 @@ public class AdminTradingController {
         return TradingControllerSupport.call(() -> {
             ProductLine productLine = TradingControllerSupport.productLine(queryProductLine, headerProductLine);
             Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
-            if (triggerOrderId != null && triggerOrderId <= 0) throw new IllegalArgumentException("triggerOrderId must be positive");
+            Guards.rejectIf(triggerOrderId != null && triggerOrderId <= 0, "triggerOrderId must be positive");
             Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
             String instrument = Guards.isBlank(instrumentId) ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
             if (instrument != null) InstrumentIds.parse(instrument);

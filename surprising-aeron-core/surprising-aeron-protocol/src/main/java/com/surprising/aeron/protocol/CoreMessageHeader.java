@@ -87,7 +87,7 @@ public final class CoreMessageHeader {
     }
     public static CoreMessageHeader command(CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
             CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
-        CoreGuards.rejectIf(messageType.kind() != WireMessageKind.COMMAND, "not a command type: " + messageType);
+        if (messageType.kind() != WireMessageKind.COMMAND) throw new IllegalArgumentException("not a command type: " + messageType);
         return new CoreMessageHeader(CoreProtocol.SCHEMA_VERSION, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
     public static CoreMessageHeader command(CoreMessageType messageType, UUID commandId, ProductLine productLine, CommandSource source,
@@ -100,7 +100,7 @@ public final class CoreMessageHeader {
     }
     public static CoreMessageHeader query(CoreMessageType messageType, long queryIdMsb, long queryIdLsb, ProductLine productLine,
             CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
-        CoreGuards.rejectIf(messageType.kind() != WireMessageKind.QUERY, "not a query type: " + messageType);
+        if (messageType.kind() != WireMessageKind.QUERY) throw new IllegalArgumentException("not a query type: " + messageType);
         return new CoreMessageHeader(CoreProtocol.SCHEMA_VERSION, messageType, queryIdMsb, queryIdLsb, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
     public static CoreMessageHeader query(CoreMessageType messageType, UUID queryId, ProductLine productLine, CommandSource source,
@@ -109,7 +109,7 @@ public final class CoreMessageHeader {
         return query(messageType, queryId.getMostSignificantBits(), queryId.getLeastSignificantBits(), productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
     public CoreMessageHeader response(CoreMessageType responseType) {
-        CoreGuards.rejectIf(responseType.kind() != WireMessageKind.RESPONSE, "not a response type: " + responseType);
+        if (responseType.kind() != WireMessageKind.RESPONSE) throw new IllegalArgumentException("not a response type: " + responseType);
         return new CoreMessageHeader(schemaVersion, responseType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
     @Override public boolean equals(Object other) {

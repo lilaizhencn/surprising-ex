@@ -38,7 +38,7 @@ public class VeriffKycProvider implements KycProvider {
             HttpRequest req = HttpRequest.newBuilder(URI.create(veriff.getBaseUrl() + "/v1/sessions")).timeout(Duration.ofSeconds(15))
                     .header("X-AUTH-CLIENT", veriff.getApiKey()).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
             HttpResponse<byte[]> response = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "Veriff returned HTTP " + response.statusCode());
+            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "Veriff returned HTTP " + response.statusCode());
             JsonNode root = mapper.readTree(response.body()).path("verification");
             String id = root.path("id").asString("");
             String url = root.path("url").asString("");

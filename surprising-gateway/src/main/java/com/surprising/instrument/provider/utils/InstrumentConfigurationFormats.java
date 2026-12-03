@@ -22,7 +22,7 @@ public final class InstrumentConfigurationFormats {
         requireChoices("supportedOrderTypes", request.supportedOrderTypes(), Set.of("LIMIT", "MARKET"));
         requireChoices("supportedTimeInForce", request.supportedTimeInForce(), Set.of("GTC", "IOC", "FOK", "GTX"));
         Guards.requireNonNull(request.instrumentType(), "instrumentType is required");
-        if (request.contractType() == null) throw new IllegalArgumentException("contractType is required");
+        Guards.rejectIf(request.contractType() == null, "contractType is required");
         if (request.instrumentType() == InstrumentType.OPTION && Guards.hasText(request.underlyingInstrumentId()))
             com.surprising.product.api.utils.InstrumentIds.parse(request.underlyingInstrumentId());
         if (request.indexSources() != null) {
@@ -57,7 +57,7 @@ public final class InstrumentConfigurationFormats {
         Guards.requireNonBlank(source.source(), "index source name is required");
     }
     private static void requireParser(String parser) {
-        Guards.rejectIf(parser == null || !Set.of("BINANCE_BOOK_TICKER", "OKX_TICKER", "OKX_INDEX_TICKER", "BYBIT_TICKER", "COINBASE_TICKER", "KRAKEN_TICKER", "OPTION_RISK_TICKER").contains(parser), "unsupported index source parser: " + parser);
+        Guards.rejectIf(parser == null || !Set.of("BINANCE_BOOK_TICKER", "OKX_TICKER", "OKX_INDEX_TICKER", "BYBIT_TICKER", "COINBASE_TICKER", "KRAKEN_TICKER", "OPTION_RISK_TICKER").contains(parser), () -> "unsupported index source parser: " + parser);
     }
     private static void requirePrecision(String name, int value) { Guards.rejectIf(value < 0 || value > 18, name + " must be in [0,18]"); }
     private static void requireChoices(String name, List<String> values, Set<String> allowed) {

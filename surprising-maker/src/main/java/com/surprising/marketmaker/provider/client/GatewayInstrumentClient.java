@@ -53,7 +53,7 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         if (Guards.hasText(internalToken)) { request.header("X-Internal-Service-Token", internalToken); }
         try {
             HttpResponse<byte[]> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
-            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "Instrument RPC failed status=" + response.statusCode() + " path=" + path);
+            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "Instrument RPC failed status=" + response.statusCode() + " path=" + path);
             return objectMapper.readValue(response.body(), type);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

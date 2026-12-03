@@ -41,7 +41,7 @@ public class AeronAlgoOrderStore {
     }
     public CoreAlgoOrderView get(long userId, long id) {
         CoreAlgoOrderView value = aeron.algoOrder(userId, id);
-        Guards.rejectStateIf(value == null, "算法单不存在: " + id);
+        Guards.rejectStateIf(value == null, () -> "算法单不存在: " + id);
         return value;
     }
     /** Internal trading recovery; the immutable child key makes an unknown placement discoverable. */

@@ -37,7 +37,7 @@ public class ProjectionWatermarkWaiter {
     }
     ProjectionReadResult await(ProductLine productLine, long requiredExportSequence, int maxWaitMs) {
         Guards.requireNonNull(productLine, "productLine is required");
-        if (requiredExportSequence < 0) throw new IllegalArgumentException("requiredExportSequence must not be negative");
+        Guards.rejectIf(requiredExportSequence < 0, "requiredExportSequence must not be negative");
         Guards.rejectIf(maxWaitMs < 0 || maxWaitMs > DEFAULT_MAX_WAIT_MS, "maxWaitMs must be in [0, 2000]");
         long observed = observed(productLine);
         if (observed < requiredExportSequence && maxWaitMs > 0) {
@@ -59,6 +59,6 @@ public class ProjectionWatermarkWaiter {
     long observed(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
         Long value = jdbcTemplate.queryForObject(WATERMARK_SQL, Long.class, productLine.name());
-        return value == null ? 0L : value;
+        return Guards.orElse(value, 0L);
     }
 }

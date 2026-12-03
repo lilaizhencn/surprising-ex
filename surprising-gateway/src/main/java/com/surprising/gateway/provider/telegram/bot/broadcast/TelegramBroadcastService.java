@@ -30,7 +30,7 @@ public class TelegramBroadcastService {
     @Transactional public BroadcastView create(long adminUserId, String html) {
         String body = TelegramHtml.toTelegram(html);
         Guards.rejectIf(body.isBlank(), "通知正文不能为空");
-        if (body.length() > TelegramHtml.MAX_LENGTH) throw new IllegalArgumentException("通知超过 Telegram 单条 4096 字符上限");
+        Guards.rejectIf(body.length() > TelegramHtml.MAX_LENGTH, "通知超过 Telegram 单条 4096 字符上限");
         long id = broadcasts.insert(adminUserId, body);
         broadcasts.seedCounts(id, broadcasts.copyRecipients(id));
         return view(broadcasts.require(id));

@@ -365,7 +365,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
             }
         }
-        CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "committed delivery read failed: " + response.resultCode());
+        if (response.status() != ResponseStatus.OK) throw new IllegalStateException("committed delivery read failed: " + response.resultCode());
         state.assertClusterCallbackComplete();
         return response;
     }

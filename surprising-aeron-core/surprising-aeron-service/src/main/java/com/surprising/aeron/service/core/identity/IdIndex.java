@@ -168,7 +168,7 @@ public final class IdIndex {
     public String asset(int assetId) {
         String[] current = assets;
         String asset = assetId < 0 || assetId >= current.length ? null : current[assetId];
-        CoreGuards.rejectIf(asset == null, "unknown runtime asset id: " + assetId);
+        if (asset == null) throw new IllegalArgumentException("unknown runtime asset id: " + assetId);
         return asset;
     }
     public int symbolId(String instrumentId) { return symbolId(com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)); }
@@ -190,7 +190,7 @@ public final class IdIndex {
     public String instrumentId(int symbolId) {
         String[] current = symbols;
         String instrumentId = symbolId < 0 || symbolId >= current.length ? null : current[symbolId];
-        CoreGuards.rejectIf(instrumentId == null, "unknown runtime instrumentId id: " + symbolId);
+        if (instrumentId == null) throw new IllegalArgumentException("unknown runtime instrumentId id: " + symbolId);
         return instrumentId;
     }
     public long clientKey(long userId, String clientOrderId) {
@@ -382,13 +382,13 @@ public final class IdIndex {
     public String positionKey(long userId, long positionKey) {
         PositionEntry entry = positionEntry(positionKey);
         PositionIdentity identity = entry == null ? null : entry.identity;
-        CoreGuards.rejectIf(identity == null || identity.userId() != userId, "unknown runtime position key: " + userId + '/' + positionKey);
+        if (identity == null || identity.userId() != userId) throw new IllegalArgumentException("unknown runtime position key: " + userId + '/' + positionKey);
         return identity.positionKey();
     }
     public PositionIdentity positionIdentity(long positionKey) {
         PositionEntry entry = positionEntry(positionKey);
         PositionIdentity identity = entry == null ? null : entry.identity;
-        CoreGuards.rejectIf(identity == null, "unknown runtime position key: " + positionKey);
+        if (identity == null) throw new IllegalArgumentException("unknown runtime position key: " + positionKey);
         return identity;
     }
     public int clientIdentityCount() {

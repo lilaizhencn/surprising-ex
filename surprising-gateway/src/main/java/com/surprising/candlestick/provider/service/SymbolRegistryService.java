@@ -32,7 +32,7 @@ public class SymbolRegistryService {
     /** 从当前合约 JVM 快照重建 K 线交易对注册表。 */
     public void refresh() {
         var productLine = properties.getProductLine();
-        Guards.rejectStateIf(!snapshotCache.initialized(productLine), "K 线合约 JVM 快照尚未就绪: " + productLine);
+        Guards.rejectStateIf(!snapshotCache.initialized(productLine), () -> "K 线合约 JVM 快照尚未就绪: " + productLine);
         enabledSymbols = snapshotCache.current(productLine).stream().filter(instrument -> instrument.status() == InstrumentStatus.PRE_TRADING
                         || instrument.status() == InstrumentStatus.TRADING || instrument.status() == InstrumentStatus.HALT
                         // Settling reductions and closed-contract replay are committed trades.

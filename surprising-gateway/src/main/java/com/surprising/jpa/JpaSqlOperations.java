@@ -322,7 +322,7 @@ public class JpaSqlOperations {
             };
         }
     };
-    @SuppressWarnings("unchecked") public static Instant toInstant(Timestamp ts) { return ts == null ? null : ts.toInstant(); }
+    public static Instant toInstant(Timestamp ts) { return ts == null ? null : ts.toInstant(); }
     public static Instant toInstant(ResultSet rs, String column) throws SQLException { return toInstant(rs.getTimestamp(column)); }
     public static Long getNullableLong(ResultSet rs, String column) throws SQLException {
         Object val = rs.getObject(column);
@@ -398,7 +398,7 @@ public class JpaSqlOperations {
                 int end = start;
                 while (end < sql.length() && (Character.isJavaIdentifierPart(sql.charAt(end)) || sql.charAt(end) == '_')) { end++; }
                 String name = sql.substring(start, end);
-                Guards.rejectIf(params == null || !params.containsKey(name), "Missing named SQL parameter: " + name);
+                Guards.rejectIf(params == null || !params.containsKey(name), () -> "Missing named SQL parameter: " + name);
                 Object value = params.get(name);
                 if (value instanceof Collection<?> col) {
                     if (col.isEmpty()) {

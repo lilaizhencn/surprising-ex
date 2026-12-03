@@ -201,8 +201,8 @@ public final class TradingCoreOwner {
         return true;
     }
     private void checkProgressDeadline() {
-        CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "asynchronous command progress interrupted: " + stalledCommandDiagnostics());
-        CoreGuards.rejectStateIf((deadlineCheckCounter++ & DEADLINE_CHECK_MASK) == 0 && System.nanoTime() - commandPipeline.progressDeadline() >= 0, "asynchronous command progress timed out: " + stalledCommandDiagnostics());
+        if (Thread.currentThread().isInterrupted()) throw new IllegalStateException("asynchronous command progress interrupted: " + stalledCommandDiagnostics());
+        if ((deadlineCheckCounter++ & DEADLINE_CHECK_MASK) == 0 && System.nanoTime() - commandPipeline.progressDeadline() >= 0) throw new IllegalStateException("asynchronous command progress timed out: " + stalledCommandDiagnostics());
     }
     String stalledCommandDiagnostics() {
         var window = commandPipeline.commandWindow();

@@ -20,7 +20,7 @@ public record PerpetualAccountStateUpdatedEvent(int schemaVersion, long eventId,
         List<OrderLock> orderLocks, PositionMode positionMode, Instant eventTime) {
     public static final int CURRENT_SCHEMA_VERSION = 1;
     public PerpetualAccountStateUpdatedEvent {
-        Guards.rejectIf(schemaVersion != CURRENT_SCHEMA_VERSION, "unsupported account state schemaVersion: " + schemaVersion);
+        if (schemaVersion != CURRENT_SCHEMA_VERSION) throw new IllegalArgumentException("unsupported account state schemaVersion: " + schemaVersion);
         Guards.rejectIf(eventId <= 0L || accountRevision <= 0L, "eventId and accountRevision must be positive");
         Guards.rejectIf(productLine == null, "productLine is required");
         Guards.rejectIf(userId <= 0L, "userId must be positive");
@@ -29,7 +29,7 @@ public record PerpetualAccountStateUpdatedEvent(int schemaVersion, long eventId,
         try {
             accountTypeValue = AccountType.valueOf(accountType);
         } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("unsupported accountType: " + accountType, ex); }
-        Guards.rejectIf(accountTypeValue.productLine().orElse(null) != productLine, "accountType 与 productLine 不匹配: " + accountType + " / " + productLine);
+        if (accountTypeValue.productLine().orElse(null) != productLine) throw new IllegalArgumentException("accountType 与 productLine 不匹配: " + accountType + " / " + productLine);
         balances = copyRequired(balances, "balances");
         deficits = copyRequired(deficits, "deficits");
         positions = copyRequired(positions, "positions");
@@ -81,11 +81,11 @@ public record PerpetualAccountStateUpdatedEvent(int schemaVersion, long eventId,
         }
     }
     private static <T> List<T> copyRequired(List<T> values, String field) {
-        Guards.rejectIf(values == null, field + " is required");
+        if (values == null) throw new IllegalArgumentException(field + " is required");
         return List.copyOf(values);
     }
     private static String requireText(String value, String field) {
-        Guards.rejectIf(value == null || value.isBlank(), field + " is required");
+        if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " is required");
         return value.trim().toUpperCase();
     }
     private static String normalizeAsset(String value) {
@@ -97,7 +97,7 @@ public record PerpetualAccountStateUpdatedEvent(int schemaVersion, long eventId,
     }
     private static String normalizeSymbol(String value) {
         String normalized = requireText(value, "instrumentId");
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
+        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) throw new IllegalArgumentException("invalid instrumentId: " + value);
         return normalized;
     }
 }

@@ -34,7 +34,7 @@ public final class CorePerpetualEndToEndBenchmark {
     public static BaselineResult measure(int cycles, int warmupCycles) { return measure(cycles, warmupCycles, DEFAULT_MAKER_DEPTH); }
     public static BaselineResult measure(int cycles, int warmupCycles, int makerDepth) {
         CoreGuards.rejectIf(cycles <= 0 || warmupCycles <= 0, "benchmark counts must be positive");
-        CoreGuards.rejectIf(makerDepth <= 0 || makerDepth > MAX_MAKER_DEPTH, "maker depth must be in [1, " + MAX_MAKER_DEPTH + "]");
+        CoreGuards.rejectIf(makerDepth <= 0 || makerDepth > MAX_MAKER_DEPTH, () -> "maker depth must be in [1, " + MAX_MAKER_DEPTH + "]");
         try (TradingCore state = new TradingCore(ProductLine.LINEAR_PERPETUAL)) {
             Sequences sequences = new Sequences();
             setup(state, sequences);
@@ -84,7 +84,7 @@ public final class CorePerpetualEndToEndBenchmark {
     private static Completion placeAndComplete(TradingCore state, Sequences sequences, long userId, CoreOrderSide side, CoreTimeInForce timeInForce, long quantity) {
         long orderId = sequences.orderId++;
         CoreResponse accepted = apply(state, sequences, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, userId, TradingCommandCodec.encodePlaceOrder(order(orderId, side, timeInForce, quantity)));
-        CoreGuards.rejectStateIf(accepted.status() != ResponseStatus.OK, "place order was not accepted: " + accepted.status());
+        CoreGuards.rejectStateIf(accepted.status() != ResponseStatus.OK, () -> "place order was not accepted: " + accepted.status());
         long sequence = state.pendingMatching().firstSequence();
         CoreGuards.rejectStateIf(sequence == 0, "matching was not queued");
         OrderMatchingResult matching = BenchmarkMatchingAwait.awaitMatchingResult(state, sequence, 30_000_000_000L);
@@ -123,11 +123,11 @@ public final class CorePerpetualEndToEndBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             response = state.directCommand.poll();
-            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "direct command timed out: " + type);
+            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, () -> "direct command timed out: " + type);
             if (response == null) Thread.onSpinWait();
         }
-        CoreGuards.rejectStateIf(response == null, "command has no response: " + type);
-        CoreGuards.rejectStateIf(response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK, "command rejected type=" + type + " status=" + response.status());
+        CoreGuards.rejectStateIf(response == null, () -> "command has no response: " + type);
+        if (response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK) throw new IllegalStateException("command rejected type=" + type + " status=" + response.status());
         return response;
     }
     private static PlaceOrderCommand order(long orderId, CoreOrderSide side, CoreTimeInForce timeInForce, long quantity) {

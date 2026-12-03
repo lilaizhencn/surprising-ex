@@ -59,7 +59,7 @@ public class AccountQueryService {
         ProductLineConfiguration.requireSame(current, productLine, "account.product-line");
     }
     private void requireProductAccount(AccountType accountType) {
-        Guards.rejectIf(accountType == null || accountType == AccountType.FUNDING || accountType.productLine().isEmpty(), "产品账户类型无效: " + accountType);
+        Guards.rejectIf(accountType == null || accountType == AccountType.FUNDING || accountType.productLine().isEmpty(), () -> "产品账户类型无效: " + accountType);
         requireCurrentProduct(accountType.productLine().orElseThrow());
     }
 }

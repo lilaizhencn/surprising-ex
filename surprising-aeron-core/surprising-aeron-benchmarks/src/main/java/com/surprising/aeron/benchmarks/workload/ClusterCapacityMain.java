@@ -365,7 +365,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     }
                     return commandAsync(batch ? CoreMessageType.PLACE_ORDER_BATCH : CoreMessageType.PLACE_ORDER, stableId("stream:" + firstOrderId), user, payload);
                 }, (response, nanos) -> {
-                    CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "stream command rejected " + response.resultCode());
+                    CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> "stream command rejected " + response.resultCode());
                     long fills = workload == Workload.MATCH_BATCH_STREAM ? batchStreamFillCount(TradingOrderBatchCodec.decodeResult(response.data()), firstOrderId, ordersPerRequest)
                             : streamFillCount(com.surprising.aeron.protocol.CoreCommandResultCodec.decode(response.data()), firstOrderId);
                     for (int item = 0; item < ordersPerRequest; item++) record(response, nanos, measured);
@@ -403,12 +403,12 @@ public final class ClusterCapacityMain implements AutoCloseable {
         for (int index = 0; index < expectedCount; index++) {
             var item = result.items().get(index);
             var order = item.order();
-            CoreGuards.rejectStateIf(item.index() != index || item.orderId() != firstOrderId + index || item.status() != ResponseStatus.APPLIED, "invalid batch stream item expectedId=" + (firstOrderId + index) + " actual=" + item);
+            if (item.index() != index || item.orderId() != firstOrderId + index || item.status() != ResponseStatus.APPLIED) throw new IllegalStateException("invalid batch stream item expectedId=" + (firstOrderId + index) + " actual=" + item);
             // Batch responses retain actual execution events. Filled orders may already be
             // removed from the active order index, so their optional order view can be null.
             long executed = 0;
             for (var execution : item.executions()) {
-                CoreGuards.rejectStateIf(execution.takerOrderId() != item.orderId() || execution.priceTicks() != PRICE_TICKS || execution.quantitySteps() != QUANTITY_STEPS, "unexpected batch stream execution " + execution);
+                CoreGuards.rejectStateIf(execution.takerOrderId() != item.orderId() || execution.priceTicks() != PRICE_TICKS || execution.quantitySteps() != QUANTITY_STEPS, () -> "unexpected batch stream execution " + execution);
                 executed += execution.quantitySteps();
             }
             if (executed > QUANTITY_STEPS || (order == null && executed != QUANTITY_STEPS) || (order != null && (order.orderId() != item.orderId()
@@ -424,11 +424,11 @@ public final class ClusterCapacityMain implements AutoCloseable {
         if (CoreGuards.isBlank(encodedOrders)) return;
         for (String encodedOrder : encodedOrders.split(",")) {
             String[] fields = encodedOrder.trim().split(":");
-            CoreGuards.rejectIf(fields.length != 2, "invalid capacity cleanup order: " + encodedOrder);
+            CoreGuards.rejectIf(fields.length != 2, () -> "invalid capacity cleanup order: " + encodedOrder);
             long userId = Long.parseLong(fields[0]);
             long orderId = Long.parseLong(fields[1]);
             var response = clients.command(CoreMessageType.CANCEL_ORDER, stableId("cleanup:" + orderId), userId, TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(orderId)));
-            CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "capacity cleanup cancel rejected orderId=" + orderId + " status=" + response.commandStatus());
+            CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> "capacity cleanup cancel rejected orderId=" + orderId + " status=" + response.commandStatus());
         }
     }
     private void cancelCycle(int worker, boolean measured) {
@@ -468,11 +468,11 @@ public final class ClusterCapacityMain implements AutoCloseable {
         long started = System.nanoTime();
         if (measured) capacityMetrics.recordOffered();
         var response = clients.command(CoreMessageType.PLACE_ORDER, stableId("order:" + command.orderId()), userId, TradingCommandCodec.encodePlaceOrder(command));
-        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "capacity order rejected orderId=" + command.orderId() + " userId=" + userId + " status=" + response.commandStatus() + " result=" + response.resultCode());
+        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> "capacity order rejected orderId=" + command.orderId() + " userId=" + userId + " status=" + response.commandStatus() + " result=" + response.resultCode());
         record(response, System.nanoTime() - started, measured);
     }
     private void record(CoreResponse response, long latencyNanos, boolean measured) {
-        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "capacity command rejected status=" + response.commandStatus());
+        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> "capacity command rejected status=" + response.commandStatus());
         if (measured) { capacityMetrics.recordAccepted(); capacityMetrics.recordFinalized(latencyNanos); }
     }
     private void throttle() {
@@ -490,7 +490,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             long sequence = nextPriceSequence.incrementAndGet();
             return commandAsync(CoreMessageType.APPLY_MARK_PRICE, stableId("feed:" + seed + ':' + sequence), 1,
                     TradingCommandCodec.encodeApplyMarkPrice(new ApplyMarkPriceCommand(instrumentId, PRICE_TICKS, sequence, now), productLine)).thenAccept(response -> {
-                        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "mark rejected " + response.resultCode());
+                        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> "mark rejected " + response.resultCode());
                         if (measured) marketDataCommands.incrementAndGet();
                     });
         });
@@ -498,11 +498,11 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private void verifyFundsAndBook() {
         var book = OrderBookBootstrapLoader.load((type, payload) -> {
             var response = clients.query(type, stableId("book-query:" + java.util.Arrays.hashCode(payload)), 0, payload);
-            CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, type + " query failed: " + response.resultCode());
+            CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, () -> type + " query failed: " + response.resultCode());
             return response.data();
         });
         long unexpectedLevels = book.levels().stream().filter(level -> symbols.contains(level.instrumentId())).count();
-        CoreGuards.rejectStateIf(unexpectedLevels != 0, "capacity book is not empty symbols=" + symbols + " levels=" + unexpectedLevels);
+        CoreGuards.rejectStateIf(unexpectedLevels != 0, () -> "capacity book is not empty symbols=" + symbols + " levels=" + unexpectedLevels);
         long actual = 0;
         for (int pair = 0; pair < pairCount; pair++) {
             actual = Math.addExact(actual, economicFunds(firstUser(pair)));
@@ -510,12 +510,12 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
         long expectedMultiplier = productLine == ProductLine.SPOT ? 4L : 2L;
         long expected = Math.multiplyExact(Math.multiplyExact(FUNDING_UNITS, pairCount), expectedMultiplier);
-        CoreGuards.rejectStateIf(actual != expected, "capacity funds mismatch expected=" + expected + " actual=" + actual);
+        if (actual != expected) throw new IllegalStateException("capacity funds mismatch expected=" + expected + " actual=" + actual);
     }
     private void auditLaneMetrics(String phase) {
         CoreLaneMetricsView view = awaitDrainedTopology(() -> {
             var response = clients.query(CoreMessageType.LANE_METRICS_QUERY, stableId("lane-metrics:" + phase), 0, new byte[0]);
-            CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "Lane metrics query failed: " + response.resultCode());
+            CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "Lane metrics query failed: " + response.resultCode());
             return CoreLaneMetricsCodec.decode(response.data());
         }, positiveInt("surprising.aeron.matching-engines", 1), positiveInt("surprising.aeron.account-lanes", 2), TimeUnit.SECONDS.toNanos(30));
         log.info("actualLaneMetrics phase={} matchingEngines={} accountLanes={} matcherDispatchDepth={} " + "matchingCompletionDepth={} commandContextDepth={} accountQueueDepths={} "
@@ -566,7 +566,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
     private void applied(CoreMessageType type, long userId, byte[] payload, UUID commandId) {
         var response = commandAsync(type, commandId, userId, payload).join();
-        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, type + " rejected status=" + response.commandStatus());
+        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, () -> type + " rejected status=" + response.commandStatus());
     }
     private CompletableFuture<CoreResponse> commandAsync(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         peakRequests.accumulate(activeRequests.incrementAndGet());
@@ -677,22 +677,22 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private static UUID stableId(String value) { return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8)); }
     private static int positiveInt(String name, int defaultValue) {
         int value = Integer.parseInt(System.getProperty(name, Integer.toString(defaultValue)));
-        CoreGuards.rejectIf(value <= 0, name + " must be positive");
+        CoreGuards.rejectIf(value <= 0, () -> name + " must be positive");
         return value;
     }
     private static int nonNegativeInt(String name, int defaultValue) {
         int value = Integer.parseInt(System.getProperty(name, Integer.toString(defaultValue)));
-        CoreGuards.rejectIf(value < 0, name + " must be non-negative");
+        CoreGuards.rejectIf(value < 0, () -> name + " must be non-negative");
         return value;
     }
     private static long positiveLong(String name, long defaultValue) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(defaultValue)));
-        CoreGuards.rejectIf(value <= 0, name + " must be positive");
+        CoreGuards.rejectIf(value <= 0, () -> name + " must be positive");
         return value;
     }
     private static long nonNegativeLong(String name, long defaultValue) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(defaultValue)));
-        CoreGuards.rejectIf(value < 0, name + " must be non-negative");
+        CoreGuards.rejectIf(value < 0, () -> name + " must be non-negative");
         return value;
     }
     private enum Workload {

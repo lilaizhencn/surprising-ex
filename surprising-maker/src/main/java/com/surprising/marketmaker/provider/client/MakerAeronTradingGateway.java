@@ -56,7 +56,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         AeronClientPool pool = requirePool(productLine);
         byte[] payload = CoreStateQueryCodec.encodeOrderBookQuery(new CoreOrderBookQuery(instrumentId, depth));
         CoreResponse response = pool.query(CoreMessageType.BOOK_STATE_QUERY, UUID.randomUUID(), 0L, payload);
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron orderbook query failed: " + response.resultCode());
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "Aeron orderbook query failed: " + response.resultCode());
         CoreOrderBookView view = CoreStateQueryCodec.decodeOrderBookView(response.data());
         List<OrderBookLevel> bids = new ArrayList<>();
         List<OrderBookLevel> asks = new ArrayList<>();
@@ -77,7 +77,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         byte[] payload = CoreStateQueryCodec.encodeOpenOrdersQuery(new CoreOpenOrdersQuery(instrumentId, 0L, limit));
         CoreResponse response = pool.query(CoreMessageType.USER_OPEN_ORDERS_QUERY, UUID.randomUUID(), userId, payload);
         if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) { return List.of(); }
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron open orders query failed: " + response.resultCode());
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "Aeron open orders query failed: " + response.resultCode());
         CoreOpenOrdersView view = CoreStateQueryCodec.decodeOpenOrders(response.data());
         return view.orders().stream().map(MakerAeronTradingGateway::toOrderResponse).toList();
     }
@@ -85,7 +85,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         AeronClientPool pool = requirePool(productLine);
         CoreResponse response = pool.query(CoreMessageType.USER_STATE_QUERY, UUID.randomUUID(), userId, new byte[0]);
         if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) { return null; }
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron user state query failed: " + response.resultCode());
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "Aeron user state query failed: " + response.resultCode());
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
     public OrderCommandReceipt place(ProductLine productLine, PlaceOrderRequest request) {
@@ -166,7 +166,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     }
     private AeronClientPool requirePool(ProductLine productLine) {
         AeronClientPool pool = poolFor(productLine);
-        Guards.rejectStateIf(pool == null, "Aeron direct pool unavailable for " + productLine);
+        Guards.rejectStateIf(pool == null, () -> "Aeron direct pool unavailable for " + productLine);
         return pool;
     }
     private AeronClientPool poolFor(ProductLine productLine) {

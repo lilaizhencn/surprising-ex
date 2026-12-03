@@ -24,7 +24,7 @@ public class InstrumentSnapshotSync {
     @PostConstruct public void initialize() {
         for (ProductLine productLine : ProductLine.values()) {
             var snapshot = instrumentService.snapshot(productLine);
-            Guards.rejectStateIf(snapshot == null || snapshot.productLine() != productLine, "合约快照产品线不匹配: " + productLine);
+            Guards.rejectStateIf(snapshot == null || snapshot.productLine() != productLine, () -> "合约快照产品线不匹配: " + productLine);
             snapshotCache.replace(productLine, snapshot.instruments(), snapshot.assetScales());
         }
     }

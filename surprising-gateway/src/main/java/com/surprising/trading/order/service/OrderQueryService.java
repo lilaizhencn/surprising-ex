@@ -128,7 +128,7 @@ public class OrderQueryService {
         requireOrderId(orderId);
         var order = requireRealtimeQueries().order(currentProductLine(), userId, orderId, minExportSequence);
         OrderResponse current = order == null ? terminalOrder(requireProjection().byOrder(currentProductLine(), userId, orderId, minExportSequence)) : OrderCoreMapper.toOrder(order);
-        Guards.rejectStateIf(current == null, "order not found: " + orderId);
+        Guards.rejectStateIf(current == null, () -> "order not found: " + orderId);
         return current;
     }
     public OrderResponse getByClientOrderId(long userId, String clientOrderId) { return getByClientOrderId(userId, clientOrderId, null); }
@@ -138,7 +138,7 @@ public class OrderQueryService {
         OrderResponse current = requireRealtimeQueries().require(currentProductLine(), userId, minExportSequence).openOrders().stream()
                 .filter(v -> normalized.equals(v.clientOrderId())).map(OrderCoreMapper::toOrder).findFirst().orElse(null);
         if (current == null) current = terminalOrder(requireProjection().byClientOrderId(currentProductLine(), userId, normalized, minExportSequence));
-        Guards.rejectStateIf(current == null, "order not found: " + normalized);
+        Guards.rejectStateIf(current == null, () -> "order not found: " + normalized);
         return current;
     }
     public OrderQueryResponse openOrders(long userId, String instrumentId, ActiveOrderPageQuery query, Long minExportSequence) {
@@ -234,7 +234,7 @@ public class OrderQueryService {
     private static void requireOrderId(long orderId) { Guards.rejectIf(orderId <= 0L, "orderId must be positive"); }
     private static Instant epochMillis(Long value, String field) {
         if (value == null) { return null; }
-        Guards.rejectIf(value < 0L, field + " must be non-negative");
+        Guards.rejectIf(value < 0L, () -> field + " must be non-negative");
         try {
             return Instant.ofEpochMilli(value);
         } catch (RuntimeException ex) { throw new IllegalArgumentException(field + " is invalid", ex); }

@@ -65,7 +65,7 @@ public final class NettyWsTransportSession implements WsTransportSession {
         if (!closed.compareAndSet(false, true)) { return; }
         WsCloseStatus effective = status == null ? WsCloseStatus.NORMAL : status;
         if (channel.isActive()) {
-            String reason = effective.reason() == null ? "" : effective.reason();
+            String reason = Guards.orElse(effective.reason(), "");
             channel.writeAndFlush(new CloseWebSocketFrame(effective.code(), reason)).addListener(ChannelFutureListener.CLOSE);
         } else {
             channel.close();

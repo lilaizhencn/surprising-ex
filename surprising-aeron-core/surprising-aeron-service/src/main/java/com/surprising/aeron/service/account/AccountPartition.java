@@ -121,7 +121,7 @@ public final class AccountPartition {
     }
     void advanceUserRevision(long userId, long count) {
         UserAccount current = users.get(userId);
-        CoreGuards.rejectStateIf(current == null, "runtime user disappeared during matcher settlement: " + userId);
+        if (current == null) throw new IllegalStateException("runtime user disappeared during matcher settlement: " + userId);
         long nextRevision = Math.addExact(current.revision(), count);
         UserAccount advanced = current.laneValue().withState(nextRevision, current.positionMode());
         users.put(userId, advanced);
@@ -139,7 +139,7 @@ public final class AccountPartition {
         Thread current = Thread.currentThread();
         Thread bound = owner;
         if (bound == null && LaneColdState.OWNER.compareAndSet(this, null, current)) return;
-        CoreGuards.rejectStateIf(owner != current, "account lane " + laneId + " is bound to another thread");
+        if (owner != current) throw new IllegalStateException("account lane " + laneId + " is bound to another thread");
     }
     public void recordCommandOperation() { commandOperations++; }
     public void recordSettlementOperation() { matcherSettlementOperations++; }
@@ -297,7 +297,7 @@ public final class AccountPartition {
     public Order updateOrderInPlace(long orderId, long executed, long remaining, long feeUnits, CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
         assertOwner();
         Order order = orders.get(orderId);
-        CoreGuards.rejectIf(order == null, "runtime order is not registered: " + orderId);
+        if (order == null) throw new IllegalArgumentException("runtime order is not registered: " + orderId);
         boolean previousActive = AccountExposureIndex.active(order);
         long previousRemaining = order.remainingQuantitySteps();
         order.applyFillInPlace(executed, remaining, feeUnits, nextStatus, nextRevision, commitTimestamp, commitPosition);
@@ -308,7 +308,7 @@ public final class AccountPartition {
     }
     public Order updateOrderStatusInPlace(long orderId, CoreOrderStatus nextStatus, long nextRevision, long commitTimestamp, long commitPosition) {
         Order order = orders.get(orderId);
-        CoreGuards.rejectIf(order == null, "runtime order is not registered: " + orderId);
+        if (order == null) throw new IllegalArgumentException("runtime order is not registered: " + orderId);
         boolean previousActive = AccountExposureIndex.active(order);
         order.applyStatusInPlace(nextStatus, nextRevision, commitTimestamp, commitPosition);
         if (previousActive && !AccountExposureIndex.active(order)) orderCheckOrderIndex.removeActiveOrder(order.userId(), order.orderId());

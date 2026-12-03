@@ -74,7 +74,7 @@ public class AdlService {
     }
     public AdlQueueQueryResponse queue(String asset, int limit) { return queue(asset, limit, null, null); }
     public AdlQueueQueryResponse queue(String asset, int limit, String cursor, String sort) {
-        Guards.rejectIf(Guards.hasText(sort) && !"priorityScorePpm.desc".equals(sort.trim()), "unsupported sort: " + sort);
+        Guards.rejectIf(Guards.hasText(sort) && !"priorityScorePpm.desc".equals(sort.trim()), () -> "unsupported sort: " + sort);
         int safeLimit = normalizeLimit(limit);
         CoreAdlCandidateView after = decodeCursor(cursor);
         List<CoreAdlCandidateView> fetched = aeron.candidates(normalizeAsset(asset), 1000).stream().filter(value -> after == null || isAfter(value, after)).limit(safeLimit + 1L).toList();

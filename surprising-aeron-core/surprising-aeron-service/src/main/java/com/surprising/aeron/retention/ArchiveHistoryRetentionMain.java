@@ -74,7 +74,7 @@ public final class ArchiveHistoryRetentionMain {
         }
     }
     private static String required(String[] args, int index, String name) {
-        CoreGuards.rejectIf(index >= args.length || args[index].isBlank(), name + " requires a value");
+        if (index >= args.length || args[index].isBlank()) throw new IllegalArgumentException(name + " requires a value");
         return args[index];
     }
 }

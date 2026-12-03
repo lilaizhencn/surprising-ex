@@ -25,7 +25,7 @@ public record CandleKey(String instrumentId, CandlePeriod period, Instant openTi
     public static String normalizeSymbol(String instrumentId) {
         Guards.requireNonNull(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "Invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "Invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

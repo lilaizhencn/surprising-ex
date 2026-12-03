@@ -48,10 +48,10 @@ public class LatestMarkPriceCache {
     private void validate(MarkPriceEvent event, Instant now) {
         Guards.rejectIf(event == null || event.productLine() == null || event.productLine() != properties.getProductLine(), "mark price product line does not match consumer");
         Guards.rejectIf(event.instrumentChangeId() <= 0 || event.markPriceUnits() <= 0 || event.markPriceTicks() <= 0 || event.sequence() <= 0 || event.eventTime() == null || event.publishedAt() == null, "mark price fixed-point fields and timestamps must be positive");
-        Guards.rejectIf(event.status() == null || event.status() == PriceStatus.STALE || event.status() == PriceStatus.INSUFFICIENT_SOURCES, "mark price status is not usable: " + event.status());
-        Guards.rejectIf(event.eventTime().isAfter(now.plus(properties.getAllowedFutureSkew())), "mark price eventTime is in the future: " + event.eventTime());
+        Guards.rejectIf(event.status() == null || event.status() == PriceStatus.STALE || event.status() == PriceStatus.INSUFFICIENT_SOURCES, () -> "mark price status is not usable: " + event.status());
+        Guards.rejectIf(event.eventTime().isAfter(now.plus(properties.getAllowedFutureSkew())), () -> "mark price eventTime is in the future: " + event.eventTime());
         Guards.rejectIf(event.publishedAt().isBefore(event.eventTime()), "mark price publishedAt precedes eventTime");
-        Guards.rejectIf(event.publishedAt().isAfter(now.plus(properties.getAllowedFutureSkew())), "mark price publishedAt is in the future: " + event.publishedAt());
+        Guards.rejectIf(event.publishedAt().isAfter(now.plus(properties.getAllowedFutureSkew())), () -> "mark price publishedAt is in the future: " + event.publishedAt());
         normalizeSymbol(event.instrumentId());
     }
     private boolean newer(MarkPriceEvent candidate, MarkPriceEvent current) {
@@ -60,7 +60,7 @@ public class LatestMarkPriceCache {
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

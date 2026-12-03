@@ -129,7 +129,7 @@ final class MarketMakerQuoteReconciler {
                 var batch = requests.subList(start, Math.min(start + 20, requests.size()));
                 var receipt = aeronGateway.amendBatch(strategy.getProductLine(), new BatchAmendOrdersRequest(batch));
                 var result = MakerQuoteMatchingSupport.receiptResult(receipt, AmendOrderBatchResponse.class);
-                Guards.rejectStateIf(result == null, "quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
+                Guards.rejectStateIf(result == null, () -> "quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
                 if (result.failed() != 0 || result.completed() != batch.size() || result.results().size() != batch.size()) {
                     throw new PartialAmendException("quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
                 }
@@ -202,7 +202,7 @@ final class MarketMakerQuoteReconciler {
         try {
             OrderCommandReceipt receipt = aeronGateway.placeBatch(strategy.getProductLine(), new BatchPlaceOrderRequest(batchRequests));
             OrderBatchResponse batch = MakerQuoteMatchingSupport.receiptResult(receipt, OrderBatchResponse.class);
-            Guards.rejectStateIf(batch == null, MakerQuoteMatchingSupport.receiptMessage(receipt));
+            Guards.rejectStateIf(batch == null, () -> MakerQuoteMatchingSupport.receiptMessage(receipt));
             List<OrderResponse> confirmedOrders = new ArrayList<>(batchRequests.size());
             var resultsByIndex = new com.surprising.trading.api.model.TradingApiModels.OrderBatchItemResponse[batchRequests.size()];
             for (var result : batch.results()) {

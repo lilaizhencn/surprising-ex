@@ -19,7 +19,7 @@ public final class GatewayOpenApiProperties {
         public String backendInstrumentId(String symbol, ProductLine line) {
             String key = line.name() + ":" + symbol.trim().toUpperCase(Locale.ROOT);
             String id = symbolAliases.get(key);
-            Guards.rejectIf(!InstrumentIds.valid(id), "permanent instrument ID alias is not configured: " + key);
+            Guards.rejectIf(!InstrumentIds.valid(id), () -> "permanent instrument ID alias is not configured: " + key);
             return id;
         }
         public String externalSymbol(String instrumentId, ProductLine line) {

@@ -518,7 +518,7 @@ public final class OrderBookEngine implements AutoCloseable {
         CoreSymbolSpecification specification = CoreSymbolSpecification.builder().symbolId(symbolId).type(SymbolType.CURRENCY_EXCHANGE_PAIR)
                 .baseCurrency(stableId("BASE:" + instrumentId)).quoteCurrency(stableId("QUOTE:" + instrumentId)).baseScaleK(1).quoteScaleK(1).makerFee(0).takerFee(0).marginBuy(0).marginSell(0).build();
         CommandResultCode result = engine(symbolId).registerSymbol(specification);
-        CoreGuards.rejectStateIf(result != CommandResultCode.SUCCESS && result != CommandResultCode.SYMBOL_MGMT_SYMBOL_ALREADY_EXISTS, "failed to add exchange-core instrumentId " + instrumentId + ": " + result);
+        if (result != CommandResultCode.SUCCESS && result != CommandResultCode.SYMBOL_MGMT_SYMBOL_ALREADY_EXISTS) throw new IllegalStateException("failed to add exchange-core instrumentId " + instrumentId + ": " + result);
         registeredSymbols.add(symbolId);
         return symbolId;
     }
@@ -532,7 +532,7 @@ public final class OrderBookEngine implements AutoCloseable {
         if (existing != null) return existing;
         int symbolId = permanentInstrumentId(instrumentId);
         String collision = symbolNames.putIfAbsent(symbolId, instrumentId);
-        CoreGuards.rejectStateIf(collision != null && !collision.equals(instrumentId), "stable matcher instrumentId id collision: " + instrumentId + '/' + collision);
+        if (collision != null && !collision.equals(instrumentId)) throw new IllegalStateException("stable matcher instrumentId id collision: " + instrumentId + '/' + collision);
         symbols.putIfAbsent(instrumentId, symbolId);
         return symbolId;
     }

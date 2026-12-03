@@ -57,13 +57,13 @@ public final class OpenInterestIndex {
         if (longDelta == 0 && shortDelta == 0) return;
         MutableTotals current = totals.get(instrumentId);
         if (current == null) {
-            CoreGuards.rejectStateIf(longDelta < 0 || shortDelta < 0, "open interest index is missing instrumentId=" + instrumentId);
+            if (longDelta < 0 || shortDelta < 0) throw new IllegalStateException("open interest index is missing instrumentId=" + instrumentId);
             totals.put(instrumentId, new MutableTotals(longDelta, shortDelta));
             return;
         }
         long longs = Math.addExact(current.longQuantity, longDelta);
         long shorts = Math.addExact(current.shortQuantity, shortDelta);
-        CoreGuards.rejectStateIf(longs < 0 || shorts < 0, "open interest index is negative for instrumentId=" + instrumentId);
+        if (longs < 0 || shorts < 0) throw new IllegalStateException("open interest index is negative for instrumentId=" + instrumentId);
         current.longQuantity = longs; current.shortQuantity = shorts;
     }
     private static long longQuantity(long signedQuantity) { return signedQuantity > 0 ? signedQuantity : 0; }

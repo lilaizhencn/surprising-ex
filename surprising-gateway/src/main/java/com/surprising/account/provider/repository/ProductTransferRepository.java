@@ -1,5 +1,6 @@
 package com.surprising.account.provider.repository;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.ProductTransferRecordResponse;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
@@ -14,7 +15,7 @@ public class ProductTransferRepository {
     private final JpaSqlOperations jdbcTemplate;
     public ProductTransferRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(Long userId, AccountType accountType, String asset, AccountHistoryPageQuery pageQuery) {
-        String normalizedAccountType = accountType == null ? null : accountType.name();
+        String normalizedAccountType = Guards.enumName(accountType);
         int safeLimit = pageQuery.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "transfer_id", pageQuery.descending());
         AdminCursorPage.Cursor decodedCursor = pageQuery.after();

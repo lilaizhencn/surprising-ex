@@ -13,13 +13,13 @@ public final class AccountInputBinding {
     public static String asset(String asset) {
         Guards.requireNonBlank(asset, "asset is required");
         String value = asset.trim().toUpperCase(java.util.Locale.ROOT);
-        Guards.rejectIf(!ASSET_PATTERN.matcher(value).matches(), "invalid asset: " + asset);
+        Guards.rejectIf(!ASSET_PATTERN.matcher(value).matches(), () -> "invalid asset: " + asset);
         return value;
     }
     public static String instrument(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(java.util.Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
     public static MarginMode marginMode(String value) { return Guards.isBlank(value) ? MarginMode.CROSS : MarginMode.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }

@@ -14,7 +14,7 @@ public class FundingAeronGateway {
     public void command(CoreMessageType type, UUID commandId, byte[] payload) { commandWithResponse(type, commandId, payload); }
     public CoreResponse commandWithResponse(CoreMessageType type, UUID commandId, byte[] payload) {
         var response = clients.command(type, commandId, 0, payload);
-        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && response.resultCode() != CoreResultCode.STALE_SETTLEMENT_ID, response.resultCode().name() + ": Aeron funding command rejected");
+        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && response.resultCode() != CoreResultCode.STALE_SETTLEMENT_ID, () -> response.resultCode().name() + ": Aeron funding command rejected");
         return response;
     }
     public CoreResponse query(CoreMessageType type, UUID queryId, byte[] payload) { return clients.query(type, queryId, 0, payload); }

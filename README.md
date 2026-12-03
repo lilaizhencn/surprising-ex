@@ -4,6 +4,8 @@ Surprising EX is a Java exchange backend with an Aeron Cluster trading core. Eac
 
 This guide describes the current source layout. Arrows in class flowcharts show processing stages and ownership handoffs; they do not imply that every edge is a direct Java method call. Business variants share the common admission, matching, settlement, and commit stages shown below.
 
+> 工程重构与代码精简记录见 [SIMPLIFICATION_SUMMARY.md](SIMPLIFICATION_SUMMARY.md)（主代码精简 32.46%，源文件减少 27.49%，分支复杂度降低 20.93%）。
+
 ## Product lines
 
 | Product | Core scope |

@@ -40,7 +40,7 @@ public class TradingFeeService {
         Instant now = Instant.now();
         OrderFeeSnapshot snapshot = (feeSnapshotLookup == null ? java.util.Optional.<OrderFeeSnapshot>empty() : feeSnapshotLookup.lookup(productLine, userId, normalizedSymbol, resolvedVersion, now))
                 .orElseThrow(() -> new IllegalStateException("fee schedule unavailable"));
-        Guards.rejectStateIf(productLine != null && snapshot.productLine() != productLine, "fee schedule unavailable for productLine: " + productLine);
+        Guards.rejectStateIf(productLine != null && snapshot.productLine() != productLine, () -> "fee schedule unavailable for productLine: " + productLine);
         return new EffectiveTradingFeeResponse(userId, snapshot.productLine(), normalizedSymbol, resolvedVersion, snapshot.makerFeeRatePpm(), snapshot.takerFeeRatePpm(), snapshot.source(), now);
     }
     public FeeScheduleResponse upsertSchedule(FeeScheduleUpsertRequest request) {
@@ -64,7 +64,7 @@ public class TradingFeeService {
         Guards.rejectIf(feeScheduleId <= 0, "feeScheduleId must be positive");
         requireCurrentProductLine(productLine);
         FeeScheduleResponse current = feeScheduleSnapshotCache == null ? null : feeScheduleSnapshotCache.find(productLine, feeScheduleId).orElse(null);
-        Guards.rejectStateIf(current == null, "fee schedule not found in JVM snapshot: " + feeScheduleId);
+        Guards.rejectStateIf(current == null, () -> "fee schedule not found in JVM snapshot: " + feeScheduleId);
         if (current.status() == FeeScheduleStatus.DISABLED) { return current; }
         FeeScheduleResponse response = new FeeScheduleResponse(current.feeScheduleId(), current.productLine(), current.userId(), current.instrumentId(), current.makerFeeRatePpm(), current.takerFeeRatePpm(),
                 current.sourceType(), current.tierCode(), current.reason(), FeeScheduleStatus.DISABLED, current.effectiveTime(), current.expireTime(), current.createdAt(), Instant.now());
@@ -78,7 +78,7 @@ public class TradingFeeService {
     public FeeScheduleSnapshotResponse snapshot(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
         requireCurrentProductLine(productLine);
-        Guards.rejectStateIf(feeScheduleSnapshotCache == null || !feeScheduleSnapshotCache.initialized(productLine), "费率 JVM 快照尚未初始化: " + productLine);
+        Guards.rejectStateIf(feeScheduleSnapshotCache == null || !feeScheduleSnapshotCache.initialized(productLine), () -> "费率 JVM 快照尚未初始化: " + productLine);
         List<FeeScheduleResponse> schedules = feeScheduleSnapshotCache.schedules(productLine);
         long sequence = schedules.stream().mapToLong(FeeScheduleResponse::feeScheduleId).max().orElse(0L);
         return new FeeScheduleSnapshotResponse(productLine, sequence, Integer.toHexString(schedules.hashCode()), schedules);

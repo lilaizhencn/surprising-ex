@@ -149,7 +149,7 @@ public class AdminTradingFeeController {
         validateFeeRate(request.makerFeeRatePpm(), "makerFeeRatePpm");
         validateFeeRate(request.takerFeeRatePpm(), "takerFeeRatePpm");
         Guards.requireNonBlank(request.reason(), "reason is required");
-        Guards.rejectIf(Guards.hasText(request.tierCode()) && !TIER_CODE_PATTERN.matcher(request.tierCode().trim().toUpperCase()).matches(), "invalid tierCode: " + request.tierCode());
+        Guards.rejectIf(Guards.hasText(request.tierCode()) && !TIER_CODE_PATTERN.matcher(request.tierCode().trim().toUpperCase()).matches(), () -> "invalid tierCode: " + request.tierCode());
         return new FeeScheduleUpsertRequest(request.feeScheduleId(), request.productLine(), request.userId(), symbol,
                 request.makerFeeRatePpm(), request.takerFeeRatePpm(), request.sourceType(), Guards.isBlank(request.tierCode()) ? null : request.tierCode().trim(),
                 request.reason().trim(), request.status(), request.effectiveTime(), request.expireTime());

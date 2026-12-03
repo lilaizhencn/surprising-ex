@@ -44,12 +44,12 @@ public final class ClusterFundsReconcileMain {
         try {
             parsed = Integer.parseInt(configured);
         } catch (NumberFormatException exception) { throw new IllegalArgumentException(name + " must be an integer", exception); }
-        CoreGuards.rejectIf(parsed < 1 || parsed > maximum, name + " must be between 1 and " + maximum);
+        CoreGuards.rejectIf(parsed < 1 || parsed > maximum, () -> name + " must be between 1 and " + maximum);
         return parsed;
     }
     private static String required(String name) {
         String configured = System.getenv(name);
-        CoreGuards.rejectIf(CoreGuards.isBlank(configured), name + " is required");
+        CoreGuards.rejectIf(CoreGuards.isBlank(configured), () -> name + " is required");
         return configured.trim();
     }
     private static String value(String name, String defaultValue) {

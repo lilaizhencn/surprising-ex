@@ -15,7 +15,7 @@ public class FundingSequenceRepository {
                 INSERT INTO price_symbol_sequences (module, instrument_id, sequence, updated_at) VALUES (?, ?, 1, now())
                 ON CONFLICT (module, instrument_id) DO UPDATE SET sequence = price_symbol_sequences.sequence + 1, updated_at = now()
                 RETURNING sequence""", Long.class, RATE_MODULE, instrumentId);
-        Guards.rejectStateIf(value == null, "failed to allocate funding-rate sequence for " + instrumentId);
+        Guards.rejectStateIf(value == null, () -> "failed to allocate funding-rate sequence for " + instrumentId);
         return value;
     }
 }

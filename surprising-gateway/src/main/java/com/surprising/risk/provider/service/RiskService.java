@@ -121,7 +121,7 @@ public class RiskService {
     }
     private static long nonNegative(long value, String field) { Guards.rejectIf(value < 0, field + " must be non-negative"); return value; }
     private static int bounded(int value, int min, int max, String field) {
-        Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
+        Guards.rejectIf(value < min || value > max, () -> field + " must be between " + min + " and " + max);
         return value;
     }
     private static RiskRuleResponse ruleFrom(CoreRiskScanControlView value) {

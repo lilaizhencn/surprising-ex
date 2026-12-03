@@ -125,7 +125,7 @@ public class SumsubKycProvider implements KycProvider {
         HttpRequest req = "GET".equals(method) ? b.GET().build() : b.method(method, HttpRequest.BodyPublishers.ofString(body)).build();
         HttpResponse<byte[]> res = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
         if (res.statusCode() == 404 && "GET".equals(method)) return mapper.readTree("{}");
-        Guards.rejectStateIf(res.statusCode() < 200 || res.statusCode() >= 300, "Sumsub returned HTTP " + res.statusCode());
+        Guards.rejectStateIf(res.statusCode() < 200 || res.statusCode() >= 300, () -> "Sumsub returned HTTP " + res.statusCode());
         return mapper.readTree(res.body());
     }
     private String requestBody(Object value) { return mapper.writeValueAsString(value); }

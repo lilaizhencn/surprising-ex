@@ -87,7 +87,7 @@ public class SubAccountService {
     public List<SubAccountRecord> adminListSubAccounts(Long masterUserId, String status, int limit) {
         Guards.rejectIf(masterUserId != null && masterUserId <= 0, "masterUserId must be positive");
         String normalizedStatus = Guards.isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(normalizedStatus != null && !Set.of("ACTIVE", "FROZEN").contains(normalizedStatus), "unsupported sub-account status: " + status);
+        Guards.rejectIf(normalizedStatus != null && !Set.of("ACTIVE", "FROZEN").contains(normalizedStatus), () -> "unsupported sub-account status: " + status);
         return subAccountRepository.listForAdmin(masterUserId, normalizedStatus, limit);
     }
     @Transactional public SubAccountRecord adminUpdateStatus(long subUserId, String status) {

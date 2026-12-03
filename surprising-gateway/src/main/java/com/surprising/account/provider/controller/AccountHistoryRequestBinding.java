@@ -10,7 +10,7 @@ public final class AccountHistoryRequestBinding {
     public static AccountHistoryPageQuery page(int limit, String cursor, String sort) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         String token = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
-        Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), "unsupported sort: " + sort);
+        Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), () -> "unsupported sort: " + sort);
         try {
             return new AccountHistoryPageQuery(limit, AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
         } catch (java.time.DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor",invalid); }
@@ -22,7 +22,7 @@ public final class AccountHistoryRequestBinding {
     private static String optionalIdentifier(String value, String fieldName) {
         if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
-        Guards.rejectIf(!REF_PATTERN.matcher(normalized).matches(), "invalid " + fieldName + ": " + value);
+        Guards.rejectIf(!REF_PATTERN.matcher(normalized).matches(), () -> "invalid " + fieldName + ": " + value);
         return normalized;
     }
     public static String optionalReferenceId(String value) {

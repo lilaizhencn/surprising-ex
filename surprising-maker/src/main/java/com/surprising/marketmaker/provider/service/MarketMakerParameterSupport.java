@@ -25,7 +25,7 @@ final class MarketMakerParameterSupport {
     }
     static String normalizeSymbol(String value) {
         String normalized = normalizeRequired(value, "instrumentId");
-        Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
+        Guards.rejectIf(!InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + value);
         return normalized;
     }
     static String normalizeReason(String value) {
@@ -43,22 +43,22 @@ final class MarketMakerParameterSupport {
     }
     static Long positiveOrNull(Long value, String field) {
         if (value == null) { return null; }
-        Guards.rejectIf(value <= 0, field + " must be positive");
+        Guards.rejectIf(value <= 0, () -> field + " must be positive");
         return value;
     }
     static Long nonNegativeOrNull(Long value, String field) {
         if (value == null) { return null; }
-        Guards.rejectIf(value < 0, field + " must be non-negative");
+        Guards.rejectIf(value < 0, () -> field + " must be non-negative");
         return value;
     }
     static Long boundedLongOrNull(Long value, long min, long max, String field) {
         if (value == null) { return null; }
-        Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
+        Guards.rejectIf(value < min || value > max, () -> field + " must be between " + min + " and " + max);
         return value;
     }
     static Integer boundedIntOrNull(Integer value, int min, int max, String field) {
         if (value == null) { return null; }
-        Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
+        Guards.rejectIf(value < min || value > max, () -> field + " must be between " + min + " and " + max);
         return value;
     }
     static String strategyKey(MarketMakerProperties.Strategy strategy) { return strategy == null ? strategyKey(null, null) : strategyKey(strategy.getProductLine(), strategy.getStrategyId()); }

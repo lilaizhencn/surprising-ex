@@ -74,6 +74,6 @@ public final class C2cViews {
         if (scale<=0 || !str(scale).matches("10*")) throw C2cProblem.unavailable("资产精度未就绪");
         return BigDecimal.valueOf(units).divide(BigDecimal.valueOf(scale)).stripTrailingZeros().toPlainString();
     }
-    public static String text(Object value) { return value==null?null:value.toString(); }
+    public static String text(Object value) { return java.util.Objects.toString(value, null); }
     public static String str(long value) { return Long.toString(value); }
 }

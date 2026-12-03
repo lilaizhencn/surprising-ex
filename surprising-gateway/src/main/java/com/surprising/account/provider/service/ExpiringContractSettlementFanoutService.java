@@ -50,7 +50,7 @@ public class ExpiringContractSettlementFanoutService {
             Guards.rejectStateIf(response == null, "Aeron settlement response missing");
             CoreSettlementProgressView progress = decodeProgressOrQuery(instrumentId, settlementId, response);
             if (progress.complete()) return;
-            Guards.rejectStateIf(progress.requiredInsuranceUnits() > 0, "settlement awaits insurance: required=" + progress.requiredInsuranceUnits());
+            Guards.rejectStateIf(progress.requiredInsuranceUnits() > 0, () -> "settlement awaits insurance: required=" + progress.requiredInsuranceUnits());
             if (!progress.ordersComplete()) {
                 Guards.rejectStateIf(progress.nextCursorOrderId() <= 0 || orderCursor != 0 && progress.nextCursorOrderId() >= orderCursor, "Aeron settlement order cursor did not advance");
                 orderCursor = progress.nextCursorOrderId();
@@ -64,7 +64,7 @@ public class ExpiringContractSettlementFanoutService {
     }
     private CoreSettlementProgressView decodeProgressOrQuery(String instrumentId, long settlementId, CoreResponse response) {
         CoreResponse effective = response;
-        Guards.rejectStateIf(response != null && response.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED, "Aeron settlement command rejected: " + response.resultCode());
+        Guards.rejectStateIf(response != null && response.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED, () -> "Aeron settlement command rejected: " + response.resultCode());
         if (effective == null || effective.data().length == 0) {
             effective = aeron.query(CoreMessageType.SETTLEMENT_PROGRESS_QUERY, UUID.randomUUID(), CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId));
         }

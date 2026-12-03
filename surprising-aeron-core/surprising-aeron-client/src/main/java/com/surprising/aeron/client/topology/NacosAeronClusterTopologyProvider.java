@@ -45,7 +45,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         } catch (RuntimeException e) {
             throw new IllegalStateException(failureMessage(productLine), e);
         } catch (Exception e) { throw new IllegalStateException(failureMessage(productLine), e); }
-        CoreGuards.rejectStateIf(instances == null || instances.isEmpty(), failureMessage(productLine) + ": Nacos returned no instances");
+        if (instances == null || instances.isEmpty()) throw new IllegalStateException(failureMessage(productLine) + ": Nacos returned no instances");
         List<Instance> matched = instances.stream().filter(inst -> {
                     Map<String, String> meta = inst.getMetadata();
                     return meta != null && productLine.name().equalsIgnoreCase(meta.get("productLine"));

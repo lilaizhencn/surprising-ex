@@ -92,7 +92,7 @@ public class C2cAdminController {
     @PostMapping("/merchants/{id}/attributes")
     public Map<String,Object> merchantAttributes(@RequestHeader(value="Authorization",required=false) String auth,@PathVariable long id,@RequestBody byte[] body,HttpServletRequest http) {
         return run(auth,http,body,req->{
-            var in=read(body,MerchantAttributesRequest.class);String bd=in.bdContact()==null?null:in.bdContact().trim();
+            var in=read(body,MerchantAttributesRequest.class);String bd=Guards.trimOrNull(in.bdContact());
             require(bd==null || bd.length()<=120,"对接商务长度不能超过 120 字符");
             return review.merchantAttributes(auth,req,body,id,new MerchantAttributesDecision(ver(in.revision(),false),in.premiumVerified(),in.freezeCompensation(),bd,requireAdminReason(in.reason())));
         });

@@ -20,7 +20,7 @@ public final class CoreContractMath {
     private static final long LEVERAGE_RATE_NUMERATOR = 1_000_000_000_000L;
     public static long openingMarginUnits(CoreInstrument instrument, CoreOrderSide side, long priceTicks, long quantitySteps, long indexPriceTicks, long forwardPriceTicks) {
         if (quantitySteps <= 0 || instrument.contractType().isOption() && side == CoreOrderSide.BUY) return 0;
-        CoreGuards.rejectIf(instrument.contractType() == ContractType.SPOT, "unsupported contract type: " + instrument.contractType());
+        if (instrument.contractType() == ContractType.SPOT) throw new IllegalArgumentException("unsupported contract type: " + instrument.contractType());
         CoreRiskLimitBracket bracket = riskBracket(instrument, riskNotionalUnits(instrument, quantitySteps, instrument.contractType().isOption() ? indexPriceTicks : priceTicks));
         if (instrument.contractType().isOption())
             return openingMarginUnits(instrument, side, priceTicks, quantitySteps, bracket.initialMarginRatePpm(), indexPriceTicks, forwardPriceTicks, bracket.optionMarginFactorPpm());
@@ -44,7 +44,7 @@ public final class CoreContractMath {
                 instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits(), initialMarginRatePpm);
     }
     public static long maintenanceMarginUnits(CoreInstrument instrument, long signedQuantitySteps, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks) {
-        CoreGuards.rejectIf(instrument.contractType() == ContractType.SPOT, "unsupported contract type: " + instrument.contractType());
+        if (instrument.contractType() == ContractType.SPOT) throw new IllegalArgumentException("unsupported contract type: " + instrument.contractType());
         CoreRiskLimitBracket bracket = maintenanceRiskBracket(instrument, riskNotionalUnits(instrument,
                 Math.absExact(signedQuantitySteps), instrument.contractType().isOption() ? indexPriceTicks : markPriceTicks));
         long maintenanceMarginRatePpm = bracket.maintenanceMarginRatePpm();

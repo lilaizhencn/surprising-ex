@@ -20,7 +20,7 @@ public class InstrumentOutboxRepository {
                     id, aggregate_type, aggregate_id, topic, event_key, event_type,
                     payload, next_attempt_at, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""", id, aggregateType, aggregateId, topic, eventKey, eventType, payload, now, now, now);
-        Guards.rejectStateIf(rows != 1, "instrument outbox 事件写入失败: " + id);
+        Guards.rejectStateIf(rows != 1, () -> "instrument outbox 事件写入失败: " + id);
         return id;
     }
 
@@ -41,7 +41,7 @@ public class InstrumentOutboxRepository {
 
     public void markPublished(long id, Instant now) {
         int rows = jdbcTemplate.update("UPDATE instrument_outbox_events SET published_at = ?, updated_at = ?, last_error = NULL WHERE id = ? AND published_at IS NULL", now, now, id);
-        Guards.rejectStateIf(rows != 1, "instrument outbox 发布状态更新失败: " + id);
+        Guards.rejectStateIf(rows != 1, () -> "instrument outbox 发布状态更新失败: " + id);
     }
     public void markFailed(long id, String error, Instant now) {
         String truncated = error == null || error.length() <= 1000 ? error : error.substring(0, 1000);
@@ -51,7 +51,7 @@ public class InstrumentOutboxRepository {
                        next_attempt_at = CAST(? AS TIMESTAMPTZ) + (CAST(power(2, LEAST(attempts, 6)) AS INTEGER) * INTERVAL '1 second'),
                        updated_at = ?
                  WHERE id = ? AND published_at IS NULL""", truncated, now, now, id);
-        Guards.rejectStateIf(rows != 1, "instrument outbox 失败状态更新失败: " + id);
+        Guards.rejectStateIf(rows != 1, () -> "instrument outbox 失败状态更新失败: " + id);
     }
 
     public int deletePublishedBefore(Instant cutoff, int limit) {

@@ -477,7 +477,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         return localTaker;
     }
     static Order requireOpen(Order order, long orderId) {
-        CoreGuards.rejectStateIf(order == null || order.canceled() || order.remainingQuantitySteps() == 0, "runtime matched order is not open: " + orderId);
+        if (order == null || order.canceled() || order.remainingQuantitySteps() == 0) throw new IllegalStateException("runtime matched order is not open: " + orderId);
         return order;
     }
     static void releaseCanceledReservation(AccountBook accountBook, AccountPartition lane, Order order) {
@@ -711,7 +711,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     private int laneSlot(int laneId) {
         long laneBit = 1L << laneId;
-        CoreGuards.rejectStateIf((requiredLaneMask & laneBit) == 0, "matcher fact has no treasury slot for lane " + laneId);
+        if ((requiredLaneMask & laneBit) == 0) throw new IllegalStateException("matcher fact has no treasury slot for lane " + laneId);
         return Long.bitCount(requiredLaneMask & (laneBit - 1));
     }
     private void resetCompletions(int laneCount) {

@@ -26,14 +26,14 @@ public final class SnapshotWriter {
         Map<Long, Map<Long, OrderFundsReservation.Snapshot>> reservationsByUser = new HashMap<>();
         accountBook.reservationsForSnapshot().forEachKeyValue((orderId, reservation) -> {
             if (accountBook.pendingReservations().pendingReservation(orderId, reservation.userId())) return;
-            CoreGuards.rejectStateIf(!runtimeUsers.containsKey(reservation.userId()), "reservation owner is not registered: " + reservation.userId());
+            if (!runtimeUsers.containsKey(reservation.userId())) throw new IllegalStateException("reservation owner is not registered: " + reservation.userId());
             reservationsByUser.computeIfAbsent(reservation.userId(), ignored -> new HashMap<>()).put(orderId, new OrderFundsReservation.Snapshot(orderId, identities.instrumentId(reservation.symbolId()),
                             reservation.kind(), identities.asset(reservation.assetId()),
                             reservation.totalReservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps()));
         });
         Map<Long, Map<String, CorePositionState>> positionsByUser = new HashMap<>();
         accountBook.positionsForSnapshot().forEachKeyValue((positionKey, position) -> {
-            CoreGuards.rejectStateIf(!runtimeUsers.containsKey(position.userId()), "position owner is not registered: " + position.userId());
+            if (!runtimeUsers.containsKey(position.userId())) throw new IllegalStateException("position owner is not registered: " + position.userId());
             String key = identities.positionKey(position.userId(), positionKey);
             positionsByUser.computeIfAbsent(position.userId(), ignored -> new HashMap<>()).put(key, new CorePositionState(identities.instrumentId(position.symbolId()),
                             identities.asset(position.assetId()), position.marginMode(), position.positionSide(), position.signedQuantitySteps(), position.entryPriceTicks(),

@@ -164,7 +164,7 @@ public class AdminMarketMakerController {
     }
     public static MarketMakerRunEventPageQuery eventPage(int limit, String cursor, String sort) {
         String order=Guards.isBlank(sort)?"createdAt.desc":sort.trim();
-        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), "unsupported sort: "+sort);
+        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), () -> "unsupported sort: "+sort);
         try {
             var after=AdminCursorPage.decodeCursor(cursor);
             return new MarketMakerRunEventPageQuery(AdminCursorPage.limit(limit,1000),after==null?null:after.timestamp(),after==null?0L:after.id(),order.equals("createdAt.desc"));
@@ -175,7 +175,7 @@ public class AdminMarketMakerController {
         String normalized=optional(value);
         if(normalized==null)return null;
         normalized=normalized.toUpperCase();
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: "+value);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: "+value);
         return normalized;
     }
 }

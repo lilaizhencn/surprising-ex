@@ -24,7 +24,7 @@ public final class OfflineReplayMain {
                 try {
                     length = Integer.reverseBytes(input.readInt());
                 } catch (EOFException endOfFile) { break; }
-                CoreGuards.rejectIf(length <= 0 || length > MAX_MESSAGE_LENGTH, "invalid replay message length: " + length);
+                CoreGuards.rejectIf(length <= 0 || length > MAX_MESSAGE_LENGTH, () -> "invalid replay message length: " + length);
                 byte[] encoded = input.readNBytes(length);
                 if (encoded.length != length) { throw new EOFException("truncated replay message: expected=" + length + ", actual=" + encoded.length); }
                 CoreMessage message = CoreMessageCodec.decode(encoded);
@@ -66,6 +66,6 @@ public final class OfflineReplayMain {
             result = state.bookQueries.takeQueryResult(queryId);
             if (result == null) Thread.onSpinWait();
         }
-        CoreGuards.rejectStateIf(result == null, "book query replay timed out queryId=" + queryId);
+        CoreGuards.rejectStateIf(result == null, () -> "book query replay timed out queryId=" + queryId);
     }
 }

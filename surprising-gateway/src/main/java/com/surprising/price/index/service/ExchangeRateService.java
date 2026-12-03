@@ -118,7 +118,7 @@ public class ExchangeRateService {
     }
     private ResolvedRate resolveDirect(String baseCurrency, String quoteCurrency) {
         ResolvedRate rate = tryResolveDirect(baseCurrency, quoteCurrency);
-        Guards.rejectStateIf(rate == null, "exchange rate not found: " + baseCurrency + "->" + quoteCurrency);
+        Guards.rejectStateIf(rate == null, () -> "exchange rate not found: " + baseCurrency + "->" + quoteCurrency);
         return rate;
     }
     private ResolvedRate tryResolveDirect(String baseCurrency, String quoteCurrency) {

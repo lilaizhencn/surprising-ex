@@ -19,7 +19,7 @@ public final class CoreStateModels {
             String trimmed = value.trim();
             if (validAsset(trimmed)) return trimmed;
             String normalized = trimmed.toUpperCase(Locale.ROOT);
-            CoreGuards.rejectIf(!validAsset(normalized), "invalid asset: " + value);
+            if (!validAsset(normalized)) throw new IllegalArgumentException("invalid asset: " + value);
             return normalized;
         }
         private static boolean validAsset(String value) {

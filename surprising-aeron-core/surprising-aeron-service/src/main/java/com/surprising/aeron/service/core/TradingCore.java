@@ -488,7 +488,7 @@ public final class TradingCore implements AutoCloseable {
         if (acquired) {
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                CoreGuards.rejectStateIf(System.nanoTime() - deadline >= 0, "timed out waiting for owner lane access in " + operation);
+                if (System.nanoTime() - deadline >= 0) throw new IllegalStateException("timed out waiting for owner lane access in " + operation);
                 Thread.onSpinWait();
             }
         }

@@ -41,7 +41,7 @@ public class LatestIndexPriceCache {
         if (event == null || event.sequence() <= 0 || event.status() == null || event.eventTime() == null) {
             throw new IllegalArgumentException("index price sequence, status, and eventTime are required");
         }
-        Guards.rejectIf(event.eventTime().isAfter(now.plusSeconds(1)), "index price eventTime is in the future: " + event.eventTime());
+        Guards.rejectIf(event.eventTime().isAfter(now.plusSeconds(1)), () -> "index price eventTime is in the future: " + event.eventTime());
         normalizeSymbol(event.instrumentId());
     }
     private boolean newer(IndexPriceEvent candidate, IndexPriceEvent current) {
@@ -51,7 +51,7 @@ public class LatestIndexPriceCache {
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

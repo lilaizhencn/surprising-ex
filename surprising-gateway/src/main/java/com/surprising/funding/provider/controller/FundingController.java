@@ -107,13 +107,13 @@ public class FundingController {
     private static FundingPageQuery pageQuery(int limit, String cursor, String sort, String field) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         String token = Guards.isBlank(sort) ? field + ".desc" : sort.trim();
-        Guards.rejectIf(!token.equals(field + ".asc") && !token.equals(field + ".desc"), "unsupported sort: " + sort);
+        Guards.rejectIf(!token.equals(field + ".asc") && !token.equals(field + ".desc"), () -> "unsupported sort: " + sort);
         return new FundingPageQuery(limit, token.endsWith(".desc"), AdminCursorPage.decodeCursor(cursor));
     }
     private static String instrumentId(String value) {
         Guards.requireNonBlank(value, "instrumentId is required");
         String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + value);
         return normalized;
     }
     private void requireAdmin(String adminUserId) {

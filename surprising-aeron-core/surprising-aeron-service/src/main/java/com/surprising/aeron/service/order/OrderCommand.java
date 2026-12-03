@@ -261,7 +261,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     public ReplaceOrderCheck matchingOrderCheck() { return orderCheckState.orderCheck; }
     com.surprising.aeron.service.order.ReplaceOrderCheckEvent replacementOrderCheck() { return orderCheckState.replacementOrderCheck; }
     void replacementOrderCheck(com.surprising.aeron.service.order.ReplaceOrderCheckEvent event) {
-        CoreGuards.rejectStateIf(event == null || orderCheckState.replacementOrderCheck != null || operation != Operation.AMEND && operation != Operation.REPLACE, "invalid replacement admissionState.admission slot");
+        if (event == null || orderCheckState.replacementOrderCheck != null || operation != Operation.AMEND && operation != Operation.REPLACE) throw new IllegalStateException("invalid replacement admissionState.admission slot");
         orderCheckState.replacementOrderCheck = event;
     }
     com.surprising.aeron.service.order.ReplaceOrderCheckEvent takeReplaceOrderCheck() {
@@ -283,7 +283,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         return value;
     }
     public void placeOrderCheck(PlaceOrderCheckEvent event) {
-        CoreGuards.rejectStateIf(event == null || orderCheckState.placeOrderCheck != null || operation != Operation.PLACE, "invalid place admissionState.admission continuation");
+        if (event == null || orderCheckState.placeOrderCheck != null || operation != Operation.PLACE) throw new IllegalStateException("invalid place admissionState.admission continuation");
         orderCheckState.placeOrderCheck = event;
     }
     boolean placeOrderCheckOwnerCollected() { return orderCheckState.placeOrderCheckOwnerCollected; }
@@ -297,7 +297,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     }
     public Order triggerOrderCheckOrder() { return orderCheckState.triggerOrderCheckOrder; }
     void triggerOrderCheck(Order order) {
-        CoreGuards.rejectStateIf(operation != Operation.TRIGGER || order == null || orderCheckState.triggerOrderCheckOrder != null, "invalid trigger admissionState.admission");
+        if (operation != Operation.TRIGGER || order == null || orderCheckState.triggerOrderCheckOrder != null) throw new IllegalStateException("invalid trigger admissionState.admission");
         orderCheckState.triggerOrderCheckOrder = order;
     }
     public boolean isMatchingSubmitted() { return matchingTasks.matchingLifecycle >= MatchingTasks.MATCHING_SUBMITTED; }

@@ -94,9 +94,9 @@ public class InstrumentValidator {
         Guards.requireNonNull(request.settlementMethod(), name + " instruments require settlementMethod");
     }
     private void validateNonExpiringRules(InstrumentUpsertRequest request, String name) {
-        Guards.rejectIf(request.expiryTime() != null || request.deliveryTime() != null || request.settlementMethod() != null, name + " instruments must not define expiry or settlement metadata");
-        Guards.rejectIf(request.underlyingInstrumentId() != null || request.underlyingProductLine() != null, name + " instruments must not define underlyingInstrumentId");
-        Guards.rejectIf(request.strikePriceUnits() != null || request.optionType() != null || request.optionExerciseStyle() != null, name + " instruments must not define option metadata");
+        Guards.rejectIf(request.expiryTime() != null || request.deliveryTime() != null || request.settlementMethod() != null, () -> name + " instruments must not define expiry or settlement metadata");
+        Guards.rejectIf(request.underlyingInstrumentId() != null || request.underlyingProductLine() != null, () -> name + " instruments must not define underlyingInstrumentId");
+        Guards.rejectIf(request.strikePriceUnits() != null || request.optionType() != null || request.optionExerciseStyle() != null, () -> name + " instruments must not define option metadata");
     }
     private void validateFundingRules(InstrumentUpsertRequest request) {
         if (request.instrumentType() == InstrumentType.PERPETUAL) {
@@ -139,7 +139,7 @@ public class InstrumentValidator {
         for (IndexSourceConfig source : sources) {
             Guards.requireNonNull(source, "index source must not be null");
             Guards.rejectIf(option != "OPTION_RISK_TICKER".equals(source.parser()), "OPTION_RISK_TICKER is required exclusively for option sources");
-            Guards.rejectIf(!names.add(source.source().trim().toUpperCase(java.util.Locale.ROOT)), "duplicate index source: " + source.source());
+            Guards.rejectIf(!names.add(source.source().trim().toUpperCase(java.util.Locale.ROOT)), () -> "duplicate index source: " + source.source());
             if (source.enabled()) { enabledCount++; }
             requirePositive("index source weightPpm", source.weightPpm());
             Guards.rejectIf(source.fallbackWeightMultiplierPpm() < 0 || source.fallbackWeightMultiplierPpm() > 1_000_000L, "index source fallbackWeightMultiplierPpm must be in [0,1000000]");
@@ -147,12 +147,12 @@ public class InstrumentValidator {
         Guards.rejectIf(enabledCount < minValidSources, "enabled index sources must be >= minValidIndexSources");
     }
     private void requireMarginRates(String name, long initial, long maintenance) {
-        Guards.rejectIf(initial <= 0 || initial > 1_000_000 || maintenance <= 0 || maintenance > initial, name + " requires 0 < maintenanceMarginRatePpm <= initialMarginRatePpm <= 1000000");
+        Guards.rejectIf(initial <= 0 || initial > 1_000_000 || maintenance <= 0 || maintenance > initial, () -> name + " requires 0 < maintenanceMarginRatePpm <= initialMarginRatePpm <= 1000000");
     }
     private void requireRange(String name, long min, long max) {
         requirePositive("min " + name, min);
         requirePositive("max " + name, max);
-        Guards.rejectIf(max < min, "max " + name + " must be greater than or equal to min " + name);
+        Guards.rejectIf(max < min, () -> "max " + name + " must be greater than or equal to min " + name);
     }
     private void requirePositive(String name, long value) { Guards.rejectIf(value <= 0, name + " must be positive"); }
     private void requirePositive(String name, Long value) { Guards.rejectIf(value == null || value <= 0, name + " must be positive"); }

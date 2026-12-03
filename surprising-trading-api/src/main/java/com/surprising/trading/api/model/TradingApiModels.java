@@ -206,7 +206,7 @@ public final class TradingApiModels {
         }
         public static String commandResultUrl(UUID commandId) { return "/api/v1/trading/orders/commands/" + Objects.requireNonNull(commandId, "commandId"); }
         private static String requireText(String value, String field) {
-            Guards.rejectIf(value == null || value.isBlank(), field + " is required");
+            if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " is required");
             return value.trim();
         }
     }

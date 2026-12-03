@@ -16,11 +16,15 @@ public final class Guards {
         String t = s.trim();
         return t.isEmpty() ? null : t;
     }
+    public static String trimOrNull(String s) { return s == null ? null : s.trim(); }
+    public static String enumName(Enum<?> e) { return e == null ? null : e.name(); }
     public static <T> T orElse(T value, T fallback) { return value != null ? value : fallback; }
     public static void check(boolean condition, String message) { if (!condition) throw new IllegalArgumentException(message); }
     public static void rejectIf(boolean condition, String message) { if (condition) throw new IllegalArgumentException(message); }
+    public static void rejectIf(boolean condition, java.util.function.Supplier<String> message) { if (condition) throw new IllegalArgumentException(message.get()); }
     public static void checkState(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
     public static void rejectStateIf(boolean condition, String message) { if (condition) throw new IllegalStateException(message); }
+    public static void rejectStateIf(boolean condition, java.util.function.Supplier<String> message) { if (condition) throw new IllegalStateException(message.get()); }
     public static <T> T requireNonNull(T value, String message) { if (value == null) throw new IllegalArgumentException(message); return value; }
     public static String requireNonBlank(String value, String message) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(message);

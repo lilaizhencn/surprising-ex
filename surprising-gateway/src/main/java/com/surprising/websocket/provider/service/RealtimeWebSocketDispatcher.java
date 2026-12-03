@@ -99,7 +99,7 @@ public final class RealtimeWebSocketDispatcher
         boolean[] firstSubscriber = {false};
         memberships.compute(route, (ignored, priorCount) -> {
             firstSubscriber[0] = priorCount == null || priorCount == 0;
-            return (priorCount == null ? 0 : priorCount) + 1;
+            return (Guards.orElse(priorCount, 0)) + 1;
         });
         if (!firstSubscriber[0]) return;
         long now = System.currentTimeMillis();

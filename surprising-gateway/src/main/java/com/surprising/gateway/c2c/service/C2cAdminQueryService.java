@@ -78,5 +78,5 @@ public class C2cAdminQueryService {
                 row.status(), row.reviewReason(), text(row.createdAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
-    private static String text(Object value) { return value == null ? null : value.toString(); }
+    private static String text(Object value) { return java.util.Objects.toString(value, null); }
 }

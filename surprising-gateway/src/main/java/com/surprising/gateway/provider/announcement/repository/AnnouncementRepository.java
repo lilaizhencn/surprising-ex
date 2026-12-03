@@ -43,7 +43,7 @@ public class AnnouncementRepository {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM gateway_announcements a" + where, Integer.class, state, state, phrase, like, like, like);
         List<BaseRow> rows = jdbc.query("SELECT a.* FROM gateway_announcements a" + where + " ORDER BY a.updated_at DESC, a.announcement_id DESC LIMIT ? OFFSET ?",
                 BASE_ROW, state, state, phrase, like, like, like, limit, offset);
-        return new AdminRows(count == null ? 0 : count, rows);
+        return new AdminRows(Guards.orElse(count, 0), rows);
     }
     public Optional<BaseRow> find(long id) { return jdbc.queryOptional("SELECT * FROM gateway_announcements WHERE announcement_id=?", BASE_ROW, id); }
     public boolean lockForReading(long id) { return jdbc.queryOptional("SELECT announcement_id FROM gateway_announcements WHERE announcement_id=? FOR SHARE", Long.class, id).isPresent(); }
@@ -73,7 +73,7 @@ public class AnnouncementRepository {
         Object[] args = unreadOnly ? new Object[]{now, now, f.productLine(), f.productLine(), f.platform(), f.placement(), userId, userId}
                 : new Object[]{now, now, f.productLine(), f.productLine(), f.platform(), f.placement()};
         Integer count = jdbc.queryForObject("SELECT count(*) FROM gateway_announcements a " + CLIENT_WHERE + unread, Integer.class, args);
-        return count == null ? 0 : count;
+        return Guards.orElse(count, 0);
     }
     public Optional<ClientRow> findClient(long id, ClientFilter f, Long userId, Instant now) {
         return jdbc.queryOptional(CLIENT_SELECT + " AND a.announcement_id = ? LIMIT 1",

@@ -737,7 +737,7 @@ public final class CoreProtocolModels {
         private static String normalized(String value, String field, int maximumLength) { return text(value, field, maximumLength, false).toUpperCase(Locale.ROOT); }
         private static String text(String value, String field, int maximumLength, boolean optional) {
             String normalized = value == null ? "" : value.trim();
-            CoreGuards.rejectIf((!optional && normalized.isEmpty()) || normalized.length() > maximumLength, field + " length is invalid");
+            if ((!optional && normalized.isEmpty()) || normalized.length() > maximumLength) throw new IllegalArgumentException(field + " length is invalid");
             return normalized;
         }
         private static ProductLine productLine(String accountType) {

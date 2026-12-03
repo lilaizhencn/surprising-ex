@@ -255,7 +255,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                 if (result >= 0) {
                     offset += length;
                 } else {
-                    CoreGuards.rejectStateIf(result != Publication.BACK_PRESSURED && result != Publication.ADMIN_ACTION && result != Publication.NOT_CONNECTED, "snapshot publication failed: " + result);
+                    if (result != Publication.BACK_PRESSURED && result != Publication.ADMIN_ACTION && result != Publication.NOT_CONNECTED) throw new IllegalStateException("snapshot publication failed: " + result);
                     CoreGuards.rejectStateIf(System.nanoTime() > deadline, "snapshot publication deadline");
                     awaitProgress.accept(deadline);
                 }

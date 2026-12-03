@@ -14,7 +14,7 @@ public final class CommandFingerprint {
     private CommandFingerprint(byte[] value) { this(value, false); }
     private CommandFingerprint(byte[] value, boolean owned) { this(value, owned, false); }
     private CommandFingerprint(byte[] value, boolean owned, boolean slotValue) {
-        CoreGuards.rejectIf(value.length != LENGTH, "command fingerprint must be " + LENGTH + " bytes");
+        if (value.length != LENGTH) throw new IllegalArgumentException("command fingerprint must be " + LENGTH + " bytes");
         this.value = owned ? value : value.clone();
         this.slotValue = slotValue;
         initialized = !slotValue;

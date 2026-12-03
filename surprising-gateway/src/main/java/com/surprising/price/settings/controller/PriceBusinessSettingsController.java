@@ -91,7 +91,7 @@ public class PriceBusinessSettingsController {
                     case "list" -> value.isArray();
                     default -> false;
                 };
-                Guards.rejectIf(!valid, key + " has invalid type");
+                Guards.rejectIf(!valid, () -> key + " has invalid type");
                 if (field.kind().equals("list")) for (var item : value) Guards.rejectIf(!item.isString(), key + " must contain currency codes");
             });
             var candidate = json.treeToValue(body, Update.class).settings();

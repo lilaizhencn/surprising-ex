@@ -106,7 +106,7 @@ final class MatcherEvidenceLedger {
     private static void advanceStrictly(long[] values, int index, long next, String message) {
         int offset = offset(index);
         long previous = (long) LONGS.getAcquire(values, offset);
-        CoreGuards.rejectStateIf(next <= previous, message + " shard=" + (index - 1) + " previous=" + previous + " next=" + next);
+        if (next <= previous) throw new IllegalStateException(message + " shard=" + (index - 1) + " previous=" + previous + " next=" + next);
         LONGS.setRelease(values, offset, next);
     }
     private static int offset(int index) { return index * CACHE_LINE_LONGS; }

@@ -52,7 +52,7 @@ public class SubscriptionRegistry {
     }
     public ClientConnection connection(String sessionId) {
         ClientConnection connection = sessions.get(sessionId);
-        Guards.rejectStateIf(connection == null, "websocket session is not registered: " + sessionId);
+        Guards.rejectStateIf(connection == null, () -> "websocket session is not registered: " + sessionId);
         return connection;
     }
 

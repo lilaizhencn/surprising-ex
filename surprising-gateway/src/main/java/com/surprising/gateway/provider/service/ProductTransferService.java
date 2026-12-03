@@ -111,6 +111,6 @@ public final class ProductTransferService {
     }
     private static void validate(ProductTransferCommand command) {
         Guards.rejectIf(command == null || command.userId() <= 0 || command.recipientUserId() <= 0, "userId is required");
-        if (command.amountUnits() <= 0) throw new IllegalArgumentException("amount must be positive");
+        Guards.rejectIf(command.amountUnits() <= 0, "amount must be positive");
     }
 }

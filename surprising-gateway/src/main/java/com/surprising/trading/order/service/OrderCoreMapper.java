@@ -82,7 +82,7 @@ final class OrderCoreMapper {
     static OrderResponse optionalOrder(CoreOrderStateView view) { return view == null ? null : requireOrder(view, "order result is missing"); }
     static void requireBatchKey(String batchKey) { requireClientKey(batchKey, "batchKey"); }
     static void requireBatchListSize(List<?> requests, int maximum, String field) {
-        Guards.rejectIf(Guards.isEmpty(requests) || requests.size() > maximum, field + " size must be in [1, " + maximum + "]");
+        Guards.rejectIf(Guards.isEmpty(requests) || requests.size() > maximum, () -> field + " size must be in [1, " + maximum + "]");
     }
     static long requireSingleUser(List<?> requests) {
         long userId = userId(requests.getFirst());

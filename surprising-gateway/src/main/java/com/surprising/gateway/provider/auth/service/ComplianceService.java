@@ -107,15 +107,16 @@ public class ComplianceService {
     public KycDocumentContent adminKycDocument(String auth, long userId, long documentId) {
         JwtPrincipal principal = authService.requireAdminPermission(auth, "admin.compliance.read");
         KycDocument doc = kycDocumentService.requireForAdmin(userId, documentId);
+        byte[] content;
         try {
-            KycDocumentContent content = new KycDocumentContent(doc, kycDocumentService.read(doc));
-            recordDocumentAccess(principal, userId, documentId, true, null);
-            return content;
+            content = kycDocumentService.read(doc);
         } catch (RuntimeException ex) {
             try { recordDocumentAccess(principal, userId, documentId, false, ex.getClass().getSimpleName()); }
-            catch (RuntimeException auditFailure) { ex.addSuppressed(auditFailure); }
+            catch (RuntimeException auditFailure) { if (auditFailure != ex) ex.addSuppressed(auditFailure); }
             throw ex;
         }
+        recordDocumentAccess(principal, userId, documentId, true, null);
+        return new KycDocumentContent(doc, content);
     }
     @Transactional public KycSubmissionResponse submitUserKyc(String auth, KycSubmissionRequest req) {
         long userId = authService.authenticateBearer(auth).userId();

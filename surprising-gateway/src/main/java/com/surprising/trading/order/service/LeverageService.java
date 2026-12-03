@@ -50,7 +50,7 @@ public class LeverageService {
         MarginMode normalizedMarginMode = MarginMode.defaultIfNull(marginMode);
         InstrumentRule rule = instrumentRuleLookup.currentRule(normalizedSymbol).orElseThrow(() -> new IllegalStateException("instrument not found: " + normalizedSymbol));
         ProductLine resolvedProductLine = productLine(rule, productLine);
-        Guards.rejectStateIf(!"TRADING".equals(rule.status()) && !(resolvedProductLine.isDeliveryProduct() && ("SETTLING".equals(rule.status()) || "CLOSED".equals(rule.status()))), "instrument is not trading: " + normalizedSymbol);
+        Guards.rejectStateIf(!"TRADING".equals(rule.status()) && !(resolvedProductLine.isDeliveryProduct() && ("SETTLING".equals(rule.status()) || "CLOSED".equals(rule.status()))), () -> "instrument is not trading: " + normalizedSymbol);
         var account = realtimeQueries.require(resolvedProductLine, userId, null).account();
         if (account == null || account.productLine() != resolvedProductLine || account.userId() != userId) { throw new ReadViewUnavailableException("READ_VIEW_ACCOUNT_UNAVAILABLE"); }
         var configured = account.leverages().stream().filter(value -> value.instrumentId().equals(normalizedSymbol)
@@ -60,7 +60,7 @@ public class LeverageService {
     }
     private InstrumentRule tradingRule(String instrumentId) {
         InstrumentRule rule = instrumentRuleLookup.currentRule(instrumentId).orElseThrow(() -> new IllegalStateException("instrument not found: " + instrumentId));
-        Guards.rejectStateIf(!"TRADING".equals(rule.status()), "instrument is not trading: " + instrumentId);
+        Guards.rejectStateIf(!"TRADING".equals(rule.status()), () -> "instrument is not trading: " + instrumentId);
         return rule;
     }
     private ProductLine productLine(InstrumentRule rule, ProductLine requestedProductLine) {
@@ -78,7 +78,7 @@ public class LeverageService {
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

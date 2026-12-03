@@ -67,15 +67,15 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     public static void main(String[] args) throws IOException {
         ProductLine productLine = ProductLine.requireExternalCode(requiredProperty("surprising.aeron.product-line"));
         String configuredProductLine = System.getenv("PRODUCT_LINE");
-        CoreGuards.rejectIf(CoreGuards.hasText(configuredProductLine) && ProductLine.requireExternalCode(configuredProductLine) != productLine, "PRODUCT_LINE_MISMATCH expected=" + productLine + " actual=" + configuredProductLine);
-        CoreGuards.rejectIf(!REQUIRED_PRODUCT_LINES.contains(productLine), "unsupported W4 product line: " + productLine);
+        CoreGuards.rejectIf(CoreGuards.hasText(configuredProductLine) && ProductLine.requireExternalCode(configuredProductLine) != productLine, () -> "PRODUCT_LINE_MISMATCH expected=" + productLine + " actual=" + configuredProductLine);
+        CoreGuards.rejectIf(!REQUIRED_PRODUCT_LINES.contains(productLine), () -> "unsupported W4 product line: " + productLine);
         CoreGuards.rejectIf(!"false".equalsIgnoreCase(System.getenv().getOrDefault("WALLET_ENABLED", "false")), "WALLET_REFUSED");
         CoreGuards.rejectIf(!"CORE".equals(System.getenv().getOrDefault("W4_LIFECYCLE_AUTHORITY", "CORE")), "LIFECYCLE_AUTHORITY_REFUSED");
         long seed = positiveLong("surprising.aeron.w4-seed", 16_001);
         String mode = System.getProperty("surprising.aeron.w4-mode", "execute").trim().toLowerCase();
-        CoreGuards.rejectIf(!Set.of("execute", "verify", "faults").contains(mode), "unsupported W4 mode: " + mode);
+        CoreGuards.rejectIf(!Set.of("execute", "verify", "faults").contains(mode), () -> "unsupported W4 mode: " + mode);
         Path manifest = Path.of(requiredProperty("surprising.aeron.w4-manifest"));
-        CoreGuards.rejectStateIf(Files.exists(manifest), "manifest already exists: " + manifest);
+        CoreGuards.rejectStateIf(Files.exists(manifest), () -> "manifest already exists: " + manifest);
         Files.createDirectories(manifest.toAbsolutePath().getParent());
         List<String> hosts = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
         CoreGuards.rejectIf(hosts.size() != 3, "AERON_HOSTNAMES must contain three members");
@@ -127,7 +127,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
     private String request(String service, String method, String path, String body, Map<String, String> headers) {
         String base = providerUrls.get(service);
-        CoreGuards.rejectIf(base == null, "unknown provider service: " + service);
+        CoreGuards.rejectIf(base == null, () -> "unknown provider service: " + service);
         HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(base + path)).timeout(Duration.ofSeconds(20));
         headers.forEach(builder::header);
         if (body == null) {
@@ -137,7 +137,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
         try {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            CoreGuards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "HTTP_" + response.statusCode() + " service=" + service + " path=" + path + " body=" + response.body());
+            CoreGuards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, () -> "HTTP_" + response.statusCode() + " service=" + service + " path=" + path + " body=" + response.body());
             rows.add("HTTP:" + service + ':' + method + ':' + response.statusCode());
             return response.body();
         } catch (IOException ex) {
@@ -392,7 +392,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         String acceptedResponse = response;
         response = awaitOrderResult(response);
         log.info("W4_ORDER_RESPONSE userId={} orderId={} side={} body={}", userId, orderId, side, response);
-        CoreGuards.rejectStateIf(!response.contains("\"outcome\":\"TERMINAL\"") || !response.contains("\"code\":\"NONE\""), "order command did not complete: " + response);
+        if (!response.contains("\"outcome\":\"TERMINAL\"") || !response.contains("\"code\":\"NONE\"")) throw new IllegalStateException("order command did not complete: " + response);
         if (instrumentId.startsWith("W4-SPOT-")) {
             String identityResponse = acceptedResponse.contains("\"prospectiveOrderIds\":[]") ? response : acceptedResponse;
             spotOrders.add(new SpotOrder(userId, jsonLong(identityResponse, "\"prospectiveOrderIds\":[", ']'), instrumentId));
@@ -549,7 +549,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             }
             long hashAfter = CoreStateQueryCodec.decodeStateHash(queryResponse(CoreMessageType.BUSINESS_STATE_HASH_QUERY, 0, new byte[0]).data());
             if (hashBefore != hashAfter) {
-                CoreGuards.rejectStateIf(attempt == 100, "RECONCILIATION_SNAPSHOT_UNSTABLE users=" + reconciliationUsers);
+                CoreGuards.rejectStateIf(attempt == 100, () -> "RECONCILIATION_SNAPSHOT_UNSTABLE users=" + reconciliationUsers);
                 continue;
             }
             Set<String> assets = new LinkedHashSet<>(expectedFunds.keySet());
@@ -562,7 +562,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                             + " fees=" + fees.getOrDefault(asset, 0L) + " insurance=" + insurance.getOrDefault(asset, 0L)
                             + " deficit=" + deficits.getOrDefault(asset, 0L) + " reconciliationUsers=" + reconciliationUsers);
                 }
-                CoreGuards.rejectStateIf(deficits.getOrDefault(asset, 0L) != 0, "INSURANCE_DEFICIT_REMAINS asset=" + asset + " deficit=" + deficits.get(asset));
+                CoreGuards.rejectStateIf(deficits.getOrDefault(asset, 0L) != 0, () -> "INSURANCE_DEFICIT_REMAINS asset=" + asset + " deficit=" + deficits.get(asset));
             }
             rows.addAll(userRows);
             rows.add("USER_RECONCILIATION_OBSERVED");
@@ -601,7 +601,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 throw new IllegalStateException("interrupted while waiting for the order book to settle", exception);
             }
         } while (Instant.now().isBefore(deadline));
-        CoreGuards.rejectStateIf(levels != 0, "book is not empty levels=" + levels + " details=" + levelDetails);
+        if (levels != 0) throw new IllegalStateException("book is not empty levels=" + levels + " details=" + levelDetails);
     }
     private void awaitSpotOrdersFilled() {
         Instant deadline = Instant.now().plusSeconds(15);
@@ -614,7 +614,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     int orderStart = response.indexOf("\"orderId\":" + order.orderId());
                     if (orderStart < 0) { allFilled = false; continue; }
                     String status = jsonString(response.substring(orderStart), "\"status\":\"");
-                    CoreGuards.rejectStateIf("REJECTED".equals(status), "spot order rejected after command acceptance: " + response);
+                    CoreGuards.rejectStateIf("REJECTED".equals(status), () -> "spot order rejected after command acceptance: " + response);
                     if (!"FILLED".equals(status)) allFilled = false;
                 } catch (IllegalStateException exception) {
                     String message = exception.getMessage();
@@ -634,7 +634,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
     private static long jsonLong(String body, String prefix, char terminator) {
         int start = body.indexOf(prefix);
-        CoreGuards.rejectStateIf(start < 0, "missing JSON field " + prefix + " body=" + body);
+        CoreGuards.rejectStateIf(start < 0, () -> "missing JSON field " + prefix + " body=" + body);
         start += prefix.length();
         int end = body.indexOf(terminator, start);
         if (end < 0) end = body.length();
@@ -649,7 +649,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
     private static String jsonString(String body, String prefix) {
         int start = body.indexOf(prefix);
-        CoreGuards.rejectStateIf(start < 0, "missing JSON field " + prefix + " body=" + body);
+        CoreGuards.rejectStateIf(start < 0, () -> "missing JSON field " + prefix + " body=" + body);
         start += prefix.length();
         int end = body.indexOf('"', start);
         return body.substring(start, end);
@@ -705,7 +705,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         try {
             response = client.submit(message);
         } catch (ResultUnknownException exception) { response = awaitCommandResult(commandId, userId, type); }
-        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && response.commandStatus() != ResponseStatus.DUPLICATE, type + " rejected result=" + response.resultCode());
+        if (response.commandStatus() != ResponseStatus.APPLIED && response.commandStatus() != ResponseStatus.DUPLICATE) throw new IllegalStateException(type + " rejected result=" + response.resultCode());
     }
     private CoreResponse awaitCommandResult(UUID commandId, long userId, CoreMessageType commandType) {
         for (int attempt = 1; attempt <= 40; attempt++) {
@@ -716,7 +716,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             try {
                 CoreResponse response = client.submit(query);
                 if (response.status() == ResponseStatus.OK) return response;
-                CoreGuards.rejectStateIf(response.resultCode() != CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION, commandType + " result query rejected result=" + response.resultCode());
+                CoreGuards.rejectStateIf(response.resultCode() != CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION, () -> commandType + " result query rejected result=" + response.resultCode());
             } catch (ResultUnknownException ignored) {}
             try {
                 Thread.sleep(100L);
@@ -736,7 +736,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         for (int attempt = 1; attempt <= 20; attempt++) {
             try {
                 var response = client.submit(message);
-                CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, type + " query rejected result=" + response.resultCode());
+                CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, () -> type + " query rejected result=" + response.resultCode());
                 return response;
             } catch (ResultUnknownException exception) {
                 last = exception;
@@ -754,7 +754,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     long nextSequence() { sequence = Math.incrementExact(sequence); return sequence; }
     long sequence() { return sequence; }
     void writeManifest(Path manifest, String mode) throws IOException {
-        CoreGuards.rejectStateIf(!"execute".equals(mode), "W4_MODE_PASS_FORBIDDEN mode=" + mode);
+        CoreGuards.rejectStateIf(!"execute".equals(mode), () -> "W4_MODE_PASS_FORBIDDEN mode=" + mode);
         CoreGuards.rejectStateIf(!reconciliationObserved, "FUNDS_RECONCILIATION_REQUIRED");
         CoreGuards.rejectStateIf(!makerReconciliationObserved, "MAKER_RECONCILIATION_REQUIRED");
         CoreGuards.rejectStateIf(!providerBoundaryObserved, "PROVIDER_BOUNDARY_REQUIRED");
@@ -815,19 +815,19 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
     private static String requiredProperty(String name) {
         String value = System.getProperty(name);
-        CoreGuards.rejectIf(CoreGuards.isBlank(value), name + " is required");
+        CoreGuards.rejectIf(CoreGuards.isBlank(value), () -> name + " is required");
         return value.trim();
     }
     private static long positiveLong(String name, long fallback) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(fallback)));
-        CoreGuards.rejectIf(value <= 0, name + " must be positive");
+        CoreGuards.rejectIf(value <= 0, () -> name + " must be positive");
         return value;
     }
     private static long configuredPositiveLong(String name) {
         String value = System.getProperty(name);
         if (CoreGuards.isBlank(value)) return 0;
         long parsed = Long.parseLong(value);
-        CoreGuards.rejectIf(parsed <= 0, name + " must be positive");
+        CoreGuards.rejectIf(parsed <= 0, () -> name + " must be positive");
         return parsed;
     }
 }

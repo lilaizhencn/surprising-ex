@@ -55,7 +55,7 @@ public class OrderBusinessSettingsController {
             var name = entry.getKey();
             var field = entry.getValue();
             boolean flag = name.equals("enabled") || name.equals("limitPriceProtectionEnabled");
-            Guards.rejectIf(flag ? !field.isBoolean() : !field.isIntegralNumber() || !field.canConvertToLong() || (name.equals("claimBatchSize") && !field.canConvertToInt()), name + " has invalid type");
+            Guards.rejectIf(flag ? !field.isBoolean() : !field.isIntegralNumber() || !field.canConvertToLong() || (name.equals("claimBatchSize") && !field.canConvertToInt()), () -> name + " has invalid type");
         }
         Guards.rejectIf(!body.get("expectedVersion").isIntegralNumber() || !body.get("expectedVersion").canConvertToLong() || !body.get("reason").isString(), "version and reason have invalid types");
         return json.treeToValue(body, Update.class);

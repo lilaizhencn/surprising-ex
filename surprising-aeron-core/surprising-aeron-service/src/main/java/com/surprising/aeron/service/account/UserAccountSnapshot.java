@@ -58,7 +58,7 @@ public final class UserAccountSnapshot {
         });
         locks.forEach((asset, units) -> {
             AssetBalance balance = balances.get(asset);
-            CoreGuards.rejectStateIf(balance == null || units > balance.lockedUnits(), "reservation locks exceed balance asset=" + asset);
+            if (balance == null || units > balance.lockedUnits()) throw new IllegalStateException("reservation locks exceed balance asset=" + asset);
         });
     }
     @Override public boolean equals(Object value) {

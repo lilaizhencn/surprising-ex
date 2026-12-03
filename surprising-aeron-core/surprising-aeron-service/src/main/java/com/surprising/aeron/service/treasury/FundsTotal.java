@@ -62,7 +62,7 @@ public final class FundsTotal {
             for (int posting = index; posting < size; posting++) {
                 if (assetIds[posting] == assetId) total = Math.addExact(total, units[posting]);
             }
-            CoreGuards.rejectIf(total != 0, "runtime funds delta is not conserved for asset " + assetId);
+            if (total != 0) throw new IllegalArgumentException("runtime funds delta is not conserved for asset " + assetId);
         }
     }
     public void clear() { size = 0; }

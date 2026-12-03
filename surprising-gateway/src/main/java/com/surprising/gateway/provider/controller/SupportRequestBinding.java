@@ -23,22 +23,22 @@ public final class SupportRequestBinding {
     public static int boundLimit(int limit) { Guards.rejectIf(limit < 1, "limit must be positive"); return Math.min(limit, MAX_LIMIT); }
     public static String normalizeTicketStatus(String status) {
         String normalized = requireText(status, "status", 32).toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!List.of("OPEN", "PENDING_USER", "PENDING_INTERNAL", "RESOLVED", "CLOSED").contains(normalized), "invalid ticket status: " + status);
+        Guards.rejectIf(!List.of("OPEN", "PENDING_USER", "PENDING_INTERNAL", "RESOLVED", "CLOSED").contains(normalized), () -> "invalid ticket status: " + status);
         return normalized;
     }
     public static String normalizePriority(String priority) {
         String normalized = Guards.isBlank(priority) ? "MEDIUM" : priority.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!List.of("LOW", "MEDIUM", "HIGH", "URGENT").contains(normalized), "invalid ticket priority: " + priority);
+        Guards.rejectIf(!List.of("LOW", "MEDIUM", "HIGH", "URGENT").contains(normalized), () -> "invalid ticket priority: " + priority);
         return normalized;
     }
     public static String normalizeNoteType(String noteType) {
         String normalized = Guards.isBlank(noteType) ? "NOTE" : noteType.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!List.of("NOTE", "STATUS_CHANGE", "ESCALATION", "FOLLOW_UP").contains(normalized), "invalid note type: " + noteType);
+        Guards.rejectIf(!List.of("NOTE", "STATUS_CHANGE", "ESCALATION", "FOLLOW_UP").contains(normalized), () -> "invalid note type: " + noteType);
         return normalized;
     }
     public static String normalizeVisibility(String visibility) {
         String normalized = Guards.isBlank(visibility) ? "INTERNAL" : visibility.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!List.of("INTERNAL", "CUSTOMER").contains(normalized), "invalid note visibility: " + visibility);
+        Guards.rejectIf(!List.of("INTERNAL", "CUSTOMER").contains(normalized), () -> "invalid note visibility: " + visibility);
         return normalized;
     }
     public static String normalizeCode(String value, String fallback, String field) {
@@ -51,7 +51,7 @@ public final class SupportRequestBinding {
     public static String requireText(String value, String field, int maxLength) {
         Guards.requireNonBlank(value, field + " is required");
         String normalized = value.trim();
-        Guards.rejectIf(normalized.length() > maxLength, field + " must be at most " + maxLength + " characters");
+        Guards.rejectIf(normalized.length() > maxLength, () -> field + " must be at most " + maxLength + " characters");
         return normalized;
     }
 }

@@ -145,7 +145,7 @@ public class LoginSessionRepository {
     private static String index(Long user) { return user == null ? ALL : USER + user; }
     private static String key(long id) { return "auth:session:" + id; }
     private static long id(String member) { return Long.parseLong(member.substring(member.indexOf(':') + 1)); }
-    private static String text(Map<Object, Object> fields, String name) { Object v = fields.get(name); return v == null ? null : v.toString(); }
+    private static String text(Map<Object, Object> fields, String name) { Object v = fields.get(name); return java.util.Objects.toString(v, null); }
     private static long number(Map<Object, Object> fields, String name) { String v = text(fields, name); return v == null ? 0 : Long.parseLong(v); }
     private <T> T call(Supplier<T> action) {
         try { return action.get(); } catch (DataAccessException ex) { throw new AuthStateUnavailableException("auth state store is unavailable", ex); }

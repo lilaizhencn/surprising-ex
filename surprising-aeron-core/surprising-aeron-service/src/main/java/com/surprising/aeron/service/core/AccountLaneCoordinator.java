@@ -158,17 +158,17 @@ final class AccountLaneCoordinator {
     }
     TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(book.freeMatcherSettlementChangeCount == 0, "AccountPartitionCommit.Delta ring is full");
+        if (book.freeMatcherSettlementChangeCount == 0) throw new IllegalStateException("AccountPartitionCommit.Delta ring is full");
         TradeSettlementChanges changes = book.matcherSettlementChangesRing[
                 book.freeMatcherSettlementChangeSlots[--book.freeMatcherSettlementChangeCount]];
-        CoreGuards.rejectStateIf(changes.inUse(), "AccountPartitionCommit.Delta ring slot is already active");
+        if (changes.inUse()) throw new IllegalStateException("AccountPartitionCommit.Delta ring slot is already active");
         changes.inUse(true);
         changes.activeLaneMask(laneMask);
         changes.ensureActiveLanes(laneMask);
         return changes;
     }
     void releaseMatcherSettlementChanges(TradeSettlementChanges changes) {
-        CoreGuards.rejectStateIf(changes == null || !changes.inUse(), "AccountPartitionCommit.Delta slot is not active");
+        if (changes == null || !changes.inUse()) throw new IllegalStateException("AccountPartitionCommit.Delta slot is not active");
         changes.returnRetiredOrders(book);
         changes.clear();
         changes.inUse(false);

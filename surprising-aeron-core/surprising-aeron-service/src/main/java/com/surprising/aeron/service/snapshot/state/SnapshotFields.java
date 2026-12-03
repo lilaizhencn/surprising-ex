@@ -19,7 +19,7 @@ final class SnapshotFields {
         private final ByteArrayOutputStream output = new ByteArrayOutputStream();
         private final Set<Integer> ids = new HashSet<>();
         Writer bytes(int id, byte[] value) {
-            CoreGuards.rejectIf(id <= 0 || !ids.add(id) || ids.size() > MAX_FIELDS, "duplicate/invalid snapshot field: " + id);
+            if (id <= 0 || !ids.add(id) || ids.size() > MAX_FIELDS) throw new IllegalArgumentException("duplicate/invalid snapshot field: " + id);
             output.writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(value.length).array());
             output.writeBytes(value);
             return this;

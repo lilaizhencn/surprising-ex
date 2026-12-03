@@ -14,7 +14,7 @@ public final class AeronGatewaySupport {
     public static CoreResponse queryOk(AeronClientPool clients, CoreMessageType type, byte[] payload, String errorSuffix) { return queryOk(clients, type, payload, false, errorSuffix); }
     public static CoreResponse queryOk(AeronClientPool clients, CoreMessageType type, byte[] payload, boolean requireNoResultCode, String errorSuffix) {
         CoreResponse response = clients.query(type, UUID.randomUUID(), 0, payload);
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK || (requireNoResultCode && response.resultCode() != CoreResultCode.NONE), response.resultCode() + ": " + errorSuffix);
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK || (requireNoResultCode && response.resultCode() != CoreResultCode.NONE), () -> response.resultCode() + ": " + errorSuffix);
         return response;
     }
     public static CoreLiquidationWorkView queryLiquidationWork(AeronClientPool clients, ProductLine productLine, CoreLiquidationWorkView.Purpose purpose,
@@ -25,7 +25,7 @@ public final class AeronGatewaySupport {
     }
     public static CoreResponse commandApplied(AeronClientPool clients, CoreMessageType type, UUID commandId, byte[] payload, boolean allowDuplicate, String errorSuffix) {
         CoreResponse response = clients.command(type, commandId, 0, payload);
-        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && (!allowDuplicate || response.commandStatus() != ResponseStatus.DUPLICATE), response.resultCode() + ": " + errorSuffix);
+        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && (!allowDuplicate || response.commandStatus() != ResponseStatus.DUPLICATE), () -> response.resultCode() + ": " + errorSuffix);
         return response;
     }
 }

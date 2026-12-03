@@ -35,7 +35,7 @@ public class MaintenanceAeronGateway {
     private List<CoreTriggerOrderStateView> triggerQuery(CoreMessageType type,long userId,CoreTriggerOrderQuery query) {
         var response=clients.query(type,java.util.UUID.randomUUID(),userId,CoreTriggerOrderCodec.encodeQuery(query));
         if(response.resultCode()==CoreResultCode.ENTITY_NOT_FOUND) return List.of();
-        Guards.rejectStateIf(response.status()!=ResponseStatus.OK, response.resultCode()+": maintenance trigger query failed");
+        Guards.rejectStateIf(response.status()!=ResponseStatus.OK, () -> response.resultCode()+": maintenance trigger query failed");
         return CoreTriggerOrderCodec.decodeList(response.data());
     }
 }
