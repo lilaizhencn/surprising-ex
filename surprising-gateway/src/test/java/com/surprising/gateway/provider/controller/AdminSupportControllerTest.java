@@ -5,16 +5,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.gateway.provider.auth.model.CursorPage;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.gateway.provider.auth.model.SupportComplianceSummary;
-import com.surprising.gateway.provider.auth.model.SupportOverview;
-import com.surprising.gateway.provider.auth.model.SupportTicket;
-import com.surprising.gateway.provider.auth.model.SupportTicketNote;
-import com.surprising.gateway.provider.auth.model.SupportUserSummary;
+
 import com.surprising.gateway.provider.auth.service.SupportTicketService;
-import com.surprising.gateway.provider.auth.model.TicketMutation;
+
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

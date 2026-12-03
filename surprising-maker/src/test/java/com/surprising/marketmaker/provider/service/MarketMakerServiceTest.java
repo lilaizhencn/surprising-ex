@@ -1,67 +1,35 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.marketmaker.provider.model.MarketMakerRunEventPageQuery;
-
+import com.surprising.marketmaker.provider.model.MakerModels.*;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels;
 import static org.assertj.core.api.Assertions.assertThat;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.InstrumentQueryResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
-import com.surprising.marketmaker.api.model.MarketMakerRunRequest;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyStatus;
+
+import com.surprising.marketmaker.api.model.MakerApiModels.*;
+
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.ExternalTrade;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookLevel;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
-import com.surprising.marketmaker.provider.model.StrategyConfigOverride;
+
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.CursorPage;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventRecord;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventWrite;
 import com.surprising.marketmaker.provider.store.MarketMakerStrategyOverrideStore;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.AmendOrderResponse;
-import com.surprising.trading.api.model.AlgoOrderBatchResponse;
-import com.surprising.trading.api.model.AlgoOrderQueryResponse;
-import com.surprising.trading.api.model.AlgoOrderResponse;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelAllAfterRequest;
-import com.surprising.trading.api.model.CancelAllAfterResponse;
-import com.surprising.trading.api.model.CancelAlgoOrderRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.CancelOpenAlgoOrdersRequest;
-import com.surprising.trading.api.model.CancelOpenOrdersRequest;
-import com.surprising.trading.api.model.ClosePositionRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderBatchItemResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderCommandResult;
-import com.surprising.trading.api.model.OrderQueryResponse;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
-import com.surprising.trading.api.model.PlaceAlgoOrderRequest;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionMode;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TestOrderResponse;
-import com.surprising.trading.api.model.TimeInForce;
+
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -1138,8 +1106,8 @@ class MarketMakerServiceTest {
         private final MarketMakerProperties configured;
         FakeOverrideStore(MarketMakerProperties configured) { this.configured = configured; }
         @Override
-        public List<com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition> definitions() {
-            return configured.getStrategies().stream().map(s -> new com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition(
+        public List<com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition> definitions() {
+            return configured.getStrategies().stream().map(s -> new com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition(
                     s.getStrategyId(), s.getProductLine(), s.isEnabled(), s.getAccountIds(), s.getInstrumentIds(),
                     s.getBaseQuantitySteps(), s.getMarginMode(), s.getSpreadTicks(), s.getLevelSpacingTicks(),
                     s.getMaxInventorySteps() == null ? configured.getRisk().getMaxInventorySteps() : s.getMaxInventorySteps(),
@@ -1147,8 +1115,8 @@ class MarketMakerServiceTest {
                     s.getOrderLevels() == null ? configured.getQuoting().getOrderLevels() : s.getOrderLevels(), s.getInitialAnchorPriceTicks(), 1L)).toList();
         }
         @Override
-        public com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition saveDefinition(
-                com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition definition) {
+        public com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition saveDefinition(
+                com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition definition) {
             throw new UnsupportedOperationException();
         }
 
@@ -1310,7 +1278,7 @@ class MarketMakerServiceTest {
         }
 
         public OrderCommandReceipt amendBatch(BatchAmendOrdersRequest request) {
-            var results = new ArrayList<com.surprising.trading.api.model.AmendOrderBatchItemResponse>();
+            var results = new ArrayList<com.surprising.trading.api.model.TradingApiModels.AmendOrderBatchItemResponse>();
             boolean lose = loseNextAmendResponse;
             loseNextAmendResponse = false;
             boolean fail = failNextAmendBatch;
@@ -1318,7 +1286,7 @@ class MarketMakerServiceTest {
             for (int index = 0; index < request.orders().size(); index++) {
                 var item = request.orders().get(index);
                 if (fail && index == request.orders().size() - 1) {
-                    results.add(new com.surprising.trading.api.model.AmendOrderBatchItemResponse(
+                    results.add(new com.surprising.trading.api.model.TradingApiModels.AmendOrderBatchItemResponse(
                             index, false, "injected rejection", null));
                     continue;
                 }
@@ -1326,10 +1294,10 @@ class MarketMakerServiceTest {
                 amend(item);
                 var replacement = openOrders.stream().filter(o -> item.newClientOrderId().equals(o.clientOrderId()))
                         .findFirst().orElseThrow();
-                results.add(new com.surprising.trading.api.model.AmendOrderBatchItemResponse(index, true, "ok",
+                results.add(new com.surprising.trading.api.model.TradingApiModels.AmendOrderBatchItemResponse(index, true, "ok",
                         new AmendOrderResponse(original, replacement, true, "amended")));
             }
-            return terminal(lose ? null : new com.surprising.trading.api.model.AmendOrderBatchResponse(
+            return terminal(lose ? null : new com.surprising.trading.api.model.TradingApiModels.AmendOrderBatchResponse(
                     results.size(), results.size() - (fail ? 1 : 0), fail ? 1 : 0, results));
         }
 
@@ -1491,7 +1459,7 @@ class MarketMakerServiceTest {
         }
 
         @Override
-        public com.surprising.instrument.api.model.InstrumentTradeEncoding tradeEncoding(ProductLine productLine, int instrumentId, long changeId) {
+        public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(ProductLine productLine, int instrumentId, long changeId) {
             throw new UnsupportedOperationException("maker never reads historical trade units");
         }
 

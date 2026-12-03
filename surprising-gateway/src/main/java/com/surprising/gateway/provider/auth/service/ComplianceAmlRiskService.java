@@ -1,14 +1,7 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.AmlCase;
-import com.surprising.gateway.provider.auth.model.AmlCaseCreateRequest;
-import com.surprising.gateway.provider.auth.model.AmlCaseStatusUpdateRequest;
-import com.surprising.gateway.provider.auth.model.RiskTag;
-import com.surprising.gateway.provider.auth.model.RiskTagCreateRequest;
 import com.surprising.gateway.provider.auth.repository.ComplianceAmlCaseRepository;
 import com.surprising.gateway.provider.auth.repository.ComplianceRiskTagRepository;
 import com.surprising.trading.api.utils.AdminCursorPage;

@@ -1,5 +1,6 @@
 package com.surprising.funding.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -80,9 +81,7 @@ public class FundingProperties {
         private int maxPagesPerRun = 8;
 
         public void setMaxPagesPerRun(int maxPagesPerRun) {
-            if (maxPagesPerRun < 1 || maxPagesPerRun > 1_000) {
-                throw new IllegalArgumentException("maxPagesPerRun must be in [1,1000]");
-            }
+            Guards.rejectIf(maxPagesPerRun < 1 || maxPagesPerRun > 1_000, "maxPagesPerRun must be in [1,1000]");
             this.maxPagesPerRun = maxPagesPerRun;
         }
 

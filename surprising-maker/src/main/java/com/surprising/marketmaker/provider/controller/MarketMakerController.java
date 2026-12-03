@@ -1,9 +1,8 @@
 package com.surprising.marketmaker.provider.controller;
 
 import com.surprising.marketmaker.api.MarketMakerApiPaths;
-import com.surprising.marketmaker.api.model.MarketMakerRunRequest;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyQueryResponse;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyResponse;
+import com.surprising.marketmaker.api.model.MakerApiModels.*;
+
 import com.surprising.marketmaker.provider.service.MarketMakerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.announcement.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.content.support.RichArticle;
@@ -33,7 +34,7 @@ final class AnnouncementParameters {
         if (placements.isEmpty() || productLines.isEmpty() || platforms.isEmpty()) {
             throw badRequest("select at least one placement, product line and platform");
         }
-        if (request.translations() == null || request.translations().isEmpty() || request.translations().size() > 12) {
+        if (Guards.isEmpty(request.translations()) || request.translations().size() > 12) {
             throw badRequest("one to twelve locale translations are required");
         }
         Map<String, Translation> byLocale = new LinkedHashMap<>();
@@ -64,7 +65,7 @@ final class AnnouncementParameters {
     }
 
     private static List<String> normalizeTargets(List<String> values, Set<String> allowed, String name) {
-        if (values == null || values.isEmpty()) return List.of("ALL");
+        if (Guards.isEmpty(values)) return List.of("ALL");
         var normalized = new LinkedHashSet<String>();
         for (String value : values) {
             String token = token(value);
@@ -95,7 +96,7 @@ final class AnnouncementParameters {
         if((required && reason.isBlank()) || reason.length()>1000)throw badRequest("reason must contain at most 1000 characters");
         return reason;
     }
-    static String optionalText(String value) { return value==null||value.isBlank()?null:value.trim(); }
+    static String optionalText(String value) { return Guards.isBlank(value)?null:value.trim(); }
     static String status(String value) {
         value=optionalText(value);
         if(value!=null && !Set.of("DRAFT","PUBLISHED","WITHDRAWN").contains(value))throw badRequest("invalid announcement status");
@@ -109,7 +110,7 @@ final class AnnouncementParameters {
         return new ClientFilter(requested,split<0?requested:requested.substring(0,split),line,platform,placement);
     }
     private static String scope(String value,String defaultValue,Set<String> allowed) {
-        value=value==null||value.isBlank()?defaultValue:token(value);
+        value=Guards.isBlank(value)?defaultValue:token(value);
         if(!value.equals("ALL") && !allowed.contains(value))throw badRequest("invalid announcement target");
         return value;
     }

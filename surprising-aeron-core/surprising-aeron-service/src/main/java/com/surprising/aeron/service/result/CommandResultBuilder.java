@@ -4,16 +4,16 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
 import com.surprising.aeron.protocol.CoreFundingProgressCodec;
-import com.surprising.aeron.protocol.CoreFundingProgressView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreLiquidationBatchResultCodec;
-import com.surprising.aeron.protocol.CoreLiquidationBatchResultView;
+
 import com.surprising.aeron.protocol.CoreLiquidationProgressCodec;
-import com.surprising.aeron.protocol.CoreLiquidationProgressView;
+
 import com.surprising.aeron.protocol.CoreOrderStateSource;
 import com.surprising.aeron.protocol.CoreRiskScanControlCodec;
-import com.surprising.aeron.protocol.CoreRiskScanControlView;
+
 import com.surprising.aeron.protocol.CoreSettlementProgressCodec;
-import com.surprising.aeron.protocol.CoreSettlementProgressView;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
@@ -127,7 +127,7 @@ public final class CommandResultBuilder {
     }
 
     public void addChangedUsersFromFundingPayments(
-            Iterable<? extends com.surprising.aeron.protocol.CoreFundingPaymentView> payments) {
+            Iterable<? extends com.surprising.aeron.protocol.CoreProtocolModels.CoreFundingPaymentView> payments) {
         owner.seedChangeAccumulators();
         commandChangedUserIds = List.of();
         if (payments == null) return;

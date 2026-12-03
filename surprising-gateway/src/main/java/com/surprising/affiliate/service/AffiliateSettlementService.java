@@ -1,9 +1,9 @@
 package com.surprising.affiliate.service;
 
-import com.surprising.account.api.model.AccountType;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.affiliate.config.AffiliateProperties;
 import com.surprising.affiliate.repository.*;
-import com.surprising.gateway.provider.model.ProductTransferCommand;
+import com.surprising.gateway.provider.model.GatewayModels.ProductTransferCommand;
 import com.surprising.gateway.provider.service.ProductTransferService;
 import com.surprising.product.api.ProductLine;
 import java.util.HashSet;

@@ -1,12 +1,11 @@
 package com.surprising.candlestick.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.provider.aggregation.CandleKey;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.InstrumentEvent;
-import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.product.api.ProductLine;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import java.util.Set;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
@@ -46,9 +45,7 @@ public class SymbolRegistryService {
     /** 从当前合约 JVM 快照重建 K 线交易对注册表。 */
     public void refresh() {
         var productLine = properties.getProductLine();
-        if (!snapshotCache.initialized(productLine)) {
-            throw new IllegalStateException("K 线合约 JVM 快照尚未就绪: " + productLine);
-        }
+        Guards.rejectStateIf(!snapshotCache.initialized(productLine), "K 线合约 JVM 快照尚未就绪: " + productLine);
         enabledSymbols = snapshotCache.current(productLine).stream()
                 .filter(instrument -> instrument.status() == InstrumentStatus.PRE_TRADING
                         || instrument.status() == InstrumentStatus.TRADING

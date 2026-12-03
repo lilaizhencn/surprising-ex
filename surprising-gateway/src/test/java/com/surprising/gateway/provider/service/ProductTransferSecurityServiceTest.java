@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import com.surprising.gateway.provider.exception.ProductTransferSecurityException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.ProductTransferSecurityException;
 import tools.jackson.databind.ObjectMapper;
 
 class ProductTransferSecurityServiceTest {
@@ -114,7 +114,7 @@ class ProductTransferSecurityServiceTest {
                 new Asset(1, "USDT", "Tether", "", units, true, true, 1L, Instant.EPOCH)));
     }
 
-    private com.surprising.gateway.provider.model.ProductTransferAmount amount(long units) {
-        return new com.surprising.gateway.provider.model.ProductTransferAmount("USDT",units);
+    private com.surprising.gateway.provider.model.GatewayModels.ProductTransferAmount amount(long units) {
+        return new com.surprising.gateway.provider.model.GatewayModels.ProductTransferAmount("USDT",units);
     }
 }

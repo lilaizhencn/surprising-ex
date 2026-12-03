@@ -1,10 +1,10 @@
 package com.surprising.aeron.support.math;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.OptionType;
 import java.math.BigInteger;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;

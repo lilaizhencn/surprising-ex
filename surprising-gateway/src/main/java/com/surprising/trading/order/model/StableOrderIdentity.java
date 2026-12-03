@@ -1,5 +1,6 @@
 package com.surprising.trading.order.model;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.product.api.ProductLine;
@@ -62,12 +63,8 @@ public final class StableOrderIdentity {
     }
 
     private static byte[] digest(ProductLine productLine, long userId, byte[] namespace, String clientKey) {
-        if (productLine == null) {
-            throw new IllegalArgumentException("product line is required");
-        }
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.requireNonNull(productLine, "product line is required");
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         byte[] keyBytes = requireKey(clientKey).getBytes(StandardCharsets.UTF_8);
         byte[] header = ByteBuffer.allocate(Integer.BYTES * 6 + Long.BYTES)
                 .order(ByteOrder.LITTLE_ENDIAN)
@@ -95,9 +92,7 @@ public final class StableOrderIdentity {
     }
 
     private static String requireKey(String key) {
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("client identity key is required");
-        }
+        Guards.requireNonBlank(key, "client identity key is required");
         return key;
     }
 }

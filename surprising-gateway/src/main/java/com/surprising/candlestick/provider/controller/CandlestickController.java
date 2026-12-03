@@ -1,8 +1,8 @@
 package com.surprising.candlestick.provider.controller;
 
 import com.surprising.candlestick.api.CandlestickApiPaths;
-import com.surprising.candlestick.api.model.CandleQueryResponse;
-import com.surprising.candlestick.api.model.CandleResponse;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.service.CandleQueryService;
 import com.surprising.candlestick.provider.service.RecentTradeQueryService;
 import jakarta.validation.Valid;

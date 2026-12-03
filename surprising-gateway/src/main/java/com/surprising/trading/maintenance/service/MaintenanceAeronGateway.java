@@ -1,7 +1,9 @@
 package com.surprising.trading.maintenance.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.trading.order.service.OrderAeronGateway;
 import java.util.List;
 import java.util.Objects;
@@ -19,9 +21,6 @@ public class MaintenanceAeronGateway {
         this.views = Objects.requireNonNull(views, "views");
     }
 
-    public MaintenanceAeronGateway(AeronClientPool clients) {
-        this(clients, new OrderAeronGateway(Objects.requireNonNull(clients, "clients")));
-    }
     public CoreMaintenanceCodec.Page maintenance(String instrumentId,long afterUserId,int limit) { return views.maintenance(instrumentId,afterUserId,limit); }
     public CoreUserStateView userState(long userId) { return views.userState(userId); }
     public CoreOrderStateView orderState(long userId,long orderId) { return views.orderState(userId,orderId); }
@@ -38,7 +37,7 @@ public class MaintenanceAeronGateway {
     private List<CoreTriggerOrderStateView> triggerQuery(CoreMessageType type,long userId,CoreTriggerOrderQuery query) {
         var response=clients.query(type,java.util.UUID.randomUUID(),userId,CoreTriggerOrderCodec.encodeQuery(query));
         if(response.resultCode()==CoreResultCode.ENTITY_NOT_FOUND) return List.of();
-        if(response.status()!=ResponseStatus.OK) throw new IllegalStateException(response.resultCode()+": maintenance trigger query failed");
+        Guards.rejectStateIf(response.status()!=ResponseStatus.OK, response.resultCode()+": maintenance trigger query failed");
         return CoreTriggerOrderCodec.decodeList(response.data());
     }
 }

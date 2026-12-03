@@ -8,16 +8,15 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
-import com.surprising.account.api.model.ProductBalanceAdjustmentRequest;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+
 import com.surprising.account.provider.controller.AccountController;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.account.provider.service.AccountQueryService;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
-import com.surprising.trading.api.model.AdminBatchCancelOrdersRequest;
-import com.surprising.trading.api.model.FeeScheduleUpsertRequest;
-import com.surprising.trading.api.model.LeverageSettingRequest;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

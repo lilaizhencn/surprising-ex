@@ -1,11 +1,12 @@
 package com.surprising.marketmaker.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.ProductLineConfiguration;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -65,8 +66,7 @@ public class MarketMakerProperties {
             throw new IllegalArgumentException("maker minQuoteInterval/tradeInterval must be non-negative and quote watchdog at least 100ms");
         var identities = new java.util.HashSet<String>();
         for (Strategy strategy : strategies) {
-            if (!identities.add(strategy.getProductLine() + ":" + strategy.getStrategyId().toLowerCase(java.util.Locale.ROOT)))
-                throw new IllegalArgumentException("duplicate maker strategy ID");
+            Guards.rejectIf(!identities.add(strategy.getProductLine() + ":" + strategy.getStrategyId().toLowerCase(java.util.Locale.ROOT)), "duplicate maker strategy ID");
         }
     }
 

@@ -5,8 +5,8 @@ import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.Clock;

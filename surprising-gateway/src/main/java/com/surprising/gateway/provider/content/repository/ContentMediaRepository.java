@@ -33,12 +33,12 @@ public class ContentMediaRepository {
                 WHERE m.created_at < ? AND NOT EXISTS
                   (SELECT 1 FROM gateway_content_media_references r WHERE r.media_id=m.media_id)
                 ORDER BY m.created_at,m.media_id LIMIT 1 FOR UPDATE OF m SKIP LOCKED
-                """, MEDIA_ROW, Timestamp.from(cutoff)).stream().findFirst();
+                """, MEDIA_ROW, cutoff).stream().findFirst();
     }
     public void delete(UUID id) { jpa.update("DELETE FROM gateway_content_media WHERE media_id=?", id); }
     public void insert(ContentMedia media) {
         jpa.update("INSERT INTO gateway_content_media(media_id,object_key,content_type,size_bytes,uploaded_by,created_at) VALUES (?,?,?,?,?,?)",
-                media.mediaId(), media.objectKey(), media.contentType(), media.size(), media.uploadedBy(), Timestamp.from(media.createdAt()));
+                media.mediaId(), media.objectKey(), media.contentType(), media.size(), media.uploadedBy(), media.createdAt());
     }
     public Optional<ContentMedia> find(UUID id) {
         return jpa.query("SELECT * FROM gateway_content_media WHERE media_id=?", MEDIA_ROW, id).stream().findFirst();

@@ -3,6 +3,7 @@ package com.surprising.aeron.service.order;
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.AccountLaneQueryTestSupport;
 import com.surprising.aeron.service.core.CoreFaults;
 import com.surprising.aeron.service.core.OwnerAccountReadGuard;
@@ -11,7 +12,7 @@ import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.TradingOwnerTestSupport;
 import com.surprising.aeron.service.matcher.OrderBookRouter;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.service.ClientSession;
 import io.aeron.cluster.service.Cluster;
@@ -132,7 +133,7 @@ class ClusterCommandPipelineTest {
                     CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                     0, 0, 0, "", 0, 0, 0, 0, 1);
             live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -210,7 +211,7 @@ class ClusterCommandPipelineTest {
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_OCO_PAIR, user,
                         CoreTriggerOrderCodec.encodePlacementList(List.of(tp,
                                 pairLeg(product, user, 9014874673242113703L, " ", CoreTriggerOrderType.STOP_LOSS,
-                                        sl.triggerPriceTicks())).stream().map(placement -> new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                                        sl.triggerPriceTicks())).stream().map(placement -> new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         placement.triggerOrderId(), placement.clientTriggerOrderId(), placement.ocoGroupId(),
                                 placement.instrumentId(), placement.side(), placement.triggerType(),
                                 placement.triggerCondition(), placement.triggerPriceTicks(),
@@ -224,7 +225,7 @@ class ClusterCommandPipelineTest {
                 // 同时携带两条 OCO 条件单的原命令
                 var pair = live.message(CoreMessageType.PLACE_TRIGGER_OCO_PAIR, user,
                         CoreTriggerOrderCodec.encodePlacementList(List.of(tp,
-                                sl).stream().map(placement -> new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                                sl).stream().map(placement -> new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         placement.triggerOrderId(), placement.clientTriggerOrderId(), placement.ocoGroupId(),
                                 placement.instrumentId(), placement.side(), placement.triggerType(),
                                 placement.triggerCondition(), placement.triggerPriceTicks(),
@@ -1240,13 +1241,13 @@ class ClusterCommandPipelineTest {
             live.apply(live.place(maker, "1", 101, 100, 10, CoreOrderSide.SELL));
             live.apply(live.place(user, "1", 102, 100, 10, CoreOrderSide.BUY));
             live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                             9001, "fee-trigger", "", "1", CoreOrderSide.SELL,
                             CoreTriggerOrderType.TAKE_PROFIT, CoreTriggerCondition.GREATER_OR_EQUAL,
                             100, 0, 0, CoreOrderType.LIMIT, CoreTimeInForce.GTC, 110, 1,
                             CoreMarginMode.CROSS, CorePositionSide.NET, 0, CoreTriggerPriceSource.MARK))));
             live.apply(live.message(CoreMessageType.UPSERT_FEE_POLICY, 0,
-                    TradingCommandCodec.encodeUpsertFeePolicy(new com.surprising.aeron.protocol.UpsertFeePolicyCommand(
+                    TradingCommandCodec.encodeUpsertFeePolicy(new com.surprising.aeron.protocol.CoreProtocolModels.UpsertFeePolicyCommand(
                             99001, 1, user, "1", -25, 75, 0, true, TIME, 0))));
             var balancesBefore = live.service.state().tradingState().users().get(user).balances();
             live.apply(live.message(CoreMessageType.EXECUTE_TRIGGER_ORDER, 0,
@@ -1304,7 +1305,7 @@ class ClusterCommandPipelineTest {
                         CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                         0, 0, 0, "", 0, 0, 0, 0, 1);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -1318,7 +1319,7 @@ class ClusterCommandPipelineTest {
                         CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                         0, 0, 0, "", 0, 0, 0, 0, 1);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         sibling.triggerOrderId(), sibling.clientTriggerOrderId(), sibling.ocoGroupId(),
                                 sibling.instrumentId(), sibling.side(), sibling.triggerType(),
                                 sibling.triggerCondition(), sibling.triggerPriceTicks(), sibling.activationPriceTicks(),
@@ -1405,7 +1406,7 @@ class ClusterCommandPipelineTest {
                         CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                         0, 0, 0, "", 0, 0, 0, 0, 1);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -1419,7 +1420,7 @@ class ClusterCommandPipelineTest {
                         CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                         0, 0, 0, "", 0, 0, 0, 0, 1);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         sibling.triggerOrderId(), sibling.clientTriggerOrderId(), sibling.ocoGroupId(),
                                 sibling.instrumentId(), sibling.side(), sibling.triggerType(),
                                 sibling.triggerCondition(), sibling.triggerPriceTicks(), sibling.activationPriceTicks(),
@@ -1497,7 +1498,7 @@ class ClusterCommandPipelineTest {
                         CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                         0, 0, 0, "", 0, 0, 0, 0, 1);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -2738,7 +2739,7 @@ class ClusterCommandPipelineTest {
             assertThat(f.responses.get(0).status()).isEqualTo(ResponseStatus.DUPLICATE);
             // 当前要执行的普通或批量撤单消息
             CoreMessage cancel = f.cancel(11, 101); f.send(cancel);
-            f.apply(f.message(CoreMessageType.ADJUST_BALANCE, 11, com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1))));
+            f.apply(f.message(CoreMessageType.ADJUST_BALANCE, 11, com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1))));
             assertThat(f.service.commandWindowSize()).isZero();
             assertThat(f.service.state().tradingState().users().get(11L).balances().get("USDT").lockedUnits()).isZero();
         }
@@ -2970,7 +2971,7 @@ class ClusterCommandPipelineTest {
                         CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                         0, 0, 0, "", expired ? TIME + 500 : 0, 0, 0, 0, 1);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -3113,7 +3114,7 @@ class ClusterCommandPipelineTest {
                         CoreTriggerOrderStatus.PENDING, 0, 0, 0, "", 0, 0, 0, 0,
                         1, sources[i]);
                 live.apply(live.message(CoreMessageType.PLACE_TRIGGER_ORDER, user,
-                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                        CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),

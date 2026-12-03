@@ -1,43 +1,28 @@
 package com.surprising.gateway.provider.auth.controller;
 
-
-
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.LoginResult;
+import com.surprising.gateway.provider.auth.exception.AccountFrozenException;
+import com.surprising.gateway.provider.auth.model.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
-import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
-
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.EmailVerificationService;
-import com.surprising.gateway.provider.auth.service.LoginVerificationService;
-import com.surprising.gateway.provider.auth.service.PasswordResetService;
-
-import com.surprising.gateway.provider.auth.model.AuthResponse;
-import com.surprising.gateway.provider.auth.model.EmailVerificationRequest;
-import com.surprising.gateway.provider.auth.model.LoginRequest;
-import com.surprising.gateway.provider.auth.model.PasswordResetRequest;
-import com.surprising.gateway.provider.auth.model.PasswordResetResponse;
-import com.surprising.gateway.provider.auth.model.PasswordResetStartRequest;
-import com.surprising.gateway.provider.auth.model.RegisterRequest;
+import com.surprising.gateway.provider.interceptor.GatewayAccessSupport;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.time.Instant;
+import java.util.Map;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
+
     private final AuthClientMetadataBinding clients;
-
-
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
 
@@ -48,45 +33,41 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+    public AuthResponse register(@Valid @RequestBody RegisterRequest req, HttpServletRequest httpReq) {
         return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> authService.register(AuthRequestBinding.register(request), clients.bind(httpRequest)));
+                () -> authService.register(AuthRequestBinding.register(req), clients.bind(httpReq)));
     }
 
     @PostMapping("/verify-email")
-    public boolean verifyEmail(@RequestHeader("Authorization") String authorization,
-                               @Valid @RequestBody EmailVerificationRequest request) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, () -> authService.verifyEmail(authorization, request));
+    public boolean verifyEmail(@RequestHeader("Authorization") String auth, @Valid @RequestBody EmailVerificationRequest req) {
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, () -> authService.verifyEmail(auth, req));
     }
 
     @PostMapping("/resend-email-verification")
-    public EmailVerificationService.IssuedChallenge resendEmailVerification(
-            @RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, () -> authService.resendEmailVerification(authorization));
+    public EmailVerificationService.IssuedChallenge resendEmailVerification(@RequestHeader("Authorization") String auth) {
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, () -> authService.resendEmailVerification(auth));
     }
 
     @PostMapping("/forgot-password")
-    public PasswordResetResponse forgotPassword(@Valid @RequestBody PasswordResetStartRequest request,
-                                                HttpServletRequest httpRequest) {
+    public PasswordResetResponse forgotPassword(@Valid @RequestBody PasswordResetStartRequest req, HttpServletRequest httpReq) {
         return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> new PasswordResetResponse(
-                passwordResetService.requestPasswordReset(request.identifier(), httpRequest.getRemoteAddr(), java.time.Instant.now()).accepted()));
+                passwordResetService.requestPasswordReset(req.identifier(), httpReq.getRemoteAddr(), Instant.now()).accepted()));
     }
 
     @PostMapping("/reset-password")
-    public PasswordResetResponse resetPassword(@Valid @RequestBody PasswordResetRequest request) {
+    public PasswordResetResponse resetPassword(@Valid @RequestBody PasswordResetRequest req) {
         return run(HttpStatus.BAD_REQUEST, null, () -> {
-            if (!passwordResetService.resetPassword(request.identifier(), request.code(), request.newPassword(), java.time.Instant.now()).accepted()) {
+            if (!passwordResetService.resetPassword(req.identifier(), req.code(), req.newPassword(), Instant.now()).accepted())
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid or expired reset code");
-            }
             return new PasswordResetResponse(true);
         });
     }
 
     @PostMapping("/login")
-    public LoginResult login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    public LoginResult login(@Valid @RequestBody LoginRequest req, HttpServletRequest httpReq) {
         try {
-            return authService.login(AuthRequestBinding.login(request), clients.bind(httpRequest));
-        } catch (com.surprising.gateway.provider.auth.exception.AccountFrozenException ex) {
+            return authService.login(AuthRequestBinding.login(req), clients.bind(httpReq));
+        } catch (AccountFrozenException ex) {
             throw ex;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
@@ -96,29 +77,25 @@ public class AuthController {
     }
 
     @PostMapping("/login/verify")
-    public AuthResponse verifyLogin(@Valid @RequestBody LoginVerificationModels.VerifyRequest request,
-                                    HttpServletRequest httpRequest) {
-        return authService.verifyLogin(request, clients.bind(httpRequest));
+    public AuthResponse verifyLogin(@Valid @RequestBody LoginVerificationModels.VerifyRequest req, HttpServletRequest httpReq) {
+        return authService.verifyLogin(req, clients.bind(httpReq));
     }
 
-    @org.springframework.web.bind.annotation.ExceptionHandler(LoginVerificationService.VerificationFailure.class)
-    public org.springframework.http.ResponseEntity<java.util.Map<String,String>> verificationFailure(
-            LoginVerificationService.VerificationFailure ex) {
+    @ExceptionHandler(LoginVerificationService.VerificationFailure.class)
+    public ResponseEntity<Map<String, String>> verificationFailure(LoginVerificationService.VerificationFailure ex) {
         int status = ex.getMessage().contains("RATE_LIMITED") ? 429
                 : ex.getMessage().contains("UNAVAILABLE") || ex.getMessage().contains("DELIVERY_FAILED") ? 503 : 400;
-        return org.springframework.http.ResponseEntity.status(status).body(java.util.Map.of("message",ex.getMessage()));
+        return ResponseEntity.status(status).body(Map.of("message", ex.getMessage()));
     }
 
-    /** 页面刷新后用 Cookie（或 Bearer）恢复当前登录用户；数据来自 Valkey 中的会话和用户状态。 */
     @GetMapping("/session")
-    public org.springframework.http.ResponseEntity<AuthResponse> session(@RequestHeader("Authorization") String authorization) {
-        var principal = com.surprising.gateway.provider.interceptor.GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization);
-        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
-                .body(authService.currentSession(principal));
+    public ResponseEntity<AuthResponse> session(@RequestHeader("Authorization") String auth) {
+        var principal = GatewayAccessSupport.authenticateBearerPrincipal(authService, auth);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.currentSession(principal));
     }
 
     @GetMapping("/me")
-    public JwtPrincipal me(@RequestHeader("Authorization") String authorization) {
-        return com.surprising.gateway.provider.interceptor.GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization);
+    public JwtPrincipal me(@RequestHeader("Authorization") String auth) {
+        return GatewayAccessSupport.authenticateBearerPrincipal(authService, auth);
     }
 }

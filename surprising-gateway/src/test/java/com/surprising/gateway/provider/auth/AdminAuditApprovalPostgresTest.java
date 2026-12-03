@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.AdminApprovalCommand;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.config.GatewayProperties;
@@ -13,9 +13,6 @@ import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.gateway.provider.auth.model.AdminApprovalCreateRequest;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.AdminOperationRecord;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -84,7 +81,7 @@ class AdminAuditApprovalPostgresTest {
                     path, "referenceId=adjustment-1", "LINEAR_PERPETUAL", hash, 200, 7L, true, null,
                     "qa", "127.0.0.1", now));
             var row = audits.operationLogPage(101L, "account", "POST", true,
-                    new com.surprising.gateway.provider.auth.model.CreatedAtPageQuery(10,null,true)).items().getFirst();
+                    new com.surprising.gateway.provider.auth.model.AuthModels.CreatedAtPageQuery(10,null,true)).items().getFirst();
             assertThat(row.requestBodySha256()).isEqualTo(hash);
             assertThat(row.queryString()).isEqualTo("referenceId=adjustment-1");
             assertThat(row.adminRoles()).containsExactly("ADMIN");

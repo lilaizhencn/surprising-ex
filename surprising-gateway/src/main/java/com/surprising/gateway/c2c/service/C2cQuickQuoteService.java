@@ -2,10 +2,9 @@ package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
-import com.surprising.gateway.c2c.model.C2cOfferFilter;
-import com.surprising.gateway.c2c.model.C2cQuickQuoteSpec;
-import com.surprising.gateway.c2c.model.C2cQuote;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import org.springframework.stereotype.Service;
 
 /** 快捷报价按当前价格顺序尝试原生候选，不分配库存、不调用资金Core。 */

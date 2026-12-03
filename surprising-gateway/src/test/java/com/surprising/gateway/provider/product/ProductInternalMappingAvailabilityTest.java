@@ -18,6 +18,6 @@ class ProductInternalMappingAvailabilityTest {
         var mapping=new ProductInternalHandlerMapping(products,selection);
         assertThatThrownBy(()->mapping.getHandlerInternal(request)).isInstanceOfSatisfying(ResponseStatusException.class,
                 failure->{assertThat(failure.getStatusCode().value()).isEqualTo(404);
-                    assertThat(failure.getCause()).isInstanceOf(com.surprising.gateway.provider.exception.ProductUnavailableException.class);});
+                    assertThat(failure.getCause()).isInstanceOf(com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException.class);});
     }
 }

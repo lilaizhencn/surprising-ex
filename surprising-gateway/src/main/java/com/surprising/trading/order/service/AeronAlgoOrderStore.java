@@ -1,23 +1,17 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 
 import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
 import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
-import com.surprising.aeron.protocol.CoreAlgoOrderView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.trading.api.model.AlgoOrderResponse;
-import com.surprising.trading.api.model.AlgoOrderStatus;
-import com.surprising.trading.api.model.AlgoOrderType;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.order.model.AlgoOrderRecord;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
+import com.surprising.trading.order.model.OrderDomainModels.AlgoOrderRecord;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -71,7 +65,7 @@ public class AeronAlgoOrderStore {
 
     public CoreAlgoOrderView get(long userId, long id) {
         CoreAlgoOrderView value = aeron.algoOrder(userId, id);
-        if (value == null) throw new IllegalStateException("算法单不存在: " + id);
+        Guards.rejectStateIf(value == null, "算法单不存在: " + id);
         return value;
     }
     /** Internal trading recovery; the immutable child key makes an unknown placement discoverable. */
@@ -107,5 +101,5 @@ public class AeronAlgoOrderStore {
     private static long epoch(Instant value) { return value == null ? 0 : value.toEpochMilli(); }
     private static Instant instant(long value) { return value == 0 ? null : Instant.ofEpochMilli(value); }
     private static String text(String value) { return value == null ? "" : value; }
-    private static String empty(String value) { return value == null || value.isEmpty() ? null : value; }
+    private static String empty(String value) { return Guards.isEmpty(value) ? null : value; }
 }

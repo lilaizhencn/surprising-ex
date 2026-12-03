@@ -1,9 +1,10 @@
 package com.surprising.aeron.service.replay;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.order.CoreTestCompletion;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -103,7 +104,7 @@ class CommittedTradeReplayTest {
                     CoreTriggerOrderStatus.PENDING, 0, 0, 0, "", 0, 0, 0, 0, 1);
             // 创建条件单返回的事实帧
             var created = send(replay, line, CoreMessageType.PLACE_TRIGGER_ORDER, 8,
-                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -158,8 +159,8 @@ class CommittedTradeReplayTest {
             var receipt = replay.commandResult();
             assertThat(receipt.code()).isEqualTo(CoreResultCode.NONE);
             assertThat(receipt.cancelResults()).containsExactly(
-                    new com.surprising.aeron.protocol.export.CommittedCommandResult.CancelBatchItem(0, 201, true, "NONE"),
-                    new com.surprising.aeron.protocol.export.CommittedCommandResult.CancelBatchItem(1, 999, false, "ORDER_NOT_FOUND"));
+                    new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult.CancelBatchItem(0, 201, true, "NONE"),
+                    new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult.CancelBatchItem(1, 999, false, "ORDER_NOT_FOUND"));
             for (/* 推动近期结果缓存的一百四十次命令计数 */ int i = 0; i < 140; i++) send(replay, ProductLine.SPOT, CoreMessageType.ADJUST_BALANCE, 7,
                     TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 1)));
             assertThat(receipt.cancelResults().get(1).code()).isEqualTo("ORDER_NOT_FOUND");
@@ -445,7 +446,7 @@ class CommittedTradeReplayTest {
      */
     @Test void committedRejectionWithoutAnOrderHasAnImmutableReceiptAfterTheCacheMovesOn() {
         // 单独保存在回放实例外的不可变拒绝收据
-        com.surprising.aeron.protocol.export.CommittedCommandResult rejected;
+        com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult rejected;
         try (/* 本场景自动关闭的独立真实回放实例 */ var replay = new CommittedTradeReplay(ProductLine.SPOT, null)) {
             assertThat(send(replay, ProductLine.SPOT, CoreMessageType.CANCEL_ORDER, 7,
                     TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(999)))).isEmpty();
@@ -463,7 +464,7 @@ class CommittedTradeReplayTest {
 
     @Test void balanceAdjustmentKeepsItsOriginalTotalAndRetryAfterSnapshotCreatesNoNewFact() {
         var line = ProductLine.SPOT;
-        com.surprising.aeron.protocol.export.CommittedBalanceFlow original;
+        com.surprising.aeron.protocol.export.CoreExportModels.CommittedBalanceFlow original;
         byte[] snapshot;
         try (var replay = new CommittedTradeReplay(line, null)) {
             send(replay, line, CoreMessageType.REGISTER_INSTRUMENT, 0, TradingCommandCodec.encodeRegisterInstrument(
@@ -560,7 +561,7 @@ class CommittedTradeReplayTest {
         return CoreStateQueryCodec.decodeOrderState(frame.payload());
     }
 
-    private static byte[] encodeAlgo(com.surprising.aeron.protocol.CoreAlgoOrderView value, long appendedChild) {
+    private static byte[] encodeAlgo(com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView value, long appendedChild) {
         com.surprising.aeron.protocol.CoreAlgoOrderCommand command = value.revision() == 1
                 ? new com.surprising.aeron.protocol.CoreAlgoOrderCommand.Create(
                 value.algoOrderId(), value.clientAlgoOrderId(), value.instrumentId(), value.algoTypeCode(),

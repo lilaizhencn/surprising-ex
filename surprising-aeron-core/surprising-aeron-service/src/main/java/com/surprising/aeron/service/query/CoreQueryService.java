@@ -1,17 +1,17 @@
 package com.surprising.aeron.service.query;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBookBootstrapPage;
-import com.surprising.aeron.protocol.CoreOrderBookBootstrapQuery;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.OrderBookDepthSnapshot;
@@ -138,7 +138,7 @@ public final class CoreQueryService {
         var query = new AccountQuery(owner, owner.appliedCommandCount(), CoreMessageType.PENDING_TRANSFER_QUERY,
                 0, 0, null, page.laneMask(), null, null);
         query.transferPage = new PendingTransferQueryPage(page.ids(), page.users(),
-                new com.surprising.aeron.protocol.TransferFundsCommand[page.ids().length]);
+                new com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand[page.ids().length]);
         registerQuery(message, query);
         try {
             if (!owner.accountBook().dispatchAccountQuery(page.laneMask(), query)) {
@@ -199,7 +199,7 @@ public final class CoreQueryService {
             long before = pageQuery.beforeOrderId() == 0 ? Long.MAX_VALUE : pageQuery.beforeOrderId();
             var page = owner.activeOrderIndex().page(userId, pageQuery.instrumentId(), before, pageQuery.limit());
             if (page.orderIds().isEmpty()) return new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(),
-                    CoreStateQueryCodec.encodeOpenOrders(new com.surprising.aeron.protocol.CoreOpenOrdersView(List.of())));
+                    CoreStateQueryCodec.encodeOpenOrders(new com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenOrdersView(List.of())));
             openOrderIds = page.orderIds();
         }
         boolean orderQuery = type == CoreMessageType.ORDER_STATE_QUERY || type == CoreMessageType.ORDER_STATE_HASH_QUERY;
@@ -281,7 +281,7 @@ public final class CoreQueryService {
             laneMask |= owner.accountBook().topology().accountLaneMask(route.userId());
         }
         var page = new AlgoQueryPage(selectedIds, users,
-                new com.surprising.aeron.protocol.CoreAlgoOrderView[selectedIds.length]);
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView[selectedIds.length]);
         var query = new AccountQuery(owner, owner.appliedCommandCount(), CoreMessageType.ALGO_ORDER_QUERY,
                 0, 0, null, laneMask, null, page);
         return dispatchAccountQuery(message, laneMask, query);
@@ -329,7 +329,7 @@ public final class CoreQueryService {
     }
 
     public CoreResponse queryLedger(CoreMessageType type, com.surprising.aeron.protocol.CoreMaintenanceCodec.Query page,
-            com.surprising.aeron.protocol.CoreInstrumentMaintenance maintenance) {
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance maintenance) {
         long commandCount = owner.appliedCommandCount();
         SystemFunds ledger = owner.accountBook().systemFunds();
         CoreResponse response;
@@ -338,9 +338,9 @@ public final class CoreQueryService {
             if (type == CoreMessageType.OPEN_INTEREST_QUERY) {
                 var totals = owner.openInterestIndex().totals();
                 if (totals.size() > OperationalQueries.MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
-                var views = new ArrayList<com.surprising.aeron.protocol.CoreOpenInterestView>(totals.size());
+                var views = new ArrayList<com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenInterestView>(totals.size());
                 for (var entry : totals.entrySet()) {
-                    views.add(new com.surprising.aeron.protocol.CoreOpenInterestView(
+                    views.add(new com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenInterestView(
                             entry.getKey(), entry.getValue().longQuantity(), entry.getValue().shortQuantity()));
                 }
                 encoded = com.surprising.aeron.protocol.CoreOpenInterestCodec.encode(views);
@@ -448,7 +448,7 @@ public final class CoreQueryService {
         if (completed.encodedResponse() != null) return completed.encodedResponse();
         long exportSequence = owner.commits.publication.publishedSequence();
         if (completed.bootstrapSnapshot() == null) {
-            var view = new com.surprising.aeron.protocol.CoreOrderBookView(exportSequence, completed.levels());
+            var view = new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(exportSequence, completed.levels());
             byte[] encoded = CoreStateQueryCodec.encodeOrderBookView(view);
             return boundedBookResponse(completed.levels().size(), encoded);
         }
@@ -475,7 +475,7 @@ public final class CoreQueryService {
         for (String instrumentId : symbols) {
             expectedLevels = Math.addExact(expectedLevels, session.symbols().get(instrumentId).size());
         }
-        List<com.surprising.aeron.protocol.CoreBookLevelView> levels = new ArrayList<>(expectedLevels);
+        List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels = new ArrayList<>(expectedLevels);
         for (String instrumentId : symbols) levels.addAll(session.symbols().get(instrumentId));
         boolean complete = symbols.isEmpty() || session.symbols().higherKey(symbols.getLast()) == null;
         String nextCursor = complete ? "" : symbols.getLast();
@@ -493,18 +493,18 @@ public final class CoreQueryService {
     }
 
     /** 已完成查询的交接结果：可直接携带已编码响应，也可携带单币对盘口层级或多币对初始化快照，Owner 消费时选择对应协议。 */
-    record QueryResult(List<com.surprising.aeron.protocol.CoreBookLevelView> levels, String snapshotId,
+    record QueryResult(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels, String snapshotId,
             CoreOrderBookBootstrapQuery bootstrapQuery,
             OrderBookDepthSnapshot bootstrapSnapshot,
             CoreResponse encodedResponse) {
-        QueryResult(List<com.surprising.aeron.protocol.CoreBookLevelView> levels, String snapshotId,
+        QueryResult(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels, String snapshotId,
                            CoreOrderBookBootstrapQuery bootstrapQuery, OrderBookDepthSnapshot bootstrapSnapshot) {
             this(levels, snapshotId, bootstrapQuery, bootstrapSnapshot, null);
         }
 
         static QueryResult encoded(CoreResponse response) { return new QueryResult(List.of(), "", null, null, response); }
 
-        static QueryResult single(List<com.surprising.aeron.protocol.CoreBookLevelView> levels) {
+        static QueryResult single(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels) {
             return new QueryResult(List.copyOf(levels), "", null, null);
         }
 
@@ -516,13 +516,13 @@ public final class CoreQueryService {
 
     /** 多币对盘口初始化的分页会话，固定快照编号、导出水位、深度和按币对文本排序的只读层级映射，后续页不能混入另一份快照。 */
     record BookBootstrapSession(String snapshotId, long exportSequence, int depth,
-            NavigableMap<String, List<com.surprising.aeron.protocol.CoreBookLevelView>> symbols) {
+            NavigableMap<String, List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView>> symbols) {
         static BookBootstrapSession create(String snapshotId, long exportSequence, int depth,
                 OrderBookDepthSnapshot snapshot) {
-            NavigableMap<String, List<com.surprising.aeron.protocol.CoreBookLevelView>> grouped = new TreeMap<>();
+            NavigableMap<String, List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView>> grouped = new TreeMap<>();
             for (String instrumentId : snapshot.symbols()) grouped.put(instrumentId, new ArrayList<>());
-            for (com.surprising.aeron.protocol.CoreBookLevelView level : snapshot.levels()) {
-                List<com.surprising.aeron.protocol.CoreBookLevelView> levels = grouped.get(level.instrumentId());
+            for (com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView level : snapshot.levels()) {
+                List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels = grouped.get(level.instrumentId());
                 if (levels == null) throw new IllegalStateException("bootstrap level references unknown instrumentId");
                 levels.add(level);
             }

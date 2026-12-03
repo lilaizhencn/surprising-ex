@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surprising.product.api.ProductLine;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
-import com.surprising.websocket.api.model.WsClientCommand;
+import com.surprising.websocket.api.model.WsApiModels.*;
+
 import org.junit.jupiter.api.Test;
 
 class SubscriptionTopicTest {

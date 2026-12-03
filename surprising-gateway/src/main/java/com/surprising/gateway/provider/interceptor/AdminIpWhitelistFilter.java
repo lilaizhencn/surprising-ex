@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.interceptor;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 
 import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
@@ -34,7 +35,7 @@ public class AdminIpWhitelistFilter extends OncePerRequestFilter {
             return;
         }
         List<String> allowlist = properties.getSecurity().getAdminIpAllowlist();
-        if (allowlist == null || allowlist.isEmpty()) {
+        if (Guards.isEmpty(allowlist)) {
             filterChain.doFilter(request, response);
             return;
         }

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.reconciliation;
 
+import com.surprising.trading.api.utils.Guards;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -58,7 +59,7 @@ public class EmergencyWithdrawalCircuitBreaker {
      */
     public void triggerEmergencyStop(String reason) {
         this.emergencyStopped.set(true);
-        this.stopReason = (reason != null && !reason.isBlank()) ? reason : "资金对账异常熔断";
+        this.stopReason = (Guards.hasText(reason)) ? reason : "资金对账异常熔断";
         this.stoppedAt = Instant.now();
 
         log.error("🚨🚨🚨 [EMERGENCY STOP] 平台提现已被紧急熔断停机！原因: {} 触发时间: {}", this.stopReason, this.stoppedAt);

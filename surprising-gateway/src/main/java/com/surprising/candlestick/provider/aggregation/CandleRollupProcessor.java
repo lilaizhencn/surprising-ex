@@ -1,7 +1,8 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.candlestick.api.model.CandlePeriod;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.service.CandleHotCache;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
@@ -62,7 +63,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
             String rollupKey = productKey + "|" + CandleKey.of(instrumentId, period, openTime).value();
             String seenKey = rollupKey + "|" + minute.openTime().toEpochMilli();
             CandleRollupAccumulator previous = rollupStore.get(rollupKey);
-            if (minute.status() == com.surprising.candlestick.api.model.CandleStatus.PARTIAL) {
+            if (minute.status() == com.surprising.candlestick.api.model.CandlestickApiModels.CandleStatus.PARTIAL) {
                 updateActiveMinute(instrumentId, period, openTime, rollupKey, minute, previous, record.timestamp());
                 continue;
             }
@@ -158,7 +159,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
         Instant emittedAt = Instant.ofEpochMilli(context.currentSystemTimeMs());
         var rows = minutes.findRange(instrumentId, "1m", openTime, period.closeTime(openTime),
                 Math.toIntExact(period.duration().toMinutes()));
-        if (rows.isEmpty()) throw new IllegalStateException("durable closed minutes missing for rollup revision");
+        Guards.rejectStateIf(rows.isEmpty(), "durable closed minutes missing for rollup revision");
         for (var row : rows) {
             replacement.add(new CandleUpdatedEvent(row.instrumentId(), row.period(),
                 row.openTime(), row.closeTime(), row.openPrice(), row.highPrice(), row.lowPrice(),

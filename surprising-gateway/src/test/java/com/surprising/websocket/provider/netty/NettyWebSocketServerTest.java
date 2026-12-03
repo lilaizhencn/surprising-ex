@@ -12,7 +12,7 @@ import com.surprising.gateway.provider.service.GatewayRequestLimits;
 import com.surprising.product.api.ProductLine;
 import com.surprising.websocket.api.WebSocketApiPaths;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
+import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import com.surprising.websocket.provider.handler.ClientWebSocketHandler;
 import com.surprising.websocket.provider.service.SubscriptionRegistry;

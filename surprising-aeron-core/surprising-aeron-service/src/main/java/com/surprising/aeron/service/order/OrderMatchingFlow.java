@@ -10,7 +10,7 @@ import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
@@ -825,11 +825,11 @@ final class SettlementCallback implements BooleanSupplier {
 final class LiquidationCallback implements BooleanSupplier {
     private OrderCommitService coordinator;
     private com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work;
-    private com.surprising.aeron.protocol.CoreLiquidationProgressView progress;
+    private com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationProgressView progress;
 
     void prepare(OrderCommitService coordinator,
                  com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work,
-                 com.surprising.aeron.protocol.CoreLiquidationProgressView progress) {
+                 com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationProgressView progress) {
         this.coordinator = Objects.requireNonNull(coordinator);
         this.work = Objects.requireNonNull(work);
         this.progress = Objects.requireNonNull(progress);

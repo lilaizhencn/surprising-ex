@@ -2,14 +2,14 @@ package com.surprising.trading.order.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.InstrumentType;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.InstrumentRule;
+import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;

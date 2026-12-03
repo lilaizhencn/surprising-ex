@@ -1,6 +1,7 @@
 package com.surprising.realtime.provider.export;
 
-import com.surprising.aeron.protocol.export.CoreProjectionBatchEvent;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.export.CoreExportModels.CoreProjectionBatchEvent;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.product.api.ProductLine;
@@ -22,7 +23,6 @@ import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * 无状态 Gateway 投影消费者：直接消费 Core 异步推送到 Kafka 的 {@link CoreProjectionBatchEvent}，
@@ -96,12 +96,10 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     }
 
     void applyRecord(String json) {
-        if (json == null || json.isBlank()) return;
+        if (Guards.isBlank(json)) return;
         CoreProjectionBatchEvent event = com.surprising.gateway.provider.support.JsonMappers.DEFAULT
                 .readValue(json, CoreProjectionBatchEvent.class);
-        if (event.product() != product) {
-            throw new IllegalArgumentException("Cross-product projection event: " + event.product() + " != " + product);
-        }
+        Guards.rejectIf(event.product() != product, "Cross-product projection event: " + event.product() + " != " + product);
         orders.persist(
                 product,
                 event.orderChanges(),

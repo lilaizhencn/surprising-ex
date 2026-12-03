@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.state;
 
+import com.surprising.trading.api.utils.Guards;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -47,7 +48,7 @@ public record SessionState(long sessionId, long userId, String deviceId,
             throw new IllegalArgumentException("invalid session state");
         long userId = Long.parseLong(fields.get("uid"));
         String operating = fields.get("operatingUserId");
-        long operatingUserId = operating == null || operating.isBlank() ? userId : Long.parseLong(operating);
+        long operatingUserId = Guards.isBlank(operating) ? userId : Long.parseLong(operating);
         return new SessionState(sessionId, userId,
                 fields.get("deviceId"), Long.parseLong(fields.getOrDefault("authenticatedAt", "0")),
                 Long.parseLong(fields.getOrDefault("ttlSeconds", "0")),

@@ -1,11 +1,13 @@
 package com.surprising.marketmaker.provider.model;
 
+
+import com.surprising.marketmaker.provider.model.MakerModels.*;
 import java.time.Instant;
 import java.util.List;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyStatus;
-import com.surprising.marketmaker.provider.model.StrategyConfigOverride;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.marketmaker.api.model.MakerApiModels.MarketMakerStrategyStatus;
+import com.surprising.marketmaker.provider.model.MakerModels.StrategyConfigOverride;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventRecord;
 
 /** 管理指标、运行日志及策略配置的共享数据契约；不拥有做市运行状态。 */

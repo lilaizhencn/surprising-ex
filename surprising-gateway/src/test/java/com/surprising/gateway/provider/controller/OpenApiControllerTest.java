@@ -11,13 +11,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.BalanceQueryResponse;
-import com.surprising.account.api.model.ProductTransferRequest;
-import com.surprising.account.api.model.ProductTransferResponse;
+import com.surprising.account.api.model.AccountApiModels.*;
+
 import com.surprising.account.provider.service.AccountService;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.KycProfile;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
@@ -26,19 +24,12 @@ import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.CustodyWithdrawalService;
 import com.surprising.instrument.provider.service.InstrumentService;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
-import com.surprising.trading.api.model.OrderQueryResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import com.surprising.trading.order.service.OrderService;
 import jakarta.servlet.http.HttpServletRequest;

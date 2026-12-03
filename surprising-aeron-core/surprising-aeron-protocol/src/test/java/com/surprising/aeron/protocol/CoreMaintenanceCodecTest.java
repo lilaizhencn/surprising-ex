@@ -1,5 +1,7 @@
 package com.surprising.aeron.protocol;
 
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import static org.assertj.core.api.Assertions.*;
 import java.util.Arrays;
 import java.util.List;

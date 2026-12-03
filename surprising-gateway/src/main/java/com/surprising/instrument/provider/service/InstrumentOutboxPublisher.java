@@ -1,11 +1,12 @@
 package com.surprising.instrument.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.provider.service.ExpiringContractSettlementFanoutService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
-import com.surprising.instrument.api.model.DeliverySettlementEvent;
-import com.surprising.instrument.api.model.OptionExerciseEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.provider.config.InstrumentProperties;
-import com.surprising.instrument.provider.model.InstrumentOutboxRecord;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentOutboxRecord;
 import com.surprising.instrument.provider.repository.InstrumentOutboxRepository;
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
@@ -41,9 +42,7 @@ public class InstrumentOutboxPublisher {
                                      ObjectProvider<GatewayProductServices> productServices) {
         this(properties, outboxRepository, objectMapper, (line, event) -> {
             var services = productServices.getIfAvailable();
-            if (services == null) {
-                throw new IllegalStateException("GatewayProductServices unavailable");
-            }
+            Guards.rejectStateIf(services == null, "GatewayProductServices unavailable");
             var fanout = services.service(line, ExpiringContractSettlementFanoutService.class);
             if (event instanceof DeliverySettlementEvent delivery) {
                 fanout.fanout(delivery);

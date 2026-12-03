@@ -1,17 +1,20 @@
 package com.surprising.gateway.provider.telegram.bot.service;
 
-import tools.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-
-import javax.crypto.spec.SecretKeySpec;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.support.Sha256Digests;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class TelegramWebAppInitDataVerifier {
@@ -20,122 +23,62 @@ public class TelegramWebAppInitDataVerifier {
     private static final Duration MAX_AUTH_AGE = Duration.ofHours(24);
     private final ObjectMapper objectMapper;
 
-    public TelegramWebAppInitDataVerifier() {
-        this(com.surprising.gateway.provider.support.JsonMappers.DEFAULT);
-    }
-
-    @Autowired
     public TelegramWebAppInitDataVerifier(ObjectMapper objectMapper) {
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
     }
 
-    public record VerifiedUser(
-            long telegramId,
-            String firstName,
-            String lastName,
-            String username,
-            String languageCode
-    ) {
+    public record VerifiedUser(long telegramId, String firstName, String lastName, String username, String languageCode) {
         public String getDisplayName() {
-            if (firstName != null && lastName != null) {
-                return firstName + " " + lastName;
-            } else if (firstName != null) {
-                return firstName;
-            } else if (username != null) {
-                return username;
-            }
-            return "Telegram User " + telegramId;
+            if (firstName != null && lastName != null) return firstName + " " + lastName;
+            if (firstName != null) return firstName;
+            return username != null ? username : "Telegram User " + telegramId;
         }
     }
 
     public Optional<VerifiedUser> verify(String initData, String botToken) {
-        if (initData == null || initData.isBlank() || botToken == null || botToken.isBlank()) {
-            return Optional.empty();
-        }
-
+        if (Guards.isBlank(initData) || Guards.isBlank(botToken)) return Optional.empty();
         try {
-            Map<String, String> params = new HashMap<>();
+            Map<String, String> params = new TreeMap<>();
             String receivedHash = null;
-
             for (String pair : initData.split("&")) {
-                int eqIdx = pair.indexOf('=');
-                if (eqIdx < 0) continue;
-                String key = URLDecoder.decode(pair.substring(0, eqIdx), StandardCharsets.UTF_8);
-                String val = URLDecoder.decode(pair.substring(eqIdx + 1), StandardCharsets.UTF_8);
-                if ("hash".equals(key)) {
-                    receivedHash = val;
-                } else {
-                    params.put(key, val);
-                }
+                int eq = pair.indexOf('=');
+                if (eq < 0) continue;
+                String k = URLDecoder.decode(pair.substring(0, eq), StandardCharsets.UTF_8);
+                String v = URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+                if ("hash".equals(k)) receivedHash = v; else params.put(k, v);
             }
-
-            if (receivedHash == null || receivedHash.isBlank()) {
-                log.warn("Missing hash in Telegram WebApp initData");
+            if (Guards.isBlank(receivedHash) || !isFreshAuthDate(params.get("auth_date"))) {
                 return Optional.empty();
             }
 
-            // 1. 检查 auth_date 防重放
-            String authDateStr = params.get("auth_date");
-            if (authDateStr == null) {
-                log.warn("Missing auth_date in Telegram WebApp initData");
-                return Optional.empty();
-            }
-            try {
-                long authDateSec = Long.parseLong(authDateStr);
-                Instant authTime = Instant.ofEpochSecond(authDateSec);
-                if (Instant.now().isAfter(authTime.plus(MAX_AUTH_AGE))) {
-                    log.warn("Telegram WebApp initData expired, auth_date={}", authTime);
-                    return Optional.empty();
-                }
-            } catch (NumberFormatException e) {
-                return Optional.empty();
-            }
-
-            // 2. 按键名升序排序拼接 data_check_string
-            List<String> sortedKeys = new ArrayList<>(params.keySet());
-            Collections.sort(sortedKeys);
-
-            StringBuilder dataCheckString = new StringBuilder();
-            for (int i = 0; i < sortedKeys.size(); i++) {
-                String k = sortedKeys.get(i);
-                if (i > 0) dataCheckString.append("\n");
-                dataCheckString.append(k).append("=").append(params.get(k));
-            }
-
-            // 3. 计算 HMAC-SHA256
-            // secret_key = HMAC_SHA256(key="WebAppData", data=botToken)
-            byte[] secretKey = com.surprising.gateway.provider.support.Sha256Digests.hmacSha256(
+            String dataCheck = params.entrySet().stream()
+                    .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("\n"));
+            byte[] secretKey = Sha256Digests.hmacSha256(
                     "WebAppData".getBytes(StandardCharsets.UTF_8), botToken.getBytes(StandardCharsets.UTF_8));
-
-            // data_hash = HMAC_SHA256(key=secretKey, data=dataCheckString)
-            String calculatedHex = com.surprising.gateway.provider.support.Sha256Digests.hmacSha256Hex(
-                    secretKey, dataCheckString.toString().getBytes(StandardCharsets.UTF_8));
-
-            if (!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                    calculatedHex, receivedHash.toLowerCase())) {
+            String calcHex = Sha256Digests.hmacSha256Hex(secretKey, dataCheck.getBytes(StandardCharsets.UTF_8));
+            if (!Sha256Digests.constantTimeEquals(calcHex, receivedHash.toLowerCase())) {
                 log.warn("Telegram WebApp initData hash mismatch!");
                 return Optional.empty();
             }
 
-            // 4. 解析 user JSON
             String userJson = params.get("user");
-            if (userJson == null || userJson.isBlank()) {
-                log.warn("Missing user object in Telegram WebApp initData");
-                return Optional.empty();
-            }
-
-            Map<?, ?> userMap = objectMapper.readValue(userJson, Map.class);
-            long telegramId = ((Number) userMap.get("id")).longValue();
-            String firstName = (String) userMap.get("first_name");
-            String lastName = (String) userMap.get("last_name");
-            String username = (String) userMap.get("username");
-            String languageCode = (String) userMap.get("language_code");
-
-            return Optional.of(new VerifiedUser(telegramId, firstName, lastName, username, languageCode));
-
+            if (Guards.isBlank(userJson)) return Optional.empty();
+            Map<?, ?> u = objectMapper.readValue(userJson, Map.class);
+            return Optional.of(new VerifiedUser(((Number) u.get("id")).longValue(),
+                    (String) u.get("first_name"), (String) u.get("last_name"),
+                    (String) u.get("username"), (String) u.get("language_code")));
         } catch (Exception ex) {
             log.error("Failed to verify Telegram WebApp initData: {}", ex.getMessage());
             return Optional.empty();
+        }
+    }
+
+    private static boolean isFreshAuthDate(String raw) {
+        if (raw == null) return false;
+        try {
+            return !Instant.now().isAfter(Instant.ofEpochSecond(Long.parseLong(raw)).plus(MAX_AUTH_AGE));
+        } catch (NumberFormatException ex) {
+            return false;
         }
     }
 }

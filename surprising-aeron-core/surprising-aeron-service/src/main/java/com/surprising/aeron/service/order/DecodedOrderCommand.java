@@ -5,12 +5,12 @@ import com.surprising.aeron.protocol.AmendOrderCommand;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CancelOrderCommand;
 import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 

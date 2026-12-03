@@ -1,18 +1,15 @@
 package com.surprising.account.provider.repository;
 
-import com.surprising.account.api.model.AccountLedgerEntryResponse;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.account.api.model.GatewayAccountModels.AccountLedgerEntryResponse;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.ArrayList;
 import java.util.List;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /**
  * 基础账户账本单表查询仓储。
- *
  * <p>资金命令不再调用该仓储写入。在线 reducer 的终态由产品账本异步投影器处理；该表只提供
  * 账户历史查询，避免形成第二套事实流。</p>
  */
@@ -25,21 +22,15 @@ public class AccountLedgerRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public AdminCursorPage.CursorPage<AccountLedgerEntryResponse> page(Long userId,
-                                                                       String asset,
-                                                                       String referenceType,
+    public AdminCursorPage.CursorPage<AccountLedgerEntryResponse> page(Long userId, String asset, String referenceType,
                                                                        AccountHistoryPageQuery pageQuery) {
         int safeLimit = pageQuery.limit();
-        AdminCursorPage.SortSpec sortSpec = new AdminCursorPage.SortSpec(
-                "createdAt", "created_at", "entry_id", pageQuery.descending());
+        var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "entry_id", pageQuery.descending());
         AdminCursorPage.Cursor decodedCursor = pageQuery.after();
         List<Object> args = new ArrayList<>();
-        args.add(userId);
-        args.add(userId);
-        args.add(asset);
-        args.add(asset);
-        args.add(referenceType);
-        args.add(referenceType);
+        args.add(userId); args.add(userId);
+        args.add(asset); args.add(asset);
+        args.add(referenceType); args.add(referenceType);
         AdminCursorPage.addCursorArgs(args, decodedCursor);
         args.add(safeLimit + 1);
         List<AccountLedgerEntryResponse> rows = jdbcTemplate.query("""
@@ -48,33 +39,10 @@ public class AccountLedgerRepository {
                   FROM account_ledger_entries
                  WHERE (CAST(? AS text) IS NULL OR user_id = ?)
                    AND (CAST(? AS text) IS NULL OR asset = ?)
-                   AND (CAST(? AS text) IS NULL OR reference_type = ?)
-                %s
-                 ORDER BY %s %s, %s %s
-                 LIMIT ?
-                """.formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
+                   AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
                         sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
-                (rs, rowNum) -> new AccountLedgerEntryResponse(
-                        rs.getLong("entry_id"),
-                        rs.getLong("user_id"),
-                        rs.getString("asset"),
-                        rs.getLong("amount_units"),
-                        rs.getLong("balance_after_units"),
-                        rs.getString("reference_type"),
-                        rs.getString("reference_id"),
-                        rs.getString("reason"),
-                        nullableLong(rs, "trade_id"),
-                        nullableLong(rs, "order_id"),
-                        rs.getString("instrument_id"),
-                        nullableLong(rs, "fee_rate_ppm"),
-                        rs.getTimestamp("created_at").toInstant()), args.toArray());
-        return AdminCursorPage.page(rows, safeLimit, sortSpec, AccountLedgerEntryResponse::createdAt,
-                AccountLedgerEntryResponse::entryId);
+                JpaSqlOperations.mapperFor(AccountLedgerEntryResponse.class), args.toArray());
+        return AdminCursorPage.page(rows, safeLimit, sortSpec, AccountLedgerEntryResponse::createdAt, AccountLedgerEntryResponse::entryId);
     }
-
-    private static Long nullableLong(ResultSet resultSet, String column) throws SQLException {
-        long value = resultSet.getLong(column);
-        return resultSet.wasNull() ? null : value;
-    }
-
 }

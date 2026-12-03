@@ -1,13 +1,11 @@
 package com.surprising.trading.order.service;
 
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.api.model.TriggerOrderType;
+
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

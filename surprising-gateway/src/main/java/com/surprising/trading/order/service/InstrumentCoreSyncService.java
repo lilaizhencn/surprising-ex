@@ -1,8 +1,10 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
@@ -92,9 +94,9 @@ public class InstrumentCoreSyncService {
     }
 
     public SyncState state(String instrumentId, ProductLine requestedLine) {
-        if (requestedLine!=line) throw new IllegalArgumentException("product line mismatch");
+        Guards.rejectIf(requestedLine!=line, "product line mismatch");
         var instrument = cache.current(line, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)).orElse(null);
-        if (instrument == null) throw new IllegalArgumentException("instrument not found in configuration cache");
+        Guards.requireNonNull(instrument, "instrument not found in configuration cache");
         var attempt=attempts.get(Integer.toString(instrument.instrumentId()));
         RegisterInstrumentCommand configuration;
         try {
@@ -124,8 +126,7 @@ public class InstrumentCoreSyncService {
     private static RegisterInstrumentCommand command(InstrumentResponse value,long settleScale, CoreOrderProtection protection) {
         boolean option=value.contractType().isOption();
         long strike=option && value.strikePriceUnits()!=null?value.strikePriceUnits()/value.priceTickUnits():0;
-        if (option && value.strikePriceUnits()!=null && value.strikePriceUnits()%value.priceTickUnits()!=0)
-            throw new IllegalArgumentException("strike price does not align with tick size");
+        Guards.rejectIf(option && value.strikePriceUnits()!=null && value.strikePriceUnits()%value.priceTickUnits()!=0, "strike price does not align with tick size");
         int supportedOrderTypes=0;
         if (value.supportedOrderTypes()!=null) {
             for (String orderType : value.supportedOrderTypes()) {

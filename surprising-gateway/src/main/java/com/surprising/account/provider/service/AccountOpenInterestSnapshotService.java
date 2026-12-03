@@ -1,7 +1,7 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.account.api.model.OpenInterestShardSnapshot;
-import com.surprising.account.api.model.OpenInterestSnapshotResponse;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.ProductLineConfiguration;

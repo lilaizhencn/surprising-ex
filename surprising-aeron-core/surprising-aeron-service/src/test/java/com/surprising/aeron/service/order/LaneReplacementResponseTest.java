@@ -4,6 +4,7 @@ import com.surprising.aeron.service.order.OrderResultTarget;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.result.ResponseSlotPool;
 import com.surprising.aeron.service.result.ResponseSlotPoolTestAccess;

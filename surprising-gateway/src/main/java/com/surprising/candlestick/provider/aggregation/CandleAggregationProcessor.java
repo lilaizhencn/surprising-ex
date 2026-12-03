@@ -1,18 +1,17 @@
 package com.surprising.candlestick.provider.aggregation;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.provider.model.CandleSnapshot;
 
 import lombok.extern.slf4j.Slf4j;
-import com.surprising.candlestick.api.model.CandlePeriod;
-import com.surprising.candlestick.api.model.CandleStatus;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
-import com.surprising.candlestick.api.model.TradeEvent;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.repository.PostgresCandleSink;
 import com.surprising.candlestick.provider.service.CandleHotCache;
 import com.surprising.candlestick.provider.service.PublicTradeEventMapper;
 import com.surprising.candlestick.provider.service.SymbolRegistryService;
-import com.surprising.trading.api.model.PublicTradeEvent;
+import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -153,9 +152,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
     }
 
     private void validateRecordKey(String recordKey, String instrumentId) {
-        if (recordKey == null || recordKey.isBlank()) {
-            throw new IllegalArgumentException("Kafka record key must be the normalized instrumentId");
-        }
+        Guards.requireNonBlank(recordKey, "Kafka record key must be the normalized instrumentId");
         String normalizedKey = CandleKey.normalizeSymbol(recordKey);
         if (!normalizedKey.equals(instrumentId)) {
             throw new IllegalArgumentException("Kafka record key must equal trade instrumentId; key=" + recordKey + ", instrumentId=" + instrumentId);

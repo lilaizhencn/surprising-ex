@@ -1,7 +1,7 @@
 package com.surprising.aeron.client;
 
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.WireMessageKind;
+import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import java.util.Objects;
 
 public enum CoreQueryClass {

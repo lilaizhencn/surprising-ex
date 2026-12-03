@@ -5,12 +5,11 @@ import com.surprising.aeron.service.risk.RiskMarginCalculator;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.LeverageLookup;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
@@ -339,7 +338,7 @@ public final class AccountPartition {
     boolean hasPendingReservations() { assertOwner(); return orderCheckOrderIndex.totalPendingReservations != 0; }
 
     public java.util.List<Long> preMatchingCancellations(long userId, int symbolId,
-            com.surprising.aeron.protocol.CoreOrderSide side, long matchingPrice,
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, long matchingPrice,
             long excludedOrderId, long newOrderId, java.util.List<Long> closeCapacity) {
         assertOwner();
         var active = orderCheckOrderIndex.activeOrderIdsByUser.get(userId);
@@ -351,7 +350,7 @@ public final class AccountPartition {
             if (id == excludedOrderId || id == newOrderId || pendingReservation(id)) continue;
             Order order = orders.get(id);
             if (order == null || order.symbolId() != symbolId || order.side() == side) continue;
-            boolean crosses = side == com.surprising.aeron.protocol.CoreOrderSide.BUY
+            boolean crosses = side == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
                     ? matchingPrice >= order.priceTicks() : matchingPrice <= order.priceTicks();
             if (crosses) {
                 if (cancellations == null) {
@@ -701,12 +700,12 @@ public final class AccountPartition {
     public CoreTriggerOrderState triggerOrder(long key) { return cold.triggerOrders.get(key); }
     public void forEachAlgoOrder(org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<? super com.surprising.aeron.model.CoreAlgoOrderState> consumer) { cold.algoOrders.forEachKeyValue(consumer); }
     public void forEachTriggerOrder(org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<? super CoreTriggerOrderState> consumer) { cold.triggerOrders.forEachKeyValue(consumer); }
-    public com.surprising.aeron.protocol.TransferFundsCommand pendingTransfer(long key) { return cold.pendingTransfers.get(key); }
-    public void forEachPendingTransfer(org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<? super com.surprising.aeron.protocol.TransferFundsCommand> consumer) { cold.pendingTransfers.forEachKeyValue(consumer); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand pendingTransfer(long key) { return cold.pendingTransfers.get(key); }
+    public void forEachPendingTransfer(org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<? super com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> consumer) { cold.pendingTransfers.forEachKeyValue(consumer); }
     public void clearPendingTransferValues() { cold.pendingTransfers.clear(); }
-    public com.surprising.aeron.protocol.TransferFundsCommand storePendingTransfer(long key, com.surprising.aeron.protocol.TransferFundsCommand value) { return cold.pendingTransfers.put(key, value); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand storePendingTransfer(long key, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand value) { return cold.pendingTransfers.put(key, value); }
     public boolean hasPendingTransfer(long key) { return cold.pendingTransfers.containsKey(key); }
-    public com.surprising.aeron.protocol.TransferFundsCommand removePendingTransferValue(long key) { return cold.pendingTransfers.remove(key); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand removePendingTransferValue(long key) { return cold.pendingTransfers.remove(key); }
     public void clearLeverageValues() { cold.leverages.clear(); }
     public void clearAlgoOrderValues() { cold.algoOrders.clear(); }
     public void clearTriggerOrderValues() { cold.triggerOrders.clear(); }

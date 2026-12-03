@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.product;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.order.*;
@@ -10,7 +10,7 @@ import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.CoreContractMath;
 import com.surprising.aeron.support.math.OptionContractMath;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 
 public final class OptionTradingRules implements ProductTradingRules {

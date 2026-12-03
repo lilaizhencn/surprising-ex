@@ -1,10 +1,11 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.aeron.protocol.CoreOrderBookView;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView;
 import com.surprising.product.api.ProductLine;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
-import com.surprising.websocket.api.model.WsServerMessage;
+import com.surprising.websocket.api.model.WsApiModels.*;
+
 import com.surprising.websocket.provider.model.DepthUpdate;
 import com.surprising.websocket.provider.session.ClientConnection;
 import io.netty.buffer.ByteBuf;
@@ -103,11 +104,9 @@ final class DepthSubscriptionFanout {
 
     void publishDepth(SubscriptionTopic topic, CoreOrderBookView book,
                       String version, String entityId, Instant eventTime) {
-        if (topic.channel() != WsChannel.DEPTH || topic.productLine() == null) {
-            throw new IllegalArgumentException("depth requires an explicit product line");
-        }
+        Guards.rejectIf(topic.channel() != WsChannel.DEPTH || topic.productLine() == null, "depth requires an explicit product line");
         Set<SubscriptionTopic> active = depthTopics.get(new DepthBookKey(topic.productLine(), topic.instrumentId()));
-        if (active == null || active.isEmpty()) return;
+        if (Guards.isEmpty(active)) return;
         for (SubscriptionTopic subscribedTopic : active) {
             publishDepthForTopic(subscribedTopic, book, version, entityId, eventTime);
         }
@@ -116,7 +115,7 @@ final class DepthSubscriptionFanout {
     private void publishDepthForTopic(SubscriptionTopic topic, CoreOrderBookView book,
                                       String version, String entityId, Instant eventTime) {
         var connections = subscribers.get(topic);
-        if (connections == null || connections.isEmpty()) return;
+        if (Guards.isEmpty(connections)) return;
         int maxDepth = topic.effectiveDepth();
         var baselines = depthBaselines.computeIfAbsent(topic, ignored -> new ConcurrentHashMap<>());
         List<ClientConnection> failed = null;

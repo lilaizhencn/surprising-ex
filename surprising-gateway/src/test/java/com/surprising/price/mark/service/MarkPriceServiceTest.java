@@ -14,19 +14,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import com.surprising.product.api.ProductLine;
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPricePublishedEvent;
-import com.surprising.price.api.model.PerpBookTickerEvent;
-import com.surprising.price.api.model.PerpFundingRateEvent;
-import com.surprising.price.api.model.PerpTradeEvent;
-import com.surprising.price.api.model.PriceStatus;
-import com.surprising.price.api.model.PricePublishedEvent;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.PublicTradeEvent;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -140,7 +134,7 @@ class MarkPriceServiceTest {
         assertThat(event.markPrice()).isEqualByComparingTo("100.000000000000000000");
         verify(cache).update(any(MarkPriceEvent.class));
         verify(corePublisher).publish(event);
-        verify(realtime).publish(eq(properties.getProductLine()), eq(com.surprising.aeron.protocol.RealtimeFrame.Kind.MARK),
+        verify(realtime).publish(eq(properties.getProductLine()), eq(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.MARK),
                 eq("1"), eq("1"), eq(event.sequence()), eq(event.eventTime()), eq(event));
     }
 

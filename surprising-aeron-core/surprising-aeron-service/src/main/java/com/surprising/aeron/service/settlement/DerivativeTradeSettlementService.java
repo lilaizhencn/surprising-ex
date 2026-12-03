@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
@@ -141,7 +141,7 @@ public final class DerivativeTradeSettlementService {
                 long leverage = 0;
                 if (!instrument.contractType().isOption()) {
                     LongLongHashMap leverageByUser = order.marginMode()
-                            == com.surprising.aeron.protocol.CoreMarginMode.CROSS
+                            == com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS
                             ? crossLeverageByUser : isolatedLeverageByUser;
                     if (leverageByUser.containsKey(order.userId())) {
                         leverage = leverageByUser.get(order.userId());
@@ -221,7 +221,7 @@ public final class DerivativeTradeSettlementService {
                 || order.symbolId() < 0 || settleAssetId < 0) {
             throw new IllegalArgumentException("runtime fill instrument identity mismatch");
         }
-        if (order.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET && order.priceTicks() < 0) {
+        if (order.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET && order.priceTicks() < 0) {
             throw new IllegalArgumentException("invalid market order price");
         }
         if (fillQuantitySteps > order.remainingQuantitySteps()) {
@@ -328,7 +328,7 @@ public final class DerivativeTradeSettlementService {
                       long timestamp, long position) {
         if (cursor == null || accountBook == null || instrument == null || order == null
                 || order.symbolId() < 0 || !instrument.contractType().isOption() && leverage <= 0 || assetId < 0
-                || instrument.contractType() == com.surprising.instrument.api.model.ContractType.SPOT
+                || instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT
                 || timestamp < -1 || position < -1 || timestamp >= 0 && position < 0) {
             throw new IllegalArgumentException("invalid perpetual fill cursor");
         }

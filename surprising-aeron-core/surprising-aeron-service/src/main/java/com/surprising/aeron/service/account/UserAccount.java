@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.protocol.CorePositionMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode;
 import com.surprising.product.api.ProductLine;
 import lombok.Getter;
 import lombok.experimental.Accessors;

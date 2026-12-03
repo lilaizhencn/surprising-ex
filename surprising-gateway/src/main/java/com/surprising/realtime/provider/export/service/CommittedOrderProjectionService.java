@@ -1,14 +1,12 @@
 package com.surprising.realtime.provider.export.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreOrderStateView;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
 import com.surprising.aeron.protocol.CoreTriggerOrderCodec;
-import com.surprising.aeron.protocol.RealtimeFrame;
-import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
-import com.surprising.aeron.protocol.export.CommittedCommandResult;
-import com.surprising.aeron.protocol.export.CommittedDeliveryPage;
-import com.surprising.aeron.protocol.export.CommittedFundingPage;
-import com.surprising.aeron.protocol.export.LiquidationChange;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.DeliveryLedgerEntry;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.ExecutionWrite;
@@ -129,7 +127,7 @@ public class CommittedOrderProjectionService {
             var legs = new HashMap<String, RealtimeFrame[]>();
             var trades = new ArrayList<RealtimeFrame>();
             for (var frame : command) {
-                if (frame.productLine() != product) throw new IllegalArgumentException("cross-product execution frame");
+                Guards.rejectIf(frame.productLine() != product, "cross-product execution frame");
                 if (frame.kind() == RealtimeFrame.Kind.ORDER) {
                     var order = CoreStateQueryCodec.decodeOrderState(frame.payload());
                     if (order.productLine() != product || order.userId() != frame.userId()
@@ -139,9 +137,9 @@ public class CommittedOrderProjectionService {
                     if (prior == null || prior.revision() < order.revision()) states.put(order.orderId(), order);
                 } else if (frame.kind() == RealtimeFrame.Kind.EXECUTION) {
                     byte[] raw = frame.payload();
-                    if (raw.length != 26 || raw[25] < 0 || raw[25] > 1) throw new IllegalArgumentException("invalid execution leg");
+                    Guards.rejectIf(raw.length != 26 || raw[25] < 0 || raw[25] > 1, "invalid execution leg");
                     var pair = legs.computeIfAbsent(frame.entityId(), ignored -> new RealtimeFrame[2]);
-                    if (pair[raw[25]] != null) throw new IllegalArgumentException("duplicate execution leg");
+                    Guards.rejectIf(pair[raw[25]] != null, "duplicate execution leg");
                     pair[raw[25]] = frame;
                 } else if (frame.kind() == RealtimeFrame.Kind.TRADE) trades.add(frame);
             }
@@ -153,7 +151,7 @@ public class CommittedOrderProjectionService {
                     throw new IllegalArgumentException("incomplete committed trade");
                 var data = ByteBuffer.wrap(trade.payload()).order(ByteOrder.LITTLE_ENDIAN);
                 long price = data.getLong(), quantity = data.getLong(); data.getLong(); int side = data.get();
-                if (price <= 0 || quantity <= 0 || side < 0 || side > 1) throw new IllegalArgumentException("invalid committed trade value");
+                Guards.rejectIf(price <= 0 || quantity <= 0 || side < 0 || side > 1, "invalid committed trade value");
                 var taker = executionOrder(pair[0], states, trade, price, quantity, side);
                 var maker = executionOrder(pair[1], states, trade, price, quantity, 1 - side);
                 if (isInternalMakerSelfTrade(taker.userId(), maker.userId(), makerAccounts)) {
@@ -163,7 +161,7 @@ public class CommittedOrderProjectionService {
                         taker.userId(), maker.userId(), trade.instrumentId(), taker.side().name(), taker.positionSide().name(),
                         maker.positionSide().name(), taker.takerFeeRatePpm(), maker.makerFeeRatePpm(), price, quantity, trade.timestamp()));
             }
-            if (!legs.isEmpty()) throw new IllegalArgumentException("execution without public trade");
+            Guards.rejectIf(!legs.isEmpty(), "execution without public trade");
         }
         return writes;
     }
@@ -210,13 +208,13 @@ public class CommittedOrderProjectionService {
 
     public void persist(ProductLine product, List<RealtimeFrame> orders,
                  List<CommittedCommandResult> commandResults, long exportSequence,
-                 List<com.surprising.aeron.protocol.CoreAlgoOrderView> algoChanges) {
+                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges) {
         persist(product, orders, commandResults, exportSequence, algoChanges, List.of(), List.of());
     }
 
     public void persist(ProductLine product, List<RealtimeFrame> orders,
                  List<CommittedCommandResult> commandResults, long exportSequence,
-                 List<com.surprising.aeron.protocol.CoreAlgoOrderView> algoChanges,
+                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges,
                  List<LiquidationChange> liquidationChanges,
                  List<CommittedBalanceFlow> balanceFlows) {
         persist(product, orders, commandResults, exportSequence, algoChanges, liquidationChanges, balanceFlows, List.of());
@@ -224,14 +222,14 @@ public class CommittedOrderProjectionService {
 
     public void persist(ProductLine product, List<RealtimeFrame> orders,
                  List<CommittedCommandResult> commandResults, long exportSequence,
-                 List<com.surprising.aeron.protocol.CoreAlgoOrderView> algoChanges,
+                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView> algoChanges,
                  List<LiquidationChange> liquidationChanges,
                  List<CommittedBalanceFlow> balanceFlows,
-                 List<com.surprising.aeron.protocol.CoreTradeFeeObservation> feeObservations) {
-        if (product == null || exportSequence < 0) throw new IllegalArgumentException("invalid order projection batch");
+                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreTradeFeeObservation> feeObservations) {
+        Guards.rejectIf(product == null || exportSequence < 0, "invalid order projection batch");
         for (var flow : balanceFlows)
-            if (flow.product() != product) throw new IllegalArgumentException("cross-product balance projection");
-        if (orders.isEmpty() && commandResults.isEmpty() && algoChanges.isEmpty()) {
+            Guards.rejectIf(flow.product() != product, "cross-product balance projection");
+            if (orders.isEmpty() && commandResults.isEmpty() && algoChanges.isEmpty()) {
             // Commands without order changes must still advance the visibility watermark.
             transaction.executeWithoutResult(status -> {
                 liquidationRows.persist(product, liquidationChanges);
@@ -253,12 +251,11 @@ public class CommittedOrderProjectionService {
         Set<Long> userTradedOrders = new HashSet<>();
         Map<String, RealtimeFrame> executions = new HashMap<>();
         for (var frame : orders) {
-            if (frame.productLine() != product)
-                throw new IllegalArgumentException("cross-product projection frame");
+            Guards.rejectIf(frame.productLine() != product, "cross-product projection frame");
             if (frame.kind() == RealtimeFrame.Kind.TRADE) continue;
             if (frame.kind() == RealtimeFrame.Kind.TRIGGER) {
                 var decoded = CoreTriggerOrderCodec.decodeList(frame.payload());
-                if (decoded.size() != 1) throw new IllegalArgumentException("trigger frame must contain one entity");
+                Guards.rejectIf(decoded.size() != 1, "trigger frame must contain one entity");
                 var value = decoded.getFirst();
                 if (value.productLine() != product || value.userId() != frame.userId()
                         || !value.instrumentId().equals(frame.instrumentId()) || !Long.toString(value.triggerOrderId()).equals(frame.entityId()))
@@ -275,8 +272,7 @@ public class CommittedOrderProjectionService {
                 continue;
             }
             if (frame.kind() == RealtimeFrame.Kind.EXECUTION) {
-                if (frame.payloadLength() != 26 || frame.userId() <= 0)
-                    throw new IllegalArgumentException("invalid execution identity");
+                Guards.rejectIf(frame.payloadLength() != 26 || frame.userId() <= 0, "invalid execution identity");
                 var other = executions.remove(frame.entityId());
                 if (other == null) executions.put(frame.entityId(), frame);
                 else {
@@ -292,8 +288,7 @@ public class CommittedOrderProjectionService {
                 }
                 continue;
             }
-            if (frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.ORDER)
-                throw new IllegalArgumentException("cross-product or non-order projection frame");
+            Guards.rejectIf(frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.ORDER, "cross-product or non-order projection frame");
             byte[] raw = frame.payload();
             var order = CoreStateQueryCodec.decodeOrderState(raw);
             if (order.productLine() != product || order.userId() != frame.userId()
@@ -303,7 +298,7 @@ public class CommittedOrderProjectionService {
             if (prior == null || prior.order().revision() < order.revision())
                 latest.put(order.orderId(), new OrderWrite(order, raw));
         }
-        if (!executions.isEmpty()) throw new IllegalArgumentException("incomplete execution pair");
+        Guards.rejectIf(!executions.isEmpty(), "incomplete execution pair");
         var fills = committedExecutions(product, orders, marketMakerAccounts);
         List<CommittedCommandResult> retailStats = commandResults.stream()
                 .filter(result -> !marketMakerAccounts.contains(result.userId()))
@@ -344,7 +339,7 @@ public class CommittedOrderProjectionService {
             List<CommittedCommandResult> results, Set<Long> marketMakerAccounts) {
         var receipts = new LinkedHashMap<UUID, CommittedCommandResult>();
         for (var receipt : results) {
-            if (receipt.product() != product) throw new IllegalArgumentException("cross-product command result");
+            Guards.rejectIf(receipt.product() != product, "cross-product command result");
             if (receipt.code() == com.surprising.aeron.protocol.CoreResultCode.IDEMPOTENCY_CONFLICT) continue;
             // Do not retain every transient quote from accounts owned by a maker strategy.
             boolean protection = switch (receipt.commandType()) {

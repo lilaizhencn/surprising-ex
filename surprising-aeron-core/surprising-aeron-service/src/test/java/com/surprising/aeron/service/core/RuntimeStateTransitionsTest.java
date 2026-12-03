@@ -1,19 +1,12 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.service.account.AccountCommandService;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionMode;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.TransferFundsCommand;
-import com.surprising.aeron.protocol.UpdateLeverageCommand;
-import com.surprising.aeron.protocol.UpdatePositionModeCommand;
-import com.surprising.aeron.protocol.UpdateRiskScanControlCommand;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.command.InstrumentConfigurationCommands;
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
@@ -40,7 +33,7 @@ class RuntimeStateTransitionsTest {
         var identities = new IdIndex();
         try (/* 从变更前状态投影的冷运行时，供直接转换和结果物化使用 */ var accountBook = SnapshotLoader.loadSnapshot(before, identities)) {
             // 只为分页用例构造的五条待转记录，恢复后保留全部事实
-            var pending = new java.util.TreeMap<Long, com.surprising.aeron.protocol.TransferFundsCommand>();
+            var pending = new java.util.TreeMap<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand>();
             for (/* 当前生成的待转业务 ID，从一到五 */ long id = 1; id <= 5; id++) pending.put(id,
                     new TransferFundsCommand(id, ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
                                     "SPOT", "USDT_PERPETUAL", "USDT", 1, "r" + id, "", 7L, 7L));
@@ -99,11 +92,11 @@ class RuntimeStateTransitionsTest {
             var message = new com.surprising.aeron.protocol.CoreMessage(
                     com.surprising.aeron.protocol.CoreMessageHeader.command(
                             com.surprising.aeron.protocol.CoreMessageType.TRANSFER_IN, new java.util.UUID(91, 1),
-                            ProductLine.LINEAR_PERPETUAL, com.surprising.aeron.protocol.CommandSource.OPERATIONS,
+                            ProductLine.LINEAR_PERPETUAL, com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,
                             1, 1, 7, 1, 1),
                     com.surprising.aeron.protocol.TradingCommandCodec.encodeTransferFunds(transfer));
             assertThat(com.surprising.aeron.service.order.CoreTestCompletion.applyAsynchronously(core, message).status())
-                    .isEqualTo(com.surprising.aeron.protocol.ResponseStatus.APPLIED);
+                    .isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED);
             assertThat(com.surprising.aeron.service.order.CoreTestCompletion.userState(core, 7).balances())
                     .singleElement().satisfies(balance -> assertThat(balance.availableUnits()).isEqualTo(250L));
         }

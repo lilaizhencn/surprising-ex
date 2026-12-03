@@ -190,7 +190,7 @@ public final class SnapshotLoader {
                 reservation.orderQuantitySteps());
     }
 
-    private static String positionKey(String instrumentId, com.surprising.aeron.protocol.CorePositionSide side) {
+    private static String positionKey(String instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side) {
         String normalized = InstrumentId.requireValid(instrumentId);
         return side.hedgeSide() ? normalized + ':' + side.name() : normalized;
     }

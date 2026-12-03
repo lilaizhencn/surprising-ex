@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.service.order.ReplaceOrderCheck;
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.service.account.AccountPartition;
@@ -643,7 +643,7 @@ public final class TradeSettlement implements AccountLaneCommand,
                                               long takerOrderId, long commitTimestamp, long commitPosition) {
         Order localTaker = lane.order(takerOrderId);
         if (localTaker != null && !localTaker.canceled() && (localTaker.timeInForce().immediate()
-                || localTaker.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET)) {
+                || localTaker.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET)) {
             accountBook.updateOrderStatusInLane(lane, localTaker.orderId(), CoreOrderStatus.CANCELED,
                     Math.incrementExact(localTaker.revision()), commitTimestamp, commitPosition);
         }

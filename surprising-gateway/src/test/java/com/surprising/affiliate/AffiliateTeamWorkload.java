@@ -1,6 +1,6 @@
 package com.surprising.affiliate;
 
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.affiliate.config.*;
@@ -127,11 +127,11 @@ public final class AffiliateTeamWorkload {
 
     synchronized Map<
       Long,
-      com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot.UserEquity
+      com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot.UserEquity
     > portfolio() {
       return balances.entrySet().stream().collect(java.util.stream.Collectors.toMap(
           Map.Entry::getKey,
-          e -> new com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot.UserEquity(
+          e -> new com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot.UserEquity(
               true, Map.of("USDT", String.valueOf(e.getValue())))));
     }
   }
@@ -190,7 +190,7 @@ public final class AffiliateTeamWorkload {
 
     Map<
       Long,
-      com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot.UserEquity
+      com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot.UserEquity
     > portfolio() {
       return call(core::portfolio);
     }

@@ -1,16 +1,16 @@
 package com.surprising.marketmaker.provider.store;
 
-import com.surprising.marketmaker.provider.model.StrategyConfigOverride;
+import com.surprising.marketmaker.provider.model.MakerModels.StrategyConfigOverride;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Optional;
 
 public interface MarketMakerStrategyOverrideStore {
 
-    List<com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition> definitions();
+    List<com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition> definitions();
 
-    com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition saveDefinition(
-            com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition definition);
+    com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition saveDefinition(
+            com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition definition);
 
     List<StrategyConfigOverride> findAll();
 

@@ -1,7 +1,6 @@
 package com.surprising.aeron.model;
 
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 /** 一笔强平从风险计划、撤单处理到执行及补亏的不可变记录。 */
 public record CoreLiquidationState(long liquidationId, long userId, String instrumentId, CoreMarginMode marginMode,

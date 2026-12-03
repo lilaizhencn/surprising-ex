@@ -1,5 +1,6 @@
 package com.surprising.trading.order.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
@@ -74,7 +75,7 @@ public class AdminTradingMaintenanceController {
         authorizeMaintenance(verifiedAdmin, headerProductLine, productLine);
         if (request == null || request.requestId() == null || request.mode() == null
                 || request.instrumentId() == null || !InstrumentIds.valid(request.instrumentId())
-                || request.reason() == null || request.reason().isBlank() || request.reason().length() > 1024) {
+                || Guards.isBlank(request.reason()) || request.reason().length() > 1024) {
             badRequest("requestId, explicit instrument_id, mode and maintenance reason are required");
         }
         long userId = parseDecimalLong(request.userId());
@@ -138,7 +139,7 @@ public class AdminTradingMaintenanceController {
     }
 
     private static long parseDecimalLong(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return 0;
         }
         if (!DECIMAL_INT_PATTERN.matcher(value).matches()) {

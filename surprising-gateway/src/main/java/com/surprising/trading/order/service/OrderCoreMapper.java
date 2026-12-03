@@ -1,35 +1,23 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
-import com.surprising.aeron.protocol.CoreCommandResultView;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderBatchResult;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AmendOrderBatchItemResponse;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.AmendOrderResponse;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderBatchItemResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderCommandResult;
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import java.time.Instant;
 import java.util.List;
@@ -47,7 +35,7 @@ final class OrderCoreMapper {
     }
 
     static OrderResponse requireOrder(CoreOrderStateView view, String message) {
-        if (view == null) throw new IllegalStateException(message);
+        Guards.rejectStateIf(view == null, message);
         return new OrderResponse(view.orderId(), view.userId(), emptyToNullStatic(view.clientOrderId()), view.instrumentId(),
                 OrderSide.valueOf(view.side().name()), OrderType.valueOf(view.orderType().name()),
                 TimeInForce.valueOf(view.timeInForce().name()), view.priceTicks(), view.quantitySteps(),
@@ -59,12 +47,8 @@ final class OrderCoreMapper {
     }
 
     static OrderResponse requireLocalOrder(CoreOrderStateView view, ProductLine productLine) {
-        if (view == null) {
-            throw new IllegalStateException("lifecycle order query returned a missing order");
-        }
-        if (view.productLine() != productLine) {
-            throw new IllegalStateException("lifecycle order product line does not match local core");
-        }
+        Guards.rejectStateIf(view == null, "lifecycle order query returned a missing order");
+        Guards.rejectStateIf(view.productLine() != productLine, "lifecycle order product line does not match local core");
         return requireOrder(view, "lifecycle order missing");
     }
 
@@ -79,9 +63,7 @@ final class OrderCoreMapper {
             throw new OrderCommandRejectedException(response.resultCode());
         }
         byte[] data = response == null ? null : response.data();
-        if (data == null || data.length == 0) {
-            throw new IllegalStateException("command response is missing result payload");
-        }
+        Guards.rejectStateIf(data == null || data.length == 0, "command response is missing result payload");
         return CoreCommandResultCodec.decode(data);
     }
 
@@ -151,9 +133,7 @@ final class OrderCoreMapper {
     }
 
     static void requireBatchListSize(List<?> requests, int maximum, String field) {
-        if (requests == null || requests.isEmpty() || requests.size() > maximum) {
-            throw new IllegalArgumentException(field + " size must be in [1, " + maximum + "]");
-        }
+        Guards.rejectIf(Guards.isEmpty(requests) || requests.size() > maximum, field + " size must be in [1, " + maximum + "]");
     }
 
     static long requireSingleUser(List<?> requests) {
@@ -181,13 +161,11 @@ final class OrderCoreMapper {
     }
 
     static String requireClientKey(String key, String name) {
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException(name + " is required");
-        }
+        Guards.requireNonBlank(key, name + " is required");
         return key;
     }
 
-    static String emptyToNullStatic(String value) { return value == null || value.isEmpty() ? null : value; }
+    static String emptyToNullStatic(String value) { return Guards.isEmpty(value) ? null : value; }
     static CoreOrderSide side(OrderSide value) { return CoreOrderSide.valueOf(value.name()); }
     static CoreMarginMode marginMode(MarginMode value) { return CoreMarginMode.valueOf(value.name()); }
     static CorePositionSide positionSide(PositionSide value) { return CorePositionSide.valueOf(value.name()); }

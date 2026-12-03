@@ -1,9 +1,6 @@
 package com.surprising.gateway.provider.auth;
 
-
-import com.surprising.gateway.provider.auth.model.AdminSessionRevokeResponse;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.UserQueryFilter;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
 import com.surprising.gateway.provider.auth.controller.UserSecurityController;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
@@ -27,14 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-import com.surprising.gateway.provider.auth.model.AdminSessionResponse;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.mock.web.MockHttpServletRequest;
-import com.surprising.gateway.provider.model.UserDeviceStatus;
+import com.surprising.gateway.provider.model.GatewayModels.UserDeviceStatus;
 import com.surprising.gateway.provider.service.UserAccessService;
 
 class UserSecurityControllerTest {

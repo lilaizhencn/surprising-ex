@@ -1,6 +1,6 @@
 package com.surprising.realtime.api;
 
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 
 import java.util.*;
 

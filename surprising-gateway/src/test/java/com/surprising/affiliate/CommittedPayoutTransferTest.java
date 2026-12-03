@@ -3,9 +3,10 @@ package com.surprising.affiliate;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.account.api.model.AccountType;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.provider.model.*;
+import com.surprising.gateway.provider.model.GatewayModels.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.*;
 import com.surprising.product.api.ProductLine;
@@ -38,7 +39,7 @@ class CommittedPayoutTransferTest {
     assertThat(first.status()).isEqualTo(ProductTransferStatus.COMPLETED);
     assertThat(retry.transferId()).isEqualTo(first.transferId());
     var requests = org.mockito.ArgumentCaptor.forClass(
-      com.surprising.account.api.model.ProductTransferOperationRequest.class
+      com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest.class
     );
     verify(accounts, times(2)).transferOut(requests.capture());
     assertThat(requests.getAllValues().getFirst()).isEqualTo(

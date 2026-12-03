@@ -4,11 +4,9 @@ import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import com.surprising.gateway.c2c.utils.C2cViews;
-import com.surprising.gateway.c2c.model.C2cAd;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cAdminViews;
-import com.surprising.gateway.c2c.model.C2cMarket;
-import com.surprising.gateway.c2c.model.C2cOrder;
-import com.surprising.gateway.c2c.model.C2cPage;
+
 import com.surprising.gateway.c2c.repository.C2cAppealRepository;
 import com.surprising.gateway.c2c.repository.C2cMarketRepository;
 import com.surprising.gateway.c2c.repository.C2cMerchantRepository;

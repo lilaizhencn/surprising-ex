@@ -1,12 +1,12 @@
 package com.surprising.realtime.api;
 
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.product.api.ProductLine;
 
 public record RealtimeRoute(ProductLine productLine, long userId, String channel, String instrumentId) {
     public RealtimeRoute {
-        if (productLine == null || userId < 0 || channel == null || instrumentId == null)
-            throw new IllegalArgumentException("invalid route");
+        Guards.rejectIf(productLine == null || userId < 0 || channel == null || instrumentId == null, "invalid route");
         if (userId > 0) {
             channel = "USER";
             instrumentId = "";

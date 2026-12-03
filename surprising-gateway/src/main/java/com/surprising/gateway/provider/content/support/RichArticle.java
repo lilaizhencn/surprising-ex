@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.content.support;
 
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -32,15 +33,13 @@ public final class RichArticle {
     public static Article cleanLegal(String value) { return clean(value,60_000); }
 
     private static Article clean(String value,int maxTextLength) {
-        if (value == null || value.isBlank() || value.length() > MAX_HTML_LENGTH)
-            throw new IllegalArgumentException("article HTML must contain 1 to 64000 characters");
+        Guards.rejectIf(Guards.isBlank(value) || value.length() > MAX_HTML_LENGTH, "article HTML must contain 1 to 64000 characters");
         Document document = CLEANER.clean(Jsoup.parseBodyFragment(value));
         document.outputSettings().prettyPrint(false);
         var media = document.select("img,audio,video");
-        if (media.size() > 24) throw new IllegalArgumentException("an article supports at most 24 media items");
+        Guards.rejectIf(media.size() > 24, "an article supports at most 24 media items");
         for (var element : media) {
-            if (!MEDIA.matcher(element.attr("src")).matches())
-                throw new IllegalArgumentException("article media must be uploaded through the media library");
+            Guards.rejectIf(!MEDIA.matcher(element.attr("src")).matches(), "article media must be uploaded through the media library");
             if (element.tagName().equals("img")) {
                 element.attr("loading", "lazy").attr("decoding", "async");
             } else {
@@ -49,11 +48,11 @@ public final class RichArticle {
             }
         }
         String text = document.body().text().trim();
-        if (text.isBlank() && media.isEmpty()) throw new IllegalArgumentException("article content is empty");
+        Guards.rejectIf(text.isBlank() && media.isEmpty(), "article content is empty");
         if (text.isBlank()) text = media.stream().map(e -> "[" + e.tagName() + "]").collect(java.util.stream.Collectors.joining(" "));
-        if (text.length() > maxTextLength) throw new IllegalArgumentException("article text must be at most "+maxTextLength+" characters");
+        Guards.rejectIf(text.length() > maxTextLength, "article text must be at most "+maxTextLength+" characters");
         String html = document.body().html();
-        if (html.length() > MAX_HTML_LENGTH) throw new IllegalArgumentException("article HTML is too large");
+        Guards.rejectIf(html.length() > MAX_HTML_LENGTH, "article HTML is too large");
         return new Article(html, text, media.stream().map(e -> UUID.fromString(e.attr("src").substring(MEDIA_PATH.length()))).distinct().toList());
     }
 }

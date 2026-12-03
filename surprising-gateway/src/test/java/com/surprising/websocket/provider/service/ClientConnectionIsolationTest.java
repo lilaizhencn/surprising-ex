@@ -3,7 +3,7 @@ package com.surprising.websocket.provider.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
+import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import com.surprising.websocket.provider.session.ClientConnection;
 import com.surprising.websocket.provider.session.WsCloseStatus;
@@ -78,7 +78,7 @@ class ClientConnectionIsolationTest {
             releaseSocket.countDown();
             assertThat(cleanupEntered.await(1, TimeUnit.SECONDS)).isTrue();
             var fanout = executor.submit(() -> registry.publishDepth(topic,
-                    new com.surprising.aeron.protocol.CoreOrderBookView(1, List.of()), "v1", "book", Instant.now()));
+                    new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(1, List.of()), "v1", "book", Instant.now()));
             fanout.get(1, TimeUnit.SECONDS);
             releaseCleanup.countDown();
             closing.get(1, TimeUnit.SECONDS);

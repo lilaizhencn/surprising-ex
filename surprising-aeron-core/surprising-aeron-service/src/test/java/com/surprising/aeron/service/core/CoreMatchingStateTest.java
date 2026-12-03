@@ -1,34 +1,29 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CommandSource;
+
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
+
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreOrderType;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.aeron.protocol.CoreLaneMetricsView;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -85,8 +80,8 @@ class CoreMatchingStateTest {
             byte[] beforeLeverage = state.snapshot();
             // 把全仓杠杆改为五倍的编码命令。
             byte[] leverage = TradingCommandCodec.encodeUpdateLeverage(
-                    new com.surprising.aeron.protocol.UpdateLeverageCommand("1",
-                            com.surprising.aeron.protocol.CoreMarginMode.CROSS, 5_000_000, true));
+                    new com.surprising.aeron.protocol.CoreProtocolModels.UpdateLeverageCommand("1",
+                            com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, 5_000_000, true));
             apply(state, 6, 11, CoreMessageType.UPDATE_LEVERAGE, leverage);
             assertThat(state.tradingState().users().get(11L).positions().get("1").positionMarginUnits()).isEqualTo(capital);
             assertThat(state.tradingState().users().get(11L).balances().get("USDT").availableUnits()).isZero();
@@ -272,8 +267,8 @@ class CoreMatchingStateTest {
             CoreMessage duplicateClientId = message(state, 5, 9, CoreMessageType.PLACE_ORDER,
                     TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(
                             203, "1", CoreOrderSide.BUY, 100, 1, false,
-                            com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                            com.surprising.aeron.protocol.CorePositionSide.NET,
+                            com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                            com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                             CoreOrderType.LIMIT, CoreTimeInForce.IOC, false, "client-202")));
             assertThat(submit(state, duplicateClientId).status()).isEqualTo(ResponseStatus.REJECTED);
             assertThat(state.tradingState().users().get(9L).balances().get("USDT").availableUnits()).isEqualTo(300);
@@ -1128,7 +1123,7 @@ class CoreMatchingStateTest {
                     place(202, CoreOrderSide.BUY, 100, 2, ReservationKind.SPOT_ASSET, "USDT", 200));
             apply(state, 5, 22, CoreMessageType.REPLACE_ORDER,
                     TradingCommandCodec.encodeReplaceOrder(new ReplaceOrderCommand(202,
-                            new PlaceOrderCommand(203, "1", CoreOrderSide.BUY, 110, 2, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, ""))));
+                            new PlaceOrderCommand(203, "1", CoreOrderSide.BUY, 110, 2, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, ""))));
 
             assertThat(state.tradingState().orders().values())
                     .noneMatch(/* 当前用于状态筛选、订单编号查找或结果断言的业务订单值。 */ order -> order.status() == CoreOrderStatus.OPEN);
@@ -1263,7 +1258,7 @@ class CoreMatchingStateTest {
             long reservedUnits) {
         // 从参照预留参数计算出的资产名，当前方法后续没有读取或编码此局部值。
         String settleAsset = reservationKind == ReservationKind.DERIVATIVE_MARGIN ? reservationAsset : "USDT";
-        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, ""));
+        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, ""));
     }
 
     /**
@@ -1294,7 +1289,7 @@ class CoreMatchingStateTest {
             boolean postOnly) {
         // 从参照预留参数计算出的资产名，当前方法后续没有读取或编码此局部值。
         String settleAsset = reservationKind == ReservationKind.DERIVATIVE_MARGIN ? reservationAsset : "USDT";
-        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, orderType, timeInForce, postOnly, "client-" + orderId));
+        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, orderType, timeInForce, postOnly, "client-" + orderId));
     }
 
     /**
@@ -1331,7 +1326,7 @@ class CoreMatchingStateTest {
             long takerFeeRatePpm) {
         // 从参照预留参数计算出的资产名，当前方法后续没有读取或编码此局部值。
         String settleAsset = reservationKind == ReservationKind.DERIVATIVE_MARGIN ? reservationAsset : "USDT";
-        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, reduceOnly, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, orderType, timeInForce, postOnly, "client-" + orderId));
+        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, reduceOnly, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, orderType, timeInForce, postOnly, "client-" + orderId));
     }
 
     /**
@@ -1356,7 +1351,7 @@ class CoreMatchingStateTest {
             long reservedUnits) {
         // 从参照预留参数计算出的资产名，当前方法后续没有读取或编码此局部值。
         String settleAsset = reservationKind == ReservationKind.DERIVATIVE_MARGIN ? reservationAsset : "USDT";
-        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, reduceOnly, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, ""));
+        return TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(orderId, "1", side, priceTicks, quantitySteps, reduceOnly, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, ""));
     }
 
     /**

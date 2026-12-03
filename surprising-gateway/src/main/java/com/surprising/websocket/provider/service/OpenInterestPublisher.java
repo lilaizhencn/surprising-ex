@@ -2,7 +2,7 @@ package com.surprising.websocket.provider.service;
 
 import com.surprising.account.provider.service.AccountOpenInterestSnapshotService;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
+import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

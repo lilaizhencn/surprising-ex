@@ -1,9 +1,10 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.InstrumentRule;
+import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -22,9 +23,7 @@ public class InstrumentSnapshotRuleLookup {
     }
     public Optional<InstrumentRule> currentRule(String instrumentId) {
         var productLine = properties.getProductLine();
-        if (!snapshotCache.initialized(productLine)) {
-            throw new IllegalStateException("下单合约 JVM 快照尚未就绪");
-        }
+        Guards.rejectStateIf(!snapshotCache.initialized(productLine), "下单合约 JVM 快照尚未就绪");
         return snapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)).map(this::toRule);
     }
 

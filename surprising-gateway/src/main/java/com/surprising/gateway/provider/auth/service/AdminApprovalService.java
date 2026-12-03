@@ -1,21 +1,15 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.auth.model.AdminApprovalReference;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.repository.AdminApprovalRepository;
 import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 
 import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.CreatedAtPageQuery;
 
-import com.surprising.gateway.provider.auth.model.AdminApprovalCommand;
-import com.surprising.gateway.provider.auth.model.AdminApprovalResponse;
-import com.surprising.gateway.provider.auth.model.AdminOperationLogResponse;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.Locale;
@@ -93,9 +87,7 @@ public class AdminApprovalService {
                                           String status, String reason, Instant now) {
         AdminApprovalResponse current = requireForUpdate(approvalId);
         requirePending(current, now);
-        if (current.requesterUserId() == approver.userId()) {
-            throw new IllegalStateException("approval requires a different administrator");
-        }
+        Guards.rejectStateIf(current.requesterUserId() == approver.userId(), "approval requires a different administrator");
         return approvalRepository.updateDecision(approvalId, approver.userId(), approver.username(), status, reason, now);
     }
 
@@ -105,15 +97,9 @@ public class AdminApprovalService {
                                                  String service, String method, String requestPath,
                                                  String queryString, String bodyHash, Instant now) {
         AdminApprovalResponse current = requireForUpdate(approvalId);
-        if (!"APPROVED".equals(current.status())) {
-            throw new IllegalStateException("approval is not approved");
-        }
-        if (current.expiresAt().isBefore(now)) {
-            throw new IllegalStateException("approval has expired");
-        }
-        if (current.requesterUserId() != requesterUserId) {
-            throw new IllegalStateException("approval requester does not match current administrator");
-        }
+        Guards.rejectStateIf(!"APPROVED".equals(current.status()), "approval is not approved");
+        Guards.rejectStateIf(current.expiresAt().isBefore(now), "approval has expired");
+        Guards.rejectStateIf(current.requesterUserId() != requesterUserId, "approval requester does not match current administrator");
         // 比较同一请求的规范身份；HTTP 创建格式由 Controller 绑定，正文仍按原始字节摘要匹配。
         if (!Objects.equals(current.service(), service == null ? "" : service.trim().toLowerCase(Locale.ROOT))
                 || !Objects.equals(current.httpMethod(), method == null ? "" : method.trim().toUpperCase(Locale.ROOT))
@@ -131,16 +117,12 @@ public class AdminApprovalService {
     }
 
     private void requirePending(AdminApprovalResponse current, Instant now) {
-        if (!"PENDING".equals(current.status())) {
-            throw new IllegalStateException("approval is not pending");
-        }
-        if (current.expiresAt().isBefore(now)) {
-            throw new IllegalStateException("approval has expired");
-        }
+        Guards.rejectStateIf(!"PENDING".equals(current.status()), "approval is not pending");
+        Guards.rejectStateIf(current.expiresAt().isBefore(now), "approval has expired");
     }
 
     private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+        return Guards.isBlank(value) ? null : value.trim();
     }
 
     public boolean requiresGatewayApproval(String service, String method, String requestPath, boolean adminRequest) {
@@ -187,7 +169,7 @@ public class AdminApprovalService {
         }
     }
 
-    public void recordGatewayOperation(com.surprising.gateway.provider.auth.model.AdminOperationRecord record) {
+    public void recordGatewayOperation(com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord record) {
         if (auditRepository != null) auditRepository.record(record);
     }
 

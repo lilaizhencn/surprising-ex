@@ -1,7 +1,8 @@
 package com.surprising.gateway.provider.storage;
 
-import com.surprising.gateway.provider.exception.KycDocumentStorageException;
-import com.surprising.gateway.provider.exception.KycDocumentStorageUnavailableException;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.io.IOException;
 import java.net.URI;
@@ -18,7 +19,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -126,9 +126,7 @@ public class KycDocumentStorageService {
         }
         Path root = Path.of(config.getRootPath()).toAbsolutePath().normalize();
         Path path = root.resolve(objectKey).normalize();
-        if (!path.startsWith(root)) {
-            throw new IllegalArgumentException("invalid KYC document object key");
-        }
+        Guards.rejectIf(!path.startsWith(root), "invalid KYC document object key");
         return path;
     }
 
@@ -157,7 +155,7 @@ public class KycDocumentStorageService {
                 .header("x-amz-date", timestamp)
                 .header("Authorization", "AWS4-HMAC-SHA256 Credential=" + credential
                         + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature);
-        if (contentType != null && !contentType.isBlank()) {
+        if (Guards.hasText(contentType)) {
             builder.header("Content-Type", contentType);
         }
         try {
@@ -226,7 +224,7 @@ public class KycDocumentStorageService {
     }
 
     public static String objectKey(String prefix, long userId, String extension) {
-        String normalizedPrefix = prefix == null || prefix.isBlank() ? "kyc" : prefix;
+        String normalizedPrefix = Guards.isBlank(prefix) ? "kyc" : prefix;
         if (!normalizedPrefix.matches("[A-Za-z0-9/_-]{1,80}") || userId <= 0
                 || !extension.matches("\\.[a-z]{2,4}")) {
             throw new IllegalArgumentException("invalid KYC document object key components");

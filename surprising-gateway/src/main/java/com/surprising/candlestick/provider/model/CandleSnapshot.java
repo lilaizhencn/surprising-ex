@@ -1,7 +1,7 @@
 package com.surprising.candlestick.provider.model;
 
-import com.surprising.candlestick.api.model.CandleStatus;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.AllArgsConstructor;

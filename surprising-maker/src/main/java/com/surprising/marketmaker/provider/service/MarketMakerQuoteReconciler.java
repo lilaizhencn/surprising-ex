@@ -1,25 +1,17 @@
 package com.surprising.marketmaker.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.DesiredQuote;
-import com.surprising.marketmaker.provider.model.QuotePlan;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -188,9 +180,7 @@ final class MarketMakerQuoteReconciler {
                 var batch = requests.subList(start, Math.min(start + 20, requests.size()));
                 var receipt = aeronGateway.amendBatch(strategy.getProductLine(), new BatchAmendOrdersRequest(batch));
                 var result = MakerQuoteMatchingSupport.receiptResult(receipt, AmendOrderBatchResponse.class);
-                if (result == null) {
-                    throw new IllegalStateException("quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
-                }
+                Guards.rejectStateIf(result == null, "quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
                 if (result.failed() != 0 || result.completed() != batch.size()
                         || result.results().size() != batch.size()) {
                     throw new PartialAmendException("quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
@@ -288,11 +278,9 @@ final class MarketMakerQuoteReconciler {
         try {
             OrderCommandReceipt receipt = aeronGateway.placeBatch(strategy.getProductLine(), new BatchPlaceOrderRequest(batchRequests));
             OrderBatchResponse batch = MakerQuoteMatchingSupport.receiptResult(receipt, OrderBatchResponse.class);
-            if (batch == null) {
-                throw new IllegalStateException(MakerQuoteMatchingSupport.receiptMessage(receipt));
-            }
+            Guards.rejectStateIf(batch == null, MakerQuoteMatchingSupport.receiptMessage(receipt));
             List<OrderResponse> confirmedOrders = new ArrayList<>(batchRequests.size());
-            var resultsByIndex = new com.surprising.trading.api.model.OrderBatchItemResponse[batchRequests.size()];
+            var resultsByIndex = new com.surprising.trading.api.model.TradingApiModels.OrderBatchItemResponse[batchRequests.size()];
             for (var result : batch.results()) {
                 if (result != null && result.index() >= 0 && result.index() < resultsByIndex.length
                         && resultsByIndex[result.index()] == null) {

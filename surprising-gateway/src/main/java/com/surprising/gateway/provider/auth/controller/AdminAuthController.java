@@ -1,10 +1,9 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.adminMetadata;
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.readBody;
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.*;
 
 import com.surprising.gateway.provider.auth.model.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AdminAuthService;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
@@ -22,33 +21,29 @@ public class AdminAuthController {
     private final AdminApprovalService adminApprovalService;
     private final ObjectMapper objectMapper;
 
-    public AdminAuthController(AdminAuthService adminAuthService,
-                               AdminApprovalService adminApprovalService,
-                               ObjectMapper objectMapper) {
+    public AdminAuthController(AdminAuthService adminAuthService, AdminApprovalService adminApprovalService, ObjectMapper objectMapper) {
         this.adminAuthService = adminAuthService;
         this.adminApprovalService = adminApprovalService;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping("/users")
-    public AdminUserQueryResponse users(@RequestHeader("Authorization") String authorization,
+    public AdminUserQueryResponse users(@RequestHeader("Authorization") String auth,
                                         @RequestParam(value = "query", required = false) String query,
                                         @RequestParam(value = "status", required = false) String status,
                                         @RequestParam(value = "limit", defaultValue = "100") int limit,
                                         @RequestParam(value = "cursor", required = false) String cursor,
                                         @RequestParam(value = "sort", required = false) String sort) {
-        return run(() -> adminAuthService.adminUsers(authorization, AuthPageRequestBinding.userFilter(query, status),
-                AuthPageRequestBinding.created(limit, cursor, sort)));
+        return run(() -> adminAuthService.adminUsers(auth, AuthPageRequestBinding.userFilter(query, status), AuthPageRequestBinding.created(limit, cursor, sort)));
     }
 
     @GetMapping("/users/{userId}")
-    public AuthenticatedUser user(@RequestHeader("Authorization") String authorization,
-                                  @PathVariable("userId") long userId) {
-        return run(HttpStatus.NOT_FOUND, HttpStatus.FORBIDDEN, () -> adminAuthService.adminUser(authorization, userId));
+    public AuthenticatedUser user(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId) {
+        return run(HttpStatus.NOT_FOUND, HttpStatus.FORBIDDEN, () -> adminAuthService.adminUser(auth, userId));
     }
 
     @GetMapping("/sessions")
-    public AdminSessionQueryResponse sessions(@RequestHeader("Authorization") String authorization,
+    public AdminSessionQueryResponse sessions(@RequestHeader("Authorization") String auth,
                                               @RequestParam(value = "userId", required = false) Long userId,
                                               @RequestParam(value = "active", required = false) Boolean active,
                                               @RequestParam(value = "limit", defaultValue = "100") int limit,
@@ -56,87 +51,67 @@ public class AdminAuthController {
                                               @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
             AuthPageRequestBinding.sessionUser(userId);
-            return adminAuthService.adminSessions(authorization, userId, active,
-                    AuthPageRequestBinding.created(limit, cursor, sort));
+            return adminAuthService.adminSessions(auth, userId, active, AuthPageRequestBinding.created(limit, cursor, sort));
         });
     }
 
     @GetMapping("/users/{userId}/sessions")
-    public AdminSessionQueryResponse userSessions(@RequestHeader("Authorization") String authorization,
-                                                  @PathVariable("userId") long userId,
+    public AdminSessionQueryResponse userSessions(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
                                                   @RequestParam(value = "active", required = false) Boolean active,
                                                   @RequestParam(value = "limit", defaultValue = "100") int limit,
                                                   @RequestParam(value = "cursor", required = false) String cursor,
                                                   @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            adminAuthService.adminUser(authorization, userId);
+            adminAuthService.adminUser(auth, userId);
             AuthPageRequestBinding.sessionUser(userId);
-            return adminAuthService.adminSessions(authorization, userId, active,
-                    AuthPageRequestBinding.created(limit, cursor, sort));
+            return adminAuthService.adminSessions(auth, userId, active, AuthPageRequestBinding.created(limit, cursor, sort));
         });
     }
 
     @PostMapping("/sessions/{sessionId}/revoke")
-    public AdminSessionRevokeResponse revokeSession(@RequestHeader("Authorization") String authorization,
-                                                    @PathVariable("sessionId") long sessionId,
-                                                    @RequestBody(required = false) byte[] body,
-                                                    HttpServletRequest httpRequest) {
-        return run(() -> {
-            requireLocalAdminApproval(authorization, httpRequest, body);
-            return adminAuthService.revokeSession(authorization, sessionId);
-        });
+    public AdminSessionRevokeResponse revokeSession(@RequestHeader("Authorization") String auth, @PathVariable("sessionId") long sessionId,
+                                                    @RequestBody(required = false) byte[] body, HttpServletRequest req) {
+        return run(() -> { requireLocalAdminApproval(auth, req, body); return adminAuthService.revokeSession(auth, sessionId); });
     }
 
     @PostMapping("/users/{userId}/sessions/revoke")
-    public AdminSessionRevokeResponse revokeUserSessions(@RequestHeader("Authorization") String authorization,
-                                                         @PathVariable("userId") long userId,
-                                                         @RequestBody(required = false) byte[] body,
-                                                         HttpServletRequest httpRequest) {
-        return run(() -> {
-            requireLocalAdminApproval(authorization, httpRequest, body);
-            return adminAuthService.revokeUserSessions(authorization, userId);
-        });
+    public AdminSessionRevokeResponse revokeUserSessions(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
+                                                         @RequestBody(required = false) byte[] body, HttpServletRequest req) {
+        return run(() -> { requireLocalAdminApproval(auth, req, body); return adminAuthService.revokeUserSessions(auth, userId); });
     }
 
     @PostMapping("/users/{userId}/status")
-    public AuthenticatedUser updateStatus(@RequestHeader("Authorization") String authorization,
-                                          @PathVariable("userId") long userId,
-                                          @RequestBody byte[] body,
-                                          HttpServletRequest httpRequest) {
+    public AuthenticatedUser updateStatus(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
+                                          @RequestBody byte[] body, HttpServletRequest req) {
         return run(() -> {
-            AdminUserStatusRequest request = readBody(objectMapper, body, AdminUserStatusRequest.class);
-            requireLocalAdminApproval(authorization, httpRequest, body);
-            return adminAuthService.updateUserStatus(authorization, userId, request.status(),
-                    request.reason(), request.frozenUntil());
+            var r = readBody(objectMapper, body, AdminUserStatusRequest.class);
+            requireLocalAdminApproval(auth, req, body);
+            return adminAuthService.updateUserStatus(auth, userId, r.status(), r.reason(), r.frozenUntil());
         });
     }
 
     @PostMapping("/users/{userId}/roles")
-    public AuthenticatedUser replaceRoles(@RequestHeader("Authorization") String authorization,
-                                          @PathVariable("userId") long userId,
-                                          @RequestBody byte[] body,
-                                          HttpServletRequest httpRequest) {
+    public AuthenticatedUser replaceRoles(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
+                                          @RequestBody byte[] body, HttpServletRequest req) {
         return run(() -> {
-            AdminUserRolesRequest request = readBody(objectMapper, body, AdminUserRolesRequest.class);
-            var roles = AuthRequestBinding.roles(request.roles());
-            requireLocalAdminApproval(authorization, httpRequest, body);
-            return adminAuthService.replaceUserRoles(authorization, userId, roles);
+            var roles = AuthRequestBinding.roles(readBody(objectMapper, body, AdminUserRolesRequest.class).roles());
+            requireLocalAdminApproval(auth, req, body);
+            return adminAuthService.replaceUserRoles(auth, userId, roles);
         });
     }
 
     @GetMapping("/audit/login-logs")
-    public LoginLogQueryResponse loginLogs(@RequestHeader("Authorization") String authorization,
+    public LoginLogQueryResponse loginLogs(@RequestHeader("Authorization") String auth,
                                            @RequestParam(value = "userId", required = false) Long userId,
                                            @RequestParam(value = "result", required = false) String result,
                                            @RequestParam(value = "limit", defaultValue = "100") int limit,
                                            @RequestParam(value = "cursor", required = false) String cursor,
                                            @RequestParam(value = "sort", required = false) String sort) {
-        return run(() -> adminAuthService.loginLogs(authorization, userId, AuditLogRequestBinding.result(result),
-                AuditLogRequestBinding.page(limit, cursor, sort)));
+        return run(() -> adminAuthService.loginLogs(auth, userId, AuditLogRequestBinding.result(result), AuditLogRequestBinding.page(limit, cursor, sort)));
     }
 
     @GetMapping("/audit/operations")
-    public AdminOperationLogQueryResponse operationLogs(@RequestHeader("Authorization") String authorization,
+    public AdminOperationLogQueryResponse operationLogs(@RequestHeader("Authorization") String auth,
                                                         @RequestParam(value = "adminUserId", required = false) Long adminUserId,
                                                         @RequestParam(value = "service", required = false) String service,
                                                         @RequestParam(value = "method", required = false) String method,
@@ -145,52 +120,41 @@ public class AdminAuthController {
                                                         @RequestParam(value = "cursor", required = false) String cursor,
                                                         @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            var page = adminApprovalService.operationLogs(
-                    authorization, adminUserId, AuditLogRequestBinding.service(service),
+            var p = adminApprovalService.operationLogs(auth, adminUserId, AuditLogRequestBinding.service(service),
                     AuditLogRequestBinding.method(method), success, AuditLogRequestBinding.page(limit, cursor, sort));
-            return new AdminOperationLogQueryResponse(page.items().size(), page.items(),
-                    page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+            return new AdminOperationLogQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
 
     @GetMapping("/roles")
-    public AdminRoleQueryResponse roles(@RequestHeader("Authorization") String authorization) {
-        return run(() -> adminAuthService.adminRoles(authorization));
-    }
+    public AdminRoleQueryResponse roles(@RequestHeader("Authorization") String auth) { return run(() -> adminAuthService.adminRoles(auth)); }
 
     @GetMapping("/permissions")
-    public AdminPermissionQueryResponse permissions(@RequestHeader("Authorization") String authorization) {
-        return run(() -> adminAuthService.adminPermissions(authorization));
-    }
+    public AdminPermissionQueryResponse permissions(@RequestHeader("Authorization") String auth) { return run(() -> adminAuthService.adminPermissions(auth)); }
 
     @GetMapping("/roles/{roleCode}/permissions")
-    public AdminRolePermissionsResponse rolePermissions(@RequestHeader("Authorization") String authorization,
-                                                        @PathVariable("roleCode") String roleCode) {
-        return run(() -> adminAuthService.adminRolePermissions(authorization, AuthCodeFormats.role(roleCode)));
+    public AdminRolePermissionsResponse rolePermissions(@RequestHeader("Authorization") String auth, @PathVariable("roleCode") String roleCode) {
+        return run(() -> adminAuthService.adminRolePermissions(auth, AuthCodeFormats.role(roleCode)));
     }
 
     @PostMapping("/roles/{roleCode}/permissions")
-    public AdminRolePermissionsResponse replaceRolePermissions(@RequestHeader("Authorization") String authorization,
-                                                               @PathVariable("roleCode") String roleCode,
-                                                               @RequestBody byte[] body,
-                                                               HttpServletRequest httpRequest) {
+    public AdminRolePermissionsResponse replaceRolePermissions(@RequestHeader("Authorization") String auth, @PathVariable("roleCode") String roleCode,
+                                                               @RequestBody byte[] body, HttpServletRequest req) {
         return run(() -> {
-            AdminRolePermissionsRequest request = AuthRequestBinding.permissions(
-                    readBody(objectMapper, body, AdminRolePermissionsRequest.class));
+            var request = AuthRequestBinding.permissions(readBody(objectMapper, body, AdminRolePermissionsRequest.class));
             String normalizedRole = AuthCodeFormats.role(roleCode);
-            requireLocalAdminApproval(authorization, httpRequest, body);
-            return adminAuthService.replaceRolePermissions(authorization, normalizedRole, request);
+            requireLocalAdminApproval(auth, req, body);
+            return adminAuthService.replaceRolePermissions(auth, normalizedRole, request);
         });
     }
 
     @PostMapping("/approvals")
-    public AdminApprovalResponse createApproval(@RequestHeader("Authorization") String authorization,
-                                                @Valid @RequestBody AdminApprovalCreateRequest request) {
-        return run(() -> adminApprovalService.create(authorization, AdminApprovalRequestBinding.create(request)));
+    public AdminApprovalResponse createApproval(@RequestHeader("Authorization") String auth, @Valid @RequestBody AdminApprovalCreateRequest req) {
+        return run(() -> adminApprovalService.create(auth, AdminApprovalRequestBinding.create(req)));
     }
 
     @GetMapping("/approvals")
-    public AdminApprovalQueryResponse approvals(@RequestHeader("Authorization") String authorization,
+    public AdminApprovalQueryResponse approvals(@RequestHeader("Authorization") String auth,
                                                 @RequestParam(value = "status", required = false) String status,
                                                 @RequestParam(value = "requesterUserId", required = false) Long requesterUserId,
                                                 @RequestParam(value = "approverUserId", required = false) Long approverUserId,
@@ -199,35 +163,25 @@ public class AdminAuthController {
                                                 @RequestParam(value = "cursor", required = false) String cursor,
                                                 @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            var page = adminApprovalService.approvals(
-                    authorization, AuthPageRequestBinding.approvalStatus(status), requesterUserId, approverUserId,
+            var p = adminApprovalService.approvals(auth, AuthPageRequestBinding.approvalStatus(status), requesterUserId, approverUserId,
                     AuthPageRequestBinding.approvalService(service), AuthPageRequestBinding.requested(limit, cursor, sort));
-            return new AdminApprovalQueryResponse(page.items().size(), page.items(),
-                    page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+            return new AdminApprovalQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
 
     @PostMapping("/approvals/{approvalId}/approve")
-    public AdminApprovalResponse approve(@RequestHeader("Authorization") String authorization,
-                                         @PathVariable("approvalId") long approvalId,
-                                         @Valid @RequestBody(required = false) AdminApprovalDecisionRequest request) {
-        return run(() -> adminApprovalService.approve(
-                authorization, approvalId, AdminApprovalRequestBinding.decisionReason(request == null ? null : request.reason())));
+    public AdminApprovalResponse approve(@RequestHeader("Authorization") String auth, @PathVariable("approvalId") long id,
+                                         @Valid @RequestBody(required = false) AdminApprovalDecisionRequest req) {
+        return run(() -> adminApprovalService.approve(auth, id, AdminApprovalRequestBinding.decisionReason(req == null ? null : req.reason())));
     }
 
     @PostMapping("/approvals/{approvalId}/reject")
-    public AdminApprovalResponse reject(@RequestHeader("Authorization") String authorization,
-                                        @PathVariable("approvalId") long approvalId,
-                                        @Valid @RequestBody(required = false) AdminApprovalDecisionRequest request) {
-        return run(() -> adminApprovalService.reject(
-                authorization, approvalId, AdminApprovalRequestBinding.decisionReason(request == null ? null : request.reason())));
+    public AdminApprovalResponse reject(@RequestHeader("Authorization") String auth, @PathVariable("approvalId") long id,
+                                        @Valid @RequestBody(required = false) AdminApprovalDecisionRequest req) {
+        return run(() -> adminApprovalService.reject(auth, id, AdminApprovalRequestBinding.decisionReason(req == null ? null : req.reason())));
     }
 
-    private void requireLocalAdminApproval(String authorization, HttpServletRequest request, byte[] body) {
-        adminApprovalService.consumeLocalApproval(
-                authorization,
-                "gateway-admin",
-                adminMetadata(request, adminApprovalService.approvalHeaderName()),
-                body);
+    private void requireLocalAdminApproval(String auth, HttpServletRequest req, byte[] body) {
+        adminApprovalService.consumeLocalApproval(auth, "gateway-admin", adminMetadata(req, adminApprovalService.approvalHeaderName()), body);
     }
 }

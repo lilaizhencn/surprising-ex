@@ -11,14 +11,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
-import com.surprising.aeron.protocol.ApplyFundingCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreFundingProgressCodec;
-import com.surprising.aeron.protocol.CoreFundingProgressView;
+
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.funding.api.model.FundingRateResponse;
+import com.surprising.funding.api.model.FundingApiModels.FundingRateResponse;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.model.FundingRateInput;
 import com.surprising.funding.provider.repository.FundingLeaseRepository;
@@ -27,8 +27,8 @@ import com.surprising.funding.provider.repository.FundingRateInputRepository;
 import com.surprising.funding.provider.repository.FundingRateRepository;
 import com.surprising.funding.provider.repository.FundingSequenceRepository;
 import com.surprising.funding.provider.repository.FundingSettlementRateRepository;
-import com.surprising.price.api.model.PerpFundingRateEvent;
-import com.surprising.price.api.model.MarkPriceEvent;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.funding.provider.repository.FundingSettlementProjectionRepository;
 import com.surprising.product.api.ProductLine;
@@ -60,7 +60,7 @@ class FundingServiceTest {
     @Test
     void latestSettlementReadsCommittedProjectionWithoutReservingOrCallingCore() {
         var fixture = new Fixture(new FundingProperties());
-        var result = mock(com.surprising.funding.api.model.FundingSettlementResponse.class);
+        var result = mock(com.surprising.funding.api.model.FundingApiModels.FundingSettlementResponse.class);
         when(fixture.settlementProjection.latestCore("1")).thenReturn(java.util.Optional.of(result));
         assertThat(fixture.service.latestSettlement(" 1 ")).isSameAs(result);
         org.mockito.Mockito.verifyNoInteractions(fixture.settlementRepository, fixture.aeron);
@@ -274,21 +274,21 @@ class FundingServiceTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.EnumSource(value=com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.class,names={"SETTLEMENT","CLOSED"})
-    void clearanceSuppressesNewFundingWithoutClaimingPayment(com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode mode) {
+    @org.junit.jupiter.params.provider.EnumSource(value=com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.class,names={"SETTLEMENT","CLOSED"})
+    void clearanceSuppressesNewFundingWithoutClaimingPayment(com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode mode) {
         var fixture=new Fixture(new FundingProperties());
         var due=new FundingRateResponse("1",11,100,90,10,Instant.now().minusSeconds(1),8,"PREDICTED",Instant.now());
         fixture.cache.update(due);
         when(fixture.aeron.query(eq(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY),any(),any()))
-                .thenReturn(maintenance(new com.surprising.aeron.protocol.CoreInstrumentMaintenance(7,mode,100)));
+                .thenReturn(maintenance(new com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance(7,mode,100)));
         assertThat(fixture.service.settleDueRates().failedRates()).isZero();
         verify(fixture.settlementRepository,never()).reserve(any(), org.mockito.ArgumentMatchers.anyLong());
         verify(fixture.aeron,never()).commandWithResponse(any(),any(),any());
         org.mockito.Mockito.verifyNoInteractions(fixture.rateRepository);
-        assertThat(fixture.cache.duePredictions(Instant.now())).hasSize(mode==com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.CLOSED?0:1);
+        assertThat(fixture.cache.duePredictions(Instant.now())).hasSize(mode==com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED?0:1);
     }
 
-    private static CoreResponse maintenance(com.surprising.aeron.protocol.CoreInstrumentMaintenance gate) {
+    private static CoreResponse maintenance(com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance gate) {
         return new CoreResponse(ResponseStatus.OK, 0,com.surprising.aeron.protocol.CoreMaintenanceCodec.encodePage(
                 new com.surprising.aeron.protocol.CoreMaintenanceCodec.Page(gate,List.of(),false)));
     }
@@ -320,7 +320,7 @@ class FundingServiceTest {
         private Fixture(FundingProperties properties) {
             when(leaseRepository.acquire(any(), any(), any())).thenReturn(true);
             when(aeron.query(eq(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY),any(),any()))
-                    .thenReturn(maintenance(com.surprising.aeron.protocol.CoreInstrumentMaintenance.TRADING));
+                    .thenReturn(maintenance(com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.TRADING));
             when(aeron.query(eq(CoreMessageType.FUNDING_PROGRESS_QUERY), any(), any()))
                     .thenReturn(new CoreResponse(ResponseStatus.OK, 0,
                             CoreFundingProgressCodec.encode(new CoreFundingProgressView(0, false, 0, 0))));

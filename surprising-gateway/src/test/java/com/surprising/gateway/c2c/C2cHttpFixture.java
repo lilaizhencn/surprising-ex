@@ -1,8 +1,7 @@
 package com.surprising.gateway.c2c;
 
-
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.utils.C2cPaymentFormats;
 
 import com.surprising.gateway.provider.auth.repository.AdminApprovalRepository;
@@ -22,7 +21,7 @@ import com.surprising.gateway.c2c.controller.C2cMeController;
 import com.surprising.gateway.c2c.controller.C2cMerchantController;
 import com.surprising.gateway.c2c.controller.C2cStatusController;
 import com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler;
-import com.surprising.gateway.c2c.model.C2cVerification;
+
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
@@ -55,14 +54,14 @@ import com.surprising.gateway.c2c.service.C2cQuickQuoteService;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.account.api.model.BalanceQueryResponse;
+import com.surprising.account.api.model.AccountApiModels.BalanceQueryResponse;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.service.C2cAdminQueryService;
 import com.surprising.gateway.c2c.service.C2cNotificationService;
 import com.surprising.gateway.c2c.service.C2cMarketService;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.*;

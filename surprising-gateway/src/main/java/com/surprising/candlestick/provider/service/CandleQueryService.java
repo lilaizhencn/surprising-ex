@@ -1,9 +1,8 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.candlestick.api.model.CandlePeriod;
-import com.surprising.candlestick.api.model.CandleQueryResponse;
-import com.surprising.candlestick.api.model.CandleResponse;
-import com.surprising.candlestick.api.model.CandleStatus;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.aggregation.CandleKey;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
@@ -140,11 +139,7 @@ public class CandleQueryService {
     }
 
     private void validateRange(Instant startTime, Instant endTime) {
-        if (startTime == null || endTime == null) {
-            throw new IllegalArgumentException("startTime and endTime are required");
-        }
-        if (!startTime.isBefore(endTime)) {
-            throw new IllegalArgumentException("startTime must be before endTime");
-        }
+        Guards.rejectIf(startTime == null || endTime == null, "startTime and endTime are required");
+        Guards.rejectIf(!startTime.isBefore(endTime), "startTime must be before endTime");
     }
 }

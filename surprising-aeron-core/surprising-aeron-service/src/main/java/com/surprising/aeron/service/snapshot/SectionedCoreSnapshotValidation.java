@@ -49,8 +49,8 @@ final class SectionedCoreSnapshotValidation {
     static void validatePairing(HeaderManifest manifest, Map<TradingCore.SourceKey, Long> sourceSequences,
             OrderBookSnapshot matcherSnapshot,
             TradingCoreState tradingState,
-            Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers) {
+            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers) {
         requireMatch(manifest.productLine() == matcherSnapshot.productLine()
                 && manifest.productLine() == tradingState.productLine(), "product line");
         requireMatch(manifest.snapshotId() == matcherSnapshot.snapshotId(), "snapshot id");

@@ -2,9 +2,9 @@ package com.surprising.aeron.service.matcher;
 
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.CoreBookLevelView;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import exchange.core2.core.SynchronousMatchingEngine;
 import exchange.core2.core.common.L2MarketData;

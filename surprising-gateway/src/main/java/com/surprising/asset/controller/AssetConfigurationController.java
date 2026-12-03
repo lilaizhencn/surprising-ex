@@ -1,8 +1,9 @@
 package com.surprising.asset.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.controller.AdminApprovalRequestBinding;
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.auth.model.AuthModels.AdminRequestMetadata;
 import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.asset.service.AssetConfigurationService;
 import com.surprising.gateway.provider.auth.service.AuthService;
@@ -93,7 +94,7 @@ public class AssetConfigurationController {
     }
 
     private static AssetRequest validateAsset(AssetRequest request) {
-        if (request == null) throw new IllegalArgumentException("configuration is required");
+        Guards.requireNonNull(request, "configuration is required");
         requireText(request.reason(), "reason", 500);
         requireText(request.asset(), "asset", 20);
         if (!request.asset().matches("[A-Z0-9]{2,20}")) throw new IllegalArgumentException("invalid asset code");
@@ -116,7 +117,7 @@ public class AssetConfigurationController {
     }
 
     private static NetworkRequest validateNetwork(NetworkRequest request) {
-        if (request == null) throw new IllegalArgumentException("configuration is required");
+        Guards.requireNonNull(request, "configuration is required");
         requireText(request.reason(), "reason", 500);
         requireText(request.networkCode(), "networkCode", 32);
         if (!request.networkCode().matches("[A-Z0-9][A-Z0-9_-]{0,31}")) throw new IllegalArgumentException("invalid network code");
@@ -126,22 +127,16 @@ public class AssetConfigurationController {
                 || (request.nativeAsset() != request.contractAddress().isEmpty())) {
             throw new IllegalArgumentException("native asset requires empty contract; token requires a contract address");
         }
-        if (request.chainDecimals() < 0 || request.chainDecimals() > 36 || request.confirmations() <= 0) {
-            throw new IllegalArgumentException("invalid chain decimals or confirmations");
-        }
+        Guards.rejectIf(request.chainDecimals() < 0 || request.chainDecimals() > 36 || request.confirmations() <= 0, "invalid chain decimals or confirmations");
         if (request.explorerTxUrlTemplate() != null && !request.explorerTxUrlTemplate().isEmpty()
                 && !request.explorerTxUrlTemplate().startsWith("https://")) {
             throw new IllegalArgumentException("explorerTxUrlTemplate must start with https://");
         }
-        if (request.specialTips() != null && request.specialTips().length() > 500) {
-            throw new IllegalArgumentException("specialTips length must not exceed 500");
-        }
+        Guards.rejectIf(request.specialTips() != null && request.specialTips().length() > 500, "specialTips length must not exceed 500");
         return request;
     }
 
     private static void requireText(String value, String field, int max) {
-        if (value == null || value.isBlank() || value.length() > max || !value.equals(value.trim())) {
-            throw new IllegalArgumentException("invalid " + field);
-        }
+        Guards.rejectIf(Guards.isBlank(value) || value.length() > max || !value.equals(value.trim()), "invalid " + field);
     }
 }

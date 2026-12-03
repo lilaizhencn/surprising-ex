@@ -54,7 +54,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         for (Long id : ids) {
             if (id == null) continue;
             var trigger = accountBook.triggerRoute(id);
-            if (trigger == null || trigger.status() != com.surprising.aeron.protocol.CoreTriggerOrderStatus.PENDING)
+            if (trigger == null || trigger.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.PENDING)
                 continue;
             if (!trigger.cancelRevisionAvailable()) throw new ArithmeticException("trigger revision overflow");
             int laneId = accountBook.topology().accountLaneId(trigger.userId());

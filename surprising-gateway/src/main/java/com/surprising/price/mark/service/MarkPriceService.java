@@ -1,21 +1,15 @@
 package com.surprising.price.mark.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.realtime.api.RealtimeJsonPublisher;
-import org.springframework.beans.factory.ObjectProvider;
 import lombok.extern.slf4j.Slf4j;
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPricePublishedEvent;
-import com.surprising.price.api.model.PerpBookTickerEvent;
-import com.surprising.price.api.model.PerpFundingRateEvent;
-import com.surprising.price.api.model.PerpTradeEvent;
-import com.surprising.price.api.model.PricePublishedEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.mark.model.BasisWindow;
-import com.surprising.price.mark.model.MarkPriceEncoding;
-import com.surprising.price.mark.model.MarketInputs;
+import com.surprising.price.mark.model.MarkPriceModels.*;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -83,9 +77,7 @@ public class MarkPriceService {
     }
 
     public void acceptIndexPrice(IndexPriceEvent event) {
-        if (event == null || event.instrumentId() == null || event.instrumentId().isBlank()) {
-            throw new IllegalArgumentException("index price event is required");
-        }
+        Guards.rejectIf(event == null || Guards.isBlank(event.instrumentId()), "index price event is required");
         indexPrices.compute(event.instrumentId(),
                 (ignored, current) -> current == null || newer(event, current) ? event : current);
     }
@@ -102,9 +94,7 @@ public class MarkPriceService {
     }
 
     public void acceptTrade(PerpTradeEvent event) {
-        if (event == null || event.instrumentId() == null || event.instrumentId().isBlank()) {
-            throw new IllegalArgumentException("trade event is required");
-        }
+        Guards.rejectIf(event == null || Guards.isBlank(event.instrumentId()), "trade event is required");
         trades.compute(event.instrumentId(),(instrumentId,current)->current==null || event.sequence()>current.sequence()
                 || event.sequence()==current.sequence() && !event.tradeTime().isBefore(current.tradeTime())?event:current);
     }
@@ -113,7 +103,7 @@ public class MarkPriceService {
         fundingRates.put(event.instrumentId(), event);
         if (realtime != null) {
             realtime.publish(properties.getProductLine(),
-                    com.surprising.aeron.protocol.RealtimeFrame.Kind.FUNDING,event.instrumentId(),event.instrumentId(),event.sequence(),event.eventTime(),event);
+                    com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.FUNDING,event.instrumentId(),event.instrumentId(),event.sequence(),event.eventTime(),event);
         }
     }
 
@@ -196,7 +186,7 @@ public class MarkPriceService {
         }
         if (realtime != null) {
             realtime.publish(properties.getProductLine(),
-                    com.surprising.aeron.protocol.RealtimeFrame.Kind.MARK, instrumentId, instrumentId,
+                    com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.MARK, instrumentId, instrumentId,
                     event.sequence(), event.eventTime(), event);
         }
 
@@ -264,7 +254,7 @@ public class MarkPriceService {
     }
 
     private String resolveNodeId(String configured) {
-        if (configured != null && !configured.isBlank()) {
+        if (Guards.hasText(configured)) {
             return configured.trim();
         }
         return "mark-" + UUID.randomUUID();

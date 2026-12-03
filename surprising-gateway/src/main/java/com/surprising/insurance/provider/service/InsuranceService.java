@@ -1,11 +1,11 @@
 package com.surprising.insurance.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronLifecycleRetry;
-import com.surprising.aeron.protocol.AdjustInsuranceFundCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.ResolveLiquidationCommand;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.insurance.api.model.InsuranceCoverageQueryResponse;
 import com.surprising.insurance.api.model.InsuranceFundAdjustmentRequest;
@@ -17,7 +17,6 @@ import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
 import com.surprising.insurance.provider.repository.InsuranceCoverageRepository;
 import com.surprising.insurance.provider.repository.InsuranceFundLedgerRepository;
 import java.time.Instant;
-import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
@@ -75,9 +74,7 @@ import java.util.UUID;
     }
 
     private void requireOwnedWork(CoreLiquidationWorkView work) {
-        if (work.productLine() != properties.getProductLine()) {
-            throw new IllegalStateException("Core insurance work ProductLine mismatch");
-        }
+        Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core insurance work ProductLine mismatch");
         if (!work.actions().isEmpty() || work.resolutions().stream()
                 .anyMatch(value -> value.purpose() != CoreLiquidationWorkView.Purpose.INSURANCE)) {
             throw new IllegalStateException("Core insurance authority mismatch");
@@ -85,15 +82,13 @@ import java.util.UUID;
     }
 
     public InsuranceFundBalanceResponse adjustFund(InsuranceFundAdjustmentRequest request) {
-        if (request.amountUnits() == 0) {
-            throw new IllegalArgumentException("amountUnits must not be zero");
-        }
+        Guards.rejectIf(request.amountUnits() == 0, "amountUnits must not be zero");
         String asset = normalizeAsset(request.asset());
         String referenceId = normalizeReferenceId(request.referenceId());
         Instant now = Instant.now();
         long currentBalance = aeron.balance(asset);
         long nextBalance = Math.addExact(currentBalance, request.amountUnits());
-        if (nextBalance < 0) throw new IllegalArgumentException("insufficient insurance fund balance");
+        Guards.rejectIf(nextBalance < 0, "insufficient insurance fund balance");
         UUID commandId = stableId("INSURANCE_FUND:" + properties.getProductLine() + ':' + referenceId);
         aeron.command(CoreMessageType.ADJUST_INSURANCE_FUND, commandId,
                 TradingCommandCodec.encodeAdjustInsuranceFund(
@@ -103,7 +98,7 @@ import java.util.UUID;
     }
 
     public InsuranceFundBalanceQueryResponse balances(String asset) {
-        String normalized = asset == null || asset.isBlank() ? null : normalizeAsset(asset);
+        String normalized = Guards.isBlank(asset) ? null : normalizeAsset(asset);
         var rows = CoreStateQueryCodec.decodeTreasuryState(aeron.systemFunds()).stream()
                 .filter(value -> normalized == null || value.asset().equals(normalized))
                 .map(value -> new InsuranceFundBalanceResponse(value.asset(), value.insuranceBalanceUnits(),
@@ -154,15 +149,13 @@ import java.util.UUID;
     }
 
     private String normalizeAccountType(String accountType) {
-        return accountType == null || accountType.isBlank()
+        return Guards.isBlank(accountType)
                 ? DEFAULT_ACCOUNT_TYPE
                 : accountType.trim().toUpperCase();
     }
 
     private String normalizeAsset(String asset) {
-        if (asset == null || asset.isBlank()) {
-            throw new IllegalArgumentException("asset is required");
-        }
+        Guards.requireNonBlank(asset, "asset is required");
         String normalized = asset.trim().toUpperCase();
         if (!normalized.matches("[A-Z0-9]{2,20}")) {
             throw new IllegalArgumentException("invalid asset: " + asset);
@@ -171,17 +164,11 @@ import java.util.UUID;
     }
 
     private String normalizeReferenceId(String referenceId) {
-        if (referenceId == null || referenceId.isBlank()) {
-            throw new IllegalArgumentException("referenceId is required");
-        }
+        Guards.requireNonBlank(referenceId, "referenceId is required");
         String normalized = referenceId.trim();
-        if (normalized.length() > 128) {
-            throw new IllegalArgumentException("referenceId length must be <= 128");
-        }
+        Guards.rejectIf(normalized.length() > 128, "referenceId length must be <= 128");
         return normalized;
     }
-
-
 
     public record CoverageCycle(boolean enabled, int resolutions, int covered, int unresolved) {
         static CoverageCycle disabled() {

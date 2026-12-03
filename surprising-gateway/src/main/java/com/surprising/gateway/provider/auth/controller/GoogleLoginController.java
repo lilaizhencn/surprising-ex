@@ -1,14 +1,12 @@
 package com.surprising.gateway.provider.auth.controller;
 
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.auth.service.GoogleLoginService;
-import com.surprising.gateway.provider.auth.service.LoginVerificationService;
 import com.surprising.gateway.provider.config.GoogleLoginProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import java.util.Map;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,7 +30,7 @@ public class GoogleLoginController {
     }
     @PostMapping("/challenge")
     public ResponseEntity<?> challenge(HttpServletRequest request) {
-        if (!properties.enabled()) throw new IllegalStateException("Google login is not configured");
+        Guards.rejectStateIf(!properties.enabled(), "Google login is not configured");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(login.challenge(clients.bind(request).deviceId()));
     }
     @PostMapping("/login")

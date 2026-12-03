@@ -3,10 +3,10 @@ package com.surprising.websocket.provider.service;
 import com.surprising.websocket.provider.model.DepthUpdate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static com.surprising.aeron.protocol.CoreOrderSide.*;
+import static com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.*;
 
-import com.surprising.aeron.protocol.CoreBookLevelView;
-import com.surprising.aeron.protocol.CoreOrderBookView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

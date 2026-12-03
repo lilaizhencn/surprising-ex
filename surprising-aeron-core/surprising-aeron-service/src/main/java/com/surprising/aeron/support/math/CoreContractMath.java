@@ -2,11 +2,11 @@ package com.surprising.aeron.support.math;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.ResolvedPlaceOrder;

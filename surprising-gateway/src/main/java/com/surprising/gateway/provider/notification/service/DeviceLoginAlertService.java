@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.notification.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -28,10 +29,6 @@ public class DeviceLoginAlertService {
     private final PushDispatcher pushDispatcher;
     private final ObjectMapper objectMapper;
 
-    public DeviceLoginAlertService(GatewayLoginLogRepository loginLogRepository, PushDispatcher pushDispatcher) {
-        this(loginLogRepository, pushDispatcher, com.surprising.gateway.provider.support.JsonMappers.DEFAULT);
-    }
-
     @org.springframework.beans.factory.annotation.Autowired
     public DeviceLoginAlertService(
             GatewayLoginLogRepository loginLogRepository,
@@ -47,7 +44,7 @@ public class DeviceLoginAlertService {
      */
     @Async
     public void checkAndAlertNewDeviceLogin(long userId, String ipAddress, String userAgent) {
-        if (userId <= 0 || ipAddress == null || ipAddress.isBlank()) {
+        if (userId <= 0 || Guards.isBlank(ipAddress)) {
             return;
         }
 
@@ -83,7 +80,7 @@ public class DeviceLoginAlertService {
     }
 
     private static String simplifyUserAgent(String userAgent) {
-        if (userAgent == null || userAgent.isBlank()) return "未知设备";
+        if (Guards.isBlank(userAgent)) return "未知设备";
         String ua = userAgent.toLowerCase();
         if (ua.contains("iphone") || ua.contains("ipad") || ua.contains("ios")) return "iOS 移动客户端";
         if (ua.contains("android")) return "Android 移动客户端";

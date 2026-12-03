@@ -18,28 +18,20 @@ import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreAlgoOrderState;
-import com.surprising.aeron.model.CoreCancelAllAfterKey;
-import com.surprising.aeron.model.CoreCancelAllAfterState;
-import com.surprising.aeron.model.CoreFeePolicyState;
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreCancelAllAfterCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskScanControlView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-import com.surprising.aeron.protocol.UpdateRiskScanControlCommand;
+
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.AccountCommandService;
 import com.surprising.aeron.service.account.AccountTransactionRollback;
-import com.surprising.aeron.protocol.TransferFundsCommand;
+
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
@@ -1151,7 +1143,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public void updateInstrumentMaintenance(CoreInstrument instrument,
-            com.surprising.aeron.protocol.CoreInstrumentMaintenance maintenance) {
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance maintenance) {
         marketCatalog.updateInstrumentMaintenance(instrument, maintenance);
     }
 
@@ -1365,7 +1357,7 @@ public final class AccountBook implements AutoCloseable {
 
     public void restoreFeePolicies(Map<Long, CoreFeePolicyState> restored) { marketCatalog.restoreFeePolicies(restored); }
 
-    public void upsertFeePolicy(com.surprising.aeron.protocol.UpsertFeePolicyCommand command) { marketCatalog.upsertFeePolicy(command); }
+    public void upsertFeePolicy(com.surprising.aeron.protocol.CoreProtocolModels.UpsertFeePolicyCommand command) { marketCatalog.upsertFeePolicy(command); }
 
     public void replaceAuxiliaryState(TradingCoreState source) { marketCatalog.replaceAuxiliaryState(source); }
 
@@ -1407,7 +1399,7 @@ public final class AccountBook implements AutoCloseable {
         entityMutations.advanceUserRevision(lane, userId, count);
     }
 
-    public void setUserState(long userId, long revision, com.surprising.aeron.protocol.CorePositionMode mode) {
+    public void setUserState(long userId, long revision, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode mode) {
         entityMutations.setUserState(userId, revision, mode);
     }
 

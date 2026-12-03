@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.utils;
 
+import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -14,14 +15,12 @@ public final class KycDocumentFormats {
 
     public static String normalizeDocumentType(String value) {
         String normalized = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-        if (!DOCUMENT_TYPES.contains(normalized)) {
-            throw new IllegalArgumentException("invalid KYC document type");
-        }
+        Guards.rejectIf(!DOCUMENT_TYPES.contains(normalized), "invalid KYC document type");
         return normalized;
     }
 
     public static String normalizeContentType(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return null;
         }
         String normalized = value.trim().toLowerCase(Locale.ROOT);
@@ -49,21 +48,18 @@ public final class KycDocumentFormats {
         if (!contentType.startsWith("image/")) return;
         try (var input = javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(content))) {
             var readers = javax.imageio.ImageIO.getImageReaders(input);
-            if (!readers.hasNext()) throw new IllegalArgumentException("invalid KYC image");
+            Guards.rejectIf(!readers.hasNext(), "invalid KYC image");
             var reader = readers.next();
             try {
                 reader.setInput(input);
                 int width = reader.getWidth(0), height = reader.getHeight(0);
-                if (width < 1 || height < 1 || width > 16000 || height > 16000 || (long) width * height > 40000000)
-                    throw new IllegalArgumentException("KYC image dimensions exceed limit");
+                Guards.rejectIf(width < 1 || height < 1 || width > 16000 || height > 16000 || (long) width * height > 40000000, "KYC image dimensions exceed limit");
             } finally { reader.dispose(); }
         } catch (java.io.IOException invalid) { throw new IllegalArgumentException("invalid KYC image"); }
     }
 
     public static String extension(String contentType) {
-        if (!CONTENT_TYPES.contains(contentType)) {
-            throw new IllegalArgumentException("KYC document content type is not supported");
-        }
+        Guards.rejectIf(!CONTENT_TYPES.contains(contentType), "KYC document content type is not supported");
         return switch (contentType) {
             case "application/pdf" -> ".pdf";
             case "image/jpeg" -> ".jpg";
@@ -73,7 +69,7 @@ public final class KycDocumentFormats {
     }
 
     public static String safeFilename(String original, String extension) {
-        String value = original == null || original.isBlank() ? "document" + extension : original;
+        String value = Guards.isBlank(original) ? "document" + extension : original;
         value = value.replace('\\', '/');
         int slash = value.lastIndexOf('/');
         value = slash >= 0 ? value.substring(slash + 1) : value;

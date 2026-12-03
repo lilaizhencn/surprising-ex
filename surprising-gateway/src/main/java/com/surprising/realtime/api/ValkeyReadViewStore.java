@@ -1,6 +1,8 @@
 package com.surprising.realtime.api;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -163,11 +165,10 @@ public final class ValkeyReadViewStore {
     }
 
     public boolean install(List<RealtimeFrame> snapshot, long receivedAt, String epoch) {
-        if (snapshot.size() < 3) throw new IllegalArgumentException("incomplete snapshot");
+        Guards.rejectIf(snapshot.size() < 3, "incomplete snapshot");
         var begin = snapshot.getFirst();
         var end = snapshot.getLast();
-        if (snapshot.get(1).kind() != RealtimeFrame.Kind.USER)
-            throw new IllegalArgumentException("missing user snapshot");
+        Guards.rejectIf(snapshot.get(1).kind() != RealtimeFrame.Kind.USER, "missing user snapshot");
         var identities = new java.util.HashSet<String>();
         if (begin.kind() != RealtimeFrame.Kind.SNAPSHOT_BEGIN
                 || end.kind() != RealtimeFrame.Kind.SNAPSHOT_END)
@@ -186,8 +187,7 @@ public final class ValkeyReadViewStore {
                     || f.ordinal() != i)
                 throw new IllegalArgumentException("snapshot gap or identity mismatch");
             if (i > 0 && i < snapshot.size() - 1) {
-                if (!identities.add(field(f)))
-                    throw new IllegalArgumentException("duplicate snapshot entity");
+                Guards.rejectIf(!identities.add(field(f)), "duplicate snapshot entity");
                 args.add(field(f));
                 args.add(encode(f));
             }
@@ -281,7 +281,7 @@ public final class ValkeyReadViewStore {
     }
 
     private static List<String> keys(ProductLine p, long u) {
-        if (p == null || u <= 0) throw new IllegalArgumentException("invalid read view identity");
+        Guards.rejectIf(p == null || u <= 0, "invalid read view identity");
         String key = "rt:view:{" + p.name() + ":" + u + "}";
         return List.of(key, key + ":versions");
     }

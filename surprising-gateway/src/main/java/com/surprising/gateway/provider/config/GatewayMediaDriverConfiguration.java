@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import io.aeron.driver.MediaDriver;
 import io.aeron.driver.ThreadingMode;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,7 +15,7 @@ public class GatewayMediaDriverConfiguration {
     @Bean(destroyMethod = "close")
     public MediaDriver appMediaDriver(Environment environment) {
         String directory = environment.getRequiredProperty("surprising.realtime.directory");
-        if (directory.isBlank()) throw new IllegalArgumentException("Realtime driver directory is required");
+        Guards.rejectIf(directory.isBlank(), "Realtime driver directory is required");
         return MediaDriver.launch(new MediaDriver.Context()
                 .aeronDirectoryName(directory)
                 .threadingMode(ThreadingMode.SHARED)

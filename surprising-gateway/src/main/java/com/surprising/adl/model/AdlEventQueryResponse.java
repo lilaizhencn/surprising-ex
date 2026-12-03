@@ -9,8 +9,4 @@ public record AdlEventQueryResponse(
         boolean hasMore,
         String sort,
         int limit) {
-
-    public AdlEventQueryResponse(int count, List<AdlEventResponse> events) {
-        this(count, events, null, false, "createdAt.desc", count);
-    }
 }

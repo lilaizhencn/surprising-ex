@@ -2,9 +2,8 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.model.CoreOrderState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
-import com.surprising.aeron.protocol.ResolveLiquidationCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.adl.AdlService;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.liquidation.LiquidationService;

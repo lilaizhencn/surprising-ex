@@ -1,11 +1,8 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.product.api.ProductLine;
@@ -317,7 +314,7 @@ public final class Order {
         target.reservationPrepared = false;
     }
 
-    public OrderFundsReservation prepareReservation(com.surprising.aeron.protocol.ReservationKind kind,
+    public OrderFundsReservation prepareReservation(com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind kind,
                                            int assetId, long reservedUnits) {
         if (!pooledAuthority) return new OrderFundsReservation(orderId, userId, symbolId, kind,
                 assetId, reservedUnits, 0, 0, quantitySteps);

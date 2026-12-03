@@ -1,5 +1,8 @@
 package com.surprising.gateway.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
+import static com.surprising.gateway.provider.config.ConfigValues.*;
+
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,38 +11,12 @@ import java.util.Map;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * KYC verification, document storage, Sumsub, and Veriff configuration models.
- */
 public final class GatewayKycProperties {
-
-    private GatewayKycProperties() {
-    }
-
-    private static String stripTrailingSlashes(String value) {
-        int end = value.length();
-        while (end > 0 && value.charAt(end - 1) == '/') {
-            end--;
-        }
-        return value.substring(0, end);
-    }
-
-    private static String stripSlashes(String value) {
-        int start = 0;
-        int end = value.length();
-        while (start < end && value.charAt(start) == '/') {
-            start++;
-        }
-        while (end > start && value.charAt(end - 1) == '/') {
-            end--;
-        }
-        return value.substring(start, end);
-    }
+    private GatewayKycProperties() {}
 
     @Getter
     public static class KycDocuments {
-        @Setter
-        private boolean enabled;
+        @Setter private boolean enabled;
         private String type = "s3";
         private String endpoint = "";
         private String bucket = "";
@@ -50,136 +27,76 @@ public final class GatewayKycProperties {
         private String prefix = "kyc";
         private long maxFileSizeBytes = 15L * 1024L * 1024L;
 
-        public void setType(String type) {
-            this.type = type == null || type.isBlank() ? "s3" : type.trim().toLowerCase(Locale.ROOT);
-        }
-
-        public void setEndpoint(String endpoint) {
-            this.endpoint = endpoint == null ? "" : stripTrailingSlashes(endpoint.trim());
-        }
-
-        public void setBucket(String bucket) {
-            this.bucket = bucket == null ? "" : bucket.trim();
-        }
-
-        public void setRegion(String region) {
-            this.region = region == null || region.isBlank() ? "us-east-1" : region.trim();
-        }
-
-        public void setAccessKey(String accessKey) {
-            this.accessKey = accessKey == null ? "" : accessKey.trim();
-        }
-
-        public void setSecretKey(String secretKey) {
-            this.secretKey = secretKey == null ? "" : secretKey;
-        }
-
-        public void setRootPath(String rootPath) {
-            this.rootPath = rootPath == null || rootPath.isBlank() ? "/tmp/surprising-kyc-documents" : rootPath;
-        }
-
-        public void setPrefix(String prefix) {
-            this.prefix = prefix == null || prefix.isBlank() ? "kyc" : stripSlashes(prefix.trim());
-        }
-
-        public void setMaxFileSizeBytes(long maxFileSizeBytes) {
-            this.maxFileSizeBytes = maxFileSizeBytes <= 0 ? 15L * 1024L * 1024L : maxFileSizeBytes;
-        }
+        public void setType(String v) { type = nonBlankTrim(v, "s3").toLowerCase(Locale.ROOT); }
+        public void setEndpoint(String v) { endpoint = stripTrailingSlashes(nonNull(v).trim()); }
+        public void setBucket(String v) { bucket = nonNull(v).trim(); }
+        public void setRegion(String v) { region = nonBlankTrim(v, "us-east-1"); }
+        public void setAccessKey(String v) { accessKey = nonNull(v).trim(); }
+        public void setSecretKey(String v) { secretKey = nonNull(v); }
+        public void setRootPath(String v) { rootPath = nonBlank(v, "/tmp/surprising-kyc-documents"); }
+        public void setPrefix(String v) { prefix = stripSlashes(nonBlankTrim(v, "kyc")); }
+        public void setMaxFileSizeBytes(long v) { maxFileSizeBytes = v <= 0 ? 15L * 1024L * 1024L : v; }
     }
 
     @Getter
     public static class Kyc {
         private String provider = "SUMSUB";
         private Duration validity = Duration.ofDays(365);
-        @Setter
-        private boolean simulationEnabled = true;
+        @Setter private boolean simulationEnabled = true;
         private Sumsub sumsub = new Sumsub();
         private Veriff veriff = new Veriff();
 
-        public void setValidity(Duration value) {
-            if (value == null || value.isNegative() || value.isZero() || value.compareTo(Duration.ofDays(3650)) > 0) {
-                throw new IllegalArgumentException("KYC validity must be positive and at most ten years");
-            }
-            validity = value;
+        public void setValidity(Duration v) {
+            Guards.rejectIf(v == null || v.isNegative() || v.isZero() || v.compareTo(Duration.ofDays(3650)) > 0, "KYC validity must be positive and at most ten years");
+            validity = v;
         }
-
-        public void setProvider(String provider) {
-            this.provider = provider == null || provider.isBlank() ? "SUMSUB" : provider.trim().toUpperCase(Locale.ROOT);
-        }
-
-        public void setSumsub(Sumsub value) {
-            sumsub = value == null ? new Sumsub() : value;
-        }
-
-        public void setVeriff(Veriff value) {
-            veriff = value == null ? new Veriff() : value;
-        }
+        public void setProvider(String v) { provider = nonBlankTrim(v, "SUMSUB").toUpperCase(Locale.ROOT); }
+        public void setSumsub(Sumsub v) { sumsub = orNew(v, Sumsub::new); }
+        public void setVeriff(Veriff v) { veriff = orNew(v, Veriff::new); }
     }
 
     @Getter
     public static class Sumsub {
-        @Setter
-        private String appToken = "";
-        @Setter
-        private String secretKey = "";
-        @Setter
-        private String webhookSecret = "";
-        private Map<String, String> levelNames = new LinkedHashMap<>(
-                Map.of("INDIVIDUAL_BASIC", "basic-kyc-level"));
+        @Setter private String appToken = "";
+        @Setter private String secretKey = "";
+        @Setter private String webhookSecret = "";
+        private Map<String, String> levelNames = new LinkedHashMap<>(Map.of("INDIVIDUAL_BASIC", "basic-kyc-level"));
         private String baseUrl = "https://api.sumsub.com";
 
         public void setLevelNames(Map<String, String> values) {
             levelNames = new LinkedHashMap<>();
-            if (values != null) {
-                values.forEach((key, value) -> {
-                    String name = key.trim().toUpperCase(Locale.ROOT).replace('-', '_');
-                    if (!name.matches("(INDIVIDUAL|BUSINESS)_(BASIC|STANDARD|ENHANCED)")) {
-                        throw new IllegalArgumentException("unsupported Sumsub verification option");
-                    }
-                    String flow = value == null ? "" : value.trim();
-                    if (!flow.isEmpty() && levelNames.containsValue(flow)) {
-                        throw new IllegalArgumentException("each KYC option requires a distinct Sumsub flow");
-                    }
-                    levelNames.put(name, flow);
-                });
-            }
+            if (values == null) return;
+            values.forEach((k, v) -> {
+                String name = k.trim().toUpperCase(Locale.ROOT).replace('-', '_');
+                Guards.rejectIf(!name.matches("(INDIVIDUAL|BUSINESS)_(BASIC|STANDARD|ENHANCED)"), "unsupported Sumsub verification option");
+                String flow = nonNull(v).trim();
+                Guards.rejectIf(!flow.isEmpty() && levelNames.containsValue(flow), "each KYC option requires a distinct Sumsub flow");
+                levelNames.put(name, flow);
+            });
         }
 
         public String levelName(String applicantType, String kycLevel) {
             String value = levelNames.get(applicantType + "_" + kycLevel);
-            if (value == null || value.isBlank()) {
-                throw new IllegalArgumentException("the requested KYC verification flow is not configured");
-            }
+            Guards.requireNonBlank(value, "the requested KYC verification flow is not configured");
             return value;
         }
 
-        public void setBaseUrl(String value) {
-            baseUrl = value == null || value.isBlank() ? "https://api.sumsub.com" : stripTrailingSlashes(value.trim());
-        }
+        public void setBaseUrl(String v) { baseUrl = stripTrailingSlashes(nonBlankTrim(v, "https://api.sumsub.com")); }
     }
 
     @Getter
     public static class Veriff {
         private String kycLevel = "BASIC";
-        @Setter
-        private String apiKey = "";
-        @Setter
-        private String sharedSecret = "";
+        @Setter private String apiKey = "";
+        @Setter private String sharedSecret = "";
         private String baseUrl = "https://stationapi.veriff.com";
-        @Setter
-        private String callbackUrl = "";
+        @Setter private String callbackUrl = "";
 
-        public void setKycLevel(String value) {
-            String normalized = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-            if (!List.of("BASIC", "STANDARD", "ENHANCED").contains(normalized)) {
-                throw new IllegalArgumentException("unsupported Veriff verification level");
-            }
-            kycLevel = normalized;
+        public void setKycLevel(String v) {
+            String n = nonNull(v).trim().toUpperCase(Locale.ROOT);
+            Guards.rejectIf(!List.of("BASIC", "STANDARD", "ENHANCED").contains(n), "unsupported Veriff verification level");
+            kycLevel = n;
         }
-
-        public void setBaseUrl(String value) {
-            baseUrl = value == null || value.isBlank()
-                    ? "https://stationapi.veriff.com" : stripTrailingSlashes(value.trim());
-        }
+        public void setBaseUrl(String v) { baseUrl = stripTrailingSlashes(nonBlankTrim(v, "https://stationapi.veriff.com")); }
     }
 }

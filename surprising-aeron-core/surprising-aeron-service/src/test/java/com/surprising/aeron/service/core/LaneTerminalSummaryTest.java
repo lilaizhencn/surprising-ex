@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Test;

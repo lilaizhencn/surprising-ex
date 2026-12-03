@@ -16,40 +16,30 @@ import static org.mockito.Mockito.when;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
-import com.surprising.aeron.protocol.CoreCommandResultView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBatchResult;
-import com.surprising.aeron.protocol.CoreOrderSide;
+
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AdminBatchCancelOrdersRequest;
-import com.surprising.trading.api.model.AdminCancelOrdersResponse;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.ClosePositionRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderBatchItemResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
-import com.surprising.trading.api.model.OrderQueryResponse;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.ValidationResult;
+import com.surprising.trading.order.model.OrderDomainModels.ValidationResult;
 import com.surprising.trading.order.repository.AeronOrderProjectionRepository;
 import com.surprising.trading.order.repository.ProjectionReadResult;
 import java.time.Instant;
@@ -88,7 +78,7 @@ class OrderServiceTest {
     void ownFillsReadOnlyTheCommittedProductProjection(ProductLine line) {
         var trades = org.mockito.Mockito.mock(com.surprising.trading.order.repository.TradeProjectionRepository.class);
         var service = service(line, aeron, realtimeQueries, trades);
-        var page = new com.surprising.trading.api.model.TradeFillQueryResponse(1001, line, 0, List.of(), null, false, "eventTime.desc", 10);
+        var page = new com.surprising.trading.api.model.TradingApiModels.TradeFillQueryResponse(1001, line, 0, List.of(), null, false, "eventTime.desc", 10);
         var cursor = new com.surprising.trading.order.model.TradeReadCursor.Fill(1500L, Long.MAX_VALUE, 1, "MAKER");
         when(trades.ownFills(line, 1001, "1", 91L, 1000L, 2000L, 10, cursor)).thenReturn(page);
         assertThat(service.ownFills(1001, " 1 ", 91L, 1000L, 2000L, 10, cursor)).isSameAs(page);
@@ -132,7 +122,7 @@ class OrderServiceTest {
     @Test void submissionLookupNormalizesTheClientKeyAndNeverQueriesCore() {
         var service = service(ProductLine.SPOT, aeron);
         var id = StableOrderIdentity.commandId(ProductLine.SPOT, 1001, "client-91");
-        var expected = new com.surprising.trading.api.model.OrderSubmissionResponse(1001, ProductLine.SPOT,
+        var expected = new com.surprising.trading.api.model.TradingApiModels.OrderSubmissionResponse(1001, ProductLine.SPOT,
                 "client-91", "1", id, "TERMINAL", "INSUFFICIENT_FUNDS");
         when(projection.submission(ProductLine.SPOT, 1001, "client-91", id)).thenReturn(expected);
         assertThat(service.submission(1001, " client-91 ")).isSameAs(expected);
@@ -146,7 +136,7 @@ class OrderServiceTest {
         var service = new OrderService(properties, orderValidator, aeron, projection, null, null, null, null);
         properties.getRisk().setMarketMaxSlippagePpm(12345);
         assertThat(service.priceProtection()).isEqualTo(
-                new com.surprising.trading.api.model.OrderPriceProtectionResponse(line, 12345));
+                new com.surprising.trading.api.model.TradingApiModels.OrderPriceProtectionResponse(line, 12345));
         properties.getRisk().setMarketMaxSlippagePpm(6789);
         assertThat(service.priceProtection().marketMaxSlippagePpm()).isEqualTo(6789);
         verifyNoInteractions(aeron, projection);
@@ -277,9 +267,9 @@ class OrderServiceTest {
     @org.junit.jupiter.params.provider.MethodSource("closePositions")
     void closePositionReadsAccountOnceAndSubmitsAuthoritativeReduceOnlyOrder(ProductLine line, long quantity) {
         var gateway = org.mockito.Mockito.mock(OrderAeronGateway.class);
-        var position = new com.surprising.aeron.protocol.CorePositionView(
+        var position = new com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView(
                 "1", "USDT", quantity, 100, 500, 0, 50);
-        when(gateway.userState(1001L)).thenReturn(new com.surprising.aeron.protocol.CoreUserStateView(
+        when(gateway.userState(1001L)).thenReturn(new com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView(
                 line, 1001, 7, List.of(), List.of(), List.of(position)));
         stubPlaceOutcome(gateway, line);
         TradingOrderProperties properties = new TradingOrderProperties();
@@ -339,7 +329,7 @@ class OrderServiceTest {
         var service = service(product, aeron);
         when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L),
                 ValidationResult.reject("quantity exceeds limit", 7L));
-        var batch = new com.surprising.trading.api.model.BatchPlaceOrderRequest("batch-validation",
+        var batch = new com.surprising.trading.api.model.TradingApiModels.BatchPlaceOrderRequest("batch-validation",
                 List.of(request("first"), request("second")));
         assertThatThrownBy(() -> service.placeBatchCommand(batch))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("quantity exceeds limit");
@@ -473,9 +463,9 @@ class OrderServiceTest {
         stubCancelBatches(ProductLine.LINEAR_PERPETUAL);
 
         OrderBatchResponse first = service.cancelOpenOrders(
-                new com.surprising.trading.api.model.CancelOpenOrdersRequest(1001L, "1", 1000));
+                new com.surprising.trading.api.model.TradingApiModels.CancelOpenOrdersRequest(1001L, "1", 1000));
         OrderBatchResponse second = service.cancelOpenOrders(
-                new com.surprising.trading.api.model.CancelOpenOrdersRequest(1001L, "1", 1000));
+                new com.surprising.trading.api.model.TradingApiModels.CancelOpenOrdersRequest(1001L, "1", 1000));
 
         assertThat(first.completed()).isEqualTo(123);
         assertThat(first.results()).extracting(OrderBatchItemResponse::index)

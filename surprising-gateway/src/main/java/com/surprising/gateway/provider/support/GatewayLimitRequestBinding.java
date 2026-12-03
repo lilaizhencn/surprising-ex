@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.support;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayLimitProperties.Group;
 import com.surprising.gateway.provider.product.GatewayProductSelection;
 import com.surprising.product.api.ProductLine;
@@ -55,7 +56,7 @@ public final class GatewayLimitRequestBinding {
     /** Read query text only; IP admission must precede form/body parsing and authentication. */
     public int publicCost(HttpServletRequest request) {
         String query = request.getQueryString();
-        if (!"GET".equals(request.getMethod()) || query == null || query.isEmpty()) return 1;
+        if (!"GET".equals(request.getMethod()) || Guards.isEmpty(query)) return 1;
         int cost = 1;
         int start = 0;
         int len = query.length();

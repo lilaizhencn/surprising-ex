@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.compliance.por.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.compliance.por.model.PorModels.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -40,9 +41,7 @@ public class ProofOfReservesService {
      * 根据全站用户权益和链上储备余额生成最新 Merkle 储备证明快照。
      */
     public PorSnapshotSummary generateSnapshot(Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
-        if (userBalancesUsd == null || userBalancesUsd.isEmpty()) {
-            throw new IllegalArgumentException("user balances cannot be empty");
-        }
+        Guards.rejectIf(Guards.isEmpty(userBalancesUsd), "user balances cannot be empty");
         snapshotLock.lock();
         try {
             return generateSnapshotLocked(userBalancesUsd, totalReserveUsd);

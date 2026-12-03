@@ -1,22 +1,22 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.account.api.model.PositionResponse;
+import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyStatus;
+import com.surprising.marketmaker.api.model.MakerApiModels.MarketMakerStrategyStatus;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAdminMetricsResponse;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAnomaly;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerLiquidityMetric;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerMetricWarning;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerStrategyMetric;
-import com.surprising.marketmaker.provider.model.QuotePlan;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
 import com.surprising.marketmaker.provider.model.StrategyRuntimeState;
-import com.surprising.price.api.model.MarkPriceResponse;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;

@@ -1,9 +1,10 @@
 package com.surprising.account.api.model;
 
+
+import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionMode;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.List;
 

@@ -3,15 +3,15 @@ package com.surprising.gateway.provider.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductBalanceAdjustmentRequest;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.account.api.model.GatewayAccountModels.ProductBalanceAdjustmentRequest;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.LeverageSettingRequest;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.trading.api.model.GatewayTradingModels.LeverageSettingRequest;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import com.surprising.trading.order.service.LeverageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -28,7 +28,7 @@ class InternalLiquidityOperationsControllerTest {
     private InternalLiquidityOperationsController controller(String configured) {
         when(local.service(ProductLine.LINEAR_PERPETUAL, AccountCommandGateway.class)).thenReturn(accounts);
         when(local.service(ProductLine.LINEAR_PERPETUAL, LeverageService.class)).thenReturn(leverage);
-        doThrow(new com.surprising.gateway.provider.exception.ProductUnavailableException(ProductLine.INVERSE_PERPETUAL)).when(local).requireEnabled(ProductLine.INVERSE_PERPETUAL);
+        doThrow(new com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException(ProductLine.INVERSE_PERPETUAL)).when(local).requireEnabled(ProductLine.INVERSE_PERPETUAL);
         return new InternalLiquidityOperationsController(configured, new com.surprising.gateway.provider.service.LiquidityOperationsService(local,instruments,audit));
     }
     private MockHttpServletRequest request() {
@@ -50,13 +50,13 @@ class InternalLiquidityOperationsControllerTest {
         when(body.symbol()).thenReturn(invalid.equals("symbol")?"BTC-USDT-SWAP":"BTC-USDT");
         when(body.baseAssetId()).thenReturn(3);when(body.quoteAssetId()).thenReturn(1);
         when(body.settleAssetId()).thenReturn(1);when(body.contractValueAssetId()).thenReturn(1);
-        when(body.status()).thenReturn(com.surprising.instrument.api.model.InstrumentStatus.TRADING);
-        when(body.instrumentType()).thenReturn(com.surprising.instrument.api.model.InstrumentType.SPOT);
-        when(body.contractType()).thenReturn(com.surprising.instrument.api.model.ContractType.SPOT);
+        when(body.status()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.TRADING);
+        when(body.instrumentType()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.SPOT);
+        when(body.contractType()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT);
         when(body.supportedOrderTypes()).thenReturn(java.util.List.of("LIMIT"));
         when(body.supportedTimeInForce()).thenReturn(java.util.List.of("GTC"));
         if (invalid.equals("sourceUrl")) {
-            var source=mock(com.surprising.instrument.api.model.IndexSourceConfig.class);
+            var source=mock(com.surprising.instrument.api.model.InstrumentApiModels.IndexSourceConfig.class);
             when(source.baseUrl()).thenReturn("not-an-absolute-url");
             when(body.indexSources()).thenReturn(java.util.List.of(source));
         }
@@ -133,7 +133,7 @@ class InternalLiquidityOperationsControllerTest {
     }
 
     @Test void productIsolationAndRequiredReasonPrecedeFundsCommand() {
-        assertThatThrownBy(() -> controller(token).adjust(funds(AccountType.COIN_PERPETUAL), request())).isInstanceOf(com.surprising.gateway.provider.exception.ProductUnavailableException.class);
+        assertThatThrownBy(() -> controller(token).adjust(funds(AccountType.COIN_PERPETUAL), request())).isInstanceOf(com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException.class);
         var noReason = new ProductBalanceAdjustmentRequest(2, AccountType.USDT_PERPETUAL, "USDT", 100, "ref", "");
         assertThatThrownBy(() -> controller(token).adjust(noReason, request())).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(accounts, audit);
@@ -158,7 +158,7 @@ class InternalLiquidityOperationsControllerTest {
 
     @Test void leverageRequiresExplicitMatchingProduct() {
         var wrong = new LeverageSettingRequest(2, ProductLine.INVERSE_PERPETUAL, "604", MarginMode.CROSS, 5_000_000, "maker capacity");
-        assertThatThrownBy(() -> controller(token).leverage(wrong, request())).isInstanceOf(com.surprising.gateway.provider.exception.ProductUnavailableException.class);
+        assertThatThrownBy(() -> controller(token).leverage(wrong, request())).isInstanceOf(com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException.class);
         var correct = new LeverageSettingRequest(2, ProductLine.LINEAR_PERPETUAL, "604", MarginMode.CROSS, 5_000_000, "maker capacity");
         controller(token).leverage(correct, request());
         verify(leverage).set(correct);
@@ -170,7 +170,7 @@ class InternalLiquidityOperationsControllerTest {
         assertThatThrownBy(() -> c.leverage(2, "604", ProductLine.LINEAR_PERPETUAL, MarginMode.CROSS, missing))
                 .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> c.leverage(2, "604", ProductLine.INVERSE_PERPETUAL, MarginMode.CROSS, request()))
-                .isInstanceOf(com.surprising.gateway.provider.exception.ProductUnavailableException.class);
+                .isInstanceOf(com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException.class);
         verifyNoInteractions(leverage);
         c.leverage(2, "604", ProductLine.LINEAR_PERPETUAL, MarginMode.CROSS, request());
         verify(leverage).get(2, "604", MarginMode.CROSS, ProductLine.LINEAR_PERPETUAL);

@@ -1,14 +1,14 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
 import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.ApiKeyAuthenticationRequest;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.model.ApiKeyModels.ApiKeyView;
 import com.surprising.gateway.provider.auth.model.ApiKeyModels.CreatedApiKey;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
 import java.util.Base64;
@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -94,9 +93,7 @@ public class GatewayApiKeyService {
         boolean ok = ownerIds.size() == 1
                 ? repository.revoke(principal.userId(), apiKey, Instant.now())
                 : repository.revokeForUsers(ownerIds, apiKey, Instant.now());
-        if (!ok) {
-            throw new IllegalArgumentException("active api key not found");
-        }
+        Guards.rejectIf(!ok, "active api key not found");
     }
 
     public void update(String authorization, String apiKey, String label, String permissions, String ipAllowlist,
@@ -113,25 +110,16 @@ public class GatewayApiKeyService {
         boolean ok = ownerIds.size() == 1
                 ? repository.update(principal.userId(), apiKey, label, permissions, ipAllowlist)
                 : repository.updateForUsers(ownerIds, apiKey, label, permissions, ipAllowlist);
-        if (!ok) {
-            throw new IllegalArgumentException("active api key not found");
-        }
+        Guards.rejectIf(!ok, "active api key not found");
     }
 
-
     private void requireSubAccountKeyPermissions(long parentUserId, long subUserId, String permissions) {
-        if (subAccountRepository == null) {
-            throw new IllegalArgumentException("sub-account service is unavailable");
-        }
+        Guards.requireNonNull(subAccountRepository, "sub-account service is unavailable");
         var relation = subAccountRepository.findRelation(parentUserId, subUserId)
                 .orElseThrow(() -> new IllegalArgumentException("active sub-account not found"));
-        if (!"ACTIVE".equalsIgnoreCase(relation.status())) {
-            throw new IllegalArgumentException("sub-account is not active");
-        }
+        Guards.rejectIf(!"ACTIVE".equalsIgnoreCase(relation.status()), "sub-account is not active");
         var scopes = Set.of(permissions.split(","));
-        if ("READONLY".equalsIgnoreCase(relation.permissions()) && (scopes.contains("TRADE") || scopes.contains("WITHDRAW"))) {
-            throw new IllegalArgumentException("sub-account is read-only");
-        }
+        Guards.rejectIf("READONLY".equalsIgnoreCase(relation.permissions()) && (scopes.contains("TRADE") || scopes.contains("WITHDRAW")), "sub-account is read-only");
     }
 
     private List<Long> managedUserIds(long parentUserId) {
@@ -148,9 +136,7 @@ public class GatewayApiKeyService {
         var record = requireAccess(request.apiKey(), request.ipAddress(), requiredPermission);
         long now = System.currentTimeMillis();
         long window = request.recvWindow();
-        if (window < 1 || window > 60_000 || request.timestamp() < now - window || request.timestamp() > now + window) {
-            throw new IllegalArgumentException("request timestamp is outside recvWindow");
-        }
+        Guards.rejectIf(window < 1 || window > 60_000 || request.timestamp() < now - window || request.timestamp() > now + window, "request timestamp is outside recvWindow");
         String expected = sign(totpService.decryptSecret(record.secretCiphertext()), request.canonical());
         if (!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
                 expected, request.signature().toLowerCase(Locale.ROOT))) {
@@ -168,7 +154,7 @@ public class GatewayApiKeyService {
     /** 请求路径：只读 Valkey 里的 API Key 和用户状态，不访问 Postgres；Valkey 里没有就是无效 Key。 */
     private com.surprising.gateway.provider.auth.state.ApiKeyState requireAccess(String apiKey, String ipAddress, String permission) {
         var record = authState.apiKey(apiKey);
-        if (record == null) throw new IllegalArgumentException("invalid api key");
+        Guards.requireNonNull(record, "invalid api key");
         try {
             authService.requireApiKeyAccess(record.userId(), ipAddress, permission);
             requireIpAllowlist(record.ipAllowlist(), ipAddress);
@@ -185,9 +171,7 @@ public class GatewayApiKeyService {
     }
 
     private void requireSecurity(long userId, String emailCode, String totpCode) {
-        if (!verificationService.verify(userId, "SECURITY_SETTINGS", emailCode, totpCode, Instant.now())) {
-            throw new IllegalArgumentException("security verification is required or invalid");
-        }
+        Guards.rejectIf(!verificationService.verify(userId, "SECURITY_SETTINGS", emailCode, totpCode, Instant.now()), "security verification is required or invalid");
     }
 
     private ApiKeyView view(GatewayApiKeyRepository.ApiKeyRecord record) {
@@ -196,17 +180,17 @@ public class GatewayApiKeyService {
     }
 
     private List<String> splitIpAllowlist(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return List.of();
         }
         return List.of(value.split(","));
     }
 
     private void requireIpAllowlist(String value, String remoteAddress) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return;
         }
-        if (remoteAddress == null || remoteAddress.isBlank()
+        if (Guards.isBlank(remoteAddress)
                 || !clientIpResolver.isAllowed(remoteAddress, splitIpAllowlist(value))) {
             throw new IllegalArgumentException("api key IP address is not allowed");
         }
@@ -215,25 +199,21 @@ public class GatewayApiKeyService {
     private static void requireWriteIp(String permissions, String ipAllowlist) {
         var scopes = Set.of(permissions.split(","));
         if ((scopes.contains("TRADE") || scopes.contains("WITHDRAW"))
-                && (ipAllowlist == null || ipAllowlist.isBlank())) {
+                && (Guards.isBlank(ipAllowlist))) {
             throw new IllegalArgumentException("IP allowlist is required for TRADE or WITHDRAW permission");
         }
         if (scopes.contains("TRADE") || scopes.contains("WITHDRAW")) {
             for (String rule : ipAllowlist.split(",")) {
                 int slash = rule.indexOf('/');
-                if (slash >= 0 && Integer.parseInt(rule.substring(slash + 1)) == 0) {
-                    throw new IllegalArgumentException("TRADE or WITHDRAW permission cannot use an unrestricted CIDR range");
-                }
+                Guards.rejectIf(slash >= 0 && Integer.parseInt(rule.substring(slash + 1)) == 0, "TRADE or WITHDRAW permission cannot use an unrestricted CIDR range");
             }
         }
     }
 
     private void requirePermission(String permissions, String required) {
-        if (required == null || required.isBlank()) return;
+        if (Guards.isBlank(required)) return;
         Set<String> values = Set.of(permissions.split(","));
-        if (!values.contains(required.toUpperCase(Locale.ROOT))) {
-            throw new IllegalArgumentException("api key permission is insufficient");
-        }
+        Guards.rejectIf(!values.contains(required.toUpperCase(Locale.ROOT)), "api key permission is insufficient");
     }
 
     private String randomToken(int bytes) {

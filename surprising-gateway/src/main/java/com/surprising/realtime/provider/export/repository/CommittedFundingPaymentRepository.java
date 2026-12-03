@@ -1,44 +1,41 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.realtime.provider.export.model.CommittedProjectionRows.FundingTotals;
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedFundingPage;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.realtime.provider.export.model.CommittedProjectionRows.FundingTotals;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_funding_payment_projection；按提交页写明细，并以NUMERIC精度汇总同一结算。 */
 @Repository
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPaymentRepository {
+
     private final JpaSqlOperations jdbc;
 
-    public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
-    public void persist(com.surprising.aeron.protocol.export.CommittedFundingPage page) {
-        if (!page.payments().isEmpty()) jdbc.batchUpdate("""
-                INSERT INTO funding_payments(product_line,export_sequence,payment_index,
-                  settlement_id,user_id,instrument_id,margin_mode,position_side,asset,signed_quantity_steps,
-                  notional_units,funding_rate_ppm,amount_units,occurred_at_epoch_ms)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """, new com.surprising.jpa.JpaSqlOperations.BatchSetter() {
-            @Override public int getBatchSize() { return page.payments().size(); }
-            @Override public void setValues(java.sql.PreparedStatement s, int index) throws java.sql.SQLException {
-                var payment = page.payments().get(index);
-                s.setString(1, page.product().name()); s.setLong(2, page.clusterPosition()); s.setInt(3, index);
-                s.setLong(4, payment.settlementId()); s.setLong(5, payment.userId()); s.setString(6, payment.instrumentId());
-                s.setString(7, payment.marginMode().name()); s.setString(8, payment.positionSide().name());
-                s.setString(9, payment.asset()); s.setLong(10, payment.signedQuantitySteps());
-                s.setLong(11, payment.notionalUnits()); s.setLong(12, payment.fundingRatePpm());
-                s.setLong(13, payment.amountUnits()); s.setLong(14, page.occurredAt());
-            }
+    public void persist(CommittedFundingPage page) {
+        if (page.payments().isEmpty()) return;
+        jdbc.batchUpdate("""
+                INSERT INTO funding_payments(product_line,export_sequence,payment_index,settlement_id,user_id,instrument_id,
+                  margin_mode,position_side,asset,signed_quantity_steps,notional_units,funding_rate_ppm,amount_units,occurred_at_epoch_ms)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", page.payments().size(), (s, i) -> {
+            var p = page.payments().get(i);
+            s.setString(1, page.product().name()); s.setLong(2, page.clusterPosition()); s.setInt(3, i);
+            s.setLong(4, p.settlementId()); s.setLong(5, p.userId()); s.setString(6, p.instrumentId());
+            s.setString(7, p.marginMode().name()); s.setString(8, p.positionSide().name());
+            s.setString(9, p.asset()); s.setLong(10, p.signedQuantitySteps());
+            s.setLong(11, p.notionalUnits()); s.setLong(12, p.fundingRatePpm());
+            s.setLong(13, p.amountUnits()); s.setLong(14, page.occurredAt());
         });
     }
-    public FundingTotals totals(com.surprising.aeron.protocol.export.CommittedFundingPage page) {
+
+    public FundingTotals totals(CommittedFundingPage page) {
         return jdbc.queryForObject("""
-            SELECT COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps>0),0),
-                   COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps<0),0),count(*)::integer
-            FROM funding_payments WHERE product_line=? AND instrument_id=? AND settlement_id=?
-            """, (rs,row) -> new FundingTotals(rs.getBigDecimal(1),rs.getBigDecimal(2),rs.getInt(3)),
-            page.product().name(), page.command().instrumentId(), page.command().settlementId());
+                SELECT COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps>0),0),
+                       COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps<0),0), count(*)::integer
+                  FROM funding_payments WHERE product_line=? AND instrument_id=? AND settlement_id=?""",
+                FundingTotals.class, page.product(), page.command().instrumentId(), page.command().settlementId());
     }
 }

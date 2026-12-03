@@ -1,5 +1,6 @@
 package com.surprising.derivatives.lifecycle.config;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
@@ -25,8 +26,7 @@ public class LifecycleInfrastructureConfiguration {
         var properties = new InsuranceProperties();
         properties.setProductLine(risk.getProductLine());
         Binder.get(environment).bind("surprising.insurance", Bindable.ofInstance(properties));
-        if (properties.getProductLine() != risk.getProductLine())
-            throw new IllegalStateException("insurance and lifecycle must use the same product line");
+        Guards.rejectStateIf(properties.getProductLine() != risk.getProductLine(), "insurance and lifecycle must use the same product line");
         return properties;
     }
 

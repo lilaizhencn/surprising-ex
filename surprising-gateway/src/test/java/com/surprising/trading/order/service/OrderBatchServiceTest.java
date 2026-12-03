@@ -12,21 +12,16 @@ import static org.mockito.Mockito.when;
 
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBatchResult;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionSide;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
 import java.util.List;
 import java.util.UUID;

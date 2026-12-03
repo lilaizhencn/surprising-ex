@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.auth.model.NotificationView;
-import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.gateway.provider.auth.model.AuthModels.NotificationView;
 import com.surprising.gateway.provider.auth.service.UserNotificationService;
 import com.surprising.gateway.provider.auth.model.CurrentUser;
 import java.util.List;
@@ -21,13 +20,8 @@ public class UserNotificationController {
 
     private final UserNotificationService notifications;
 
-    @org.springframework.beans.factory.annotation.Autowired
     public UserNotificationController(UserNotificationService notifications) {
         this.notifications = notifications;
-    }
-
-    public UserNotificationController(AuthService authService, UserNotificationService notifications) {
-        this(notifications);
     }
 
     @GetMapping

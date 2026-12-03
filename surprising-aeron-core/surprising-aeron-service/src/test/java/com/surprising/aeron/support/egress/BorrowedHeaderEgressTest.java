@@ -3,6 +3,7 @@ package com.surprising.aeron.support.egress;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.TradingCoreOwner;
 import com.surprising.aeron.support.ingress.CoreMessageFlyweightDecoder;
 import com.surprising.product.api.ProductLine;

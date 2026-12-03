@@ -1,9 +1,10 @@
 package com.surprising.price.consumer;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
 
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,9 +51,7 @@ public class LatestMarkPriceCache {
     }
 
     public Optional<MarkPriceEvent> fresh(String instrumentId, Duration maxAge) {
-        if (maxAge == null || maxAge.isZero() || maxAge.isNegative()) {
-            throw new IllegalArgumentException("maxAge must be positive");
-        }
+        Guards.rejectIf(maxAge == null || maxAge.isZero() || maxAge.isNegative(), "maxAge must be positive");
         return latest(instrumentId).filter(event -> isFresh(event, maxAge));
     }
 
@@ -81,9 +80,7 @@ public class LatestMarkPriceCache {
     }
 
     public List<MarkPriceEvent> freshSnapshots(Duration maxAge) {
-        if (maxAge == null || maxAge.isZero() || maxAge.isNegative()) {
-            throw new IllegalArgumentException("maxAge must be positive");
-        }
+        Guards.rejectIf(maxAge == null || maxAge.isZero() || maxAge.isNegative(), "maxAge must be positive");
         return latestBySymbol.values().stream()
                 .filter(event -> isFresh(event, maxAge))
                 .sorted(Comparator.comparing(MarkPriceEvent::instrumentId))
@@ -95,9 +92,7 @@ public class LatestMarkPriceCache {
     }
 
     private void validate(MarkPriceEvent event, Instant now) {
-        if (event == null || event.productLine() == null || event.productLine() != properties.getProductLine()) {
-            throw new IllegalArgumentException("mark price product line does not match consumer");
-        }
+        Guards.rejectIf(event == null || event.productLine() == null || event.productLine() != properties.getProductLine(), "mark price product line does not match consumer");
         if (event.instrumentChangeId() <= 0 || event.markPriceUnits() <= 0 || event.markPriceTicks() <= 0
                 || event.sequence() <= 0 || event.eventTime() == null || event.publishedAt() == null) {
             throw new IllegalArgumentException("mark price fixed-point fields and timestamps must be positive");
@@ -106,15 +101,9 @@ public class LatestMarkPriceCache {
                 || event.status() == PriceStatus.INSUFFICIENT_SOURCES) {
             throw new IllegalArgumentException("mark price status is not usable: " + event.status());
         }
-        if (event.eventTime().isAfter(now.plus(properties.getAllowedFutureSkew()))) {
-            throw new IllegalArgumentException("mark price eventTime is in the future: " + event.eventTime());
-        }
-        if (event.publishedAt().isBefore(event.eventTime())) {
-            throw new IllegalArgumentException("mark price publishedAt precedes eventTime");
-        }
-        if (event.publishedAt().isAfter(now.plus(properties.getAllowedFutureSkew()))) {
-            throw new IllegalArgumentException("mark price publishedAt is in the future: " + event.publishedAt());
-        }
+        Guards.rejectIf(event.eventTime().isAfter(now.plus(properties.getAllowedFutureSkew())), "mark price eventTime is in the future: " + event.eventTime());
+        Guards.rejectIf(event.publishedAt().isBefore(event.eventTime()), "mark price publishedAt precedes eventTime");
+        Guards.rejectIf(event.publishedAt().isAfter(now.plus(properties.getAllowedFutureSkew())), "mark price publishedAt is in the future: " + event.publishedAt());
         normalizeSymbol(event.instrumentId());
     }
 
@@ -125,13 +114,9 @@ public class LatestMarkPriceCache {
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

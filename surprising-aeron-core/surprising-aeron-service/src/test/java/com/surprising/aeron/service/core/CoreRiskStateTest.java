@@ -1,23 +1,14 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CoreMarkPriceState;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskSnapshot;
-import com.surprising.aeron.model.CoreRiskState;
-import com.surprising.aeron.model.CoreRiskStatus;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.UpdateRiskScanControlCommand;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.PositionUserIndex;
@@ -28,7 +19,7 @@ import com.surprising.aeron.service.snapshot.state.FundsStateHash;
 import com.surprising.aeron.service.snapshot.state.SnapshotWriter;
 import com.surprising.aeron.service.snapshot.state.SnapshotLoader;
 import com.surprising.aeron.service.snapshot.state.TradingStateSnapshotCodec;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +66,7 @@ class CoreRiskStateTest {
         TradingCoreState state = reducer.registerInstrument(TradingCoreState.empty(ProductLine.LINEAR_PERPETUAL),
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         state = reducer.adjustBalance(state, 7, new BalanceAdjustmentCommand("USDT", 100));
-        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, 100, 1_000, 0, 100));
+        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, 100, 1_000, 0, 100));
         state = reducer.updateRiskScanControl(state, new UpdateRiskScanControlCommand(
                 1, "Paused scan", false, 1_000, 500, "admin", "maintenance"), 2_000);
 
@@ -84,7 +75,7 @@ class CoreRiskStateTest {
                 new ApplyMarkPriceCommand("1", 80, 1, 2_001));
 
         assertThat(marked.riskState().snapshots()).isEmpty();
-        assertThat(marked.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete)).isTrue();
+        assertThat(marked.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete)).isTrue();
         assertThat(marked.riskState().scanControl().version()).isEqualTo(2);
     }
 
@@ -108,7 +99,7 @@ class CoreRiskStateTest {
         TradingCoreState state = reducer.registerInstrument(TradingCoreState.empty(productLine),
                 instrument(contractType, settleScale));
         state = reducer.adjustBalance(state, 7, new BalanceAdjustmentCommand("USDT", 100));
-        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, entryPrice, Math.multiplyExact(entryPrice, 10), 0, 100));
+        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, entryPrice, Math.multiplyExact(entryPrice, 10), 0, 100));
 
         // 这次下跌行情的统一命令，状态转换和运行时模拟都应用同一份输入。
         ApplyMarkPriceCommand markCommand = new ApplyMarkPriceCommand(
@@ -156,7 +147,7 @@ class CoreRiskStateTest {
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 1_300; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
         }
 
         // 应用新价格后只完成首批工作量的状态，必须仍有后续扫描。
@@ -196,12 +187,12 @@ class CoreRiskStateTest {
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 260; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
         }
         // 首批标记价处理后仍有未完成用户的状态，作为快照检查点。
         TradingCoreState partial = reducer.applyMarkPrice(state,
                 new ApplyMarkPriceCommand("1", 80, 1, 1_700_000_000_000L));
-        assertThat(partial.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete)).isFalse();
+        assertThat(partial.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete)).isFalse();
         // 将本次检查点编码成快照后再解码的状态，用来核对恢复结果。
         TradingCoreState restored = TradingStateSnapshotCodec.decode(
                 TradingStateSnapshotCodec.encode(partial), ProductLine.LINEAR_PERPETUAL);
@@ -225,7 +216,7 @@ class CoreRiskStateTest {
         TradingCoreState state = reducer.registerInstrument(TradingCoreState.empty(ProductLine.LINEAR_PERPETUAL),
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         state = reducer.adjustBalance(state, 7, new BalanceAdjustmentCommand("USDT", 100));
-        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, 100, 1_000, 0, 100));
+        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, 100, 1_000, 0, 100));
         // 测试使用的字符串编号与运行时整数编号映射，投影和一致性比对必须共用它。
         IdIndex identities = new IdIndex();
         // 由测试状态投影出的可变运行时状态，接受标记价和分批风险处理。
@@ -294,7 +285,7 @@ class CoreRiskStateTest {
         var state = reducer.registerInstrument(TradingCoreState.empty(ProductLine.LINEAR_PERPETUAL), instrument("1"));
         state = reducer.registerInstrument(state, instrument("2"));
         state = reducer.adjustBalance(state, 7, new BalanceAdjustmentCommand("USDT", 100));
-        state = withPosition(state, new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, 100, 1000, 0, 100));
+        state = withPosition(state, new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, 100, 1000, 0, 100));
         // 本用例的币对、资产和持仓身份映射，用来读取运行时状态。
         var ids = new IdIndex();
         // 由测试状态投影出的可变运行时状态，接受标记价和分批风险处理。
@@ -324,7 +315,7 @@ class CoreRiskStateTest {
         state = reducer.registerInstrument(state, instrument("4"));
         state = reducer.registerInstrument(state, instrument("2"));
         state = reducer.adjustBalance(state, 7, new BalanceAdjustmentCommand("USDT", 100));
-        state = withPosition(state, new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, 100, 1000, 0, 100));
+        state = withPosition(state, new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, 100, 1000, 0, 100));
         // 风险扫描前的资金哈希，处理结束后必须相同。
         long funds = FundsStateHash.compute(state);
         // 本用例的币对、资产和持仓身份映射，用来读取运行时状态。
@@ -368,7 +359,7 @@ class CoreRiskStateTest {
         TradingCoreState state = reducer.registerInstrument(
                 TradingCoreState.empty(ProductLine.LINEAR_PERPETUAL), command);
         state = reducer.adjustBalance(state, 7, new BalanceAdjustmentCommand("USDT", 100));
-        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, 10, 100, 0, 100));
+        state = withPosition(state, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, 10, 100, 0, 100));
 
         // 测试状态转换应用本次标记价后得到的状态，用来检查估值和强平计划。
         TradingCoreState marked = reducer.applyMarkPrice(state,
@@ -389,8 +380,8 @@ class CoreRiskStateTest {
         state = reducer.registerInstrument(state, instrument("2"));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 1_300; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 200));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
-            state = withPosition(state, userId, new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
         }
 
         state = reducer.applyMarkPrice(state, new ApplyMarkPriceCommand("1", 80, 1,
@@ -415,7 +406,7 @@ class CoreRiskStateTest {
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 1_300; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
         }
         state = reducer.applyMarkPrice(state, new ApplyMarkPriceCommand("1", 90, 1,
                 1_700_000_000_000L));
@@ -522,12 +513,12 @@ class CoreRiskStateTest {
 
         // 从快照恢复后反复按一个工作项推进的状态。
         TradingCoreState paged = restored;
-        for (/* 限制分批继续次数的循环计数，防止游标不推进时测试无限运行。 */ int page = 0; page < 10 && !paged.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete); page++) {
+        for (/* 限制分批继续次数的循环计数，防止游标不推进时测试无限运行。 */ int page = 0; page < 10 && !paged.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete); page++) {
             paged = reducer.continueRiskScan(paged, 1);
         }
         // 从相同起点一次给足 4096 项预算的结果，作为分批算法的参照。
         TradingCoreState unpaged = reducer.continueRiskScan(pending, 4_096);
-        assertThat(paged.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete)).isTrue();
+        assertThat(paged.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete)).isTrue();
         assertThat(paged.riskState().snapshots()).isEqualTo(unpaged.riskState().snapshots());
         assertThat(paged.riskState().liquidations()).isEqualTo(unpaged.riskState().liquidations());
     }
@@ -542,7 +533,7 @@ class CoreRiskStateTest {
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 260; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
         }
         // 统一用于两条处理路径的标记价下跌命令。
         ApplyMarkPriceCommand command = new ApplyMarkPriceCommand("1", 80, 1,
@@ -560,7 +551,7 @@ class CoreRiskStateTest {
                     .isEqualTo(first);
             RuntimeStateParityChecker.assertMatches(first, identities, accountBook);
 
-            while (!first.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete)) {
+            while (!first.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete)) {
                 // 本批继续扫描开始前的参照状态，状态转换和运行时都从同一业务进度推进。
                 TradingCoreState before = first;
                 first = reducer.continueRiskScan(before, 64);
@@ -584,7 +575,7 @@ class CoreRiskStateTest {
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 32; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 10, 100, 1_000, 0, 100));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 10, 100, 1_000, 0, 100));
         }
         // 同时让这批用户产生强平风险的标记价命令。
         ApplyMarkPriceCommand command = new ApplyMarkPriceCommand("1", 80, 1,
@@ -599,7 +590,7 @@ class CoreRiskStateTest {
         try {
             RuntimeTestStateTransitions.applyRiskMarkPrice(state, command, accountBook, identities);
             RuntimeStateParityChecker.assertMatches(authoritative, identities, accountBook);
-            while (!authoritative.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete)) {
+            while (!authoritative.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete)) {
                 // 本批继续扫描开始前的参照状态，状态转换和运行时都从同一业务进度推进。
                 TradingCoreState before = authoritative;
                 authoritative = reducer.continueRiskScan(before, 7);
@@ -623,7 +614,7 @@ class CoreRiskStateTest {
                 instrument(ContractType.LINEAR_PERPETUAL, 1));
         for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 260; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
-            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10));
+            state = withPosition(state, userId, new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10));
         }
         state = reducer.applyMarkPrice(state, new ApplyMarkPriceCommand("1", 90, 1,
                 1_700_000_000_000L));
@@ -640,7 +631,7 @@ class CoreRiskStateTest {
         RuntimeStateParityChecker.assertMatches(after, identities, accountBook);
         assertThat(after.riskState().scans().get("1").scanStartPriceSequence()).isEqualTo(1);
         assertThat(after.riskState().scans().get("1").priceSequence()).isEqualTo(2);
-        assertThat(after.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreRiskState.RiskScan::riskComplete)).isFalse();
+        assertThat(after.riskState().scans().values().stream().allMatch(com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan::riskComplete)).isFalse();
     }
 
     /**
@@ -714,7 +705,7 @@ class CoreRiskStateTest {
         positions.put(position.key(), position);
         // 包含新余额和持仓、修订号已增加的用户记录。
         UserAccountSnapshot user = new UserAccountSnapshot(state.productLine(), userId, current.revision() + 1,
-                balances, current.reservations(), positions, com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                balances, current.reservations(), positions, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 根状态的用户映射副本，只替换本次需要加入持仓的用户。
         Map<Long, UserAccountSnapshot> users = new TreeMap<>(state.users());
         users.put(userId, user);

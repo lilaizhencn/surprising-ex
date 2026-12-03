@@ -1,7 +1,7 @@
 package com.surprising.liquidation.provider.model;
 
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import java.time.Instant;
 
 public record CoreLiquidationProjection(

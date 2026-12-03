@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.gateway.provider.model.GatewayProductSetting;
+import com.surprising.gateway.provider.model.GatewayModels.GatewayProductSetting;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.surprising.account.api.model.*;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.account.provider.service.AccountService;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.product.*;
 import com.surprising.product.api.ProductLine;

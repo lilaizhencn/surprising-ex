@@ -1,13 +1,10 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.PerpBookTickerEvent;
-import com.surprising.price.api.model.PerpFundingRateEvent;
-import com.surprising.price.api.model.PerpTradeEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -91,7 +88,7 @@ public class MarkPriceCalculator {
         long units = premium.multiply(BigDecimal.valueOf(encoding.quoteScaleUnits()))
                 .setScale(0, RoundingMode.HALF_UP).longValueExact();
         long ticks = Math.floorDiv(Math.addExact(units, encoding.priceTickUnits() / 2), encoding.priceTickUnits());
-        if (ticks <= 0) throw new IllegalArgumentException("option premium is below its price tick");
+        Guards.rejectIf(ticks <= 0, "option premium is below its price tick");
         return new MarkPriceEvent(properties.getProductLine(), instrumentId, encoding.instrumentChangeId(),
                 units, ticks, premium, index.indexPrice(), reference.sameExpiryForwardPrice(), premium, null, null,
                 null, null, BigDecimal.ZERO, null, 0, BigDecimal.ZERO, 0, premium, premium,

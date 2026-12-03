@@ -1,5 +1,7 @@
 package com.surprising.aeron.protocol;
 
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -181,6 +183,6 @@ class CoreMessageCodecTest {
     private static CoreMessage command(UUID commandId, long sourceSequence, long correlationId, long delta) {
         return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, commandId,
                 ProductLine.LINEAR_PERPETUAL, CommandSource.GATEWAY, 8, sourceSequence, 1001,
-                123_456_789, correlationId), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", delta)));
+                123_456_789, correlationId), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", delta)));
     }
 }

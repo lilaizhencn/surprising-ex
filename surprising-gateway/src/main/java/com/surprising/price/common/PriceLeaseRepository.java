@@ -1,7 +1,6 @@
 package com.surprising.price.common;
 
 import jakarta.persistence.EntityManager;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -38,8 +37,8 @@ public class PriceLeaseRepository {
                 .setParameter("module", module)
                 .setParameter("instrumentId", instrumentId)
                 .setParameter("ownerId", ownerId)
-                .setParameter("leaseUntil", Timestamp.from(leaseUntil))
-                .setParameter("now", Timestamp.from(now))
+                .setParameter("leaseUntil", leaseUntil)
+                .setParameter("now", now)
                 .getResultList();
         return !rows.isEmpty() && Boolean.TRUE.equals(rows.get(0));
     }

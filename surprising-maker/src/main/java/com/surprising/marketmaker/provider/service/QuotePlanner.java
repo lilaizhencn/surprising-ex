@@ -1,16 +1,14 @@
 package com.surprising.marketmaker.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.DesiredQuote;
-import com.surprising.marketmaker.provider.model.QuotePlan;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookLevel;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
-import com.surprising.price.api.model.MarkPriceResponse;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
+import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -60,18 +58,17 @@ public class QuotePlanner {
                           InstrumentResponse instrument, OrderBookSnapshotResponse orderBook,
                           MarkPriceResponse markPrice, long signedPositionSteps, long volatilityTicks,
                           ReferenceOrderBookSnapshot referenceOrderBook, long effectiveMakerFeePpm) {
-        if (effectiveMakerFeePpm < -ONE_PPM || effectiveMakerFeePpm > ONE_PPM)
-            throw new IllegalArgumentException("invalid effective maker fee");
+        Guards.rejectIf(effectiveMakerFeePpm < -ONE_PPM || effectiveMakerFeePpm > ONE_PPM, "invalid effective maker fee");
         long anchor = anchorPriceTicks(strategy, instrument, orderBook, markPrice, referenceOrderBook);
         int levels = orderLevels(strategy, quoting);
         long halfSpread = Math.max(spreadTicks(strategy, quoting) / 2L,
                 volatilitySpreadTicks(quoting, volatilityTicks));
         halfSpread = Math.max(halfSpread, multiplyDiv(anchor, quoting.getHalfSpreadPpm(), ONE_PPM));
-        boolean linear = instrument.contractType() == com.surprising.instrument.api.model.ContractType.LINEAR_PERPETUAL
-                || instrument.contractType() == com.surprising.instrument.api.model.ContractType.LINEAR_DELIVERY;
+        boolean linear = instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
+                || instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_DELIVERY;
         if (linear) {
             long feePpm = Math.max(0L, Math.max(effectiveMakerFeePpm, quoting.getMakerFeeReservePpm()));
-            if (feePpm >= ONE_PPM) throw new IllegalStateException("maker fee leaves no executable quote margin");
+            Guards.rejectStateIf(feePpm >= ONE_PPM, "maker fee leaves no executable quote margin");
             long requiredEdgePpm = Math.addExact(feePpm, quoting.getMinNetHalfSpreadPpm());
             if (requiredEdgePpm > 0) {
                 var numerator = java.math.BigInteger.valueOf(anchor).multiply(java.math.BigInteger.valueOf(requiredEdgePpm));
@@ -206,8 +203,8 @@ public class QuotePlanner {
             ReferenceOrderBookSnapshot reference) {
         long target = quoting.getLinearLiquidityTargetNotionalUnits();
         if (target == 0 || (instrument.contractType()
-                != com.surprising.instrument.api.model.ContractType.LINEAR_PERPETUAL
-                && instrument.contractType() != com.surprising.instrument.api.model.ContractType.LINEAR_DELIVERY))
+                != com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
+                && instrument.contractType() != com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_DELIVERY))
             return quotes;
         int accounts = Math.max(1, strategy.getAccountIds().size());
         long accountTarget = target / accounts + (target % accounts == 0 ? 0 : 1);
@@ -364,10 +361,10 @@ public class QuotePlanner {
     private long quoteCapacitySteps(MarketMakerProperties.Strategy strategy, MarketMakerProperties.Risk risk,
             InstrumentResponse instrument, MarkPriceResponse mark, List<DesiredQuote> quotes) {
         long maxSteps = maxInventory(strategy, risk);
-        if (instrument.contractType() == com.surprising.instrument.api.model.ContractType.LINEAR_PERPETUAL
-                || instrument.contractType() == com.surprising.instrument.api.model.ContractType.LINEAR_DELIVERY) {
+        if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
+                || instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_DELIVERY) {
             long markTicks = markToTicks(instrument, mark);
-            if (markTicks <= 0) throw new IllegalStateException("mark price required for linear quote budget");
+            Guards.rejectStateIf(markTicks <= 0, "mark price required for linear quote budget");
             long budgetTicks = Math.max(markTicks, quotes.stream().mapToLong(DesiredQuote::priceTicks).max().orElse(markTicks));
             long perStep = Math.multiplyExact(budgetTicks, instrument.notionalMultiplierUnits());
             long limit = Math.min(instrument.maxPositionNotionalUnits(), instrument.userOpenInterestLimitFloorUnits());
@@ -513,7 +510,7 @@ public class QuotePlanner {
     }
 
     private long bestBid(OrderBookSnapshotResponse orderBook) {
-        if (orderBook == null || orderBook.bids() == null || orderBook.bids().isEmpty()) {
+        if (orderBook == null || Guards.isEmpty(orderBook.bids())) {
             return 0L;
         }
         OrderBookLevel level = orderBook.bids().get(0);
@@ -521,7 +518,7 @@ public class QuotePlanner {
     }
 
     private long bestAsk(OrderBookSnapshotResponse orderBook) {
-        if (orderBook == null || orderBook.asks() == null || orderBook.asks().isEmpty()) {
+        if (orderBook == null || Guards.isEmpty(orderBook.asks())) {
             return 0L;
         }
         OrderBookLevel level = orderBook.asks().get(0);
@@ -625,9 +622,7 @@ public class QuotePlanner {
     }
 
     private long multiplyDiv(long value, long multiplier, long divisor) {
-        if (divisor <= 0) {
-            throw new IllegalArgumentException("divisor must be positive");
-        }
+        Guards.rejectIf(divisor <= 0, "divisor must be positive");
         return Math.multiplyExact(value, multiplier) / divisor;
     }
 }

@@ -1,7 +1,8 @@
 package com.surprising.realtime.provider.export.service;
 
-import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
-import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.repository.*;
 import java.util.LinkedHashMap;
@@ -41,8 +42,7 @@ public class CommittedPortfolioHistoryService {
         for (var flow : flows) {
             if ("0".equals(flow.amountUnits())) continue;
             var previous = unique.putIfAbsent(new FlowIdentity(flow.product(), flow.commandId(), flow.userId()), flow);
-            if (previous != null && !previous.equals(flow))
-                throw new IllegalStateException("cash-flow batch contains conflicting command facts");
+            Guards.rejectStateIf(previous != null && !previous.equals(flow), "cash-flow batch contains conflicting command facts");
         }
         if (!unique.isEmpty()) cashFlows.persist(unique.values());
     }

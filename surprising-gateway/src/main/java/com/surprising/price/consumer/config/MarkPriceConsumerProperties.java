@@ -1,5 +1,6 @@
 package com.surprising.price.consumer.config;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
 import java.util.List;
@@ -24,7 +25,7 @@ public class MarkPriceConsumerProperties {
 
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
         this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream()
-                .filter(value -> value != null && !value.isBlank())
+                .filter(value -> Guards.hasText(value))
                 .map(value -> value.trim().toUpperCase(Locale.ROOT))
                 .distinct()
                 .toList();

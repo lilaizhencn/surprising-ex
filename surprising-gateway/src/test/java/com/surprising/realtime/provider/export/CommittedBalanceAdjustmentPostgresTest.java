@@ -1,8 +1,9 @@
 package com.surprising.realtime.provider.export;
 
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
-import com.surprising.aeron.protocol.export.CommittedCommandResult;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import java.math.BigDecimal;

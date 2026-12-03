@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.product;
 
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -15,8 +16,8 @@ public final class GatewayUserIdentity {
     }
 
     public static Long resolveUserId(Long queryUserId, String headerUserId, String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
-            if (headerUserId != null && !headerUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
+            if (Guards.hasText(headerUserId)) {
                 long authenticated = parseUserId(headerUserId);
                 if (queryUserId != null && queryUserId != authenticated) {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user");
@@ -28,14 +29,14 @@ public final class GatewayUserIdentity {
     }
 
     public static long requireHeaderUserId(String headerUserId) {
-        if (headerUserId == null || headerUserId.isBlank()) {
+        if (Guards.isBlank(headerUserId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "X-User-Id is required");
         }
         return parseUserId(headerUserId);
     }
 
     public static String requireAdminUserId(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin identity is required");
         }
         return adminUserId;

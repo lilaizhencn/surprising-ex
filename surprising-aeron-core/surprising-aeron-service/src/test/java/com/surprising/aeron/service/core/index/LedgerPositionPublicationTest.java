@@ -1,11 +1,9 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.LedgerControlTestSupport;
 import com.surprising.aeron.service.core.AccountBook;
@@ -45,15 +43,15 @@ class LedgerPositionPublicationTest {
                                 java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 50_000))),
                         0, 0, 0, -1, 0));
         // 用户七的初始净仓，数量十、保证金一百
-        var position = new com.surprising.aeron.model.CorePositionState("1", "USDT",
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS, CorePositionSide.NET, 10, 100, 1000, 0, 100);
+        var position = new com.surprising.aeron.model.CoreStateModels.CorePositionState("1", "USDT",
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, CorePositionSide.NET, 10, 100, 1000, 0, 100);
         // 带可用九百、冻结一百及唯一净仓的用户七冷状态
         var user = new UserAccountSnapshot(product, 7, 1,
-                java.util.Map.of("USDT", new com.surprising.aeron.model.AssetBalance("USDT", 900, 100)),
-                java.util.Map.of(), java.util.Map.of("1", position), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                java.util.Map.of("USDT", new com.surprising.aeron.model.CoreStateModels.AssetBalance("USDT", 900, 100)),
+                java.util.Map.of(), java.util.Map.of("1", position), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 用于投影运行时的原始产品线冷状态
         var initial = new TradingCoreState(product, 1, java.util.Map.of(7L, user), java.util.Map.of(),
-                java.util.Map.of("1", instrument), com.surprising.aeron.model.CoreRiskState.empty(),
+                java.util.Map.of("1", instrument), com.surprising.aeron.model.CoreStateModels.CoreRiskState.empty(),
                 CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         // 本用例资产、标的和持仓的原身份表
         var ids = new IdIndex();
@@ -192,6 +190,5 @@ class LedgerPositionPublicationTest {
     private static Position.IndexValue position(long user, CorePositionSide side, long quantity) {
         return new Position.IndexValue(user, "1", "USDT", side, quantity);
     }
-
 
 }

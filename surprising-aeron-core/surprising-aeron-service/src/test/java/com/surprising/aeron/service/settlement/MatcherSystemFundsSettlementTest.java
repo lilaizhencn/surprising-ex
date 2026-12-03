@@ -3,20 +3,17 @@ package com.surprising.aeron.service.settlement;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ReservationKind;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -255,7 +252,7 @@ class MatcherSystemFundsSettlementTest {
         return new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, userId, 1,
                 Map.of("USDT", new AssetBalance("USDT", 800, 100)),
                 Map.of(order.orderId(), new OrderFundsReservation.Snapshot(order.orderId(), "1",
-                        ReservationKind.DERIVATIVE_MARGIN, "USDT", 100, 0, 0, 1)), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                        ReservationKind.DERIVATIVE_MARGIN, "USDT", 100, 0, 0, 1)), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
     }
 
     /**

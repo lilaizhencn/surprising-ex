@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 
@@ -32,8 +33,8 @@ public class UserCardController {
         var user = users.user(userId).filter(value -> !"FROZEN".equals(value.status()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "user is unavailable"));
         String name = user.displayName();
-        if (name == null || name.isBlank()) name = user.username();
-        if (name == null || name.isBlank()) name = "UID " + userId;
+        if (Guards.isBlank(name)) name = user.username();
+        if (Guards.isBlank(name)) name = "UID " + userId;
         return new PublicProfile(userId, name);
     }
 

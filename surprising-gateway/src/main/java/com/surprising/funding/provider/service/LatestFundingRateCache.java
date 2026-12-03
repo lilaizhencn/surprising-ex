@@ -1,9 +1,10 @@
 package com.surprising.funding.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.funding.provider.exception.StaleFundingRateException;
-import com.surprising.funding.api.model.FundingRateResponse;
+import com.surprising.funding.api.model.FundingApiModels.FundingRateResponse;
 import com.surprising.funding.provider.config.FundingProperties;
-import com.surprising.price.api.model.PerpFundingRateEvent;
+import com.surprising.price.api.model.PriceApiModels.PerpFundingRateEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /** Kafka-backed latest predicted funding rates. Database rows are reserved for frozen settlement rates. */
@@ -22,14 +22,9 @@ public class LatestFundingRateCache {
     private final Clock clock;
     private final ConcurrentMap<FundingRateKey, FundingRateResponse> ratesByFundingTime = new ConcurrentHashMap<>();
 
-    @Autowired
     public LatestFundingRateCache(FundingProperties properties) {
-        this(properties, Clock.systemUTC());
-    }
-
-    LatestFundingRateCache(FundingProperties properties, Clock clock) {
         this.properties = properties;
-        this.clock = clock;
+        this.clock = Clock.systemUTC();
     }
 
     public boolean update(FundingRateResponse rate) {
@@ -45,9 +40,7 @@ public class LatestFundingRateCache {
     }
 
     public boolean update(PerpFundingRateEvent event) {
-        if (event == null || event.fundingRate() == null) {
-            throw new IllegalArgumentException("funding rate event is required");
-        }
+        Guards.rejectIf(event == null || event.fundingRate() == null, "funding rate event is required");
         long fundingRatePpm = event.fundingRate().movePointRight(6).longValueExact();
         return update(new FundingRateResponse(event.instrumentId(), event.sequence(), fundingRatePpm, 0L, 0L,
                 event.nextFundingTime(), event.fundingIntervalHours(), "PREDICTED", event.eventTime()));
@@ -105,20 +98,14 @@ public class LatestFundingRateCache {
                 || rate.fundingIntervalHours() <= 0) {
             throw new IllegalArgumentException("funding rate sequence and timestamps are required");
         }
-        if (rate.eventTime().isAfter(now.plusSeconds(1))) {
-            throw new IllegalArgumentException("funding rate eventTime is in the future: " + rate.eventTime());
-        }
+        Guards.rejectIf(rate.eventTime().isAfter(now.plusSeconds(1)), "funding rate eventTime is in the future: " + rate.eventTime());
         normalizeSymbol(rate.instrumentId());
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 

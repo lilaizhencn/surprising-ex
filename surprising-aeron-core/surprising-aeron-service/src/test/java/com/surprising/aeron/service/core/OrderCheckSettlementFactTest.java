@@ -4,15 +4,14 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
@@ -54,7 +53,7 @@ class OrderCheckSettlementFactTest {
                         0, 0, 0, -1, 0));
         // 用户七初始一万 USDT、无持仓和订单的冷状态
         var user = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 7, 1,
-                Map.of("USDT", new AssetBalance("USDT", 10_000, 0)), Map.of(), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of("USDT", new AssetBalance("USDT", 10_000, 0)), Map.of(), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 原资产、标的及持仓身份表
         var ids = new IdIndex();
         // 允许被阻塞的账户 Lane 继续消费准入的门闩，所有退出路径都会放行

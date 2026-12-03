@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.surprising.candlestick.api.model.CandleStatus;
+import com.surprising.candlestick.api.model.CandlestickApiModels.CandleStatus;
 import com.surprising.candlestick.provider.model.CandleSnapshot;
 import java.math.BigDecimal;
 import java.time.Instant;

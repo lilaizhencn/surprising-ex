@@ -1,6 +1,7 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.candlestick.api.model.CandlePeriod;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod;
 import java.time.Instant;
 import java.util.Locale;
 
@@ -28,13 +29,9 @@ public record CandleKey(String instrumentId, CandlePeriod period, Instant openTi
      * Normalizes and validates symbols before they are used in Kafka state keys or SQL filters.
      */
     public static String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonNull(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("Invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "Invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

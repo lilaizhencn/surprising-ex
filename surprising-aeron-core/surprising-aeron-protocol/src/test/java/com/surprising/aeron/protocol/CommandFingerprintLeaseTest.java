@@ -1,5 +1,7 @@
 package com.surprising.aeron.protocol;
 
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -95,7 +97,7 @@ class CommandFingerprintLeaseTest {
 
     private static CoreMessage probe(ProductLine line, long id) {
         return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, new UUID(16, id),
-                line, CommandSource.GATEWAY, 16, id, 7, 1, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", id)));
+                line, CommandSource.GATEWAY, 16, id, 7, 1, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", id)));
     }
 
     private static void load(CoreMessage target, CoreMessage source) {

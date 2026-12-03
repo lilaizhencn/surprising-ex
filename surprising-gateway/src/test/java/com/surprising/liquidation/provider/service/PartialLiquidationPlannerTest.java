@@ -1,6 +1,6 @@
 package com.surprising.liquidation.provider.service;
 
-import com.surprising.instrument.api.model.RiskLimitBracket;
+import com.surprising.instrument.api.model.InstrumentApiModels.RiskLimitBracket;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

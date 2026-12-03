@@ -1,10 +1,9 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.AccountLedgerQueryResponse;
-import com.surprising.account.api.model.ProductLedgerQueryResponse;
-import com.surprising.account.api.model.ProductTransferRecordQueryResponse;
-import com.surprising.account.api.model.AdminBalanceAdjustmentQueryResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.product.api.ProductLine;
@@ -92,9 +91,7 @@ public class AccountQueryService {
 
     private ProductLine currentProductLine() {
         AccountProperties.Kafka kafka = properties == null ? null : properties.getKafka();
-        if (kafka == null || kafka.getProductLine() == null) {
-            throw new IllegalStateException("account 未配置唯一产品线");
-        }
+        Guards.rejectStateIf(kafka == null || kafka.getProductLine() == null, "account 未配置唯一产品线");
         return kafka.getProductLine();
     }
 

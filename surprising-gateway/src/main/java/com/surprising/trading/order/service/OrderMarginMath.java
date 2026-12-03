@@ -1,6 +1,7 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.api.model.TradingApiModels.OrderType;
 import java.math.BigInteger;
 
 /** 市价订单名义价值校验使用的价格上下界；保证金裁决由 Core 承担。 */
@@ -42,9 +43,7 @@ public final class OrderMarginMath {
     }
 
     private static BigInteger divideCeilingBig(BigInteger numerator, BigInteger denominator) {
-        if (denominator.signum() <= 0 || numerator.signum() < 0) {
-            throw new IllegalArgumentException("positive numerator and denominator are required");
-        }
+        Guards.rejectIf(denominator.signum() <= 0 || numerator.signum() < 0, "positive numerator and denominator are required");
         BigInteger[] quotientAndRemainder = numerator.divideAndRemainder(denominator);
         return quotientAndRemainder[1].signum() == 0
                 ? quotientAndRemainder[0]
@@ -52,9 +51,7 @@ public final class OrderMarginMath {
     }
 
     private static long divideFloor(BigInteger numerator, BigInteger denominator) {
-        if (denominator.signum() <= 0 || numerator.signum() < 0) {
-            throw new IllegalArgumentException("positive numerator and denominator are required");
-        }
+        Guards.rejectIf(denominator.signum() <= 0 || numerator.signum() < 0, "positive numerator and denominator are required");
         return numerator.divide(denominator).longValueExact();
     }
 
@@ -67,14 +64,10 @@ public final class OrderMarginMath {
     }
 
     private static void requireFreshMarkTicks(Long markPriceTicks) {
-        if (markPriceTicks == null || markPriceTicks <= 0) {
-            throw new IllegalArgumentException("fresh mark price ticks are required");
-        }
+        Guards.rejectIf(markPriceTicks == null || markPriceTicks <= 0, "fresh mark price ticks are required");
     }
 
     private static void requirePositive(long value, String name) {
-        if (value <= 0) {
-            throw new IllegalArgumentException(name + " must be positive");
-        }
+        Guards.rejectIf(value <= 0, name + " must be positive");
     }
 }

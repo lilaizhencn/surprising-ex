@@ -2,6 +2,7 @@ package com.surprising.aeron.support.ingress;
 
 import com.surprising.aeron.model.OwnerLogContext;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.TradingCoreOwner;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.service.Cluster;
@@ -149,6 +150,6 @@ class OwnerIngressRingTest {
      */
     private static CoreMessage probe(long id) {
         return CoreMessage.owned(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, new UUID(19, id),
-                ProductLine.SPOT, CommandSource.GATEWAY, 19, id, 7, id, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)));
+                ProductLine.SPOT, CommandSource.GATEWAY, 19, id, 7, id, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
     }
 }

@@ -1,6 +1,6 @@
 package com.surprising.instrument.api.cache;
 
-import com.surprising.instrument.api.model.InstrumentEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;

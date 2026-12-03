@@ -1,10 +1,10 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.gateway.provider.exception.AdminSystemForbiddenException;
-import com.surprising.gateway.provider.exception.AdminSystemUnauthorizedException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
 import com.surprising.gateway.provider.service.AdminSystemService;
-import com.surprising.gateway.provider.model.SystemHealthResponse;
-import com.surprising.gateway.provider.model.SystemRoutesResponse;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;

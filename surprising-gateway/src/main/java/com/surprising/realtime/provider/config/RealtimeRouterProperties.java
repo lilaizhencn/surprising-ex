@@ -1,5 +1,6 @@
 package com.surprising.realtime.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -26,8 +27,7 @@ public record RealtimeRouterProperties(
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public RealtimeRouterProperties {
         if (directory == null) directory = io.aeron.CommonContext.getAeronDirectoryName();
-        if (channel == null || channel.isBlank())
-            throw new IllegalArgumentException("router channel is required");
+        Guards.requireNonBlank(channel, "router channel is required");
         if (stream == null) stream = 2101;
         if (nodeStream == null) nodeStream = 2103;
         controlChannels = controlChannels == null ? Map.of() : Map.copyOf(controlChannels);

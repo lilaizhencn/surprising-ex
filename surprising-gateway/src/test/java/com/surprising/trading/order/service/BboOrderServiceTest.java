@@ -6,10 +6,13 @@ import static org.mockito.ArgumentMatchers.any;
 
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.ValidationResult;
+import com.surprising.trading.order.model.OrderDomainModels.ValidationResult;
 import java.util.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;

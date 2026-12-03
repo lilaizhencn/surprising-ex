@@ -2,14 +2,10 @@ package com.surprising.price.mark.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.PerpBookTickerEvent;
-import com.surprising.price.api.model.PerpFundingRateEvent;
-import com.surprising.price.api.model.PerpTradeEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;

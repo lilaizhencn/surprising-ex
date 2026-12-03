@@ -3,12 +3,10 @@ package com.surprising.aeron.service.account;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.ReservationKind;
+import com.surprising.aeron.model.CoreStateModels.*;
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.product.api.ProductLine;
 import java.util.Map;
@@ -129,8 +127,6 @@ class CoreUserStateTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("reservation locks exceed balance");
     }
-
-
 
     /**
      * 在同一条快照序列中先冻结再释放，要求最终用户保持命令前后的总资产一致。

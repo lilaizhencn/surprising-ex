@@ -4,14 +4,13 @@ import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 
 import com.surprising.aeron.client.RealtimeOutbox;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
-import com.surprising.aeron.protocol.export.CommittedCommandResult;
-import com.surprising.aeron.protocol.export.CommittedCommandResult.CancelBatchItem;
-import com.surprising.aeron.protocol.export.CommittedDeliveryPage;
-import com.surprising.aeron.protocol.export.CommittedDeliveryPage.DeliveryCashFlow;
-import com.surprising.aeron.protocol.export.CommittedFundingPage;
-import com.surprising.aeron.protocol.export.CommittedTradingActivity;
-import com.surprising.aeron.protocol.export.LiquidationChange;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult.CancelBatchItem;
+
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedDeliveryPage.DeliveryCashFlow;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
@@ -257,7 +256,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
         try {
             return switch (command.header().messageType()) {
                 case ADJUST_BALANCE -> new BalanceFlowTarget(user,
-                        com.surprising.aeron.model.AssetBalance.normalizeAsset(
+                        com.surprising.aeron.model.CoreStateModels.AssetBalance.normalizeAsset(
                                 TradingCommandCodec.decodeBalanceAdjustment(command.payloadUnsafe()).asset()), null);
                 case TRANSFER_OUT, TRANSFER_IN -> {
                     var transfer = TradingCommandCodec.decodeTransferFunds(command.payloadUnsafe());
@@ -299,7 +298,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
     /** 本次余额或转账命令要比较的用户、资产与可空转账元数据，由辅助解析构造，不另存账户状态。 */
     private record BalanceFlowTarget(long userId, String asset, TransferFundsCommand transfer) {}
 
-    public com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot portfolioSnapshot(long asOf, long maximumMarkAgeMillis) {
+    public com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot portfolioSnapshot(long asOf, long maximumMarkAgeMillis) {
         var pendingUsers = new HashSet<Long>();
         state.pendingTransfers().values().forEach(transfer -> {
             pendingUsers.add(transfer.sourceUserId());

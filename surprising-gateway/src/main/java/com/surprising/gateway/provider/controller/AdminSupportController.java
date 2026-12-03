@@ -1,12 +1,9 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.gateway.provider.exception.SupportTicketNotFoundException;
-import com.surprising.gateway.provider.exception.SupportForbiddenException;
-import com.surprising.gateway.provider.exception.SupportUnauthorizedException;
-import com.surprising.gateway.provider.auth.model.SupportComplianceSummary;
-import com.surprising.gateway.provider.auth.model.SupportTicket;
-import com.surprising.gateway.provider.auth.model.SupportTicketNote;
-import com.surprising.gateway.provider.auth.model.SupportUserSummary;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.service.SupportTicketService;
 import java.time.Instant;
 import java.util.List;

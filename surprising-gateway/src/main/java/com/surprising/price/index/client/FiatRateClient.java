@@ -1,5 +1,6 @@
 package com.surprising.price.index.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.FiatRateSnapshot;
 import java.net.URI;
@@ -35,13 +36,9 @@ public class FiatRateClient {
                 .GET()
                 .build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException("fiat rate http status " + response.statusCode());
-        }
+        Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "fiat rate http status " + response.statusCode());
         JsonNode root = objectMapper.readTree(response.body());
-        if (!"success".equalsIgnoreCase(root.path("result").asString())) {
-            throw new IllegalStateException("fiat provider result=" + root.path("result").asString());
-        }
+        Guards.rejectStateIf(!"success".equalsIgnoreCase(root.path("result").asString()), "fiat provider result=" + root.path("result").asString());
         var rates = new java.util.LinkedHashMap<String, String>();
         for (String currency : root.path("rates").propertyNames()) {
             JsonNode value = root.path("rates").path(currency);

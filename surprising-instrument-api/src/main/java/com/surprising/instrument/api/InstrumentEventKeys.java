@@ -1,6 +1,6 @@
 package com.surprising.instrument.api;
 
-import com.surprising.instrument.api.model.InstrumentEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.product.api.ProductLine;
 
 /**

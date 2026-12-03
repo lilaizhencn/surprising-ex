@@ -1,6 +1,6 @@
 package com.surprising.aeron.client;
 
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;

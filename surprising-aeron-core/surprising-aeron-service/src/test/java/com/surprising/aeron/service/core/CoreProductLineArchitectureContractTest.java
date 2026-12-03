@@ -1,16 +1,15 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
 import com.surprising.aeron.service.product.ProductTradingRules;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import org.junit.jupiter.api.Test;

@@ -2,8 +2,8 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
 import com.surprising.aeron.service.core.index.AdlPositionIndex;
@@ -112,7 +112,7 @@ class RuntimeChangedIndexCommitTest {
         accountBook.applyChangedIndexes();
 
         assertThat(accountBook.onLane(7L, lane -> lane.orderCheckSummary(symbolId, 7, CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreOrderSide.BUY, CoreMarginMode.ISOLATED)).pendingQuantity()).isEqualTo(5);
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, CoreMarginMode.ISOLATED)).pendingQuantity()).isEqualTo(5);
         assertThat(indexes.openInterest.openInterestSteps("1")).isEqualTo(3);
 
         accountBook.clearChangedKeys();

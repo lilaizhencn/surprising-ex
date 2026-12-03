@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.repository;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels.WithdrawalRecord;
 import org.springframework.stereotype.Repository;
 
@@ -7,11 +8,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CustodyWithdrawalFeeRepository {
     private final CustodyWithdrawalFeeJpaRepository jpa;
-
     public CustodyWithdrawalFeeRepository(CustodyWithdrawalFeeJpaRepository jpa) {
         this.jpa = jpa;
     }
-
     public void recognize(WithdrawalRecord withdrawal) {
         int inserted = jpa.insertIfAbsent(withdrawal.withdrawalId(), withdrawal.userId(),
                 withdrawal.assetSymbol(), withdrawal.fees().feeUnits());
@@ -21,9 +20,7 @@ public class CustodyWithdrawalFeeRepository {
                             && withdrawal.assetSymbol().equals(existing.getAssetSymbol())
                             && existing.getFeeUnits() == withdrawal.fees().feeUnits())
                     .orElse(false);
-            if (!matches) {
-                throw new IllegalStateException("confirmed withdrawal platform fee conflicts with its income entry");
-            }
+            Guards.rejectStateIf(!matches, "confirmed withdrawal platform fee conflicts with its income entry");
         }
     }
 }

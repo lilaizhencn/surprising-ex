@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.notification.service;
 
-import com.surprising.gateway.provider.notification.model.NotificationPreference;
+import com.surprising.gateway.provider.notification.model.NotificationModels.NotificationPreference;
 import com.surprising.gateway.provider.notification.repository.NotificationPreferenceRepository;
 import java.time.Instant;
 import org.springframework.stereotype.Service;

@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.announcement;
 
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -9,7 +9,7 @@ import com.surprising.gateway.provider.announcement.repository.*;
 import com.surprising.gateway.provider.announcement.service.AnnouncementService;
 import com.surprising.gateway.provider.announcement.exception.AnnouncementProblem;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+
 import com.surprising.gateway.provider.auth.service.AuthService;
 import java.time.Instant;
 import java.util.List;

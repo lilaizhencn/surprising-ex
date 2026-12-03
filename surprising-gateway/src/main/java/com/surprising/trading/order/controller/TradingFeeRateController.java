@@ -1,7 +1,7 @@
 package com.surprising.trading.order.controller;
 
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
-import com.surprising.trading.api.model.EffectiveTradingFeeResponse;
+import com.surprising.trading.api.model.GatewayTradingModels.EffectiveTradingFeeResponse;
 import com.surprising.trading.order.service.TradingFeeService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;

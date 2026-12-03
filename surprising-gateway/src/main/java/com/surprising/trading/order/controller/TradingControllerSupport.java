@@ -1,14 +1,14 @@
 package com.surprising.trading.order.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.EffectiveTradingFeeResponse;
-import com.surprising.trading.api.model.LeverageSettingRequest;
-import com.surprising.trading.api.model.LeverageSettingResponse;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
-import com.surprising.trading.order.model.ActiveOrderPageQuery;
+import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.repository.ProjectionReadResult;
 import com.surprising.trading.order.service.LeverageService;
 import com.surprising.trading.order.service.TradingFeeService;
@@ -37,9 +37,7 @@ public final class TradingControllerSupport {
                                                            String headerProductLine, String queryProductLine) {
         try {
             String normalized = normalizeOptionalSymbol(instrumentId);
-            if (normalized == null) {
-                throw new IllegalArgumentException("instrumentId is required");
-            }
+            Guards.requireNonNull(normalized, "instrumentId is required");
             return service.effectiveFee(userId, normalized, instrumentChangeId,
                     productLine(queryProductLine, headerProductLine));
         } catch (IllegalArgumentException ex) {
@@ -82,28 +80,24 @@ public final class TradingControllerSupport {
     }
 
     public static ProductLine productLine(String queryValue, String headerValue) {
-        String value = queryValue == null || queryValue.isBlank() ? headerValue : queryValue;
-        if (value == null || value.isBlank()) {
+        String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
+        if (Guards.isBlank(value)) {
             return null;
         }
         return ProductLine.requireExternalCode(value);
     }
 
     public static String normalizeOptionalSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
+        if (Guards.isBlank(instrumentId)) {
             return null;
         }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 
     public static ActiveOrderPageQuery activePage(int limit, String cursor) {
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         return new ActiveOrderPageQuery(limit, AdminCursorPage.decodeIdCursor("core-open:v1:", cursor));
     }
 

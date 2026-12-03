@@ -6,16 +6,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.surprising.account.api.model.AccountType;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.aeron.protocol.CoreBalanceView;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CorePositionView;
-import com.surprising.aeron.protocol.CoreUserStateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.PositionMode;
+import com.surprising.trading.api.model.TradingApiModels.PositionMode;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -62,7 +58,7 @@ class AccountServiceLocalSnapshotTest {
         when(queries.balance(ProductLine.LINEAR_PERPETUAL, 1001, "USDT", null))
                 .thenReturn(java.util.Optional.of(snapshot().balances().getFirst()));
         assertThat(service.position(1001, "1").signedQuantitySteps()).isEqualTo(10);
-        assertThat(service.positionMargin(1001, "1", com.surprising.trading.api.model.MarginMode.CROSS).marginUnits()).isEqualTo(200);
+        assertThat(service.positionMargin(1001, "1", com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS).marginUnits()).isEqualTo(200);
         assertThat(service.productBalance(1001, AccountType.USDT_PERPETUAL, "USDT").availableUnits()).isEqualTo(800);
         when(queries.position(ProductLine.LINEAR_PERPETUAL, 1001, "1", CoreMarginMode.CROSS, CorePositionSide.NET, null))
                 .thenReturn(java.util.Optional.empty());
@@ -108,7 +104,7 @@ class AccountServiceLocalSnapshotTest {
 
         assertThatThrownBy(() -> service.positionMode(ProductLine.LINEAR_DELIVERY, 1001L))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.transfer(new com.surprising.account.api.model.ProductTransferRequest(
+        assertThatThrownBy(() -> service.transfer(new com.surprising.account.api.model.AccountApiModels.ProductTransferRequest(
                 1001L, AccountType.USDT_PERPETUAL, AccountType.FUNDING, "USDT", 1L, "ref", "test")))
                 .isInstanceOf(IllegalArgumentException.class);
     }

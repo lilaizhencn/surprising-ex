@@ -1,23 +1,16 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.CommandSource;
-import com.surprising.aeron.protocol.CoreMarginMode;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
@@ -45,7 +38,7 @@ public final class CoreAcceptFreezeBenchmark {
                             new ApplyMarkPriceCommand(SYMBOL, 1_000, 1, 1_000), ProductLine.LINEAR_PERPETUAL));
             apply(state, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, gatewaySequence++, 2,
                     TradingCommandCodec.encodeBalanceAdjustment(
-                            new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
             for (int index = 0; index < warmup; index++) {
                 apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, gatewaySequence++,
                         10L + index, TradingCommandCodec.encodePlaceOrder(place(1_000_000L + index)));

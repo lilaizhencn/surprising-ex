@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.client;
 
+import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,7 +74,7 @@ public class TelegramOidcClient {
     }
 
     public String authorizationUrl(String state, String nonce, String challenge) {
-        if (!enabled()) throw new IllegalStateException("Telegram login is not configured");
+        Guards.rejectStateIf(!enabled(), "Telegram login is not configured");
         return org.springframework.web.util.UriComponentsBuilder.fromUriString(ISSUER + "/auth")
                 .queryParam("client_id", clientId).queryParam("redirect_uri", redirectUri)
                 .queryParam("response_type", "code").queryParam("scope", "openid profile")
@@ -93,8 +94,7 @@ public class TelegramOidcClient {
                 .headers(headers -> headers.setBasicAuth(clientId, clientSecret))
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
                 .retrieve().body(TokenResponse.class);
-        if (response == null || response.id_token() == null)
-            throw new IllegalArgumentException("invalid Telegram response");
+        Guards.rejectIf(response == null || response.id_token() == null, "invalid Telegram response");
         return validate(decoder.decode(response.id_token()), expectedNonce, Instant.now());
     }
 
@@ -106,8 +106,8 @@ public class TelegramOidcClient {
                 || token.getExpiresAt() == null || !token.getExpiresAt().isAfter(now))
             throw new IllegalArgumentException("invalid Telegram identity");
         String name = token.getClaimAsString("name");
-        if (name == null || name.isBlank()) name = token.getClaimAsString("preferred_username");
-        if (name == null || name.isBlank()) name = "Telegram";
+        if (Guards.isBlank(name)) name = token.getClaimAsString("preferred_username");
+        if (Guards.isBlank(name)) name = "Telegram";
         name = CONTROL_OR_BIDI.matcher(name).replaceAll("").strip();
         if (name.isBlank()) name = "Telegram";
         name = name.substring(0, name.offsetByCodePoints(0, Math.min(name.codePointCount(0, name.length()), 128)));

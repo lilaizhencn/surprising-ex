@@ -1,6 +1,7 @@
 package com.surprising.risk.provider.controller;
 
-import com.surprising.risk.api.model.LiquidationCandidateQueryResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.risk.api.model.RiskApiModels.LiquidationCandidateQueryResponse;
 import com.surprising.risk.provider.service.RiskService;
 import com.surprising.risk.provider.model.RiskRuleModels.RiskRuleResponse;
 import com.surprising.risk.provider.model.RiskRuleModels.RiskRuleUpdateCommand;
@@ -67,7 +68,7 @@ public class AdminRiskController {
     }
 
     private String requireAdmin(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required");
         }
         return adminUserId.trim();

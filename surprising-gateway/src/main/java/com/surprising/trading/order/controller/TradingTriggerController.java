@@ -1,14 +1,12 @@
 package com.surprising.trading.order.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
-import com.surprising.trading.api.model.BatchCancelTriggerOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceTriggerOrderRequest;
-import com.surprising.trading.api.model.CancelOpenTriggerOrdersRequest;
-import com.surprising.trading.api.model.CancelTriggerOrderRequest;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.OrderCommandReceipt;
 import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
-import com.surprising.trading.api.model.TriggerOrderBatchResponse;
-import com.surprising.trading.api.model.TriggerOrderQueryResponse;
+
 import com.surprising.trading.api.model.TriggerOrderResponse;
 import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.trigger.model.OpenTriggerPageQuery;
@@ -102,7 +100,7 @@ public class TradingTriggerController {
             @RequestParam(value = "cursor", required = false) String cursor) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
-            if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+            Guards.rejectIf(userId <= 0, "userId must be positive");
             return triggerOrderService.openOrders(userId, TradingControllerSupport.activeInstrument(instrumentId), activeTriggerPage(limit, cursor));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
@@ -169,7 +167,7 @@ public class TradingTriggerController {
     }
 
     public static OpenTriggerPageQuery activeTriggerPage(int limit, String cursor) {
-        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1, 1000]");
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         return new OpenTriggerPageQuery(limit, AdminCursorPage.decodeIdCursor("trigger:", cursor));
     }
 }

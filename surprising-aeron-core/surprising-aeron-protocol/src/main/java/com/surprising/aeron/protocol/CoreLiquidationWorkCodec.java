@@ -1,5 +1,7 @@
 package com.surprising.aeron.protocol;
 
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.Reader;
 import com.surprising.aeron.protocol.WireCodec.Writer;
 import com.surprising.product.api.ProductLine;

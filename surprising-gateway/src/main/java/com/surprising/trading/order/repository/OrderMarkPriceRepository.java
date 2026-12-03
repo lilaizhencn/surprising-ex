@@ -7,16 +7,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class OrderMarkPriceRepository {
-
     private final LatestMarkPriceCache cache;
+    public OrderMarkPriceRepository(LatestMarkPriceCache cache) { this.cache = cache; }
 
-    public OrderMarkPriceRepository(LatestMarkPriceCache cache) {
-        this.cache = cache;
-    }
     public OptionalLong latestMarkPriceTicks(String instrumentId, long instrumentChangeId, long maxAgeMs) {
-        var event = cache.fresh(instrumentId, Duration.ofMillis(Math.max(1L, maxAgeMs)))
-                .filter(value -> value.instrumentChangeId() == instrumentChangeId)
-                .filter(value -> value.markPriceTicks() > 0);
-        return event.isPresent() ? OptionalLong.of(event.orElseThrow().markPriceTicks()) : OptionalLong.empty();
+        return cache.fresh(instrumentId, Duration.ofMillis(Math.max(1L, maxAgeMs)))
+                .filter(v -> v.instrumentChangeId() == instrumentChangeId && v.markPriceTicks() > 0)
+                .map(v -> OptionalLong.of(v.markPriceTicks())).orElseGet(OptionalLong::empty);
     }
 }

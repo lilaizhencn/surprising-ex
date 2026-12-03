@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.sun.net.httpserver.HttpServer;
 import com.surprising.gateway.provider.auth.client.*;
 import com.surprising.gateway.provider.auth.model.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

@@ -1,7 +1,7 @@
 package com.surprising.funding.provider.repository;
 
 import static org.assertj.core.api.Assertions.*;
-import com.surprising.funding.api.model.FundingRateResponse;
+import com.surprising.funding.api.model.FundingApiModels.FundingRateResponse;
 import com.surprising.funding.provider.model.FundingPageQuery;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.funding.provider.config.FundingProperties;

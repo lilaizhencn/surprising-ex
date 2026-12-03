@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.websocket.C2cChatRealtime;
 import com.surprising.websocket.provider.session.ClientConnection;
 import com.surprising.websocket.provider.session.WsCloseStatus;
@@ -31,17 +32,14 @@ public final class WebSocketSessionAuthorization {
             return;
         }
         try {
-            if (connection.authorizationExpired(System.currentTimeMillis()))
-                throw new IllegalArgumentException("websocket authorization expired");
+            Guards.rejectIf(connection.authorizationExpired(System.currentTimeMillis()), "websocket authorization expired");
             if (apiKey == null) {
                 var principal = authenticator.principal(token, connection.clientIp());
-                if (!Objects.equals(connection.authenticatedUserId(), principal.operatingUserId()))
-                    throw new IllegalArgumentException("websocket identity mismatch");
+                Guards.rejectIf(!Objects.equals(connection.authenticatedUserId(), principal.operatingUserId()), "websocket identity mismatch");
                 connection.renewAuthorization(token, principal.expiresAt());
             } else {
                 long user = authenticator.apiKeyUser(apiKey, connection.clientIp());
-                if (!Objects.equals(connection.authenticatedUserId(), user))
-                    throw new IllegalArgumentException("websocket identity mismatch");
+                Guards.rejectIf(!Objects.equals(connection.authenticatedUserId(), user), "websocket identity mismatch");
                 connection.renewApiKeyAuthorization(apiKey);
             }
         } catch (RuntimeException failure) {

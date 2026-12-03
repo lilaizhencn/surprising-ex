@@ -1,18 +1,14 @@
 package com.surprising.gateway.provider.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.nio.charset.StandardCharsets;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
@@ -79,7 +75,7 @@ public class CustodyWalletClient {
     }
 
     private List<Map<String, Object>> ownedHistory(long userId, List<Map<String, Object>> rows) {
-        if (rows == null) throw new IllegalStateException("custody wallet history is unavailable");
+        Guards.rejectStateIf(rows == null, "custody wallet history is unavailable");
         String owner = subject(userId);
         // Custody's search parameter is a fuzzy tenant search, not a user ownership boundary.
         return rows.stream().filter(row -> row != null && owner.equals(row.get("subject"))).toList();
@@ -105,12 +101,8 @@ public class CustodyWalletClient {
                                                                      String asset,
                                                                      int limit,
                                                                      long offset) {
-        if (externalReference == null || externalReference.isBlank()) {
-            throw new IllegalArgumentException("externalReference is required");
-        }
-        if (offset < 0L) {
-            throw new IllegalArgumentException("offset must not be negative");
-        }
+        Guards.requireNonBlank(externalReference, "externalReference is required");
+        Guards.rejectIf(offset < 0L, "offset must not be negative");
         String query = query(Map.of(
                 "chain", optional(chain),
                 "assetSymbol", optional(asset),
@@ -131,9 +123,7 @@ public class CustodyWalletClient {
     }
 
     public String subject(long userId) {
-        if (userId <= 0L) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0L, "userId must be positive");
         return "user:" + userId;
     }
 
@@ -235,9 +225,9 @@ public class CustodyWalletClient {
     }
 
     private void ensureConfigured(GatewayProperties.CustodyWallet wallet) {
-        if (!wallet.isEnabled() || wallet.getBaseUrl() == null || wallet.getBaseUrl().isBlank()
-                || wallet.getApiKey() == null || wallet.getApiKey().isBlank()
-                || wallet.getApiSecret() == null || wallet.getApiSecret().isBlank()) {
+        if (!wallet.isEnabled() || Guards.isBlank(wallet.getBaseUrl())
+                || Guards.isBlank(wallet.getApiKey())
+                || Guards.isBlank(wallet.getApiSecret())) {
             throw new IllegalStateException("custody wallet integration is not configured");
         }
     }
@@ -251,7 +241,7 @@ public class CustodyWalletClient {
     private String query(Map<String, String> values) {
         StringBuilder result = new StringBuilder("?");
         values.forEach((key, value) -> {
-            if (value != null && !value.isBlank()) {
+            if (Guards.hasText(value)) {
                 if (result.length() > 1) result.append('&');
                 result.append(java.net.URLEncoder.encode(key, StandardCharsets.UTF_8))
                         .append('=')
@@ -266,7 +256,7 @@ public class CustodyWalletClient {
     }
 
     private String requireText(String value, String field) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " is required");
+        Guards.requireNonBlank(value, field + " is required");
         return value.trim().toUpperCase(Locale.ROOT);
     }
 

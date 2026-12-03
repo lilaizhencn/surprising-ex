@@ -3,6 +3,7 @@ package com.surprising.realtime.api;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 
 import org.junit.jupiter.api.*;

@@ -1,7 +1,8 @@
 package com.surprising.realtime.provider.export;
 
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.export.CommittedFundingPage;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedFundingPage;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import java.util.List;

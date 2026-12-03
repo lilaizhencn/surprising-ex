@@ -2,9 +2,8 @@ package com.surprising.candlestick.provider.aggregation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.candlestick.api.model.CandlePeriod;
-import com.surprising.candlestick.api.model.TradeEvent;
-import com.surprising.candlestick.api.model.TradeSide;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;

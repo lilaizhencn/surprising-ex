@@ -7,11 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.surprising.marketmaker.provider.config.MarketMakerBusinessSettings;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition;
+import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition;
 import com.surprising.marketmaker.provider.service.MarketMakerBusinessSettingsService;
 import com.surprising.marketmaker.provider.service.MarketMakerService;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import jakarta.validation.Validation;
 import java.time.Duration;
 import java.util.List;

@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.notification.service;
 
-import com.surprising.gateway.provider.notification.model.UserDeviceToken;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.notification.model.NotificationModels.UserDeviceToken;
 import com.surprising.gateway.provider.notification.repository.UserDeviceTokenRepository;
 import java.time.Instant;
 import java.util.List;
@@ -19,15 +20,13 @@ public class DeviceRegistrationService {
 
     @Transactional
     public void registerDevice(long userId, String deviceToken, String platform, String deviceName, String locale) {
-        if (deviceToken == null || deviceToken.isBlank()) {
-            throw new IllegalArgumentException("deviceToken cannot be empty");
-        }
+        Guards.requireNonBlank(deviceToken, "deviceToken cannot be empty");
         repository.upsertToken(userId, deviceToken.trim(), platform, deviceName, locale, Instant.now());
     }
 
     @Transactional
     public boolean unregisterDevice(long userId, String deviceToken) {
-        if (deviceToken == null || deviceToken.isBlank()) {
+        if (Guards.isBlank(deviceToken)) {
             return false;
         }
         return repository.unregisterToken(userId, deviceToken.trim(), Instant.now());

@@ -1,6 +1,6 @@
 package com.surprising.price.index.service;
 
-import com.surprising.price.api.model.ExchangeRateResponse;
+import com.surprising.price.api.model.PriceApiModels.ExchangeRateResponse;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;

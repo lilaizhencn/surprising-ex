@@ -1,6 +1,6 @@
 package com.surprising.instrument.api.math;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import java.math.BigInteger;
 
 /**

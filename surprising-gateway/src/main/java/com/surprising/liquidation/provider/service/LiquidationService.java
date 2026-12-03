@@ -1,6 +1,7 @@
 package com.surprising.liquidation.provider.service;
 
-import com.surprising.aeron.protocol.CoreLiquidationActionView;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView;
 import com.surprising.aeron.client.AeronLifecycleRetry;
 import com.surprising.liquidation.api.model.LiquidationOrderQueryResponse;
 import com.surprising.liquidation.api.model.LiquidationOrderResponse;
@@ -8,9 +9,8 @@ import com.surprising.liquidation.api.model.LiquidationOrderStatus;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.liquidation.provider.model.CoreLiquidationProjection;
 import com.surprising.liquidation.provider.repository.CoreLiquidationProjectionRepository;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Service;
@@ -88,26 +88,16 @@ public class LiquidationService {
         }
     }
 
-    private void validateWork(com.surprising.aeron.protocol.CoreLiquidationWorkView work, long requestedCursor) {
-        if (work.productLine() != properties.getProductLine()) {
-            throw new IllegalStateException("Core liquidation work ProductLine mismatch");
-        }
-        if (!work.resolutions().isEmpty()) {
-            throw new IllegalStateException("Core liquidation execution query returned resolution work");
-        }
-        if (!work.complete() && work.nextCursorLiquidationId() == requestedCursor) {
-            throw new IllegalStateException("Core liquidation work cursor did not advance");
-        }
+    private void validateWork(com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationWorkView work, long requestedCursor) {
+        Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core liquidation work ProductLine mismatch");
+        Guards.rejectStateIf(!work.resolutions().isEmpty(), "Core liquidation execution query returned resolution work");
+        Guards.rejectStateIf(!work.complete() && work.nextCursorLiquidationId() == requestedCursor, "Core liquidation work cursor did not advance");
         long expectedCursor = work.actions().isEmpty()
                 ? requestedCursor : work.actions().getLast().liquidationId();
-        if (work.nextCursorLiquidationId() != expectedCursor) {
-            throw new IllegalStateException("Core liquidation work cursor gap");
-        }
+        Guards.rejectStateIf(work.nextCursorLiquidationId() != expectedCursor, "Core liquidation work cursor gap");
         for (CoreLiquidationActionView action : work.actions()) {
             boolean ordered = "ORDERED".equals(action.status());
-            if (!ordered && !"PLANNED".equals(action.status()) || ordered != (action.cursorOrderId() > 0)) {
-                throw new IllegalStateException("Core liquidation work status/cursor mismatch");
-            }
+            Guards.rejectStateIf(!ordered && !"PLANNED".equals(action.status()) || ordered != (action.cursorOrderId() > 0), "Core liquidation work status/cursor mismatch");
         }
     }
 
@@ -161,7 +151,7 @@ public class LiquidationService {
     }
 
     private static int normalizeLimit(int limit) {
-        if (limit < 1 || limit > 1_000) throw new IllegalArgumentException("limit must be in [1,1000]");
+        Guards.rejectIf(limit < 1 || limit > 1_000, "limit must be in [1,1000]");
         return limit;
     }
 

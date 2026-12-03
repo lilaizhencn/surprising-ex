@@ -1,15 +1,14 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 
-import com.surprising.gateway.provider.auth.model.AuthChallenge;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthChallenge;
 import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -92,15 +91,11 @@ public class PasswordResetService {
     }
 
     private String normalizeIdentifier(String identifier) {
-        if (identifier == null || identifier.isBlank()) {
-            throw new IllegalArgumentException("email or phone is required");
-        }
+        Guards.requireNonBlank(identifier, "email or phone is required");
         String normalized = identifier.trim();
         if (normalized.contains("@")) {
             normalized = normalized.toLowerCase(Locale.ROOT);
-            if (normalized.length() > 254 || !normalized.contains("@")) {
-                throw new IllegalArgumentException("invalid email");
-            }
+            Guards.rejectIf(normalized.length() > 254 || !normalized.contains("@"), "invalid email");
             return normalized;
         }
         if (!normalized.matches("\\+[1-9]\\d{7,14}")) {
@@ -116,9 +111,7 @@ public class PasswordResetService {
     }
 
     private void validatePassword(String password) {
-        if (password == null || password.length() < 8 || password.length() > 128) {
-            throw new IllegalArgumentException("password length must be 8-128");
-        }
+        Guards.rejectIf(password == null || password.length() < 8 || password.length() > 128, "password length must be 8-128");
     }
 
     public record ResetResult(boolean accepted) {

@@ -1,17 +1,14 @@
 package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.model.CoreAlgoOrderState;
-import com.surprising.aeron.model.CoreCancelAllAfterKey;
-import com.surprising.aeron.model.CoreCancelAllAfterState;
-import com.surprising.aeron.model.CoreLeverageKey;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskStatus;
+
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.model.RiskLaneProgress;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.product.api.ProductLine;
 import java.util.Collections;
@@ -249,12 +246,12 @@ public record TradingRuntimeSnapshot(
      * @param revision 该测试订单的正数修订号
      */
     public record OrderSnapshot(ProductLine productLine, long userId, int symbolId,
-                                com.surprising.aeron.protocol.CoreOrderSide side, long priceTicks,
+                                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, long priceTicks,
                                 long quantitySteps, long executedQuantitySteps, long remainingQuantitySteps,
-                                boolean reduceOnly, com.surprising.aeron.protocol.CoreMarginMode marginMode,
-                                com.surprising.aeron.protocol.CorePositionSide positionSide,
-                                com.surprising.aeron.protocol.CoreOrderType orderType,
-                                com.surprising.aeron.protocol.CoreTimeInForce timeInForce,
+                                boolean reduceOnly, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode marginMode,
+                                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide positionSide,
+                                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType,
+                                com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce,
                                 boolean postOnly, String clientOrderId, UUID commandId,
                                 long makerFeeRatePpm, long takerFeeRatePpm,
                                 long cumulativeFeeUnits,
@@ -286,7 +283,7 @@ public record TradingRuntimeSnapshot(
      * @param orderQuantitySteps 本笔预留对应的原订单数量
      */
     public record ReservationSnapshot(long userId, int symbolId,
-                                      com.surprising.aeron.protocol.ReservationKind kind, int assetId,
+                                      com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind kind, int assetId,
                                       long totalReservedUnits, long releasedUnits, long consumedUnits,
                                       long orderQuantitySteps) {
         /**

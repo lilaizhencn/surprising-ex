@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.order.model.OrderBusinessSettings;
+import com.surprising.trading.order.model.OrderDomainModels.OrderBusinessSettings;
 import com.surprising.trading.order.service.OrderBusinessSettingsService;
 import java.util.List;
 import org.junit.jupiter.api.Test;

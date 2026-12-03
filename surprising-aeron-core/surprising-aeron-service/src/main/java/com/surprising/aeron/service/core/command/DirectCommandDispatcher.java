@@ -8,7 +8,7 @@ import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.service.risk.RiskMarginCalculator;
 import com.surprising.aeron.service.funding.FundingSettlementService;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.UpsertFeePolicyCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.UpsertFeePolicyCommand;
 import com.surprising.aeron.service.adl.AdlService;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.instrument.command.InstrumentConfigurationCommands;

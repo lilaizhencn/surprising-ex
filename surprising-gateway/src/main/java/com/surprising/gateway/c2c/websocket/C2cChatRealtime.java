@@ -1,5 +1,6 @@
 package com.surprising.gateway.c2c.websocket;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.service.C2cAccessService;
 import com.surprising.gateway.c2c.service.C2cConversationService;
@@ -40,13 +41,13 @@ public class C2cChatRealtime {
     private final int capacity;
     public C2cChatRealtime(ObjectMapper json,C2cAccessService access,C2cConversationService conversations,C2cMessageService messages,
             @Value("${surprising.c2c.chat.max-connections:256}") int capacity) {
-        if(capacity<1 || capacity>10000) throw new IllegalArgumentException("C2C 连接容量无效");
+        Guards.rejectIf(capacity<1 || capacity>10000, "C2C 连接容量无效");
         this.json=json;this.access=access;this.conversations=conversations;this.messages=messages;this.capacity=capacity;
     }
 
     public void handle(ClientConnection connection,Command command) {
         long user=requireUser(connection);
-        if(command.id()!=null && command.id().length()>80) throw new IllegalArgumentException("聊天请求号无效");
+        Guards.rejectIf(command.id()!=null && command.id().length()>80, "聊天请求号无效");
         Subscription subscription;
         synchronized(subscriptions) {
             subscription=subscriptions.get(connection.id());
@@ -58,7 +59,7 @@ public class C2cChatRealtime {
         subscription.lock.lock();
         try {
             if(System.nanoTime()-subscription.rateWindow>60_000_000_000L) {subscription.commands=0;subscription.rateWindow=System.nanoTime();}
-            if(++subscription.commands>120) throw new IllegalArgumentException("聊天请求过于频繁");
+            Guards.rejectIf(++subscription.commands>120, "聊天请求过于频繁");
             switch(command.op()) {
                 case "c2c.watch" -> {
                     UUID id=UUID.fromString(command.conversationId());conversations.get(user,id,false);

@@ -1,128 +1,89 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels;
+import com.surprising.gateway.provider.model.CustodyWithdrawalModels.WithdrawalRecord;
 import com.surprising.gateway.provider.service.CustodyWithdrawalService.WithdrawalRequest;
 import com.surprising.gateway.provider.service.CustodyWithdrawalService.WithdrawalResponse;
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.support.Sha256Digests;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.math.BigDecimal;
+import java.util.*;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * 托管提现请求参数校验、规范化哈希、载荷序列化及响应组装辅助。
- */
 final class CustodyWithdrawalPayloadSupport {
+    private static final Set<String> TERMINAL_STATUSES = Set.of("SUBMITTED", "COMPLETED", "REFUNDED", "REJECTED");
+    private CustodyWithdrawalPayloadSupport() {}
 
-    private CustodyWithdrawalPayloadSupport() {
+    static String rejectionEvidence(ObjectMapper mapper, CustodyWalletClient.CustodyWalletRejectedException ex) {
+        return json(mapper, Map.of("kind", "SUBMISSION_REFUSAL", "receipt", mapper.readValue(ex.responseBody(), Map.class)));
     }
 
-    static String rejectionEvidence(ObjectMapper objectMapper, CustodyWalletClient.CustodyWalletRejectedException ex) {
-        return json(objectMapper, Map.of("kind", "SUBMISSION_REFUSAL",
-                "receipt", objectMapper.readValue(ex.responseBody(), Map.class)));
+    static Map<String, Object> withdrawalPayload(WithdrawalRecord record) { return CustodyWithdrawalModels.custodyRequest(record); }
+
+    static String payload(ObjectMapper mapper, WithdrawalRequest r, String externalReference) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("custodyAddressId", r.custodyAddressId()); p.put("chain", r.chain()); p.put("assetSymbol", r.assetSymbol());
+        p.put("toAddress", r.toAddress()); p.put("amount", r.amount()); p.put("externalReference", externalReference);
+        if (Guards.hasText(r.externalReference())) p.put("clientExternalReference", r.externalReference().trim());
+        p.put("confirmed", true);
+        return json(mapper, p);
     }
 
-    static Map<String, Object> withdrawalPayload(CustodyWithdrawalModels.WithdrawalRecord record) {
-        return CustodyWithdrawalModels.custodyRequest(record);
+    static String canonical(ObjectMapper mapper, WithdrawalRequest r) {
+        return json(mapper, List.of(
+                r.chain().trim().toUpperCase(Locale.ROOT), r.assetSymbol().trim().toUpperCase(Locale.ROOT), r.toAddress().trim(),
+                new BigDecimal(r.amount().trim()).stripTrailingZeros().toPlainString(),
+                r.externalReference() == null ? "" : r.externalReference().trim(),
+                r.custodyAddressId() == null ? "" : r.custodyAddressId().toString(),
+                r.networkRevision() == null ? "" : r.networkRevision().toString()));
     }
 
-    static String payload(ObjectMapper objectMapper, WithdrawalRequest request, String externalReference) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("custodyAddressId", request.custodyAddressId());
-        payload.put("chain", request.chain());
-        payload.put("assetSymbol", request.assetSymbol());
-        payload.put("toAddress", request.toAddress());
-        payload.put("amount", request.amount());
-        payload.put("externalReference", externalReference);
-        if (request.externalReference() != null && !request.externalReference().isBlank()) {
-            payload.put("clientExternalReference", request.externalReference().trim());
-        }
-        payload.put("confirmed", true);
-        return json(objectMapper, payload);
-    }
-
-    static String canonical(ObjectMapper objectMapper, WithdrawalRequest request) {
-        return json(objectMapper, List.of(
-                request.chain().trim().toUpperCase(Locale.ROOT),
-                request.assetSymbol().trim().toUpperCase(Locale.ROOT),
-                request.toAddress().trim(),
-                new BigDecimal(request.amount().trim()).stripTrailingZeros().toPlainString(),
-                request.externalReference() == null ? "" : request.externalReference().trim(),
-                request.custodyAddressId() == null ? "" : request.custodyAddressId().toString(),
-                request.networkRevision() == null ? "" : request.networkRevision().toString()));
-    }
-
-    static String json(ObjectMapper objectMapper, Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JacksonException ex) {
-            throw new IllegalStateException("withdrawal payload cannot be serialized", ex);
-        }
+    static String json(ObjectMapper mapper, Object value) {
+        try { return mapper.writeValueAsString(value); }
+        catch (JacksonException ex) { throw new IllegalStateException("withdrawal payload cannot be serialized", ex); }
     }
 
     static String stringValue(Object value, String fallback) {
         return value == null || String.valueOf(value).isBlank() ? fallback : String.valueOf(value);
     }
 
-    static boolean matchesPayload(CustodyWithdrawalModels.WithdrawalRecord record, Map<String, Object> payload) {
-        if (payload == null) return false;
+    static boolean matchesPayload(WithdrawalRecord r, Map<String, Object> p) {
+        if (p == null) return false;
         try {
-            return record.fundingSource().equals(payload.get("fundingSource"))
-                    && ("user:" + record.userId()).equals(payload.get("subject"))
-                    && record.chain().equalsIgnoreCase(String.valueOf(payload.get("chain")))
-                    && record.assetSymbol().equalsIgnoreCase(
-                            stringValue(payload.get("assetSymbol"), stringValue(payload.get("asset"), "")))
-                    && record.toAddress().equals(payload.get("toAddress"))
-                    && new BigDecimal(String.valueOf(payload.get("amount")))
-                            .compareTo(new BigDecimal(record.fees().receivedAmount())) == 0;
-        } catch (NumberFormatException invalid) {
-            return false;
-        }
+            return r.fundingSource().equals(p.get("fundingSource"))
+                    && ("user:" + r.userId()).equals(p.get("subject"))
+                    && r.chain().equalsIgnoreCase(String.valueOf(p.get("chain")))
+                    && r.assetSymbol().equalsIgnoreCase(stringValue(p.get("assetSymbol"), stringValue(p.get("asset"), "")))
+                    && r.toAddress().equals(p.get("toAddress"))
+                    && new BigDecimal(String.valueOf(p.get("amount"))).compareTo(new BigDecimal(r.fees().receivedAmount())) == 0;
+        } catch (NumberFormatException ex) { return false; }
     }
 
-    static boolean terminal(String status) {
-        return "SUBMITTED".equals(status) || "COMPLETED".equals(status)
-                || "REFUNDED".equals(status) || "REJECTED".equals(status);
-    }
+    static boolean terminal(String status) { return TERMINAL_STATUSES.contains(status); }
 
-    static void validateInput(long userId, String idempotencyKey, WithdrawalRequest request) {
-        if (userId <= 0L || idempotencyKey == null || !idempotencyKey.matches("[A-Za-z0-9._:-]{8,128}")
-                || request == null || request.custodyAddressId() != null || request.chain() == null
-                || request.chain().isBlank() || request.assetSymbol() == null || request.assetSymbol().isBlank()
-                || request.toAddress() == null || request.toAddress().isBlank() || request.amount() == null
-                || request.amount().isBlank() || request.chain().length() > 32 || request.assetSymbol().length() > 32
-                || request.toAddress().length() > 160 || request.amount().length() > 120
-                || (request.externalReference() != null && request.externalReference().length() > 160)) {
+    static void validateInput(long userId, String key, WithdrawalRequest r) {
+        if (userId <= 0L || key == null || !key.matches("[A-Za-z0-9._:-]{8,128}") || r == null || r.custodyAddressId() != null
+                || invalidText(r.chain(), 32) || invalidText(r.assetSymbol(), 32)
+                || invalidText(r.toAddress(), 160) || invalidText(r.amount(), 120)
+                || (r.externalReference() != null && r.externalReference().length() > 160))
             throw new IllegalArgumentException("withdrawal request is invalid");
-        }
     }
 
-    static String sha256(String value) {
-        return Sha256Digests.hex(value);
+    private static boolean invalidText(String v, int maxLen) { return Guards.isBlank(v) || v.length() > maxLen; }
+
+    static String sha256(String value) { return Sha256Digests.hex(value); }
+
+    static String message(Throwable t) { return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage(); }
+
+    static String custodyIdempotencyKey(WithdrawalRecord r) {
+        return Guards.hasText(r.externalReference())
+                ? r.externalReference() : "custody-wallet-idempotency:" + sha256(r.userId() + ":" + r.idempotencyKey());
     }
 
-    static String message(Throwable throwable) {
-        return throwable.getMessage() == null ? throwable.getClass().getSimpleName() : throwable.getMessage();
-    }
-
-    static String custodyIdempotencyKey(CustodyWithdrawalModels.WithdrawalRecord record) {
-        if (record.externalReference() != null && !record.externalReference().isBlank()) {
-            return record.externalReference();
-        }
-        return "custody-wallet-idempotency:" + sha256(record.userId() + ":" + record.idempotencyKey());
-    }
-
-    static WithdrawalResponse response(CustodyWithdrawalModels.WithdrawalRecord record) {
-        return new WithdrawalResponse(
-                record.withdrawalId(), record.status(), record.walletWithdrawalId(),
-                record.usdtValue(), record.createdAt(), record.updatedAt(),
-                record.amount(), record.fees().fee(), record.fees().receivedAmount(),
-                record.fees().networkRevision());
+    static WithdrawalResponse response(WithdrawalRecord r) {
+        return new WithdrawalResponse(r.withdrawalId(), r.status(), r.walletWithdrawalId(), r.usdtValue(),
+                r.createdAt(), r.updatedAt(), r.amount(), r.fees().fee(), r.fees().receivedAmount(), r.fees().networkRevision());
     }
 }

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayPermissionRepository;
 import com.surprising.gateway.provider.auth.repository.LoginSessionRepository;
@@ -10,15 +11,8 @@ import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRoleRepository;
 
 import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.UserQueryFilter;
-import com.surprising.gateway.provider.auth.model.CreatedAtPageQuery;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.AdminPermissionResponse;
-import com.surprising.gateway.provider.auth.model.AdminSessionResponse;
-import com.surprising.gateway.provider.auth.model.AdminRoleResponse;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.LoginLogResponse;
 import com.surprising.gateway.provider.auth.repository.GatewayPermissionRepository.PermissionRecord;
 import com.surprising.gateway.provider.auth.repository.GatewayRoleRepository.RoleRecord;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository.UserCredential;
@@ -26,7 +20,6 @@ import com.surprising.gateway.provider.auth.repository.GatewayUserRepository.Use
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -196,9 +189,7 @@ public class AuthPersistenceService {
         List<String> normalizedPermissions = permissionCodes;
         Map<String, PermissionRecord> permissions = permissionRepository.findByCodes(normalizedPermissions);
         for (String permissionCode : normalizedPermissions) {
-            if (!permissions.containsKey(permissionCode)) {
-                throw new IllegalArgumentException("unknown permission: " + permissionCode);
-            }
+            Guards.rejectIf(!permissions.containsKey(permissionCode), "unknown permission: " + permissionCode);
         }
         rolePermissionRepository.replace(
                 role.roleId(),
@@ -334,10 +325,6 @@ public class AuthPersistenceService {
                 user.statusReason(),
                 user.frozenUntil());
     }
-
-
-
-
 
     private String roleName(String roleCode) {
         return roleCode.replace('_', ' ');

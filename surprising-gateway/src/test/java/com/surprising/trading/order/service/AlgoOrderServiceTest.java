@@ -6,12 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AlgoOrderType;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.PlaceAlgoOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
 import org.junit.jupiter.api.Test;
 
@@ -36,11 +32,11 @@ class AlgoOrderServiceTest {
         var receipts = mock(com.surprising.trading.order.repository.AeronOrderProjectionRepository.class);
         var service = new AlgoOrderService(properties,mock(OrderService.class),store,projection,receipts);
         var command = StableOrderIdentity.algoCommandId(ProductLine.SPOT,7,"original");
-        var pending = new com.surprising.trading.api.model.OrderCommandReceipt(command,"RESULT_UNKNOWN","RESULT_UNKNOWN","",null,java.util.List.of(),null,null);
+        var pending = new com.surprising.trading.api.model.TradingApiModels.OrderCommandReceipt(command,"RESULT_UNKNOWN","RESULT_UNKNOWN","",null,java.util.List.of(),null,null);
         org.mockito.Mockito.when(receipts.algoSubmission(ProductLine.SPOT,7,command)).thenReturn(pending);
         org.assertj.core.api.Assertions.assertThat(service.submission(7,"original").outcome()).isEqualTo("RESULT_UNKNOWN");
         org.mockito.Mockito.verifyNoInteractions(store);
-        var parent = mock(com.surprising.aeron.protocol.CoreAlgoOrderView.class);
+        var parent = mock(com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView.class);
         org.mockito.Mockito.when(parent.algoOrderId()).thenReturn(StableOrderIdentity.algoOrderId(ProductLine.SPOT,7,"original"));
         org.mockito.Mockito.when(projection.byClient(ProductLine.SPOT,7,"original")).thenReturn(parent);
         var recovered = service.submission(7,"original");
@@ -114,14 +110,14 @@ class AlgoOrderServiceTest {
         properties.getKafka().setProductLine(ProductLine.SPOT);
         var store = mock(AeronAlgoOrderStore.class);
         org.mockito.Mockito.when(store.create(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(mock(com.surprising.aeron.protocol.CoreAlgoOrderView.class));
+                .thenReturn(mock(com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView.class));
         var service = new AlgoOrderService(properties, mock(OrderService.class), store,
                 mock(com.surprising.trading.order.repository.AlgoOrderProjectionRepository.class),
                 mock(com.surprising.trading.order.repository.AeronOrderProjectionRepository.class));
         service.place(new PlaceAlgoOrderRequest(1001, "ice-post", "1", AlgoOrderType.ICEBERG,
                 OrderSide.BUY, 100, 100, 10, 0, 20, MarginMode.CROSS, PositionSide.NET,
                 false, true, TimeInForce.GTC, null));
-        var captured = org.mockito.ArgumentCaptor.forClass(com.surprising.trading.order.model.AlgoOrderRecord.class);
+        var captured = org.mockito.ArgumentCaptor.forClass(com.surprising.trading.order.model.OrderDomainModels.AlgoOrderRecord.class);
         org.mockito.Mockito.verify(store).create(captured.capture());
         org.assertj.core.api.Assertions.assertThat(captured.getValue().timeInForce()).isEqualTo(TimeInForce.GTX);
         org.assertj.core.api.Assertions.assertThat(captured.getValue().postOnly()).isTrue();

@@ -2,7 +2,6 @@ package com.surprising.affiliate.controller;
 
 import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.service.AffiliateService;
-import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.model.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -15,21 +14,12 @@ public class AffiliateController {
   private final AffiliateService service;
   private final com.surprising.affiliate.service.AffiliateQueryService queries;
 
-  @org.springframework.beans.factory.annotation.Autowired
   public AffiliateController(
     AffiliateService service,
     com.surprising.affiliate.service.AffiliateQueryService queries
   ) {
     this.service = service;
     this.queries = queries;
-  }
-
-  public AffiliateController(
-    AuthService auth,
-    AffiliateService service,
-    com.surprising.affiliate.service.AffiliateQueryService queries
-  ) {
-    this(service, queries);
   }
 
   @GetMapping("/preview")

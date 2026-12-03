@@ -1,7 +1,7 @@
 package com.surprising.marketmaker.provider.consumer;
 
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.price.api.model.MarkPriceEvent;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
 import java.util.Map;

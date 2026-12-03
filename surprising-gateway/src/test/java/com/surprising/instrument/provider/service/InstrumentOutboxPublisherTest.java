@@ -8,12 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.instrument.api.model.ContractSettlementMethod;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.DeliverySettlementEvent;
-import com.surprising.instrument.api.model.InstrumentStatus;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.provider.config.InstrumentProperties;
-import com.surprising.instrument.provider.model.InstrumentOutboxRecord;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentOutboxRecord;
 import com.surprising.instrument.provider.repository.InstrumentOutboxRepository;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;

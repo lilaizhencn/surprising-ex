@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.UserQueryFilter;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayPermissionRepository;

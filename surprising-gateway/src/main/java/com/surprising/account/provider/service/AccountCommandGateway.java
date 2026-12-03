@@ -1,37 +1,23 @@
 package com.surprising.account.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.provider.exception.AccountStateUnavailableException;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
-import com.surprising.account.api.model.BalanceResponse;
-import com.surprising.account.api.model.PositionMarginAdjustmentRequest;
-import com.surprising.account.api.model.PositionMarginAdjustmentResponse;
-import com.surprising.account.api.model.PositionModeResponse;
-import com.surprising.account.api.model.PositionModeUpdateRequest;
-import com.surprising.account.api.model.ProductBalanceAdjustmentRequest;
-import com.surprising.account.api.model.ProductBalanceResponse;
-import com.surprising.account.api.model.ProductTransferRequest;
-import com.surprising.account.api.model.ProductTransferResponse;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.account.provider.repository.BalanceAdjustmentRepository;
-import com.surprising.aeron.protocol.AdjustPositionMarginCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreUserStateView;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.UpdatePositionModeCommand;
-import com.surprising.aeron.protocol.TransferFundsCommand;
-import com.surprising.aeron.protocol.CompleteTransferCommand;
+
 import com.surprising.aeron.protocol.CorePendingTransferCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionMode;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
@@ -104,7 +90,7 @@ public class AccountCommandGateway {
     public java.util.List<ProductTransferOperationRequest> pendingTransfers(int limit) {
         CoreResponse response = aeron.query(CoreMessageType.PENDING_TRANSFER_QUERY, UUID.randomUUID(),
                 CorePendingTransferCodec.encodeQuery(limit));
-        if (response.status() != com.surprising.aeron.protocol.ResponseStatus.OK) {
+        if (response.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK) {
             throw new AccountStateUnavailableException("Aeron pending transfer query failed: " + response.resultCode());
         }
         return CorePendingTransferCodec.decode(response.data()).stream().map(value ->
@@ -177,19 +163,19 @@ public class AccountCommandGateway {
     }
 
     private static String adjustmentAsset(String asset) {
-        if (asset == null || asset.isBlank()) throw new IllegalArgumentException("asset is required");
+        Guards.requireNonBlank(asset, "asset is required");
         return asset.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     private static Long adminId(String value) {
         if (value == null) return null;
         long id = Long.parseLong(value.trim());
-        if (id <= 0) throw new IllegalArgumentException("admin userId must be positive");
+        Guards.rejectIf(id <= 0, "admin userId must be positive");
         return id;
     }
 
     private UUID commandId(String operation, long userId, String referenceId) {
-        if (referenceId == null || referenceId.isBlank()) throw new IllegalArgumentException("referenceId is required");
+        Guards.requireNonBlank(referenceId, "referenceId is required");
         String identity = properties.getProductLine() + ":" + userId + ":" + operation + ":"
                 + referenceId.trim();
         return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
@@ -197,15 +183,11 @@ public class AccountCommandGateway {
 
     private void requireProductAccount(AccountType accountType, String operation) {
         ProductLine current = properties.getProductLine();
-        if (accountType == null || accountType.productLine().orElse(null) != current) {
-            throw new IllegalStateException(operation + "的账户类型与当前产品线不匹配: " + current);
-        }
+        Guards.rejectStateIf(accountType == null || accountType.productLine().orElse(null) != current, operation + "的账户类型与当前产品线不匹配: " + current);
     }
 
     private void requireProductLine(ProductLine productLine, String operation) {
         ProductLine current = properties.getProductLine();
-        if (productLine != current) {
-            throw new IllegalStateException(operation + "的产品线与当前 Core 不匹配: " + current);
-        }
+        Guards.rejectStateIf(productLine != current, operation + "的产品线与当前 Core 不匹配: " + current);
     }
 }

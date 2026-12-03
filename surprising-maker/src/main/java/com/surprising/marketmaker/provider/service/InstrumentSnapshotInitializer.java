@@ -4,8 +4,8 @@ import com.surprising.instrument.api.cache.AbstractInstrumentSnapshotInitializer
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
 import com.surprising.product.api.ProductLine;

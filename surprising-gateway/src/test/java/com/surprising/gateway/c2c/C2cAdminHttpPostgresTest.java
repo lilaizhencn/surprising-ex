@@ -1,15 +1,14 @@
 package com.surprising.gateway.c2c;
 
-
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.utils.C2cPaymentFormats;
 import com.surprising.gateway.c2c.model.C2cAdminReviewModels;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 
 import com.surprising.gateway.c2c.controller.C2cAdminController;
 import com.surprising.gateway.c2c.controller.C2cController;
-import com.surprising.gateway.c2c.model.C2cVerification;
+
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
@@ -22,7 +21,9 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.surprising.account.api.model.*;
-import com.surprising.gateway.c2c.model.C2cOrderStatus;
+
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.gateway.c2c.service.C2cMarketService;
 import java.time.Instant;
 import java.util.*;
@@ -115,7 +116,7 @@ class C2cAdminHttpPostgresTest {
     @Test void selfApprovalAndRevokedApproverPermissionAreRejected() throws Exception {
         var dispute=dispute();String path=decisionPath(dispute.appeal());var body=new C2cAdminReviewModels.AppealDecision("REFUND","Synthetic payment verification");
         var service=fixture.bean(AdminApprovalService.class);
-        var request=new com.surprising.gateway.provider.auth.model.AdminApprovalCommand("c2c","POST",path,null,C2cAdminAccessService.hash(fixture.json.writeValueAsBytes(body)),"Synthetic independent approval reason");
+        var request=new com.surprising.gateway.provider.auth.model.AuthModels.AdminApprovalCommand("c2c","POST",path,null,C2cAdminAccessService.hash(fixture.json.writeValueAsBytes(body)),"Synthetic independent approval reason");
         var pending=service.create("Bearer qa-9",request);
         assertThatThrownBy(()->service.approve("Bearer qa-9",pending.approvalId(),"Not independent")).isInstanceOf(IllegalStateException.class);
         long approval=approve(path,body,9,10);
@@ -282,7 +283,7 @@ class C2cAdminHttpPostgresTest {
     private String decisionPath(UUID id) {return "/api/v1/admin/c2c/appeals/"+id+"/decision";}
     private long approve(String path,Object body,long requester,long reviewer) {
         var service=fixture.bean(AdminApprovalService.class);
-        var request=new com.surprising.gateway.provider.auth.model.AdminApprovalCommand("c2c","POST",path,null,C2cAdminAccessService.hash(fixture.json.writeValueAsBytes(body)),"Synthetic independent approval");
+        var request=new com.surprising.gateway.provider.auth.model.AuthModels.AdminApprovalCommand("c2c","POST",path,null,C2cAdminAccessService.hash(fixture.json.writeValueAsBytes(body)),"Synthetic independent approval");
         var approval=service.create("Bearer qa-"+requester,request);
         service.approve("Bearer qa-"+reviewer,approval.approvalId(),"Synthetic evidence checked");return approval.approvalId();
     }

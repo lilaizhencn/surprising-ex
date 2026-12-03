@@ -1,11 +1,12 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
+import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.ByteBuffer;
@@ -42,7 +43,7 @@ public final class MarketListAggregator {
     }
 
     public void observe(RealtimeFrame frame) {
-        if (frame == null || frame.instrumentId() == null || frame.instrumentId().isBlank()) return;
+        if (frame == null || Guards.isBlank(frame.instrumentId())) return;
         try {
             if (frame.kind() == RealtimeFrame.Kind.MARK && frame.productLine() != ProductLine.SPOT) {
                 JsonNode node = mapper.readTree(new String(frame.payload(), StandardCharsets.UTF_8));

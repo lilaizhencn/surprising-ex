@@ -3,7 +3,7 @@ package com.surprising.aeron.service.result;
 import com.surprising.aeron.protocol.CommandFingerprint;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import java.util.ArrayList;

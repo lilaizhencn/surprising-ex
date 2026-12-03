@@ -2,14 +2,14 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CorePositionState;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
@@ -209,7 +209,7 @@ class ParallelRiskScanTest {
             positions.put("2", new CorePositionState("2", "USDT", CoreMarginMode.CROSS,
                     CorePositionSide.NET, 1, 100, 100, 0, 0));
             users.put(user.userId(), new UserAccountSnapshot(source.productLine(), user.userId(), user.revision() + 1,
-                    user.balances(), user.reservations(), positions, com.surprising.aeron.protocol.CorePositionMode.ONE_WAY));
+                    user.balances(), user.reservations(), positions, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY));
         }
         source = new TradingCoreState(source.productLine(), source.revision() + 1, users, source.orders(),
                 source.instruments(), source.riskState(), source.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -270,7 +270,7 @@ class ParallelRiskScanTest {
             positions.put("2", new CorePositionState("2", "USDT", CoreMarginMode.CROSS,
                     CorePositionSide.NET, 1, 100, 100, 0, 0));
             users.put(user.userId(), new UserAccountSnapshot(source.productLine(), user.userId(), user.revision() + 1,
-                    user.balances(), user.reservations(), positions, com.surprising.aeron.protocol.CorePositionMode.ONE_WAY));
+                    user.balances(), user.reservations(), positions, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY));
         }
         source = new TradingCoreState(source.productLine(), source.revision() + 1, users, source.orders(),
                 source.instruments(), source.riskState(), source.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -403,7 +403,7 @@ class ParallelRiskScanTest {
             var user = state.users().get(userId);
             users.put(userId, new UserAccountSnapshot(state.productLine(), userId, user.revision() + 1,
                     Map.of("USDT", new AssetBalance("USDT", 0, 100)), user.reservations(),
-                    Map.of(position.key(), position), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY));
+                    Map.of(position.key(), position), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY));
             state = new TradingCoreState(state.productLine(), state.revision() + 1, users, state.orders(),
                     state.instruments(), state.riskState(), state.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         }

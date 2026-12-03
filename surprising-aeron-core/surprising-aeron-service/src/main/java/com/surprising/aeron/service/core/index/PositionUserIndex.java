@@ -6,7 +6,7 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.CorePositionState;
+import com.surprising.aeron.model.CoreStateModels.CorePositionState;
 import com.surprising.aeron.model.InstrumentId;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.account.UserAccountSnapshot;

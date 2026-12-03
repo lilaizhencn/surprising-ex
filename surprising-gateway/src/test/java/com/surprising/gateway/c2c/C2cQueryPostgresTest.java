@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.surprising.gateway.c2c.model.C2cUserOrderFilter;
+import com.surprising.gateway.c2c.model.C2cModels.C2cUserOrderFilter;
 import com.surprising.gateway.c2c.service.C2cQueryService;
 import java.util.List;
 import java.util.Map;

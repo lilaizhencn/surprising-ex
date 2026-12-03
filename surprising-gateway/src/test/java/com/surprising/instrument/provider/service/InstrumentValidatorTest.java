@@ -3,15 +3,10 @@ package com.surprising.instrument.provider.service;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-import com.surprising.instrument.api.model.ContractSettlementMethod;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.IndexSourceConfig;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
-import com.surprising.instrument.api.model.OptionExerciseStyle;
-import com.surprising.instrument.api.model.OptionType;
-import com.surprising.instrument.api.model.RiskLimitBracket;
+
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

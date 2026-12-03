@@ -1,17 +1,13 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
-import com.surprising.gateway.provider.auth.model.KycProviderResult;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
-import com.surprising.gateway.provider.auth.model.KycProfile;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.List;
@@ -49,18 +45,18 @@ public class VeriffKycProvider implements KycProvider {
             verification.put("vendorData", Long.toString(userId));
             verification.put("endUserId", Long.toString(userId));
             verification.put("person", Map.of("nationality", request.country()));
-            if (veriff.getCallbackUrl() != null && !veriff.getCallbackUrl().isBlank()) verification.put("callback", veriff.getCallbackUrl());
+            if (Guards.hasText(veriff.getCallbackUrl())) verification.put("callback", veriff.getCallbackUrl());
             byte[] payload = mapper.writeValueAsBytes(Map.of("verification", verification));
             HttpRequest req = HttpRequest.newBuilder(URI.create(veriff.getBaseUrl() + "/v1/sessions"))
                     .timeout(Duration.ofSeconds(15))
                     .header("X-AUTH-CLIENT", veriff.getApiKey()).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
             HttpResponse<byte[]> response = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) throw new IllegalStateException("Veriff returned HTTP " + response.statusCode());
+            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "Veriff returned HTTP " + response.statusCode());
             JsonNode root = mapper.readTree(response.body()).path("verification");
             String id = root.path("id").asString("");
             String url = root.path("url").asString("");
-            if (id.isBlank() || url.isBlank()) throw new IllegalStateException("Veriff did not return a session id and URL");
+            Guards.rejectStateIf(id.isBlank() || url.isBlank(), "Veriff did not return a session id and URL");
             return new KycProviderSession(code(), id, null, url, "PENDING", false);
         } catch (Exception ex) { throw new IllegalStateException("Veriff session creation failed", ex); }
     }
@@ -97,9 +93,7 @@ public class VeriffKycProvider implements KycProvider {
 
     @Override public KycProviderSession refreshSession(KycProfile profile, String redirectUrl) {
         URI uri = redirectUrl == null ? null : URI.create(redirectUrl);
-        if (uri == null || !"https".equals(uri.getScheme()) || uri.getHost() == null) {
-            throw new IllegalStateException("the Veriff verification session cannot be resumed");
-        }
+        Guards.rejectStateIf(uri == null || !"https".equals(uri.getScheme()) || uri.getHost() == null, "the Veriff verification session cannot be resumed");
         return new KycProviderSession(code(), profile.providerReference(), null, redirectUrl, "PENDING", false);
     }
 }

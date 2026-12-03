@@ -2,6 +2,7 @@ package com.surprising.trading.order.repository;
 
 import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.junit.jupiter.api.*;

@@ -1,15 +1,9 @@
 package com.surprising.aeron.model;
 
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.CoreTriggerCondition;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
-import com.surprising.aeron.protocol.CoreTriggerOrderType;
-import com.surprising.aeron.protocol.CoreTriggerPriceSource;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.product.api.ProductLine;
 

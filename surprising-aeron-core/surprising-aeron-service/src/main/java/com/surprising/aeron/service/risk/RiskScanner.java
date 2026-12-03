@@ -1,10 +1,10 @@
 package com.surprising.aeron.service.risk;
 
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreRiskStatus;
-import com.surprising.aeron.model.RiskLaneProgress;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.model.CoreStateModels.*;
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.AccountBook;
@@ -376,8 +376,8 @@ public final class RiskScanner {
             accountBook.putRiskSnapshot(riskKey, new RiskMarginCalculator.Snapshot(userId, symbolId, position.positionSide(),
                     priceSequence, equity, unrealized, maintenance, ratio));
         }
-        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                || instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.CLOSED) {
+        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
+                || instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED) {
             return;
         }
         RiskScanner.LiquidationOrder active = accountBook.activeLiquidation(userId, symbolId, position.positionSide());

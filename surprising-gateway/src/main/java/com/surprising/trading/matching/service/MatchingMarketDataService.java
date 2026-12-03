@@ -1,9 +1,10 @@
 package com.surprising.trading.matching.service;
 
-import com.surprising.aeron.protocol.CoreBookLevelView;
-import com.surprising.aeron.protocol.CoreOrderBookView;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -33,19 +34,19 @@ public class MatchingMarketDataService {
     public OrderBookSnapshotResponse orderBookSnapshot(String instrumentId, int depth) {
         com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         if (depth == 0) depth = 30;
-        if (depth < 1 || depth > 100) throw new IllegalArgumentException("invalid book depth");
+        Guards.rejectIf(depth < 1 || depth > 100, "invalid book depth");
         int availableDepth = Math.min(depth, 50);
         var source = marketData.requireBook(product, instrumentId);
         CoreOrderBookView book = source.view();
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
         List<OrderBookLevel> bids = book.levels().stream()
-                .filter(level -> level.side() == com.surprising.aeron.protocol.CoreOrderSide.BUY)
+                .filter(level -> level.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)
                 .sorted(Comparator.comparingLong(CoreBookLevelView::priceTicks).reversed())
                 .limit(availableDepth)
                 .map(MatchingMarketDataService::toLevel)
                 .toList();
         List<OrderBookLevel> asks = book.levels().stream()
-                .filter(level -> level.side() == com.surprising.aeron.protocol.CoreOrderSide.SELL)
+                .filter(level -> level.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL)
                 .sorted(Comparator.comparingLong(CoreBookLevelView::priceTicks))
                 .limit(availableDepth)
                 .map(MatchingMarketDataService::toLevel)

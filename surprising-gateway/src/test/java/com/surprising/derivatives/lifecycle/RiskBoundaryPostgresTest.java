@@ -6,10 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.product.api.ProductLine;
 import com.surprising.risk.api.RiskApiPaths;
-import com.surprising.risk.api.model.LiquidationCandidateStatus;
+import com.surprising.risk.api.model.RiskApiModels.LiquidationCandidateStatus;
 import com.surprising.risk.provider.config.RiskProperties;
 import com.surprising.risk.provider.controller.*;
 import com.surprising.risk.provider.repository.CoreRiskLiquidationProjectionRepository;

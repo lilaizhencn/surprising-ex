@@ -1,6 +1,7 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cAdminRequest;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.c2c.model.C2cModels.C2cAdminRequest;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
@@ -12,8 +13,9 @@ import com.surprising.gateway.c2c.utils.C2cMoney;
 
 import com.surprising.asset.repository.AssetRepository;
 import com.surprising.gateway.c2c.model.*;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.repository.*;
-import com.surprising.account.api.model.BalanceResponse;
+import com.surprising.account.api.model.AccountApiModels.BalanceResponse;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
@@ -65,7 +67,7 @@ public class C2cAdminMarketService {
         var administrator=access.write(authorization,request,body);configuration.lockExclusive();
         var asset=assets.byAccountingCode(input.asset()).orElseThrow(() -> new IllegalArgumentException("资产尚未配置"));
         long scale=asset.scaleUnits();C2cMoney.quantityUnits("1",scale);
-        if(input.enabled() && (!asset.listed() || !asset.tradingEnabled())) throw new IllegalArgumentException("资产未开放交易");
+        Guards.rejectIf(input.enabled() && (!asset.listed() || !asset.tradingEnabled()), "资产未开放交易");
         UUID id=input.marketId()==null?UUID.randomUUID():input.marketId();
         var desired=new C2cMarket(id,input.asset(),scale,input.fiat(),input.fiatDecimals(),input.enabled(),input.minFiat(),input.maxFiat(),
                 input.minPrice(),input.maxPrice(),input.buyerFeePpm(),input.paymentWindowSeconds(),input.maxOpenOrders(),input.requireKyc(),input.vipMinCompleted(),input.revision());
@@ -140,8 +142,7 @@ public class C2cAdminMarketService {
     }
     private static Map<String,BalanceResponse> balances(List<BalanceResponse> balances) {
         var result=new HashMap<String,BalanceResponse>();
-        for(var balance:balances) if(result.putIfAbsent(balance.asset(),balance)!=null) throw new IllegalStateException("资金查询返回重复资产");
-        return result;
+        for(var balance:balances) Guards.rejectStateIf(result.putIfAbsent(balance.asset(),balance)!=null, "资金查询返回重复资产");return result;
     }
 
 

@@ -134,9 +134,9 @@ class GatewayMediaDriverConfigurationTest {
         try (var aeron = Aeron.connect(new Aeron.Context().aeronDirectoryName(directory));
                 var publication = aeron.addExclusivePublication(channel, 2112)) {
             byte[] bytes = com.surprising.aeron.protocol.RealtimeFrameCodec.encode(
-                    new com.surprising.aeron.protocol.RealtimeFrame(
+                    new com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame(
                             com.surprising.product.api.ProductLine.LINEAR_PERPETUAL,
-                            com.surprising.aeron.protocol.RealtimeFrame.Kind.TRADE,
+                            com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.TRADE,
                             0, sequence, 0, 1700000000000L, 0, "1", "fill", new byte[25]));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (received.get() != sequence && System.nanoTime() < deadline) {

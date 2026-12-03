@@ -1,8 +1,8 @@
 package com.surprising.account.provider.repository;
 
 import static org.assertj.core.api.Assertions.*;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductLedgerEntryResponse;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.account.api.model.GatewayAccountModels.ProductLedgerEntryResponse;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

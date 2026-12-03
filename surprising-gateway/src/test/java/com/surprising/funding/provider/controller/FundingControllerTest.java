@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.funding.api.model.FundingPaymentQueryResponse;
+import com.surprising.funding.api.model.FundingApiModels.FundingPaymentQueryResponse;
 import com.surprising.funding.provider.model.FundingPageQuery;
 import com.surprising.funding.provider.service.FundingRuntimeConfigService;
 import com.surprising.funding.provider.service.FundingService;

@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.core.change;
 
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.position.Position;

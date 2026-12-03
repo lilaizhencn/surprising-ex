@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
 
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
@@ -15,10 +15,8 @@ import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepos
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.KycDocumentService;
 import com.surprising.gateway.provider.service.SecurityNotificationService;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -65,7 +63,7 @@ public class MfaRecoveryService {
     public RecoveryChallenge issue(long userId, String currentPassword, String requestIp, Instant now) {
         requirePassword(userId, currentPassword);
         requireRecoveryEligible(userId);
-        if (recovery.hasPending(userId)) throw new IllegalStateException("MFA recovery is already under review");
+        Guards.rejectStateIf(recovery.hasPending(userId), "MFA recovery is already under review");
         var account = users.credential(userId).orElseThrow();
         String channel;
         String destination;
@@ -83,9 +81,7 @@ public class MfaRecoveryService {
         } else if (PHONE_PATTERN.matcher(phoneNumber).matches()) {
             channel = "PHONE"; destination = phoneNumber;
         } else throw new IllegalStateException("No verified email or phone is available for recovery");
-        if (challenges.findActive(userId, PURPOSE, destination, now).isPresent()) {
-            throw new IllegalStateException("A recovery code was already sent. Check your inbox or messages.");
-        }
+        Guards.rejectStateIf(challenges.findActive(userId, PURPOSE, destination, now).isPresent(), "A recovery code was already sent. Check your inbox or messages.");
         boolean simulated = properties.getSecurity().isSimulatedVerificationCodesEnabled();
         String code = AuthCodeFormats.sixDigitCode(simulated);
         var challenge = challenges.create(userId, PURPOSE, channel, destination,
@@ -98,7 +94,7 @@ public class MfaRecoveryService {
                         "Your MFA recovery code is " + code + ". It expires in 5 minutes.");
             } else {
                 SmsMessageSender sender = sms.getIfAvailable();
-                if (sender == null) throw new IllegalStateException("SMS recovery is not configured");
+                Guards.rejectStateIf(sender == null, "SMS recovery is not configured");
                 sender.send(destination, code);
             }
         } catch (RuntimeException ex) {
@@ -112,14 +108,12 @@ public class MfaRecoveryService {
     public MfaRecoveryRepository.RecoveryRequest submit(long userId, RecoverySubmission request, Instant now) {
         requirePassword(userId, request.currentPassword());
         requireRecoveryEligible(userId);
-        if (recovery.hasPending(userId)) throw new IllegalStateException("MFA recovery is already under review");
+        Guards.rejectStateIf(recovery.hasPending(userId), "MFA recovery is already under review");
         var account = users.credential(userId).orElseThrow();
         var challenge = challenges.findActive(request.challengeId(), userId, PURPOSE, now)
                 .orElseThrow(() -> new IllegalArgumentException("recovery code expired; request a new code"));
         String reason = request.reason() == null ? "" : request.reason().trim();
-        if (reason.length() < 8 || reason.length() > 500) {
-            throw new IllegalArgumentException("explain how you lost access to the authenticator");
-        }
+        Guards.rejectIf(reason.length() < 8 || reason.length() > 500, "explain how you lost access to the authenticator");
         String expected = digest(request.code(), userId, challenge.destination());
         if (request.code() == null || !SIX_DIGIT_PATTERN.matcher(request.code()).matches()
                 || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
@@ -149,21 +143,19 @@ public class MfaRecoveryService {
             users.disableMfa(request.userId(), now);
             users.recordSecurityChange(request.userId(), now);
         }
-        audit.recordRequired(new com.surprising.gateway.provider.auth.model.AdminOperationRecord(
+        audit.recordRequired(new com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord(
                 administrator.userId(), administrator.username(), administrator.roles(),
                 "gateway", "POST", "/api/v1/admin/compliance/mfa-recovery/" + requestId + "/decision",
                 null, null, null, 200, null, true, null, userAgent, ipAddress, now));
         users.user(request.userId()).map(AuthenticatedUser::email)
-                .filter(address -> address != null && !address.isBlank())
+                .filter(address -> Guards.hasText(address))
                 .ifPresent(address -> notifications.mfaRecoveryDecision(request, address));
         return request;
     }
 
     private void requireRecoveryEligible(long userId) {
         var credential = users.mfaCredential(userId).orElse(null);
-        if (credential == null || !credential.enabled()) {
-            throw new IllegalStateException("Authenticator recovery is only available for an enrolled account");
-        }
+        Guards.rejectStateIf(credential == null || !credential.enabled(), "Authenticator recovery is only available for an enrolled account");
         var profile = kyc.find(userId);
         if (profile == null || !"VERIFIED".equalsIgnoreCase(profile.status())
                 || documents.findForUser(userId).isEmpty()) {
@@ -173,9 +165,7 @@ public class MfaRecoveryService {
 
     private void requirePassword(long userId, String password) {
         var credential = users.credential(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
-        if (!passwords.matches(password, credential.passwordHash())) {
-            throw new IllegalArgumentException("current password is invalid");
-        }
+        Guards.rejectIf(!passwords.matches(password, credential.passwordHash()), "current password is invalid");
     }
 
     private String digest(String code, long userId, String destination) {

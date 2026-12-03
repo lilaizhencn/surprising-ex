@@ -4,10 +4,9 @@ import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import java.time.Instant;
 import java.util.List;
@@ -157,9 +156,9 @@ class RestReferenceMarketProviderTest {
                 """, Instant.now());
         assertThat(book).isNull();
         var prints = provider.drainTrades("604", com.surprising.product.api.ProductLine.LINEAR_PERPETUAL, 10);
-        assertThat(prints).extracting(com.surprising.marketmaker.provider.model.ExternalTrade::tradeId)
+        assertThat(prints).extracting(com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade::tradeId)
                 .containsExactly("9", "10");
-        assertThat(prints.getFirst().takerSide()).isEqualTo(com.surprising.trading.api.model.OrderSide.BUY);
+        assertThat(prints.getFirst().takerSide()).isEqualTo(com.surprising.trading.api.model.TradingApiModels.OrderSide.BUY);
         assertThat(prints.getFirst().quantitySteps()).isEqualTo(20L);
         assertThat(provider.drainTrades("604", com.surprising.product.api.ProductLine.LINEAR_PERPETUAL, 10)).isEmpty();
     }

@@ -1,7 +1,6 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cAdminRequest;
-
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
@@ -11,15 +10,12 @@ import com.surprising.gateway.c2c.utils.C2cViews;
 import com.surprising.gateway.c2c.utils.C2cMoney;
 
 import com.surprising.asset.repository.AssetRepository;
-import com.surprising.gateway.c2c.model.C2cBondDeposit;
-import com.surprising.gateway.c2c.model.C2cBondPolicy;
-import com.surprising.gateway.c2c.model.C2cBondPolicyChange;
-import com.surprising.gateway.c2c.model.C2cMerchantBond;
+
 import com.surprising.gateway.c2c.repository.C2cConfigurationRepository;
 import com.surprising.gateway.c2c.repository.C2cMerchantBondPolicyRepository;
 import com.surprising.gateway.c2c.repository.C2cMerchantBondRepository;
 import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;

@@ -3,6 +3,7 @@ package com.surprising.aeron.service.core;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.replay.CommittedTradeReplay;
 import com.surprising.product.api.ProductLine;
 import java.util.List;

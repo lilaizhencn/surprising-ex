@@ -3,7 +3,7 @@ package com.surprising.aeron.service.settlement;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 
-import com.surprising.aeron.protocol.CorePositionMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.account.AccountCommandService;
@@ -220,7 +220,7 @@ class UserRevisionReuseTest {
             while ((bytes = outbox.poll()) != null) {
                 // 当前字节解码后的实时帧，测试仅检查 METADATA 类型。
                 var frame = com.surprising.aeron.protocol.RealtimeFrameCodec.decode(bytes);
-                if (frame.kind() != com.surprising.aeron.protocol.RealtimeFrame.Kind.METADATA) continue;
+                if (frame.kind() != com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.METADATA) continue;
                 // 从延迟元数据帧解码出的用户值，应保留命令边界修订三及双向模式。
                 var user = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(frame.payload());
                 assertThat(user.userId()).isEqualTo(7);
@@ -260,7 +260,7 @@ class UserRevisionReuseTest {
                 assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
                 accountBook.accountRollback().clearNonBalanceImages();
                 // 把用户从单向切为双向的业务命令，第二次相同模式应返回未变化。
-                var switchMode = new com.surprising.aeron.protocol.UpdatePositionModeCommand(CorePositionMode.HEDGE);
+                var switchMode = new com.surprising.aeron.protocol.CoreProtocolModels.UpdatePositionModeCommand(CorePositionMode.HEDGE);
                 assertThat(AccountCommandService.updateAccountPositionMode(accountBook, 7, switchMode)).isTrue();
                 assertThat(AccountCommandService.updateAccountPositionMode(accountBook, 7, switchMode)).isFalse();
                 assertThat(authority.revision()).isEqualTo(4);

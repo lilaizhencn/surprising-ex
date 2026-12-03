@@ -7,7 +7,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.surprising.gateway.provider.auth.model.AuthClientMetadata;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.PasswordResetService;
 import com.surprising.gateway.provider.config.GatewayProperties;

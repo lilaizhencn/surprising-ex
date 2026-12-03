@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.utils;
 
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ public final class ApiSignatureFormats {
         return "WS\n/ws/v1\n" + challenge + "\n" + apiKey + "\n" + timestamp;
     }
     public static String canonicalQuery(String queryString) {
-        if (queryString == null || queryString.isBlank()) {
+        if (Guards.isBlank(queryString)) {
             return "";
         }
         StringBuilder sb = new StringBuilder(queryString.length());

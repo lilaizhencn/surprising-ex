@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;

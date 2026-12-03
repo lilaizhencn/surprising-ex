@@ -1,6 +1,6 @@
 package com.surprising.adl.api.model;
 
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.PositionSide;
 
 public record AdlQueuePositionResponse(
         long userId,
@@ -20,23 +20,5 @@ public record AdlQueuePositionResponse(
 
     public AdlQueuePositionResponse {
         positionSide = PositionSide.defaultIfNull(positionSide);
-    }
-
-    public AdlQueuePositionResponse(long userId,
-                                    String asset,
-                                    String instrumentId,
-                                    AdlSide side,
-                                    long signedQuantitySteps,
-                                    long entryPriceTicks,
-                                    long markPriceTicks,
-                                    long notionalUnits,
-                                    long unrealizedProfitUnits,
-                                    long marginUnits,
-                                    long profitRatePpm,
-                                    long effectiveLeveragePpm,
-                                    long priorityScorePpm) {
-        this(userId, asset, instrumentId, PositionSide.NET, side, signedQuantitySteps, entryPriceTicks, markPriceTicks,
-                notionalUnits, unrealizedProfitUnits, marginUnits, profitRatePpm, effectiveLeveragePpm,
-                priorityScorePpm);
     }
 }

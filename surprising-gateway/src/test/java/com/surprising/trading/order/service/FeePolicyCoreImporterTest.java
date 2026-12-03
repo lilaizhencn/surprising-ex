@@ -10,6 +10,8 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.trading.api.model.*;
 
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
 class FeePolicyCoreImporterTest {
     @Test void replayKeepsPolicyRevisionButDoesNotReuseExpiredCommandIdentity() {
         var gateway = mock(OrderAeronGateway.class);
@@ -34,7 +36,7 @@ class FeePolicyCoreImporterTest {
             throw new com.surprising.aeron.client.ResultUnknownException(invocation.getArgument(1), "unknown");
         });
         when(gateway.commandResult(any())).thenReturn(new com.surprising.aeron.protocol.CoreResponse(
-                com.surprising.aeron.protocol.ResponseStatus.OK, com.surprising.aeron.protocol.ResponseStatus.APPLIED, 1));
+                com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK, com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED, 1));
         new FeePolicyCoreImporter(gateway).importPolicy(policy);
         var command = ArgumentCaptor.forClass(UUID.class);
         verify(gateway, times(1)).command(any(), command.capture(), anyLong(), any());
@@ -49,7 +51,7 @@ class FeePolicyCoreImporterTest {
             throw new com.surprising.aeron.client.ResultUnknownException(invocation.getArgument(1), "unknown");
         });
         when(gateway.commandResult(any())).thenReturn(new com.surprising.aeron.protocol.CoreResponse(
-                com.surprising.aeron.protocol.ResponseStatus.OK, com.surprising.aeron.protocol.ResponseStatus.REJECTED, 1));
+                com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK, com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.REJECTED, 1));
         assertThatThrownBy(() -> new FeePolicyCoreImporter(gateway).importPolicy(policy)).hasMessageContaining("not confirmed");
         verify(gateway, times(1)).command(any(), any(), anyLong(), any());
     }

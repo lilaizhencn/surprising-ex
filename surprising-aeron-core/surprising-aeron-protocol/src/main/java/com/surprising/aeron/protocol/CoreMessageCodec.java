@@ -1,5 +1,7 @@
 package com.surprising.aeron.protocol;
 
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Objects;

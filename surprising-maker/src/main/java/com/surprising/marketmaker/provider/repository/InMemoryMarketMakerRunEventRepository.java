@@ -3,7 +3,7 @@ package com.surprising.marketmaker.provider.repository;
 import com.surprising.trading.api.utils.AdminCursorPage;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.marketmaker.provider.model.MarketMakerRunEventPageQuery;
+import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;

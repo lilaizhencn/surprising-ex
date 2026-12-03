@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.price.api.model.MarkPriceEvent;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import java.time.Duration;
 import java.util.Optional;

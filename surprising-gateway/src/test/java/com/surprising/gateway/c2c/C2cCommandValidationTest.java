@@ -1,6 +1,6 @@
 package com.surprising.gateway.c2c;
 
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput;
+import com.surprising.gateway.c2c.model.C2cModels.C2cPaymentAccountInput;
 import com.surprising.gateway.c2c.controller.C2cController;
 import com.surprising.gateway.c2c.service.C2cAccessService;
 import com.surprising.gateway.c2c.service.C2cPaymentAccountService;

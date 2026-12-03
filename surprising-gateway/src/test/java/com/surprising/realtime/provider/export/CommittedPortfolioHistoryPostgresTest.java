@@ -1,8 +1,8 @@
 package com.surprising.realtime.provider.export;
 
-import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
-import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot;
-import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot.UserEquity;
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot.UserEquity;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedPortfolioHistoryService;
 import java.math.BigDecimal;
@@ -101,7 +101,7 @@ class CommittedPortfolioHistoryPostgresTest {
     }
 
     @Test void transferReceiptsKeepTheirIdentityAndSurviveCashAdjustmentRetention() {
-        var transfer = new com.surprising.aeron.protocol.TransferFundsCommand(91, ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
+        var transfer = new com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand(91, ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
                 "SPOT", "USDT_PERPETUAL", "USDT", 100, "synthetic-91", "", 7, 8);
         var outgoing = new CommittedBalanceFlow(ProductLine.SPOT, 7, new UUID(79, 91), "USDT", "-100", "900", 91, NOW, transfer);
         history.persist(List.of(outgoing, flow(1, "1")));

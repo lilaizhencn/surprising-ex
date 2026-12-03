@@ -1,14 +1,14 @@
 package com.surprising.aeron.service.product;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.Objects;
 
@@ -23,7 +23,7 @@ public interface ProductTradingRules {
     default void validateLifecycleSettlement(CoreInstrument instrument, SettleInstrumentCommand command) {
         requireInstrument(instrument);
         if (command == null) throw new IllegalArgumentException("settlement command is required");
-        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.SETTLEMENT
+        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
                 && !instrument.administrativeSettlement(command)) {
             throw new CoreStateRejectedException("INVALID_COMMAND",
                     "settlement differs from approved maintenance task");

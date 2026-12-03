@@ -1,11 +1,12 @@
 package com.surprising.aeron.service.query;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.TradingCore;
@@ -48,7 +49,7 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
                 owner.identities().findPositionKeyValueInLane(lane, userId, context.instrument(), command.positionSide()),
                 context.settlementStatus());
         return new CoreResponse(ResponseStatus.OK, commandCount, com.surprising.aeron.protocol.CoreOrderPreflightCodec.encode(
-                new com.surprising.aeron.protocol.CoreOrderPreflightView(order.reservationAsset(), reserved)));
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderPreflightView(order.reservationAsset(), reserved)));
     }
 
     private CoreResponse rejected(CoreResultCode code) {

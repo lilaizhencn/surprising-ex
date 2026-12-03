@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import io.aeron.Publication;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;

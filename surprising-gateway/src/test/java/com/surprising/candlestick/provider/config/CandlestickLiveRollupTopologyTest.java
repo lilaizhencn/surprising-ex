@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.surprising.candlestick.api.model.*;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
 import com.surprising.candlestick.provider.aggregation.*;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
 import com.surprising.candlestick.provider.repository.PostgresCandleSink;

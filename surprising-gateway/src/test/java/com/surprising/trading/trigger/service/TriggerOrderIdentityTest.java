@@ -9,16 +9,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-import com.surprising.aeron.protocol.PlaceTriggerOrderCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.api.model.TriggerOrderType;
-import com.surprising.trading.api.model.TriggerPriceSource;
+
 import com.surprising.trading.trigger.config.TriggerProperties;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -65,19 +61,19 @@ class TriggerOrderIdentityTest {
         var projection = mock(TriggerOrderProjectionRepository.class);
         var service = new TriggerOrderService(properties(), core, null, projection);
         var state = new CoreTriggerOrderStateView(Long.MAX_VALUE, ProductLine.LINEAR_PERPETUAL, 1001,
-                "client", "oco", "1", com.surprising.aeron.protocol.CoreOrderSide.SELL,
-                com.surprising.aeron.protocol.CoreTriggerOrderType.TAKE_PROFIT,
-                com.surprising.aeron.protocol.CoreTriggerCondition.GREATER_OR_EQUAL, 120, 0, 0, 0, 0, 0,
-                com.surprising.aeron.protocol.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreTimeInForce.IOC,
-                0, 1, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreTriggerOrderStatus.TRIGGERED, 77, 9, 121, "", 0, 1100, 1000, 1200, 3,
-                com.surprising.aeron.protocol.CoreTriggerPriceSource.LAST);
+                "client", "oco", "1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderType.TAKE_PROFIT,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerCondition.GREATER_OR_EQUAL, 120, 0, 0, 0, 0, 0,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.IOC,
+                0, 1, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.TRIGGERED, 77, 9, 121, "", 0, 1100, 1000, 1200, 3,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.LAST);
         when(projection.get(ProductLine.LINEAR_PERPETUAL, 1001L, Long.MAX_VALUE)).thenReturn(java.util.Optional.of(state));
         when(projection.get(ProductLine.LINEAR_PERPETUAL, null, Long.MAX_VALUE)).thenReturn(java.util.Optional.of(state));
         assertThat(service.get(1001, Long.MAX_VALUE).triggerOrderId()).isEqualTo(Long.MAX_VALUE);
         var timeline = service.adminTimeline(Long.MAX_VALUE);
         assertThat(timeline.order().priceSource()).isEqualTo(TriggerPriceSource.LAST);
-        assertThat(timeline.events()).extracting(com.surprising.trading.api.model.AdminTriggerOrderTimelineEvent::eventType)
+        assertThat(timeline.events()).extracting(com.surprising.trading.api.model.TradingApiModels.AdminTriggerOrderTimelineEvent::eventType)
                 .containsExactly("CREATED", "TRIGGERED_LAST", "EXECUTION_PLACED");
         org.mockito.Mockito.verifyNoInteractions(core);
     }
@@ -112,7 +108,7 @@ class TriggerOrderIdentityTest {
                 .isEqualTo(TriggerPriceSource.INDEX);
         org.mockito.Mockito.verify(gateway).place(any(UUID.class), eq(1001L),
                 org.mockito.ArgumentMatchers.argThat(view ->
-                        view.priceSource() == com.surprising.aeron.protocol.CoreTriggerPriceSource.INDEX));
+                        view.priceSource() == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.INDEX));
     }
 
     @Test
@@ -131,7 +127,7 @@ class TriggerOrderIdentityTest {
                 .thenAnswer(call -> call.<java.util.List<PlaceTriggerOrderCommand>>getArgument(2).stream()
                         .map(view -> view.materialize(ProductLine.LINEAR_PERPETUAL, 1001, 1_700_000_000_000L)).toList());
         var service = new TriggerOrderService(properties(), gateway, null, null);
-        var result = service.placeBatch(new com.surprising.trading.api.model.BatchPlaceTriggerOrderRequest(
+        var result = service.placeBatch(new com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest(
                 java.util.List.of(leg("sl", TriggerOrderType.STOP_LOSS, 50_000),
                         leg("tp", TriggerOrderType.TAKE_PROFIT, 70_000)), true));
         assertThat(result.completed()).isEqualTo(2);
@@ -146,7 +142,7 @@ class TriggerOrderIdentityTest {
     void malformedAtomicPairIsRejectedBeforeSendingEitherLeg() {
         var gateway = mock(TriggerOrderAeronGateway.class);
         var service = new TriggerOrderService(properties(), gateway, null, null);
-        assertThatThrownBy(() -> service.placeBatch(new com.surprising.trading.api.model.BatchPlaceTriggerOrderRequest(
+        assertThatThrownBy(() -> service.placeBatch(new com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest(
                 java.util.List.of(leg("sl", TriggerOrderType.STOP_LOSS, 70_000),
                         leg("tp", TriggerOrderType.TAKE_PROFIT, 50_000)), true)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("OCO pair");

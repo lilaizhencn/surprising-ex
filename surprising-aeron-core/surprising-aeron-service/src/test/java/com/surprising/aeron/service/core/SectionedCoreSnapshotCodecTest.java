@@ -8,21 +8,21 @@ import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 
 import static com.surprising.aeron.service.core.TradingCoreRestoreTestSupport.matcherSnapshot;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CommandSource;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
+
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -316,7 +316,7 @@ class SectionedCoreSnapshotCodecTest {
         // 推进已应用 Core 数量的一条 CONTINUE_RISK_SCAN 命令。
         CoreMessage increment = new CoreMessage(CoreMessageHeader.command(CoreMessageType.CONTINUE_RISK_SCAN,
                 UUID.fromString("00000000-0000-0000-0000-000000000043"), ProductLine.SPOT,
-                CommandSource.GATEWAY, 43, 1, 7, 1_000, 43), com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(1)));
+                CommandSource.GATEWAY, 43, 1, 7, 1_000, 43), com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(1)));
         assertThat(source.apply(increment).status()).isEqualTo(ResponseStatus.APPLIED);
         // 准备配对并待编码的原始运行时。
         TradingCore original = TradingCoreRestoreTestSupport.restore(ProductLine.SPOT, 1,
@@ -416,7 +416,7 @@ class SectionedCoreSnapshotCodecTest {
             // 推进已应用 Core 数量的一条 CONTINUE_RISK_SCAN 命令。
             CoreMessage increment = new CoreMessage(CoreMessageHeader.command(CoreMessageType.CONTINUE_RISK_SCAN,
                     UUID.fromString("00000000-0000-0000-0000-000000000073"), ProductLine.SPOT,
-                    CommandSource.GATEWAY, 73, 1, 7, 1_000, 73), com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(1)));
+                    CommandSource.GATEWAY, 73, 1, 7, 1_000, 73), com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(1)));
             assertThat(state.apply(increment).status()).isEqualTo(ResponseStatus.APPLIED);
             state.snapshots.beginSnapshot(73, Long.MAX_VALUE);
             // 当前正常捕获或轮询得到的完整字节，轮询未完成时为空。
@@ -455,7 +455,7 @@ class SectionedCoreSnapshotCodecTest {
         try (/* 当前创建的运行时或激活前钩子接收到的候选，具体用途由当前语句决定。 */ TradingCore state = new TradingCore(ProductLine.SPOT)) {
             assertThat(state.apply(new CoreMessage(CoreMessageHeader.command(CoreMessageType.CONTINUE_RISK_SCAN,
                     UUID.fromString("00000000-0000-0000-0000-000000000074"), ProductLine.SPOT,
-                    CommandSource.GATEWAY, 74, 1, 7, 1_000, 74), com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(1)))).status())
+                    CommandSource.GATEWAY, 74, 1, 7, 1_000, 74), com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(1)))).status())
                     .isEqualTo(ResponseStatus.APPLIED);
             snapshot = state.snapshot(74);
         }
@@ -539,7 +539,7 @@ class SectionedCoreSnapshotCodecTest {
         CoreOrderState order = new CoreOrderState(1, ProductLine.SPOT, 7, "1",
                 CoreOrderSide.BUY, 100, 2, 0, false, CoreOrderStatus.OPEN, 1);
         return new TradingCoreState(ProductLine.SPOT, 1,
-                Map.of(7L, new UserAccountSnapshot(ProductLine.SPOT, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)), Map.of(1L, order),
+                Map.of(7L, new UserAccountSnapshot(ProductLine.SPOT, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), Map.of(1L, order),
                 Map.of("1", CoreInstrument.from(ProductLine.SPOT,
                         new RegisterInstrumentCommand(
                                 "1", "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0))),
@@ -578,8 +578,8 @@ class SectionedCoreSnapshotCodecTest {
      */
     private static ResolvedPlaceOrder bid() {
         return DirectMatcherTestInputs.order(
-                ProductLine.SPOT, 1, "1", CoreOrderSide.BUY, com.surprising.aeron.protocol.CoreOrderType.LIMIT,
-                com.surprising.aeron.protocol.CoreTimeInForce.GTC, 100, 2);
+                ProductLine.SPOT, 1, "1", CoreOrderSide.BUY, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, 100, 2);
     }
 
     /**

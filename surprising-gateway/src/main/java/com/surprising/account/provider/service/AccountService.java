@@ -1,27 +1,15 @@
 package com.surprising.account.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.provider.exception.AccountStateUnavailableException;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
-import com.surprising.account.api.model.BalanceQueryResponse;
-import com.surprising.account.api.model.BalanceResponse;
-import com.surprising.account.api.model.PositionMarginAdjustmentRequest;
-import com.surprising.account.api.model.PositionMarginAdjustmentResponse;
-import com.surprising.account.api.model.PositionMarginResponse;
-import com.surprising.account.api.model.PositionModeResponse;
-import com.surprising.account.api.model.PositionModeUpdateRequest;
-import com.surprising.account.api.model.PositionQueryResponse;
-import com.surprising.account.api.model.PositionResponse;
-import com.surprising.account.api.model.ProductBalanceAdjustmentRequest;
-import com.surprising.account.api.model.ProductBalanceQueryResponse;
-import com.surprising.account.api.model.ProductBalanceResponse;
-import com.surprising.account.api.model.ProductTransferRequest;
-import com.surprising.account.api.model.ProductTransferResponse;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.ProductLineConfiguration;
-import com.surprising.aeron.protocol.CoreUserStateView;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,7 +125,7 @@ public class AccountService {
         requireDerivativeProduct(productLine);
         CoreUserStateView snapshot = accountSnapshot(productLine, userId);
         return new PositionModeResponse(productLine, userId,
-                com.surprising.trading.api.model.PositionMode.valueOf(snapshot.positionMode().name()), Instant.now());
+                com.surprising.trading.api.model.TradingApiModels.PositionMode.valueOf(snapshot.positionMode().name()), Instant.now());
     }
 
     public PositionModeResponse updatePositionMode(PositionModeUpdateRequest request) {
@@ -147,19 +135,19 @@ public class AccountService {
     }
 
     public PositionResponse position(long userId, String instrumentId) {
-        return position(userId, instrumentId, MarginMode.CROSS, com.surprising.trading.api.model.PositionSide.NET);
+        return position(userId, instrumentId, MarginMode.CROSS, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET);
     }
 
     public PositionResponse position(long userId, String instrumentId, MarginMode marginMode) {
-        return position(userId, instrumentId, marginMode, com.surprising.trading.api.model.PositionSide.NET);
+        return position(userId, instrumentId, marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET);
     }
 
-    public PositionResponse position(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.PositionSide positionSide) {
+    public PositionResponse position(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         requireUserId(userId);
         requireDerivativeProduct(currentProductLine());
         var position = realtimeQueries.position(currentProductLine(), userId, instrumentId,
-                    com.surprising.aeron.protocol.CoreMarginMode.valueOf(marginMode.name()),
-                    com.surprising.aeron.protocol.CorePositionSide.valueOf(positionSide.name()), null)
+                    com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
+                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.valueOf(positionSide.name()), null)
                     .map(value -> toCorePositionResponse(userId, value));
         return position.orElseGet(() -> new PositionResponse(userId, instrumentId,
                         marginMode, positionSide, 0L, 0L, 0L, Instant.EPOCH));
@@ -169,21 +157,21 @@ public class AccountService {
         requireUserId(userId);
         requireDerivativeProduct(currentProductLine());
         var position = realtimeQueries.position(currentProductLine(), userId, instrumentId,
-                    com.surprising.aeron.protocol.CoreMarginMode.valueOf(marginMode.name()),
-                    com.surprising.aeron.protocol.CorePositionSide.NET, null)
+                    com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
+                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, null)
                     .map(value -> new PositionMarginResponse(userId, value.instrumentId(), value.marginAsset(),
-                            marginMode, com.surprising.trading.api.model.PositionSide.NET,
+                            marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
                             value.positionMarginUnits(), Instant.now()));
         return position.orElseGet(() -> new PositionMarginResponse(
                         userId, instrumentId, "", marginMode,
-                        com.surprising.trading.api.model.PositionSide.NET, 0L, Instant.EPOCH));
+                        com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, 0L, Instant.EPOCH));
     }
 
     public PositionQueryResponse positions(long userId) {
         return positions(userId, null);
     }
 
-    public PositionQueryResponse positions(long userId, com.surprising.trading.api.model.PositionSide positionSide) {
+    public PositionQueryResponse positions(long userId, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         requireUserId(userId);
         requireDerivativeProduct(currentProductLine());
         CoreUserStateView snapshot = accountSnapshot(currentProductLine(), userId);
@@ -194,19 +182,17 @@ public class AccountService {
         return new PositionQueryResponse(rows.size(), rows);
     }
 
-    public PositionResponse adminPosition(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.PositionSide positionSide) {
+    public PositionResponse adminPosition(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         return position(userId, instrumentId, marginMode, positionSide);
     }
 
-    public PositionQueryResponse adminPositions(long userId, com.surprising.trading.api.model.PositionSide positionSide) {
+    public PositionQueryResponse adminPositions(long userId, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         return positions(userId, positionSide);
     }
 
     public PositionMarginAdjustmentResponse adjustPositionMargin(PositionMarginAdjustmentRequest request) {
         requireRequest(request);
-        if (request.amountUnits() == 0L) {
-            throw new IllegalArgumentException("amountUnits must not be zero");
-        }
+        Guards.rejectIf(request.amountUnits() == 0L, "amountUnits must not be zero");
         requireDerivativeProduct(currentProductLine());
         return commandGateway.adjustPositionMargin(request);
     }
@@ -222,18 +208,16 @@ public class AccountService {
     }
 
     private PositionResponse toCorePositionResponse(long userId,
-                                                     com.surprising.aeron.protocol.CorePositionView position) {
+                                                     com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView position) {
         return new PositionResponse(userId, position.instrumentId(),
                 MarginMode.valueOf(position.marginMode().name()),
-                com.surprising.trading.api.model.PositionSide.valueOf(position.positionSide().name()),
+                com.surprising.trading.api.model.TradingApiModels.PositionSide.valueOf(position.positionSide().name()),
                 position.signedQuantitySteps(), position.entryPriceTicks(), position.realizedPnlUnits(), Instant.now());
     }
 
     private ProductLine currentProductLine() {
         AccountProperties.Kafka kafka = properties == null ? null : properties.getKafka();
-        if (kafka == null || kafka.getProductLine() == null) {
-            throw new IllegalStateException("account 未配置唯一产品线");
-        }
+        Guards.rejectStateIf(kafka == null || kafka.getProductLine() == null, "account 未配置唯一产品线");
         return kafka.getProductLine();
     }
 
@@ -252,21 +236,15 @@ public class AccountService {
 
     private void requireDerivativeProduct(ProductLine productLine) {
         requireCurrentProduct(productLine);
-        if (productLine == ProductLine.SPOT) {
-            throw new IllegalArgumentException("现货账户不支持持仓业务");
-        }
+        Guards.rejectIf(productLine == ProductLine.SPOT, "现货账户不支持持仓业务");
     }
 
     private static void requireRequest(Object request) {
-        if (request == null) {
-            throw new IllegalArgumentException("request is required");
-        }
+        Guards.requireNonNull(request, "request is required");
     }
 
     private static void requireUserId(Long userId) {
-        if (userId == null || userId <= 0L) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId == null || userId <= 0L, "userId must be positive");
     }
 
 }

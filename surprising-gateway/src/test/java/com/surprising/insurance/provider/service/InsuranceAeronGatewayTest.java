@@ -2,6 +2,7 @@ package com.surprising.insurance.provider.service;
 
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;

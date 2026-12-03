@@ -1,10 +1,7 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
-import com.surprising.gateway.provider.auth.model.KycProviderResult;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import com.surprising.gateway.provider.auth.client.KycProvider;
 import com.surprising.gateway.provider.auth.client.KycProviderRegistry;
 import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
@@ -15,8 +12,6 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
 import com.surprising.gateway.provider.auth.repository.KycProviderEventRepository;
 import com.surprising.gateway.provider.service.KycDocumentService;
 import java.nio.file.Files;
@@ -151,7 +146,7 @@ class KycProviderConcurrencyPostgresTest {
     }
 
     @Test void expiredVerifiedProfileCanSubmitAgainButValidProfileCannot() {
-        profiles.upsert(42,42,new com.surprising.gateway.provider.auth.model.KycUpdateRequest(
+        profiles.upsert(42,42,new com.surprising.gateway.provider.auth.model.AuthModels.KycUpdateRequest(
                 "STANDARD","VERIFIED","SG","PASSPORT","SUMSUB","session-old",null,Instant.now().plusSeconds(600)),Instant.now());
         assertThatThrownBy(()->service.submitUserKyc("auth",request(null))).hasMessageContaining("already pending or complete");
         profiles.updateExpiry(42,Instant.now().minusSeconds(1));
@@ -192,7 +187,7 @@ class KycProviderConcurrencyPostgresTest {
 
     @Test void manualReviewRejectsOldCallbacksButANewerProviderRejectionRevokesApproval() {
         Instant now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
-        profiles.upsert(42,42,new com.surprising.gateway.provider.auth.model.KycUpdateRequest(
+        profiles.upsert(42,42,new com.surprising.gateway.provider.auth.model.AuthModels.KycUpdateRequest(
                 "STANDARD","VERIFIED","SG","PASSPORT","SUMSUB","session-old",null,now.plusSeconds(600)),now);
         when(providers.verifyCallback(eq("SUMSUB"),any(),any())).thenReturn(Optional.of(
                 new KycProviderResult("session-old","42","old-final","REJECTED","old",now.minusSeconds(1),null,null)));

@@ -1,8 +1,9 @@
 package com.surprising.candlestick.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
-import com.surprising.trading.api.model.PublicTradeEvent;
+import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -77,8 +78,7 @@ public class RecentTradeQueryService {
     }
 
     public List<RecentTrade> recent(String instrumentId, int limit) {
-        if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId))
-            throw new IllegalArgumentException("invalid instrumentId");
+        Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "invalid instrumentId");
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("limit must be in [1,50]");
         String normalized = instrumentId.toUpperCase(java.util.Locale.ROOT);
         long deadline = System.nanoTime() + QUERY_TIMEOUT_NANOS;
@@ -91,11 +91,11 @@ public class RecentTradeQueryService {
         }
         if (!locked) throw new TimeoutException("recent trade query is busy");
         try {
-            if (closed) throw new IllegalStateException("recent trade query is closed");
+            Guards.rejectStateIf(closed, "recent trade query is closed");
             if (consumer == null) consumer = consumerFactory.get();
             String topic = properties.getKafka().getTradeTopic();
             var partitions = consumer.partitionsFor(topic, remaining(deadline));
-            if (partitions == null || partitions.isEmpty()) return List.of();
+            if (Guards.isEmpty(partitions)) return List.of();
             int partition = Utils.toPositive(Utils.murmur2(normalized.getBytes(StandardCharsets.UTF_8)))
                     % partitions.size();
             TopicPartition selected = new TopicPartition(topic, partition);
@@ -110,8 +110,7 @@ public class RecentTradeQueryService {
                 for (var record : records.records(selected)) {
                     if (record.offset() >= end || !normalized.equals(record.key())) continue;
                     PublicTradeEvent event = mapper.readValue(record.value(), PublicTradeEvent.class);
-                    if (!normalized.equals(event.instrumentId()))
-                        throw new IllegalStateException("trade instrument does not match Kafka key");
+                    Guards.rejectStateIf(!normalized.equals(event.instrumentId()), "trade instrument does not match Kafka key");
                     var trade = tradeMapper.toTradeEvent(event);
                     found.add(new RecentTrade(trade.tradeId(), trade.sequence(), normalized,
                             trade.side().name(), trade.price(), trade.quantity(), event.quantitySteps(), trade.tradeTime()));

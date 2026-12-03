@@ -1,7 +1,7 @@
 package com.surprising.price.index.task;
 
+import com.surprising.price.index.client.ExternalSpotWebSocketManager;
 import com.surprising.price.index.service.ExchangeRateService;
-import com.surprising.price.index.service.ExternalSpotConnectionService;
 import com.surprising.price.index.service.IndexPriceService;
 import org.springframework.stereotype.Component;
 import org.springframework.context.annotation.DependsOn;
@@ -13,20 +13,20 @@ import org.springframework.context.annotation.DependsOn;
 @DependsOn("priceBusinessSettingsService")
 public class IndexPriceMaintenanceTask {
 
-    private final ExternalSpotConnectionService externalSpotConnectionService;
+    private final ExternalSpotWebSocketManager externalSpotWebSocketManager;
     private final ExchangeRateService exchangeRateService;
     private final IndexPriceService indexPriceService;
 
-    public IndexPriceMaintenanceTask(ExternalSpotConnectionService externalSpotConnectionService,
+    public IndexPriceMaintenanceTask(ExternalSpotWebSocketManager externalSpotWebSocketManager,
                                      ExchangeRateService exchangeRateService,
                                      IndexPriceService indexPriceService) {
-        this.externalSpotConnectionService = externalSpotConnectionService;
+        this.externalSpotWebSocketManager = externalSpotWebSocketManager;
         this.exchangeRateService = exchangeRateService;
         this.indexPriceService = indexPriceService;
     }
 
     public void refreshExternalConnections() {
-        externalSpotConnectionService.refreshConnections();
+        externalSpotWebSocketManager.refreshConnections();
     }
 
     public void refreshFiatRates() {

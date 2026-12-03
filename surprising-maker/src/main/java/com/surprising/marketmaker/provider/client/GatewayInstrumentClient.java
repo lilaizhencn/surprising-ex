@@ -1,12 +1,10 @@
 package com.surprising.marketmaker.provider.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
-import com.surprising.instrument.api.model.InstrumentQueryResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentTradeEncoding;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.product.api.ProductLine;
 import java.io.IOException;
 import java.net.URI;
@@ -75,14 +73,12 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(REQUEST_TIMEOUT)
                 .GET();
-        if (internalToken != null && !internalToken.isBlank()) {
+        if (Guards.hasText(internalToken)) {
             request.header("X-Internal-Service-Token", internalToken);
         }
         try {
             HttpResponse<byte[]> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Instrument RPC failed status=" + response.statusCode() + " path=" + path);
-            }
+            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "Instrument RPC failed status=" + response.statusCode() + " path=" + path);
             return objectMapper.readValue(response.body(), type);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

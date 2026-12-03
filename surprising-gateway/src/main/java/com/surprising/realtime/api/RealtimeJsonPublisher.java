@@ -2,6 +2,7 @@ package com.surprising.realtime.api;
 
 import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 
 import jakarta.annotation.PreDestroy;

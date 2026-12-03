@@ -7,13 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.instrument.api.model.ContractSettlementMethod;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
-import com.surprising.instrument.api.model.OptionExerciseStyle;
-import com.surprising.instrument.api.model.OptionType;
+
 import com.surprising.instrument.provider.config.InstrumentProperties;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;

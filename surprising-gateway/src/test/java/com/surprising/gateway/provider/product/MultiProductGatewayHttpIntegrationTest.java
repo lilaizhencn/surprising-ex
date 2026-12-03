@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import java.net.URI;

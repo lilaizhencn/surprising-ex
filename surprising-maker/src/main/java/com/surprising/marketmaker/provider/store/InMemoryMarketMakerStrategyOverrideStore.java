@@ -1,10 +1,11 @@
 package com.surprising.marketmaker.provider.store;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
 
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition;
-import com.surprising.marketmaker.provider.model.StrategyConfigOverride;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.*;
@@ -27,8 +28,7 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
                     (s.getOrderLevels() == null || s.getOrderLevels() == 0) ? properties.getQuoting().getOrderLevels() : s.getOrderLevels(),
                     s.getInitialAnchorPriceTicks(), 1);
             String key = key(definition.productLine(), definition.strategyId());
-            if (definitions.putIfAbsent(key, definition) != null)
-                throw new IllegalArgumentException("duplicate maker strategy ID");
+            Guards.rejectIf(definitions.putIfAbsent(key, definition) != null, "duplicate maker strategy ID");
         }
     }
 

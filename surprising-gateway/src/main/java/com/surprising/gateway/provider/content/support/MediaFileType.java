@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.content.support;
 
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
@@ -10,7 +11,7 @@ public final class MediaFileType {
             "audio/mpeg", "mp3", "audio/mp4", "m4a", "audio/wav", "wav", "video/mp4", "mp4");
     private MediaFileType() { }
     public static long limit(String type) {
-        if (type == null || !EXTENSIONS.containsKey(type)) throw new IllegalArgumentException("unsupported media type");
+        Guards.rejectIf(type == null || !EXTENSIONS.containsKey(type), "unsupported media type");
         return (type.startsWith("image/") ? 20L : type.startsWith("audio/") ? 32L : 64L) * 1024 * 1024;
     }
     public static String extension(String type, byte[] header) {
@@ -25,7 +26,7 @@ public final class MediaFileType {
             case "audio/mp4", "video/mp4" -> at(header,4,"ftyp") && (header[0]&255)==0;
             default -> false;
         };
-        if (!valid) throw new IllegalArgumentException("file content does not match its media type");
+        Guards.rejectIf(!valid, "file content does not match its media type");
         return EXTENSIONS.get(type);
     }
     private static boolean at(byte[] bytes, int offset, String value) {

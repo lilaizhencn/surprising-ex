@@ -9,12 +9,11 @@ import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import static com.surprising.aeron.service.core.TradingCoreRestoreTestSupport.matcherSnapshot;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -748,7 +747,7 @@ class DeterministicExchangeCoreAdapterTest {
         CoreOrderState order = new CoreOrderState(1, ProductLine.SPOT, 7, instrumentId,
                 CoreOrderSide.BUY, priceTicks, 2, 0, false, CoreOrderStatus.OPEN, 1);
         return new TradingCoreState(ProductLine.SPOT, 1,
-                Map.of(7L, new UserAccountSnapshot(ProductLine.SPOT, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)), Map.of(1L, order),
+                Map.of(7L, new UserAccountSnapshot(ProductLine.SPOT, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), Map.of(1L, order),
                 Map.of(instrumentId, CoreInstrument.from(ProductLine.SPOT,
                         new RegisterInstrumentCommand(
                                 instrumentId, "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0))),
@@ -760,7 +759,7 @@ class DeterministicExchangeCoreAdapterTest {
      * @param state 筛选活动订单的 Core 业务状态
      */
     private static Iterable<CoreOrderState> activeOrders(TradingCoreState state) {
-        return state.orders().values().stream().filter(/* 本次待提交或用于前置 Core 元数据的订单。 */ order -> order.status() == com.surprising.aeron.model.CoreOrderStatus.OPEN).toList();
+        return state.orders().values().stream().filter(/* 本次待提交或用于前置 Core 元数据的订单。 */ order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList();
     }
 
     /**

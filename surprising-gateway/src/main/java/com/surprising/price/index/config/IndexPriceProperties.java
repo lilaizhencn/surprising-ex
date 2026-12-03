@@ -1,5 +1,6 @@
 package com.surprising.price.index.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -48,7 +49,7 @@ public class IndexPriceProperties {
 
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
         this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream()
-                .filter(value -> value != null && !value.isBlank())
+                .filter(value -> Guards.hasText(value))
                 .map(value -> value.trim().toUpperCase(Locale.ROOT))
                 .distinct()
                 .toList();
@@ -111,9 +112,7 @@ public class IndexPriceProperties {
             if (!proxyEnabled) {
                 return ProxySelector.getDefault();
             }
-            if (proxyHost == null || proxyHost.isBlank() || proxyPort < 1 || proxyPort > 65535) {
-                throw new IllegalStateException("invalid external HTTP proxy configuration");
-            }
+            Guards.rejectStateIf(Guards.isBlank(proxyHost) || proxyPort < 1 || proxyPort > 65535, "invalid external HTTP proxy configuration");
             return ProxySelector.of(new InetSocketAddress(proxyHost, proxyPort));
         }
     }

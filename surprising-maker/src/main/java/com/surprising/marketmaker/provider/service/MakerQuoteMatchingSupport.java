@@ -1,14 +1,13 @@
 package com.surprising.marketmaker.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.DesiredQuote;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.marketmaker.provider.model.MakerModels.DesiredQuote;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderCommandResult;
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
+
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -113,8 +112,7 @@ final class MakerQuoteMatchingSupport {
     }
 
     static long ppmFloor(long value, long ppm) {
-        if (value < 0 || ppm < 0 || ppm > 1_000_000L)
-            throw new IllegalArgumentException("positive value and ppm in [0, 1000000] required");
+        Guards.rejectIf(value < 0 || ppm < 0 || ppm > 1_000_000L, "positive value and ppm in [0, 1000000] required");
         return (value / 1_000_000L) * ppm + (value % 1_000_000L) * ppm / 1_000_000L;
     }
 
@@ -135,9 +133,9 @@ final class MakerQuoteMatchingSupport {
     }
 
     static String firstReason(String current, String candidate) {
-        if (current != null && !current.isBlank()) {
+        if (Guards.hasText(current)) {
             return current;
         }
-        return candidate == null || candidate.isBlank() ? "报价被拒绝" : candidate;
+        return Guards.isBlank(candidate) ? "报价被拒绝" : candidate;
     }
 }

@@ -1,7 +1,7 @@
 package com.surprising.gateway.c2c;
 
 import com.surprising.gateway.c2c.controller.C2cMeController;
-import com.surprising.gateway.c2c.model.C2cVerification;
+import com.surprising.gateway.c2c.model.C2cModels.C2cVerification;
 import com.surprising.gateway.c2c.service.C2cAccessService;
 
 import static org.assertj.core.api.Assertions.assertThat;

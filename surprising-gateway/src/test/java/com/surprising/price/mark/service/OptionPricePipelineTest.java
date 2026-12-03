@@ -5,7 +5,7 @@ import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.service.IndexPriceCalculator;
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.Instant;

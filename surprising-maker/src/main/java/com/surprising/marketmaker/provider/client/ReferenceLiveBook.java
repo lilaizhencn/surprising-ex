@@ -1,8 +1,7 @@
 package com.surprising.marketmaker.provider.client;
 
-import com.surprising.marketmaker.provider.model.ExternalTrade;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookLevel;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayDeque;

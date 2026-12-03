@@ -1,6 +1,7 @@
 package com.surprising.price.index.service;
 
-import com.surprising.price.api.model.IndexPriceEvent;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.price.api.model.PriceApiModels.IndexPriceEvent;
 import com.surprising.price.index.repository.IndexPriceComponentRepository;
 import com.surprising.price.index.repository.IndexPriceTickRepository;
 import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
@@ -29,7 +30,7 @@ public class IndexPriceAuditService {
 
     @Transactional
     public void saveBatch(List<IndexPriceEvent> events) {
-        if (events == null || events.isEmpty()) {
+        if (Guards.isEmpty(events)) {
             return;
         }
         tickRepository.saveBatch(events);

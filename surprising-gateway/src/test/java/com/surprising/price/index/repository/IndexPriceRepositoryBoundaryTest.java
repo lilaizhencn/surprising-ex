@@ -8,8 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.service.IndexPriceAuditService;
 import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
 import java.math.BigDecimal;

@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.legal.controller;
 
 import com.surprising.gateway.provider.auth.controller.AdminApprovalRequestBinding;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.gateway.provider.auth.model.AuthModels.AdminRequestMetadata;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
 import com.surprising.gateway.provider.legal.model.LegalModels.*;

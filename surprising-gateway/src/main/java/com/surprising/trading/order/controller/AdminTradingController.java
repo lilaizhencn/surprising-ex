@@ -1,22 +1,16 @@
 package com.surprising.trading.order.controller;
 
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.AdminBatchCancelOrdersRequest;
-import com.surprising.trading.api.model.AdminCancelByInstrumentRequest;
-import com.surprising.trading.api.model.AdminCancelOrderRequest;
-import com.surprising.trading.api.model.AdminCancelOrderResult;
-import com.surprising.trading.api.model.AdminCancelOrdersPreviewResponse;
-import com.surprising.trading.api.model.AdminCancelOrdersResponse;
-import com.surprising.trading.api.model.AdminTradeQueryResponse;
-import com.surprising.trading.api.model.AdminTriggerOrderTimelineResponse;
-import com.surprising.trading.api.model.OrderQueryResponse;
-import com.surprising.trading.api.model.TriggerOrderQueryResponse;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.TriggerOrderResponse;
 import com.surprising.trading.order.model.GridStrategyModels.GridStrategyRecord;
-import com.surprising.trading.order.repository.ProjectionReadResult;
 import com.surprising.trading.order.service.GridStrategyService;
 import com.surprising.trading.order.service.OrderAdminService;
 import com.surprising.trading.order.service.OrderQueryService;
@@ -101,19 +95,15 @@ public class AdminTradingController {
             @RequestParam(value = "sort", required = false) String sort) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         try {
-            if (userId != null && userId <= 0 || orderId != null && orderId <= 0 || limit < 1 || limit > 1000) {
-                throw new IllegalArgumentException("invalid trade query");
-            }
-            instrumentId = instrumentId == null || instrumentId.isBlank() ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
+            Guards.rejectIf(userId != null && userId <= 0 || orderId != null && orderId <= 0 || limit < 1 || limit > 1000, "invalid trade query");
+            instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
             if (instrumentId != null) InstrumentIds.parse(instrumentId);
-            String ordering = sort == null || sort.isBlank() ? "eventTime.desc" : sort.trim();
-            if (!Set.of("eventTime.asc", "eventTime.desc").contains(ordering)) {
-                throw new IllegalArgumentException("invalid trade sort");
-            }
+            String ordering = Guards.isBlank(sort) ? "eventTime.desc" : sort.trim();
+            Guards.rejectIf(!Set.of("eventTime.asc", "eventTime.desc").contains(ordering), "invalid trade sort");
             boolean ascending = ordering.endsWith("asc");
             ProductLine requested = TradingControllerSupport.productLine(queryProductLine, headerProductLine);
             ProductLine effective = requested == null ? orderQueryService.currentProductLine() : requested;
-            var after = cursor == null || cursor.isBlank() ? null : TradeReadCursors.execution(cursor);
+            var after = Guards.isBlank(cursor) ? null : TradeReadCursors.execution(cursor);
             return orderQueryService.adminTrades(userId, instrumentId, orderId, limit, after, ascending, requested);
         } catch (IllegalArgumentException invalid) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
@@ -159,22 +149,18 @@ public class AdminTradingController {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         return TradingControllerSupport.call(() -> {
             ProductLine productLine = TradingControllerSupport.productLine(queryProductLine, headerProductLine);
-            if (userId != null && userId <= 0) throw new IllegalArgumentException("userId must be positive");
+            Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
             if (triggerOrderId != null && triggerOrderId <= 0) throw new IllegalArgumentException("triggerOrderId must be positive");
-            if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1, 1000]");
-            String instrument = instrumentId == null || instrumentId.isBlank() ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
+            Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
+            String instrument = Guards.isBlank(instrumentId) ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
             if (instrument != null) InstrumentIds.parse(instrument);
-            var state = status == null || status.isBlank() ? null : CoreTriggerOrderStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
-            String ordering = sort == null || sort.isBlank() ? "createdAt.desc" : sort.trim();
-            if (!Set.of("createdAt.desc", "createdAt.asc").contains(ordering)) {
-                throw new IllegalArgumentException("invalid trigger sort");
-            }
+            var state = Guards.isBlank(status) ? null : CoreTriggerOrderStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+            String ordering = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
+            Guards.rejectIf(!Set.of("createdAt.desc", "createdAt.asc").contains(ordering), "invalid trigger sort");
             boolean ascending = ordering.endsWith("asc");
             ProductLine effective = productLine == null ? triggerOrderService.currentProductLine() : productLine;
-            var after = cursor == null || cursor.isBlank() ? null : AdminCursorPage.decodeCursor(cursor);
-            if (after != null && (after.timestamp().toEpochMilli() <= 0 || after.id() <= 0)) {
-                throw new IllegalArgumentException("trigger cursor is invalid");
-            }
+            var after = Guards.isBlank(cursor) ? null : AdminCursorPage.decodeCursor(cursor);
+            Guards.rejectIf(after != null && (after.timestamp().toEpochMilli() <= 0 || after.id() <= 0), "trigger cursor is invalid");
             return triggerOrderService.adminOrders(userId, instrument, state, triggerOrderId, limit, after, ascending, productLine);
         });
     }

@@ -2,13 +2,11 @@ package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreMarkPriceState;
+
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskSnapshot;
-import com.surprising.aeron.model.CoreRiskState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.AccountBook;

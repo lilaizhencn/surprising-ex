@@ -14,16 +14,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PortfolioIncomeCutoffRepository {
     private final JpaSqlOperations jdbc;
-
     public PortfolioIncomeCutoffRepository(JpaSqlOperations jdbc) {
         this.jdbc = jdbc;
     }
-
     private static final Pattern ASSET_PATTERN = Pattern.compile("[A-Z0-9]{2,20}");
     private static final Pattern UNITS_PATTERN = Pattern.compile("-?[0-9]{1,40}");
-
     private final tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
-
     public List<Cut> cuts(long userId, long opening, long oldestCurrent, long newestCurrent) {
         return jdbc.query("""
                 SELECT c.*,e.user_id AS account_user,e.complete,e.net_asset_units::text
@@ -41,7 +37,6 @@ public class PortfolioIncomeCutoffRepository {
                     units == null ? Map.of() : units);
         }, userId, opening, oldestCurrent, newestCurrent);
     }
-
     private Map<String, BigInteger> units(String text) {
         try {
             Map<?, ?> raw = json.readValue(text, Map.class);

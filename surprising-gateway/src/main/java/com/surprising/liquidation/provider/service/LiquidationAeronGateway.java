@@ -4,6 +4,7 @@ import static com.surprising.derivatives.lifecycle.support.AeronGatewaySupport.*
 
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

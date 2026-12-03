@@ -6,11 +6,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.repository.ProjectionReadResult;
 import com.surprising.trading.order.service.AlgoOrderService;
 import com.surprising.trading.order.service.CancelAllAfterService;
@@ -75,7 +73,7 @@ class OrderControllerTest {
         var service = mock(OrderQueryService.class);
         var controller = new TradingController(
                 null, service, mock(CancelAllAfterService.class));
-        var plan = new com.surprising.trading.api.model.CancellationPlanResponse(1001,
+        var plan = new com.surprising.trading.api.model.TradingApiModels.CancellationPlanResponse(1001,
                 com.surprising.product.api.ProductLine.SPOT, "1", List.of(91L));
         when(service.cancellationPlan(1001, "1")).thenReturn(plan);
         assertThat(controller.cancellationPlan(1001L, null, null, "1").getBody()).isEqualTo(plan);
@@ -126,7 +124,6 @@ class OrderControllerTest {
         assertThatThrownBy(() -> controller.cancellation(1001L, null, null, 91)).isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException)error).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }
-
 
     @Test
     void oversizedProjectionResponseIsTypedAndCarriesContinuationCursor() {

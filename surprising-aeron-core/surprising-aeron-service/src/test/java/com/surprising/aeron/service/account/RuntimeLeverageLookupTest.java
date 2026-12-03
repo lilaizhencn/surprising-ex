@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode;
 import com.surprising.aeron.service.core.AccountBook;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;

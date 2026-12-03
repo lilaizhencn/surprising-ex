@@ -1,52 +1,29 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
-import com.surprising.gateway.provider.auth.model.KycProviderResult;
-
-
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
-import com.surprising.gateway.provider.auth.client.KycProvider;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.KycProviderRegistry;
-import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
-import com.surprising.gateway.provider.auth.repository.ComplianceAmlCaseRepository;
-import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
-import com.surprising.gateway.provider.auth.repository.ComplianceRiskTagRepository;
-import com.surprising.gateway.provider.auth.repository.ComplianceUserProjectionRepository;
-import com.surprising.gateway.provider.auth.repository.CountryRepository;
+import com.surprising.gateway.provider.auth.model.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
-
-import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-
-import com.surprising.gateway.provider.auth.model.AmlCase;
-import com.surprising.gateway.provider.auth.model.AmlCaseCreateRequest;
-import com.surprising.gateway.provider.auth.model.AmlCaseStatusUpdateRequest;
-import com.surprising.gateway.provider.auth.model.ComplianceUserSummary;
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
-import com.surprising.gateway.provider.auth.model.KycUpdateRequest;
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycSubmissionResponse;
-import com.surprising.gateway.provider.auth.model.KycProviderInfo;
-import com.surprising.gateway.provider.auth.model.RiskTag;
-import com.surprising.gateway.provider.auth.model.RiskTagCreateRequest;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.repository.KycProviderEventRepository;
 import com.surprising.gateway.provider.service.KycDocumentService;
 import com.surprising.gateway.provider.service.SecurityNotificationService;
+import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 在服务层聚合合规用户投影以及 KYC、风险标签、AML case 单表仓储。
- */
+/** 在服务层聚合合规用户投影以及 KYC、风险标签、AML case 单表仓储。 */
 @Service
 public class ComplianceService {
+
+    private static final Set<String> DOC_TYPES = Set.of("ID_CARD", "PASSPORT", "DRIVING_LICENSE", "RESIDENCE_PERMIT");
+    private static final Set<String> PROVIDER_STATUSES = Set.of("PENDING", "VERIFIED", "REJECTED", "EXPIRED");
+    private static final Set<String> OPEN_AML_STATUSES = Set.of("OPEN", "REVIEWING", "ESCALATED", "RESTRICTED");
 
     private final ComplianceUserProjectionRepository userProjectionRepository;
     private final ComplianceKycRepository kycRepository;
@@ -62,38 +39,24 @@ public class ComplianceService {
     private final CountryRepository countries;
     private final ComplianceAmlRiskService amlRiskService;
 
-    public ComplianceService(ComplianceUserProjectionRepository userProjectionRepository,
-                             ComplianceKycRepository kycRepository,
-                             KycProviderEventRepository providerEvents,
-                             ComplianceRiskTagRepository riskTagRepository,
-                             ComplianceAmlCaseRepository amlCaseRepository,
-                             AuthService authService,
-                             AdminApprovalService approvalService,
-                             KycDocumentService kycDocumentService,
-                             AdminAuditRepository adminAuditRepository,
-                             AuthPersistenceService authPersistence,
-                             SecurityNotificationService notifications,
-                             KycProviderRegistry kycProviders, CountryRepository countries) {
+    public ComplianceService(ComplianceUserProjectionRepository userProjectionRepository, ComplianceKycRepository kycRepository,
+                             KycProviderEventRepository providerEvents, ComplianceRiskTagRepository riskTagRepository,
+                             ComplianceAmlCaseRepository amlCaseRepository, AuthService authService,
+                             AdminApprovalService approvalService, KycDocumentService kycDocumentService,
+                             AdminAuditRepository adminAuditRepository, AuthPersistenceService authPersistence,
+                             SecurityNotificationService notifications, KycProviderRegistry kycProviders, CountryRepository countries) {
         this(userProjectionRepository, kycRepository, providerEvents, riskTagRepository, amlCaseRepository,
                 authService, new AdminAuthService(authService.properties(), authPersistence, authService),
-                approvalService, kycDocumentService, adminAuditRepository, authPersistence, notifications,
-                kycProviders, countries);
+                approvalService, kycDocumentService, adminAuditRepository, authPersistence, notifications, kycProviders, countries);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
-    public ComplianceService(ComplianceUserProjectionRepository userProjectionRepository,
-                             ComplianceKycRepository kycRepository,
-                             KycProviderEventRepository providerEvents,
-                             ComplianceRiskTagRepository riskTagRepository,
-                             ComplianceAmlCaseRepository amlCaseRepository,
-                             AuthService authService,
-                             AdminAuthService adminAuthService,
-                             AdminApprovalService approvalService,
-                             KycDocumentService kycDocumentService,
-                             AdminAuditRepository adminAuditRepository,
-                             AuthPersistenceService authPersistence,
-                             SecurityNotificationService notifications,
-                             KycProviderRegistry kycProviders, CountryRepository countries) {
+    @Autowired
+    public ComplianceService(ComplianceUserProjectionRepository userProjectionRepository, ComplianceKycRepository kycRepository,
+                             KycProviderEventRepository providerEvents, ComplianceRiskTagRepository riskTagRepository,
+                             ComplianceAmlCaseRepository amlCaseRepository, AuthService authService, AdminAuthService adminAuthService,
+                             AdminApprovalService approvalService, KycDocumentService kycDocumentService,
+                             AdminAuditRepository adminAuditRepository, AuthPersistenceService authPersistence,
+                             SecurityNotificationService notifications, KycProviderRegistry kycProviders, CountryRepository countries) {
         this.userProjectionRepository = userProjectionRepository;
         this.kycRepository = kycRepository;
         this.providerEvents = providerEvents;
@@ -106,178 +69,122 @@ public class ComplianceService {
         this.notifications = notifications;
         this.kycProviders = kycProviders;
         this.countries = countries;
-        this.amlRiskService = new ComplianceAmlRiskService(
-                riskTagRepository, amlCaseRepository, adminAuthService, approvalService);
+        this.amlRiskService = new ComplianceAmlRiskService(riskTagRepository, amlCaseRepository, adminAuthService, approvalService);
     }
 
-    public AdminCursorPage.CursorPage<ComplianceUserSummary> adminUsersPage(
-            String authorization,
-            Long userId,
-            String kycStatus,
-            String tagCode,
-            AuthPageQuery pageQuery) {
-        authService.requireAdminPermission(authorization, "admin.compliance.read");
+    public String approvalHeaderName() { return approvalService.approvalHeaderName(); }
+
+    public AdminCursorPage.CursorPage<ComplianceUserSummary> adminUsersPage(String auth, Long userId, String kycStatus, String tagCode, AuthPageQuery pageQuery) {
+        authService.requireAdminPermission(auth, "admin.compliance.read");
         return usersPage(userId, kycStatus, tagCode, pageQuery);
     }
 
-    public String approvalHeaderName() {
-        return approvalService.approvalHeaderName();
+    public AdminComplianceUserDetail adminUser(String auth, long userId) {
+        authService.requireAdminPermission(auth, "admin.compliance.read");
+        return new AdminComplianceUserDetail(adminAuthService.adminUser(auth, userId), kyc(userId),
+                kycDocumentService.findForUser(userId), riskTags(userId, null, 200), amlCases(userId, null, 200));
     }
 
-    public AdminComplianceUserDetail adminUser(String authorization, long userId) {
-        authService.requireAdminPermission(authorization, "admin.compliance.read");
-        AuthenticatedUser user = adminAuthService.adminUser(authorization, userId);
-        return new AdminComplianceUserDetail(
-                user,
-                kyc(userId),
-                kycDocumentService.findForUser(userId),
-                riskTags(userId, null, 200),
-                amlCases(userId, null, 200));
-    }
-
-    public AdminCursorPage.CursorPage<RiskTag> adminRiskTagsPage(
-            String authorization,
-            Long userId,
-            String status,
-            AuthPageQuery pageQuery) {
-        authService.requireAdminPermission(authorization, "admin.compliance.read");
+    public AdminCursorPage.CursorPage<RiskTag> adminRiskTagsPage(String auth, Long userId, String status, AuthPageQuery pageQuery) {
+        authService.requireAdminPermission(auth, "admin.compliance.read");
         return riskTagsPage(userId, status, pageQuery);
     }
 
-    public AdminCursorPage.CursorPage<AmlCase> adminAmlCasesPage(
-            String authorization,
-            Long userId,
-            String status,
-            AuthPageQuery pageQuery) {
-        authService.requireAdminPermission(authorization, "admin.compliance.read");
+    public AdminCursorPage.CursorPage<AmlCase> adminAmlCasesPage(String auth, Long userId, String status, AuthPageQuery pageQuery) {
+        authService.requireAdminPermission(auth, "admin.compliance.read");
         return amlCasesPage(userId, status, pageQuery);
     }
 
     @Transactional
-    public KycProfile adminUpsertKyc(String authorization,
-                                     long userId,
-                                     KycUpdateRequest request,
-                                     AdminRequestMetadata metadata,
-                                     byte[] body) {
-        JwtPrincipal principal = requireAdminWrite(authorization, metadata, body);
-        adminAuthService.adminUser(authorization, userId);
+    public KycProfile adminUpsertKyc(String auth, long userId, KycUpdateRequest request, AdminRequestMetadata metadata, byte[] body) {
+        JwtPrincipal principal = approvalService.requireWrite(auth, "admin.compliance.write", "gateway-admin", metadata, body);
+        adminAuthService.adminUser(auth, userId);
         return upsertKyc(userId, principal.userId(), request, Instant.now());
     }
 
-    public List<CountryRepository.Country> countries(String authorization) {
-        authService.authenticateBearer(authorization);
-        return countries.enabled();
-    }
+    public List<CountryRepository.Country> countries(String auth) { authService.authenticateBearer(auth); return countries.enabled(); }
+    public void deleteKycDraft(String auth, long documentId) { kycDocumentService.deleteDraft(authService.authenticateBearer(auth).userId(), documentId); }
+    public KycProfile userKyc(String auth) { return kycRepository.find(authService.authenticateBearer(auth).userId()); }
 
-    public void deleteKycDraft(String authorization, long documentId) {
-        kycDocumentService.deleteDraft(authService.authenticateBearer(authorization).userId(), documentId);
-    }
-
-    public KycProfile userKyc(String authorization) {
-        return kycRepository.find(authService.authenticateBearer(authorization).userId());
-    }
-
-    public KycProviderInfo userKycProviderInfo(String authorization) {
-        authService.authenticateBearer(authorization);
+    public KycProviderInfo userKycProviderInfo(String auth) {
+        authService.authenticateBearer(auth);
         return new KycProviderInfo(kycProviders.selectedProvider(), kycProviders.simulationEnabled(), kycProviders.verificationOptions());
     }
 
-    public KycProviderSession refreshUserKycSession(String authorization) {
-        long userId = authService.authenticateBearer(authorization).userId();
+    public KycProviderSession refreshUserKycSession(String auth) {
+        long userId = authService.authenticateBearer(auth).userId();
         KycProfile profile = kycRepository.find(userId);
-        if (profile == null || !"PENDING".equals(profile.status())
-                || profile.provider() == null || "SELF".equalsIgnoreCase(profile.provider())) {
-            throw new IllegalStateException("there is no active KYC provider session");
-        }
+        Guards.rejectStateIf(profile == null || !"PENDING".equals(profile.status()) || profile.provider() == null || "SELF".equalsIgnoreCase(profile.provider()), "there is no active KYC provider session");
         return kycProviders.refreshSession(profile, kycRepository.providerRedirectUrl(userId));
     }
 
-    public List<KycDocument> userKycDocuments(String authorization) {
-        long userId = authService.authenticateBearer(authorization).userId();
+    public List<KycDocument> userKycDocuments(String auth) { return kycDocumentService.findForUser(authService.authenticateBearer(auth).userId()); }
+
+    public KycDocumentContent userKycDocument(String auth, long documentId) {
+        KycDocument doc = kycDocumentService.requireForUser(authService.authenticateBearer(auth).userId(), documentId);
+        return new KycDocumentContent(doc, kycDocumentService.read(doc));
+    }
+
+    public List<KycDocument> adminKycDocuments(String auth, long userId) {
+        authService.requireAdminPermission(auth, "admin.compliance.read");
+        adminAuthService.adminUser(auth, userId);
         return kycDocumentService.findForUser(userId);
     }
 
-    public KycDocumentContent userKycDocument(String authorization, long documentId) {
-        long userId = authService.authenticateBearer(authorization).userId();
-        KycDocument document = kycDocumentService.requireForUser(userId, documentId);
-        return new KycDocumentContent(document, kycDocumentService.read(document));
-    }
-
-    public List<KycDocument> adminKycDocuments(String authorization, long userId) {
-        authService.requireAdminPermission(authorization, "admin.compliance.read");
-        adminAuthService.adminUser(authorization, userId);
-        return kycDocumentService.findForUser(userId);
-    }
-
-    public KycDocumentContent adminKycDocument(String authorization, long userId, long documentId) {
-        JwtPrincipal principal = authService.requireAdminPermission(
-                authorization, "admin.compliance.read");
-        KycDocument document = kycDocumentService.requireForAdmin(userId, documentId);
-        final KycDocumentContent content;
+    public KycDocumentContent adminKycDocument(String auth, long userId, long documentId) {
+        JwtPrincipal principal = authService.requireAdminPermission(auth, "admin.compliance.read");
+        KycDocument doc = kycDocumentService.requireForAdmin(userId, documentId);
         try {
-            content = new KycDocumentContent(document, kycDocumentService.read(document));
+            KycDocumentContent content = new KycDocumentContent(doc, kycDocumentService.read(doc));
+            recordDocumentAccess(principal, userId, documentId, true, null);
+            return content;
         } catch (RuntimeException ex) {
-            try {
-                recordDocumentAccess(principal, userId, documentId, false, ex.getClass().getSimpleName());
-            } catch (RuntimeException auditFailure) {
-                ex.addSuppressed(auditFailure);
-            }
+            try { recordDocumentAccess(principal, userId, documentId, false, ex.getClass().getSimpleName()); }
+            catch (RuntimeException auditFailure) { ex.addSuppressed(auditFailure); }
             throw ex;
         }
-        recordDocumentAccess(principal, userId, documentId, true, null);
-        return content;
     }
 
     @Transactional
-    public KycSubmissionResponse submitUserKyc(String authorization, KycSubmissionRequest request) {
-        long userId = authService.authenticateBearer(authorization).userId();
-        if (!countries.supported(request.country())) throw new IllegalArgumentException("select a supported country");
+    public KycSubmissionResponse submitUserKyc(String auth, KycSubmissionRequest req) {
+        long userId = authService.authenticateBearer(auth).userId();
+        Guards.rejectIf(!countries.supported(req.country()), "select a supported country");
         Instant startedAt = Instant.now();
         KycProfile current = kycRepository.lockForSubmission(userId, startedAt);
-        if (current != null && ("PENDING".equals(current.status()) || ("VERIFIED".equals(current.status())
-                && (current.expiresAt() == null || current.expiresAt().isAfter(startedAt))))) {
+        if (current != null && ("PENDING".equals(current.status())
+                || ("VERIFIED".equals(current.status()) && (current.expiresAt() == null || current.expiresAt().isAfter(startedAt)))))
             throw new IllegalStateException("verification is already pending or complete");
-        }
-        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
-        boolean hasDocuments = request.documentIds() != null && !request.documentIds().isEmpty();
-        if (!List.of("ID_CARD", "PASSPORT", "DRIVING_LICENSE", "RESIDENCE_PERMIT").contains(request.documentType())) {
-            throw new IllegalArgumentException("select a supported identity document");
-        }
-        if (hasDocuments) {
-            if (request.documentExpiresOn() == null || request.documentExpiresOn().isBefore(today)) {
-                throw new IllegalArgumentException("identity document must not be expired");
-            }
-            if ("ID_CARD".equals(request.documentType()) &&
-                    (request.documentIssuedOn() == null || request.documentIssuedOn().isAfter(today) ||
-                            request.documentIssuedOn().isAfter(request.documentExpiresOn()))) {
+        Guards.rejectIf(!DOC_TYPES.contains(req.documentType()), "select a supported identity document");
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        boolean hasDocs = req.documentIds() != null && !req.documentIds().isEmpty();
+        if (hasDocs) {
+            Guards.rejectIf(req.documentExpiresOn() == null || req.documentExpiresOn().isBefore(today), "identity document must not be expired");
+            if ("ID_CARD".equals(req.documentType()) && (req.documentIssuedOn() == null || req.documentIssuedOn().isAfter(today)
+                    || req.documentIssuedOn().isAfter(req.documentExpiresOn())))
                 throw new IllegalArgumentException("identity card issue date must be valid and before its expiry date");
-            }
-            if (List.of("STANDARD", "ENHANCED").contains(request.kycLevel())
-                    && (request.addressIssuedOn() == null || request.addressIssuedOn().isBefore(today.minusMonths(3))
-                    || request.addressIssuedOn().isAfter(today))) {
+            if (("STANDARD".equals(req.kycLevel()) || "ENHANCED".equals(req.kycLevel()))
+                    && (req.addressIssuedOn() == null || req.addressIssuedOn().isBefore(today.minusMonths(3)) || req.addressIssuedOn().isAfter(today)))
                 throw new IllegalArgumentException("address proof must be issued within the last three months");
-            }
+        } else if ("SELF".equals(kycProviders.selectedProvider())) {
+            throw new IllegalArgumentException("upload all required KYC documents");
         }
-        if (!hasDocuments && "SELF".equals(kycProviders.selectedProvider())) throw new IllegalArgumentException("upload all required KYC documents");
-        // External SDK sessions collect and validate evidence in the provider flow.
-        List<KycDocument> documents = hasDocuments ? kycDocumentService.requireSubmissionDocuments(userId, request.documentIds(), request.documentType(),
-                request.applicantType(), request.kycLevel(), request.faceVerificationStatus()) : List.of();
-        KycProviderSession session = kycProviders.start(userId, request, documents);
-        KycSubmissionRequest providerRequest = new KycSubmissionRequest(
-                request.applicantType(), request.kycLevel(), request.country(), request.documentType(),
-                ComplianceValidation.provider(session.provider()),
-                ComplianceValidation.providerReference(ComplianceValidation.provider(session.provider()), session.providerReference()), request.submittedDocuments(),
-                "SELF".equals(session.provider()) ? request.faceVerificationStatus() : "PENDING", request.documentIds(),
-                request.documentExpiresOn(), request.addressIssuedOn(), request.documentIssuedOn());
-        String submittedDocuments = kycDocumentService.references(documents, request.documentExpiresOn(),
-                request.addressIssuedOn(), request.documentIssuedOn());
-        KycProfile profile = kycRepository.submit(userId, providerRequest, submittedDocuments, Instant.now());
+
+        List<KycDocument> docs = hasDocs ? kycDocumentService.requireSubmissionDocuments(
+                userId, req.documentIds(), req.documentType(), req.applicantType(), req.kycLevel(), req.faceVerificationStatus()) : List.of();
+        KycProviderSession session = kycProviders.start(userId, req, docs);
+        String prov = ComplianceValidation.provider(session.provider());
+        var providerReq = new KycSubmissionRequest(req.applicantType(), req.kycLevel(), req.country(), req.documentType(), prov,
+                ComplianceValidation.providerReference(prov, session.providerReference()), req.submittedDocuments(),
+                "SELF".equals(session.provider()) ? req.faceVerificationStatus() : "PENDING", req.documentIds(),
+                req.documentExpiresOn(), req.addressIssuedOn(), req.documentIssuedOn());
+        String submittedDocs = kycDocumentService.references(docs, req.documentExpiresOn(), req.addressIssuedOn(), req.documentIssuedOn());
+        KycProfile profile = kycRepository.submit(userId, providerReq, submittedDocs, Instant.now());
         kycRepository.saveProviderSession(userId, session.redirectUrl(), startedAt);
-        if (hasDocuments && request.documentExpiresOn() != null) {
-            kycRepository.updateExpiry(userId, request.documentExpiresOn().plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+        if (hasDocs && req.documentExpiresOn() != null) {
+            kycRepository.updateExpiry(userId, req.documentExpiresOn().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
             profile = kycRepository.find(userId);
         }
-        if (request.documentIds() != null && !request.documentIds().isEmpty()) kycDocumentService.markSubmitted(userId, request.documentIds());
+        if (hasDocs) kycDocumentService.markSubmitted(userId, req.documentIds());
         return new KycSubmissionResponse(profile, session);
     }
 
@@ -285,29 +192,25 @@ public class ComplianceService {
     public KycProfile applyProviderCallback(String provider, Map<String, String> headers, byte[] body) {
         KycProviderResult result = kycProviders.verifyCallback(provider, headers, body)
                 .orElseThrow(() -> new IllegalArgumentException("KYC callback could not be verified"));
-        Long userId;
-        try { userId = Long.valueOf(result.externalUserId().replaceFirst(":BUSINESS$", "")); }
+        long userId;
+        try { userId = Long.parseLong(result.externalUserId().replaceFirst(":BUSINESS$", "")); }
         catch (RuntimeException ex) { throw new IllegalArgumentException("KYC callback user reference is invalid", ex); }
-        if (result.eventKey() == null || result.eventKey().isBlank()) throw new IllegalArgumentException("provider event key is required");
+        Guards.requireNonBlank(result.eventKey(), "provider event key is required");
         if (!providerEvents.record(provider, result.eventKey(), Instant.now())) return kycRepository.find(userId);
+
         KycProfile previous = kycRepository.findForUpdate(userId);
         if (previous == null || !provider.equalsIgnoreCase(previous.provider())
-                || result.providerReference() == null || !result.providerReference().equals(previous.providerReference())) {
+                || result.providerReference() == null || !result.providerReference().equals(previous.providerReference()))
             throw new IllegalArgumentException("KYC callback does not match the current verification session");
-        }
-        if ("SUMSUB".equalsIgnoreCase(provider) && "BUSINESS".equals(previous.applicantType()) != result.externalUserId().endsWith(":BUSINESS")) {
-            throw new IllegalArgumentException("KYC callback applicant type does not match the current verification session");
-        }
+        Guards.rejectIf("SUMSUB".equalsIgnoreCase(provider) && "BUSINESS".equals(previous.applicantType()) != result.externalUserId().endsWith(":BUSINESS"), "KYC callback applicant type does not match the current verification session");
         kycProviders.requireCallbackLevel(previous, result);
-        if (result.occurredAt() == null || result.occurredAt().isAfter(Instant.now().plusSeconds(300))) {
-            throw new IllegalArgumentException("KYC callback timestamp is invalid");
-        }
-        // 人工决定具有明确审核主体；迟到待审事件不能撤销终态，新申请以会话起始时间隔离旧回执。
-        if ((previous.reviewedByUserId() != null && !List.of("REJECTED","EXPIRED").contains(result.status()))
+        Guards.rejectIf(result.occurredAt() == null || result.occurredAt().isAfter(Instant.now().plusSeconds(300)), "KYC callback timestamp is invalid");
+        if ((previous.reviewedByUserId() != null && !"REJECTED".equals(result.status()) && !"EXPIRED".equals(result.status()))
                 || (!"PENDING".equals(previous.status()) && "PENDING".equals(result.status()))
                 || !kycRepository.acceptProviderEvent(userId, result.occurredAt())) return previous;
+
         if (result.evidenceExpiresAt() != null && (previous.expiresAt() == null || result.evidenceExpiresAt().isBefore(previous.expiresAt()))) {
-            kycRepository.updateExpiry(userId,result.evidenceExpiresAt());
+            kycRepository.updateExpiry(userId, result.evidenceExpiresAt());
             previous = kycRepository.findForUpdate(userId);
         }
         KycProfile updated = applyProviderResult(previous, provider, result.status(), result.rejectionReason(), Instant.now());
@@ -316,42 +219,28 @@ public class ComplianceService {
     }
 
     @Transactional
-    public KycProfile completeKycSimulation(String authorization, String decision) {
-        long userId = authService.authenticateBearer(authorization).userId();
-        if (!kycProviders.simulationEnabled()) throw new IllegalStateException("KYC simulation is disabled");
-        if (!List.of("APPROVED", "REJECTED", "MANUAL_REVIEW").contains(decision)) throw new IllegalArgumentException("decision must be APPROVED, REJECTED or MANUAL_REVIEW");
+    public KycProfile completeKycSimulation(String auth, String decision) {
+        long userId = authService.authenticateBearer(auth).userId();
+        Guards.rejectStateIf(!kycProviders.simulationEnabled(), "KYC simulation is disabled");
+        if (!Set.of("APPROVED", "REJECTED", "MANUAL_REVIEW").contains(decision))
+            throw new IllegalArgumentException("decision must be APPROVED, REJECTED or MANUAL_REVIEW");
         KycProfile previous = kycRepository.find(userId);
         String selected = kycProviders.selectedProvider();
-        if (previous == null || !selected.equalsIgnoreCase(previous.provider()) || !"PENDING".equals(previous.status())) {
-            throw new IllegalStateException("there is no pending simulated KYC session");
-        }
-        if (!providerEvents.record(selected,
-                "SIMULATION:" + userId + ":" + java.util.Objects.toString(previous.providerReference(), "manual")
-                        + ":" + previous.updatedAt().toEpochMilli(), Instant.now())) {
-            throw new IllegalStateException("the simulated KYC result was already submitted");
-        }
+        Guards.rejectStateIf(previous == null || !selected.equalsIgnoreCase(previous.provider()) || !"PENDING".equals(previous.status()), "there is no pending simulated KYC session");
+        String eventKey = "SIMULATION:" + userId + ":" + Objects.toString(previous.providerReference(), "manual") + ":" + previous.updatedAt().toEpochMilli();
+        Guards.rejectStateIf(!providerEvents.record(selected, eventKey, Instant.now()), "the simulated KYC result was already submitted");
         KycProfile locked = kycRepository.findForUpdate(userId);
-        if (!java.util.Objects.equals(previous, locked)) throw new IllegalStateException("the KYC session changed before its result was saved");
+        Guards.rejectStateIf(!Objects.equals(previous, locked), "the KYC session changed before its result was saved");
         String status = switch (decision) { case "APPROVED" -> "VERIFIED"; case "REJECTED" -> "REJECTED"; default -> "PENDING"; };
-        String reason = "REJECTED".equals(status) ? "Simulated provider rejection" : null;
-        KycProfile updated = applyProviderResult(locked, selected, status, reason, Instant.now());
-        return updated;
+        return applyProviderResult(locked, selected, status, "REJECTED".equals(status) ? "Simulated provider rejection" : null, Instant.now());
     }
 
-    private KycProfile applyProviderResult(KycProfile current, String provider, String rawStatus,
-                                           String rejectionReason, Instant now) {
-        // 提供方允许的结果及其与人脸状态的联动属于业务状态机；当前行已由调用入口加锁。
+    private KycProfile applyProviderResult(KycProfile current, String provider, String rawStatus, String rejectionReason, Instant now) {
         String status = ComplianceValidation.kycStatus(rawStatus);
-        if (!List.of("PENDING", "VERIFIED", "REJECTED", "EXPIRED").contains(status)) {
-            throw new IllegalArgumentException("provider KYC status is invalid");
-        }
+        Guards.rejectIf(!PROVIDER_STATUSES.contains(status), "provider KYC status is invalid");
         String faceStatus = current.faceVerificationStatus();
         if (!"NOT_REQUIRED".equals(faceStatus)) {
-            faceStatus = switch (status) {
-                case "VERIFIED" -> "VERIFIED";
-                case "REJECTED" -> "FAILED";
-                default -> faceStatus;
-            };
+            faceStatus = switch (status) { case "VERIFIED" -> "VERIFIED"; case "REJECTED" -> "FAILED"; default -> faceStatus; };
         }
         Instant expiry = current.expiresAt();
         if ("VERIFIED".equals(status)) {
@@ -366,196 +255,71 @@ public class ComplianceService {
 
     private void enqueueKycTransition(KycProfile previous, KycProfile updated) {
         if (previous != null && !previous.status().equals(updated.status())
-                && List.of("VERIFIED", "REJECTED").contains(updated.status())) {
-            authPersistence.user(updated.userId()).map(AuthenticatedUser::email).filter(email -> email != null && !email.isBlank())
+                && ("VERIFIED".equals(updated.status()) || "REJECTED".equals(updated.status()))) {
+            authPersistence.user(updated.userId()).map(AuthenticatedUser::email).filter(e -> Guards.hasText(e))
                     .ifPresent(email -> notifications.kycResult(updated, email));
         }
     }
 
     @Transactional
-    public RiskTag adminCreateRiskTag(String authorization,
-                                      long userId,
-                                      RiskTagCreateRequest request,
-                                      AdminRequestMetadata metadata,
-                                      byte[] body) {
-        return amlRiskService.adminCreateRiskTag(authorization, userId, request, metadata, body);
-    }
-
-    @Transactional
-    public RiskTag adminResolveRiskTag(String authorization,
-                                       long tagId,
-                                       AdminRequestMetadata metadata,
-                                       byte[] body) {
-        return amlRiskService.adminResolveRiskTag(authorization, tagId, metadata, body);
-    }
-
-    @Transactional
-    public AmlCase adminCreateAmlCase(String authorization,
-                                      long userId,
-                                      AmlCaseCreateRequest request,
-                                      AdminRequestMetadata metadata,
-                                      byte[] body) {
-        return amlRiskService.adminCreateAmlCase(authorization, userId, request, metadata, body);
-    }
-
-    @Transactional
-    public AmlCase adminUpdateAmlCaseStatus(String authorization,
-                                            long caseId,
-                                            AmlCaseStatusUpdateRequest request,
-                                            AdminRequestMetadata metadata,
-                                            byte[] body) {
-        return amlRiskService.adminUpdateAmlCaseStatus(authorization, caseId, request, metadata, body);
-    }
-
-    private JwtPrincipal requireAdminWrite(
-            String authorization,
-            AdminRequestMetadata metadata,
-            byte[] body) {
-        return approvalService.requireWrite(
-                authorization,
-                "admin.compliance.write",
-                "gateway-admin",
-                metadata,
-                body);
-    }
-
-    public AdminCursorPage.CursorPage<ComplianceUserSummary> usersPage(Long userId,
-                                                                       String kycStatus,
-                                                                       String tagCode,
-                                                                       AuthPageQuery pageQuery) {
-        return userProjectionRepository.usersPage(userId, kycStatus, tagCode, pageQuery);
-    }
-
-    @Transactional
-    public KycProfile upsertKyc(long userId, long adminUserId, KycUpdateRequest request, Instant now) {
-        KycProfile previous = kycRepository.findForUpdate(userId);
-        if ("REJECTED".equals(request.status()) && (request.rejectionReason() == null || request.rejectionReason().isBlank())) {
-            throw new IllegalArgumentException("a rejection reason is required");
-        }
-        if ("VERIFIED".equals(request.status()) && (request.expiresAt() == null || !request.expiresAt().isAfter(now))) {
-            throw new IllegalArgumentException("verified KYC requires a future expiry date");
-        }
-        if ("VERIFIED".equals(request.status()) && (previous == null || "NONE".equals(request.kycLevel())
-                || (!"SELF".equals(request.provider()) && (previous.providerReference() == null || previous.providerReference().isBlank())))) {
-            throw new IllegalArgumentException("approval requires a submitted identity verification application");
-        }
-        if ("VERIFIED".equals(request.status()) && "SELF".equals(request.provider())
-                && (previous == null || "[]".equals(previous.submittedDocuments()))) {
-            throw new IllegalArgumentException("manual approval requires submitted identity evidence");
-        }
-        if ("VERIFIED".equals(request.status()) && previous != null) {
-            if (!java.util.Objects.equals(previous.provider(),request.provider())) {
+    public KycProfile upsertKyc(long userId, long adminUserId, KycUpdateRequest req, Instant now) {
+        KycProfile prev = kycRepository.findForUpdate(userId);
+        Guards.rejectIf("REJECTED".equals(req.status()) && (Guards.isBlank(req.rejectionReason())), "a rejection reason is required");
+        if ("VERIFIED".equals(req.status())) {
+            Guards.rejectIf(req.expiresAt() == null || !req.expiresAt().isAfter(now), "verified KYC requires a future expiry date");
+            if (prev == null || "NONE".equals(req.kycLevel())
+                    || (!"SELF".equals(req.provider()) && (Guards.isBlank(prev.providerReference()))))
+                throw new IllegalArgumentException("approval requires a submitted identity verification application");
+            Guards.rejectIf("SELF".equals(req.provider()) && "[]".equals(prev.submittedDocuments()), "manual approval requires submitted identity evidence");
+            if (!Objects.equals(prev.provider(), req.provider()))
                 throw new IllegalArgumentException("approval must use the provider of the submitted application");
-            }
-            if ("SELF".equals(request.provider())) kycDocumentService.requireManualApprovalEvidence(previous,request.documentType(),request.kycLevel());
-            else if (!previous.kycLevel().equals(request.kycLevel())
-                    || !java.util.Objects.equals(previous.providerReference(), request.providerReference())) {
+            if ("SELF".equals(req.provider())) kycDocumentService.requireManualApprovalEvidence(prev, req.documentType(), req.kycLevel());
+            else if (!prev.kycLevel().equals(req.kycLevel()) || !Objects.equals(prev.providerReference(), req.providerReference()))
                 throw new IllegalArgumentException("approval cannot change the level or session verified by the provider");
-            }
+            if (prev.expiresAt() != null && req.expiresAt().isAfter(prev.expiresAt()))
+                throw new IllegalArgumentException("approval expiry cannot exceed submitted identity evidence validity");
         }
-        if ("VERIFIED".equals(request.status()) && previous != null && previous.expiresAt() != null
-                && request.expiresAt().isAfter(previous.expiresAt())) {
-            throw new IllegalArgumentException("approval expiry cannot exceed submitted identity evidence validity");
-        }
-        KycProfile updated = kycRepository.upsert(userId, adminUserId, request, now);
-        enqueueKycTransition(previous, updated);
+        KycProfile updated = kycRepository.upsert(userId, adminUserId, req, now);
+        enqueueKycTransition(prev, updated);
         return updated;
-    }
-
-    public KycProfile kyc(long userId) {
-        return kycRepository.find(userId);
     }
 
     public void requireWithdrawalEligibility(long userId) {
         Instant restrictedUntil = authService.withdrawalRestrictedUntil(userId);
-        if (restrictedUntil != null && restrictedUntil.isAfter(Instant.now())) {
-            throw new WithdrawalSecurityHoldException(restrictedUntil);
-        }
-        List<RiskTag> activeTags = riskTags(userId, "ACTIVE", 100);
-        boolean blockedByRiskTag = activeTags.stream().anyMatch(tag ->
-                "HIGH".equalsIgnoreCase(tag.severity()) || "CRITICAL".equalsIgnoreCase(tag.severity()));
-        if (blockedByRiskTag) {
+        if (restrictedUntil != null && restrictedUntil.isAfter(Instant.now())) throw new WithdrawalSecurityHoldException(restrictedUntil);
+        if (riskTags(userId, "ACTIVE", 100).stream().anyMatch(t -> "HIGH".equalsIgnoreCase(t.severity()) || "CRITICAL".equalsIgnoreCase(t.severity())))
             throw new IllegalStateException("withdrawals are restricted by active account risk controls");
-        }
-        boolean blockedByAmlCase = amlCases(userId, null, 200).stream().anyMatch(caseRecord ->
-                switch (caseRecord.status().toUpperCase(Locale.ROOT)) {
-                    case "OPEN", "REVIEWING", "ESCALATED", "RESTRICTED" -> true;
-                    default -> false;
-                });
-        if (blockedByAmlCase) {
+        if (amlCases(userId, null, 200).stream().anyMatch(c -> OPEN_AML_STATUSES.contains(c.status().toUpperCase(Locale.ROOT))))
             throw new IllegalStateException("withdrawals are restricted by an open compliance case");
-        }
     }
 
-    private void recordDocumentAccess(JwtPrincipal principal,
-                                      long userId,
-                                      long documentId,
-                                      boolean success,
-                                      String errorMessage) {
-        adminAuditRepository.recordRequired(new com.surprising.gateway.provider.auth.model.AdminOperationRecord(
-                principal.userId(), principal.username(), principal.roles(), "gateway", "GET",
-                "/api/v1/admin/compliance/users/" + userId + "/kyc/documents/" + documentId,
-                null, null, null, success ? 200 : 500, null, success, errorMessage, null, null, Instant.now()));
+    private void recordDocumentAccess(JwtPrincipal p, long userId, long docId, boolean success, String error) {
+        adminAuditRepository.recordRequired(new AdminOperationRecord(
+                p.userId(), p.username(), p.roles(), "gateway", "GET",
+                "/api/v1/admin/compliance/users/" + userId + "/kyc/documents/" + docId,
+                null, null, null, success ? 200 : 500, null, success, error, null, null, Instant.now()));
     }
 
-    public List<RiskTag> riskTags(Long userId, String status, int limit) {
-        return amlRiskService.riskTags(userId, status, limit);
+    public AdminCursorPage.CursorPage<ComplianceUserSummary> usersPage(Long userId, String kycStatus, String tagCode, AuthPageQuery q) {
+        return userProjectionRepository.usersPage(userId, kycStatus, tagCode, q);
     }
+    public KycProfile kyc(long userId) { return kycRepository.find(userId); }
 
-    public AdminCursorPage.CursorPage<RiskTag> riskTagsPage(Long userId,
-                                                            String status,
-                                                            AuthPageQuery pageQuery) {
-        return amlRiskService.riskTagsPage(userId, status, pageQuery);
-    }
+    @Transactional public RiskTag adminCreateRiskTag(String a, long u, RiskTagCreateRequest r, AdminRequestMetadata m, byte[] b) { return amlRiskService.adminCreateRiskTag(a, u, r, m, b); }
+    @Transactional public RiskTag adminResolveRiskTag(String a, long id, AdminRequestMetadata m, byte[] b) { return amlRiskService.adminResolveRiskTag(a, id, m, b); }
+    @Transactional public AmlCase adminCreateAmlCase(String a, long u, AmlCaseCreateRequest r, AdminRequestMetadata m, byte[] b) { return amlRiskService.adminCreateAmlCase(a, u, r, m, b); }
+    @Transactional public AmlCase adminUpdateAmlCaseStatus(String a, long id, AmlCaseStatusUpdateRequest r, AdminRequestMetadata m, byte[] b) { return amlRiskService.adminUpdateAmlCaseStatus(a, id, r, m, b); }
+    public List<RiskTag> riskTags(Long u, String s, int l) { return amlRiskService.riskTags(u, s, l); }
+    public AdminCursorPage.CursorPage<RiskTag> riskTagsPage(Long u, String s, AuthPageQuery q) { return amlRiskService.riskTagsPage(u, s, q); }
+    public RiskTag createRiskTag(long u, long a, RiskTagCreateRequest r, Instant now) { return amlRiskService.createRiskTag(u, a, r, now); }
+    public RiskTag resolveRiskTag(long id, long a, Instant now) { return amlRiskService.resolveRiskTag(id, a, now); }
+    public List<AmlCase> amlCases(Long u, String s, int l) { return amlRiskService.amlCases(u, s, l); }
+    public AdminCursorPage.CursorPage<AmlCase> amlCasesPage(Long u, String s, AuthPageQuery q) { return amlRiskService.amlCasesPage(u, s, q); }
+    public AmlCase createAmlCase(long u, long a, AmlCaseCreateRequest r, Instant now) { return amlRiskService.createAmlCase(u, a, r, now); }
+    public AmlCase updateAmlCaseStatus(long id, long a, AmlCaseStatusUpdateRequest r, Instant now) { return amlRiskService.updateAmlCaseStatus(id, a, r, now); }
 
-    public RiskTag createRiskTag(long userId,
-                                 long adminUserId,
-                                 RiskTagCreateRequest request,
-                                 Instant now) {
-        return amlRiskService.createRiskTag(userId, adminUserId, request, now);
-    }
-
-    public RiskTag resolveRiskTag(long tagId, long adminUserId, Instant now) {
-        return amlRiskService.resolveRiskTag(tagId, adminUserId, now);
-    }
-
-    public List<AmlCase> amlCases(Long userId, String status, int limit) {
-        return amlRiskService.amlCases(userId, status, limit);
-    }
-
-    public AdminCursorPage.CursorPage<AmlCase> amlCasesPage(Long userId,
-                                                            String status,
-                                                            AuthPageQuery pageQuery) {
-        return amlRiskService.amlCasesPage(userId, status, pageQuery);
-    }
-
-    public AmlCase createAmlCase(long userId,
-                                 long adminUserId,
-                                 AmlCaseCreateRequest request,
-                                 Instant now) {
-        return amlRiskService.createAmlCase(userId, adminUserId, request, now);
-    }
-
-    public AmlCase updateAmlCaseStatus(long caseId,
-                                       long adminUserId,
-                                       AmlCaseStatusUpdateRequest request,
-                                       Instant now) {
-        return amlRiskService.updateAmlCaseStatus(caseId, adminUserId, request, now);
-    }
-
-    /**
-     * 合规用户详情由服务层统一聚合，Controller 只负责协议响应映射。
-     */
-    public record AdminComplianceUserDetail(
-            AuthenticatedUser user,
-            KycProfile kyc,
-            List<KycDocument> kycDocuments,
-            List<RiskTag> riskTags,
-            List<AmlCase> amlCases) {
-    }
-
-    public record KycDocumentContent(KycDocument document, byte[] content) {
-    }
+    public record AdminComplianceUserDetail(AuthenticatedUser user, KycProfile kyc, List<KycDocument> kycDocuments, List<RiskTag> riskTags, List<AmlCase> amlCases) {}
+    public record KycDocumentContent(KycDocument document, byte[] content) {}
 
     public static class WithdrawalSecurityHoldException extends IllegalStateException {
         private final Instant restrictedUntil;

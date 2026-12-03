@@ -1,12 +1,11 @@
 package com.surprising.funding.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.funding.api.FundingApiPaths;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.funding.provider.model.FundingPageQuery;
-import com.surprising.funding.api.model.FundingPaymentQueryResponse;
-import com.surprising.funding.api.model.FundingRateQueryResponse;
-import com.surprising.funding.api.model.FundingRateResponse;
-import com.surprising.funding.api.model.FundingSettlementResponse;
+import com.surprising.funding.api.model.FundingApiModels.*;
+
 import com.surprising.funding.provider.service.FundingRuntimeConfigService;
 import com.surprising.funding.provider.service.FundingService;
 import java.util.Map;
@@ -64,8 +63,8 @@ public class FundingController {
                                                 @RequestParam(required = false) String cursor,
                                                 @RequestParam(required = false) String sort) {
         try {
-            if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
-            String id = instrumentId == null || instrumentId.isBlank() ? null : instrumentId(instrumentId);
+            Guards.rejectIf(userId <= 0, "userId must be positive");
+            String id = Guards.isBlank(instrumentId) ? null : instrumentId(instrumentId);
             return fundingService.payments(userId, id, pageQuery(limit, cursor, sort, "createdAt"));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
@@ -126,11 +125,9 @@ public class FundingController {
                                                    @RequestBody RuntimeConfigUpdate request) {
         try {
             if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
-                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || request.reason() == null
-                    || request.reason().isBlank() || request.reason().length() > 1000)
+                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
-            if (request.paymentPageSize() != null || request.reconcileBatchSize() != null)
-                throw new IllegalArgumentException("paymentPageSize and reconcileBatchSize are not runtime business controls");
+            Guards.rejectIf(request.paymentPageSize() != null || request.reconcileBatchSize() != null, "paymentPageSize and reconcileBatchSize are not runtime business controls");
             return runtimeConfigService.update(
                     adminUserId, request.expectedVersion(),
                     request.calculationEnabled(),
@@ -162,23 +159,21 @@ public class FundingController {
     }
 
     private static FundingPageQuery pageQuery(int limit, String cursor, String sort, String field) {
-        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1, 1000]");
-        String token = sort == null || sort.isBlank() ? field + ".desc" : sort.trim();
-        if (!token.equals(field + ".asc") && !token.equals(field + ".desc"))
-            throw new IllegalArgumentException("unsupported sort: " + sort);
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
+        String token = Guards.isBlank(sort) ? field + ".desc" : sort.trim();
+        Guards.rejectIf(!token.equals(field + ".asc") && !token.equals(field + ".desc"), "unsupported sort: " + sort);
         return new FundingPageQuery(limit, token.endsWith(".desc"), AdminCursorPage.decodeCursor(cursor));
     }
 
     private static String instrumentId(String value) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException("instrumentId is required");
+        Guards.requireNonBlank(value, "instrumentId is required");
         String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized))
-            throw new IllegalArgumentException("invalid instrumentId: " + value);
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
         return normalized;
     }
 
     private void requireAdmin(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
         }
     }

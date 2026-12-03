@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.legal.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
@@ -48,7 +49,7 @@ public class LegalConsentService {
     }
     @Transactional
     public ConsentStatus acknowledge(long userId,List<Acceptance> choices,String locale) {
-        if(choices==null || choices.isEmpty())throw new LegalProblem(Kind.INVALID,"Select the documents you have reviewed.");
+        if(Guards.isEmpty(choices))throw new LegalProblem(Kind.INVALID,"Select the documents you have reviewed.");
         var normalized=validateAndLock(choices);
         consents.insert(userId,normalized,Instant.now());
         return status(userId,locale);

@@ -1,13 +1,14 @@
 package com.surprising.aeron.service.query;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.TradingCore;
@@ -25,9 +26,9 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
     private final int[] lanes, assetIds;
     private final com.surprising.aeron.service.instrument.CoreInstrument[] instruments;
     private final CoreLiquidationWorkView.Resolution[] receipts;
-    private final com.surprising.aeron.protocol.CoreLiquidationActionView[] actions;
+    private final com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView[] actions;
     private final com.surprising.aeron.service.market.MarkPrice[] marks;
-    private final com.surprising.aeron.protocol.CoreRiskScanContinuation continuation;
+    private final com.surprising.aeron.protocol.CoreProtocolModels.CoreRiskScanContinuation continuation;
     private final boolean sourceComplete;
     private final CoreResultCode[] failures;
     private final InsuranceAllocationPolicy.AllocationInputs[] claims;
@@ -41,7 +42,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
         ids = new long[count]; lanes = new int[ids.length]; assetIds = new int[ids.length];
         instruments = new com.surprising.aeron.service.instrument.CoreInstrument[ids.length];
         receipts = new CoreLiquidationWorkView.Resolution[ids.length];
-        actions = new com.surprising.aeron.protocol.CoreLiquidationActionView[ids.length];
+        actions = new com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView[ids.length];
         marks = new com.surprising.aeron.service.market.MarkPrice[ids.length];
         failures = new CoreResultCode[owner.accountBook().topology().accountLaneCount()];
         claims = new InsuranceAllocationPolicy.AllocationInputs[owner.accountBook().topology().accountLaneCount()];
@@ -71,7 +72,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                     if ((value.status() != com.surprising.aeron.model.CoreLiquidationState.Status.PLANNED
                             && value.status() != com.surprising.aeron.model.CoreLiquidationState.Status.ORDERED)
                             || mark == null || mark.priceSequence() != value.triggerPriceSequence()) continue;
-                    actions[index] = new com.surprising.aeron.protocol.CoreLiquidationActionView(value.liquidationId(),
+                    actions[index] = new com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView(value.liquidationId(),
                             value.userId(), instruments[index].instrumentId(), value.marginMode(), value.positionSide(),
                             value.triggerPriceSequence(), value.signedQuantitySteps(), value.closeQuantitySteps(),
                             mark.markPriceTicks(), value.status().name(),

@@ -1,8 +1,7 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;

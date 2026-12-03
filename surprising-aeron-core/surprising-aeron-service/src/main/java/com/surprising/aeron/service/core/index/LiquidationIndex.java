@@ -5,7 +5,7 @@ import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.model.InstrumentId;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.risk.RiskScanner;
 import java.util.Map;

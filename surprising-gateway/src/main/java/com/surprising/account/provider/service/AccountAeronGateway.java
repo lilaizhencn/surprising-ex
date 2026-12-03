@@ -6,12 +6,11 @@ import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.client.ResultUnknownException;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreOpenInterestCodec;
-import com.surprising.aeron.protocol.CoreOpenInterestView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreUserStateView;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import java.util.UUID;
 import java.util.List;
 import java.util.Objects;
@@ -80,7 +79,7 @@ public class AccountAeronGateway {
 
     public OpenInterestState openInterest() {
         CoreResponse response = clients.query(CoreMessageType.OPEN_INTEREST_QUERY, UUID.randomUUID(), 0L, new byte[0]);
-        if (response.status() != com.surprising.aeron.protocol.ResponseStatus.OK) {
+        if (response.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK) {
             throw new AccountStateUnavailableException("Aeron open interest query failed: " + response.resultCode());
         }
         return new OpenInterestState(response.appliedCommandCount(), CoreOpenInterestCodec.decode(response.data()));

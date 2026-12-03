@@ -1,10 +1,12 @@
 package com.surprising.instrument.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.asset.repository.AssetRepository;
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.provider.repository.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.instrument.provider.model.InstrumentPageQuery;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -50,8 +52,7 @@ public class InstrumentStorageService {
             requireUnchangedContractTerms(before, request);
             if (request.status() == InstrumentStatus.DRAFT && before.status() != InstrumentStatus.DRAFT)
                 throw new IllegalArgumentException("listed instruments cannot return to draft; pause trading instead");
-            if (before.status() == InstrumentStatus.CLOSED && request.status() != InstrumentStatus.CLOSED)
-                throw new IllegalArgumentException("closed instruments cannot reopen");
+            Guards.rejectIf(before.status() == InstrumentStatus.CLOSED && request.status() != InstrumentStatus.CLOSED, "closed instruments cannot reopen");
             if (before.status() == InstrumentStatus.SETTLING && request.status() != InstrumentStatus.SETTLING
                     && request.status() != InstrumentStatus.CLOSED)
                 throw new IllegalArgumentException("settling instruments cannot return to trading");
@@ -62,8 +63,7 @@ public class InstrumentStorageService {
                     .orElseThrow(() -> new IllegalArgumentException("instrument asset not found: " + assetId));
             if (assetId == request.quoteAssetId() && request.indexSources() != null) {
                 for (var source : request.indexSources()) {
-                    if (!asset.asset().equalsIgnoreCase(source.targetQuoteCurrency()))
-                        throw new IllegalArgumentException("index source target quote currency must match the instrument quote asset");
+                    Guards.rejectIf(!asset.asset().equalsIgnoreCase(source.targetQuoteCurrency()), "index source target quote currency must match the instrument quote asset");
                 }
             }
             if ((before == null || (before.status() != InstrumentStatus.TRADING && request.status() == InstrumentStatus.TRADING))
@@ -71,10 +71,10 @@ public class InstrumentStorageService {
                 throw new IllegalArgumentException("new instrument requires listed and trading-enabled assets");
             }
         }
-        if (request.instrumentType() == com.surprising.instrument.api.model.InstrumentType.OPTION) {
+        if (request.instrumentType() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.OPTION) {
             var underlying = instrumentRepository.current(com.surprising.product.api.utils.InstrumentIds.parse(request.underlyingInstrumentId()), request.underlyingProductLine())
                     .orElseThrow(() -> new IllegalArgumentException("underlying instrument not found in product line"));
-            if (underlying.instrumentType() == com.surprising.instrument.api.model.InstrumentType.OPTION
+            if (underlying.instrumentType() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.OPTION
                     || underlying.settleAssetId() != request.settleAssetId()) {
                 throw new IllegalArgumentException("option underlying must use the same settlement asset and cannot be an option");
             }
@@ -115,9 +115,7 @@ public class InstrumentStorageService {
     }
 
     private void requireUnchanged(String field, Object before, Object after) {
-        if (!java.util.Objects.equals(before, after)) {
-            throw new IllegalArgumentException("existing instrument contract term cannot change: " + field);
-        }
+        Guards.rejectIf(!java.util.Objects.equals(before, after), "existing instrument contract term cannot change: " + field);
     }
 
     private boolean sameCalculation(InstrumentResponse before, InstrumentUpsertRequest after) {
@@ -134,15 +132,13 @@ public class InstrumentStorageService {
         var scales = assetScales();
         Long baseScale = scales.get(value.baseAsset());
         Long quoteScale = scales.get(value.quoteAsset());
-        if (baseScale == null || quoteScale == null) {
-            throw new IllegalArgumentException("instrument asset scales are required");
-        }
+        Guards.rejectIf(baseScale == null || quoteScale == null, "instrument asset scales are required");
         tree.put("baseScaleUnits", baseScale);
         tree.put("quoteScaleUnits", quoteScale);
         return json.writeValueAsString(tree);
     }
 
-    public List<com.surprising.instrument.api.model.InstrumentChangeEntry> changes(ProductLine line,int instrumentId,long beforeId,int limit) {
+    public List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(ProductLine line,int instrumentId,long beforeId,int limit) {
         return changeLog.list(line,instrumentId,beforeId,limit);
     }
     public Optional<InstrumentResponse> firstTrading(ProductLine line) {

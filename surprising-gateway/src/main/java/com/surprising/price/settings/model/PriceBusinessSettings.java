@@ -1,5 +1,6 @@
 package com.surprising.price.settings.model;
 
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.HashSet;
@@ -72,25 +73,23 @@ public record PriceBusinessSettings(
         text("stablePath", stablePath, 0, 1024);
         text("stableParser", stableParser, 1, 64);
         decimal("stableFallbackRate", stableFallbackRate, 1000000);
-        if (fiatQuoteCurrencies == null || fiatQuoteCurrencies.size() > 100)
-            throw new IllegalArgumentException("fiatQuoteCurrencies must contain at most 100 currency codes");
+        Guards.rejectIf(fiatQuoteCurrencies == null || fiatQuoteCurrencies.size() > 100, "fiatQuoteCurrencies must contain at most 100 currency codes");
         fiatQuoteCurrencies = List.copyOf(fiatQuoteCurrencies);
         currency(fiatBaseCurrency); currency(stableCurrency); currency(stableFiatCurrency);
         var seen = new HashSet<String>();
         for (var value : fiatQuoteCurrencies) {
             currency(value);
-            if (!seen.add(value)) throw new IllegalArgumentException("duplicate fiat currency");
+            Guards.rejectIf(!seen.add(value), "duplicate fiat currency");
         }
         if (fiatEnabled) {
             endpoint(fiatBaseUrl, fiatPath, "fiat");
-            if (seen.isEmpty()) throw new IllegalArgumentException("fiatQuoteCurrencies required when enabled");
+            Guards.rejectIf(seen.isEmpty(), "fiatQuoteCurrencies required when enabled");
         }
         if (stableEnabled) {
-            if (!fiatEnabled) throw new IllegalArgumentException("stable feed requires fiat conversion enabled");
+            Guards.rejectIf(!fiatEnabled, "stable feed requires fiat conversion enabled");
             endpoint(stableBaseUrl, stablePath, "stable");
         }
-        if (!Set.of("COINBASE_TICKER", "BINANCE_BOOK_TICKER", "OKX_TICKER", "BYBIT_TICKER").contains(stableParser))
-            throw new IllegalArgumentException("unsupported stableParser");
+        Guards.rejectIf(!Set.of("COINBASE_TICKER", "BINANCE_BOOK_TICKER", "OKX_TICKER", "BYBIT_TICKER").contains(stableParser), "unsupported stableParser");
     }
 
     public static PriceBusinessSettings initial() {
@@ -133,15 +132,13 @@ public record PriceBusinessSettings(
     }
 
     private static void range(String name, long value, long min, long max) {
-        if (value < min || value > max) throw new IllegalArgumentException(name + " outside [" + min + "," + max + "]");
+        Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]");
     }
     private static void decimal(String name, BigDecimal value, long max) {
-        if (value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0)
-            throw new IllegalArgumentException(name + " outside [0," + max + "]");
+        Guards.rejectIf(value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0, name + " outside [0," + max + "]");
     }
     private static void text(String name, String value, int min, int max) {
-        if (value == null || value.length() < min || value.length() > max)
-            throw new IllegalArgumentException(name + " length outside [" + min + "," + max + "]");
+        Guards.rejectIf(value == null || value.length() < min || value.length() > max, name + " length outside [" + min + "," + max + "]");
     }
     private static void currency(String value) {
         if (value == null || !value.matches("[A-Z][A-Z0-9]{1,15}"))

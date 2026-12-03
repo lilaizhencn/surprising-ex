@@ -2,7 +2,7 @@ package com.surprising.aeron.service.adl;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;

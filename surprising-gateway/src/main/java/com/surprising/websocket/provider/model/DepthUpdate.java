@@ -1,8 +1,7 @@
 package com.surprising.websocket.provider.model;
 
-import com.surprising.aeron.protocol.CoreBookLevelView;
-import com.surprising.aeron.protocol.CoreOrderBookView;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;

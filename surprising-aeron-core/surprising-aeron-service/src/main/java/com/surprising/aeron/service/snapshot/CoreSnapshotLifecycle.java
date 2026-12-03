@@ -133,7 +133,7 @@ public final class CoreSnapshotLifecycle {
                     fence.coreSequence = owner.appliedCommandCount();
                     CompletionStage<OrderBookSnapshot> matcherSnapshot = captureMatcherSnapshot(
                             fence.snapshotId, fence.coreSequence, fence.businessStateHash,
-                            fence.snapshotState, fence.snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreOrderStatus.OPEN).toList());
+                            fence.snapshotState, fence.snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList());
                     if (!inFlightMatcherSnapshot.compareAndSet(null, matcherSnapshot)) {
                         throw new TradingCore.SnapshotNotReadyException();
                     }
@@ -173,8 +173,8 @@ public final class CoreSnapshotLifecycle {
         @Getter
         TradingCoreState snapshotState;
         long businessStateHash;
-        java.util.Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies;
-        java.util.Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers;
+        java.util.Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies;
+        java.util.Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers;
         CompletableFuture<OrderBookSnapshot> matcherSnapshot;
         SnapshotFence(long snapshotId, long deadlineNanos) {
             this.snapshotId = snapshotId;

@@ -1,17 +1,17 @@
 package com.surprising.gateway.provider.subaccount.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.controller.AdminApprovalRequestBinding;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.gateway.provider.auth.model.AuthModels.AdminRequestMetadata;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.subaccount.model.SubAccountRecord;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.subaccount.model.SubAccountModels.SubAccountRecord;
 import com.surprising.gateway.provider.subaccount.service.SubAccountService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -83,9 +83,7 @@ public class AdminSubAccountController {
                             request.getQueryString()),
                     body == null ? new byte[0] : body);
             StatusUpdateRequest payload = objectMapper.readValue(body == null ? new byte[0] : body, StatusUpdateRequest.class);
-            if (payload == null || payload.status() == null || payload.status().isBlank()) {
-                throw new IllegalArgumentException("status is required");
-            }
+            Guards.rejectIf(payload == null || Guards.isBlank(payload.status()), "status is required");
             SubAccountRecord updated = subAccountService.adminUpdateStatus(subUserId, payload.status());
             return Map.of("ok", true, "subAccount", mapRecord(updated));
         } catch (AdminApprovalRequiredException ex) {

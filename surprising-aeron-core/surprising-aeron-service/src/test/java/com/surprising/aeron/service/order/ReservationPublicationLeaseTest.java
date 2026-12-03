@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.ReservationKind;
+import com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;

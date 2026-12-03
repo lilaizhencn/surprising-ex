@@ -1,9 +1,9 @@
 package com.surprising.risk.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.risk.api.RiskApiPaths;
-import com.surprising.risk.api.model.LiquidationCandidateQueryResponse;
-import com.surprising.risk.api.model.RiskAccountSnapshotResponse;
-import com.surprising.risk.api.model.RiskPositionQueryResponse;
+import com.surprising.risk.api.model.RiskApiModels.*;
+
 import com.surprising.risk.provider.service.RiskRuntimeConfigService;
 import com.surprising.risk.provider.service.RiskService;
 import com.surprising.risk.provider.service.RiskAeronGateway.RiskScanControlConflictException;
@@ -77,7 +77,7 @@ public class RiskController {
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @RequestBody RuntimeConfigUpdate request) {
         try {
-            if (request == null) throw new IllegalArgumentException("request is required");
+            Guards.requireNonNull(request, "request is required");
             return runtimeConfigService.update(requireAdmin(adminUserId), RiskRequestBinding.command(
                     new RiskRuleUpdateCommand(request.expectedVersion(), null, request.calculationEnabled(),
                             request.scanDelayMs(), request.scanBatchSize(), request.reason())));
@@ -97,9 +97,7 @@ public class RiskController {
     }
 
     private static String requireAdmin(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
-            throw new IllegalArgumentException("admin user header is required");
-        }
+        Guards.requireNonBlank(adminUserId, "admin user header is required");
         return adminUserId.trim();
     }
 }

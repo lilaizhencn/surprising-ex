@@ -1,9 +1,12 @@
 package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.model.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;

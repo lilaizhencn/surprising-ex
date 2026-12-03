@@ -6,6 +6,7 @@ import com.surprising.aeron.config.RealtimeConfiguration;
 import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
 import io.aeron.cluster.service.ClientSession;
@@ -156,6 +157,6 @@ class OwnerSessionBoundaryTest {
     private static CoreMessage probe(ProductLine product, long sequence) {
         return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
                 new UUID(72, sequence), product, CommandSource.OPERATIONS, 72, sequence, 7, 1, sequence),
-                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)));
+                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
     }
 }

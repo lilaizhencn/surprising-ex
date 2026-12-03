@@ -6,6 +6,7 @@ import com.surprising.aeron.config.RealtimeConfiguration;
 import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.service.ClientSession;
@@ -197,7 +198,7 @@ class TradingOwnerInputReuseTest {
 
     private static CoreMessage probe(long id) {
         return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, new UUID(15, id),
-                ProductLine.SPOT, CommandSource.GATEWAY, 15, id, 7, 1, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)));
+                ProductLine.SPOT, CommandSource.GATEWAY, 15, id, 7, 1, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
     }
 
     private static Cluster cluster(CountDownLatch waiting) {

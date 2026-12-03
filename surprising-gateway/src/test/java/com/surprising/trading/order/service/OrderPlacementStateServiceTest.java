@@ -5,16 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CoreUserStateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import com.surprising.aeron.protocol.CorePositionView;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionSide;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;

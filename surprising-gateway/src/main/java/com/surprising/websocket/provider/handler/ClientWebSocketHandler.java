@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.handler;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.provider.service.RealtimeWebSocketDispatcher;
 import com.surprising.websocket.provider.service.WebSocketAuthenticator;
 import com.surprising.websocket.provider.service.SubscriptionRegistry;
@@ -8,8 +9,8 @@ import com.surprising.websocket.provider.session.WsCloseStatus;
 import com.surprising.websocket.provider.session.WsTransportSession;
 
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsClientCommand;
-import com.surprising.websocket.api.model.WsServerMessage;
+import com.surprising.websocket.api.model.WsApiModels.*;
+
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -84,19 +85,18 @@ public class ClientWebSocketHandler {
         try {
             limits.checkSocketMessage(connection);
             var envelope=objectMapper.readTree(payload);
-            if(!envelope.isObject()) throw new IllegalArgumentException("invalid websocket command");
+            Guards.rejectIf(!envelope.isObject(), "invalid websocket command");
             operation=envelope.path("op").asString("");
             if(operation.startsWith("c2c.")) {
-                if (connection.apiKey() != null) throw new IllegalArgumentException("API key sessions do not support C2C commands");
-                if(c2c==null) throw new IllegalArgumentException("C2C is not available");
-                c2c.handle(connection,objectMapper.treeToValue(envelope,com.surprising.gateway.c2c.websocket.C2cChatRealtime.Command.class));
+                Guards.rejectIf(connection.apiKey() != null, "API key sessions do not support C2C commands");
+                Guards.requireNonNull(c2c, "C2C is not available");c2c.handle(connection,objectMapper.treeToValue(envelope,com.surprising.gateway.c2c.websocket.C2cChatRealtime.Command.class));
                 connection.admittedMessage();
                 return;
             }
             if ("authenticateApiKey".equalsIgnoreCase(operation)) {
                 limits.checkSocketAuthentication(connection.clientIp());
                 var proof = objectMapper.treeToValue(envelope, ApiKeyProof.class);
-                if (proof.id() != null && proof.id().length() > 64) throw new IllegalArgumentException("websocket id is too long");
+                Guards.rejectIf(proof.id() != null && proof.id().length() > 64, "websocket id is too long");
                 var challenge = connection.apiChallenge();
                 long user = authenticator.authenticateApiKey(proof.apiKey(), connection.clientIp(),
                         proof.timestamp(), proof.signature(), challenge.challenge());
@@ -156,12 +156,11 @@ public class ClientWebSocketHandler {
         if (topic.userId() != null) {
             long verified = connection.apiKey() == null ? authenticator.principal(connection.accessToken(), connection.clientIp()).operatingUserId()
                     : authenticator.apiKeyUser(connection.apiKey(), connection.clientIp());
-            if (verified != topic.userId()) throw new IllegalArgumentException("websocket identity mismatch");
+            Guards.rejectIf(verified != topic.userId(), "websocket identity mismatch");
         }
         products.requireEnabled(topic.productLine());
-        if (topic.channel() == com.surprising.websocket.api.model.WsChannel.OPEN_INTEREST) {
-            if (topic.productLine() == com.surprising.product.api.ProductLine.SPOT)
-                throw new IllegalArgumentException("open interest requires a derivatives product");
+        if (topic.channel() == com.surprising.websocket.api.model.WsApiModels.WsChannel.OPEN_INTEREST) {
+            Guards.rejectIf(topic.productLine() == com.surprising.product.api.ProductLine.SPOT, "open interest requires a derivatives product");
         }
         registry.subscribe(connection, topic);
         connection.send(objectMapper.writeValueAsString(WsServerMessage.ack(command.id(), topic)));
@@ -174,13 +173,12 @@ public class ClientWebSocketHandler {
 
     private void authenticate(ClientConnection connection, WsClientCommand command) {
         limits.checkSocketAuthentication(connection.clientIp());
-        String token = command.token() != null && !command.token().isBlank()
+        String token = Guards.hasText(command.token())
                 ? command.token() : connection.browserSessionToken();
         var principal = authenticator.principal(token, connection.clientIp());
         long userId = principal.operatingUserId();
         try {
-            if (connection.authenticatedUserId() != null && connection.authenticatedUserId() != userId)
-                throw new IllegalArgumentException("websocket session is already authenticated");
+            Guards.rejectIf(connection.authenticatedUserId() != null && connection.authenticatedUserId() != userId, "websocket session is already authenticated");
             connection.renewLimits(limits.renewSocket(connection.clientIp(), userId, connection.id()));
             connection.authenticate(userId, token, principal.expiresAt());
         } catch (RuntimeException failure) {

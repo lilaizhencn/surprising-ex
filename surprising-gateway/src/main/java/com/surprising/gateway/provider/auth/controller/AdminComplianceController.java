@@ -1,29 +1,17 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.adminMetadata;
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.readBody;
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
-import static com.surprising.gateway.provider.controller.GatewayControllerSupport.runVoid;
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.*;
 
 import com.surprising.gateway.provider.auth.model.*;
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
 import com.surprising.gateway.provider.compliance.por.model.PorModels.PorSnapshotSummary;
 import com.surprising.gateway.provider.compliance.por.service.ProofOfReservesService;
-import com.surprising.gateway.provider.exception.KycDocumentNotFoundException;
-import com.surprising.gateway.provider.exception.KycDocumentStorageException;
-import com.surprising.trading.api.utils.AdminCursorPage;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -44,8 +32,7 @@ public class AdminComplianceController {
     }
 
     @Autowired
-    public AdminComplianceController(ComplianceService complianceService,
-                                     ObjectMapper objectMapper,
+    public AdminComplianceController(ComplianceService complianceService, ObjectMapper objectMapper,
                                      @Autowired(required = false) ProofOfReservesService porService,
                                      @Autowired(required = false) AuthService authService,
                                      @Autowired(required = false) AdminApprovalService approvalService) {
@@ -57,7 +44,7 @@ public class AdminComplianceController {
     }
 
     @GetMapping("/users")
-    public ComplianceUserQueryResponse users(@RequestHeader("Authorization") String authorization,
+    public ComplianceUserQueryResponse users(@RequestHeader("Authorization") String auth,
                                              @RequestParam(value = "userId", required = false) Long userId,
                                              @RequestParam(value = "kycStatus", required = false) String kycStatus,
                                              @RequestParam(value = "tagCode", required = false) String tagCode,
@@ -65,189 +52,126 @@ public class AdminComplianceController {
                                              @RequestParam(value = "cursor", required = false) String cursor,
                                              @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            AdminCursorPage.CursorPage<ComplianceUserSummary> page = complianceService.adminUsersPage(
-                    authorization, userId, ComplianceValidation.nullableUpper(kycStatus),
+            var p = complianceService.adminUsersPage(auth, userId, ComplianceValidation.nullableUpper(kycStatus),
                     ComplianceValidation.nullableTag(tagCode), AuthPageRequestBinding.complianceUsers(limit, cursor, sort));
-            return new ComplianceUserQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                    page.hasMore(), page.sort(), page.limit());
+            return new ComplianceUserQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
 
     @GetMapping("/users/{userId}")
-    public ComplianceUserDetailResponse user(@RequestHeader("Authorization") String authorization,
-                                             @PathVariable("userId") long userId) {
+    public ComplianceUserDetailResponse user(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId) {
         return run(() -> {
-            ComplianceService.AdminComplianceUserDetail detail = complianceService.adminUser(authorization, userId);
-            return new ComplianceUserDetailResponse(
-                    detail.user(), detail.kyc(), detail.kycDocuments(), detail.riskTags(), detail.amlCases());
+            var d = complianceService.adminUser(auth, userId);
+            return new ComplianceUserDetailResponse(d.user(), d.kyc(), d.kycDocuments(), d.riskTags(), d.amlCases());
         });
     }
 
     @GetMapping("/risk-tags")
-    public RiskTagQueryResponse riskTags(@RequestHeader("Authorization") String authorization,
+    public RiskTagQueryResponse riskTags(@RequestHeader("Authorization") String auth,
                                          @RequestParam(value = "userId", required = false) Long userId,
                                          @RequestParam(value = "status", required = false) String status,
                                          @RequestParam(value = "limit", defaultValue = "100") int limit,
                                          @RequestParam(value = "cursor", required = false) String cursor,
                                          @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            AdminCursorPage.CursorPage<RiskTag> page = complianceService.adminRiskTagsPage(
-                    authorization, userId, ComplianceValidation.nullableUpper(status),
+            var p = complianceService.adminRiskTagsPage(auth, userId, ComplianceValidation.nullableUpper(status),
                     AuthPageRequestBinding.riskTags(limit, cursor, sort));
-            return new RiskTagQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                    page.hasMore(), page.sort(), page.limit());
+            return new RiskTagQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
 
     @GetMapping("/aml-cases")
-    public AmlCaseQueryResponse amlCases(@RequestHeader("Authorization") String authorization,
+    public AmlCaseQueryResponse amlCases(@RequestHeader("Authorization") String auth,
                                          @RequestParam(value = "userId", required = false) Long userId,
                                          @RequestParam(value = "status", required = false) String status,
                                          @RequestParam(value = "limit", defaultValue = "100") int limit,
                                          @RequestParam(value = "cursor", required = false) String cursor,
                                          @RequestParam(value = "sort", required = false) String sort) {
         return run(() -> {
-            AdminCursorPage.CursorPage<AmlCase> page = complianceService.adminAmlCasesPage(
-                    authorization, userId, ComplianceValidation.nullableUpper(status),
+            var p = complianceService.adminAmlCasesPage(auth, userId, ComplianceValidation.nullableUpper(status),
                     AuthPageRequestBinding.amlCases(limit, cursor, sort));
-            return new AmlCaseQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                    page.hasMore(), page.sort(), page.limit());
+            return new AmlCaseQueryResponse(p.items().size(), p.items(), p.nextCursor(), p.hasMore(), p.sort(), p.limit());
         });
     }
 
     @PostMapping("/users/{userId}/kyc")
-    public KycProfile updateKyc(@RequestHeader("Authorization") String authorization,
-                                @PathVariable("userId") long userId,
-                                @RequestBody byte[] body,
-                                HttpServletRequest httpRequest) {
-        return run(() -> {
-            KycUpdateRequest request = ComplianceRequestBinding.review(readBody(objectMapper, body, KycUpdateRequest.class));
-            return complianceService.adminUpsertKyc(authorization, userId, request,
-                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
-        });
+    public KycProfile updateKyc(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
+                                @RequestBody byte[] body, HttpServletRequest req) {
+        return run(() -> complianceService.adminUpsertKyc(auth, userId,
+                ComplianceRequestBinding.review(readBody(objectMapper, body, KycUpdateRequest.class)), meta(req), body));
     }
 
     @GetMapping("/users/{userId}/kyc/documents")
-    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String authorization,
-                                          @PathVariable long userId) {
-        return run(() -> complianceService.adminKycDocuments(authorization, userId));
+    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth, @PathVariable long userId) {
+        return run(() -> complianceService.adminKycDocuments(auth, userId));
     }
 
     @GetMapping("/users/{userId}/kyc/documents/{documentId}")
-    public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String authorization,
-                                              @PathVariable long userId,
-                                              @PathVariable long documentId) {
-        return run(() -> {
-            try {
-                ComplianceService.KycDocumentContent content = complianceService.adminKycDocument(authorization, userId, documentId);
-                MediaType mediaType = MediaType.parseMediaType(content.document().contentType());
-                String extension = MediaType.APPLICATION_PDF.includes(mediaType)
-                        ? ".pdf" : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
-                return ResponseEntity.ok()
-                        .contentType(mediaType)
-                        .contentLength(content.content().length)
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "inline; filename=\"kyc-document-" + documentId + extension + "\"")
-                        .body(content.content());
-            } catch (KycDocumentNotFoundException ex) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-            } catch (KycDocumentStorageException ex) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
-            }
-        });
+    public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String auth, @PathVariable long userId, @PathVariable long documentId) {
+        return run(() -> ComplianceRequestBinding.documentResponse(() -> complianceService.adminKycDocument(auth, userId, documentId)));
     }
 
     @PostMapping("/users/{userId}/risk-tags")
-    public RiskTag createRiskTag(@RequestHeader("Authorization") String authorization,
-                                 @PathVariable("userId") long userId,
-                                 @RequestBody byte[] body,
-                                 HttpServletRequest httpRequest) {
-        return run(() -> {
-            RiskTagCreateRequest request = ComplianceRequestBinding.riskTag(readBody(objectMapper, body, RiskTagCreateRequest.class));
-            return complianceService.adminCreateRiskTag(authorization, userId, request,
-                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
-        });
+    public RiskTag createRiskTag(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
+                                 @RequestBody byte[] body, HttpServletRequest req) {
+        return run(() -> complianceService.adminCreateRiskTag(auth, userId,
+                ComplianceRequestBinding.riskTag(readBody(objectMapper, body, RiskTagCreateRequest.class)), meta(req), body));
     }
 
     @PostMapping("/risk-tags/{tagId}/resolve")
-    public RiskTag resolveRiskTag(@RequestHeader("Authorization") String authorization,
-                                  @PathVariable("tagId") long tagId,
-                                  @RequestBody(required = false) byte[] body,
-                                  HttpServletRequest httpRequest) {
-        return run(() -> complianceService.adminResolveRiskTag(
-                authorization, tagId, adminMetadata(httpRequest, complianceService.approvalHeaderName()), body));
+    public RiskTag resolveRiskTag(@RequestHeader("Authorization") String auth, @PathVariable("tagId") long tagId,
+                                  @RequestBody(required = false) byte[] body, HttpServletRequest req) {
+        return run(() -> complianceService.adminResolveRiskTag(auth, tagId, meta(req), body));
     }
 
     @PostMapping("/users/{userId}/aml-cases")
-    public AmlCase createAmlCase(@RequestHeader("Authorization") String authorization,
-                                 @PathVariable("userId") long userId,
-                                 @RequestBody byte[] body,
-                                 HttpServletRequest httpRequest) {
-        return run(() -> {
-            AmlCaseCreateRequest request = ComplianceRequestBinding.amlCase(readBody(objectMapper, body, AmlCaseCreateRequest.class));
-            return complianceService.adminCreateAmlCase(authorization, userId, request,
-                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
-        });
+    public AmlCase createAmlCase(@RequestHeader("Authorization") String auth, @PathVariable("userId") long userId,
+                                 @RequestBody byte[] body, HttpServletRequest req) {
+        return run(() -> complianceService.adminCreateAmlCase(auth, userId,
+                ComplianceRequestBinding.amlCase(readBody(objectMapper, body, AmlCaseCreateRequest.class)), meta(req), body));
     }
 
     @PostMapping("/aml-cases/{caseId}/status")
-    public AmlCase updateAmlCaseStatus(@RequestHeader("Authorization") String authorization,
-                                       @PathVariable("caseId") long caseId,
-                                       @RequestBody byte[] body,
-                                       HttpServletRequest httpRequest) {
-        return run(() -> {
-            AmlCaseStatusUpdateRequest request = ComplianceRequestBinding.amlStatus(
-                    readBody(objectMapper, body, AmlCaseStatusUpdateRequest.class));
-            return complianceService.adminUpdateAmlCaseStatus(authorization, caseId, request,
-                    adminMetadata(httpRequest, complianceService.approvalHeaderName()), body);
-        });
+    public AmlCase updateAmlCaseStatus(@RequestHeader("Authorization") String auth, @PathVariable("caseId") long caseId,
+                                       @RequestBody byte[] body, HttpServletRequest req) {
+        return run(() -> complianceService.adminUpdateAmlCaseStatus(auth, caseId,
+                ComplianceRequestBinding.amlStatus(readBody(objectMapper, body, AmlCaseStatusUpdateRequest.class)), meta(req), body));
     }
 
     @GetMapping("/por/latest")
-    public Map<String, Object> latestPor(@RequestHeader("Authorization") String authorization) {
-        requirePorRead(authorization);
+    public Map<String, Object> latestPor(@RequestHeader("Authorization") String auth) {
+        requirePorRead(auth);
         PorSnapshotSummary latest = porService.getLatestSummary();
-        if (latest == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no PoR snapshot recorded");
-        }
+        if (latest == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no PoR snapshot recorded");
         return mapPorSummary(latest);
     }
 
     @GetMapping("/por/history")
-    public List<Map<String, Object>> porHistory(@RequestHeader("Authorization") String authorization) {
-        requirePorRead(authorization);
+    public List<Map<String, Object>> porHistory(@RequestHeader("Authorization") String auth) {
+        requirePorRead(auth);
         return porService.listSnapshots().stream().map(AdminComplianceController::mapPorSummary).toList();
     }
 
     @PostMapping("/por/snapshot/trigger")
-    public Map<String, Object> triggerPorSnapshot(@RequestHeader("Authorization") String authorization,
-                                                    @RequestBody(required = false) byte[] body,
-                                                    HttpServletRequest httpRequest) {
-        if (porService == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
-        }
+    public Map<String, Object> triggerPorSnapshot(@RequestHeader("Authorization") String auth,
+                                                  @RequestBody(required = false) byte[] body, HttpServletRequest req) {
+        if (porService == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
         return run(() -> {
-            if (approvalService != null) {
-                approvalService.requireWrite(
-                        authorization, "admin.compliance.write", "gateway-admin",
-                        adminMetadata(httpRequest, complianceService.approvalHeaderName()), body == null ? new byte[0] : body);
-            } else if (authService != null) {
-                authService.requireAdminPermission(authorization, "admin.compliance.write");
-            }
-            PorSnapshotSummary created = porService.triggerSnapshotFromDatabase();
-            Map<String, Object> res = new LinkedHashMap<>(mapPorSummary(created));
+            if (approvalService != null) approvalService.requireWrite(auth, "admin.compliance.write", "gateway-admin", meta(req), body == null ? new byte[0] : body);
+            else if (authService != null) authService.requireAdminPermission(auth, "admin.compliance.write");
+            Map<String, Object> res = new LinkedHashMap<>(mapPorSummary(porService.triggerSnapshotFromDatabase()));
             res.put("ok", true);
             return res;
         });
     }
 
-    private void requirePorRead(String authorization) {
-        if (porService == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
-        }
-        if (authService != null) {
-            runVoid(() -> authService.requireAdminPermission(authorization, "admin.compliance.read"));
-        }
+    private AdminRequestMetadata meta(HttpServletRequest req) {
+        return adminMetadata(req, complianceService.approvalHeaderName());
+    }
+
+    private void requirePorRead(String auth) {
+        if (porService == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
+        if (authService != null) runVoid(() -> authService.requireAdminPermission(auth, "admin.compliance.read"));
     }
 
     private static Map<String, Object> mapPorSummary(PorSnapshotSummary s) {
@@ -263,28 +187,17 @@ public class AdminComplianceController {
         return row;
     }
 
-    public record ComplianceUserQueryResponse(int count, List<ComplianceUserSummary> users,
-                                              String nextCursor, boolean hasMore, String sort, int limit) {
-        public ComplianceUserQueryResponse(int count, List<ComplianceUserSummary> users) {
-            this(count, users, null, false, null, count);
-        }
+    public record ComplianceUserQueryResponse(int count, List<ComplianceUserSummary> users, String nextCursor, boolean hasMore, String sort, int limit) {
+        public ComplianceUserQueryResponse(int count, List<ComplianceUserSummary> users) { this(count, users, null, false, null, count); }
     }
 
-    public record ComplianceUserDetailResponse(AuthenticatedUser user, KycProfile kyc,
-                                               List<KycDocument> kycDocuments, List<RiskTag> riskTags, List<AmlCase> amlCases) {
+    public record ComplianceUserDetailResponse(AuthenticatedUser user, KycProfile kyc, List<KycDocument> kycDocuments, List<RiskTag> riskTags, List<AmlCase> amlCases) {}
+
+    public record RiskTagQueryResponse(int count, List<RiskTag> tags, String nextCursor, boolean hasMore, String sort, int limit) {
+        public RiskTagQueryResponse(int count, List<RiskTag> tags) { this(count, tags, null, false, "createdAt.desc", count); }
     }
 
-    public record RiskTagQueryResponse(int count, List<RiskTag> tags,
-                                       String nextCursor, boolean hasMore, String sort, int limit) {
-        public RiskTagQueryResponse(int count, List<RiskTag> tags) {
-            this(count, tags, null, false, "createdAt.desc", count);
-        }
-    }
-
-    public record AmlCaseQueryResponse(int count, List<AmlCase> cases,
-                                       String nextCursor, boolean hasMore, String sort, int limit) {
-        public AmlCaseQueryResponse(int count, List<AmlCase> cases) {
-            this(count, cases, null, false, "updatedAt.desc", count);
-        }
+    public record AmlCaseQueryResponse(int count, List<AmlCase> cases, String nextCursor, boolean hasMore, String sort, int limit) {
+        public AmlCaseQueryResponse(int count, List<AmlCase> cases) { this(count, cases, null, false, "updatedAt.desc", count); }
     }
 }

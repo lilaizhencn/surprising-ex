@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.state.AuthState;
 import org.springframework.stereotype.Service;
 
@@ -18,9 +19,9 @@ public class TelegramIdentityService {
 
     public long resolve(String subject, String nicknameIfNew) {
         Long userId = state.telegramUserId(subject);
-        if (userId == null) throw new IllegalArgumentException("telegram identity is unavailable");
+        Guards.requireNonNull(userId, "telegram identity is unavailable");
         var user = state.user(userId);
-        if (user == null || !user.telegramBound()) throw new IllegalArgumentException("telegram identity is unavailable");
+        Guards.rejectIf(user == null || !user.telegramBound(), "telegram identity is unavailable");
         if ("FROZEN".equals(user.status())) throw new IllegalStateException("user is not active");
         return userId;
     }

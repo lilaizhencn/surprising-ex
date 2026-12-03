@@ -1,10 +1,10 @@
 package com.surprising.price.index.service;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.extern.slf4j.Slf4j;
 
-import com.surprising.price.api.model.ExchangeRateConvertResponse;
-import com.surprising.price.api.model.ExchangeRateQueryResponse;
-import com.surprising.price.api.model.ExchangeRateResponse;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.client.FiatRateClient;
 import com.surprising.price.index.model.FiatRateSnapshot;
@@ -23,7 +23,6 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class ExchangeRateService {
-
 
     private final IndexPriceProperties properties;
     private final ExchangeRateRepository exchangeRateRepository;
@@ -145,9 +144,7 @@ public class ExchangeRateService {
 
     private void saveRateAndInverse(String baseCurrency, String quoteCurrency, BigDecimal rate,
                                     String provider, Instant rateTime, Instant updatedAt) {
-        if (rate == null || rate.signum() <= 0) {
-            throw new IllegalArgumentException("exchange rate must be positive");
-        }
+        Guards.rejectIf(rate == null || rate.signum() <= 0, "exchange rate must be positive");
         BigDecimal normalizedRate = rate.setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
         exchangeRateRepository.upsert(baseCurrency, quoteCurrency, normalizedRate,
                 provider, rateTime, updatedAt);
@@ -172,9 +169,7 @@ public class ExchangeRateService {
 
     private ResolvedRate resolveDirect(String baseCurrency, String quoteCurrency) {
         ResolvedRate rate = tryResolveDirect(baseCurrency, quoteCurrency);
-        if (rate == null) {
-            throw new IllegalStateException("exchange rate not found: " + baseCurrency + "->" + quoteCurrency);
-        }
+        Guards.rejectStateIf(rate == null, "exchange rate not found: " + baseCurrency + "->" + quoteCurrency);
         return rate;
     }
 
@@ -201,8 +196,6 @@ public class ExchangeRateService {
         String stable = CurrencyFormats.normalize(properties.getFiat().getStableCoin().getCurrency());
         return stable.equals(baseCurrency) || stable.equals(quoteCurrency);
     }
-
-
 
     private record ResolvedRate(BigDecimal rate, String route, String provider, Instant rateTime, Instant updatedAt) {
 

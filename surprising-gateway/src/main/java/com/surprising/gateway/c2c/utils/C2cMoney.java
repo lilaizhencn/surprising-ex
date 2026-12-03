@@ -1,5 +1,6 @@
 package com.surprising.gateway.c2c.utils;
 
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -8,10 +9,9 @@ public final class C2cMoney {
     private C2cMoney() { }
 
     public static BigDecimal decimal(String value) {
-        if (value == null || value.length() > 80 || !value.matches("(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?"))
-            throw new IllegalArgumentException("请输入普通十进制金额");
+        Guards.rejectIf(value == null || value.length() > 80 || !value.matches("(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?"), "请输入普通十进制金额");
         var amount = new BigDecimal(value);
-        if (amount.signum() <= 0) throw new IllegalArgumentException("金额必须大于零");
+        Guards.rejectIf(amount.signum() <= 0, "金额必须大于零");
         return amount;
     }
 
@@ -24,23 +24,22 @@ public final class C2cMoney {
         requirePrice(price, assetScale, fiatDecimals);
         var amount = decimal(fiat).setScale(fiatDecimals, RoundingMode.UNNECESSARY);
         long units = amount.multiply(BigDecimal.valueOf(assetScale)).divide(price, 0, RoundingMode.DOWN).longValueExact();
-        if (units <= 0) throw new IllegalArgumentException("金额小于最小资产数量");
+        Guards.rejectIf(units <= 0, "金额小于最小资产数量");
         return units;
     }
 
     public static BigDecimal fiatAmount(long quantityUnits, BigDecimal price, long assetScale, int fiatDecimals) {
         requirePrice(price, assetScale, fiatDecimals);
-        if (quantityUnits <= 0) throw new IllegalArgumentException("资产数量必须大于零");
+        Guards.rejectIf(quantityUnits <= 0, "资产数量必须大于零");
         return BigDecimal.valueOf(quantityUnits).multiply(price)
                 .divide(BigDecimal.valueOf(assetScale), fiatDecimals, RoundingMode.HALF_UP);
     }
 
     public static long buyerFee(long quantityUnits, int feePpm) {
-        if (quantityUnits <= 0 || feePpm < 0 || feePpm >= 1_000_000)
-            throw new IllegalArgumentException("手续费配置或数量无效");
+        Guards.rejectIf(quantityUnits <= 0 || feePpm < 0 || feePpm >= 1_000_000, "手续费配置或数量无效");
         long fee = BigDecimal.valueOf(quantityUnits).multiply(BigDecimal.valueOf(feePpm))
                 .divide(BigDecimal.valueOf(1_000_000), 0, RoundingMode.UP).longValueExact();
-        if (fee >= quantityUnits) throw new IllegalArgumentException("数量不足以支付手续费");
+        Guards.rejectIf(fee >= quantityUnits, "数量不足以支付手续费");
         return fee;
     }
 
@@ -52,7 +51,6 @@ public final class C2cMoney {
     }
 
     private static void requireScale(long scale) {
-        if (scale <= 0 || !Long.toString(scale).matches("10*"))
-            throw new IllegalArgumentException("资产精度未就绪");
+        Guards.rejectIf(scale <= 0 || !Long.toString(scale).matches("10*"), "资产精度未就绪");
     }
 }

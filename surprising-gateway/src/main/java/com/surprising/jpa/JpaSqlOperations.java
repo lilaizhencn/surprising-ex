@@ -1,20 +1,28 @@
 package com.surprising.jpa;
 
+import com.surprising.trading.api.utils.Guards;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.ObjectProvider;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.hibernate.Session;
@@ -177,7 +185,7 @@ public class JpaSqlOperations {
     }
 
     public int[] batchUpdate(String sql, List<Object[]> batchArgs) {
-        if (batchArgs == null || batchArgs.isEmpty()) {
+        if (Guards.isEmpty(batchArgs)) {
             return new int[0];
         }
         return execute(conn -> {
@@ -211,7 +219,7 @@ public class JpaSqlOperations {
     }
 
     public <T> int[][] batchUpdate(String sql, Collection<T> batchArgs, int batchSize, ParameterizedBatchSetter<T> setter) {
-        if (batchArgs == null || batchArgs.isEmpty()) {
+        if (Guards.isEmpty(batchArgs)) {
             return new int[0][];
         }
         int effectiveBatch = batchSize <= 0 ? batchArgs.size() : batchSize;
@@ -298,12 +306,34 @@ public class JpaSqlOperations {
         return rows.get(0);
     }
 
+    public final <T> Optional<T> queryOptional(String sql, RowMapper<T> rowMapper, Object... args) {
+        List<T> rows = query(sql, rowMapper, args);
+        return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
+    }
+
+    public final <T> List<T> query(String sql, Class<T> recordType, Object... args) {
+        return query(sql, mapperFor(recordType), args);
+    }
+
+    public final <T> Optional<T> queryOptional(String sql, Class<T> recordType, Object... args) {
+        return queryOptional(sql, mapperFor(recordType), args);
+    }
+
     public <T> T queryForObject(String sql, Class<T> requiredType, Object... args) {
-        return queryForObject(sql, (rs, rowNum) -> readColumn(rs, 1, requiredType), args);
+        return queryForObject(sql, mapperFor(requiredType), args);
     }
 
     public <T> List<T> queryForList(String sql, Class<T> elementType, Object... args) {
-        return query(sql, (rs, rowNum) -> readColumn(rs, 1, elementType), args);
+        return query(sql, mapperFor(elementType), args);
+    }
+
+    public final <T> List<T> query(String namedSql, Map<String, ?> params, Class<T> recordType) {
+        return queryNamed(namedSql, params, mapperFor(recordType));
+    }
+
+    public final <T> Optional<T> queryOptional(String namedSql, Map<String, ?> params, Class<T> recordType) {
+        List<T> rows = queryNamed(namedSql, params, mapperFor(recordType));
+        return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
     }
 
     public <T> List<T> query(String namedSql, Map<String, ?> params, RowMapper<T> rowMapper) {
@@ -391,10 +421,110 @@ public class JpaSqlOperations {
         }
     }
 
+    private static final ClassValue<RowMapper<?>> RECORD_MAPPERS = new ClassValue<>() {
+        @Override
+        protected RowMapper<?> computeValue(Class<?> type) {
+            if (!type.isRecord()) {
+                return (rs, rowNum) -> readColumn(rs, 1, type);
+            }
+            RecordComponent[] comps = type.getRecordComponents();
+            Class<?>[] paramTypes = new Class<?>[comps.length];
+            String[] snakeNames = new String[comps.length];
+            String[] lowerNames = new String[comps.length];
+            for (int i = 0; i < comps.length; i++) {
+                paramTypes[i] = comps[i].getType();
+                String name = comps[i].getName();
+                lowerNames[i] = name.toLowerCase(Locale.ROOT);
+                snakeNames[i] = toSnakeCase(name);
+            }
+            Constructor<?> ctor;
+            try {
+                ctor = type.getDeclaredConstructor(paramTypes);
+                ctor.setAccessible(true);
+            } catch (NoSuchMethodException ex) {
+                throw new IllegalStateException("No canonical constructor for record " + type.getName(), ex);
+            }
+            return (rs, rowNum) -> {
+                ResultSetMetaData meta = rs.getMetaData();
+                int colCount = meta.getColumnCount();
+                Map<String, Integer> colIndex = new HashMap<>(colCount * 2);
+                for (int c = 1; c <= colCount; c++) {
+                    colIndex.putIfAbsent(meta.getColumnLabel(c).toLowerCase(Locale.ROOT), c);
+                }
+                Object[] values = new Object[comps.length];
+                for (int i = 0; i < comps.length; i++) {
+                    Integer idx = colIndex.get(snakeNames[i]);
+                    if (idx == null) idx = colIndex.get(lowerNames[i]);
+                    if (idx == null && colCount == comps.length) idx = i + 1;
+                    values[i] = idx != null ? readColumn(rs, idx, paramTypes[i]) : defaultPrimitive(paramTypes[i]);
+                }
+                try {
+                    return ctor.newInstance(values);
+                } catch (ReflectiveOperationException ex) {
+                    throw new SQLException("Failed to instantiate record " + type.getName(), ex);
+                }
+            };
+        }
+    };
+
     @SuppressWarnings("unchecked")
+    public static Instant toInstant(Timestamp ts) {
+        return ts == null ? null : ts.toInstant();
+    }
+
+    public static Instant toInstant(ResultSet rs, String column) throws SQLException {
+        return toInstant(rs.getTimestamp(column));
+    }
+
+    public static Long getNullableLong(ResultSet rs, String column) throws SQLException {
+        Object val = rs.getObject(column);
+        return val == null ? null : ((Number) val).longValue();
+    }
+
+    public static Integer getNullableInt(ResultSet rs, String column) throws SQLException {
+        Object val = rs.getObject(column);
+        return val == null ? null : ((Number) val).intValue();
+    }
+
+    public static <E extends Enum<E>> E getEnum(ResultSet rs, String column, Class<E> enumType) throws SQLException {
+        String val = rs.getString(column);
+        return Guards.isBlank(val) ? null : Enum.valueOf(enumType, val.trim());
+    }
+
+    public static <T> RowMapper<T> mapperFor(Class<T> type) {
+        return (RowMapper<T>) RECORD_MAPPERS.get(type);
+    }
+
+    private static String toSnakeCase(String name) {
+        StringBuilder sb = new StringBuilder(name.length() + 4);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (Character.isUpperCase(c)) {
+                if (i > 0) sb.append('_');
+                sb.append(Character.toLowerCase(c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static Object defaultPrimitive(Class<?> type) {
+        if (!type.isPrimitive()) return null;
+        if (type == long.class) return 0L;
+        if (type == int.class) return 0;
+        if (type == boolean.class) return Boolean.FALSE;
+        if (type == double.class) return 0.0d;
+        if (type == float.class) return 0.0f;
+        if (type == short.class) return (short) 0;
+        if (type == byte.class) return (byte) 0;
+        return '\0';
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static <T> T readColumn(ResultSet rs, int index, Class<T> type) throws SQLException {
         Object val = rs.getObject(index);
-        if (val == null) return null;
+        if (val == null) return (T) defaultPrimitive(type);
         if (type.isInstance(val)) return (T) val;
         if (type == Long.class || type == long.class) return (T) Long.valueOf(((Number) val).longValue());
         if (type == Integer.class || type == int.class) return (T) Integer.valueOf(((Number) val).intValue());
@@ -407,8 +537,15 @@ public class JpaSqlOperations {
             Timestamp ts = rs.getTimestamp(index);
             return ts == null ? null : (T) ts.toInstant();
         }
+        if (type == LocalDate.class) {
+            java.sql.Date d = rs.getDate(index);
+            return d == null ? null : (T) d.toLocalDate();
+        }
         if (type == UUID.class) {
             return (T) (val instanceof UUID u ? u : UUID.fromString(val.toString()));
+        }
+        if (type.isEnum()) {
+            return (T) Enum.valueOf((Class<? extends Enum>) type, val.toString().trim());
         }
         return rs.getObject(index, type);
     }
@@ -435,9 +572,7 @@ public class JpaSqlOperations {
                     end++;
                 }
                 String name = sql.substring(start, end);
-                if (params == null || !params.containsKey(name)) {
-                    throw new IllegalArgumentException("Missing named SQL parameter: " + name);
-                }
+                Guards.rejectIf(params == null || !params.containsKey(name), "Missing named SQL parameter: " + name);
                 Object value = params.get(name);
                 if (value instanceof Collection<?> col) {
                     if (col.isEmpty()) {

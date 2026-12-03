@@ -1,5 +1,6 @@
 package com.surprising.risk.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 
 import com.surprising.product.api.ProductLine;
@@ -28,27 +29,21 @@ public class RiskProperties {
 
         public void setHostnames(List<String> value) {
             if (value == null || (value.size() != 1 && value.size() != 3)
-                    || value.stream().anyMatch(host -> host == null || host.isBlank())) {
+                    || value.stream().anyMatch(host -> Guards.isBlank(host))) {
                 throw new IllegalArgumentException("aeron.hostnames must contain one or three nonblank hosts");
             }
             hostnames = List.copyOf(value);
         }
         public void setEgressHostname(String value) {
-            if (value == null || value.isBlank()) {
-                throw new IllegalArgumentException("aeron.egress-hostname must be nonblank");
-            }
+            Guards.requireNonBlank(value, "aeron.egress-hostname must be nonblank");
             egressHostname = value.trim();
         }
         public void setResponseTimeout(Duration value) {
-            if (value == null || value.isZero() || value.isNegative()) {
-                throw new IllegalArgumentException("aeron.response-timeout must be positive");
-            }
+            Guards.rejectIf(value == null || value.isZero() || value.isNegative(), "aeron.response-timeout must be positive");
             responseTimeout = value;
         }
         public void setClientConnections(int value) {
-            if (value < 1 || value > 64) {
-                throw new IllegalArgumentException("aeron.client-connections must be in [1,64]");
-            }
+            Guards.rejectIf(value < 1 || value > 64, "aeron.client-connections must be in [1,64]");
             clientConnections = value;
         }
     }

@@ -1,5 +1,6 @@
 package com.surprising.funding.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -9,9 +10,7 @@ public final class FundingTime {
     }
 
     public static Instant nextFundingTime(Instant now, int intervalHours) {
-        if (intervalHours <= 0) {
-            throw new IllegalArgumentException("intervalHours must be positive");
-        }
+        Guards.rejectIf(intervalHours <= 0, "intervalHours must be positive");
         long intervalSeconds = Math.multiplyExact(intervalHours, 3600L);
         long epochSeconds = now.truncatedTo(ChronoUnit.SECONDS).getEpochSecond();
         long next = ((epochSeconds / intervalSeconds) + 1L) * intervalSeconds;

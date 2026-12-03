@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.content.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.config.ContentMediaProperties;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
@@ -37,8 +38,8 @@ public class ContentR2Storage {
         URI endpoint = URI.create(properties.endpoint());
         if (!"https".equals(endpoint.getScheme()) || endpoint.getHost()==null
                 || !endpoint.getHost().endsWith(".r2.cloudflarestorage.com")
-                || properties.accessKeyId()==null || properties.accessKeyId().isBlank()
-                || properties.secretAccessKey()==null || properties.secretAccessKey().isBlank())
+                || Guards.isBlank(properties.accessKeyId())
+                || Guards.isBlank(properties.secretAccessKey()))
             throw new IllegalArgumentException("public content R2 configuration is incomplete");
         client = S3Client.builder().region(Region.US_EAST_1).endpointOverride(endpoint).forcePathStyle(true)
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(properties.accessKeyId(),properties.secretAccessKey())))
@@ -59,7 +60,7 @@ public class ContentR2Storage {
     }
     public URI publicUrl(String key) { requireKey(key); return URI.create(publicBase+"/"+key); }
     private void requireKey(String key) {
-        if (key==null || !KEY.matcher(key).matches()) throw new IllegalArgumentException("invalid article media key");
+        Guards.rejectIf(key==null || !KEY.matcher(key).matches(), "invalid article media key");
     }
     @PreDestroy public void close() { if (client!=null) client.close(); }
 }

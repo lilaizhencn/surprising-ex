@@ -2,10 +2,9 @@ package com.surprising.candlestick.provider.config;
 
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.realtime.provider.RealtimeRouter;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import com.surprising.candlestick.api.model.CandlePeriod;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.aggregation.CandleAccumulator;
 import com.surprising.candlestick.provider.aggregation.CandleAggregationProcessor;
 import com.surprising.candlestick.provider.aggregation.CandleRollupAccumulator;
@@ -16,7 +15,7 @@ import com.surprising.candlestick.provider.aggregation.CandleStores;
 import com.surprising.candlestick.provider.service.CandleHotCache;
 import com.surprising.candlestick.provider.service.PublicTradeEventMapper;
 import com.surprising.candlestick.provider.service.SymbolRegistryService;
-import com.surprising.trading.api.model.PublicTradeEvent;
+import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -219,8 +218,8 @@ public class CandlestickStreamConfiguration {
 
     private void publishCandle(CandlestickProperties properties, CandleUpdatedEvent event) {
         if (realtime != null) {
-            realtime.offer(new com.surprising.aeron.protocol.RealtimeFrame(
-                    properties.getProductLine(), com.surprising.aeron.protocol.RealtimeFrame.Kind.CANDLE,
+            realtime.offer(new com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame(
+                    properties.getProductLine(), com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.CANDLE,
                     0, Math.max(0, event.emittedAt().toEpochMilli()), 0, event.eventTime().toEpochMilli(),
                     0, event.instrumentId(), event.period(), objectMapper.writeValueAsBytes(event)));
         }

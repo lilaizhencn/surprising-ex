@@ -9,14 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.gateway.provider.subaccount.model.SubAccountRecord;
+import com.surprising.gateway.provider.subaccount.model.SubAccountModels.SubAccountRecord;
 import com.surprising.gateway.provider.subaccount.repository.SubAccountRepository;
 import java.time.Instant;
 import java.util.List;

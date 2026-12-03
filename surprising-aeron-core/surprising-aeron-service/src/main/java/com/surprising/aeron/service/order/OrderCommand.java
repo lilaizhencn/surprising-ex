@@ -265,7 +265,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
 
     public void deferLiquidationExecutionControl(OrderCommitService coordinator,
             com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work,
-            com.surprising.aeron.protocol.CoreLiquidationProgressView progress) {
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationProgressView progress) {
         if (commitControl.controlWork != null) throw new IllegalStateException("command already has pending work");
         commitControl.liquidationExecutionControl.prepare(coordinator, work, progress);
         commitControl.controlWork = commitControl.liquidationExecutionControl;
@@ -276,7 +276,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
                                DecodedOrderCommand decodedCommand, ReplaceOrderCheck orderCheck) {
         if (sequence <= 0 || operation == null || command == null || preMatchingCancellationOrderIds == null
                 || fingerprint == null || decodedCommand == null
-                || command.header().kind() != com.surprising.aeron.protocol.WireMessageKind.COMMAND) {
+                || command.header().kind() != com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind.COMMAND) {
             throw new IllegalArgumentException("invalid pending matching request");
         }
         if (!command.header().hasCommandId()) throw new NullPointerException("commandId");

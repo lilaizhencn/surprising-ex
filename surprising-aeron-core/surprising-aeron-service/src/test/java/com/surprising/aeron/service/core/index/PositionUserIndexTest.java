@@ -3,12 +3,11 @@ package com.surprising.aeron.service.core.index;
 import com.surprising.aeron.service.query.QueryTooLargeException;
 
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
@@ -32,7 +31,7 @@ class PositionUserIndexTest {
         // 初始唯一有持仓的用户记录，分别用于用户成员或空头总量重建测试。
         UserAccountSnapshot positioned = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0,
                 Map.of("USDT", new AssetBalance("USDT", 0, 10)), Map.of(), Map.of("1", new CorePositionState(
-                        "1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10)), CorePositionMode.ONE_WAY);
+                        "1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10)), CorePositionMode.ONE_WAY);
         // 重建前包含唯一有仓用户的用户映射。
         Map<Long, UserAccountSnapshot> beforeUsers = new TreeMap<>();
         beforeUsers.put(1L, positioned);
@@ -45,7 +44,7 @@ class PositionUserIndexTest {
 
         // 原用户映射的变更视图，把唯一有仓用户替换为无持仓用户。
         Map<Long, UserAccountSnapshot> afterUsers = new TreeMap<>(before.users());
-        afterUsers.put(1L, new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY));
+        afterUsers.put(1L, new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY));
         // 移除目标用户持仓后的业务状态，重建后旧合约应没有有效成员或非零总量。
         TradingCoreState after = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 2, afterUsers,
                 Map.of(), Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -62,7 +61,7 @@ class PositionUserIndexTest {
         // 初始唯一有持仓的用户记录，分别用于用户成员或空头总量重建测试。
         UserAccountSnapshot positioned = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0,
                 Map.of("USDT", new AssetBalance("USDT", 0, 10)), Map.of(), Map.of("1",
-                        new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, -2, 100, 200, 0, 10)),
+                        new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, -2, 100, 200, 0, 10)),
                 CorePositionMode.ONE_WAY);
         // 重建前包含唯一有仓用户的用户映射。
         Map<Long, UserAccountSnapshot> beforeUsers = new TreeMap<>();
@@ -79,7 +78,7 @@ class PositionUserIndexTest {
 
         // 原用户映射的变更视图，把唯一有仓用户替换为无持仓用户。
         Map<Long, UserAccountSnapshot> afterUsers = new TreeMap<>(before.users());
-        afterUsers.put(1L, new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY));
+        afterUsers.put(1L, new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY));
         // 移除目标用户持仓后的业务状态，重建后旧合约应没有有效成员或非零总量。
         TradingCoreState after = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 2, afterUsers,
                 Map.of(), Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -95,7 +94,7 @@ class PositionUserIndexTest {
     @Test
     void returnsTheNextUserWithoutScanningBeforeTheCursor() {
         // 可被多个测试用户共用的业务持仓记录，保证每用户都生成同合约路由。
-        CorePositionState position = new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10);
+        CorePositionState position = new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10);
         // 包含本用例多个用户和持仓记录的完整业务状态。
         TradingCoreState state = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 1,
                 Map.of(2L, positionedUser(2, position), 7L, positionedUser(7, position),
@@ -129,12 +128,12 @@ class PositionUserIndexTest {
     @Test
     void riskQueryUsersUseMembershipAndEnforceGlobalAndUserScanBounds() {
         // 可被多个测试用户共用的业务持仓记录，保证每用户都生成同合约路由。
-        var position = new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 1, 100, 100, 0, 10);
+        var position = new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 1, 100, 100, 0, 10);
         // 合约 2 的零数量持仓仍是一份记录，必须计入查询规模。
-        var flat = new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 0, 0, 0, 0, 0);
+        var flat = new CorePositionState("2", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 0, 0, 0, 0, 0);
         // 用户 1 的两份持仓记录，一份有仓、一份空仓，用来区分记录数与非空仓数。
         var first = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 1, 0,
-                Map.of("USDT", new AssetBalance("USDT", 0, 10)), Map.of(), Map.of("1", position, "2", flat), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of("USDT", new AssetBalance("USDT", 0, 10)), Map.of(), Map.of("1", position, "2", flat), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 包含本用例多个用户和持仓记录的完整业务状态。
         var state = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 0,
                 Map.of(1L, first, 7L, positionedUser(7, position)), Map.of(), Map.of(),
@@ -160,6 +159,6 @@ class PositionUserIndexTest {
     private static UserAccountSnapshot positionedUser(long userId, CorePositionState position) {
         return new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, userId, 0,
                 Map.of("USDT", new AssetBalance("USDT", 0, position.positionMarginUnits())), Map.of(),
-                Map.of(position.key(), position), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(position.key(), position), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
     }
 }

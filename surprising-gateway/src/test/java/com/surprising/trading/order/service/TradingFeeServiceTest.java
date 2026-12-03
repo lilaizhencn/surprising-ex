@@ -8,17 +8,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.FeeScheduleQueryResponse;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleSourceType;
-import com.surprising.trading.api.model.FeeScheduleStatus;
-import com.surprising.trading.api.model.FeeScheduleUpsertRequest;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
-import com.surprising.trading.order.model.InstrumentRule;
-import com.surprising.trading.order.model.OrderFeeSnapshot;
-import com.surprising.trading.order.model.FeeSchedulePageQuery;
+import com.surprising.trading.order.model.OrderDomainModels.*;
+
 import com.surprising.trading.api.utils.AdminCursorPage.Cursor;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.repository.OrderFeeRepository;

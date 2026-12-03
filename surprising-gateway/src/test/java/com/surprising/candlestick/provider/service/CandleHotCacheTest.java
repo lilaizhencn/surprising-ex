@@ -2,8 +2,8 @@ package com.surprising.candlestick.provider.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.candlestick.api.model.CandleStatus;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;

@@ -1,16 +1,12 @@
 package com.surprising.aeron.service.instrument;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.protocol.CoreInstrumentMaintenance;
-import com.surprising.aeron.protocol.CoreOrderProtection;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Objects;
@@ -159,8 +155,8 @@ public final class CoreInstrument {
                     "spot assets do not support reduce-only orders");
         }
         var mode = maintenance().mode();
-        if (mode != com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.TRADING
-                && !(mode == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.REDUCE_ONLY && reduceOnly)) {
+        if (mode != com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.TRADING
+                && !(mode == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.REDUCE_ONLY && reduceOnly)) {
             throw new CoreStateRejectedException("INSTRUMENT_NOT_TRADING", "instrument is under maintenance");
         }
         if (reduceOnly && !reduceOnlyEnabled()) {
@@ -172,8 +168,8 @@ public final class CoreInstrument {
         requireOrderEnabled(command.orderType(), command.timeInForce(), command.postOnly(), command.reduceOnly());
     }
 
-    public void requireOrderEnabled(com.surprising.aeron.protocol.CoreOrderType orderType,
-                                    com.surprising.aeron.protocol.CoreTimeInForce timeInForce,
+    public void requireOrderEnabled(com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType,
+                                    com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce,
                                     boolean postOnly, boolean reduceOnly) {
         requireTrading(reduceOnly);
         int orderTypeBit = 1 << (orderType.wireCode() - 1);
@@ -184,7 +180,7 @@ public final class CoreInstrument {
         if ((supportedTimeInForceMask() & timeInForceBit) == 0) {
             throw new CoreStateRejectedException("TIME_IN_FORCE_DISABLED", "time in force is not enabled");
         }
-        if (orderType == com.surprising.aeron.protocol.CoreOrderType.MARKET && !marketOrderEnabled()) {
+        if (orderType == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET && !marketOrderEnabled()) {
             throw new CoreStateRejectedException("MARKET_ORDER_DISABLED", "market orders are disabled");
         }
         if (postOnly && !postOnlyEnabled()) {
@@ -192,9 +188,9 @@ public final class CoreInstrument {
         }
     }
 
-    public boolean administrativeSettlement(com.surprising.aeron.protocol.SettleInstrumentCommand command) {
+    public boolean administrativeSettlement(com.surprising.aeron.protocol.CoreProtocolModels.SettleInstrumentCommand command) {
         var maintenance = maintenance();
-        return maintenance.mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.SETTLEMENT
+        return maintenance.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
                 && maintenance.taskId() == command.settlementId()
                 && maintenance.settlementPriceTicks() == command.settlementPriceTicks();
     }

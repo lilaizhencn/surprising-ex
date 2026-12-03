@@ -2,11 +2,8 @@ package com.surprising.aeron.service.core.index;
 
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
-import com.surprising.aeron.protocol.CoreTriggerOrderType;
-import com.surprising.aeron.protocol.CoreTriggerPriceSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import com.surprising.product.api.utils.InstrumentIds;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -42,8 +39,8 @@ public final class TriggerOrderIndex {
             String ocoGroupId, CoreMarginMode marginMode,
             CorePositionSide positionSide, CoreTriggerOrderStatus status, long expiresAtEpochMillis,
             CoreTriggerPriceSource priceSource, CoreTriggerOrderType triggerType,
-            com.surprising.aeron.protocol.CoreTriggerCondition triggerCondition, long triggerPriceTicks,
-            com.surprising.aeron.protocol.CoreOrderSide side, long activationPriceTicks,
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerCondition triggerCondition, long triggerPriceTicks,
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, long activationPriceTicks,
             long callbackRatePpm, long highestPriceTicks, long lowestPriceTicks, long activatedAtEpochMillis,
             boolean cancelRevisionAvailable) {
         public static TriggerRoute from(CoreTriggerOrderState value) {
@@ -278,7 +275,7 @@ public final class TriggerOrderIndex {
             if (order.triggerType() == CoreTriggerOrderType.TRAILING_STOP) {
                 indexTrailing(price, order);
             } else if (order.triggerPriceTicks() > 0) {
-                if (order.triggerCondition() == com.surprising.aeron.protocol.CoreTriggerCondition.GREATER_OR_EQUAL) {
+                if (order.triggerCondition() == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerCondition.GREATER_OR_EQUAL) {
                     price.greaterOrEqual.computeIfAbsent(order.triggerPriceTicks(), ignored -> descendingIds()).add(id);
                 } else price.lessOrEqual.computeIfAbsent(order.triggerPriceTicks(), ignored -> descendingIds()).add(id);
             }
@@ -344,7 +341,7 @@ public final class TriggerOrderIndex {
         removeTrailing(price, order, id);
         if (order.triggerPriceTicks() > 0) {
             Long2ObjectAVLTreeMap<LongSortedSet> map = order.triggerCondition()
-                    == com.surprising.aeron.protocol.CoreTriggerCondition.GREATER_OR_EQUAL
+                    == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerCondition.GREATER_OR_EQUAL
                     ? price.greaterOrEqual : price.lessOrEqual;
             LongSortedSet priceIds = map.get(order.triggerPriceTicks());
             if (priceIds != null) {
@@ -369,7 +366,7 @@ public final class TriggerOrderIndex {
     }
 
     private static void indexTrailing(TriggerPriceBuckets price, TriggerRoute order) {
-        boolean sell = order.side() == com.surprising.aeron.protocol.CoreOrderSide.SELL;
+        boolean sell = order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL;
         if (order.activatedAtEpochMillis() > 0) {
             long base = sell ? order.highestPriceTicks() : order.lowestPriceTicks();
             if (base > 0 && order.callbackRatePpm() > 0) {
@@ -389,7 +386,7 @@ public final class TriggerOrderIndex {
     }
 
     private static void removeTrailing(TriggerPriceBuckets price, TriggerRoute order, long id) {
-        boolean sell = order.side() == com.surprising.aeron.protocol.CoreOrderSide.SELL;
+        boolean sell = order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL;
         if (order.activatedAtEpochMillis() > 0) {
             long base = sell ? order.highestPriceTicks() : order.lowestPriceTicks();
             if (base > 0 && order.callbackRatePpm() > 0) {

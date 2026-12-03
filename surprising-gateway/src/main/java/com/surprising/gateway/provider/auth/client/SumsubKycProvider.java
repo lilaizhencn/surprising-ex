@@ -1,11 +1,8 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
-import com.surprising.gateway.provider.auth.model.KycProviderResult;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
-import com.surprising.gateway.provider.auth.model.KycProfile;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,7 +15,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -63,19 +59,17 @@ public class SumsubKycProvider implements KycProvider {
                 JsonNode created = request("POST", "/resources/applicants?levelName=" + enc(levelName), applicant);
                 applicantId = created.path("id").asString("");
             } else {
-                if ("FINAL".equals(existing.path("review").path("reviewResult").path("reviewRejectType").asString(""))) {
-                    throw new IllegalArgumentException("the provider requires a compliance review before another application");
-                }
+                Guards.rejectIf("FINAL".equals(existing.path("review").path("reviewResult").path("reviewRejectType").asString("")), "the provider requires a compliance review before another application");
                 if (!levelName.equals(existing.path("review").path("levelName").asString(""))) {
                     request("POST", "/resources/applicants/" + enc(applicantId) + "/moveToLevel?name=" + enc(levelName), "{}");
                 }
                 request("POST", "/resources/applicants/" + enc(applicantId) + "/reset", "");
             }
-            if (applicantId.isBlank()) throw new IllegalStateException("Sumsub did not return an applicant id");
+            Guards.rejectStateIf(applicantId.isBlank(), "Sumsub did not return an applicant id");
             String tokenBody = requestBody(Map.of("userId", externalUserId, "levelName", levelName, "ttlInSecs", 600));
             JsonNode token = request("POST", "/resources/accessTokens/sdk", tokenBody);
             String accessToken = token.path("token").asString("");
-            if (accessToken.isBlank()) throw new IllegalStateException("Sumsub did not return an SDK token");
+            Guards.rejectStateIf(accessToken.isBlank(), "Sumsub did not return an SDK token");
             return new KycProviderSession(code(), applicantId, accessToken, null, "PENDING", false);
         } catch (IllegalArgumentException ex) { throw ex; }
         catch (Exception ex) { throw new IllegalStateException("Sumsub session creation failed", ex); }
@@ -89,7 +83,7 @@ public class SumsubKycProvider implements KycProvider {
                     "levelName", config.getSumsub().levelName(profile.applicantType(), profile.kycLevel()), "ttlInSecs", 600));
             JsonNode token = request("POST", "/resources/accessTokens/sdk", body);
             String accessToken = token.path("token").asString("");
-            if (accessToken.isBlank()) throw new IllegalStateException("Sumsub did not return an SDK token");
+            Guards.rejectStateIf(accessToken.isBlank(), "Sumsub did not return an SDK token");
             return new KycProviderSession(code(), profile.providerReference(), accessToken, null, "PENDING", false);
         } catch (Exception ex) { throw new IllegalStateException("Sumsub session token refresh failed", ex); }
     }
@@ -101,10 +95,8 @@ public class SumsubKycProvider implements KycProvider {
         String alg = header(headers, "x-payload-digest-alg");
         if (alg.isBlank()) alg = "HMAC_SHA256_HEX";
         String javaAlg = switch (alg.toUpperCase()) { case "HMAC_SHA512_HEX" -> "HmacSHA512"; case "HMAC_SHA1_HEX" -> "HmacSHA1"; default -> "HmacSHA256"; };
-        if (!List.of("HMAC_SHA256_HEX", "HMAC_SHA512_HEX", "HMAC_SHA1_HEX").contains(alg.toUpperCase())) {
-            throw new IllegalArgumentException("unsupported Sumsub webhook digest algorithm");
-        }
-        if (!constantTimeEquals(digest, hmac(config.getSumsub().getWebhookSecret(), javaAlg, body))) throw new IllegalArgumentException("invalid Sumsub webhook signature");
+        Guards.rejectIf(!List.of("HMAC_SHA256_HEX", "HMAC_SHA512_HEX", "HMAC_SHA1_HEX").contains(alg.toUpperCase()), "unsupported Sumsub webhook digest algorithm");
+        Guards.rejectIf(!constantTimeEquals(digest, hmac(config.getSumsub().getWebhookSecret(), javaAlg, body)), "invalid Sumsub webhook signature");
         try {
             JsonNode root = mapper.readTree(body);
             String type = root.path("type").asString("");
@@ -128,9 +120,7 @@ public class SumsubKycProvider implements KycProvider {
                 try { applicant = request("GET", "/resources/applicants/" + enc(id) + "/one", ""); }
                 catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new IllegalStateException("KYC evidence lookup was interrupted",ex); }
                 catch (Exception ex) { throw new IllegalStateException("KYC evidence is temporarily unavailable",ex); }
-                if (!id.equals(applicant.path("id").asString("")) || !external.equals(applicant.path("externalUserId").asString(""))) {
-                    throw new IllegalArgumentException("Sumsub verification evidence does not match the applicant");
-                }
+                Guards.rejectIf(!id.equals(applicant.path("id").asString("")) || !external.equals(applicant.path("externalUserId").asString("")), "Sumsub verification evidence does not match the applicant");
                 for (JsonNode document : applicant.path("info").path("idDocs")) {
                     if (!List.of("ID_CARD","PASSPORT","DRIVERS","RESIDENCE_PERMIT").contains(document.path("idDocType").asString(""))) continue;
                     String until = document.path("validUntil").asString("");
@@ -156,7 +146,7 @@ public class SumsubKycProvider implements KycProvider {
         HttpRequest req = "GET".equals(method) ? b.GET().build() : b.method(method, HttpRequest.BodyPublishers.ofString(body)).build();
         HttpResponse<byte[]> res = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
         if (res.statusCode() == 404 && "GET".equals(method)) return mapper.readTree("{}");
-        if (res.statusCode() < 200 || res.statusCode() >= 300) throw new IllegalStateException("Sumsub returned HTTP " + res.statusCode());
+        Guards.rejectStateIf(res.statusCode() < 200 || res.statusCode() >= 300, "Sumsub returned HTTP " + res.statusCode());
         return mapper.readTree(res.body());
     }
     private String requestBody(Object value) { return mapper.writeValueAsString(value); }

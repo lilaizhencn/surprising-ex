@@ -8,18 +8,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.instrument.api.model.ContractSettlementMethod;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.IndexSourceConfig;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
-import com.surprising.instrument.api.model.OptionExerciseStyle;
-import com.surprising.instrument.api.model.OptionType;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.instrument.provider.model.InstrumentPageQuery;
-import static com.surprising.instrument.provider.model.InstrumentPageQuery.Sort.*;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
+import static com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery.Sort.*;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;

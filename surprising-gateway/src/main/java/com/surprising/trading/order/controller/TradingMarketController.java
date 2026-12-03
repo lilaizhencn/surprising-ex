@@ -1,7 +1,7 @@
 package com.surprising.trading.order.controller;
 
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
+import com.surprising.trading.api.model.TradingApiModels.OrderBookSnapshotResponse;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;

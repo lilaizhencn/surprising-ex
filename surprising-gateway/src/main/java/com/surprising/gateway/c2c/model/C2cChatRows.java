@@ -1,5 +1,7 @@
 package com.surprising.gateway.c2c.model;
 
+
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;

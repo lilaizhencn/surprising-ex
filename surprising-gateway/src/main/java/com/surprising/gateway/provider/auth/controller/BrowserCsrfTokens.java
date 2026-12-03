@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +30,7 @@ public final class BrowserCsrfTokens implements CsrfTokenRepository {
             cookie.httpOnly(false).secure(properties.getSecurity().isBrowserCookieSecure())
                     .sameSite("Lax").path("/");
             String domain = properties.getSecurity().getBrowserCookieDomain();
-            if (domain != null && !domain.isBlank()) cookie.domain(domain);
+            if (Guards.hasText(domain)) cookie.domain(domain);
         });
         return repository;
     }
@@ -37,7 +38,7 @@ public final class BrowserCsrfTokens implements CsrfTokenRepository {
     private CookieCsrfTokenRepository repository(HttpServletRequest request) {
         String client = BrowserSessionCookies.client(request);
         var repository = client == null ? null : repositories.get(client);
-        if (repository == null) throw new IllegalArgumentException("browser client is required");
+        Guards.requireNonNull(repository, "browser client is required");
         return repository;
     }
 

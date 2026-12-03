@@ -1,9 +1,9 @@
 package com.surprising.trading.order.config;
 
 import static org.assertj.core.api.Assertions.*;
-import com.surprising.aeron.protocol.CoreOrderProtection;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.order.model.OrderBusinessSettings;
+import com.surprising.trading.order.model.OrderDomainModels.OrderBusinessSettings;
 import com.surprising.trading.order.repository.OrderBusinessSettingsRepository;
 import com.surprising.trading.order.service.OrderBusinessSettingsService;
 import com.surprising.trading.order.controller.OrderBusinessSettingsController;

@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.model.CoreFeePolicyState;
+import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
 import com.surprising.aeron.service.snapshot.state.*;
 import com.surprising.aeron.service.snapshot.state.CoreFeePolicySnapshotCodec;
 import java.util.Map;

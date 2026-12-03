@@ -1,5 +1,7 @@
 package com.surprising.instrument.api.model;
 
+
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.Test;
 

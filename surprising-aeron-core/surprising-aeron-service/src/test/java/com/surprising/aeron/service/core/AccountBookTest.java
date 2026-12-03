@@ -4,11 +4,11 @@ import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.CoreLeverageKey;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreOrderStatus;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.account.AccountBalance;
@@ -1103,8 +1103,8 @@ class AccountBookTest {
         state.putUser(new UserAccount(7));
         state.putBalance(new AccountBalance(7, 3, 1_000, 0));
         state.putPosition(9, new Position(7, 5, 3,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 CoreStateTestFixtures.runtimeInstrument(), 2, 100, 200, 0, 40));
         state.systemFunds().setFee(3, 7);
         state.systemFunds().setInsurance(3, 11, 0);
@@ -1130,25 +1130,25 @@ class AccountBookTest {
         AccountBook state = new AccountBook();
         // 当前原 PLANNED 强平记录，按用户标的方向可定位
         RiskScanner.LiquidationOrder planned = new RiskScanner.LiquidationOrder(1, 7, 5,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 CoreStateTestFixtures.runtimeInstrument(), 9, 2, 2, 0, 0, 0, 0,
                 CoreLiquidationState.Status.PLANNED, 0);
         state.putLiquidation(planned);
 
         assertThat(state.activeLiquidation(7, 5,
-                com.surprising.aeron.protocol.CorePositionSide.NET)).isSameAs(planned);
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET)).isSameAs(planned);
 
         // 同身份原强平被替换为取消的状态
         RiskScanner.LiquidationOrder canceled = new RiskScanner.LiquidationOrder(1, 7, 5,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 CoreStateTestFixtures.runtimeInstrument(), 9, 2, 2, 0, 0, 0, 0,
                 CoreLiquidationState.Status.CANCELED, 0);
         state.replaceLiquidation(canceled);
 
         assertThat(state.activeLiquidation(7, 5,
-                com.surprising.aeron.protocol.CorePositionSide.NET)).isNull();
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET)).isNull();
     }
 
     /**
@@ -1280,8 +1280,8 @@ class AccountBookTest {
         long positionKey = identities.positionKey(7, "1:NET");
         // 删除前的逐仓净仓原持仓对象，作为 typed before 保留
         Position open = new Position(7, symbolId, assetId,
-                com.surprising.aeron.protocol.CoreMarginMode.ISOLATED,
-                com.surprising.aeron.protocol.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.ISOLATED,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 CoreStateTestFixtures.runtimeInstrument(), 2, 100, 200, 0, 40);
         state.putPosition(positionKey, open);
         state.clearChangedKeys();
@@ -1540,7 +1540,7 @@ class AccountBookTest {
             Order order = CoreStateTestFixtures.order(11, 7, 5, 2);
             // 准备由所属 Lane 接管的两百单位衍生品保证金预留原实例
             OrderFundsReservation reservation = new OrderFundsReservation(11, 7, 5,
-                    com.surprising.aeron.protocol.ReservationKind.DERIVATIVE_MARGIN, 3, 200, 0, 0, 2);
+                    com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind.DERIVATIVE_MARGIN, 3, 200, 0, 0, 2);
             state.startAccountLanes();
             assertThatThrownBy(() -> state.order(11)).isInstanceOf(IllegalStateException.class);
             state.dispatchControlLanes(state.topology().accountLaneMask(7), /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ id -> {
@@ -1555,7 +1555,7 @@ class AccountBookTest {
                 var next = CoreStateTestFixtures.order(12, 7, 5, 2);
                 // 重复客户端身份时准备的第二单原预留，不能被半冻结安装
                 var nextReservation = new OrderFundsReservation(12, 7, 5,
-                        com.surprising.aeron.protocol.ReservationKind.DERIVATIVE_MARGIN, 3, 200, 0, 0, 2);
+                        com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind.DERIVATIVE_MARGIN, 3, 200, 0, 0, 2);
                 assertThatThrownBy(() -> state.reserveOrder(next, nextReservation, 91))
                         .isInstanceOf(IllegalArgumentException.class);
                 assertThat(state.order(12)).isNull();
@@ -1773,8 +1773,8 @@ class AccountBookTest {
     private static RiskScanner.State incompleteRiskScan(int symbolId, long lastUserId) {
         var cursors = new java.util.ArrayList<>(java.util.Collections.nCopies(
                 com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology().accountLaneCount(),
-                new com.surprising.aeron.model.RiskLaneProgress(0, false, 0, 0, "-", 0, 0, 0, 0, 0)));
-        cursors.set(0, new com.surprising.aeron.model.RiskLaneProgress(lastUserId, false, 0, 0, "-", 0, 0, 0, 0, 0));
+                new com.surprising.aeron.model.CoreStateModels.RiskLaneProgress(0, false, 0, 0, "-", 0, 0, 0, 0, 0)));
+        cursors.set(0, new com.surprising.aeron.model.CoreStateModels.RiskLaneProgress(lastUserId, false, 0, 0, "-", 0, 0, 0, 0, 0));
         return new RiskScanner.State(symbolId, 0, 1, 1, false, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, cursors);
     }
     private static com.surprising.aeron.service.risk.RiskScanner.State scheduledAt(

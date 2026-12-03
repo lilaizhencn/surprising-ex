@@ -1,18 +1,17 @@
 package com.surprising.gateway.c2c.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.storage.C2cR2Storage;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 
-import com.surprising.gateway.c2c.model.C2cOrder;
-import com.surprising.gateway.c2c.model.C2cAttachment;
-import com.surprising.gateway.c2c.model.C2cAttachmentContent;
-import com.surprising.gateway.c2c.model.C2cConversation;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+
 import com.surprising.gateway.c2c.repository.C2cAttachmentRepository;
 import com.surprising.gateway.c2c.repository.C2cMessageRepository;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-import com.surprising.gateway.provider.exception.KycDocumentStorageException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.KycDocumentStorageException;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -66,7 +65,7 @@ public class C2cAttachmentService {
     }
     public Map<String,Object> confirm(long user,UUID id) {
         var value=attachments.find(id).orElse(null);
-        if(value==null) throw new IllegalArgumentException("上传请求不存在");
+        Guards.requireNonNull(value, "上传请求不存在");
         if(value.user()!=user) throw C2cProblem.forbidden("无权访问此文件");
         if("READY".equals(value.status())) return view(value);
         limits.checkUploadVerification(user);
@@ -112,7 +111,7 @@ public class C2cAttachmentService {
         return content(attachment);
     }
     public C2cAttachmentContent adminDownload(UUID id,UUID orderContext) {
-        if(orderContext==null) throw new IllegalArgumentException("请选择证据所属订单");
+        Guards.requireNonNull(orderContext, "请选择证据所属订单");
         var attachment=ready(id);var order=orders.get(orderContext,false);
         boolean belongs=orderContext.equals(attachment.order());
         if("PAYMENT_QR".equals(attachment.purpose())) belongs=qrMatches(attachment,order);
@@ -133,7 +132,7 @@ public class C2cAttachmentService {
     }
     public C2cAttachment ready(UUID id) {
         var value=attachments.find(id).orElse(null);
-        if(value==null || !"READY".equals(value.status())) throw new IllegalArgumentException("文件尚不可用");
+        Guards.rejectIf(value==null || !"READY".equals(value.status()), "文件尚不可用");
         return value;
     }
     private void scope(long user,String purpose,UUID order,UUID conversation) {
@@ -143,7 +142,7 @@ public class C2cAttachmentService {
             C2cOrderService.requireParticipant(user,orders.get(order,false));
         } else {
             var value=conversations.get(user,conversation,false);conversations.requireSend(user,value);
-            if(!Objects.equals(order,value.orderId())) throw new IllegalArgumentException("附件订单与会话不匹配");
+            Guards.rejectIf(!Objects.equals(order,value.orderId()), "附件订单与会话不匹配");
         }
     }
     private void authorize(long user,C2cAttachment attachment,UUID orderContext) {
@@ -175,21 +174,20 @@ public class C2cAttachmentService {
         if(bytes==null || bytes.length<8 || bytes.length>10485760 || mime==null
                 || !Set.of("image/jpeg","image/png","application/pdf").contains(mime)) throw new IllegalArgumentException("请选择 10MB 以内的 JPG、PNG 或 PDF");
         if("application/pdf".equals(mime)) {
-            if(qr || !new String(bytes,0,5,StandardCharsets.US_ASCII).equals("%PDF-")) throw new IllegalArgumentException("文件格式与用途不匹配");
+            Guards.rejectIf(qr || !new String(bytes,0,5,StandardCharsets.US_ASCII).equals("%PDF-"), "文件格式与用途不匹配");
             return;
         }
         boolean magic="image/png".equals(mime)?Arrays.equals(Arrays.copyOf(bytes,8),new byte[]{(byte)137,80,78,71,13,10,26,10})
                 :(bytes[0]==(byte)255 && bytes[1]==(byte)216 && bytes[2]==(byte)255);
-        if(!magic) throw new IllegalArgumentException("图片格式无效");
+        Guards.rejectIf(!magic, "图片格式无效");
         try(var input=ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers=ImageIO.getImageReaders(input);
-            if(!readers.hasNext()) throw new IllegalArgumentException("图片格式无效");
+            Guards.rejectIf(!readers.hasNext(), "图片格式无效");
             var reader=readers.next();
             try {
                 reader.setInput(input);int width=reader.getWidth(0),height=reader.getHeight(0);
-                if(width<1 || height<1 || width>16000 || height>16000 || (long)width*height>40000000)
-                    throw new IllegalArgumentException("图片尺寸过大");
-            } finally {reader.dispose();}
+                Guards.rejectIf(width<1 || height<1 || width>16000 || height>16000 || (long)width*height>40000000, "图片尺寸过大");
+            } finally { reader.dispose(); }
         } catch(java.io.IOException failure) {throw new IllegalArgumentException("图片无法读取");}
     }
     private static boolean matches(C2cAttachment attachment,byte[] bytes) {return bytes.length==attachment.bytes() && Sha256Digests.hex(bytes).equals(attachment.sha256());}

@@ -1,5 +1,6 @@
 package com.surprising.adl.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.adl.provider.model.AdlEventPageQuery;
 import com.surprising.adl.api.model.AdlEventQueryResponse;
@@ -10,14 +11,11 @@ import com.surprising.adl.api.model.AdlSide;
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.adl.provider.model.CoreAdlLiquidationProjection;
 import com.surprising.adl.provider.repository.AdlEventRepository;
-import com.surprising.aeron.protocol.CoreAdlCandidateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.client.AeronLifecycleRetry;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.PositionSide;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -63,9 +61,7 @@ public class AdlService {
     }
 
     private void requireOwnedWork(CoreLiquidationWorkView work) {
-        if (work.productLine() != properties.getProductLine()) {
-            throw new IllegalStateException("Core ADL work ProductLine mismatch");
-        }
+        Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core ADL work ProductLine mismatch");
         if (!work.actions().isEmpty() || work.resolutions().stream()
                 .anyMatch(value -> value.purpose() != CoreLiquidationWorkView.Purpose.ADL)) {
             throw new IllegalStateException("Core ADL authority mismatch");
@@ -108,9 +104,7 @@ public class AdlService {
     }
 
     public AdlQueueQueryResponse queue(String asset, int limit, String cursor, String sort) {
-        if (sort != null && !sort.isBlank() && !"priorityScorePpm.desc".equals(sort.trim())) {
-            throw new IllegalArgumentException("unsupported sort: " + sort);
-        }
+        Guards.rejectIf(Guards.hasText(sort) && !"priorityScorePpm.desc".equals(sort.trim()), "unsupported sort: " + sort);
         int safeLimit = normalizeLimit(limit);
         CoreAdlCandidateView after = decodeCursor(cursor);
         List<CoreAdlCandidateView> fetched = aeron.candidates(normalizeAsset(asset), 1000).stream()
@@ -153,10 +147,10 @@ public class AdlService {
     }
 
     private static CoreAdlCandidateView decodeCursor(String cursor) {
-        if (cursor == null || cursor.isBlank()) return null;
+        if (Guards.isBlank(cursor)) return null;
         try {
             String[] parts = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8).split(":", 4);
-            if (parts.length != 4) throw new IllegalArgumentException("invalid cursor");
+            Guards.rejectIf(parts.length != 4, "invalid cursor");
             return new CoreAdlCandidateView(Long.parseLong(parts[2]), parts[3], "USDT", CoreMarginMode.CROSS,
                     CorePositionSide.NET, 1, 1, 1, 1, 1, Long.parseLong(parts[1]), 1, 1, 1,
                     Long.parseLong(parts[0]));
@@ -170,7 +164,7 @@ public class AdlService {
     }
 
     private int normalizeLimit(int limit) {
-        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1,1000]");
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
         return limit;
     }
 

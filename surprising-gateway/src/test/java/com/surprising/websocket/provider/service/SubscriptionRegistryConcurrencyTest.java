@@ -1,9 +1,9 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.aeron.protocol.CoreOrderBookView;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView;
 import com.surprising.product.api.ProductLine;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
+import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import com.surprising.websocket.provider.session.ClientConnection;
 import org.junit.jupiter.api.Test;

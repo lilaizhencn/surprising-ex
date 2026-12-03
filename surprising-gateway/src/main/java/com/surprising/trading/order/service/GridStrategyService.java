@@ -1,7 +1,10 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.order.model.GridStrategyModels.*;
 import java.time.Instant;
 import java.util.*;
@@ -37,18 +40,10 @@ public class GridStrategyService {
      * 创建并启动网格交易策略。
      */
     public GridStrategyRecord createAndStartGrid(long userId, CreateGridStrategyRequest request, long currentPriceTicks) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        if (request == null) {
-            throw new IllegalArgumentException("request is required");
-        }
-        if (request.lowerPriceTicks() <= 0 || request.upperPriceTicks() <= request.lowerPriceTicks()) {
-            throw new IllegalArgumentException("upperPriceTicks must be greater than lowerPriceTicks");
-        }
-        if (request.gridCount() < 2 || request.gridCount() > 150) {
-            throw new IllegalArgumentException("gridCount must be between 2 and 150");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
+        Guards.requireNonNull(request, "request is required");
+        Guards.rejectIf(request.lowerPriceTicks() <= 0 || request.upperPriceTicks() <= request.lowerPriceTicks(), "upperPriceTicks must be greater than lowerPriceTicks");
+        Guards.rejectIf(request.gridCount() < 2 || request.gridCount() > 150, "gridCount must be between 2 and 150");
         if (currentPriceTicks <= 0) {
             currentPriceTicks = (request.lowerPriceTicks() + request.upperPriceTicks()) / 2;
         }
@@ -119,9 +114,9 @@ public class GridStrategyService {
      * 后台全局检索网格策略机器人（可按合约/交易对、状态和用户过滤）。
      */
     public List<GridStrategyRecord> listAllStrategies(String symbolOrInstrumentId, String status, Long userId) {
-        String needle = symbolOrInstrumentId == null || symbolOrInstrumentId.isBlank()
+        String needle = Guards.isBlank(symbolOrInstrumentId)
                 ? null : symbolOrInstrumentId.trim().toUpperCase(Locale.ROOT);
-        String expectedStatus = status == null || status.isBlank()
+        String expectedStatus = Guards.isBlank(status)
                 ? null : status.trim().toUpperCase(Locale.ROOT);
         return strategies.values().stream()
                 .filter(s -> userId == null || s.userId() == userId)
@@ -141,9 +136,7 @@ public class GridStrategyService {
      */
     public GridStrategyRecord adminStopGrid(long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
-        if (record == null) {
-            throw new IllegalArgumentException("Grid strategy not found: " + strategyId);
-        }
+        Guards.requireNonNull(record, "Grid strategy not found: " + strategyId);
         return stopGrid(record.userId(), strategyId);
     }
 
@@ -152,9 +145,7 @@ public class GridStrategyService {
      */
     public GridStrategyRecord stopGrid(long userId, long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
-        if (record == null || record.userId() != userId) {
-            throw new IllegalArgumentException("Grid strategy not found");
-        }
+        Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
 
         List<GridLevel> levels = strategyLevels.get(strategyId);
         if (levels != null) {
@@ -185,9 +176,7 @@ public class GridStrategyService {
      */
     public GridStrategyDetailResponse getDetail(long userId, long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
-        if (record == null || record.userId() != userId) {
-            throw new IllegalArgumentException("Grid strategy not found");
-        }
+        Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
         List<GridLevel> levels = strategyLevels.getOrDefault(strategyId, List.of());
         return new GridStrategyDetailResponse(record, List.copyOf(levels));
     }
@@ -220,7 +209,7 @@ public class GridStrategyService {
     void reconcileStrategy(long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
         List<GridLevel> levels = strategyLevels.get(strategyId);
-        if (record == null || levels == null || levels.isEmpty()) {
+        if (record == null || Guards.isEmpty(levels)) {
             return;
         }
         int matchedDelta = 0;

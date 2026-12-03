@@ -5,9 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surprising.account.provider.service.AccountAeronGateway;
-import com.surprising.aeron.protocol.CoreBalanceView;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CoreUserStateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import org.junit.jupiter.api.Test;

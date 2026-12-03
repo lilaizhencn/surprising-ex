@@ -3,22 +3,20 @@ package com.surprising.aeron.service.snapshot.state;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreAlgoOrderState;
-import com.surprising.aeron.model.CoreCancelAllAfterKey;
-import com.surprising.aeron.model.CoreCancelAllAfterState;
-import com.surprising.aeron.model.CoreLeverageKey;
+
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreMarkPriceState;
+
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskSnapshot;
-import com.surprising.aeron.model.CoreRiskState;
-import com.surprising.aeron.model.CoreRiskState.RiskScan;
+
+import com.surprising.aeron.model.CoreStateModels.CoreRiskState.RiskScan;
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.model.RiskLaneProgress;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -27,6 +25,7 @@ import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import com.surprising.aeron.service.treasury.CoreTreasuryState.FundingProgress;
 import com.surprising.aeron.service.treasury.CoreTreasuryState.LifecycleProgress;
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -631,7 +630,7 @@ public final class TradingStateSnapshotCodec {
                 readCoreInstrumentMaintenance(r.bytes(21)), SnapshotEnumCodes.readInstrumentStatus(r.integer(22)),
                 r.bool(23), r.bool(24), r.bool(25), r.integer(26), r.integer(27),
                 productLine.isDerivative() ? 1 : r.number(28),
-                productLine.isDerivative() ? new com.surprising.aeron.protocol.CoreOrderProtection(r.number(29), r.number(30),
+                productLine.isDerivative() ? new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(r.number(29), r.number(30),
                         r.number(31) != 0, r.number(32), r.number(33)) : null);
     }
 

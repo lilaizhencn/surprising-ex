@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.core.identity;
 
 import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
 import org.junit.jupiter.api.Test;

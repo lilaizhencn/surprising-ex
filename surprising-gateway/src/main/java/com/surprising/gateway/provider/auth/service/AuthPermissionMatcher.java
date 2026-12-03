@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 
 /**
@@ -11,7 +12,7 @@ final class AuthPermissionMatcher {
     }
 
     static boolean matches(List<String> permissions, String required) {
-        if (permissions == null || permissions.isEmpty()) {
+        if (Guards.isEmpty(permissions)) {
             return false;
         }
         if (permissions.contains("*") || permissions.contains(required)) {

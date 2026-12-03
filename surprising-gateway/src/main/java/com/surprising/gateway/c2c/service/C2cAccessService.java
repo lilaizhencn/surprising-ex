@@ -2,11 +2,11 @@ package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
-import com.surprising.gateway.c2c.model.C2cMarket;
+import com.surprising.gateway.c2c.model.C2cModels.C2cMarket;
 import com.surprising.gateway.c2c.repository.C2cProfileRepository;
 import com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository;
 import com.surprising.gateway.provider.support.Sha256Digests;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;

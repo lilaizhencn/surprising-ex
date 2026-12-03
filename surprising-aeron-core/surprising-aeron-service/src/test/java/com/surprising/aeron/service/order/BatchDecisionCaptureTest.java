@@ -2,6 +2,7 @@ package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.service.order.PendingOrderBatch;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;

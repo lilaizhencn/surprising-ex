@@ -1,13 +1,12 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserSecuritySceneRepository;
 
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -77,29 +76,21 @@ public class UserSecurityService {
     public void requireCurrentPassword(long userId, String currentPassword) {
         var credential = persistence.credential(userId)
                 .orElseThrow(() -> new IllegalArgumentException("user not found"));
-        if (!passwordHasher.matches(currentPassword, credential.passwordHash())) {
-            throw new IllegalArgumentException("current password is invalid");
-        }
+        Guards.rejectIf(!passwordHasher.matches(currentPassword, credential.passwordHash()), "current password is invalid");
     }
 
     @Transactional
     public void updatePassword(long userId, String newPassword) {
-        if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 128) {
-            throw new IllegalArgumentException("password length must be 8-128");
-        }
+        Guards.rejectIf(newPassword == null || newPassword.length() < 8 || newPassword.length() > 128, "password length must be 8-128");
         Instant now = Instant.now();
-        if (persistence.updatePasswordHash(userId, passwordHasher.hash(newPassword), now) != 1) {
-            throw new IllegalArgumentException("user not found");
-        }
+        Guards.rejectIf(persistence.updatePasswordHash(userId, passwordHasher.hash(newPassword), now) != 1, "user not found");
         persistence.revokeUserSessions(userId, now);
     }
 
     @Transactional
     public Scene updateScene(long userId, String sceneCode, boolean enabled, String currentTotpCode) {
         String normalized = normalizeScene(sceneCode);
-        if (!enabled && MANDATORY_SCENES.contains(normalized)) {
-            throw new IllegalArgumentException("withdrawal security scene cannot be disabled");
-        }
+        Guards.rejectIf(!enabled && MANDATORY_SCENES.contains(normalized), "withdrawal security scene cannot be disabled");
         if (!enabled && status(userId).enabled()) {
             verifyCurrentTotp(userId, currentTotpCode);
         }
@@ -112,16 +103,12 @@ public class UserSecurityService {
         GatewayUserMfaRepository.MfaCredential credential = persistence.mfaCredential(userId)
                 .orElseThrow(() -> new IllegalArgumentException("mfa enrollment not found"));
         String secret = totpService.decryptSecret(credential.totpSecretCiphertext());
-        if (!totpService.verify(secret, code, Instant.now())) {
-            throw new IllegalArgumentException("invalid totp code");
-        }
+        Guards.rejectIf(!totpService.verify(secret, code, Instant.now()), "invalid totp code");
     }
 
     private String normalizeScene(String sceneCode) {
         String normalized = sceneCode == null ? "" : sceneCode.trim().toUpperCase();
-        if (!SCENE_CODES.contains(normalized)) {
-            throw new IllegalArgumentException("unsupported security scene");
-        }
+        Guards.rejectIf(!SCENE_CODES.contains(normalized), "unsupported security scene");
         return normalized;
     }
 

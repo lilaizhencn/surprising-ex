@@ -1,9 +1,10 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.aeron.service.replay.CommittedTradeReplay;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.OptionType;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,7 +56,7 @@ class CommittedOptionExerciseReplayTest {
                 apply(replay,CoreMessageType.SETTLE_INSTRUMENT,0,TradingCommandCodec.encodeSettleInstrument(new SettleInstrumentCommand(now,
                         "1", underlying, 0, 1, 0, 10)));
                 if(cashPerContract==0) assertThat(replay.deliveryPage()).isNull();
-                else assertThat(replay.deliveryPage().cashFlows()).containsExactly(new com.surprising.aeron.protocol.export.CommittedDeliveryPage.DeliveryCashFlow(1,"USDT",-2*cashPerContract,100_020-2*cashPerContract));
+                else assertThat(replay.deliveryPage().cashFlows()).containsExactly(new com.surprising.aeron.protocol.export.CoreExportModels.CommittedDeliveryPage.DeliveryCashFlow(1,"USDT",-2*cashPerContract,100_020-2*cashPerContract));
                 snapshot=replay.snapshot();
             }
             try(/* 本轮新建或恢复的期权已提交日志回放资源 */ var replay=new CommittedTradeReplay(ProductLine.OPTION,snapshot)) {
@@ -69,7 +70,7 @@ class CommittedOptionExerciseReplayTest {
                     assertThat(CoreSettlementProgressCodec.decode(result.responseData()).complete()).isTrue();
                 }
                 if(cashPerContract==0) assertThat(replay.deliveryPage()).isNull();
-                else assertThat(replay.deliveryPage().cashFlows()).containsExactly(new com.surprising.aeron.protocol.export.CommittedDeliveryPage.DeliveryCashFlow(2,"USDT",2*cashPerContract,99_980+2*cashPerContract));
+                else assertThat(replay.deliveryPage().cashFlows()).containsExactly(new com.surprising.aeron.protocol.export.CoreExportModels.CommittedDeliveryPage.DeliveryCashFlow(2,"USDT",2*cashPerContract,99_980+2*cashPerContract));
                 // 重复提交买方结算前的回放业务哈希
                 long hash=replay.businessHash();
                 replay.apply(CoreMessageCodec.encode(command),now,(sequence+1)*4096);

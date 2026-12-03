@@ -3,7 +3,7 @@ package com.surprising.trading.order.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.model.TradingApiModels.OrderType;
 import org.junit.jupiter.api.Test;
 
 class OrderMarginMathTest {

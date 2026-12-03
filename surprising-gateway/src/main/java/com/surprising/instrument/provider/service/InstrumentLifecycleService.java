@@ -3,7 +3,7 @@ package com.surprising.instrument.provider.service;
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus;
 import com.surprising.instrument.provider.config.InstrumentProperties;
 import java.time.Instant;
 import org.springframework.stereotype.Service;

@@ -1,15 +1,14 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 
-import com.surprising.gateway.provider.auth.model.AuthChallenge;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthChallenge;
 import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,9 +74,7 @@ public class EmailVerificationService {
 
     private String normalizeEmail(String email) {
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-        if (normalized.length() > 254 || !normalized.contains("@")) {
-            throw new IllegalArgumentException("invalid email");
-        }
+        Guards.rejectIf(normalized.length() > 254 || !normalized.contains("@"), "invalid email");
         return normalized;
     }
 

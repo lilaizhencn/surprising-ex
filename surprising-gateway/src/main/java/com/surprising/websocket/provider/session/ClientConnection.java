@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.session;
 
+import com.surprising.trading.api.utils.Guards;
 import io.netty.buffer.ByteBuf;
 import java.time.Duration;
 import java.util.List;
@@ -83,20 +84,18 @@ public class ClientConnection implements AutoCloseable {
     public void admittedMessage() { limitRejections = 0; }
 
     public ApiChallenge issueApiChallenge() {
-        if (authenticatedUserId.get() != null) throw new IllegalStateException("websocket session is already authenticated");
+        Guards.rejectStateIf(authenticatedUserId.get() != null, "websocket session is already authenticated");
         apiChallenge = new ApiChallenge(java.util.UUID.randomUUID().toString(), java.time.Instant.now().plusSeconds(60));
         return apiChallenge;
     }
     public ApiChallenge apiChallenge() {
         var challenge = apiChallenge;
-        if (challenge == null || !challenge.expiresAt().isAfter(java.time.Instant.now()))
-            throw new IllegalArgumentException("request a fresh websocket API challenge");
+        Guards.rejectIf(challenge == null || !challenge.expiresAt().isAfter(java.time.Instant.now()), "request a fresh websocket API challenge");
         return challenge;
     }
 
     public void authenticateApiKey(long userId, String key, ApiChallenge challenge) {
-        if (authenticatedUserId.get() != null || !Objects.equals(apiChallenge(), challenge))
-            throw new IllegalArgumentException("websocket API challenge was already consumed or replaced");
+        Guards.rejectIf(authenticatedUserId.get() != null || !Objects.equals(apiChallenge(), challenge), "websocket API challenge was already consumed or replaced");
         authenticate(userId);
         apiChallenge = null;
         authorization.set(authorization(null, key, java.time.Instant.now().plusSeconds(900)));
@@ -111,7 +110,7 @@ public class ClientConnection implements AutoCloseable {
     public boolean isOpen() { return open.get() && session.isOpen(); }
 
     public void authenticate(long userId, String token, java.time.Instant expiresAt) {
-        if (apiKey() != null) throw new IllegalArgumentException("reconnect to change websocket authentication");
+        Guards.rejectIf(apiKey() != null, "reconnect to change websocket authentication");
         authenticate(userId);
         apiChallenge = null;
         authorization.set(authorization(Objects.requireNonNull(token, "token"), null, expiresAt));
@@ -153,21 +152,15 @@ public class ClientConnection implements AutoCloseable {
     }
 
     public void authenticate(long userId) {
-        if (userId <= 0L) {
-            throw new IllegalArgumentException("websocket userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0L, "websocket userId must be positive");
         Long existing = authenticatedUserId.get();
         if (existing != null) {
-            if (existing != userId) {
-                throw new IllegalArgumentException("websocket session is already authenticated");
-            }
+            Guards.rejectIf(existing != userId, "websocket session is already authenticated");
             return;
         }
         if (!authenticatedUserId.compareAndSet(null, userId)) {
             Long current = authenticatedUserId.get();
-            if (current != null && current != userId) {
-                throw new IllegalArgumentException("websocket session is already authenticated");
-            }
+            Guards.rejectIf(current != null && current != userId, "websocket session is already authenticated");
         }
     }
 
@@ -177,7 +170,7 @@ public class ClientConnection implements AutoCloseable {
 
     /** 批量投递消息到非阻塞传输层，背压超限时主动断开慢连接。 */
     public boolean sendBatch(List<String> payloads) {
-        if (payloads == null || payloads.isEmpty()) return true;
+        if (Guards.isEmpty(payloads)) return true;
         for (String payload : payloads) Objects.requireNonNull(payload, "payload");
         if (!preSendCheck()) return false;
         if (!session.sendBatch(payloads)) {
@@ -193,7 +186,7 @@ public class ClientConnection implements AutoCloseable {
 
     /** 零拷贝广播预编码 UTF-8 ByteBuf 帧（Netty 通道复用同一份 ByteBuf）。 */
     public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
-        if (sharedFrames == null || sharedFrames.isEmpty()) return true;
+        if (Guards.isEmpty(sharedFrames)) return true;
         if (!preSendCheck()) return false;
         if (!session.sendFrames(sharedFrames, fallbackPayloads)) {
             close(WsCloseStatus.SERVICE_OVERLOAD);

@@ -6,16 +6,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.aeron.protocol.CoreLeverageView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.LeverageSettingRequest;
-import com.surprising.trading.api.model.LeverageSettingResponse;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.order.model.InstrumentRule;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import org.mockito.ArgumentCaptor;
 import java.util.Optional;
 import java.util.Set;
@@ -34,8 +34,8 @@ class LeverageServiceTest {
     }
 
     private com.surprising.realtime.api.UserReadView view(ProductLine line, long user, java.util.List<CoreLeverageView> leverages) {
-        var account = new com.surprising.aeron.protocol.CoreUserStateView(line, user, 1,
-                com.surprising.aeron.protocol.CorePositionMode.ONE_WAY, java.util.List.of(), java.util.List.of(), java.util.List.of(), leverages);
+        var account = new com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView(line, user, 1,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY, java.util.List.of(), java.util.List.of(), java.util.List.of(), leverages);
         return new com.surprising.realtime.api.UserReadView("READY", "1", 1, account, java.util.List.of(), java.util.List.of(), 1, java.util.List.of());
     }
 
@@ -85,7 +85,7 @@ class LeverageServiceTest {
         verify(aeron).command(org.mockito.ArgumentMatchers.eq(CoreMessageType.UPDATE_LEVERAGE),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(1001L), payload.capture());
         assertThat(TradingCommandCodec.decodeUpdateLeverage(payload.getValue()))
-                .isEqualTo(new com.surprising.aeron.protocol.UpdateLeverageCommand(
+                .isEqualTo(new com.surprising.aeron.protocol.CoreProtocolModels.UpdateLeverageCommand(
                         "1", CoreMarginMode.ISOLATED, 10_000_000L));
     }
 
@@ -223,7 +223,6 @@ class LeverageServiceTest {
                 Set.of("LIMIT", "MARKET"), Set.of("GTC", "IOC"), true, true, true,
                 1L, 100_000L, 1L, 1_000_000_000L, 10_000L, 100_000_000L, 10_000L);
     }
-
 
     private InstrumentSnapshotRuleLookup ruleLookup() {
         return ruleLookup(null);

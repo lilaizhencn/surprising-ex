@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
@@ -15,8 +16,8 @@ public class WebSocketAuthenticator {
         this.auth=auth;
         this.keys=keys;
     }
-    public com.surprising.gateway.provider.auth.model.JwtPrincipal principal(String token, String ip) {
-        if(token==null || token.isBlank() || token.length()>4096) throw new IllegalArgumentException("missing websocket token");
+    public com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal principal(String token, String ip) {
+        Guards.rejectIf(Guards.isBlank(token) || token.length()>4096, "missing websocket token");
         var principal = auth.authenticateBearer("Bearer "+token);
         auth.requireIpAccessAllowed(principal.userId(), ip);
         return principal;
@@ -24,9 +25,9 @@ public class WebSocketAuthenticator {
 
     public long authenticateApiKey(String apiKey, String ip, long timestamp, String signature, String challenge) {
         if (apiKey == null || !API_KEY_PATTERN.matcher(apiKey).matches()
-                || signature == null || !HEX_64_PATTERN.matcher(signature).matches() || ip == null || ip.isBlank())
+                || signature == null || !HEX_64_PATTERN.matcher(signature).matches() || Guards.isBlank(ip))
             throw new IllegalArgumentException("invalid websocket API key proof");
-        return keys.authenticate(new com.surprising.gateway.provider.auth.model.ApiKeyAuthenticationRequest(
+        return keys.authenticate(new com.surprising.gateway.provider.auth.model.AuthModels.ApiKeyAuthenticationRequest(
                 apiKey, ip, timestamp, 5000, signature,
                 com.surprising.gateway.provider.auth.utils.ApiSignatureFormats.websocketRequest(challenge, apiKey, timestamp)), "READ");
     }

@@ -130,9 +130,9 @@ class CoreConfigurationTest {
             com.surprising.aeron.service.order.CoreTestCompletion.applyAsynchronously(original,
                     new com.surprising.aeron.protocol.CoreMessage(com.surprising.aeron.protocol.CoreMessageHeader.command(
                             com.surprising.aeron.protocol.CoreMessageType.ADJUST_BALANCE, new java.util.UUID(1, 1), product,
-                            com.surprising.aeron.protocol.CommandSource.OPERATIONS, 1, 1, 7, 1, 1),
+                            com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS, 1, 1, 7, 1, 1),
                             com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(
-                                    new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 100))));
+                                    new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 100))));
             byte[] snapshot = original.snapshot(101);
             try (/* 从快照恢复的独立运行时，不读取当前节点路由属性。 */
                     var restored = com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.decode(snapshot, product, configuration, deployment)) {

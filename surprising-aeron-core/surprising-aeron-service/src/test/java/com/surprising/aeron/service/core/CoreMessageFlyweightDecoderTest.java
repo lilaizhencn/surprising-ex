@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
 import com.surprising.aeron.protocol.CoreMessageHeader;
@@ -120,11 +120,11 @@ class CoreMessageFlyweightDecoderTest {
         // 第一条现货余额命令的完整编码帧
         byte[] first = CoreMessageCodec.encode(new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
                 UUID.randomUUID(), ProductLine.SPOT, CommandSource.GATEWAY, 8, 42, 1001,
-                123_456_789, 99), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7))));
+                123_456_789, 99), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7))));
         // 第二条线性永续余额命令的完整编码帧
         byte[] second = CoreMessageCodec.encode(new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
                 UUID.randomUUID(), ProductLine.LINEAR_PERPETUAL, CommandSource.GATEWAY, 8, 43, 1002,
-                123_456_790, 100), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 9))));
+                123_456_790, 100), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 9))));
         // 第一个独立解码器及其读取器
         var decoderA = new CoreMessageFlyweightDecoder();
         // 第二个独立解码器及其读取器
@@ -147,7 +147,7 @@ class CoreMessageFlyweightDecoderTest {
     @Test void borrowedFramesWaitForRetirementAndKeepResponseHeadersStable() {
         // 与当前借用消息比较的独立输入消息或载荷副本
         var expected = new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
-                new UUID(1, 2), ProductLine.SPOT, CommandSource.GATEWAY, 8, 42, 1001, 1, 99), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7)));
+                new UUID(1, 2), ProductLine.SPOT, CommandSource.GATEWAY, 8, 42, 1001, 1, 99), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7)));
         // 当前命令的原始编码字节
         var encoded = CoreMessageCodec.encode(expected);
         // 包裹原编码帧的 DirectBuffer
@@ -190,7 +190,7 @@ class CoreMessageFlyweightDecoderTest {
         // 当前要归还的借用消息，或独立编码输入消息
         CoreMessage message = new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
                 UUID.randomUUID(), ProductLine.SPOT, CommandSource.GATEWAY, 8, 42, 1001,
-                123_456_789, 99), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7)));
+                123_456_789, 99), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7)));
         // 当前命令的原始编码字节
         byte[] encoded = CoreMessageCodec.encode(message);
         // 把协议帧放在非零偏移的外层字节数组

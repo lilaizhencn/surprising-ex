@@ -73,13 +73,13 @@ class ClusterCommandWindowRoutingTest {
     private static com.surprising.aeron.protocol.CoreMessage request(long id, long user) {
         // 需要编码的限价单输入。
         var order = new com.surprising.aeron.protocol.PlaceOrderCommand(id, "1",
-                com.surprising.aeron.protocol.CoreOrderSide.BUY, 100, 1, false,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 100, 1, false,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
         // 本次请求的固定产品线和来源头部。
         var header = com.surprising.aeron.protocol.CoreMessageHeader.command(
                 com.surprising.aeron.protocol.CoreMessageType.PLACE_ORDER, new java.util.UUID(1, id),
-                com.surprising.product.api.ProductLine.LINEAR_PERPETUAL, com.surprising.aeron.protocol.CommandSource.OPERATIONS,
+                com.surprising.product.api.ProductLine.LINEAR_PERPETUAL, com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,
                 1, id, user, 1, id);
         return new com.surprising.aeron.protocol.CoreMessage(header, com.surprising.aeron.protocol.TradingCommandCodec.encodePlaceOrder(order));
     }

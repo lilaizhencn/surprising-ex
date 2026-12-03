@@ -2,7 +2,7 @@ package com.surprising.realtime.provider.export;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.aeron.protocol.CoreTradeFeeObservation;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreTradeFeeObservation;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.repository.CommittedFeeRepository;
 import java.nio.file.*;

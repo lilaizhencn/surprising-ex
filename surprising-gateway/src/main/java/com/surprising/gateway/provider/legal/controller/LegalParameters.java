@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.legal.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.content.support.RichArticle;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
@@ -13,7 +14,7 @@ final class LegalParameters {
         if(request==null || request.type()==null)throw invalid("A document type is required.");
         String label=request.revisionLabel()==null?"":request.revisionLabel().trim();
         if(!label.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,39}"))throw invalid("Use a revision label of 1–40 letters, numbers, dots, hyphens or underscores.");
-        if(request.translations()==null || request.translations().isEmpty() || request.translations().size()>12)throw invalid("Provide one to twelve translations.");
+        if(Guards.isEmpty(request.translations()) || request.translations().size()>12)throw invalid("Provide one to twelve translations.");
         var values=new LinkedHashMap<String,Translation>();
         for(var input:request.translations()) {
             if(input==null)throw invalid("A translation cannot be empty.");

@@ -14,17 +14,11 @@ import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreSettlementProgressCodec;
-import com.surprising.aeron.protocol.CoreSettlementProgressView;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.instrument.api.model.ContractSettlementMethod;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.DeliverySettlementEvent;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.OptionExerciseEvent;
-import com.surprising.instrument.api.model.OptionExerciseStyle;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.UUID;
@@ -83,7 +77,7 @@ class ExpiringContractSettlementFanoutServiceTest {
     private OptionExerciseEvent optionEvent(long price,boolean withSnapshot) {
         var snapshot=mock(com.surprising.instrument.api.model.InstrumentResponse.class);
         when(snapshot.instrumentId()).thenReturn(45); when(snapshot.changeId()).thenReturn(6L);
-        when(snapshot.instrumentType()).thenReturn(com.surprising.instrument.api.model.InstrumentType.OPTION);
+        when(snapshot.instrumentType()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.OPTION);
         when(snapshot.contractType()).thenReturn(ContractType.VANILLA_OPTION);
         when(snapshot.underlyingInstrumentId()).thenReturn("1"); when(snapshot.underlyingProductLine()).thenReturn(ProductLine.SPOT);
         when(snapshot.strikePriceUnits()).thenReturn(70_000_000L); when(snapshot.optionType()).thenReturn(OptionType.CALL);
@@ -177,17 +171,17 @@ class ExpiringContractSettlementFanoutServiceTest {
     private static long id() { return SETTLEMENT_TIME.toEpochMilli(); }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.EnumSource(value=com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.class,names={"SETTLEMENT","CLOSED"})
-    void laterExpiryAcknowledgesOnlyFullyClosedAdministrativeClearance(com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode mode) {
+    @org.junit.jupiter.params.provider.EnumSource(value=com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.class,names={"SETTLEMENT","CLOSED"})
+    void laterExpiryAcknowledgesOnlyFullyClosedAdministrativeClearance(com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode mode) {
         var aeron=mock(AccountAeronGateway.class);
         when(aeron.query(eq(CoreMessageType.SETTLEMENT_PROGRESS_QUERY),any(),any()))
                 .thenReturn(response(new CoreSettlementProgressView(7,true,0,2)));
         when(aeron.query(eq(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY),any(),any()))
                 .thenReturn(new CoreResponse(ResponseStatus.OK,0,com.surprising.aeron.protocol.CoreMaintenanceCodec.encodePage(
                         new com.surprising.aeron.protocol.CoreMaintenanceCodec.Page(
-                                new com.surprising.aeron.protocol.CoreInstrumentMaintenance(7,mode,120),java.util.List.of(),false))));
+                                new com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance(7,mode,120),java.util.List.of(),false))));
         var service=new ExpiringContractSettlementFanoutService(aeron,properties(ProductLine.LINEAR_DELIVERY));
-        if(mode==com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.CLOSED) assertThat(service.fanout(event())).isEqualTo(1);
+        if(mode==com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED) assertThat(service.fanout(event())).isEqualTo(1);
         else assertThatThrownBy(()->service.fanout(event())).hasMessageContaining("progress mismatch");
         verify(aeron,never()).command(any(),any(),eq(0L),any());
     }

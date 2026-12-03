@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 
 import static com.surprising.trading.order.service.OrderCoreMapper.requireBatchKey;
@@ -8,7 +9,6 @@ import static com.surprising.trading.order.service.OrderCoreMapper.requireClient
 import static com.surprising.trading.order.service.OrderCoreMapper.requireSingleUser;
 import static com.surprising.trading.order.service.OrderCoreMapper.timeInForce;
 
-import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
 import com.surprising.aeron.protocol.AmendOrderCommand;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
@@ -18,16 +18,8 @@ import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelOpenOrdersRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.OrderBatchItemResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import java.util.ArrayList;
@@ -138,17 +130,11 @@ final class OrderBatchService {
     }
 
     OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("cancel open orders request is required");
-        }
-        if (request.userId() <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.requireNonNull(request, "cancel open orders request is required");
+        Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         int limit = request.limit() == null ? 1000 : request.limit();
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
-        String instrumentId = request.instrumentId() == null || request.instrumentId().isBlank()
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
+        String instrumentId = Guards.isBlank(request.instrumentId())
                 ? null : orders.normalizeInstrumentId(request.instrumentId());
         List<OrderResponse> open = queries.activeOpenOrders(
                 orders.currentProductLine(), request.userId(), instrumentId, limit);
@@ -216,9 +202,7 @@ final class OrderBatchService {
     }
 
     private List<PlaceOrderRequest> prepareBatchOrders(BatchPlaceOrderRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("place batch request is required");
-        }
+        Guards.requireNonNull(request, "place batch request is required");
         OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
         List<PlaceOrderRequest> prepared = new ArrayList<>(request.orders().size());
         for (PlaceOrderRequest order : request.orders()) {
@@ -228,17 +212,13 @@ final class OrderBatchService {
     }
 
     private List<AmendOrderRequest> prepareAmendOrders(BatchAmendOrdersRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("amend batch request is required");
-        }
+        Guards.requireNonNull(request, "amend batch request is required");
         OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
         return request.orders().stream().map(OrderRequestNormalizer::normalizeAmend).toList();
     }
 
     private void validateCancelBatch(BatchCancelOrdersRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("cancel batch request is required");
-        }
+        Guards.requireNonNull(request, "cancel batch request is required");
         OrderRequestNormalizer.requireBatchSize(request.orders().size(), 50, "orders");
         request.orders().forEach(OrderRequestNormalizer::validateCancelRequest);
         orders.requireAeron();
@@ -301,7 +281,7 @@ final class OrderBatchService {
     }
 
     private OrderBatchResponse failedCancelBatch(List<CancelOrderRequest> requests, String message) {
-        String reason = message == null || message.isBlank() ? "batch cancellation failed" : message;
+        String reason = Guards.isBlank(message) ? "batch cancellation failed" : message;
         List<OrderBatchItemResponse> results = new ArrayList<>(requests.size());
         for (int index = 0; index < requests.size(); index++) {
             results.add(new OrderBatchItemResponse(index, false, reason, null));

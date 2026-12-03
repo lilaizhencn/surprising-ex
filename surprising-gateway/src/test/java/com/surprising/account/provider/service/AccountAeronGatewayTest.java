@@ -13,7 +13,7 @@ import com.surprising.aeron.client.ResultUnknownException;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

@@ -1,5 +1,6 @@
 package com.surprising.price.index.client;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.price.index.config.IndexPriceProperties;
@@ -25,7 +26,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -42,7 +42,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class ExternalSpotWebSocketManager {
-
 
     private final IndexPriceProperties properties;
     private final java.util.Set<IndexInstrumentConfigService> configServices = ConcurrentHashMap.newKeySet();
@@ -339,7 +338,7 @@ public class ExternalSpotWebSocketManager {
     }
 
     private boolean hasText(String value) {
-        return value != null && !value.isBlank();
+        return Guards.hasText(value);
     }
 
     private class SourceWebSocketListener implements WebSocket.Listener {

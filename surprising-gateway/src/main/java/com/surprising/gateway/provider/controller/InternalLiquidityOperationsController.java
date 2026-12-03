@@ -1,14 +1,14 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.account.api.model.ProductBalanceAdjustmentRequest;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.GatewayAccountModels.ProductBalanceAdjustmentRequest;
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
 import com.surprising.gateway.provider.service.LiquidityOperationsService;
-import com.surprising.gateway.provider.model.LiquidityOperationMetadata;
+import com.surprising.gateway.provider.model.GatewayModels.LiquidityOperationMetadata;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.LeverageSettingRequest;
+import com.surprising.trading.api.model.GatewayTradingModels.LeverageSettingRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -41,7 +41,7 @@ public class InternalLiquidityOperationsController {
 
     @GetMapping("/leverage")
     public Object leverage(@RequestParam long userId, @RequestParam String instrumentId,
-            @RequestParam ProductLine productLine, @RequestParam com.surprising.trading.api.model.MarginMode marginMode,
+            @RequestParam ProductLine productLine, @RequestParam com.surprising.trading.api.model.TradingApiModels.MarginMode marginMode,
             HttpServletRequest request) {
         authorize(request);
         if (userId <= 0 || productLine == null || marginMode == null)
@@ -72,8 +72,8 @@ public class InternalLiquidityOperationsController {
     }
 
     private LiquidityOperationMetadata metadata(HttpServletRequest request,String reference,String reason) {
-        if (reference == null || reference.isBlank() || reference.length() > 128
-                || reason == null || reason.isBlank() || reason.length() > 128)
+        if (Guards.isBlank(reference) || reference.length() > 128
+                || Guards.isBlank(reason) || reason.length() > 128)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"operation reference and reason are required (max 128)");
         return new LiquidityOperationMetadata(reference,reason,request.getRequestURI(),request.getRemoteAddr());
     }

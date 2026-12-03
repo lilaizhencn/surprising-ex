@@ -2,6 +2,7 @@ package com.surprising.liquidation.provider.service;
 
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.product.api.ProductLine;
 import java.util.List;

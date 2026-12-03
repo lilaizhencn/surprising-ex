@@ -10,7 +10,7 @@ import com.surprising.aeron.protocol.CommandFingerprint;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.WireMessageKind;
+import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import com.surprising.aeron.service.core.TradingCoreOwner;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;

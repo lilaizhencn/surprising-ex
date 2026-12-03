@@ -1,24 +1,19 @@
 package com.surprising.trading.trigger.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreTriggerOrderCodec;
-import com.surprising.aeron.protocol.PlaceTriggerOrderCommand;
-import com.surprising.aeron.protocol.CoreTriggerOrderQuery;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.api.model.TriggerCondition;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.TriggerOrderResponse;
-import com.surprising.trading.api.model.TriggerOrderStatus;
-import com.surprising.trading.api.model.TriggerOrderType;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -34,16 +29,12 @@ public final class TriggerOrderAeronGateway {
     }
     public CoreResponse command(CoreMessageType type, UUID id, long userId, byte[] payload) {
         CoreResponse response = clients.command(type, id, userId, payload);
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new IllegalStateException(response.resultCode().name());
-        }
+        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, response.resultCode().name());
         return response;
     }
     public CompletionStage<CoreResponse> commandAsync(CoreMessageType type, UUID id, long userId, byte[] payload) {
         return clients.commandAsync(type, id, userId, payload).thenApply(response -> {
-            if (response.commandStatus() != ResponseStatus.APPLIED) {
-                throw new IllegalStateException(response.resultCode().name());
-            }
+            Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, response.resultCode().name());
             return response;
         });
     }
@@ -114,7 +105,7 @@ public final class TriggerOrderAeronGateway {
                 });
     }
     public static UUID cancellationCommandId(long userId, long id) {
-        if (userId <= 0 || id <= 0) throw new IllegalArgumentException("userId and triggerOrderId must be positive");
+        Guards.rejectIf(userId <= 0 || id <= 0, "userId and triggerOrderId must be positive");
         return stable("TRIGGER_CANCEL:" + userId + ':' + id);
     }
     public void cancel(long userId, long id) { command(CoreMessageType.CANCEL_TRIGGER_ORDER, cancellationCommandId(userId, id), userId, CoreTriggerOrderCodec.encodeId(id)); }
@@ -137,7 +128,7 @@ public final class TriggerOrderAeronGateway {
         command(CoreMessageType.RETRY_TRIGGER_ORDER, stable("TRIGGER_RETRY:" + id + ':' + retryAt), 0,
                 CoreTriggerOrderCodec.encodeLifecycle(id, staleBefore));
     }
-    private void requireOk(CoreResponse response) { if (response.status() != ResponseStatus.OK) throw new IllegalStateException(response.resultCode().name() + ": Aeron trigger query failed"); }
+    private void requireOk(CoreResponse response) { Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode().name() + ": Aeron trigger query failed"); }
     private static UUID stable(String value) { return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
     public static TriggerOrderResponse response(CoreTriggerOrderStateView value) {
         if (value == null) return null;
@@ -155,7 +146,7 @@ public final class TriggerOrderAeronGateway {
                 empty(value.rejectReason()), value.expiresAtEpochMillis() == 0 ? null : Instant.ofEpochMilli(value.expiresAtEpochMillis()),
                 value.triggeredAtEpochMillis() == 0 ? null : Instant.ofEpochMilli(value.triggeredAtEpochMillis()),
                 Instant.ofEpochMilli(value.createdAtEpochMillis()), Instant.ofEpochMilli(value.updatedAtEpochMillis()),
-                com.surprising.trading.api.model.TriggerPriceSource.valueOf(value.priceSource().name()));
+                com.surprising.trading.api.model.TradingApiModels.TriggerPriceSource.valueOf(value.priceSource().name()));
     }
-    private static String empty(String value) { return value == null || value.isEmpty() ? null : value; }
+    private static String empty(String value) { return Guards.isEmpty(value) ? null : value; }
 }

@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.announcement.controller;
 
 import com.surprising.gateway.provider.auth.controller.AdminApprovalRequestBinding;
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.auth.model.AuthModels.AdminRequestMetadata;
 import com.surprising.gateway.provider.announcement.service.AnnouncementService;
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels;
 

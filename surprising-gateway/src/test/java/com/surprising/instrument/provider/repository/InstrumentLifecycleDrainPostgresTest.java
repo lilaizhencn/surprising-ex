@@ -1,8 +1,8 @@
 package com.surprising.instrument.provider.repository;
 
 import static org.assertj.core.api.Assertions.*;
-import com.surprising.instrument.api.model.InstrumentLifecycleDrainComponent;
-import com.surprising.instrument.api.model.InstrumentLifecycleDrainEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.UUID;

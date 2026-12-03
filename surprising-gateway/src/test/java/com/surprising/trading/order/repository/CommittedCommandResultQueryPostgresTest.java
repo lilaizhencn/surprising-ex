@@ -92,7 +92,7 @@ class CommittedCommandResultQueryPostgresTest {
                 """, key);
         var receipt = repository.cancellationBatch(ProductLine.SPOT, 7, key);
         assertThat(receipt.prospectiveOrderIds()).containsExactly(91L, 92L);
-        var result = (com.surprising.trading.api.model.OrderBatchResponse) receipt.result();
+        var result = (com.surprising.trading.api.model.TradingApiModels.OrderBatchResponse) receipt.result();
         assertThat(result.requested()).isEqualTo(2); assertThat(result.completed()).isEqualTo(1); assertThat(result.failed()).isEqualTo(1);
         assertThat(result.results().get(1).message()).isEqualTo("ORDER_NOT_FOUND");
         assertThat(repository.cancellationBatch(ProductLine.SPOT, 8, key).outcome()).isEqualTo("RESULT_UNKNOWN");

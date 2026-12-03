@@ -1,7 +1,7 @@
 package com.surprising.marketmaker.provider.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import com.surprising.trading.api.model.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.OrderSide;
 import org.junit.jupiter.api.Test;
 
 class MarketMakerQuoteSlotTest {

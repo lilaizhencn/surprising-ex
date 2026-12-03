@@ -1,10 +1,11 @@
 package com.surprising.aeron.service.query;
 
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreMarkPriceState;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.core.OwnerAccountReadGuard;
@@ -87,13 +88,13 @@ class CoreLedgerQueryTest {
                 5L, new CoreLiquidationState(5, 1005, "1", 1, 1, 0, CoreLiquidationState.Status.PLANNED));
         var cursors = new java.util.ArrayList<>(java.util.Collections.nCopies(
                 com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology().accountLaneCount(),
-                new com.surprising.aeron.model.RiskLaneProgress(0, false, 0, 0, "-", 0, 0, 0, 0, 0)));
-        cursors.set(0, new com.surprising.aeron.model.RiskLaneProgress(999, false, 0, 0, "-", 0, 0, 0, 0, 0));
+                new com.surprising.aeron.model.CoreStateModels.RiskLaneProgress(0, false, 0, 0, "-", 0, 0, 0, 0, 0)));
+        cursors.set(0, new com.surprising.aeron.model.CoreStateModels.RiskLaneProgress(999, false, 0, 0, "-", 0, 0, 0, 0, 0));
         // 含五个用户、当前标记价、强平计划和风险扫描游标的完整参照状态。
         var state = new TradingCoreState(LINE, 0,
-                Map.of(1001L, new UserAccountSnapshot(LINE, 1001, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY), 1002L, new UserAccountSnapshot(LINE, 1002, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY),
-                        1003L, new UserAccountSnapshot(LINE, 1003, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY), 1004L, new UserAccountSnapshot(LINE, 1004, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY),
-                        1005L, new UserAccountSnapshot(LINE, 1005, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)),
+                Map.of(1001L, new UserAccountSnapshot(LINE, 1001, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY), 1002L, new UserAccountSnapshot(LINE, 1002, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY),
+                        1003L, new UserAccountSnapshot(LINE, 1003, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY), 1004L, new UserAccountSnapshot(LINE, 1004, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY),
+                        1005L, new UserAccountSnapshot(LINE, 1005, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)),
                 Map.of(), Map.of("1", instrument), new CoreRiskState(
                 Map.of("1", new CoreMarkPriceState("1", 100, 1, 1)), Map.of(), liquidations, Map.of("1", new CoreRiskState.RiskScan("1", 0, 1, 1, false, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, cursors)), 6, CoreRiskState.defaultScanControl(), 0),
                 CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -122,14 +123,14 @@ class CoreLedgerQueryTest {
     private static CoreLiquidationWorkView expectedWorkPage(CoreLiquidationWorkView.Purpose purpose,
             long cursor, int maxBytes) {
         boolean execution = purpose == CoreLiquidationWorkView.Purpose.EXECUTION;
-        var continuation = execution ? new com.surprising.aeron.protocol.CoreRiskScanContinuation("1", 1, 999) : null;
+        var continuation = execution ? new com.surprising.aeron.protocol.CoreProtocolModels.CoreRiskScanContinuation("1", 1, 999) : null;
         long selected = execution ? cursor < 1 ? 1 : cursor < 5 ? 5 : 0
                 : cursor < 3 ? 3 : cursor < 4 ? 4 : 0;
         long next = selected == 1 ? 4 : selected == 3 ? 3 : 5;
         var actions = selected != 0 && execution
-                ? List.of(new com.surprising.aeron.protocol.CoreLiquidationActionView(selected, 1000 + selected,
+                ? List.of(new com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView(selected, 1000 + selected,
                         "1", CoreMarginMode.CROSS, CorePositionSide.NET, 1, 1, 1, 100))
-                : List.<com.surprising.aeron.protocol.CoreLiquidationActionView>of();
+                : List.<com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView>of();
         var resolutions = selected != 0 && !execution
                 ? List.of(new CoreLiquidationWorkView.Resolution(selected, 1000 + selected, "1", "USDT",
                         CoreMarginMode.CROSS, CorePositionSide.NET, 1, 1, selected == 3 ? 70 : 30, 0, purpose))
@@ -159,7 +160,7 @@ class CoreLedgerQueryTest {
         var second = new CoreLiquidationState(2, 1002, "1", 1, 1, 30, CoreLiquidationState.Status.INSURANCE_REQUIRED);
         // 两笔总缺口 100 的保险请求和 25 单位基金余额，分页不能只按页内请求分配。
         var state = new TradingCoreState(LINE, 0,
-                Map.of(1001L, new UserAccountSnapshot(LINE, 1001, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY), 1002L, new UserAccountSnapshot(LINE, 1002, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)),
+                Map.of(1001L, new UserAccountSnapshot(LINE, 1001, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY), 1002L, new UserAccountSnapshot(LINE, 1002, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)),
                 Map.of(), Map.of("1", instrument), new CoreRiskState(Map.of(), Map.of(), Map.of(1L, first, 2L, second), Map.of(), 3, CoreRiskState.defaultScanControl(), 0),
                 new CoreTreasuryState(Map.of(), Map.of("USDT", 25L), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of()), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         try (/* 本用例激活的核心运行时，结束时关闭其账本和账户工作资源。 */ var core = coreWithInitialState(state)) {

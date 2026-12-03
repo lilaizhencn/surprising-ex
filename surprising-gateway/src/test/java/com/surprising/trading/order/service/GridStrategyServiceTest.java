@@ -1,9 +1,9 @@
 package com.surprising.trading.order.service;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.CancelOrderRequest;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderStatus;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import com.surprising.trading.order.model.GridStrategyModels.CreateGridStrategyRequest;
 import com.surprising.trading.order.model.GridStrategyModels.GridStrategyRecord;
@@ -77,8 +77,8 @@ class GridStrategyServiceTest {
         assertEquals(4, placed.size());
 
         // 验证价格低于 50000 的是 BUY，高于 50000 的是 SELL
-        assertTrue(placed.stream().anyMatch(o -> o.priceTicks() < 50000L && o.side() == com.surprising.trading.api.model.OrderSide.BUY));
-        assertTrue(placed.stream().anyMatch(o -> o.priceTicks() > 50000L && o.side() == com.surprising.trading.api.model.OrderSide.SELL));
+        assertTrue(placed.stream().anyMatch(o -> o.priceTicks() < 50000L && o.side() == com.surprising.trading.api.model.TradingApiModels.OrderSide.BUY));
+        assertTrue(placed.stream().anyMatch(o -> o.priceTicks() > 50000L && o.side() == com.surprising.trading.api.model.TradingApiModels.OrderSide.SELL));
     }
 
     @Test
@@ -134,22 +134,22 @@ class GridStrategyServiceTest {
 
         when(orderService.getByClientOrderId(1001L, buyClientId, null)).thenReturn(new OrderResponse(
                 99911L, 1001L, buyClientId, "604",
-                com.surprising.trading.api.model.OrderSide.BUY,
-                com.surprising.trading.api.model.OrderType.LIMIT,
-                com.surprising.trading.api.model.TimeInForce.GTC,
+                com.surprising.trading.api.model.TradingApiModels.OrderSide.BUY,
+                com.surprising.trading.api.model.TradingApiModels.OrderType.LIMIT,
+                com.surprising.trading.api.model.TradingApiModels.TimeInForce.GTC,
                 40000L, 1L, 1L, 0L,
-                com.surprising.trading.api.model.MarginMode.CROSS,
-                com.surprising.trading.api.model.PositionSide.NET,
+                com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS,
+                com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
                 0L, 0L, false, true, OrderStatus.FILLED, null, Instant.now(), Instant.now()
         ));
         when(orderService.getByClientOrderId(1001L, sellClientId, null)).thenReturn(new OrderResponse(
                 99912L, 1001L, sellClientId, "604",
-                com.surprising.trading.api.model.OrderSide.SELL,
-                com.surprising.trading.api.model.OrderType.LIMIT,
-                com.surprising.trading.api.model.TimeInForce.GTC,
+                com.surprising.trading.api.model.TradingApiModels.OrderSide.SELL,
+                com.surprising.trading.api.model.TradingApiModels.OrderType.LIMIT,
+                com.surprising.trading.api.model.TradingApiModels.TimeInForce.GTC,
                 50000L, 1L, 0L, 1L,
-                com.surprising.trading.api.model.MarginMode.CROSS,
-                com.surprising.trading.api.model.PositionSide.NET,
+                com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS,
+                com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
                 0L, 0L, false, true, OrderStatus.CANCELED, null, Instant.now(), Instant.now()
         ));
 

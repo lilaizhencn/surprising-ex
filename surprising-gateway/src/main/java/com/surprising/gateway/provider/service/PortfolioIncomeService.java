@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.repository.PortfolioIncomeCutoffRepository;
 import com.surprising.gateway.provider.repository.PortfolioIncomeFlowRepository;
 import com.surprising.gateway.provider.repository.PortfolioIncomeSpotPriceRepository;
@@ -45,7 +46,7 @@ public class PortfolioIncomeService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Summary income(long userId) {
-        if (userId <= 0) throw new IllegalArgumentException("portfolio owner is required");
+        Guards.rejectIf(userId <= 0, "portfolio owner is required");
         long now = clock.millis(), opening = PortfolioIncomePeriod.dayStart(now);
         var cuts = new EnumMap<ProductLine, NavigableMap<Long, Cut>>(ProductLine.class);
         for (var cut : cutoffs.cuts(userId, opening, Math.max(opening, now - 120_000), PortfolioIncomePeriod.minuteStart(now)))

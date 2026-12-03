@@ -1,5 +1,6 @@
 package com.surprising.marketmaker.provider.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.client.ReferenceLiveBook.ParsedBook;
 import com.surprising.marketmaker.provider.client.ReferenceLiveBook.ParsedBookUpdate;
@@ -7,12 +8,11 @@ import com.surprising.marketmaker.provider.client.ReferenceLiveBook.ParsedLevel;
 import com.surprising.marketmaker.provider.client.ReferenceLiveBook.TradeTape;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
-import com.surprising.marketmaker.provider.model.ExternalTrade;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookLevel;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
 import com.surprising.marketmaker.provider.service.ReferenceMarketProvider;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.OrderSide;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
@@ -223,9 +223,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                     .GET()
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalArgumentException("http status " + response.statusCode());
-            }
+            Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, "http status " + response.statusCode());
             return parsePayload(source, instrumentId, instrument, response.body(), Instant.now());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -334,8 +332,8 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                          MarketMakerProperties.ReferenceMarket.Source source,
                          MarketMakerProperties.ReferenceMarket referenceMarket) {
         BigDecimal size = quantity;
-        if (instrument.contractType() == com.surprising.instrument.api.model.ContractType.LINEAR_PERPETUAL
-                || instrument.contractType() == com.surprising.instrument.api.model.ContractType.LINEAR_DELIVERY) {
+        if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL
+                || instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_DELIVERY) {
             size = size.divide(BigDecimal.valueOf(instrument.contractMultiplierPpm()), 18, RoundingMode.HALF_UP)
                     .multiply(ONE_PPM);
         } else {
@@ -359,7 +357,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             return BigDecimal.ZERO;
         }
         String value = node.path(index).asString(null);
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return BigDecimal.ZERO;
         }
         return new BigDecimal(value);
@@ -411,7 +409,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
     }
 
     private BigDecimal decimalText(String value) {
-        if (value == null || value.isBlank()) return BigDecimal.ZERO;
+        if (Guards.isBlank(value)) return BigDecimal.ZERO;
         return new BigDecimal(value);
     }
 
@@ -474,7 +472,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
     }
 
     static boolean hasText(String value) {
-        return value != null && !value.isBlank();
+        return Guards.hasText(value);
     }
 
     static String normalizeSymbol(String value) {

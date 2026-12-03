@@ -2,7 +2,7 @@ package com.surprising.marketmaker.provider.repository;
 
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
-import com.surprising.marketmaker.provider.model.MarketMakerRunEventPageQuery;
+import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
 import java.util.List;
 
 /**

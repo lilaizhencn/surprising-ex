@@ -2,7 +2,7 @@ package com.surprising.gateway.provider.auth.state;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Duration;
 import java.time.Instant;

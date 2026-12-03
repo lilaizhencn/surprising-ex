@@ -3,9 +3,8 @@ package com.surprising.instrument.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.instrument.api.model.InstrumentEvent;
-import com.surprising.instrument.api.model.InstrumentEventType;
-import com.surprising.instrument.api.model.InstrumentStatus;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;

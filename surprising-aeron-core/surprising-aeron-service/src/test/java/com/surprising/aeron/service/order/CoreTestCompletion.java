@@ -45,7 +45,7 @@ public final class CoreTestCompletion {
         var response = querySynchronously(owner, query(owner,
                 com.surprising.aeron.protocol.CoreMessageType.TRIGGER_ORDER_QUERY, userId,
                 com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeQuery(
-                        new com.surprising.aeron.protocol.CoreTriggerOrderQuery(id, "", 0, 1))));
+                        new com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderQuery(id, "", 0, 1))));
         requireQuerySuccess(response);
         // 查询解码后的结果列表，只请求首个目标项。
         var values = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeList(response.data());
@@ -58,7 +58,7 @@ public final class CoreTestCompletion {
      * @param userId 协议查询对应的用户身份
      * @param id 目标订单、触发单或算法单身份
      */
-    public static com.surprising.aeron.protocol.CoreAlgoOrderView algoState(
+    public static com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView algoState(
             TradingCore owner, long userId, long id) {
         // 当前协议入口或续步返回的可空响应。
         var response = querySynchronously(owner, query(owner,
@@ -81,7 +81,7 @@ public final class CoreTestCompletion {
             com.surprising.aeron.protocol.CoreMessageType type, long userId, byte[] payload) {
         return new com.surprising.aeron.protocol.CoreMessage(
                 com.surprising.aeron.protocol.CoreMessageHeader.query(type, java.util.UUID.randomUUID(),
-                        owner.productLine(), com.surprising.aeron.protocol.CommandSource.OPERATIONS,
+                        owner.productLine(), com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,
                         0, 0, userId, owner.currentClusterTimestamp(), 0), payload);
     }
 
@@ -90,7 +90,7 @@ public final class CoreTestCompletion {
      * @param response 需要检查为 OK 的查询响应
      */
     private static void requireQuerySuccess(CoreResponse response) {
-        if (response.status() != com.surprising.aeron.protocol.ResponseStatus.OK)
+        if (response.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK)
             throw new AssertionError("state query failed: " + response.resultCode());
     }
 
@@ -99,15 +99,15 @@ public final class CoreTestCompletion {
      * @param owner 当前由测试线程拥有的交易运行时
      * @param userId 协议查询对应的用户身份
      */
-    public static com.surprising.aeron.protocol.CoreUserStateView userState(TradingCore owner, long userId) {
+    public static com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView userState(TradingCore owner, long userId) {
         // 当前用户状态查询的完整协议消息。
         var request = new com.surprising.aeron.protocol.CoreMessage(
                 com.surprising.aeron.protocol.CoreMessageHeader.query(com.surprising.aeron.protocol.CoreMessageType.USER_STATE_QUERY,
-                        java.util.UUID.randomUUID(), owner.productLine(), com.surprising.aeron.protocol.CommandSource.OPERATIONS,
+                        java.util.UUID.randomUUID(), owner.productLine(), com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,
                         0, 0, userId, owner.currentClusterTimestamp(), 0), new byte[0]);
         // 当前协议入口或续步返回的可空响应。
         CoreResponse response = querySynchronously(owner, request);
-        if (response.status() != com.surprising.aeron.protocol.ResponseStatus.OK)
+        if (response.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK)
             throw new AssertionError("user query failed: " + response.resultCode());
         return com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(response.data());
     }

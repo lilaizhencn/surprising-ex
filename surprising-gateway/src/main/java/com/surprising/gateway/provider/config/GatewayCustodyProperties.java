@@ -1,56 +1,36 @@
 package com.surprising.gateway.provider.config;
 
+import static com.surprising.gateway.provider.config.ConfigValues.positive;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * Custody wallet, withdrawal, and cross-product transfer configuration models.
- */
 public final class GatewayCustodyProperties {
-
-    private GatewayCustodyProperties() {
-    }
+    private GatewayCustodyProperties() {}
 
     @Getter
     public static class CustodyWallet {
-        @Setter
-        private boolean enabled = false;
-        @Setter
-        private String baseUrl = "http://localhost:8002";
-        @Setter
-        private String apiKey = "";
-        @Setter
-        private String apiSecret = "";
-        @Setter
-        private String webhookSecret = "";
+        @Setter private boolean enabled = false;
+        @Setter private String baseUrl = "http://localhost:8002";
+        @Setter private String apiKey = "";
+        @Setter private String apiSecret = "";
+        @Setter private String webhookSecret = "";
         private Duration requestTimeout = Duration.ofSeconds(10);
 
-        public void setRequestTimeout(Duration requestTimeout) {
-            this.requestTimeout = requestTimeout == null || requestTimeout.isNegative()
-                    || requestTimeout.isZero() ? Duration.ofSeconds(10) : requestTimeout;
-        }
+        public void setRequestTimeout(Duration v) { requestTimeout = positive(v, Duration.ofSeconds(10)); }
     }
 
     @Getter
     public static class Withdrawal {
-        @Setter
-        private BigDecimal singleApprovalThresholdUsdt = new BigDecimal("10000");
-        @Setter
-        private BigDecimal dailyLimitUsdt = new BigDecimal("50000");
+        @Setter private BigDecimal singleApprovalThresholdUsdt = new BigDecimal("10000");
+        @Setter private BigDecimal dailyLimitUsdt = new BigDecimal("50000");
         private Duration valuationMaxAge = Duration.ofSeconds(30);
         private Duration failureReconciliationDelay = Duration.ofSeconds(30);
 
-        public void setValuationMaxAge(Duration value) {
-            this.valuationMaxAge = value == null || value.isZero() || value.isNegative()
-                    ? Duration.ofSeconds(30) : value;
-        }
-
-        public void setFailureReconciliationDelay(Duration value) {
-            this.failureReconciliationDelay = value == null || value.isZero() || value.isNegative()
-                    ? Duration.ofSeconds(30) : value;
-        }
+        public void setValuationMaxAge(Duration v) { valuationMaxAge = positive(v, Duration.ofSeconds(30)); }
+        public void setFailureReconciliationDelay(Duration v) { failureReconciliationDelay = positive(v, Duration.ofSeconds(30)); }
     }
 
     @Getter
@@ -59,18 +39,10 @@ public final class GatewayCustodyProperties {
         private int reconciliationBatchSize = 100;
         private BigDecimal verificationThresholdUsdt = new BigDecimal("10000");
 
-        public void setReconciliationDelay(Duration value) {
-            reconciliationDelay = value == null || value.isZero() || value.isNegative()
-                    ? Duration.ofSeconds(5) : value;
-        }
-
-        public void setReconciliationBatchSize(int value) {
-            reconciliationBatchSize = value <= 0 ? 100 : Math.min(value, 1000);
-        }
-
-        public void setVerificationThresholdUsdt(BigDecimal value) {
-            verificationThresholdUsdt = value == null || value.signum() < 0
-                    ? new BigDecimal("10000") : value;
+        public void setReconciliationDelay(Duration v) { reconciliationDelay = positive(v, Duration.ofSeconds(5)); }
+        public void setReconciliationBatchSize(int v) { reconciliationBatchSize = v <= 0 ? 100 : Math.min(v, 1000); }
+        public void setVerificationThresholdUsdt(BigDecimal v) {
+            verificationThresholdUsdt = v == null || v.signum() < 0 ? new BigDecimal("10000") : v;
         }
     }
 }

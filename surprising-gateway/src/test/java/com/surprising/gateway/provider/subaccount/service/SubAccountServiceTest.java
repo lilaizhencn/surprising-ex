@@ -1,11 +1,12 @@
 package com.surprising.gateway.provider.subaccount.service;
 
-import com.surprising.account.api.model.ProductBalanceResponse;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.account.api.model.AccountApiModels.ProductBalanceResponse;
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.service.AccountCommandGateway;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.subaccount.model.*;
+import com.surprising.gateway.provider.subaccount.model.SubAccountModels.*;
 import com.surprising.gateway.provider.subaccount.repository.SubAccountRepository;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
@@ -56,7 +57,7 @@ class SubAccountServiceTest {
         when(repository.findRelation(1001L, 2001L)).thenReturn(Optional.of(relation));
 
         ProductBalanceResponse mockBalance = new ProductBalanceResponse(
-                1001L, com.surprising.account.api.model.AccountType.SPOT, "USDT", 1000_000000L, 0L, 1000_000000L, Instant.now()
+                1001L, com.surprising.account.api.model.AccountApiModels.AccountType.SPOT, "USDT", 1000_000000L, 0L, 1000_000000L, Instant.now()
         );
         when(accountGateway.transferOut(any())).thenReturn(mockBalance);
         when(accountGateway.transferIn(any())).thenReturn(mockBalance);
@@ -81,7 +82,7 @@ class SubAccountServiceTest {
         ProductTransferOperationRequest op = captor.getValue();
         assertEquals(1001L, op.userId());
         assertEquals(2001L, op.recipientUserId());
-        assertEquals(com.surprising.account.api.model.AccountType.SPOT, op.sourceAccountType());
+        assertEquals(com.surprising.account.api.model.AccountApiModels.AccountType.SPOT, op.sourceAccountType());
     }
 
     @Test
@@ -105,8 +106,8 @@ class SubAccountServiceTest {
         ArgumentCaptor<ProductTransferOperationRequest> captor = ArgumentCaptor.forClass(ProductTransferOperationRequest.class);
         verify(accountGateway).transferOut(captor.capture());
         ProductTransferOperationRequest op = captor.getValue();
-        assertEquals(com.surprising.account.api.model.AccountType.USDT_PERPETUAL, op.sourceAccountType());
-        assertEquals(com.surprising.account.api.model.AccountType.USDT_PERPETUAL, op.targetAccountType());
+        assertEquals(com.surprising.account.api.model.AccountApiModels.AccountType.USDT_PERPETUAL, op.sourceAccountType());
+        assertEquals(com.surprising.account.api.model.AccountApiModels.AccountType.USDT_PERPETUAL, op.targetAccountType());
         assertEquals("USDT", op.asset());
         assertTrue(op.transferId() > 0);
     }
@@ -171,11 +172,11 @@ class SubAccountServiceTest {
         when(repository.findRelation(1001L, 2001L)).thenReturn(Optional.of(relation), Optional.of(frozen), Optional.of(frozen));
         when(repository.updateStatus(1001L, 2001L, "FROZEN")).thenReturn(true);
         ProductBalanceResponse balance = new ProductBalanceResponse(
-                2001L, com.surprising.account.api.model.AccountType.SPOT, "USDT", 100_000000L, 0L, 100_000000L, Instant.now());
-        when(accounts.productBalances(2001L, com.surprising.account.api.model.AccountType.SPOT))
-                .thenReturn(new com.surprising.account.api.model.ProductBalanceQueryResponse(1, List.of(balance)));
+                2001L, com.surprising.account.api.model.AccountApiModels.AccountType.SPOT, "USDT", 100_000000L, 0L, 100_000000L, Instant.now());
+        when(accounts.productBalances(2001L, com.surprising.account.api.model.AccountApiModels.AccountType.SPOT))
+                .thenReturn(new com.surprising.account.api.model.AccountApiModels.ProductBalanceQueryResponse(1, List.of(balance)));
 
-        var assets = managing.assets(1001L, 2001L, com.surprising.account.api.model.AccountType.SPOT);
+        var assets = managing.assets(1001L, 2001L, com.surprising.account.api.model.AccountApiModels.AccountType.SPOT);
         assertEquals(1, assets.count());
         assertEquals(2001L, assets.balances().get(0).userId());
 
@@ -191,7 +192,7 @@ class SubAccountServiceTest {
         SubAccountService managing = new SubAccountService(repository, authPersistenceService, accountGateway, accounts);
         when(repository.findRelation(1001L, 2001L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
-                () -> managing.assets(1001L, 2001L, com.surprising.account.api.model.AccountType.SPOT));
+                () -> managing.assets(1001L, 2001L, com.surprising.account.api.model.AccountApiModels.AccountType.SPOT));
         assertThrows(IllegalArgumentException.class,
                 () -> managing.updateStatus(1001L, 2001L, "FROZEN"));
         verify(repository, never()).updateStatus(anyLong(), anyLong(), anyString());

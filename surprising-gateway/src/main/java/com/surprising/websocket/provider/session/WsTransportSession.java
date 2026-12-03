@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.session;
 
+import com.surprising.trading.api.utils.Guards;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 
@@ -22,7 +23,7 @@ public interface WsTransportSession {
     boolean sendText(String payload);
 
     default boolean sendBatch(List<String> payloads) {
-        if (payloads == null || payloads.isEmpty()) {
+        if (Guards.isEmpty(payloads)) {
             return true;
         }
         for (String payload : payloads) {

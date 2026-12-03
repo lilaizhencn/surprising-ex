@@ -3,10 +3,11 @@ package com.surprising.price.mark.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 import com.surprising.aeron.protocol.*;
-import com.surprising.price.api.model.PerpBookTickerEvent;
-import com.surprising.price.api.model.PerpTradeEvent;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface CustodyWithdrawalFeeJpaRepository extends JpaRepository<CustodyWithdrawalFeeEntity, UUID> {
-
     @Modifying
     @Transactional
     @Query(value = """

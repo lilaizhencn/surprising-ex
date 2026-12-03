@@ -1,8 +1,8 @@
 package com.surprising.price.mark.controller;
 
 import com.surprising.price.api.PriceApiPaths;
-import com.surprising.price.api.model.MarkPriceQueryResponse;
-import com.surprising.price.api.model.MarkPriceResponse;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.mark.service.MarkPriceQueryService;
 import java.time.Instant;
 import org.springframework.http.HttpStatus;
@@ -35,7 +35,7 @@ public class MarkPriceController {
     }
 
     @GetMapping(PriceApiPaths.MARK_BASE_PATH + "/inputs")
-    public com.surprising.price.mark.model.MarketInputs inputs(@RequestParam("instrumentId") String instrumentId) {
+    public com.surprising.price.mark.model.MarkPriceModels.MarketInputs inputs(@RequestParam("instrumentId") String instrumentId) {
         if (!com.surprising.product.api.utils.InstrumentIds.valid(instrumentId))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId");
         return prices.inputs(instrumentId);

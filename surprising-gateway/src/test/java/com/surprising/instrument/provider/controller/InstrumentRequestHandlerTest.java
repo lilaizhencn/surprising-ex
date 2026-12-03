@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.instrument.provider.service.*;
 import com.surprising.instrument.provider.config.InstrumentProperties;

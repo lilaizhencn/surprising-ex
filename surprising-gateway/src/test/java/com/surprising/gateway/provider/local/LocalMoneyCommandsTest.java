@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.surprising.account.api.model.*;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.service.AccountCommandGateway;
-import com.surprising.gateway.provider.model.ProductTransferCommand;
-import com.surprising.gateway.provider.model.ProductTransferStatus;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.ProductTransferService;
 import com.surprising.product.api.ProductLine;

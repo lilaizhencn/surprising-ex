@@ -1,32 +1,18 @@
 package com.surprising.trading.order.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import static com.surprising.trading.order.controller.TradingControllerSupport.activeInstrument;
 import static com.surprising.trading.order.controller.TradingControllerSupport.activePage;
 import static com.surprising.trading.order.controller.TradingControllerSupport.commandResponse;
-import static com.surprising.trading.order.controller.TradingControllerSupport.mapAsyncFailure;
 
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelAllAfterRequest;
-import com.surprising.trading.api.model.CancelAllAfterResponse;
-import com.surprising.trading.api.model.CancelOpenOrdersRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.CancellationPlanResponse;
-import com.surprising.trading.api.model.ClosePositionRequest;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
-import com.surprising.trading.api.model.OrderPriceProtectionResponse;
-import com.surprising.trading.api.model.OrderQueryResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSubmissionResponse;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.TestOrderResponse;
-import com.surprising.trading.api.model.TradeFillQueryResponse;
-import com.surprising.trading.order.repository.ProjectionReadResult;
+
 import com.surprising.trading.order.service.CancelAllAfterService;
 import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
@@ -36,7 +22,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -82,9 +67,9 @@ public class TradingController {
                     || startTime != null && endTime != null && startTime > endTime) {
                 throw new IllegalArgumentException("invalid private fill query");
             }
-            instrumentId = instrumentId == null || instrumentId.isBlank() ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
+            instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId.trim().toUpperCase(Locale.ROOT);
             if (instrumentId != null) InstrumentIds.parse(instrumentId);
-            var after = cursor == null || cursor.isBlank() ? null : TradeReadCursors.fill(cursor);
+            var after = Guards.isBlank(cursor) ? null : TradeReadCursors.fill(cursor);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                     .body(orderQueryService.ownFills(userId, instrumentId, orderId, startTime, endTime, limit, after));
         } catch (IllegalArgumentException invalid) {
@@ -253,7 +238,7 @@ public class TradingController {
             @RequestParam(value = "minExportSequence", required = false) Long minExportSequence) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         return TradingControllerSupport.call(() -> {
-            if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+            Guards.rejectIf(userId <= 0, "userId must be positive");
             return orderQueryService.openOrders(userId, activeInstrument(instrumentId), activePage(limit, cursor), minExportSequence);
         });
     }

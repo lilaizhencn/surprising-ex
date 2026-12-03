@@ -1,8 +1,8 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.candlestick.api.model.CandleResponse;
-import com.surprising.candlestick.api.model.CandleStatus;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -36,10 +36,6 @@ public class CandleHotCache {
 
     public CandleHotCache() {
         this(null, null);
-    }
-
-    public CandleHotCache(MeterRegistry meterRegistry) {
-        this(meterRegistry, null);
     }
 
     @Autowired
@@ -95,7 +91,7 @@ public class CandleHotCache {
 
     public List<CandleResponse> range(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
         NavigableMap<Instant, CandleResponse> bucket = buckets.get(new BucketKey(normalizeSymbol(instrumentId), period));
-        if (bucket == null || bucket.isEmpty()) {
+        if (Guards.isEmpty(bucket)) {
             rangeMisses.increment();
             return List.of();
         }

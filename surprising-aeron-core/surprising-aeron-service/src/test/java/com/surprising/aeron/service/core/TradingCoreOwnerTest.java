@@ -1,33 +1,28 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
 import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
+
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CommandSource;
-import com.surprising.aeron.protocol.CoreMarginMode;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreProtocol;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.aeron.service.matcher.OrderBookRouter;
@@ -87,7 +82,7 @@ class TradingCoreOwnerTest {
                     TradingCommandCodec.encodeRegisterInstrument(register, line)));
             onSessionMessage(service, responses, command(line, CoreMessageType.APPLY_MARK_PRICE, 2, 0,
                     TradingCommandCodec.encodeApplyMarkPrice(
-                            new com.surprising.aeron.protocol.ApplyMarkPriceCommand("1", 100, 1, 1_000), line)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand("1", 100, 1, 1_000), line)));
             for (/* 原用户 ID，或实时用户帧解码/冷状态查得的原账户视图 */ int user = 1; user <= 2; user++) {
                 onSessionMessage(service, responses, command(line, CoreMessageType.ADJUST_BALANCE, 2 + user, user,
                         TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 10_000))));
@@ -270,7 +265,7 @@ class TradingCoreOwnerTest {
             // 夹在两笔成交之间的原保险加二十五命令
             var control = command(line, CoreMessageType.ADJUST_INSURANCE_FUND, sequence++, 0,
                     TradingCommandCodec.encodeAdjustInsuranceFund(
-                            new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", 25)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", 25)));
             // 本轮排在首条或控制命令之后的原成交请求
             var following = pipelineTrade(line, sequence, 3);
             int before = responses.size();
@@ -360,7 +355,7 @@ class TradingCoreOwnerTest {
                             10_000, 10_000, 0, -1, 0), line)));
             onSessionMessage(service, responses, command(line, CoreMessageType.APPLY_MARK_PRICE, sequence++, 0,
                     TradingCommandCodec.encodeApplyMarkPrice(
-                            new com.surprising.aeron.protocol.ApplyMarkPriceCommand(symbol, 100, 1, 1_000), line)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand(symbol, 100, 1, 1_000), line)));
         }
         for (/* 原用户 ID，或实时用户帧解码/冷状态查得的原账户视图 */ int user = 1; user <= 4; user++) {
             onSessionMessage(service, responses, command(line, CoreMessageType.ADJUST_BALANCE, sequence++, user,
@@ -414,7 +409,7 @@ class TradingCoreOwnerTest {
                             10_000, 10_000, 0, -1, 0), line)));
             onSessionMessage(service, responses, command(line, CoreMessageType.APPLY_MARK_PRICE, 2, 0,
                     TradingCommandCodec.encodeApplyMarkPrice(
-                            new com.surprising.aeron.protocol.ApplyMarkPriceCommand("1", 100, 1, 1_000), line)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand("1", 100, 1, 1_000), line)));
             for (/* 原用户 ID，或实时用户帧解码/冷状态查得的原账户视图 */ int user = 1; user <= 2; user++) {
                 onSessionMessage(service, responses, command(line, CoreMessageType.ADJUST_BALANCE, 2 + user, user,
                         TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 10_000))));
@@ -598,7 +593,7 @@ class TradingCoreOwnerTest {
             long before = com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(accountBook);
             for (/* 算法单当前要发布的一到三修订号 */ int revision = 1; revision <= 3; revision++) {
                 // 本轮要写入的原算法状态视图
-                var algo = new com.surprising.aeron.protocol.CoreAlgoOrderView(501, 1001, "algo-client", "1", 0,
+                var algo = new com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView(501, 1001, "algo-client", "1", 0,
                         CoreOrderSide.BUY, 0, 100, 10, 1, 10, CoreMarginMode.CROSS, CorePositionSide.NET,
                         false, CoreTimeInForce.IOC, 0, 0, "",
                         1, 1, 1, revision, revision, List.of(), 0, 0, 0, 0);
@@ -613,7 +608,7 @@ class TradingCoreOwnerTest {
             long revisionBeforeFailure = accountBook.revision();
             accountBook.setMetadata(ProductLine.SPOT, Long.MAX_VALUE);
             // 原算法单下一次修订四的意图
-            var next = new com.surprising.aeron.protocol.CoreAlgoOrderView(501, 1001, "algo-client", "1", 0,
+            var next = new com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView(501, 1001, "algo-client", "1", 0,
                     CoreOrderSide.BUY, 0, 100, 10, 1, 10, CoreMarginMode.CROSS, CorePositionSide.NET,
                     false, CoreTimeInForce.IOC, 0, 0, "",
                     1, 1, 1, 4, 4, List.of(), 0, 0, 0, 0);
@@ -653,19 +648,19 @@ class TradingCoreOwnerTest {
             // 本次原业务执行前账户所有权交接代号，完成或拒绝后均应不变
             long before = com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(accountBook);
             onSessionMessage(service, responses,
-                    command(CoreMessageType.ADJUST_BALANCE, 1, 1001, com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 3))));
+                    command(CoreMessageType.ADJUST_BALANCE, 1, 1001, com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 3))));
             finishCommands(service);
             onSessionMessage(service, responses,
-                    command(CoreMessageType.CONTINUE_RISK_SCAN, 2, 1001, com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(1))));
+                    command(CoreMessageType.CONTINUE_RISK_SCAN, 2, 1001, com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(1))));
             finishCommands(service);
             // 原用户标的一延时全撤 SET 命令
-            var timer = new com.surprising.aeron.protocol.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreCancelAllAfterAction.SET, "1", 1000, 0, 1000);
+            var timer = new com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterAction.SET, "1", 1000, 0, 1000);
             onSessionMessage(service, responses, command(CoreMessageType.UPDATE_CANCEL_ALL_AFTER, 3, 1001,
                     com.surprising.aeron.protocol.CoreCancelAllAfterCodec.encodeCommand(timer)));
             finishCommands(service);
             assertThat(com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(accountBook)).isEqualTo(before);
             assertThat(testBalance(service.state(), 1001)).isEqualTo(3);
-            assertThat(accountBook.cancelAllAfterTimer(new com.surprising.aeron.model.CoreCancelAllAfterKey(
+            assertThat(accountBook.cancelAllAfterTimer(new com.surprising.aeron.model.CoreStateModels.CoreCancelAllAfterKey(
                     1001, "1")).revision()).isEqualTo(1);
             assertThat(service.state().appliedCommandCount()).isEqualTo(3);
         } finally {
@@ -729,7 +724,7 @@ class TradingCoreOwnerTest {
                 var response = CoreProtocol.decodeResponse(CoreMessageCodec.decode(responses.getFirst()).payloadUnsafe());
                 assertThat(response.status()).isEqualTo(ResponseStatus.OK);
                 assertThat(response.data()).isEqualTo(com.surprising.aeron.protocol.CoreOrderPreflightCodec.encode(
-                        new com.surprising.aeron.protocol.CoreOrderPreflightView("USDT", 300)));
+                        new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderPreflightView("USDT", 300)));
                 assertThat(com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(accountBook)).isEqualTo(handoff);
                 service.state().assertClusterCallbackComplete();
             }
@@ -766,7 +761,7 @@ class TradingCoreOwnerTest {
             var query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.BOOK_STATE_QUERY,
                     UUID.randomUUID(), ProductLine.SPOT, CommandSource.GATEWAY, 77, 0, 0, 1000, 9),
                     com.surprising.aeron.protocol.CoreStateQueryCodec.encodeOrderBookQuery(
-                            new com.surprising.aeron.protocol.CoreOrderBookQuery("1", 10)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookQuery("1", 10)));
             // 本次交回调的完整原消息字节
             byte[] encoded = CoreMessageCodec.encode(query);
             service.onSessionMessage(clientSession(responses), 1000, new UnsafeBuffer(encoded), 0,
@@ -888,8 +883,8 @@ class TradingCoreOwnerTest {
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
             // Owner 原有的有界实时快照请求队列，本测试只排入一项
             var requests = service.snapshotRequests();
-            assertThat(requests.offer(new com.surprising.aeron.protocol.RealtimeFrame(ProductLine.SPOT,
-                    com.surprising.aeron.protocol.RealtimeFrame.Kind.SNAPSHOT_REQUEST,
+            assertThat(requests.offer(new com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame(ProductLine.SPOT,
+                    com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.SNAPSHOT_REQUEST,
                     1001, 0, 0, 0, 91, "", "", new byte[0]))).isTrue();
             // 本测试刻意待处理或随后已完成的原下单消息
             var place = command(CoreMessageType.PLACE_ORDER, 2, 1001,
@@ -931,7 +926,7 @@ class TradingCoreOwnerTest {
                     .isEqualTo(2_000);
             snapshotFrames.addAll(drainRealtime(outbox));
             assertThat(snapshotFrames).anySatisfy(/* 当前断言的实时协议帧 */ frame -> {
-                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.RealtimeFrame.Kind.USER);
+                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.USER);
                 // 原用户 ID，或实时用户帧解码/冷状态查得的原账户视图
                 var user = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(frame.payload());
                 assertThat(user.balances().getFirst().lockedUnits()).isEqualTo(2_000);
@@ -992,7 +987,7 @@ class TradingCoreOwnerTest {
             // 当前收集的实时轨迹帧清单
             var frames=drainRealtime(outbox);
             assertThat(frames).anySatisfy(/* 当前断言的实时协议帧 */ frame -> {
-                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.RealtimeFrame.Kind.BALANCE);
+                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.BALANCE);
                 // 从原实时余额帧载荷解码出的用户协议视图
                 var view=com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(frame.payload());
                 assertThat(view.balances().getFirst().availableUnits()).isEqualTo(10_000);
@@ -1002,7 +997,7 @@ class TradingCoreOwnerTest {
                     CoreOrderSide.BUY,1_000,2,false,CoreMarginMode.CROSS,CorePositionSide.NET,
                     CoreOrderType.LIMIT,CoreTimeInForce.GTC,false,"push-order"))));
             assertThat(drainRealtime(outbox)).anySatisfy(/* 当前断言的实时协议帧 */ frame -> {
-                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.RealtimeFrame.Kind.ORDER);
+                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.ORDER);
                 assertThat(frame.userId()).isEqualTo(1001);
             });
             service.state().captureRealtimeSnapshot(1001,19,7,1234);
@@ -1010,8 +1005,8 @@ class TradingCoreOwnerTest {
             long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
             while(service.state().pollRealtimeSnapshot()==0 && System.nanoTime()<deadline)Thread.onSpinWait();
             frames=drainRealtime(outbox);
-            assertThat(frames.getFirst().kind()).isEqualTo(com.surprising.aeron.protocol.RealtimeFrame.Kind.SNAPSHOT_BEGIN);
-            assertThat(frames.getLast().kind()).isEqualTo(com.surprising.aeron.protocol.RealtimeFrame.Kind.SNAPSHOT_END);
+            assertThat(frames.getFirst().kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.SNAPSHOT_BEGIN);
+            assertThat(frames.getLast().kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.SNAPSHOT_END);
             for(/* 用户快照帧列表下标，检查 ordinal 从零连续 */ int n=0;n<frames.size();n++) assertThat(frames.get(n).ordinal()).isEqualTo(n);
             service.onRoleChange(Cluster.Role.FOLLOWER);
             replayWithoutSession(service,command(CoreMessageType.ADJUST_BALANCE,3,1001,
@@ -1024,10 +1019,10 @@ class TradingCoreOwnerTest {
      * 取走当前全部 outbox 编码字节并解码成轨迹列表，不等待之后可能到来的帧。
      * @param outbox 当前有界实时字节输出缓存
      */
-    private static java.util.List<com.surprising.aeron.protocol.RealtimeFrame> drainRealtime(
+    private static java.util.List<com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame> drainRealtime(
             com.surprising.aeron.client.RealtimeOutbox outbox) {
         // 当前收集的实时轨迹帧清单
-        var frames=new java.util.ArrayList<com.surprising.aeron.protocol.RealtimeFrame>();
+        var frames=new java.util.ArrayList<com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame>();
         // 当前从 outbox 取出的原编码实时帧
         byte[] bytes; while((bytes=outbox.poll())!=null) frames.add(com.surprising.aeron.protocol.RealtimeFrameCodec.decode(bytes));
         return frames;
@@ -1107,7 +1102,7 @@ class TradingCoreOwnerTest {
             var query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.BOOK_STATE_QUERY,
                     UUID.randomUUID(), ProductLine.SPOT, CommandSource.GATEWAY, 77, 0, 0, 1000, 9),
                     com.surprising.aeron.protocol.CoreStateQueryCodec.encodeOrderBookQuery(
-                            new com.surprising.aeron.protocol.CoreOrderBookQuery("1", 10)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookQuery("1", 10)));
             replayWithoutSession(service, query);
             assertThat(service.state().bookQueries.hasPendingQuery(query.header().commandId())).isFalse();
             assertThat(service.doBackgroundWork(0)).isZero();
@@ -1139,7 +1134,7 @@ class TradingCoreOwnerTest {
         service.onStart(cluster(), null);
         try {
             // 本轮原余额调整消息
-            CoreMessage command = command(CoreMessageType.ADJUST_BALANCE, 1, 1001, com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 3)));
+            CoreMessage command = command(CoreMessageType.ADJUST_BALANCE, 1, 1001, com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 3)));
             // 本次交回调的完整原消息字节
             byte[] encoded = CoreMessageCodec.encode(command);
             service.onSessionMessage(session, 1234, new UnsafeBuffer(encoded), 0, encoded.length, aeronHeader());
@@ -1172,7 +1167,7 @@ class TradingCoreOwnerTest {
             // 留下未完成撮合后试图提交的后续原余额命令
             var attempted = command(CoreMessageType.ADJUST_BALANCE, 3, 1001,
                     com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(
-                            new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
             // 非法后续回调之前原已应用命令数
             long appliedBefore = service.state().appliedCommandCount();
             assertThatThrownBy(() -> replayWithoutSession(service, attempted))
@@ -1247,7 +1242,7 @@ class TradingCoreOwnerTest {
             try {
                 service.onStart(cluster(), null);
                 response.set(CoreTestCompletion.applyAsynchronously(service.state(), command(CoreMessageType.ADJUST_BALANCE, 1, 1001,
-                        com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)))));
+                        com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)))));
             } catch (/* 另一启动线程捕获的原执行或启动异常 */ Throwable throwable) {
                 failure.set(throwable);
             } finally {
@@ -1326,7 +1321,7 @@ class TradingCoreOwnerTest {
             assertThat(responses).hasSize(1);
 
             onSessionMessage(service, responses, command(CoreMessageType.ADJUST_BALANCE, 3, 1001,
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)),
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)),
                     UUID.fromString("00000000-0000-0000-0000-000000000014")));
             assertThat(service.doBackgroundWork(0)).isZero();
 
@@ -1351,7 +1346,7 @@ class TradingCoreOwnerTest {
         try {
             source.onStart(cluster(), null);
             assertThat(CoreTestCompletion.applyAsynchronously(source.state(), command(CoreMessageType.ADJUST_BALANCE, 1, 1001,
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 9)))).status()).isEqualTo(ResponseStatus.APPLIED);
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 9)))).status()).isEqualTo(ResponseStatus.APPLIED);
             // 本次完整原快照字节
             byte[] snapshot = source.state().snapshot(45);
             // 片段当前发送偏移，代理会话中为响应字节起点
@@ -1457,7 +1452,7 @@ class TradingCoreOwnerTest {
             // 本次恢复尝试前的原运行时引用，失败前不得替换
             TradingCore before = service.state();
             assertThat(CoreTestCompletion.applyAsynchronously(before, command(CoreMessageType.ADJUST_BALANCE, 1, 1001,
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 9)))).status()).isEqualTo(ResponseStatus.APPLIED);
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 9)))).status()).isEqualTo(ResponseStatus.APPLIED);
             // 坏 manifest 恢复尝试前原业务哈希
             long beforeHash = before.stateHash();
             // 坏 manifest 恢复尝试前原应用命令计数
@@ -1573,7 +1568,7 @@ class TradingCoreOwnerTest {
         try {
             assertThat(service.captureSnapshot(7)).isNotEmpty();
             assertThat(CoreTestCompletion.applyAsynchronously(service.state(), command(CoreMessageType.ADJUST_BALANCE, 1, 1001,
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7)))).status()).isEqualTo(ResponseStatus.APPLIED);
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7)))).status()).isEqualTo(ResponseStatus.APPLIED);
         } finally {
             service.onTerminate(null);
         }
@@ -1643,7 +1638,7 @@ class TradingCoreOwnerTest {
             // 本次恢复尝试前的原运行时引用，失败前不得替换
             TradingCore before = service.state();
             assertThat(CoreTestCompletion.applyAsynchronously(before, command(CoreMessageType.ADJUST_BALANCE, 1, 1001,
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7)))).status()).isEqualTo(ResponseStatus.APPLIED);
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7)))).status()).isEqualTo(ResponseStatus.APPLIED);
             // 本次完整原快照字节
             byte[] snapshot = before.snapshot(11);
 
@@ -1953,7 +1948,7 @@ class TradingCoreOwnerTest {
         return user == null ? 0 : CoreStateTestFixtures.totalUnits(user, "USDT");
     }
 
-    private static byte[] encodeAlgo(com.surprising.aeron.protocol.CoreAlgoOrderView value, long appendedChild) {
+    private static byte[] encodeAlgo(com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView value, long appendedChild) {
         com.surprising.aeron.protocol.CoreAlgoOrderCommand command = value.revision() == 1
                 ? new com.surprising.aeron.protocol.CoreAlgoOrderCommand.Create(
                 value.algoOrderId(), value.clientAlgoOrderId(), value.instrumentId(), value.algoTypeCode(),

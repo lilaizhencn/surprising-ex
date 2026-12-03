@@ -1,11 +1,11 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.product.api.ProductLine;
 import java.util.Map;
@@ -69,7 +69,7 @@ class CoreCommandFingerprintTest {
         CoreResponse replay = CoreTestCompletion.applyAsynchronously(restored, new CoreMessage(
                 CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, commandId, ProductLine.SPOT,
                         CommandSource.GATEWAY, 999, 4_000, 1001, 8_000, 44),
-                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7))));
+                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7))));
 
         assertThat(replay.status()).isEqualTo(ResponseStatus.DUPLICATE);
         assertThat(replay.commandStatus()).isEqualTo(original.commandStatus());
@@ -92,7 +92,7 @@ class CoreCommandFingerprintTest {
         UUID id = UUID.randomUUID();
         // 六产品线用例首条增加七的余额消息
         CoreMessage message = new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
-                id, product, CommandSource.GATEWAY, 7, 1, 1001, 1000, 11), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 7)));
+                id, product, CommandSource.GATEWAY, 7, 1, 1001, 1000, 11), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 7)));
         // 在进入执行前计算的原业务指纹，结果表须保留同一实例
         var fingerprint = com.surprising.aeron.protocol.CommandFingerprint.of(message);
         try (/* 本轮用于提交原命令的交易运行时；try 作用域版本退出自动关闭 */ var state = new TradingCore(product)) {
@@ -109,7 +109,7 @@ class CoreCommandFingerprintTest {
             try (/* 从原快照恢复的独立交易运行时 */ var restored = TradingCore.fromSnapshot(product, state.snapshot())) {
                 assertThat(CoreTestCompletion.applyAsynchronously(restored, message).status()).isEqualTo(ResponseStatus.DUPLICATE);
                 // 同一 UUID 改成不同余额增量的冲突消息
-                var changed = new CoreMessage(message.header(), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 99)));
+                var changed = new CoreMessage(message.header(), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 99)));
                 assertThat(restored.applyDecodedCommand(changed, 1000, 2, null, false,
                         com.surprising.aeron.protocol.CommandFingerprint.of(changed)).resultCode().name())
                         .isEqualTo("IDEMPOTENCY_CONFLICT");
@@ -118,7 +118,7 @@ class CoreCommandFingerprintTest {
             // 新 UUID 且下一来源序号的余额加三请求
             var next = new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
                     UUID.randomUUID(), product, CommandSource.GATEWAY, 7, 2, 1001, 1001, 12),
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 3)));
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 3)));
             assertThat(CoreTestCompletion.applyAsynchronously(state, next).status()).isEqualTo(ResponseStatus.APPLIED);
             assertThat(testBalance(state, 1001)).isEqualTo(10);
         }
@@ -136,7 +136,7 @@ class CoreCommandFingerprintTest {
                                      long submittedAt, long correlationId) {
         return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, commandId,
                 ProductLine.SPOT, CommandSource.GATEWAY, 7, sourceSequence, 1001,
-                submittedAt, correlationId), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", delta)));
+                submittedAt, correlationId), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", delta)));
     }
     /**
      * 从测试导出的已提交用户状态读取 USDT 总额；用户尚不存在按零断言。

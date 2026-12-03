@@ -94,7 +94,7 @@ public final class BizIndex {
         private int size;
         private long[] keys = new long[8], users = new long[8], quantities = new long[8];
         private String[] symbols = new String[8], assets = new String[8];
-        private com.surprising.aeron.protocol.CorePositionSide[] sides = new com.surprising.aeron.protocol.CorePositionSide[8];
+        private com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide[] sides = new com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide[8];
 
         void capture(long key, AdlPositionIndex.IndexedPosition previous) {
             if (size == keys.length) {
@@ -126,12 +126,12 @@ public final class BizIndex {
     }
 
     private void applyPosition(long key, long userId, String symbol, String asset,
-            com.surprising.aeron.protocol.CorePositionSide side, long quantity) {
+            com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         applyPosition(key, adlPositions.value(key), userId, symbol, asset, side, quantity);
     }
 
     private void applyPosition(long key, AdlPositionIndex.IndexedPosition previous,
-            long userId, String symbol, String asset, com.surprising.aeron.protocol.CorePositionSide side, long quantity) {
+            long userId, String symbol, String asset, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         positionUsers.applyRoutes(previous == null ? 0 : previous.userId(), previous == null ? null : previous.instrumentId(), userId, symbol);
         openInterest.applyQuantities(previous == null ? null : previous.instrumentId(),
                 previous == null ? 0 : previous.signedQuantitySteps(), symbol, quantity);

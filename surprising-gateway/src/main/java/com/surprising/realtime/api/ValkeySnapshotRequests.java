@@ -1,5 +1,6 @@
 package com.surprising.realtime.api;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -32,14 +33,12 @@ public final class ValkeySnapshotRequests {
     }
 
     public void renew(ProductLine product, long user, long expiresAt) {
-        if (product == null || user <= 0)
-            throw new IllegalArgumentException("invalid snapshot identity");
+        Guards.rejectIf(product == null || user <= 0, "invalid snapshot identity");
         redis.opsForZSet().add("rt:refresh:" + product.name(), Long.toString(user), expiresAt);
     }
 
     public void renewBook(ProductLine product, String instrumentId, long expiresAt) {
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(instrumentId))
-            throw new IllegalArgumentException("invalid book instrumentId");
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "invalid book instrumentId");
         redis.opsForZSet().add("rt:books:" + product.name(), instrumentId, expiresAt);
     }
 

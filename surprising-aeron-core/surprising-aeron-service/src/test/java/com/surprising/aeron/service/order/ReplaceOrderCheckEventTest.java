@@ -2,23 +2,20 @@ package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.service.order.ReplaceOrderCheckEvent;
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.protocol.ReservationKind;
+
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
@@ -64,7 +61,7 @@ class ReplaceOrderCheckEventTest {
         var user = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 7, 1,
                 Map.of("USDT", new AssetBalance("USDT", 800, 100)),
                 Map.of(11L, new OrderFundsReservation.Snapshot(11, "1", ReservationKind.DERIVATIVE_MARGIN, "USDT", 100, 0, 0, 1)),
-                Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 把原用户、订单和币对组合的冷业务状态，投影后再启动账户 Lane。
         var before = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 1, Map.of(7L, user),
                 Map.of(11L, order), Map.of("1", instrument), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());

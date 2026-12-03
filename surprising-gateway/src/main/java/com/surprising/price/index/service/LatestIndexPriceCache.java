@@ -1,9 +1,9 @@
 package com.surprising.price.index.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.index.exception.StaleIndexPriceException;
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.IndexPriceResponse;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.config.IndexPriceProperties;
 import java.time.Clock;
 import java.time.Duration;
@@ -69,9 +69,7 @@ public class LatestIndexPriceCache {
         if (event == null || event.sequence() <= 0 || event.status() == null || event.eventTime() == null) {
             throw new IllegalArgumentException("index price sequence, status, and eventTime are required");
         }
-        if (event.eventTime().isAfter(now.plusSeconds(1))) {
-            throw new IllegalArgumentException("index price eventTime is in the future: " + event.eventTime());
-        }
+        Guards.rejectIf(event.eventTime().isAfter(now.plusSeconds(1)), "index price eventTime is in the future: " + event.eventTime());
         normalizeSymbol(event.instrumentId());
     }
 
@@ -86,13 +84,9 @@ public class LatestIndexPriceCache {
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

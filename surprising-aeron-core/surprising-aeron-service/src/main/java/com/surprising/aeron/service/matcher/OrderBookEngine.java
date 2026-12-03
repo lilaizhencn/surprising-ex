@@ -10,8 +10,8 @@ import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.model.CoreOrderState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreBookLevelView;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import exchange.core2.core.SynchronousMatchingEngine;
 import exchange.core2.core.common.CoreSymbolSpecification;
@@ -544,8 +544,8 @@ public final class OrderBookEngine implements AutoCloseable {
     }
 
     private long protectedMarketPrice(int symbolId, CoreOrderSide side,
-            com.surprising.aeron.protocol.CoreOrderType type, long originalBound, long slippagePpm) {
-        if (type != com.surprising.aeron.protocol.CoreOrderType.MARKET || slippagePpm == 0) return originalBound;
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType type, long originalBound, long slippagePpm) {
+        if (type != com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET || slippagePpm == 0) return originalBound;
         boolean buy = side == CoreOrderSide.BUY;
         L2MarketData top = engine(symbolId).orderBook(symbolId, 1);
         if (buy ? top.askSize == 0 : top.bidSize == 0) return originalBound;
@@ -560,10 +560,10 @@ public final class OrderBookEngine implements AutoCloseable {
         return product == ProductLine.LINEAR_PERPETUAL || product == ProductLine.LINEAR_DELIVERY ? 100 : 0;
     }
 
-    private static OrderType orderType(com.surprising.aeron.protocol.CoreOrderType orderType,
-                                       com.surprising.aeron.protocol.CoreTimeInForce timeInForce) {
-        if (orderType == com.surprising.aeron.protocol.CoreOrderType.MARKET) {
-            return timeInForce == com.surprising.aeron.protocol.CoreTimeInForce.FOK ? OrderType.FOK : OrderType.IOC;
+    private static OrderType orderType(com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType,
+                                       com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce) {
+        if (orderType == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET) {
+            return timeInForce == com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.FOK ? OrderType.FOK : OrderType.IOC;
         }
         return switch (timeInForce) {
             case IOC -> OrderType.IOC;

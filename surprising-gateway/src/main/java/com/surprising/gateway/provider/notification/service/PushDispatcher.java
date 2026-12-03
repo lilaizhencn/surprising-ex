@@ -1,8 +1,9 @@
 package com.surprising.gateway.provider.notification.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.UserNotificationRepository;
-import com.surprising.gateway.provider.notification.model.PushOutboxItem;
-import com.surprising.gateway.provider.notification.model.UserDeviceToken;
+import com.surprising.gateway.provider.notification.model.NotificationModels.*;
+
 import com.surprising.gateway.provider.notification.repository.PushOutboxRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -72,7 +73,7 @@ public class PushDispatcher {
         }
 
         for (UserDeviceToken device : activeDevices) {
-            String deviceKey = (idempotencyKey != null && !idempotencyKey.isBlank())
+            String deviceKey = (Guards.hasText(idempotencyKey))
                     ? idempotencyKey + ":" + device.tokenId()
                     : UUID.randomUUID().toString();
 

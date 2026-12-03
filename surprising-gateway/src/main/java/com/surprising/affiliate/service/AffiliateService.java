@@ -1,5 +1,6 @@
 package com.surprising.affiliate.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.affiliate.config.AffiliateProperties;
 import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.model.AffiliateRelationshipException;
@@ -43,7 +44,7 @@ public class AffiliateService {
 
   @Transactional
   public Profile register(long userId, String code) {
-    if (code == null || code.isBlank()) {
+    if (Guards.isBlank(code)) {
       var existing = repository.findProfile(userId);
       if (existing.isPresent()) {
         if (existing.get().inviteCode().length() > 12) {
@@ -58,7 +59,7 @@ public class AffiliateService {
     String shortCode = nextShortCode();
     repository.ensureProfile(userId, shortCode);
     repository.shortenInviteCodeIfLong(userId, shortCode);
-    if (code != null && !code.isBlank()) accept(userId, code);
+    if (Guards.hasText(code)) accept(userId, code);
     return repository.profile(userId);
   }
 
@@ -140,7 +141,7 @@ public class AffiliateService {
   }
 
   private void bind(long user, long inviter) {
-    if (user == inviter) throw new IllegalArgumentException("不能邀请自己");
+    Guards.rejectIf(user == inviter, "不能邀请自己");
     var existing = repository.inviter(user, Instant.now());
     if (existing.isPresent()) {
       if (existing.get() != inviter) throw new IllegalArgumentException(
@@ -159,12 +160,12 @@ public class AffiliateService {
     repository.lock();
     requireKol(parent);
     Long target =
-      input.targetUserId() == null || input.targetUserId().isBlank()
+      Guards.isBlank(input.targetUserId())
         ? null
         : positive(input.targetUserId());
     if (target != null) {
       register(target, null);
-      if (target == parent) throw new IllegalArgumentException("不能邀请自己");
+      Guards.rejectIf(target == parent, "不能邀请自己");
       if (
         repository.descendant(target, parent)
       ) throw new IllegalArgumentException("不能邀请上级加入下级团队");

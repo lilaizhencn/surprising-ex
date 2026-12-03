@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth;
 
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 import com.surprising.gateway.provider.auth.controller.LoginVerificationSettingsController;
 import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;

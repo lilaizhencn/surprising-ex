@@ -2,14 +2,9 @@ package com.surprising.gateway.provider.auth.controller;
 
 import com.surprising.gateway.provider.auth.service.AdminAuthService;
 
-import com.surprising.gateway.provider.auth.model.AdminMfaEnrollmentResponse;
-import com.surprising.gateway.provider.auth.model.AdminMfaStatusResponse;
-import com.surprising.gateway.provider.auth.model.AdminMfaVerificationRequest;
-import jakarta.validation.Valid;
+import com.surprising.gateway.provider.auth.model.AuthModels.AdminMfaStatusResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;

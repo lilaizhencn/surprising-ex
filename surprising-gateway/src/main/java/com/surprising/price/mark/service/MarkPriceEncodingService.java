@@ -1,9 +1,10 @@
 package com.surprising.price.mark.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -42,22 +43,18 @@ public class MarkPriceEncodingService {
     }
 
     public MarkPriceEncoding currentEncoding(String instrumentId) {
-        if (snapshotCache == null || !snapshotCache.initialized(properties.getProductLine())) {
-            throw new IllegalStateException("标记价格合约 JVM 快照尚未就绪");
-        }
+        Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(properties.getProductLine()), "标记价格合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(properties.getProductLine(), com.surprising.product.api.utils.InstrumentIds.parse(instrumentId))
                 .orElseThrow(() -> notFound(instrumentId));
         return encoding(instrument);
     }
 
     public MarkPriceEncoding encoding(String instrumentId, long instrumentChangeId) {
-        if (snapshotCache == null || !snapshotCache.initialized(properties.getProductLine())) {
-            throw new IllegalStateException("标记价格合约 JVM 快照尚未就绪");
-        }
+        Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(properties.getProductLine()), "标记价格合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(properties.getProductLine(), com.surprising.product.api.utils.InstrumentIds.parse(instrumentId), instrumentChangeId).orElse(null);
         if (instrument == null) {
             int parsedId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
-            com.surprising.instrument.api.model.InstrumentTradeEncoding units;
+            com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding units;
             if (instrumentService != null) {
                 units = instrumentService.tradeEncoding(properties.getProductLine(), parsedId, instrumentChangeId);
             } else if (instrumentRpc != null) {

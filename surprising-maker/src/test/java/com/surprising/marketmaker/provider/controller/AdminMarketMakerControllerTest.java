@@ -14,7 +14,7 @@ import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMa
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerRunLogQueryResponse;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
-import com.surprising.marketmaker.provider.model.MarketMakerRunEventPageQuery;
+import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

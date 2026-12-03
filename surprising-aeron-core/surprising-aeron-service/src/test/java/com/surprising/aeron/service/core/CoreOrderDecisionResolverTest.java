@@ -4,25 +4,19 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.product.api.ProductLine;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.UpsertFeePolicyCommand;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.order.OrderCheckService;
 import com.surprising.aeron.service.order.ResolvedPlaceOrder;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +33,7 @@ class CoreOrderDecisionResolverTest {
     @Test
     void configuredProtectionSurvivesCodecAndSnapshotAndControlsOrders() {
         // 自定义 2% 市价滑点、八秒价格年龄和启用的限价保护配置，用于协议及快照检查。
-        var policy = new com.surprising.aeron.protocol.CoreOrderProtection(20_000, 8_000, true, 30_000, 4_000);
+        var policy = new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(20_000, 8_000, true, 30_000, 4_000);
         // 包含自定义保护配置和风险档位的币对注册命令。
         var command = new com.surprising.aeron.protocol.RegisterInstrumentCommand(
                 "1", "BTC", "USDT", "USDT", 1, 1, 1,
@@ -76,9 +70,9 @@ class CoreOrderDecisionResolverTest {
             var message=new com.surprising.aeron.protocol.CoreMessage(
                     com.surprising.aeron.protocol.CoreMessageHeader.command(
                     com.surprising.aeron.protocol.CoreMessageType.REGISTER_INSTRUMENT,java.util.UUID.randomUUID(),
-                    com.surprising.product.api.ProductLine.LINEAR_PERPETUAL,com.surprising.aeron.protocol.CommandSource.OPERATIONS,0,1,0,1,1),
+                    com.surprising.product.api.ProductLine.LINEAR_PERPETUAL,com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,0,1,0,1,1),
                     com.surprising.aeron.protocol.TradingCommandCodec.encodeRegisterInstrument(command, ProductLine.LINEAR_PERPETUAL));
-            assertThat(core.apply(message).commandStatus()).isEqualTo(com.surprising.aeron.protocol.ResponseStatus.APPLIED);
+            assertThat(core.apply(message).commandStatus()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED);
             try(/* 从刚捕获快照恢复的核心实例，核对原价格保护配置仍一致。 */ var restored=com.surprising.aeron.service.core.TradingCore.fromSnapshot(
                     com.surprising.product.api.ProductLine.LINEAR_PERPETUAL,core.snapshot(71))) {
                 assertThat(restored.tradingState().instruments().get("1").orderProtection()).isEqualTo(policy);

@@ -1,54 +1,36 @@
 package com.surprising.marketmaker.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.*;
-import com.surprising.marketmaker.provider.model.MarketMakerRunEventPageQuery;
-
+import com.surprising.marketmaker.provider.model.MakerModels.*;
 import lombok.extern.slf4j.Slf4j;
-import com.surprising.account.api.model.PositionResponse;
+import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.marketmaker.api.model.MarketMakerRunRequest;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyQueryResponse;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyResponse;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyStatus;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus;
+import com.surprising.marketmaker.api.model.MakerApiModels.*;
+
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.trading.api.model.MakerQuoteInputs;
-import com.surprising.marketmaker.provider.model.DesiredQuote;
-import com.surprising.marketmaker.provider.model.ExternalTrade;
-import com.surprising.marketmaker.provider.model.QuotePlan;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
-import com.surprising.marketmaker.provider.model.StrategyConfigOverride;
+
 import com.surprising.marketmaker.provider.model.StrategyRuntimeState;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.CursorPage;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventRecord;
 import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventWrite;
 import com.surprising.marketmaker.provider.store.MarketMakerStrategyOverrideStore;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPriceResponse;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderCommandResult;
-import com.surprising.trading.api.model.OrderQueryResponse;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -457,9 +439,8 @@ public class MarketMakerService {
                 || inputs.accounts().size() != strategy.getAccountIds().size())
             throw new IllegalStateException("做市批量账户数据与产品线、合约版本或账户数量不匹配");
         for (int i = 0; i < inputs.accounts().size(); i++)
-            if (inputs.accounts().get(i).userId() != strategy.getAccountIds().get(i))
-                throw new IllegalStateException("做市批量账户数据的账户顺序不匹配");
-    }
+            Guards.rejectStateIf(inputs.accounts().get(i).userId() != strategy.getAccountIds().get(i), "做市批量账户数据的账户顺序不匹配");
+        }
 
     private MarketMakerQuoteReconciler.ReconcileResult quoteAccount(MarketMakerProperties.Strategy strategy,
                               StrategyRuntimeState state,
@@ -503,12 +484,8 @@ public class MarketMakerService {
     }
 
     private void requireTradable(InstrumentResponse instrument, ProductLine productLine) {
-        if (instrument == null || instrument.status() != InstrumentStatus.TRADING) {
-            throw new IllegalStateException("instrument is not in TRADING status");
-        }
-        if (instrument.contractType() == null || instrument.contractType().productLine() != productLine) {
-            throw new IllegalStateException("instrument product line mismatch");
-        }
+        Guards.rejectStateIf(instrument == null || instrument.status() != InstrumentStatus.TRADING, "instrument is not in TRADING status");
+        Guards.rejectStateIf(instrument.contractType() == null || instrument.contractType().productLine() != productLine, "instrument product line mismatch");
     }
 
     boolean isTradableForProduct(InstrumentResponse instrument, ProductLine productLine) {
@@ -548,22 +525,21 @@ public class MarketMakerService {
 
     /** Strategies start from YAML; administrator changes live only in this process. */
     public List<MarketMakerProperties.Strategy> configuredStrategies() {
-        return overrideStore.definitions().stream().map(com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition::strategy).toList();
+        return overrideStore.definitions().stream().map(com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition::strategy).toList();
     }
 
-    public List<com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition> strategyDefinitions(ProductLine line) {
-        if (line == null) throw new IllegalArgumentException("productLine is required");
+    public List<com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition> strategyDefinitions(ProductLine line) {
+        Guards.requireNonNull(line, "productLine is required");
         return overrideStore.definitions().stream().filter(d -> d.productLine() == line).toList();
     }
 
-    public com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition saveStrategyDefinition(
-            com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition definition) {
-        if (definition.productLine() == null) throw new IllegalArgumentException("productLine is required");
+    public com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition saveStrategyDefinition(
+            com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition definition) {
+        Guards.requireNonNull(definition.productLine(), "productLine is required");
         for (String id : definition.instrumentIds()) {
             var instrument = instrumentSnapshotCache.current(definition.productLine(), Integer.parseInt(id))
                     .orElseThrow(() -> new IllegalArgumentException("instrument is not initialized: " + id));
-            if (definition.enabled() && instrument.status() != com.surprising.instrument.api.model.InstrumentStatus.TRADING)
-                throw new IllegalArgumentException("enable contract trading before enabling its maker");
+            Guards.rejectIf(definition.enabled() && instrument.status() != com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.TRADING, "enable contract trading before enabling its maker");
             if (definition.baseQuantitySteps() < instrument.minQuantitySteps()
                     || definition.baseQuantitySteps() > instrument.maxQuantitySteps())
                 throw new IllegalArgumentException("maker base quantity is outside the contract order limits");

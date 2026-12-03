@@ -1,6 +1,7 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cAdminRequest;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cAdminReviewModels.*;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
@@ -8,14 +9,12 @@ import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import com.surprising.gateway.c2c.utils.C2cViews;
 
-
-import com.surprising.gateway.c2c.model.C2cPaymentAccount;
 import com.surprising.gateway.c2c.repository.C2cAppealRepository;
 import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
 import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
 import com.surprising.gateway.c2c.repository.C2cProfileRepository;
 import com.surprising.gateway.c2c.repository.C2cReportRepository;
-import com.surprising.gateway.c2c.model.C2cPage;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
@@ -58,7 +57,7 @@ public class C2cAdminReviewService {
     public Map<String,Object> merchant(String authorization,C2cAdminRequest request,byte[] body,long userId,MerchantDecision input) {
         var administrator=access.write(authorization,request,body);
         if(administrator.userId()==userId) throw C2cProblem.forbidden("不能审核本人的商家资格");
-        if(!users.lockForNoKeyUpdate(userId)) throw new IllegalArgumentException("用户不存在");
+        Guards.rejectIf(!users.lockForNoKeyUpdate(userId), "用户不存在");
         var current=merchants.find(userId,true).orElseThrow(()->new IllegalArgumentException("商家申请不存在"));
         if(current.revision()!=input.revision()) throw C2cProblem.conflict("商家状态已变更，请刷新");
         String state;
@@ -68,7 +67,7 @@ public class C2cAdminReviewService {
             var user=users.find(userId).orElseThrow();var kyc=compliance.kyc(userId);
             if(!"NORMAL".equals(user.status()) || kyc==null || !"VERIFIED".equals(kyc.status())
                     || (kyc.expiresAt()!=null && !kyc.expiresAt().isAfter(Instant.now()))) throw C2cProblem.conflict("用户当前没有有效身份认证或账户受限");
-            if(input.tier()==null || !List.of("VERIFIED","VIP").contains(input.tier())) throw new IllegalArgumentException("商家等级无效");
+            Guards.rejectIf(input.tier()==null || !List.of("VERIFIED","VIP").contains(input.tier()), "商家等级无效");
             state="APPROVED";tier=input.tier();
         } else if("REJECT".equals(input.decision()) && "PENDING".equals(current.status())) state="REJECTED";
         else if("SUSPEND".equals(input.decision())) {
@@ -83,10 +82,10 @@ public class C2cAdminReviewService {
     @Transactional
     public Map<String,Object> merchantAttributes(String authorization,C2cAdminRequest request,byte[] body,long userId,MerchantAttributesDecision input) {
         var administrator=access.write(authorization,request,body);
-        if(!users.lockForNoKeyUpdate(userId)) throw new IllegalArgumentException("用户不存在");
+        Guards.rejectIf(!users.lockForNoKeyUpdate(userId), "用户不存在");
         var current=merchants.find(userId,true).orElseThrow(()->new IllegalArgumentException("商家不存在"));
         if(current.revision()!=input.revision()) throw C2cProblem.conflict("商家状态已变更，请刷新");
-        String bd=input.bdContact()==null || input.bdContact().isBlank()?null:input.bdContact().trim();
+        String bd=Guards.isBlank(input.bdContact())?null:input.bdContact().trim();
         merchants.updateAttributes(userId,input.premiumVerified(),input.freezeCompensation(),bd);
         access.audit(administrator,request,body);
         return Map.of("userId",Long.toString(userId),"premiumVerified",input.premiumVerified(),
@@ -102,7 +101,7 @@ public class C2cAdminReviewService {
         long revision=input.revision();
         if("DISABLE".equals(input.decision())) payments.disable(account.userId(),id,revision);
         else if("APPROVE".equals(input.decision()) || "REJECT".equals(input.decision())) {
-            if("APPROVE".equals(input.decision()) && !input.identityChecked()) throw new IllegalArgumentException("请先核对收款实名与有效认证资料，并确认已完成核验");
+            Guards.rejectIf("APPROVE".equals(input.decision()) && !input.identityChecked(), "请先核对收款实名与有效认证资料，并确认已完成核验");
             payments.review(id,revision,"APPROVE".equals(input.decision()),input.reason(),administrator);
         } else throw new IllegalArgumentException("收款审核操作无效");
         access.audit(administrator,request,body);return C2cViews.paymentAccount(payments.get(account.userId(),id,false));
@@ -127,14 +126,14 @@ public class C2cAdminReviewService {
     @Transactional
     public Map<String,Object> ad(String authorization,C2cAdminRequest request,byte[] body,UUID id,AdDecision input) {
         var administrator=access.write(authorization,request,body);
-        if("CLOSE".equals(input.action())) throw new IllegalArgumentException("强制关闭与退款须使用双人审批入口");
+        Guards.rejectIf("CLOSE".equals(input.action()), "强制关闭与退款须使用双人审批入口");
         var ad=ads.moderate(id,input.revision(),input.action());
         access.audit(administrator,request,body);return C2cViews.ad(ad,markets.market(ad.marketId(),false),true);
     }
 
     @Transactional
     public Map<String,Object> closeAd(String authorization,C2cAdminRequest request,byte[] body,UUID id,AdDecision input) {
-        if(!"CLOSE".equals(input.action())) throw new IllegalArgumentException("强制关闭操作无效");
+        Guards.rejectIf(!"CLOSE".equals(input.action()), "强制关闭操作无效");
         var approved=access.resolve(authorization,request,body);
         var owner=adRows.get(id,false).makerUserId();requireIndependent(approved,owner,owner);
         var ad=ads.closeByAdministrator(id,input.revision());
@@ -154,7 +153,7 @@ public class C2cAdminReviewService {
     @Transactional
     public Map<String,Object> report(String authorization,C2cAdminRequest request,byte[] body,UUID id,ReportDecision input) {
         var administrator=access.write(authorization,request,body);
-        if(input.decision()==null || !List.of("REVIEWED","DISMISSED").contains(input.decision())) throw new IllegalArgumentException("举报结论无效");
+        Guards.rejectIf(input.decision()==null || !List.of("REVIEWED","DISMISSED").contains(input.decision()), "举报结论无效");
         var current=reports.find(id,true).orElseThrow(()->new IllegalArgumentException("举报不存在"));
         if(current.userId()==administrator.userId() || current.targetUserId()==administrator.userId())
             throw C2cProblem.forbidden("不能处理涉及本人的举报");
@@ -172,10 +171,9 @@ public class C2cAdminReviewService {
     @Transactional
     public Map<String,Object> reviewBlacklistAppeal(String authorization,C2cAdminRequest request,byte[] body,long userId,ReportDecision input) {
         var administrator=access.write(authorization,request,body);
-        if(input.decision()==null || !List.of("APPROVE","REJECT").contains(input.decision()))
-            throw new IllegalArgumentException("解除审核结论无效");
+        Guards.rejectIf(input.decision()==null || !List.of("APPROVE","REJECT").contains(input.decision()), "解除审核结论无效");
         if(profileRows==null) throw C2cProblem.conflict("档案服务暂不可用");
-        if(!users.lockForNoKeyUpdate(userId)) throw new IllegalArgumentException("用户不存在");
+        Guards.rejectIf(!users.lockForNoKeyUpdate(userId), "用户不存在");
         profileRows.find(userId,true).orElseThrow(()->new IllegalArgumentException("用户 C2C 档案不存在"));
         boolean approve="APPROVE".equals(input.decision());
         profileRows.reviewUnblockAppeal(userId,approve,input.reason());

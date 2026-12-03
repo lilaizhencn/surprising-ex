@@ -1,193 +1,138 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.service.AccountCommandGateway;
-import com.surprising.gateway.provider.model.ProductTransferCommand;
-import com.surprising.gateway.provider.model.ProductTransferResult;
-import com.surprising.gateway.provider.model.ProductTransferStatus;
-import com.surprising.gateway.provider.model.ProductTransferWireRequest;
+import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
 import com.surprising.gateway.provider.product.GatewayProductServices;
+import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public final class ProductTransferService {
-
-    private static final Logger log = LoggerFactory.getLogger(ProductTransferService.class);
-    // Only the scan order lives here; pending money remains owned by each source Core.
     private final AtomicInteger nextReconciliationLine = new AtomicInteger();
-
     private final GatewayProductServices products;
-    private final com.surprising.gateway.provider.auth.repository.GatewayUserRepository users;
+    private final GatewayUserRepository users;
 
-    public ProductTransferService(GatewayProductServices products) {
-        this(products, null);
-    }
+    public ProductTransferService(GatewayProductServices products) { this(products, null); }
 
-    @org.springframework.beans.factory.annotation.Autowired
-    public ProductTransferService(GatewayProductServices products,
-            com.surprising.gateway.provider.auth.repository.GatewayUserRepository users) {
-        this.products = products;
-        this.users = users;
+    @Autowired
+    public ProductTransferService(GatewayProductServices products, GatewayUserRepository users) {
+        this.products = products; this.users = users;
     }
 
     public ProductTransferResult transfer(ProductTransferCommand command) {
         validate(command);
         if (command.recipientUserId() != command.userId()) {
             if (users == null || users.find(command.userId())
-                    .filter(user -> "NORMAL".equals(user.status()) || "TRADE_DISABLED".equals(user.status())).isEmpty()) {
+                    .filter(u -> "NORMAL".equals(u.status()) || "TRADE_DISABLED".equals(u.status())).isEmpty())
                 throw new IllegalArgumentException("sender is unavailable or transfers are disabled");
-            }
-            if (users == null || users.find(command.recipientUserId())
-                    .filter(user -> "NORMAL".equals(user.status())).isEmpty()) {
+            if (users.find(command.recipientUserId()).filter(u -> "NORMAL".equals(u.status())).isEmpty())
                 throw new IllegalArgumentException("recipient is unavailable");
-            }
         }
         return executeCommittedTransfer(command);
     }
 
-    /**
-     * Resume a durably accepted business transfer. The caller must have recorded and authorized
-     * the immutable intent before calling; HTTP requests continue through transfer(). Subsequent
-     * user-status changes must not strand a debit whose result was previously unknown.
-     */
     public ProductTransferResult executeCommittedTransfer(ProductTransferCommand command) {
         validate(command);
         Instant startedAt = Instant.now();
-        ProductTransferOperationRequest operation = operation(command);
-        try {
-            products.requireEnabled(operation.sourceProductLine());
-            products.requireEnabled(operation.targetProductLine());
-            products.service(operation.sourceProductLine(), AccountCommandGateway.class).transferOut(operation);
-        } catch (AccountCommandRejectedException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.FAILED,
-                    "SOURCE_DEBIT_REJECTED", ex.errorCode(), startedAt);
-        } catch (IllegalArgumentException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.FAILED,
-                    "SOURCE_DEBIT_REJECTED", ex.getMessage(), startedAt);
-        } catch (RuntimeException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.PENDING,
-                    "SOURCE_DEBIT_UNKNOWN", "account transfer outcome is unknown", startedAt);
-        }
-        return forward(operation, command, startedAt);
+        var op = operation(command);
+        var debitFailure = runStep(op, command, startedAt, ProductTransferStatus.FAILED, "SOURCE_DEBIT_REJECTED",
+                ProductTransferStatus.PENDING, "SOURCE_DEBIT_UNKNOWN", () -> {
+                    products.requireEnabled(op.sourceProductLine());
+                    products.requireEnabled(op.targetProductLine());
+                    products.service(op.sourceProductLine(), AccountCommandGateway.class).transferOut(op);
+                });
+        return debitFailure != null ? debitFailure : forward(op, command, startedAt);
     }
 
     public int reconcile(int limit) {
-        if (limit <= 0) throw new IllegalArgumentException("reconciliation limit must be positive");
+        Guards.rejectIf(limit <= 0, "reconciliation limit must be positive");
         ProductLine[] lines = ProductLine.values();
-        int start = nextReconciliationLine.getAndUpdate(value -> (value + 1) % lines.length);
+        int start = nextReconciliationLine.getAndUpdate(v -> (v + 1) % lines.length);
         int processed = 0;
         for (int offset = 0; offset < lines.length && processed < limit; offset++) {
-            ProductLine productLine = lines[(start + offset) % lines.length];
-            // Reserve a share for later products even when this source has an unavailable target.
+            ProductLine line = lines[(start + offset) % lines.length];
             int allowance = Math.min(256, Math.max(1, (limit - processed) / (lines.length - offset)));
             List<ProductTransferOperationRequest> pending;
             try {
-                pending = products.enabled().contains(productLine)
-                        ? products.service(productLine, AccountCommandGateway.class).pendingTransfers(allowance)
-                        : List.of();
-            } catch (RuntimeException exception) {
-                log.warn("Pending transfer scan failed productLine={}", productLine, exception);
-                continue;
-            }
-            for (ProductTransferOperationRequest operation : pending) {
+                pending = products.enabled().contains(line)
+                        ? products.service(line, AccountCommandGateway.class).pendingTransfers(allowance) : List.of();
+            } catch (RuntimeException ex) { log.warn("Pending transfer scan failed productLine={}", line, ex); continue; }
+            for (var op : pending) {
                 if (processed == limit) break;
                 processed++;
-                try {
-                    forward(operation, command(operation), Instant.now());
-                } catch (RuntimeException exception) {
-                    // Unknown outcomes stay pending in Core. Never refund or invent a new identity.
-                    log.warn("Pending transfer retry failed productLine={} transferId={}",
-                            productLine, operation.transferId(), exception);
-                }
+                try { forward(op, command(op), Instant.now()); }
+                catch (RuntimeException ex) { log.warn("Pending transfer retry failed productLine={} transferId={}", line, op.transferId(), ex); }
             }
         }
         return processed;
     }
 
-    private ProductTransferResult forward(ProductTransferOperationRequest operation,
-                                          ProductTransferCommand command,
-                                          Instant startedAt) {
-        try {
-            products.requireEnabled(operation.sourceProductLine());
-            products.requireEnabled(operation.targetProductLine());
-            products.service(operation.targetProductLine(), AccountCommandGateway.class).transferIn(operation);
-        } catch (AccountCommandRejectedException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.SOURCE_DEBITED,
-                    "TARGET_CREDIT_PENDING", ex.errorCode(), startedAt);
-        } catch (IllegalArgumentException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.SOURCE_DEBITED,
-                    "TARGET_CREDIT_PENDING", ex.getMessage(), startedAt);
-        } catch (RuntimeException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.SOURCE_DEBITED,
-                    "TARGET_CREDIT_PENDING", "account transfer outcome is unknown", startedAt);
-        }
-        try {
-            products.service(operation.sourceProductLine(), AccountCommandGateway.class).completeTransfer(operation);
-        } catch (AccountCommandRejectedException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.SOURCE_DEBITED,
-                    "SOURCE_COMPLETION_PENDING", ex.errorCode(), startedAt);
-        } catch (IllegalArgumentException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.SOURCE_DEBITED,
-                    "SOURCE_COMPLETION_PENDING", ex.getMessage(), startedAt);
-        } catch (RuntimeException ex) {
-            return result(operation.transferId(), command, ProductTransferStatus.SOURCE_DEBITED,
-                    "SOURCE_COMPLETION_PENDING", "account transfer outcome is unknown", startedAt);
-        }
-        return result(operation.transferId(), command, ProductTransferStatus.COMPLETED, null, null, startedAt);
+    private ProductTransferResult forward(ProductTransferOperationRequest op, ProductTransferCommand command, Instant startedAt) {
+        var creditFailure = runStep(op, command, startedAt, ProductTransferStatus.SOURCE_DEBITED, "TARGET_CREDIT_PENDING",
+                ProductTransferStatus.SOURCE_DEBITED, "TARGET_CREDIT_PENDING", () -> {
+                    products.requireEnabled(op.sourceProductLine());
+                    products.requireEnabled(op.targetProductLine());
+                    products.service(op.targetProductLine(), AccountCommandGateway.class).transferIn(op);
+                });
+        if (creditFailure != null) return creditFailure;
+        var completeFailure = runStep(op, command, startedAt, ProductTransferStatus.SOURCE_DEBITED, "SOURCE_COMPLETION_PENDING",
+                ProductTransferStatus.SOURCE_DEBITED, "SOURCE_COMPLETION_PENDING",
+                () -> products.service(op.sourceProductLine(), AccountCommandGateway.class).completeTransfer(op));
+        return completeFailure != null ? completeFailure
+                : ProductTransferResult.from(op.transferId(), command, ProductTransferStatus.COMPLETED, null, null, startedAt);
     }
 
-    private ProductTransferOperationRequest operation(ProductTransferCommand command) {
-        AccountType source = command.sourceAccountType();
-        AccountType target = command.targetAccountType();
-        ProductLine sourceLine = productLine(source);
-        ProductLine targetLine = productLine(target);
-        if (sourceLine == targetLine && command.userId() == command.recipientUserId()) throw new IllegalArgumentException("source and target are the same account");
-        return new ProductTransferOperationRequest(transferId(command.userId(), command.idempotencyKey()),
-                command.userId(), sourceLine, targetLine, source, target,
-                command.asset().trim().toUpperCase(Locale.ROOT), command.amountUnits(),
-                command.referenceId().trim(), command.reason() == null ? "" : command.reason().trim(), command.recipientUserId());
+    private ProductTransferResult runStep(ProductTransferOperationRequest op, ProductTransferCommand cmd, Instant startedAt,
+                                          ProductTransferStatus rejectStatus, String rejectCode,
+                                          ProductTransferStatus unknownStatus, String unknownCode, Runnable action) {
+        try { action.run(); return null; }
+        catch (AccountCommandRejectedException ex) { return ProductTransferResult.from(op.transferId(), cmd, rejectStatus, rejectCode, ex.errorCode(), startedAt); }
+        catch (IllegalArgumentException ex) { return ProductTransferResult.from(op.transferId(), cmd, rejectStatus, rejectCode, ex.getMessage(), startedAt); }
+        catch (RuntimeException ex) { return ProductTransferResult.from(op.transferId(), cmd, unknownStatus, unknownCode, "account transfer outcome is unknown", startedAt); }
     }
 
-    private ProductTransferCommand command(ProductTransferOperationRequest operation) {
-        return new ProductTransferCommand(operation.userId(), Long.toString(operation.transferId()),
-                operation.sourceAccountType(), operation.targetAccountType(), operation.asset(),
-                operation.amountUnits(), operation.referenceId(), operation.reason(), operation.recipientUserId());
+    private ProductTransferOperationRequest operation(ProductTransferCommand c) {
+        ProductLine src = productLine(c.sourceAccountType()), tgt = productLine(c.targetAccountType());
+        Guards.rejectIf(src == tgt && c.userId() == c.recipientUserId(), "source and target are the same account");
+        return new ProductTransferOperationRequest(transferId(c.userId(), c.idempotencyKey()), c.userId(), src, tgt,
+                c.sourceAccountType(), c.targetAccountType(), c.asset().trim().toUpperCase(Locale.ROOT),
+                c.amountUnits(), c.referenceId().trim(), c.reason() == null ? "" : c.reason().trim(), c.recipientUserId());
     }
 
-    private ProductTransferResult result(long transferId, ProductTransferCommand command,
-                                         ProductTransferStatus status, String errorCode, String errorMessage,
-                                         Instant startedAt) {
-        return ProductTransferResult.from(transferId, command, status, errorCode, errorMessage, startedAt);
+    private static ProductTransferCommand command(ProductTransferOperationRequest op) {
+        return new ProductTransferCommand(op.userId(), Long.toString(op.transferId()), op.sourceAccountType(),
+                op.targetAccountType(), op.asset(), op.amountUnits(), op.referenceId(), op.reason(), op.recipientUserId());
     }
 
-    private long transferId(long userId, String idempotencyKey) {
-        byte[] digest = com.surprising.gateway.provider.support.Sha256Digests.bytes(userId + ":" + idempotencyKey.trim());
+    private static long transferId(long userId, String key) {
+        byte[] digest = Sha256Digests.bytes(userId + ":" + key.trim());
         long value = ByteBuffer.wrap(digest).order(ByteOrder.BIG_ENDIAN).getLong() & Long.MAX_VALUE;
         return value == 0 ? 1 : value;
     }
 
     static ProductLine productLine(AccountType accountType) {
-        return accountType == AccountType.FUNDING ? ProductLine.SPOT : accountType.productLine()
-                .orElseThrow(() -> new IllegalArgumentException("unsupported account type: " + accountType));
+        return accountType == AccountType.FUNDING ? ProductLine.SPOT
+                : accountType.productLine().orElseThrow(() -> new IllegalArgumentException("unsupported account type: " + accountType));
     }
 
-    /** 原生资金命令仍必须满足身份和正金额不变量；HTTP表示格式由Controller负责。 */
-    private void validate(ProductTransferCommand command) {
-        if (command == null || command.userId() <= 0 || command.recipientUserId() <= 0)
-            throw new IllegalArgumentException("userId is required");
+    private static void validate(ProductTransferCommand command) {
+        Guards.rejectIf(command == null || command.userId() <= 0 || command.recipientUserId() <= 0, "userId is required");
         if (command.amountUnits() <= 0) throw new IllegalArgumentException("amount must be positive");
     }
 }

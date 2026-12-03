@@ -2,9 +2,9 @@ package com.surprising.aeron.service.account;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.protocol.CorePositionMode;
+import com.surprising.aeron.model.CoreStateModels.*;
+
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode;
 import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.support.collection.StateMapSupport;
 import com.surprising.product.api.ProductLine;

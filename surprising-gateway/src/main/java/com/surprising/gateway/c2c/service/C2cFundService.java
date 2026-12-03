@@ -1,7 +1,8 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
@@ -36,7 +37,7 @@ public class C2cFundService {
                         && intent.targetUserId() != configuration.escrowUserId() && intent.targetUserId() != configuration.feeUserId();
                 default -> false;
             };
-            if (!valid) throw new IllegalStateException("C2C 资金意图不符合托管账户归属");
+            Guards.rejectStateIf(!valid, "C2C 资金意图不符合托管账户归属");
             var request = new ProductTransferOperationRequest(intent.transferId(), intent.sourceUserId(),
                     ProductLine.SPOT, ProductLine.SPOT, AccountType.SPOT, AccountType.SPOT, intent.asset(),
                     intent.amountUnits(), "c2c:" + intent.id(), intent.purpose(), intent.targetUserId());

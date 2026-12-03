@@ -1,12 +1,12 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CoreMarkPriceState;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
@@ -14,7 +14,7 @@ import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
 import com.surprising.aeron.service.retention.CompletedOrderArchive;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
@@ -330,7 +330,7 @@ class CoreRiskLaneQueryTest {
         // 本用户所有持仓保证金之和，作为冻结余额，避免初始资金被重复使用。
         long locked = positions.values().stream().mapToLong(CorePositionState::positionMarginUnits).sum();
         return new UserAccountSnapshot(line, id, 0, Map.of(asset(line), new AssetBalance(asset(line), 10_000 - locked, locked)),
-                Map.of(), positions, com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(), positions, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
     }
 
     /**

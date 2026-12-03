@@ -1,5 +1,6 @@
 package com.surprising.trading.maintenance.model;
 
+import com.surprising.trading.api.utils.Guards;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
@@ -17,8 +18,6 @@ public record MaintenanceCommand(UUID requestId, String instrumentId,
         if (userId < 0 || priceTicks < 0 || ((mode == Mode.LIMIT || mode == Mode.SETTLEMENT) != (priceTicks > 0))) {
             throw new IllegalArgumentException("LIMIT and SETTLEMENT require a positive priceTicks; other modes require zero");
         }
-        if (mode == Mode.SETTLEMENT && userId != 0) {
-            throw new IllegalArgumentException("fixed-price settlement must clear the entire instrumentId");
-        }
+        Guards.rejectIf(mode == Mode.SETTLEMENT && userId != 0, "fixed-price settlement must clear the entire instrumentId");
     }
 }

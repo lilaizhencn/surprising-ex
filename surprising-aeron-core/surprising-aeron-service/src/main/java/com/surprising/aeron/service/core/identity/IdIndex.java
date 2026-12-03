@@ -4,8 +4,8 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.ClientOrderIdRegistry;
 import com.surprising.aeron.service.core.AccountBook;

@@ -1,5 +1,6 @@
 package com.surprising.liquidation.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.liquidation.api.model.LiquidationOrderQueryResponse;
 import com.surprising.liquidation.provider.service.LiquidationService;
 import org.springframework.http.HttpStatus;
@@ -47,7 +48,7 @@ public class AdminLiquidationController {
     }
 
     private void requireAdmin(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
         }
     }

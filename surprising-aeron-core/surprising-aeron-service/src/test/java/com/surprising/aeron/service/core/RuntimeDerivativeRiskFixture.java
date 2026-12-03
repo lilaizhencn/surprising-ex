@@ -5,7 +5,7 @@ import com.surprising.aeron.service.risk.RiskMarginCalculator;
 import static com.surprising.aeron.service.risk.RiskMarginCalculator.applyMarkPriceRuntime;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.PositionUserIndex;
 import com.surprising.aeron.service.snapshot.state.SnapshotLoader;

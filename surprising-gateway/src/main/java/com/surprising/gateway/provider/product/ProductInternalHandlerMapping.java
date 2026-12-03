@@ -36,7 +36,7 @@ public final class ProductInternalHandlerMapping extends AbstractHandlerMapping 
         if (!isProductEndpoint(request.getRequestURI())) return null;
         var product = selection.resolve(request, (byte[]) request.getAttribute(CachedRequestBody.BODY), true);
         try { return products.internalMapping(product).getHandler(request); }
-        catch (com.surprising.gateway.provider.exception.ProductUnavailableException unavailable) {
+        catch (com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException unavailable) {
             // Handler尚未选中，ControllerAdvice不能承担此处的HTTP异常转换。
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.NOT_FOUND, unavailable.getMessage(), unavailable);

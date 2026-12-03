@@ -1,14 +1,14 @@
 package com.surprising.trading.order.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.EffectiveTradingFeeResponse;
-import com.surprising.trading.api.model.FeeScheduleQueryResponse;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleStatus;
-import com.surprising.trading.api.model.FeeScheduleUpsertRequest;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.trading.order.model.FeeSchedulePageQuery;
+import com.surprising.trading.order.model.OrderDomainModels.FeeSchedulePageQuery;
 import com.surprising.trading.order.model.VipTierModels;
 import com.surprising.trading.order.service.TradingFeeService;
 import com.surprising.trading.order.service.VipTierService;
@@ -107,9 +107,7 @@ public class AdminTradingFeeController {
         }
         try {
             Integer level = request.vipLevel() != null ? request.vipLevel() : request.manualLevel();
-            if (level == null) {
-                throw new IllegalArgumentException("vipLevel is required");
-            }
+            Guards.requireNonNull(level, "vipLevel is required");
             ProductLine productLine = request.productLine() != null
                     ? request.productLine()
                     : TradingControllerSupport.productLine(queryProductLine, headerProductLine);
@@ -214,36 +212,26 @@ public class AdminTradingFeeController {
     }
 
     private static FeeScheduleUpsertRequest bindSchedule(FeeScheduleUpsertRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("fee schedule request is required");
-        }
-        if (request.feeScheduleId() == null || request.feeScheduleId() <= 0) {
-            throw new IllegalArgumentException("feeScheduleId must be positive");
-        }
-        if (request.userId() <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        if (request.productLine() == null) {
-            throw new IllegalArgumentException("productLine is required");
-        }
+        Guards.requireNonNull(request, "fee schedule request is required");
+        Guards.rejectIf(request.feeScheduleId() == null || request.feeScheduleId() <= 0, "feeScheduleId must be positive");
+        Guards.rejectIf(request.userId() <= 0, "userId must be positive");
+        Guards.requireNonNull(request.productLine(), "productLine is required");
         String symbol = TradingControllerSupport.normalizeOptionalSymbol(request.instrumentId());
         validateFeeRate(request.makerFeeRatePpm(), "makerFeeRatePpm");
         validateFeeRate(request.takerFeeRatePpm(), "takerFeeRatePpm");
-        if (request.reason() == null || request.reason().isBlank()) {
-            throw new IllegalArgumentException("reason is required");
-        }
-        if (request.tierCode() != null && !request.tierCode().isBlank()
+        Guards.requireNonBlank(request.reason(), "reason is required");
+        if (Guards.hasText(request.tierCode())
                 && !TIER_CODE_PATTERN.matcher(request.tierCode().trim().toUpperCase()).matches()) {
             throw new IllegalArgumentException("invalid tierCode: " + request.tierCode());
         }
         return new FeeScheduleUpsertRequest(request.feeScheduleId(), request.productLine(), request.userId(), symbol,
                 request.makerFeeRatePpm(), request.takerFeeRatePpm(), request.sourceType(),
-                request.tierCode() == null || request.tierCode().isBlank() ? null : request.tierCode().trim(),
+                Guards.isBlank(request.tierCode()) ? null : request.tierCode().trim(),
                 request.reason().trim(), request.status(), request.effectiveTime(), request.expireTime());
     }
 
     private static FeeSchedulePageQuery feePage(int limit, String cursor, String sort) {
-        String token = sort == null || sort.isBlank() ? FeeSchedulePageQuery.Order.UPDATED_DESC.token() : sort.trim();
+        String token = Guards.isBlank(sort) ? FeeSchedulePageQuery.Order.UPDATED_DESC.token() : sort.trim();
         FeeSchedulePageQuery.Order order = Arrays.stream(FeeSchedulePageQuery.Order.values())
                 .filter(value -> value.token().equals(token)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
@@ -256,8 +244,6 @@ public class AdminTradingFeeController {
     }
 
     private static void validateFeeRate(long feeRatePpm, String field) {
-        if (feeRatePpm < -1_000_000L || feeRatePpm > 1_000_000L) {
-            throw new IllegalArgumentException(field + " must be within +/- 100%");
-        }
+        Guards.rejectIf(feeRatePpm < -1_000_000L || feeRatePpm > 1_000_000L, field + " must be within +/- 100%");
     }
 }

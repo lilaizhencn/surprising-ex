@@ -2,12 +2,11 @@ package com.surprising.candlestick.provider.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.PublicTradeEvent;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

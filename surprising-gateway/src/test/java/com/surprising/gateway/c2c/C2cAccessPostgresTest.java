@@ -1,7 +1,6 @@
 package com.surprising.gateway.c2c;
 
-
-import com.surprising.gateway.provider.auth.model.KycProfile;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
@@ -13,8 +12,8 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.gateway.c2c.model.C2cMarket;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.c2c.model.C2cModels.C2cMarket;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;

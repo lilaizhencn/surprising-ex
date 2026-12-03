@@ -3,8 +3,8 @@ package com.surprising.gateway.provider.legal;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.content.service.ContentMediaService;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;

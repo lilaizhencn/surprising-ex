@@ -4,6 +4,7 @@ import com.surprising.trading.trigger.repository.TriggerOrderProjectionRepositor
 
 import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -73,7 +74,7 @@ class TriggerOrderProjectionPostgresTest {
         jdbc.execute("DROP TABLE trading_trigger_orders");
         assertThatThrownBy(()->repository.get(ProductLine.OPTION,null,1)).isInstanceOf(com.surprising.realtime.api.exception.ReadViewUnavailableException.class);
     }
-    private com.surprising.trading.api.model.TriggerOrderQueryResponse search(ProductLine product,Long user,String instrument,
+    private com.surprising.trading.api.model.GatewayTradingModels.TriggerOrderQueryResponse search(ProductLine product,Long user,String instrument,
             CoreTriggerOrderStatus status,Long trigger,int limit,String cursor,String sort) {
         var properties=new com.surprising.trading.trigger.config.TriggerProperties();
         properties.setProductLine(product);

@@ -1,6 +1,7 @@
 package com.surprising.liquidation.provider.service;
 
-import com.surprising.instrument.api.model.RiskLimitBracket;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.instrument.api.model.InstrumentApiModels.RiskLimitBracket;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -29,7 +30,7 @@ public class PartialLiquidationPlanner {
                                         long priceTickUnits,
                                         long settleScale,
                                         List<RiskLimitBracket> brackets) {
-        if (currentQuantitySteps <= 0 || markPriceTicks <= 0 || brackets == null || brackets.isEmpty()) {
+        if (currentQuantitySteps <= 0 || markPriceTicks <= 0 || Guards.isEmpty(brackets)) {
             return currentQuantitySteps;
         }
 

@@ -2,10 +2,8 @@ package com.surprising.price.index.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
-import com.surprising.price.api.model.QuoteTransport;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
 import java.math.BigDecimal;

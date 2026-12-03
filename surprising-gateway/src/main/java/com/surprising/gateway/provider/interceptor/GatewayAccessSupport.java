@@ -1,18 +1,17 @@
 package com.surprising.gateway.provider.interceptor;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
-import com.surprising.gateway.provider.auth.model.AdminOperationRecord;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -144,7 +143,7 @@ public final class GatewayAccessSupport {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available");
         }
         String approvalHeader = request.getHeader(properties.getSecurity().getAdminApprovalHeader());
-        if (approvalHeader == null || approvalHeader.isBlank()) {
+        if (Guards.isBlank(approvalHeader)) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval required");
         }
         long approvalId;
@@ -219,7 +218,7 @@ public final class GatewayAccessSupport {
     }
 
     public static Long parseLong(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return null;
         }
         try {

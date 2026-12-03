@@ -1,11 +1,13 @@
 package com.surprising.price.mark.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronRealtimeReceiver;
 import com.surprising.aeron.protocol.*;
-import com.surprising.price.api.model.PerpBookTickerEvent;
-import com.surprising.price.api.model.PerpTradeEvent;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.mark.model.MarkPriceEncoding;
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import com.surprising.realtime.api.RealtimeRoute;
 import com.surprising.realtime.api.ValkeyRouteDirectory;
 import com.surprising.realtime.api.ValkeySnapshotRequests;
@@ -101,13 +103,12 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
                     bid == 0 ? null : price(bid, encoding),
                     ask == Long.MAX_VALUE ? null : price(ask, encoding), frame.sequence(), time));
         } else {
-            if (frame.payloadLength() != 25) throw new IllegalArgumentException("invalid market trade payload");
+            Guards.rejectIf(frame.payloadLength() != 25, "invalid market trade payload");
             var bytes = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
             long ticks = bytes.getLong(), quantity = bytes.getLong();
             bytes.getLong();
             int side = Byte.toUnsignedInt(bytes.get());
-            if (ticks <= 0 || quantity <= 0 || side >= ORDER_SIDES.length)
-                throw new IllegalArgumentException("invalid market trade");
+            Guards.rejectIf(ticks <= 0 || quantity <= 0 || side >= ORDER_SIDES.length, "invalid market trade");
             prices.acceptTrade(new PerpTradeEvent(frame.instrumentId(), frame.entityId(), frame.sequence(), time,
                     price(ticks, encoding), BigDecimal.valueOf(quantity).multiply(BigDecimal.valueOf(encoding.quantityStepUnits()))
                     .divide(BigDecimal.valueOf(encoding.baseScaleUnits()), 18, RoundingMode.HALF_UP),

@@ -12,7 +12,7 @@ class RuntimeChangeBufferTest {
     @Test void reservationPublicationRemainsStableAcrossLiveUpdatesAndReuse() {
         var reservations = new StateChangeBuffer.Reservations();
         var live = new com.surprising.aeron.service.order.OrderFundsReservation(11, 7, 0,
-                com.surprising.aeron.protocol.ReservationKind.DERIVATIVE_MARGIN, 3, 100, 0, 0, 10).laneValue();
+                com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind.DERIVATIVE_MARGIN, 3, 100, 0, 0, 10).laneValue();
         reservations.putLive(11, live);
         for (int id = 12; id < 50; id++) reservations.putLive(id, null);
         reservations.freezeValues();

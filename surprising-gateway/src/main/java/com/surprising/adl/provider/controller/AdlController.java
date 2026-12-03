@@ -1,5 +1,6 @@
 package com.surprising.adl.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.adl.api.AdlApiPaths;
 import com.surprising.adl.api.model.AdlEventQueryResponse;
 import com.surprising.adl.api.model.AdlQueueQueryResponse;
@@ -101,8 +102,7 @@ public class AdlController {
                                                    @RequestBody RuntimeConfigUpdate request) {
         try {
             if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
-                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || request.reason() == null
-                    || request.reason().isBlank() || request.reason().length() > 1000)
+                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
             if (request.minDeficitAgeMs() != null || request.maxMarkAgeMs() != null)
                 throw new IllegalArgumentException("ADL eligibility and mark freshness are owned by Core, not provider scanner settings");
@@ -121,7 +121,7 @@ public class AdlController {
     }
 
     private void requireAdmin(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required");
         }
     }
@@ -136,11 +136,9 @@ public class AdlController {
             Integer candidateMultiplier, Long expectedVersion, String reason) {
     }
     private AdlEventPageQuery historyPage(int limit, String cursor, String sort) {
-        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1,1000]");
-        String order = sort == null || sort.isBlank() ? "createdAt.desc" : sort.trim();
-        if (!order.equals("createdAt.desc") && !order.equals("createdAt.asc")) {
-            throw new IllegalArgumentException("unsupported sort: " + sort);
-        }
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
+        String order = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
+        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), "unsupported sort: " + sort);
         try {
             var after = AdminCursorPage.decodeCursor(cursor);
             return new AdlEventPageQuery(limit, after == null ? null : after.timestamp(),
@@ -151,7 +149,7 @@ public class AdlController {
     }
 
     private String optionalAsset(String asset) {
-        return asset == null || asset.isBlank() ? null : normalizeAsset(asset);
+        return Guards.isBlank(asset) ? null : normalizeAsset(asset);
     }
 
     private String normalizeAsset(String asset) {
@@ -162,7 +160,7 @@ public class AdlController {
     }
 
     private String optionalInstrument(String value) {
-        return value == null || value.isBlank() ? null : value.trim().toUpperCase();
+        return Guards.isBlank(value) ? null : value.trim().toUpperCase();
     }
 
 }

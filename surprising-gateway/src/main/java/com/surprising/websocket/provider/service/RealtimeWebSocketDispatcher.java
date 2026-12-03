@@ -1,10 +1,13 @@
 package com.surprising.websocket.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.*;
 import com.surprising.websocket.api.model.*;
+import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import jakarta.annotation.PreDestroy;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -118,8 +121,7 @@ public final class RealtimeWebSocketDispatcher
     }
 
     private void lease(RealtimeRoute route) {
-        if (closed || continuityLost.get() || !receiver.ready())
-            throw new IllegalStateException("realtime receiver unavailable");
+        Guards.rejectStateIf(closed || continuityLost.get() || !receiver.ready(), "realtime receiver unavailable");
         boolean[] firstSubscriber = {false};
         memberships.compute(route, (ignored, priorCount) -> {
             firstSubscriber[0] = priorCount == null || priorCount == 0;

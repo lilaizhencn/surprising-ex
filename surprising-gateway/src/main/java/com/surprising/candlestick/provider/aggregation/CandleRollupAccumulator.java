@@ -1,8 +1,8 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.candlestick.api.model.CandlePeriod;
-import com.surprising.candlestick.api.model.CandleStatus;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.Getter;
@@ -44,9 +44,7 @@ public class CandleRollupAccumulator {
     }
 
     public void add(CandleUpdatedEvent minute) {
-        if (complete) {
-            throw new IllegalStateException("closed candle rollup is immutable");
-        }
+        Guards.rejectStateIf(complete, "closed candle rollup is immutable");
         if (firstMinute == null || minute.openTime().isBefore(firstMinute)) {
             firstMinute = minute.openTime();
             openPrice = minute.openPrice();

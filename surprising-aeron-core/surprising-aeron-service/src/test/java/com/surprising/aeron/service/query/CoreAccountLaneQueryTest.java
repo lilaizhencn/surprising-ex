@@ -3,12 +3,13 @@ package com.surprising.aeron.service.query;
 import com.surprising.aeron.service.risk.RiskMarginCalculator;
 
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
@@ -129,7 +130,7 @@ class CoreAccountLaneQueryTest {
         var order = new CoreOrderState(991, LINE, 7, "1", CoreOrderSide.SELL, 100, 1, 0,
                 true, CoreOrderStatus.CANCELED, 2);
         // 包含已撤订单、对应用户和币对的最小业务状态。
-        var state = new TradingCoreState(LINE, 0, Map.of(7L, new UserAccountSnapshot(LINE, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)),
+        var state = new TradingCoreState(LINE, 0, Map.of(7L, new UserAccountSnapshot(LINE, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)),
                 Map.of(991L, order), Map.of("1", instrument), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = initial(state)) {
             core.activate();
@@ -178,9 +179,9 @@ class CoreAccountLaneQueryTest {
         for (/* 构造不同资产名称的下标，循环包含上限位置以确保比允许数量多一项。 */ int index = 0; index <= StateQueries.MAX_USER_QUERY_ENTITIES; index++)
             balances.put("ASSET" + index, new AssetBalance("ASSET" + index, 1, 0));
         // 拥有超限余额条数的用户 1，完整详情应被拒绝。
-        var user = new UserAccountSnapshot(LINE, 1, 0, balances, Map.of(), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+        var user = new UserAccountSnapshot(LINE, 1, 0, balances, Map.of(), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 同时包含超限用户 1 和空用户 7 的状态，用后者确认失败只影响单次查询。
-        var state = new TradingCoreState(LINE, 0, Map.of(1L, user, 7L, new UserAccountSnapshot(LINE, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)),
+        var state = new TradingCoreState(LINE, 0, Map.of(1L, user, 7L, new UserAccountSnapshot(LINE, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)),
                 Map.of(), Map.of(), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = initial(state)) {
             core.activate();

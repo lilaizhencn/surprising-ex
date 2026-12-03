@@ -1,15 +1,14 @@
 package com.surprising.aeron.service.retention;
 
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CommandSource;
-import com.surprising.aeron.protocol.CompleteTransferCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.TransferFundsCommand;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.product.api.ProductLine;
@@ -62,7 +61,7 @@ class CoreFundsIdempotencyTest {
             assertThat(apply(state, command(CoreMessageType.ADJUST_BALANCE, adjustmentId, 1, payload)).status())
                     .isEqualTo(ResponseStatus.APPLIED);
             for (/* 淘汰近期结果时使用的新来源序号 */ long sequence = 2; sequence <= TradingCore.Limits.MAX_IDEMPOTENCY_RESULTS + 2L; sequence++) {
-                assertThat(apply(state, command(CoreMessageType.CONTINUE_RISK_SCAN, UUID.randomUUID(), sequence, com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(1)))).status()).isEqualTo(ResponseStatus.APPLIED);
+                assertThat(apply(state, command(CoreMessageType.CONTINUE_RISK_SCAN, UUID.randomUUID(), sequence, com.surprising.aeron.protocol.TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(1)))).status()).isEqualTo(ResponseStatus.APPLIED);
             }
 
             // 与原转账或入账同 UUID、等价载荷的重试

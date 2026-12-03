@@ -5,8 +5,8 @@ import static org.mockito.Mockito.*;
 
 import com.surprising.gateway.c2c.controller.C2cController;
 import com.surprising.gateway.c2c.model.C2cAdminReviewModels;
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput.Details;
-import com.surprising.gateway.c2c.model.C2cVerification;
+import com.surprising.gateway.c2c.model.C2cModels.C2cPaymentAccountInput.Details;
+import com.surprising.gateway.c2c.model.C2cModels.C2cVerification;
 import com.surprising.gateway.c2c.service.C2cPaymentAccountService;
 import java.util.*;
 import java.util.stream.Stream;

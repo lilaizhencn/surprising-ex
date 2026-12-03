@@ -1,5 +1,6 @@
 package com.surprising.realtime.api;
 
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
@@ -29,8 +30,7 @@ public final class ValkeyRouteDirectory {
 
     public void heartbeat(String node, String endpoint, Duration lease) {
         requireNode(node);
-        if (!endpoint.startsWith("aeron:udp?endpoint="))
-            throw new IllegalArgumentException("UDP node endpoint required");
+        Guards.rejectIf(!endpoint.startsWith("aeron:udp?endpoint="), "UDP node endpoint required");
         redis.opsForValue().set("rt:node:" + node, endpoint, lease);
     }
 

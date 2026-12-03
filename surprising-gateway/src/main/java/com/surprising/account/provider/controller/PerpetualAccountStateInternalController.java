@@ -1,14 +1,14 @@
 package com.surprising.account.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.AccountApiPaths;
-import com.surprising.account.api.model.AccountType;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.PerpetualAccountStateUpdatedEvent;
 import com.surprising.account.provider.service.AccountAeronGateway;
-import com.surprising.aeron.protocol.CoreReservationView;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreReservationView;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionMode;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -34,9 +34,7 @@ public class PerpetualAccountStateInternalController {
                                                        @RequestParam("userId") long userId) {
         try {
             var state = aeron.userState(userId);
-            if (state == null || state.productLine() != productLine) {
-                throw new IllegalStateException("Aeron user state does not exist for product line");
-            }
+            Guards.rejectStateIf(state == null || state.productLine() != productLine, "Aeron user state does not exist for product line");
             Instant now = Instant.now();
             var balances = state.balances().stream().map(value -> new PerpetualAccountStateUpdatedEvent.Balance(
                     value.asset(), value.availableUnits(), value.lockedUnits())).toList();

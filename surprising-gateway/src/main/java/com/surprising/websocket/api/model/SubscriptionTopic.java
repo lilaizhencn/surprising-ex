@@ -1,5 +1,8 @@
 package com.surprising.websocket.api.model;
 
+
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -25,18 +28,12 @@ public record SubscriptionTopic(
     }
 
     public SubscriptionTopic {
-        if (channel == null) {
-            throw new IllegalArgumentException("channel is required");
-        }
+        Guards.requireNonNull(channel, "channel is required");
         instrumentId = normalizeInstrumentId(instrumentId, channel);
         period = normalizePeriod(period, channel);
         depth = normalizeDepth(depth, channel);
-        if (channel == WsChannel.MARKET_LIST && productLine == null) {
-            throw new IllegalArgumentException("productLine is required for marketList");
-        }
-        if (!channel.isPublicChannel() && userId == null) {
-            throw new IllegalArgumentException("private channel requires userId");
-        }
+        Guards.rejectIf(channel == WsChannel.MARKET_LIST && productLine == null, "productLine is required for marketList");
+        Guards.rejectIf(!channel.isPublicChannel() && userId == null, "private channel requires userId");
     }
 
     public static SubscriptionTopic fromCommand(WsClientCommand command, Long authenticatedUserId) {
@@ -58,46 +55,36 @@ public record SubscriptionTopic(
         if (channel != WsChannel.DEPTH || depth == null) {
             return null;
         }
-        if (depth < 1 || depth > MAX_DEPTH) {
-            throw new IllegalArgumentException("depth must be between 1 and " + MAX_DEPTH);
-        }
+        Guards.rejectIf(depth < 1 || depth > MAX_DEPTH, "depth must be between 1 and " + MAX_DEPTH);
         return depth;
     }
 
     private static Long privateUserId(Long requestedUserId, Long authenticatedUserId) {
-        if (authenticatedUserId == null) {
-            throw new IllegalArgumentException("private websocket channel requires authenticated user");
-        }
-        if (requestedUserId != null && requestedUserId.longValue() != authenticatedUserId.longValue()) {
-            throw new IllegalArgumentException("requested userId does not match authenticated user");
-        }
+        Guards.requireNonNull(authenticatedUserId, "private websocket channel requires authenticated user");
+        Guards.rejectIf(requestedUserId != null && requestedUserId.longValue() != authenticatedUserId.longValue(), "requested userId does not match authenticated user");
         return authenticatedUserId;
     }
 
     private static String normalizeInstrumentId(String instrumentId, WsChannel channel) {
         if (channel == WsChannel.MARKET_LIST) {
-            if (instrumentId == null || instrumentId.isBlank() || WILDCARD.equals(instrumentId.trim())) {
+            if (Guards.isBlank(instrumentId) || WILDCARD.equals(instrumentId.trim())) {
                 return WILDCARD;
             }
         }
-        if (!channel.isPublicChannel() && (instrumentId == null || instrumentId.isBlank())) {
+        if (!channel.isPublicChannel() && (Guards.isBlank(instrumentId))) {
             return WILDCARD;
         }
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required for channel " + channel.code());
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required for channel " + channel.code());
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
         if (!channel.isPublicChannel() && WILDCARD.equals(normalized)) {
             return WILDCARD;
         }
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 
     private static ProductLine parseProductLine(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return null;
         }
         String normalized = value.trim().toUpperCase(Locale.ROOT);
@@ -122,13 +109,9 @@ public record SubscriptionTopic(
         if (channel != WsChannel.CANDLES) {
             return null;
         }
-        if (period == null || period.isBlank()) {
-            throw new IllegalArgumentException("period is required for candles");
-        }
+        Guards.requireNonBlank(period, "period is required for candles");
         String normalized = period.trim().toLowerCase(Locale.ROOT);
-        if (!PERIOD_PATTERN.matcher(normalized).matches()) {
-            throw new IllegalArgumentException("invalid candle period: " + period);
-        }
+        Guards.rejectIf(!PERIOD_PATTERN.matcher(normalized).matches(), "invalid candle period: " + period);
         return normalized;
     }
 }

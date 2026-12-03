@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.notification.service;
 
-import com.surprising.gateway.provider.notification.model.PushOutboxItem;
+import com.surprising.gateway.provider.notification.model.NotificationModels.PushOutboxItem;
 
 /** 系统推送通道底层发送协议接口 */
 public interface PushSender {

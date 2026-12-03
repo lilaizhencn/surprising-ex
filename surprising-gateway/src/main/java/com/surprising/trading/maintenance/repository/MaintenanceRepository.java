@@ -27,12 +27,12 @@ public class MaintenanceRepository {
         return task;
     }
     public MaintenanceTask get(ProductLine line, long id, boolean lock) {
-        return jdbc.query("SELECT * FROM trading_maintenance_task WHERE product_line=? AND id=?" + (lock ? " FOR UPDATE" : ""),
-                this::map, line.name(), id).stream().findFirst().orElse(null);
+        return jdbc.queryOptional("SELECT * FROM trading_maintenance_task WHERE product_line=? AND id=?" + (lock ? " FOR UPDATE" : ""),
+                this::map, line.name(), id).orElse(null);
     }
     public MaintenanceTask next(ProductLine line) {
-        return jdbc.query("SELECT * FROM trading_maintenance_task WHERE product_line=? AND status='RUNNING' ORDER BY updated_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",
-                this::map, line.name()).stream().findFirst().orElse(null);
+        return jdbc.queryOptional("SELECT * FROM trading_maintenance_task WHERE product_line=? AND status='RUNNING' ORDER BY updated_at,id LIMIT 1 FOR UPDATE SKIP LOCKED",
+                this::map, line.name()).orElse(null);
     }
     public List<MaintenanceTask> list(ProductLine line, long beforeId) {
         return jdbc.query("SELECT * FROM trading_maintenance_task WHERE product_line=? AND (?=0 OR id<?) ORDER BY id DESC LIMIT 50",

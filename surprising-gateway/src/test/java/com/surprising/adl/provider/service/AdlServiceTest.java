@@ -6,11 +6,8 @@ import static org.mockito.Mockito.*;
 
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.adl.provider.repository.AdlEventRepository;
-import com.surprising.aeron.protocol.CoreAdlCandidateView;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.product.api.ProductLine;
 import java.nio.charset.StandardCharsets;

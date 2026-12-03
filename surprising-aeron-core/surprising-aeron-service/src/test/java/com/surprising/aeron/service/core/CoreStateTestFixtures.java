@@ -2,23 +2,17 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ReservationKind;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 
 /**
@@ -32,14 +26,13 @@ public final class CoreStateTestFixtures {
             new com.surprising.aeron.config.LaneTopology(1, 1,
                     com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4096, 4096, 4096);
 
-
     /** 核对冷用户的资产总额，缺失资产按零计；不执行余额变更。 */
     public static long totalUnits(com.surprising.aeron.service.account.UserAccountSnapshot user, String asset) {
-        var balance = user.balances().get(com.surprising.aeron.model.AssetBalance.normalizeAsset(asset));
+        var balance = user.balances().get(com.surprising.aeron.model.CoreStateModels.AssetBalance.normalizeAsset(asset));
         return balance == null ? 0 : totalUnits(balance);
     }
 
-    public static long totalUnits(com.surprising.aeron.model.AssetBalance balance) {
+    public static long totalUnits(com.surprising.aeron.model.CoreStateModels.AssetBalance balance) {
         return Math.addExact(balance.availableUnits(), balance.lockedUnits());
     }
 
@@ -287,7 +280,7 @@ public final class CoreStateTestFixtures {
 
     /** 为索引、准入和快照测试准备独立成交后值，不为生产保留冷复制入口。 */
     public static Order filledOrder(Order order, long executed, long remaining, long feeUnits,
-            com.surprising.aeron.model.CoreOrderStatus status, long revision) {
+            com.surprising.aeron.model.CoreStateModels.CoreOrderStatus status, long revision) {
         return new Order(order.orderId(), order.productLine(), order.userId(), order.symbolId(),
                 order.instrument(), order.side(), order.matchingPriceTicks(), order.quantitySteps(), executed,
                 remaining, order.reduceOnly(), order.marginMode(), order.positionSide(), order.orderType(),

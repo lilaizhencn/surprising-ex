@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels;
 import com.surprising.gateway.provider.product.GatewayProductServices;
@@ -29,7 +30,7 @@ public class CustodyWithdrawalRefundService {
     public void refund(CustodyWithdrawalModels.WithdrawalRecord record,String spotReason,String stateReason,String walletResponse) {
         if (Set.of("REFUNDED","COMPLETED","REJECTED").contains(record.status())) return;
         String evidence=walletResponse==null ? record.walletResponse() : walletResponse;
-        if (!authorized(record,evidence)) throw new IllegalStateException("withdrawal refund has no matching permanent refusal or principal-release receipt");
+        Guards.rejectStateIf(!authorized(record,evidence), "withdrawal refund has no matching permanent refusal or principal-release receipt");
         var pending=states.markRefundPending(record.withdrawalId(),stateReason,evidence);
         if (pending==null || !"REFUND_PENDING".equals(pending.status())) return;
         CustodyWithdrawalService.adjustSpotBalance(products,pending.userId(),pending.assetSymbol(),pending.amountUnits(),

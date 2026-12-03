@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.replay;
 
-import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot;
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.support.math.CoreContractMath;
 import com.surprising.aeron.support.math.OptionContractMath;

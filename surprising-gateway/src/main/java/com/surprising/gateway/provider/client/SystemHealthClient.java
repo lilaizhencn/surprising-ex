@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.client;
 
 import com.surprising.gateway.provider.config.GatewayProperties.BackendRoute;
-import com.surprising.gateway.provider.model.SystemHealthItem;
+import com.surprising.gateway.provider.model.GatewayModels.SystemHealthItem;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;

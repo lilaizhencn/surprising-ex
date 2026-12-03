@@ -1,14 +1,12 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.model.CoreAlgoOrderState;
-import com.surprising.aeron.model.CoreCancelAllAfterState;
+import com.surprising.aeron.model.CoreStateModels.CoreCancelAllAfterState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.CoreCancelAllAfterStatus;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.index.AlgoOrderIndex;
 import com.surprising.aeron.service.core.index.CancelAllAfterIndex;
 import com.surprising.product.api.ProductLine;
@@ -55,7 +53,7 @@ class ConditionalOrderSchedulingIndexTest {
         // 本用例独立的算法或全撤调度索引
         var index = new CancelAllAfterIndex(TradingCoreState.empty(ProductLine.SPOT));
         // 和计时器索引同步更新的当前正文映射，供查询 lookup 读取
-        var values = new java.util.HashMap<com.surprising.aeron.model.CoreCancelAllAfterKey,
+        var values = new java.util.HashMap<com.surprising.aeron.model.CoreStateModels.CoreCancelAllAfterKey,
                 CoreCancelAllAfterState>();
         for (var /* 本轮需要加入索引和正文映射的计时器值 */ timer : List.of(timer(7, "2", 100), timer(7, "10", 100), timer(8, "*", 50))) {
             values.put(timer.key(), timer); index.apply(timer.key(), timer);
@@ -78,7 +76,7 @@ class ConditionalOrderSchedulingIndexTest {
         var claimed = new CoreCancelAllAfterState(7, "1",
                 CoreCancelAllAfterStatus.TRIGGERING, 2000, 2000, 2);
         var state = new TradingCoreState(ProductLine.SPOT, 0, java.util.Map.of(), java.util.Map.of(),
-                java.util.Map.of(), com.surprising.aeron.model.CoreRiskState.empty(),
+                java.util.Map.of(), com.surprising.aeron.model.CoreStateModels.CoreRiskState.empty(),
                 com.surprising.aeron.service.treasury.CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(),
                 java.util.Map.of(claimed.key(), claimed), java.util.Map.of());
         var recovered = com.surprising.aeron.service.snapshot.state.TradingStateSnapshotCodec.decode(

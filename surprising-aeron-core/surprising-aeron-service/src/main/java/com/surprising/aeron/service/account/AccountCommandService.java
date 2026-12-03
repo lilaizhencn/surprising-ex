@@ -4,13 +4,11 @@ import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CoreLeverageKey;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.model.InstrumentId;
-import com.surprising.aeron.protocol.AdjustPositionMarginCommand;
-import com.surprising.aeron.protocol.TransferFundsCommand;
-import com.surprising.aeron.protocol.UpdateLeverageCommand;
-import com.surprising.aeron.protocol.UpdatePositionModeCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.command.DirectCommandDispatcher;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -270,7 +268,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (nextAvailable < 0) throw new IllegalArgumentException("available balance cannot be negative");
         UserAccount user = accountBook.user(userId);
         long userRevision = user == null ? 1 : Math.incrementExact(user.revision());
-        var mode = user == null ? com.surprising.aeron.protocol.CorePositionMode.ONE_WAY : user.positionMode();
+        var mode = user == null ? com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY : user.positionMode();
         AccountBalance initialBalance = current == null ? new AccountBalance(userId, assetId, nextAvailable, 0) : null;
         accountBook.setUserState(userId, userRevision, mode);
         if (initialBalance != null) accountBook.putBalance(initialBalance);
@@ -326,7 +324,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         if (!accountBook.productLine().isDerivative())
             throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "position mode requires derivative product line");
         UserAccount current = accountBook.user(userId);
-        var currentMode = current == null ? com.surprising.aeron.protocol.CorePositionMode.ONE_WAY : current.positionMode();
+        var currentMode = current == null ? com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY : current.positionMode();
         if (currentMode == command.positionMode()) return false;
         if (accountBook.hasOpenAccountExposure(userId))
             throw new CoreStateRejectedException("POSITION_MODE_SWITCH_BLOCKED", "open positions or orders block position mode update");
@@ -376,7 +374,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
 
     private static boolean lowerCrossLeverage(AccountBook accountBook, CoreLeverageKey key,
             int symbolId, long leveragePpm, AccountPartition lane) {
-        if (key.marginMode() != com.surprising.aeron.protocol.CoreMarginMode.CROSS)
+        if (key.marginMode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS)
             throw new CoreStateRejectedException("LEVERAGE_REPRICE_REQUIRES_CROSS", "cross margin is required");
         CoreInstrument instrument = accountBook.instrument(key.instrumentId());
         Long configured = accountBook.leverage(key);
@@ -390,7 +388,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             while (it.hasNext()) {
                 var order = lane.orders.get(it.nextValue());
                 if (order != null && order.symbolId() == symbolId && order.marginMode() == key.marginMode()
-                        && order.status() == com.surprising.aeron.model.CoreOrderStatus.OPEN)
+                        && order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN)
                     throw new CoreStateRejectedException("LEVERAGE_UPDATE_BLOCKED", "cancel open orders before repricing margin");
             }
         }
@@ -463,7 +461,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                                            AdjustPositionMarginCommand command) {
         Position position = accountBook.position(positionKey);
         if (position == null || position.signedQuantitySteps() == 0
-                || position.marginMode() != com.surprising.aeron.protocol.CoreMarginMode.ISOLATED || position.positionSide() != command.positionSide())
+                || position.marginMode() != com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.ISOLATED || position.positionSide() != command.positionSide())
             throw new CoreStateRejectedException("POSITION_NOT_FOUND", "isolated position does not exist");
         AccountBalance balance = accountBook.balance(userId, position.assetId());
         if (balance == null) throw new IllegalStateException("position margin balance is missing");

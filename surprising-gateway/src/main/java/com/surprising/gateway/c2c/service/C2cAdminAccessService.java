@@ -1,18 +1,17 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
-import com.surprising.gateway.c2c.model.C2cAdminRequest;
+import com.surprising.gateway.c2c.model.C2cModels.C2cAdminRequest;
 
 import com.surprising.gateway.provider.support.Sha256Digests;
-import com.surprising.gateway.provider.auth.model.AdminApprovalResponse;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -71,8 +70,8 @@ public class C2cAdminAccessService {
         // 在原业务事务回滚后记录失败，只留异常类别与正文摘要，不写验证码或收款资料。
         audit.recordRequired(record(administrator,request,body,status,false,failureType));
     }
-    private com.surprising.gateway.provider.auth.model.AdminOperationRecord record(JwtPrincipal principal,C2cAdminRequest request,byte[] body,int status,boolean success,String error) {
-        return new com.surprising.gateway.provider.auth.model.AdminOperationRecord(principal==null?null:principal.userId(),principal==null?null:principal.username(),
+    private com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord record(JwtPrincipal principal,C2cAdminRequest request,byte[] body,int status,boolean success,String error) {
+        return new com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord(principal==null?null:principal.userId(),principal==null?null:principal.username(),
                 principal==null?List.of():principal.roles(),"c2c",request.method(),request.path(),request.query(),null,hash(body),status,
                 null,success,error,request.userAgent(),request.ip(),Instant.now());
     }

@@ -1,6 +1,6 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.instrument.api.model.InstrumentLifecycleDrainEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentLifecycleDrainEvent;
 import com.surprising.instrument.provider.repository.InstrumentLifecycleDrainRepository;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;

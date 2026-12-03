@@ -1,5 +1,6 @@
 package com.surprising.price.settings.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.settings.model.PriceBusinessSettings;
 import com.surprising.price.settings.model.PriceSettingsSnapshot;
 import com.surprising.price.settings.service.PriceBusinessSettingsService;
@@ -102,9 +103,9 @@ public class PriceBusinessSettingsController {
                     case "list" -> value.isArray();
                     default -> false;
                 };
-                if (!valid) throw new IllegalArgumentException(key + " has invalid type");
+                Guards.rejectIf(!valid, key + " has invalid type");
                 if (field.kind().equals("list")) for (var item : value)
-                    if (!item.isString()) throw new IllegalArgumentException(key + " must contain currency codes");
+                    Guards.rejectIf(!item.isString(), key + " must contain currency codes");
             });
             var candidate = json.treeToValue(body, Update.class).settings();
             return settings.save(candidate, version, admin, reason.trim());

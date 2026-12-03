@@ -1,5 +1,6 @@
 package com.surprising.asset.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.asset.repository.AssetConfigurationChangeRepository;
 import com.surprising.asset.repository.AssetNetworkRepository;
@@ -51,12 +52,8 @@ public class AssetConfigurationService {
     public Asset save(AssetRequest request, long operatorId) {
         requireOperator(operatorId);
         requireScale(request.scaleUnits());
-        if (!VALID_ASSET_TYPES.contains(request.assetType())) {
-            throw new IllegalArgumentException("unsupported assetType: " + request.assetType());
-        }
-        if (request.displayDecimals() == null || request.displayDecimals() < 0 || request.displayDecimals() > 18) {
-            throw new IllegalArgumentException("displayDecimals must be between 0 and 18");
-        }
+        Guards.rejectIf(!VALID_ASSET_TYPES.contains(request.assetType()), "unsupported assetType: " + request.assetType());
+        Guards.rejectIf(request.displayDecimals() == null || request.displayDecimals() < 0 || request.displayDecimals() > 18, "displayDecimals must be between 0 and 18");
         if (request.collateralHaircutPpm() == null || request.collateralHaircutPpm() < 0
                 || request.collateralHaircutPpm() > 1_000_000L) {
             throw new IllegalArgumentException("collateralHaircutPpm must be between 0 and 1000000");
@@ -72,9 +69,7 @@ public class AssetConfigurationService {
         if (request.assetId() != null) {
             before = assets.lock(request.assetId()).orElseThrow(() -> new IllegalArgumentException("asset not found"));
             requireRevision(request.revision(), before.revision());
-            if (!before.asset().equals(request.asset()) || before.scaleUnits() != request.scaleUnits()) {
-                throw new IllegalArgumentException("accounting code and scale cannot change for an existing asset");
-            }
+            Guards.rejectIf(!before.asset().equals(request.asset()) || before.scaleUnits() != request.scaleUnits(), "accounting code and scale cannot change for an existing asset");
             if (!request.listed() && networks.list(before.assetId()).stream()
                     .anyMatch(n -> n.depositEnabled() || n.withdrawalEnabled())) {
                 throw new IllegalStateException("disable deposit and withdrawal networks before unlisting the asset");
@@ -97,25 +92,15 @@ public class AssetConfigurationService {
     public Network saveNetwork(int assetId, NetworkRequest request, long operatorId) {
         requireOperator(operatorId);
         Asset asset = assets.lock(assetId).orElseThrow(() -> new IllegalArgumentException("asset not found"));
-        if (!asset.listed() && (request.depositEnabled() || request.withdrawalEnabled())) {
-            throw new IllegalStateException("unlisted asset cannot enable deposit or withdrawal");
-        }
-        if (!asset.depositEnabled() && request.depositEnabled()) {
-            throw new IllegalStateException("asset deposit master switch is disabled");
-        }
-        if (!asset.withdrawalEnabled() && request.withdrawalEnabled()) {
-            throw new IllegalStateException("asset withdrawal master switch is disabled");
-        }
+        Guards.rejectStateIf(!asset.listed() && (request.depositEnabled() || request.withdrawalEnabled()), "unlisted asset cannot enable deposit or withdrawal");
+        Guards.rejectStateIf(!asset.depositEnabled() && request.depositEnabled(), "asset deposit master switch is disabled");
+        Guards.rejectStateIf(!asset.withdrawalEnabled() && request.withdrawalEnabled(), "asset withdrawal master switch is disabled");
         if (request.withdrawPrecision() == null || request.withdrawPrecision() < 0
                 || request.withdrawPrecision() > request.chainDecimals()) {
             throw new IllegalArgumentException("withdrawPrecision must be between 0 and chainDecimals");
         }
-        if (request.unlockConfirmations() == null || request.unlockConfirmations() < request.confirmations()) {
-            throw new IllegalArgumentException("unlockConfirmations must be >= confirmations");
-        }
-        if (request.estimatedArrivalMinutes() == null || request.estimatedArrivalMinutes() < 0) {
-            throw new IllegalArgumentException("estimatedArrivalMinutes must be non-negative");
-        }
+        Guards.rejectIf(request.unlockConfirmations() == null || request.unlockConfirmations() < request.confirmations(), "unlockConfirmations must be >= confirmations");
+        Guards.rejectIf(request.estimatedArrivalMinutes() == null || request.estimatedArrivalMinutes() < 0, "estimatedArrivalMinutes must be non-negative");
         requireRegex(request.addressRegex(), "addressRegex");
         requireRegex(request.memoRegex(), "memoRegex");
         requireAmount(request.minDeposit(), asset.scaleUnits(), request.chainDecimals(), false);
@@ -123,15 +108,11 @@ public class AssetConfigurationService {
         requireAmount(request.withdrawalFee(), asset.scaleUnits(), request.chainDecimals(), true);
         if (request.maxWithdrawal() != null) {
             requireAmount(request.maxWithdrawal(), asset.scaleUnits(), request.chainDecimals(), false);
-            if (request.maxWithdrawal().compareTo(request.minWithdrawal()) < 0) {
-                throw new IllegalArgumentException("maxWithdrawal must be >= minWithdrawal");
-            }
+            Guards.rejectIf(request.maxWithdrawal().compareTo(request.minWithdrawal()) < 0, "maxWithdrawal must be >= minWithdrawal");
         }
         if (request.dailyMaxWithdrawal() != null) {
             requireAmount(request.dailyMaxWithdrawal(), asset.scaleUnits(), request.chainDecimals(), false);
-            if (request.dailyMaxWithdrawal().compareTo(request.minWithdrawal()) < 0) {
-                throw new IllegalArgumentException("dailyMaxWithdrawal must be >= minWithdrawal");
-            }
+            Guards.rejectIf(request.dailyMaxWithdrawal().compareTo(request.minWithdrawal()) < 0, "dailyMaxWithdrawal must be >= minWithdrawal");
             if (request.maxWithdrawal() != null
                     && request.dailyMaxWithdrawal().compareTo(request.maxWithdrawal()) < 0) {
                 throw new IllegalArgumentException("dailyMaxWithdrawal must be >= maxWithdrawal");
@@ -140,9 +121,7 @@ public class AssetConfigurationService {
         if (request.autoAuditMaxAmount() != null) {
             requireAmount(request.autoAuditMaxAmount(), asset.scaleUnits(), request.chainDecimals(), true);
         }
-        if (request.withdrawalFee().compareTo(request.minWithdrawal()) >= 0) {
-            throw new IllegalArgumentException("withdrawal fee must be below minimum withdrawal");
-        }
+        Guards.rejectIf(request.withdrawalFee().compareTo(request.minWithdrawal()) >= 0, "withdrawal fee must be below minimum withdrawal");
         Network before = null;
         if (request.networkId() != null) {
             before = networks.lock(assetId, request.networkId())
@@ -178,23 +157,19 @@ public class AssetConfigurationService {
                 .filter(network -> network.networkCode().equals(chain)
                         && network.enabled() && network.withdrawalEnabled())
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("withdrawal network is disabled for this asset"));
-        if (route.maintenanceMode()) {
-            throw new IllegalArgumentException("withdrawal network is currently under maintenance");
-        }
+        Guards.rejectIf(route.maintenanceMode(), "withdrawal network is currently under maintenance");
         long grossUnits = amountUnits(assetCode, amount);
         BigDecimal gross = new BigDecimal(amount);
-        if (gross.compareTo(route.minWithdrawal()) < 0) throw new IllegalArgumentException("amount is below the minimum withdrawal");
+        Guards.rejectIf(gross.compareTo(route.minWithdrawal()) < 0, "amount is below the minimum withdrawal");
         if (route.maxWithdrawal() != null && gross.compareTo(route.maxWithdrawal()) > 0) {
             throw new IllegalArgumentException("amount exceeds maximum single withdrawal");
         }
-        if (gross.stripTrailingZeros().scale() > route.withdrawPrecision()) {
-            throw new IllegalArgumentException("amount exceeds network withdrawal precision (" + route.withdrawPrecision() + " decimals)");
-        }
+        Guards.rejectIf(gross.stripTrailingZeros().scale() > route.withdrawPrecision(), "amount exceeds network withdrawal precision (" + route.withdrawPrecision() + " decimals)");
         requireAmount(gross, asset.scaleUnits(), route.chainDecimals(), false);
         requireAmount(route.withdrawalFee(), asset.scaleUnits(), route.chainDecimals(), true);
         long feeUnits = route.withdrawalFee().multiply(BigDecimal.valueOf(asset.scaleUnits())).longValueExact();
         long receivedUnits = Math.subtractExact(grossUnits, feeUnits);
-        if (receivedUnits <= 0) throw new IllegalArgumentException("withdrawal amount must exceed the platform fee");
+        Guards.rejectIf(receivedUnits <= 0, "withdrawal amount must exceed the platform fee");
         return new WithdrawalQuote(asset.asset(), chain, gross.stripTrailingZeros().toPlainString(), grossUnits,
                 route.withdrawalFee().stripTrailingZeros().toPlainString(), feeUnits,
                 gross.subtract(route.withdrawalFee()).stripTrailingZeros().toPlainString(), receivedUnits,
@@ -214,7 +189,7 @@ public class AssetConfigurationService {
                 .orElseThrow(() -> new IllegalArgumentException("asset not found"));
         try {
             BigDecimal value = new BigDecimal(amount);
-            if (value.signum() <= 0) throw new IllegalArgumentException("amount must be positive");
+            Guards.rejectIf(value.signum() <= 0, "amount must be positive");
             return value.multiply(BigDecimal.valueOf(asset.scaleUnits())).longValueExact();
         } catch (ArithmeticException | NumberFormatException | NullPointerException ex) {
             throw new IllegalArgumentException("amount is not an exact accounting unit amount", ex);
@@ -226,15 +201,13 @@ public class AssetConfigurationService {
     }
 
     private static void requireScale(long scale) {
-        if (scale <= 0) throw new IllegalArgumentException("invalid accounting scale");
+        Guards.rejectIf(scale <= 0, "invalid accounting scale");
         while (scale > 1 && scale % 10 == 0) scale /= 10;
-        if (scale != 1) throw new IllegalArgumentException("accounting scale must be a power of ten");
+        Guards.rejectIf(scale != 1, "accounting scale must be a power of ten");
     }
 
     private static void requireAmount(BigDecimal value, long scale, int decimals, boolean zeroAllowed) {
-        if (value == null || value.signum() < 0 || (!zeroAllowed && value.signum() == 0)) {
-            throw new IllegalArgumentException("invalid network amount");
-        }
+        Guards.rejectIf(value == null || value.signum() < 0 || (!zeroAllowed && value.signum() == 0), "invalid network amount");
         try {
             value.multiply(BigDecimal.valueOf(scale)).longValueExact();
             value.setScale(decimals, java.math.RoundingMode.UNNECESSARY);
@@ -248,16 +221,14 @@ public class AssetConfigurationService {
     }
 
     private static void requireOperator(long operatorId) {
-        if (operatorId <= 0) throw new IllegalArgumentException("authenticated administrator is required");
+        Guards.rejectIf(operatorId <= 0, "authenticated administrator is required");
     }
 
 
 
     private static void requireRegex(String regex, String field) {
-        if (regex == null || regex.isEmpty()) return;
-        if (regex.length() > 300) {
-            throw new IllegalArgumentException(field + " is too long");
-        }
+        if (Guards.isEmpty(regex)) return;
+        Guards.rejectIf(regex.length() > 300, field + " is too long");
         try {
             Pattern.compile(regex);
         } catch (PatternSyntaxException ex) {

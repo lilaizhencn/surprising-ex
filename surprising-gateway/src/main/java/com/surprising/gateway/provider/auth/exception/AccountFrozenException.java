@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.exception;
 
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 
 /** 账户处于封禁/冻结状态时拒绝登录，携带封禁理由与封禁截止时间。 */
@@ -10,7 +11,7 @@ public final class AccountFrozenException extends IllegalStateException {
 
     public AccountFrozenException(String reason, Instant frozenUntil) {
         super("user is not active");
-        this.reason = reason == null || reason.isBlank() ? null : reason.trim();
+        this.reason = Guards.isBlank(reason) ? null : reason.trim();
         this.frozenUntil = frozenUntil;
     }
 

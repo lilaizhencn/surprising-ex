@@ -1,12 +1,10 @@
 package com.surprising.price.index.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.realtime.api.RealtimeJsonPublisher;
-import org.springframework.beans.factory.ObjectProvider;
 import lombok.extern.slf4j.Slf4j;
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.PricePublishedEvent;
-import com.surprising.price.api.model.QuoteTransport;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
@@ -101,7 +99,7 @@ public class IndexPriceService {
         kafkaTemplate.send(properties.getKafka().getPriceEventsTopic(), instrumentId, PricePublishedEvent.index(event));
         if (realtime != null) {
             realtime.publish(properties.getProductLine(),
-                    com.surprising.aeron.protocol.RealtimeFrame.Kind.INDEX,instrumentId,instrumentId,event.sequence(),event.eventTime(),event);
+                    com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.INDEX,instrumentId,instrumentId,event.sequence(),event.eventTime(),event);
         }
 
     }
@@ -142,16 +140,14 @@ public class IndexPriceService {
     }
 
     private String resolveNodeId(String configured) {
-        if (configured != null && !configured.isBlank()) {
+        if (Guards.hasText(configured)) {
             return configured.trim();
         }
         return "index-" + UUID.randomUUID();
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) {
-            throw new IllegalArgumentException("Invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "Invalid instrumentId: " + instrumentId);
         return instrumentId;
     }
 }

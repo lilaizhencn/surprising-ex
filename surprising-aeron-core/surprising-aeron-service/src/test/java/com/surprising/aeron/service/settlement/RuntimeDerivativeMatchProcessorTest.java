@@ -3,26 +3,16 @@ package com.surprising.aeron.service.settlement;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ReservationKind;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.RuntimeStateParityChecker;
@@ -121,7 +111,7 @@ class RuntimeDerivativeMatchProcessorTest {
         // 当前成交的相反方向对手冷订单。
         CoreOrderState maker = order(12, 8, CoreOrderSide.SELL, 1);
         // 不参与本次成交的用户九十九的初始冷状态。
-        UserAccountSnapshot unrelated = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 99, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+        UserAccountSnapshot unrelated = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 99, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 包含用户、订单、币对及系统账本的操作前冷状态。
         TradingCoreState before = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 1,
                 Map.of(7L, user(7, taker, 100), 8L, user(8, maker, 100), 99L, unrelated),
@@ -319,13 +309,13 @@ class RuntimeDerivativeMatchProcessorTest {
         // 当前成交的相反方向对手冷订单。
         CoreOrderState maker = order(12, 8, CoreOrderSide.BUY, quantity);
         // 测试起点已有的两单位多仓、均价一百且保证金二十的冷持仓。
-        CorePositionState position = new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, 2, 100, 200, 0, 20);
+        CorePositionState position = new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 2, 100, 200, 0, 20);
         // 已有多仓并持有本次主动卖出预留的用户七冷状态。
         UserAccountSnapshot takerUser = new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 7, 1,
                 Map.of("USDT", new AssetBalance("USDT", 800, 20 + takerReservation)),
                 Map.of(11L, new OrderFundsReservation.Snapshot(11, "1",
                         ReservationKind.DERIVATIVE_MARGIN, "USDT", takerReservation, 0, 0, quantity)),
-                Map.of(position.key(), position), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(position.key(), position), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 包含用户、订单、币对及系统账本的操作前冷状态。
         TradingCoreState before = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 1,
                 Map.of(7L, takerUser, 8L, user(8, maker, 300)), Map.of(11L, taker, 12L, maker),
@@ -365,7 +355,7 @@ class RuntimeDerivativeMatchProcessorTest {
                 order.quantitySteps());
         return new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, userId, 1,
                 Map.of("USDT", new AssetBalance("USDT", 800, reservedUnits)),
-                Map.of(order.orderId(), reservation), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(order.orderId(), reservation), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
     }
 
     /**

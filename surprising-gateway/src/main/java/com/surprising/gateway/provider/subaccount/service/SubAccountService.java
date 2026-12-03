@@ -1,13 +1,15 @@
 package com.surprising.gateway.provider.subaccount.service;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductBalanceQueryResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.*;
+
 import com.surprising.account.provider.service.AccountService;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.service.AccountCommandGateway;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.subaccount.model.*;
+import com.surprising.gateway.provider.subaccount.model.SubAccountModels.*;
 import com.surprising.gateway.provider.subaccount.repository.SubAccountRepository;
 import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.gateway.provider.product.GatewayProductServices;
@@ -85,12 +87,8 @@ public class SubAccountService {
      */
     @Transactional
     public SubAccountRecord createSubAccount(long parentUserId, CreateSubAccountRequest request) {
-        if (parentUserId <= 0) {
-            throw new IllegalArgumentException("parentUserId must be positive");
-        }
-        if (request == null || request.subAccountName() == null || request.subAccountName().isBlank()) {
-            throw new IllegalArgumentException("subAccountName is required");
-        }
+        Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
+        Guards.rejectIf(request == null || Guards.isBlank(request.subAccountName()), "subAccountName is required");
 
         // 格式化子账号用户名：sub_<parent>_<name>
         String subUsername = "sub_" + parentUserId + "_" + request.subAccountName().trim().toLowerCase();
@@ -104,7 +102,7 @@ public class SubAccountService {
         String dummyHash = "$2a$10$" + UUID.randomUUID().toString().replace("-", "").substring(0, 22) + "SubAccountP@ss";
         AuthenticatedUser subUser = authPersistenceService.createUser(subUsername, null, dummyHash, now);
 
-        String perms = request.permissions() != null && !request.permissions().isBlank()
+        String perms = Guards.hasText(request.permissions())
                 ? request.permissions()
                 : "TRADE_SPOT,TRADE_CONTRACT";
 
@@ -121,32 +119,22 @@ public class SubAccountService {
      * 查询主账户下的所有子账户列表。
      */
     public List<SubAccountRecord> listSubAccounts(long parentUserId) {
-        if (parentUserId <= 0) {
-            throw new IllegalArgumentException("parentUserId must be positive");
-        }
+        Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
         return subAccountRepository.listByParent(parentUserId);
     }
 
     public List<SubAccountRecord> adminListSubAccounts(Long masterUserId, String status, int limit) {
-        if (masterUserId != null && masterUserId <= 0) {
-            throw new IllegalArgumentException("masterUserId must be positive");
-        }
-        String normalizedStatus = status == null || status.isBlank() ? null : status.trim().toUpperCase(Locale.ROOT);
-        if (normalizedStatus != null && !Set.of("ACTIVE", "FROZEN").contains(normalizedStatus)) {
-            throw new IllegalArgumentException("unsupported sub-account status: " + status);
-        }
+        Guards.rejectIf(masterUserId != null && masterUserId <= 0, "masterUserId must be positive");
+        String normalizedStatus = Guards.isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
+        Guards.rejectIf(normalizedStatus != null && !Set.of("ACTIVE", "FROZEN").contains(normalizedStatus), "unsupported sub-account status: " + status);
         return subAccountRepository.listForAdmin(masterUserId, normalizedStatus, limit);
     }
 
     @Transactional
     public SubAccountRecord adminUpdateStatus(long subUserId, String status) {
-        if (subUserId <= 0) {
-            throw new IllegalArgumentException("subUserId must be positive");
-        }
+        Guards.rejectIf(subUserId <= 0, "subUserId must be positive");
         String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of("ACTIVE", "FROZEN").contains(normalized)) {
-            throw new IllegalArgumentException("status must be ACTIVE or FROZEN");
-        }
+        Guards.rejectIf(!Set.of("ACTIVE", "FROZEN").contains(normalized), "status must be ACTIVE or FROZEN");
         subAccountRepository.findBySubUserId(subUserId)
                 .orElseThrow(() -> new IllegalArgumentException("SubAccount not found: " + subUserId));
         subAccountRepository.updateStatusBySubUserId(subUserId, normalized);
@@ -159,11 +147,9 @@ public class SubAccountService {
      * 主子账户间资产 0 手续费秒级划转。
      */
     public SubAccountTransferResponse transfer(long parentUserId, SubAccountTransferRequest request) {
-        if (parentUserId <= 0) {
-            throw new IllegalArgumentException("parentUserId must be positive");
-        }
+        Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
         if (request == null || request.subUserId() <= 0 || request.amountUnits() <= 0
-                || request.asset() == null || request.asset().isBlank()) {
+                || Guards.isBlank(request.asset())) {
             throw new IllegalArgumentException("valid subUserId, asset, and amountUnits are required");
         }
 
@@ -171,9 +157,7 @@ public class SubAccountService {
         SubAccountRecord relation = subAccountRepository.findRelation(parentUserId, request.subUserId())
                 .orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
 
-        if (!"ACTIVE".equalsIgnoreCase(relation.status())) {
-            throw new IllegalStateException("SubAccount is not active");
-        }
+        Guards.rejectStateIf(!"ACTIVE".equalsIgnoreCase(relation.status()), "SubAccount is not active");
 
         long fromUserId = request.fromParentToSub() ? parentUserId : request.subUserId();
         long toUserId = request.fromParentToSub() ? request.subUserId() : parentUserId;
@@ -240,9 +224,7 @@ public class SubAccountService {
     }
 
     public SubAccountRecord requireOwnedRelation(long parentUserId, long subUserId) {
-        if (parentUserId <= 0 || subUserId <= 0) {
-            throw new IllegalArgumentException("parentUserId and subUserId must be positive");
-        }
+        Guards.rejectIf(parentUserId <= 0 || subUserId <= 0, "parentUserId and subUserId must be positive");
         return subAccountRepository.findRelation(parentUserId, subUserId)
                 .orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
     }
@@ -252,9 +234,7 @@ public class SubAccountService {
     public SubAccountRecord updateStatus(long parentUserId, long subUserId, String status) {
         requireOwnedRelation(parentUserId, subUserId);
         String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of("ACTIVE", "FROZEN").contains(normalized)) {
-            throw new IllegalArgumentException("status must be ACTIVE or FROZEN");
-        }
+        Guards.rejectIf(!Set.of("ACTIVE", "FROZEN").contains(normalized), "status must be ACTIVE or FROZEN");
         subAccountRepository.updateStatus(parentUserId, subUserId, normalized);
         publishUser(subUserId);
         return requireOwnedRelation(parentUserId, subUserId);

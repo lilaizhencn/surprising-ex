@@ -1,26 +1,11 @@
 package com.surprising.trading.api.client;
 
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.AlgoOrderBatchResponse;
-import com.surprising.trading.api.model.AlgoOrderQueryResponse;
-import com.surprising.trading.api.model.AlgoOrderResponse;
-import com.surprising.trading.api.model.CancelAlgoOrderRequest;
-import com.surprising.trading.api.model.CancelOpenAlgoOrdersRequest;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelAllAfterRequest;
-import com.surprising.trading.api.model.CancelAllAfterResponse;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.CancelOpenOrdersRequest;
-import com.surprising.trading.api.model.ClosePositionRequest;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
-import com.surprising.trading.api.model.OrderQueryResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.PlaceAlgoOrderRequest;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.TestOrderResponse;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

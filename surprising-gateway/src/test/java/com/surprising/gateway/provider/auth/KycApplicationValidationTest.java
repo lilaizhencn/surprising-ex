@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.auth;
 
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.KycUpdateRequest;
 import com.surprising.gateway.provider.auth.client.KycProviderRegistry;
 import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
 import com.surprising.gateway.provider.auth.repository.CountryRepository;
@@ -18,7 +16,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
+
 import com.surprising.gateway.provider.service.KycDocumentService;
 
 class KycApplicationValidationTest {

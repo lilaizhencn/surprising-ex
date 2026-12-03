@@ -12,7 +12,7 @@ import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.WireMessageKind;
+import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import com.surprising.aeron.service.order.OrderCommandQueue.IngressWindow;
 import com.surprising.aeron.service.order.OrderCommandQueue.PipelineState;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;

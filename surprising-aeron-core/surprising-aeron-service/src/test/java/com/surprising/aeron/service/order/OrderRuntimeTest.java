@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;

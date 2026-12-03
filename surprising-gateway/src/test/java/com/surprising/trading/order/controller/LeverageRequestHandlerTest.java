@@ -10,8 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.LeverageSettingRequest;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.trading.api.model.GatewayTradingModels.LeverageSettingRequest;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;

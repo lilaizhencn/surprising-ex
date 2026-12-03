@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.interceptor;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
@@ -243,16 +244,16 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         String expectedSecret = properties.getSecurity().getInternalServiceToken();
         if (("trading".equals(route.service()) || "account".equals(route.service()))
                 && !route.admin()
-                && internalToken != null && !internalToken.isBlank()
-                && expectedSecret != null && !expectedSecret.isBlank()
+                && Guards.hasText(internalToken)
+                && Guards.hasText(expectedSecret)
                 && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
                         internalToken, expectedSecret)) {
             return null;
         }
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
         String apiKey = request.getHeader("X-API-Key");
-        if (apiKey != null && !apiKey.isBlank()) {
-            if (authorization != null && !authorization.isBlank()) {
+        if (Guards.hasText(apiKey)) {
+            if (Guards.hasText(authorization)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "choose bearer or API key authentication");
             }
             String requiredScope;
@@ -294,7 +295,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             return;
         }
         String requestedUserId = request.getParameter("userId");
-        if (requestedUserId != null && !requestedUserId.isBlank() && !identity.userId().equals(requestedUserId.trim())) {
+        if (Guards.hasText(requestedUserId) && !identity.userId().equals(requestedUserId.trim())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user");
         }
     }

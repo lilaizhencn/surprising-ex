@@ -1,5 +1,6 @@
 package com.surprising.marketmaker.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
 
 import com.surprising.marketmaker.provider.config.MarketMakerBusinessSettings;
@@ -42,11 +43,11 @@ public class MarketMakerBusinessSettingsController {
         catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }
     }
     private void check(String admin, ProductLine line) {
-        if (admin == null || admin.isBlank()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (Guards.isBlank(admin)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if (line == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "productLine is required");
     }
     private void validate(Update request, String admin) {
-        if (request == null || request.settings() == null || request.expectedVersion() <= 0 || admin == null || admin.isBlank() || request.reason() == null || request.reason().isBlank() || request.reason().length() > 1000)
+        if (request == null || request.settings() == null || request.expectedVersion() <= 0 || Guards.isBlank(admin) || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
             throw new IllegalArgumentException("settings, version, administrator and reason are required");
         var settings = request.settings();
         var violations = validator.validate(settings);
@@ -61,24 +62,21 @@ public class MarketMakerBusinessSettingsController {
             com.surprising.product.api.utils.InstrumentIds.parse(source.getInstrumentId());
             requireUrl(source.getUrl(), false);
             var restParsers = java.util.Set.of("BINANCE_DEPTH", "BINANCE_FUTURES_DEPTH", "OKX_BOOKS", "OKX_BOOKS_FULL", "BYBIT_ORDERBOOK", "BYBIT_V5_ORDERBOOK");
-            if (!restParsers.contains(source.getParser().toUpperCase(java.util.Locale.ROOT)))
-                throw new IllegalArgumentException("unsupported reference parser");
-            if (source.getWebSocketUrl() != null && !source.getWebSocketUrl().isBlank()) {
+            Guards.rejectIf(!restParsers.contains(source.getParser().toUpperCase(java.util.Locale.ROOT)), "unsupported reference parser");
+            if (Guards.hasText(source.getWebSocketUrl())) {
                 var websocketParsers = new java.util.HashSet<>(restParsers);
                 websocketParsers.addAll(java.util.Set.of("BINANCE_DEPTH_STREAM", "BINANCE_PARTIAL_DEPTH_STREAM", "OKX_BOOKS_WS", "OKX_BOOKS_FULL_WS", "BYBIT_ORDERBOOK_WS", "BYBIT_V5_ORDERBOOK_WS"));
-                if (source.getWebSocketParser() == null || !websocketParsers.contains(source.getWebSocketParser().toUpperCase(java.util.Locale.ROOT)))
-                    throw new IllegalArgumentException("unsupported reference websocket parser");
+                Guards.rejectIf(source.getWebSocketParser() == null || !websocketParsers.contains(source.getWebSocketParser().toUpperCase(java.util.Locale.ROOT)), "unsupported reference websocket parser");
             }
-            if (source.getWebSocketUrl() != null && !source.getWebSocketUrl().isBlank()) requireUrl(source.getWebSocketUrl(), true);
-            if (source.getWebSocketSubscribeMessage() != null && !source.getWebSocketSubscribeMessage().isBlank()) {
+            if (Guards.hasText(source.getWebSocketUrl())) requireUrl(source.getWebSocketUrl(), true);
+            if (Guards.hasText(source.getWebSocketSubscribeMessage())) {
                 try { json.readTree(source.getWebSocketSubscribeMessage()); }
                 catch (RuntimeException error) { throw new IllegalArgumentException("reference subscription must be valid JSON"); }
             }
         }
     }
     private static void requireDuration(java.time.Duration value, String name, boolean zeroAllowed) {
-        if (value == null || value.isNegative() || (!zeroAllowed && value.isZero()) || value.compareTo(java.time.Duration.ofHours(1)) > 0)
-            throw new IllegalArgumentException(name + " requires a positive duration at most one hour");
+        Guards.rejectIf(value == null || value.isNegative() || (!zeroAllowed && value.isZero()) || value.compareTo(java.time.Duration.ofHours(1)) > 0, name + " requires a positive duration at most one hour");
     }
     private static void requireUrl(String value, boolean websocket) {
         try {

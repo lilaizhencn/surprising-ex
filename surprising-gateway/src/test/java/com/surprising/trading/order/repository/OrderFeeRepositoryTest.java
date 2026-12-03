@@ -8,7 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.FeeScheduleStatus;
+import com.surprising.trading.api.model.TradingApiModels.FeeScheduleStatus;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Instant;

@@ -1,5 +1,6 @@
 package com.surprising.realtime.provider.option.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.realtime.provider.option.utils.Black76Reference;
 import com.surprising.realtime.provider.option.model.OptionQuote;
 import com.surprising.realtime.provider.option.exception.OptionQuoteException;
@@ -9,7 +10,9 @@ import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.price.api.model.*;
+import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.product.api.*;
 import java.math.BigDecimal;
 import java.time.*;
@@ -32,8 +35,7 @@ public final class OptionQuoteService {
     @Autowired
     public OptionQuoteService(InstrumentSnapshotCache instruments, CandlestickProperties properties) {
         this(instruments, Clock.systemUTC());
-        if (properties.getProductLine() != ProductLine.OPTION)
-            throw new IllegalArgumentException("option market view requires OPTION product");
+        Guards.rejectIf(properties.getProductLine() != ProductLine.OPTION, "option market view requires OPTION product");
     }
 
     public OptionQuoteService(InstrumentSnapshotCache instruments, Clock clock) {

@@ -1,5 +1,7 @@
 package com.surprising.trading.api.model;
 
+
+import com.surprising.trading.api.model.TradingApiModels.*;
 import java.time.Instant;
 
 public record TriggerOrderResponse(

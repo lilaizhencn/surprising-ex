@@ -16,7 +16,7 @@ class TradeProjectionPostgresTest {
         ready(ProductLine.SPOT);
         add(ProductLine.SPOT, 10, 0, 1000, 7, 8);
         add(ProductLine.SPOT, Long.MAX_VALUE, 1, 2000, 7, 7);
-        var fills = new ArrayList<com.surprising.trading.api.model.TradeFillResponse>();
+        var fills = new ArrayList<com.surprising.trading.api.model.TradingApiModels.TradeFillResponse>();
         String cursor = null;
         do {
             var page = fills(ProductLine.SPOT, 7, null, null, null, null, 1, cursor);
@@ -128,12 +128,12 @@ class TradeProjectionPostgresTest {
         var properties=new com.surprising.trading.order.config.TradingOrderProperties();properties.getKafka().setProductLine(line);
         return new com.surprising.trading.order.service.OrderQueryService(properties,null,null,null,repository,null);
     }
-    private com.surprising.trading.api.model.TradeFillQueryResponse fills(ProductLine line,long user,String instrument,
+    private com.surprising.trading.api.model.TradingApiModels.TradeFillQueryResponse fills(ProductLine line,long user,String instrument,
             Long order,Long start,Long end,int limit,String cursor) {
         return new com.surprising.trading.order.controller.TradingController(null, queryService(line), null)
                 .ownFills(user,null,null,instrument,order,start,end,limit,cursor).getBody();
     }
-    private com.surprising.trading.api.model.AdminTradeQueryResponse search(ProductLine line,Long user,String instrument,
+    private com.surprising.trading.api.model.TradingApiModels.AdminTradeQueryResponse search(ProductLine line,Long user,String instrument,
             Long order,int limit,String cursor,String sort) {
         return new com.surprising.trading.order.controller.AdminTradingController(null, queryService(line), null)
                 .trades("1",null,line.name(),user,instrument,order,limit,cursor,sort);

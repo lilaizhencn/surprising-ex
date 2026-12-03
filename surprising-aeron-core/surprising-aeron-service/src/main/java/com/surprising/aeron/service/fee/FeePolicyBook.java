@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.fee;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.CoreFeePolicyState;
+import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;

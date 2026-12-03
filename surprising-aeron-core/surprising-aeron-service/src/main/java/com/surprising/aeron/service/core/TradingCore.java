@@ -14,15 +14,14 @@ import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.WireMessageKind;
+
 import com.surprising.aeron.service.core.command.DirectCommandDispatcher;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
@@ -146,7 +145,7 @@ public final class TradingCore implements AutoCloseable {
         long cachedSequence = Long.MIN_VALUE;
         com.surprising.aeron.service.realtime.TradingRealtimeBoundary.StateCapture realtimeCapture;
         long realtimeSnapshotUser, realtimeSnapshotId, realtimeSnapshotPosition, realtimeSnapshotTimestamp, realtimeSnapshotExportSequence;
-        java.util.concurrent.CompletableFuture<java.util.List<com.surprising.aeron.protocol.CoreBookLevelView>> realtimeBook;
+        java.util.concurrent.CompletableFuture<java.util.List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView>> realtimeBook;
         String realtimeBookSymbol;
         long realtimeBookPosition, realtimeBookTimestamp;
         long terminalTradeCount;
@@ -210,7 +209,7 @@ public final class TradingCore implements AutoCloseable {
 
     public void requestCommitPublication() { commits.publication.request(); }
     public Iterable<Long> activeLiquidationIds() { return bizIndex.liquidations().activeIds(); }
-    public void initializeTriggerScan(com.surprising.aeron.protocol.ApplyMarkPriceCommand command) {
+    public void initializeTriggerScan(com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand command) {
         triggers.initializeTriggerScan(command);
     }
     public java.util.function.BooleanSupplier pendingTriggerScan(String instrumentId, int maxWork) {
@@ -243,8 +242,8 @@ public final class TradingCore implements AutoCloseable {
             CompletedOrderArchive completedOrderArchive,
             OrderBookSnapshot matcherSnapshot,
             long projectionSequence,
-            Map<Long, com.surprising.aeron.model.CoreFeePolicyState> restoredFeePolicies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> restoredPendingTransfers) {
+            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> restoredFeePolicies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> restoredPendingTransfers) {
         this(productLine, appliedCommandCount, commandResults, lastSourceSequences, snapshotState,
                 completedOrderArchive, matcherSnapshot, projectionSequence, restoredFeePolicies,
                 restoredPendingTransfers,
@@ -259,8 +258,8 @@ public final class TradingCore implements AutoCloseable {
             CompletedOrderArchive completedOrderArchive,
             OrderBookSnapshot matcherSnapshot,
             long projectionSequence,
-            Map<Long, com.surprising.aeron.model.CoreFeePolicyState> restoredFeePolicies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> restoredPendingTransfers,
+            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> restoredFeePolicies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> restoredPendingTransfers,
             LaneTopology startupTopology, CoreRuntimeConfiguration configuration) {
         java.util.Objects.requireNonNull(configuration);
         this.productLine = productLine;
@@ -275,7 +274,7 @@ public final class TradingCore implements AutoCloseable {
                 snapshotState, identities, topology, configuration);
         var indexes = accountBook.bizIndex();
         var adapter = matcherSnapshot == null ? new OrderBookEngine(topology, false, configuration)
-                : new OrderBookEngine(snapshotState, snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreOrderStatus.OPEN).toList(),
+                : new OrderBookEngine(snapshotState, snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList(),
                         appliedCommandCount, matcherSnapshot, false, restoredBusinessStateHash, configuration);
         var queue = new OrderCommandQueue(
                 Math.min(configuration.maxPendingMatching(), adapter.topology().matcherWindowSize()),
@@ -313,8 +312,8 @@ public final class TradingCore implements AutoCloseable {
             CompletedOrderArchive completedOrderArchive,
             OrderBookSnapshot matcherSnapshot,
             long projectionSequence,
-            Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers) {
+            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers) {
         return prepareRestore(productLine, appliedCommandCount, commandResults, lastSourceSequences,
                 snapshotState, completedOrderArchive, matcherSnapshot, projectionSequence, feePolicies,
                 pendingTransfers, CoreRuntimeConfiguration.standalone());
@@ -323,8 +322,8 @@ public final class TradingCore implements AutoCloseable {
     public static TradingCore prepareRestore(ProductLine productLine, long appliedCommandCount,
             Map<UUID, StoredResult> commandResults, Map<SourceKey, Long> lastSourceSequences,
             TradingCoreState snapshotState, CompletedOrderArchive completedOrderArchive, OrderBookSnapshot matcherSnapshot,
-            long projectionSequence, Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers,
+            long projectionSequence, Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers,
             CoreRuntimeConfiguration configuration) {
         if (projectionSequence < 0 || appliedCommandCount < 0 || commandResults == null
                 || commandResults.size() > Limits.MAX_IDEMPOTENCY_RESULTS || lastSourceSequences == null
@@ -780,10 +779,10 @@ public final class TradingCore implements AutoCloseable {
     public boolean snapshotHasPendingCommands() {
         return state.factContextActive || directCommand.active() || pendingMatching.inFlight() != 0;
     }
-    public Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies() {
+    public Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies() {
         return accountBook.feePoliciesSnapshot();
     }
-    public Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers() {
+    public Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers() {
         boolean acquired = acquireOwnerLaneAccess("pendingTransfers");
         try {
             return accountBook.pendingTransfersSnapshot();
@@ -826,7 +825,7 @@ public final class TradingCore implements AutoCloseable {
             settlementStatus = accountBook.systemFunds().settlementStatus(event.symbolId());
             var instrument = event.instrument();
             assetId = identities.assetId(productLine.isDerivative() ? instrument.settleAsset()
-                    : command.side() == com.surprising.aeron.protocol.CoreOrderSide.BUY
+                    : command.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
                     ? instrument.quoteAsset() : instrument.baseAsset());
         } catch (RuntimeException | Error failure) {
             accountBook.discardPlaceOrderCheck(event);
@@ -916,7 +915,7 @@ public final class TradingCore implements AutoCloseable {
         long commandIdMsb = parentMsb ^ 0x545249474745524cL;
         long commandIdLsb = parentLsb ^ trigger.triggerOrderId();
         CoreMessageHeader header = CoreMessageHeader.command(CoreMessageType.EXECUTE_TRIGGER_ORDER, commandIdMsb, commandIdLsb,
-                productLine, com.surprising.aeron.protocol.CommandSource.OPERATIONS, trigger.userId(), 0,
+                productLine, com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS, trigger.userId(), 0,
                 trigger.userId(), triggeredAtEpochMillis, 0);
         orderChecks.borrowQueuedMatching(
                 new CoreMessage(header, com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeExecute(
@@ -995,12 +994,12 @@ public final class TradingCore implements AutoCloseable {
     }
 
     public static long canonicalBusinessStateHash(long base,
-            Map<Long, com.surprising.aeron.model.CoreFeePolicyState> policies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> transfers) {
+            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> policies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> transfers) {
         return TradingCoreHashSupport.canonicalBusinessStateHash(base, policies, transfers);
     }
 
-    static long computeTransferHash(Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> transfers) {
+    static long computeTransferHash(Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> transfers) {
         return TradingCoreHashSupport.computeTransferHash(transfers);
     }
 
@@ -1009,7 +1008,7 @@ public final class TradingCore implements AutoCloseable {
                 || type == CoreMessageType.TRANSFER_IN || type == CoreMessageType.COMPLETE_TRANSFER;
     }
 
-    static long computeFeePolicyHash(Map<Long, com.surprising.aeron.model.CoreFeePolicyState> policies) {
+    static long computeFeePolicyHash(Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> policies) {
         return TradingCoreHashSupport.computeFeePolicyHash(policies);
     }
 

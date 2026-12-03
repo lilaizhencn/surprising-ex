@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth;
 
 import com.surprising.gateway.provider.auth.controller.AdminComplianceController;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 
 import com.surprising.trading.api.utils.AdminCursorPage;
@@ -13,10 +13,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.gateway.provider.auth.model.AmlCase;
-import com.surprising.gateway.provider.auth.model.ComplianceUserSummary;
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.RiskTag;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

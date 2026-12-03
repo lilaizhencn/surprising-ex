@@ -9,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.surprising.asset.service.AssetConfigurationService;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
+import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRequest;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;

@@ -1,9 +1,7 @@
 package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.service.order.PendingOrderBatch;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.service.result.ResponseSlotPool;
 import com.surprising.aeron.service.result.ResponseSlotPoolTestAccess;
@@ -65,9 +63,9 @@ class OrderBatchSlotReuseTest {
                                 java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 50_000))),
                         0, 0, 0, -1, 0));
         return new com.surprising.aeron.service.order.Order(id, 7, 1, instrument,
-                com.surprising.aeron.protocol.CoreOrderSide.BUY, 0, false,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 0, false,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC,
                 0, 0, quantity, 0, quantity, false);
     }
 
@@ -82,7 +80,7 @@ class OrderBatchSlotReuseTest {
         batch.addItem(1, 0, 0, new Object());
         // 当前设置状态或准备结果的批内项
         var item = batch.items.getFirst();
-        item.status = com.surprising.aeron.protocol.ResponseStatus.APPLIED;
+        item.status = com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED;
         item.resultCode = com.surprising.aeron.protocol.CoreResultCode.NONE;
         batch.resultOrder(0, null, null);
         batch.prepareResponse();
@@ -121,7 +119,7 @@ class OrderBatchSlotReuseTest {
         batch.addItem(1, 0, 0, new Object());
         batch.addItem(2, 0, 0, new Object());
         for (var /* 当前设置状态或准备结果的批内项 */ item : batch.items) {
-            item.status = com.surprising.aeron.protocol.ResponseStatus.APPLIED;
+            item.status = com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED;
             item.resultCode = com.surprising.aeron.protocol.CoreResultCode.NONE;
         }
         batch.resultOrder(0, null, null);

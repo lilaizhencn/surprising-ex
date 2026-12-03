@@ -1,11 +1,15 @@
 package com.surprising.trading.maintenance.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.maintenance.model.*;
 import com.surprising.trading.maintenance.repository.MaintenanceRepository;
 import com.surprising.trading.maintenance.repository.MaintenanceActionRepository;
 import com.surprising.trading.api.model.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import java.nio.charset.StandardCharsets;
@@ -43,16 +47,14 @@ public class MaintenanceService {
         core.maintenance(request.instrumentId(),0,1);
         return transactions.execute(status -> {
             var task = repository.create(line, admin, request);
-            if (!task.request().equals(request) || !task.adminUserId().equals(admin)) {
-                throw new IllegalArgumentException("requestId was already used for a different operation");
-            }
+            Guards.rejectIf(!task.request().equals(request) || !task.adminUserId().equals(admin), "requestId was already used for a different operation");
             return task;
         });
     }
     public MaintenanceTask get(long id) { return requireTask(id, false); }
     private MaintenanceTask requireTask(long id, boolean lock) {
         var task = repository.get(line, id, lock);
-        if (task == null) throw new IllegalArgumentException("maintenance task not found");
+        Guards.requireNonNull(task, "maintenance task not found");
         return task;
     }
     public List<MaintenanceTask> list(long before) { return repository.list(line,before); }
@@ -61,7 +63,7 @@ public class MaintenanceService {
     public MaintenanceTask retry(long id) {
         return transactions.execute(status -> {
             var task = requireTask(id, true);
-            if (!task.status().equals("BLOCKED")) throw new IllegalArgumentException("only blocked tasks can be retried");
+            Guards.rejectIf(!task.status().equals("BLOCKED"), "only blocked tasks can be retried");
             boolean newRound = task.phase().equals("VERIFY");
             String phase=switch(task.phase()) { case "GATE_REJECTED" -> "GATE"; case "RELEASE_REJECTED" -> "RELEASE"; default -> task.phase(); };
             repository.update(task,"RUNNING",newRound ? "TRIGGERS" : phase,
@@ -78,11 +80,10 @@ public class MaintenanceService {
                 repository.update(task,"RELEASED","GATE_REJECTED",task.cursorUserId(),task.roundNo(),null);
                 return get(id);
             }
-            if (task.request().mode() == MaintenanceCommand.Mode.SETTLEMENT) throw new IllegalArgumentException("fixed-price clearance is irreversible and cannot resume trading");
+            Guards.rejectIf(task.request().mode() == MaintenanceCommand.Mode.SETTLEMENT, "fixed-price clearance is irreversible and cannot resume trading");
             if (!task.status().equals("COMPLETED") && !task.status().equals("BLOCKED")) throw new IllegalArgumentException("wait for completion or a blocked task before releasing maintenance");
-            if (task.phase().equals("GATE")) throw new IllegalArgumentException("retry and reconcile the maintenance gate before releasing it");
-            // Never resume trading while an unknown close command can still execute.
-            if (actionRepository.pendingAction(task) != null) throw new IllegalArgumentException("retry and reconcile the pending command before releasing maintenance");
+            Guards.rejectIf(task.phase().equals("GATE"), "retry and reconcile the maintenance gate before releasing it");// Never resume trading while an unknown close command can still execute.
+            Guards.rejectIf(actionRepository.pendingAction(task) != null, "retry and reconcile the pending command before releasing maintenance");
             repository.update(task,"RUNNING","RELEASE",task.cursorUserId(),task.roundNo(),null);
             return get(id);
         });
@@ -156,7 +157,7 @@ public class MaintenanceService {
             case "SETTLE" -> {
                 var progress = core.settlementProgress(instrumentId);
                 if (progress.settlementId() == task.taskId() && progress.complete()) { repository.phase(task,"VERIFY"); return; }
-                if (progress.settlementId() != 0 && progress.settlementId() != task.taskId() && !progress.complete()) throw new IllegalStateException("another settlement is in progress");
+                Guards.rejectStateIf(progress.settlementId() != 0 && progress.settlementId() != task.taskId() && !progress.complete(), "another settlement is in progress");
                 var page = core.maintenance(instrumentId,0,1);
                 var command = new SettleInstrumentCommand(task.taskId(), instrumentId, task.priceTicks(),
                         progress.settlementId() == task.taskId() ? progress.nextCursorUserId() : 0, 16,
@@ -252,7 +253,7 @@ public class MaintenanceService {
         }
         if (task.request().mode() == MaintenanceCommand.Mode.SETTLEMENT) {
             var progress = core.settlementProgress(task.request().instrumentId());
-            if (!progress.complete() || progress.settlementId() != task.taskId()) throw new IllegalStateException("Core settlement is not complete");
+            Guards.rejectStateIf(!progress.complete() || progress.settlementId() != task.taskId(), "Core settlement is not complete");
             core.command(CoreMessageType.UPDATE_INSTRUMENT_MAINTENANCE,stable(task,"closed"),0,
                     CoreMaintenanceCodec.encodeCommand(new CoreMaintenanceCodec.Command(task.request().instrumentId(),task.taskId(),
                             new CoreInstrumentMaintenance(task.taskId(),CoreInstrumentMaintenance.Mode.CLOSED,task.priceTicks()))));

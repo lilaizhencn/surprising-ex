@@ -26,8 +26,8 @@ public final class SectionedCoreSnapshotWriter {
             long clusterTimestamp,
             long clusterPosition,
             com.surprising.aeron.service.snapshot.state.TradingCoreState snapshotState,
-            Map<Long, com.surprising.aeron.model.CoreFeePolicyState> feePolicies,
-            Map<Long, com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers,
+            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
+            Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers,
             long businessStateHash) {
         if (!state.pendingMatching().isEmpty()) {
             throw new IllegalStateException("pending matcher continuations cannot be snapshotted");

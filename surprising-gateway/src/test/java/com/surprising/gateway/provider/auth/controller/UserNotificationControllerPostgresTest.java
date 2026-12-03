@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.UserNotificationRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.UserNotificationService;
@@ -60,7 +60,7 @@ class UserNotificationControllerPostgresTest {
         var auth=mock(AuthService.class);
         when(auth.authenticateBearer("Bearer user")).thenReturn(new JwtPrincipal(42,"user","NORMAL",List.of("USER"),Instant.now().plusSeconds(60)));
         when(auth.authenticateBearer("Bearer bad")).thenThrow(new IllegalArgumentException("bad bearer"));
-        mvc=MockMvcBuilders.standaloneSetup(new UserNotificationController(auth,context.getBean(UserNotificationService.class)))
+        mvc=MockMvcBuilders.standaloneSetup(new UserNotificationController(context.getBean(UserNotificationService.class)))
                 .setCustomArgumentResolvers(new com.surprising.gateway.provider.config.CurrentUserArgumentResolver(auth))
                 .build();
     }

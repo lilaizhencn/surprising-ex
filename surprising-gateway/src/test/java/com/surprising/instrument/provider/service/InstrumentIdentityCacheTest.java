@@ -7,11 +7,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surprising.instrument.api.InstrumentEventKeys;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.InstrumentEvent;
-import com.surprising.instrument.api.model.InstrumentEventType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
+
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;

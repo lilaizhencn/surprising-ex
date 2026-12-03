@@ -1,14 +1,14 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.extern.slf4j.Slf4j;
 
-import com.surprising.aeron.protocol.CoreCancelAllAfterStatus;
-import com.surprising.aeron.protocol.CoreCancelAllAfterView;
-import com.surprising.trading.api.model.CancelAllAfterRequest;
-import com.surprising.trading.api.model.CancelAllAfterResponse;
-import com.surprising.trading.api.model.CancelOpenTriggerOrdersRequest;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.TriggerOrderBatchResponse;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
 import java.util.Locale;
@@ -37,18 +37,10 @@ public class CancelAllAfterService {
     }
 
     public CancelAllAfterResponse set(CancelAllAfterRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("cancel all after request is required");
-        }
-        if (request.userId() <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        if (request.countdownMs() == null) {
-            throw new IllegalArgumentException("countdownMs is required");
-        }
-        if (request.countdownMs() < 0 || request.countdownMs() > MAX_COUNTDOWN_MS) {
-            throw new IllegalArgumentException("countdownMs must be in [0, 120000]");
-        }
+        Guards.requireNonNull(request, "cancel all after request is required");
+        Guards.rejectIf(request.userId() <= 0, "userId must be positive");
+        Guards.requireNonNull(request.countdownMs(), "countdownMs is required");
+        Guards.rejectIf(request.countdownMs() < 0 || request.countdownMs() > MAX_COUNTDOWN_MS, "countdownMs must be in [0, 120000]");
 
         String symbolScope = normalizeSymbolScope(request.instrumentId());
         Instant now = Instant.now();
@@ -101,13 +93,11 @@ public class CancelAllAfterService {
     }
 
     private static String normalizeSymbolScope(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
+        if (Guards.isBlank(instrumentId)) {
             return "*";
         }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("instrumentId format is invalid");
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "instrumentId format is invalid");
         return normalized;
     }
 

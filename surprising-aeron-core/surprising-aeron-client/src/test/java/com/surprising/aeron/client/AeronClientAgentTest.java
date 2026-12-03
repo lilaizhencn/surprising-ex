@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
 import java.time.Duration;
@@ -334,9 +334,9 @@ class AeronClientAgentTest {
             CoreMessage message = new CoreMessage(
                     com.surprising.aeron.protocol.CoreMessageHeader.command(
                             CoreMessageType.ADJUST_BALANCE, UUID.randomUUID(), ProductLine.SPOT,
-                            com.surprising.aeron.protocol.CommandSource.OPERATIONS,
+                            com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,
                             0x4558504f52544552L, 17, 0, 1, 19),
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 17)));
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 17)));
 
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> pool.submitPrepared(message))
                     .isInstanceOf(CoreCommandOutcome.NotAcceptedException.class);
@@ -650,7 +650,7 @@ class AeronClientAgentTest {
         return new CoreMessage(
                 com.surprising.aeron.protocol.CoreMessageHeader.query(
                         CoreMessageType.STATE_HASH_QUERY, UUID.randomUUID(), ProductLine.SPOT,
-                        com.surprising.aeron.protocol.CommandSource.OPERATIONS,
+                        com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.OPERATIONS,
                         0x4558504f52544552L, 0, 0, 1, correlationId),
                 new byte[0]);
     }

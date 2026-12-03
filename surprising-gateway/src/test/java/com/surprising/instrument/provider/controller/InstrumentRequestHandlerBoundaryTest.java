@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.instrument.provider.exception.InstrumentOperationException;
-import com.surprising.instrument.provider.model.InstrumentPageQuery;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
 import com.surprising.product.api.ProductLine;
 import java.net.URI;
@@ -33,9 +33,9 @@ class InstrumentRequestHandlerBoundaryTest {
         when(request.quoteAssetId()).thenReturn(1);
         when(request.settleAssetId()).thenReturn(1);
         when(request.contractValueAssetId()).thenReturn(1);
-        when(request.status()).thenReturn(com.surprising.instrument.api.model.InstrumentStatus.TRADING);
-        when(request.instrumentType()).thenReturn(com.surprising.instrument.api.model.InstrumentType.SPOT);
-        when(request.contractType()).thenReturn(com.surprising.instrument.api.model.ContractType.SPOT);
+        when(request.status()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.TRADING);
+        when(request.instrumentType()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.InstrumentType.SPOT);
+        when(request.contractType()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT);
         when(request.supportedOrderTypes()).thenReturn(java.util.List.of("LIMIT"));
         when(request.supportedTimeInForce()).thenReturn(java.util.List.of("GTC"));
         when(service.edit(request, "1", "edit", 2)).thenThrow(new InstrumentOperationException(

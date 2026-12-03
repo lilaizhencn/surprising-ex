@@ -1,27 +1,26 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.aeron.protocol.export.CommittedPortfolioSnapshot;
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot;
 import com.surprising.jpa.JpaSqlOperations;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.ObjectMapper;
 
-/** 仅访问core_portfolio_equity；同一截止时刻的所有用户权益由Service事务统一发布。 */
+/** 仅访问portfolio_equities；同一截止时刻的所有用户权益由Service事务统一发布。 */
 @Repository
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class PortfolioEquityRepository {
+
     private final JpaSqlOperations jdbc;
-    private final tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
+    private final ObjectMapper json = new ObjectMapper();
 
-    public PortfolioEquityRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public PortfolioEquityRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
-    public void persist(CommittedPortfolioSnapshot snapshot) {
-        jdbc.batchUpdate("""
-                INSERT INTO portfolio_equities VALUES (?,?,?,?,?::jsonb)
-                """, snapshot.users().entrySet(), 256, (s, entry) -> {
-            s.setString(1, snapshot.productLine().name()); s.setLong(2, snapshot.asOfEpochMillis());
-            s.setLong(3, entry.getKey()); s.setBoolean(4, entry.getValue().complete());
-            s.setString(5, json.writeValueAsString(entry.getValue().netAssetUnits()));
+    public void persist(CommittedPortfolioSnapshot s) {
+        jdbc.batchUpdate("INSERT INTO portfolio_equities VALUES (?,?,?,?,?::jsonb)", s.users().entrySet(), 256, (ps, e) -> {
+            ps.setString(1, s.productLine().name()); ps.setLong(2, s.asOfEpochMillis());
+            ps.setLong(3, e.getKey()); ps.setBoolean(4, e.getValue().complete());
+            ps.setString(5, json.writeValueAsString(e.getValue().netAssetUnits()));
         });
     }
 }

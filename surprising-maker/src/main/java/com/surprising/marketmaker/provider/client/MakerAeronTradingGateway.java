@@ -1,5 +1,6 @@
 package com.surprising.marketmaker.provider.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.client.SurprisingAeronClient;
@@ -7,52 +8,29 @@ import com.surprising.aeron.protocol.AmendOrderBatchCommand;
 import com.surprising.aeron.protocol.AmendOrderCommand;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CoreBookLevelView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
-import com.surprising.aeron.protocol.CoreCommandResultView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOpenOrdersQuery;
-import com.surprising.aeron.protocol.CoreOpenOrdersView;
-import com.surprising.aeron.protocol.CoreOrderBatchResult;
-import com.surprising.aeron.protocol.CoreOrderBookQuery;
-import com.surprising.aeron.protocol.CoreOrderBookView;
-import com.surprising.aeron.protocol.CoreOrderSide;
+
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.CoreUserStateView;
+
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AmendOrderBatchItemResponse;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.AmendOrderResponse;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderBatchItemResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import io.aeron.CommonContext;
 import io.aeron.driver.MediaDriver;
 import jakarta.annotation.PreDestroy;
@@ -123,9 +101,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         AeronClientPool pool = requirePool(productLine);
         byte[] payload = CoreStateQueryCodec.encodeOrderBookQuery(new CoreOrderBookQuery(instrumentId, depth));
         CoreResponse response = pool.query(CoreMessageType.BOOK_STATE_QUERY, UUID.randomUUID(), 0L, payload);
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("Aeron orderbook query failed: " + response.resultCode());
-        }
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron orderbook query failed: " + response.resultCode());
         CoreOrderBookView view = CoreStateQueryCodec.decodeOrderBookView(response.data());
         List<OrderBookLevel> bids = new ArrayList<>();
         List<OrderBookLevel> asks = new ArrayList<>();
@@ -150,9 +126,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) {
             return List.of();
         }
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("Aeron open orders query failed: " + response.resultCode());
-        }
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron open orders query failed: " + response.resultCode());
         CoreOpenOrdersView view = CoreStateQueryCodec.decodeOpenOrders(response.data());
         return view.orders().stream().map(MakerAeronTradingGateway::toOrderResponse).toList();
     }
@@ -163,9 +137,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) {
             return null;
         }
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("Aeron user state query failed: " + response.resultCode());
-        }
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Aeron user state query failed: " + response.resultCode());
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
 
@@ -281,9 +253,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
 
     private AeronClientPool requirePool(ProductLine productLine) {
         AeronClientPool pool = poolFor(productLine);
-        if (pool == null) {
-            throw new IllegalStateException("Aeron direct pool unavailable for " + productLine);
-        }
+        Guards.rejectStateIf(pool == null, "Aeron direct pool unavailable for " + productLine);
         return pool;
     }
 
@@ -421,7 +391,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     }
 
     private static List<String> parseHostnames(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
+        if (Guards.isBlank(raw)) return List.of();
         return java.util.Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())

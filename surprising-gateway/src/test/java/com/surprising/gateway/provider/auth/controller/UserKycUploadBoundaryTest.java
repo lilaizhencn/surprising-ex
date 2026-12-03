@@ -5,8 +5,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.KycDocument;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.repository.KycDocumentRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
@@ -93,7 +93,7 @@ class UserKycUploadBoundaryTest {
                 .thenThrow(failure);
         var service=new KycDocumentService(repository,storage,properties,new ObjectMapper(), org.mockito.Mockito.mock(com.surprising.gateway.provider.service.GatewayRequestLimits.class), org.mockito.Mockito.mock(com.surprising.gateway.provider.service.UploadContentScanner.class));
         byte[] bytes="%PDF-1.7".getBytes();
-        var upload=new com.surprising.gateway.provider.model.KycDocumentUpload("PASSPORT",bytes,"application/pdf","document.pdf",".pdf");
+        var upload=new com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload("PASSPORT",bytes,"application/pdf","document.pdf",".pdf");
         assertThatThrownBy(()->service.upload(7L,upload)).isSameAs(failure);
         var order=inOrder(storage,repository);
         order.verify(storage).store(anyString(),eq(bytes),eq("application/pdf"));

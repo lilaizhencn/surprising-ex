@@ -1,5 +1,6 @@
 package com.surprising.realtime.api;
 
+import com.surprising.trading.api.utils.Guards;
 /** Lexicographic order preserves all 64-bit log positions; Lua numbers cannot. */
 public final class RealtimeVersion {
     private RealtimeVersion() {}
@@ -10,8 +11,7 @@ public final class RealtimeVersion {
 
     /** Redis compares fixed-width ASCII versions; encode directly without Formatter/boxing. */
     static byte[] bytes(long sequence, int ordinal) {
-        if (sequence < 0 || ordinal < 0)
-            throw new IllegalArgumentException("negative realtime version");
+        Guards.rejectIf(sequence < 0 || ordinal < 0, "negative realtime version");
         byte[] value = new byte[30];
         java.util.Arrays.fill(value, (byte) '0');
         value[19] = ':';

@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.notification.service;
 
-import com.surprising.gateway.provider.notification.model.PushOutboxItem;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.notification.model.NotificationModels.PushOutboxItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,9 +17,7 @@ public class LoggingMockPushSender implements PushSender {
 
     @Override
     public void send(PushOutboxItem item) throws Exception {
-        if (item.deviceToken() == null || item.deviceToken().isBlank()) {
-            throw new IllegalArgumentException("invalid device token");
-        }
+        Guards.requireNonBlank(item.deviceToken(), "invalid device token");
         log.info("[PUSH NOTIFICATION DISPATCHED] platform={}, userId={}, token={}, category={}, title={}, route={}, routeParams={}",
                 item.platform(), item.userId(), maskToken(item.deviceToken()), item.category(), item.title(), item.route(), item.routeParams());
     }

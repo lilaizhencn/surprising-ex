@@ -2,11 +2,11 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreAlgoOrderState;
-import com.surprising.aeron.model.CoreCancelAllAfterKey;
-import com.surprising.aeron.model.CoreCancelAllAfterState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
-import com.surprising.aeron.protocol.CoreCancelAllAfterCommand;
-import com.surprising.aeron.protocol.CoreCancelAllAfterStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import java.util.ArrayList;
 import java.util.List;

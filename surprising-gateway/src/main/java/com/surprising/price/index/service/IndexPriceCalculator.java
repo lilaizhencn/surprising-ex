@@ -1,9 +1,8 @@
 package com.surprising.price.index.service;
 
-import com.surprising.price.api.model.IndexComponentSnapshot;
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
 import java.math.BigDecimal;
@@ -81,7 +80,7 @@ public class IndexPriceCalculator {
                 optionReference(freshnessChecked, weightedComponents));
     }
 
-    private com.surprising.price.api.model.OptionPriceReference optionReference(
+    private com.surprising.price.api.model.PriceApiModels.OptionPriceReference optionReference(
             List<SourceQuote> quotes, List<IndexComponentSnapshot> components) {
         if (properties.getProductLine() != com.surprising.product.api.ProductLine.OPTION) return null;
         BigDecimal premium = BigDecimal.ZERO, forward = BigDecimal.ZERO;
@@ -90,13 +89,12 @@ public class IndexPriceCalculator {
             var component = components.get(i);
             if (component.status() != SourceStatus.HEALTHY) continue;
             var reference = quotes.get(i).optionReference();
-            if (reference == null || expiry != null && !expiry.equals(reference.expiryTime()))
-                throw new IllegalArgumentException("all valid option sources must provide prices for the same expiry");
+            Guards.rejectIf(reference == null || expiry != null && !expiry.equals(reference.expiryTime()), "all valid option sources must provide prices for the same expiry");
             expiry = reference.expiryTime();
             premium = premium.add(reference.premiumPrice().multiply(component.effectiveWeight()));
             forward = forward.add(reference.sameExpiryForwardPrice().multiply(component.effectiveWeight()));
         }
-        return new com.surprising.price.api.model.OptionPriceReference(premium, forward, expiry);
+        return new com.surprising.price.api.model.PriceApiModels.OptionPriceReference(premium, forward, expiry);
     }
 
     private SourceQuote optionOutlierAware(SourceQuote quote, BigDecimal premiumMedian, BigDecimal forwardMedian) {

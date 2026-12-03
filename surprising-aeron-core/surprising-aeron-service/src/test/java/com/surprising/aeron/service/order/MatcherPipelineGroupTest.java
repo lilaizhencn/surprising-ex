@@ -5,11 +5,9 @@ import com.surprising.product.api.ProductLine;
 
 import com.surprising.aeron.service.core.DirectMatcherTestInputs;
 
-
 import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.matcher.OrderBookEngine;
 import com.surprising.aeron.service.matcher.OrderBookRouter;
 import java.util.ArrayList;

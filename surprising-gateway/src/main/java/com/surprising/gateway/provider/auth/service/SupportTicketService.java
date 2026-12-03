@@ -1,25 +1,12 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.AmlCase;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.RiskTag;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.TicketMutation;
-import com.surprising.gateway.provider.exception.SupportUnauthorizedException;
-import com.surprising.gateway.provider.exception.SupportForbiddenException;
-import com.surprising.gateway.provider.exception.SupportTicketNotFoundException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
 import com.surprising.gateway.provider.auth.repository.SupportTicketNoteRepository;
 import com.surprising.gateway.provider.auth.repository.SupportTicketRepository;
 
-import com.surprising.gateway.provider.auth.model.CursorPage;
-import com.surprising.gateway.provider.auth.model.SupportTicket;
-import com.surprising.gateway.provider.auth.model.SupportTicketNote;
-import com.surprising.gateway.provider.auth.model.SupportComplianceSummary;
-import com.surprising.gateway.provider.auth.model.SupportOverview;
-import com.surprising.gateway.provider.auth.model.SupportUserSummary;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;

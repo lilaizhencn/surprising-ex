@@ -1,12 +1,11 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cAdminRequest;
-
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 
 import java.util.*;
 import com.surprising.gateway.c2c.model.C2cChatViews;
-import com.surprising.gateway.c2c.model.C2cAttachmentContent;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

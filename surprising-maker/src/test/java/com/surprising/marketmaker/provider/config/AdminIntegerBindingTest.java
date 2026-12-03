@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surprising.marketmaker.provider.controller.MarketMakerBusinessSettingsController;
-import com.surprising.marketmaker.provider.model.MarketMakerStrategyDefinition;
+import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

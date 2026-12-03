@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.auth.model.CreatedAtPageQuery;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.CreatedAtPageQuery;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.Locale;
 
@@ -9,10 +10,8 @@ public final class AuditLogRequestBinding {
     private AuditLogRequestBinding() {}
 
     public static CreatedAtPageQuery page(int limit, String cursor, String sort) {
-        String token = sort == null || sort.isBlank() ? "createdAt.desc" : sort.trim();
-        if (!token.equals("createdAt.asc") && !token.equals("createdAt.desc")) {
-            throw new IllegalArgumentException("unsupported sort: " + sort);
-        }
+        String token = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
+        Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), "unsupported sort: " + sort);
         try {
             return new CreatedAtPageQuery(AdminCursorPage.limit(limit,500),
                     AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
@@ -22,14 +21,14 @@ public final class AuditLogRequestBinding {
     }
 
     public static String result(String value) {
-        return value == null || value.isBlank() ? null : value.trim().toUpperCase();
+        return Guards.isBlank(value) ? null : value.trim().toUpperCase();
     }
 
     public static String service(String value) {
-        return value == null || value.isBlank() ? null : value.trim().toLowerCase(Locale.ROOT);
+        return Guards.isBlank(value) ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
     public static String method(String value) {
-        return value == null || value.isBlank() ? null : value.trim().toUpperCase(Locale.ROOT);
+        return Guards.isBlank(value) ? null : value.trim().toUpperCase(Locale.ROOT);
     }
 }

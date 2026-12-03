@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreSettlementProgressView;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
 import com.surprising.aeron.service.order.CoreTestCompletion;

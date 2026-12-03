@@ -3,20 +3,17 @@ package com.surprising.marketmaker.provider.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookLevel;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
-import com.surprising.marketmaker.provider.model.QuotePlan;
-import com.surprising.price.api.model.MarkPriceResponse;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -452,9 +449,9 @@ class QuotePlannerTest {
         trade.setMinQuantitySteps(1L);
         trade.setMaxQuantitySteps(100L);
         var prints = List.of(
-                new com.surprising.marketmaker.provider.model.ExternalTrade("t1", OrderSide.BUY, 50_010L, 5L,
+                new com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade("t1", OrderSide.BUY, 50_010L, 5L,
                         Instant.parse("2026-01-01T00:00:00Z")),
-                new com.surprising.marketmaker.provider.model.ExternalTrade("t2", OrderSide.SELL, 49_990L, 5L,
+                new com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade("t2", OrderSide.SELL, 49_990L, 5L,
                         Instant.parse("2026-01-01T00:00:00Z")));
 
         var orders = MakerSimulatedTradeSupport.externalPrintOrders(trade, strategy, "1", 104L,

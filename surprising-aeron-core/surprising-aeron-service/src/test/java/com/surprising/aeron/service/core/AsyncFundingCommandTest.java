@@ -1,8 +1,9 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.order.CoreTestCompletion;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -191,7 +192,7 @@ class AsyncFundingCommandTest {
                         var cold = state.tradingState();
                         var risk = cold.riskState();
                         var noMark = new com.surprising.aeron.service.snapshot.state.TradingCoreState(line, cold.revision(),
-                                cold.users(), cold.orders(), cold.instruments(), new com.surprising.aeron.model.CoreRiskState(
+                                cold.users(), cold.orders(), cold.instruments(), new com.surprising.aeron.model.CoreStateModels.CoreRiskState(
                                         java.util.Map.of(), risk.snapshots(), risk.liquidations(), risk.scans(),
                                         risk.nextLiquidationId(), risk.scanControl(), risk.marketRevision()),
                                 cold.treasuryState(), cold.leverages(), cold.algoOrders(), cold.cancelAllAfterTimers(),

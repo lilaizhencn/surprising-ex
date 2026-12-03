@@ -9,7 +9,7 @@ import com.surprising.realtime.provider.option.controller.OptionQuoteController;
 import com.surprising.realtime.provider.option.exception.OptionQuoteException;
 import com.surprising.realtime.provider.option.model.OptionQuote;
 import com.surprising.realtime.provider.option.service.OptionQuoteService;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.OptionType;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.Instant;

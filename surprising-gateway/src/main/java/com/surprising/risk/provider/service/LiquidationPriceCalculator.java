@@ -1,11 +1,11 @@
 package com.surprising.risk.provider.service;
 
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreRiskSnapshotView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.math.PerpetualContractMath;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.RiskLimitBracket;
+import com.surprising.instrument.api.model.InstrumentApiModels.RiskLimitBracket;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 
@@ -25,7 +25,7 @@ final class LiquidationPriceCalculator {
         InstrumentResponse instrument = instruments.current(productLine, id).orElse(null);
         Long scale = instruments.scale(productLine, position.settleAsset()).orElse(null);
         if (instrument == null || scale == null || scale <= 0 || instrument.contractType().isOption()
-                || instrument.contractType() == com.surprising.instrument.api.model.ContractType.SPOT) return null;
+                || instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT) return null;
         long otherMaintenance = 0;
         if (position.marginMode() == CoreMarginMode.CROSS) {
             for (CoreRiskSnapshotView other : accountPositions) {

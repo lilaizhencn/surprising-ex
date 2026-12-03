@@ -1,5 +1,6 @@
 package com.surprising.account.provider.exception;
 
+import com.surprising.trading.api.utils.Guards;
 public final class AccountCommandRejectedException extends IllegalStateException {
 
     private final String errorCode;
@@ -11,9 +12,7 @@ public final class AccountCommandRejectedException extends IllegalStateException
 
     public AccountCommandRejectedException(String errorCode, String message, String resultPayload) {
         super(message);
-        if (errorCode == null || errorCode.isBlank()) {
-            throw new IllegalArgumentException("errorCode is required");
-        }
+        Guards.requireNonBlank(errorCode, "errorCode is required");
         this.errorCode = errorCode;
         this.resultPayload = resultPayload;
     }

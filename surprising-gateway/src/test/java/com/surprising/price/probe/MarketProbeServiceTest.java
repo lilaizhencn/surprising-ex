@@ -5,12 +5,8 @@ import com.surprising.price.probe.service.MarketProbeService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import com.surprising.price.api.model.IndexComponentSnapshot;
-import com.surprising.price.api.model.IndexPriceResponse;
-import com.surprising.price.api.model.MarkPriceResponse;
-import com.surprising.price.api.model.PriceStatus;
-import com.surprising.price.api.model.QuoteTransport;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.client.ExternalSpotWebSocketManager;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;

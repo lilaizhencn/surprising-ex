@@ -1,25 +1,9 @@
 package com.surprising.account.provider.controller;
 
-import com.surprising.account.api.model.AccountLedgerQueryResponse;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.AdminBalanceAdjustmentQueryResponse;
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
-import com.surprising.account.api.model.BalanceQueryResponse;
-import com.surprising.account.api.model.BalanceResponse;
-import com.surprising.account.api.model.PositionMarginAdjustmentRequest;
-import com.surprising.account.api.model.PositionMarginAdjustmentResponse;
-import com.surprising.account.api.model.PositionMarginResponse;
-import com.surprising.account.api.model.PositionModeResponse;
-import com.surprising.account.api.model.PositionModeUpdateRequest;
-import com.surprising.account.api.model.PositionQueryResponse;
-import com.surprising.account.api.model.PositionResponse;
-import com.surprising.account.api.model.ProductBalanceAdjustmentRequest;
-import com.surprising.account.api.model.ProductBalanceQueryResponse;
-import com.surprising.account.api.model.ProductBalanceResponse;
-import com.surprising.account.api.model.ProductLedgerQueryResponse;
-import com.surprising.account.api.model.ProductTransferRecordQueryResponse;
-import com.surprising.account.api.model.ProductTransferRequest;
-import com.surprising.account.api.model.ProductTransferResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+import com.surprising.account.api.model.AccountApiModels.*;
+
 import com.surprising.account.provider.exception.AccountCommandTimeoutException;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.account.provider.service.AccountQueryService;
@@ -387,8 +371,8 @@ public class AccountController {
     }
 
     private static ProductLine productLine(String queryValue, String headerValue) {
-        String value = queryValue == null || queryValue.isBlank() ? headerValue : queryValue;
-        if (value == null || value.isBlank()) {
+        String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
+        if (Guards.isBlank(value)) {
             return null;
         }
         return ProductLine.requireExternalCode(value);

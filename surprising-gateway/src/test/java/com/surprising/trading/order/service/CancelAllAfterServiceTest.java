@@ -6,12 +6,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.trading.api.model.CancelAllAfterRequest;
-import com.surprising.aeron.protocol.CoreCancelAllAfterStatus;
-import com.surprising.aeron.protocol.CoreCancelAllAfterView;
-import com.surprising.trading.api.model.CancelOpenTriggerOrdersRequest;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.TriggerOrderBatchResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
 import java.util.List;

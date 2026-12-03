@@ -2,7 +2,7 @@ package com.surprising.price.index.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.price.api.model.QuoteTransport;
+import com.surprising.price.api.model.PriceApiModels.QuoteTransport;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
 import java.math.BigDecimal;

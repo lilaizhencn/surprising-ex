@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
-import com.surprising.aeron.model.CoreFeePolicyState;
+import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
 import com.surprising.aeron.protocol.ProtocolException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

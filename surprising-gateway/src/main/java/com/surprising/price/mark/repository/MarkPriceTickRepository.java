@@ -1,15 +1,16 @@
 package com.surprising.price.mark.repository;
 
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPriceResponse;
-import com.surprising.price.api.model.PriceStatus;
-import com.surprising.price.mark.model.MarkPriceAuditRecord;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.price.api.model.PriceApiModels.*;
+
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceAuditRecord;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code price_mark_ticks} 表。 */
@@ -24,8 +25,7 @@ public class MarkPriceTickRepository {
                 basis_average, basis_window_seconds, clamp_low, clamp_high, status, event_time, published_at,
                 calculation_inputs
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
-            ON CONFLICT DO NOTHING
-            """;
+            ON CONFLICT DO NOTHING""";
 
     private final JpaSqlOperations jdbcTemplate;
 
@@ -34,38 +34,36 @@ public class MarkPriceTickRepository {
     }
 
     public void saveBatch(List<MarkPriceAuditRecord> records) {
-        if (records == null || records.isEmpty()) {
-            return;
-        }
+        if (Guards.isEmpty(records)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
             @Override
-            public void setValues(PreparedStatement statement, int index) throws java.sql.SQLException {
-                MarkPriceAuditRecord record = records.get(index);
-                MarkPriceEvent event = record.event().result();
-                statement.setString(1, event.productLine().name());
-                statement.setString(2, event.instrumentId());
-                statement.setLong(3, event.instrumentChangeId());
-                statement.setLong(4, event.sequence());
-                statement.setBigDecimal(5, event.markPrice());
-                statement.setLong(6, event.markPriceUnits());
-                statement.setLong(7, event.markPriceTicks());
-                statement.setBigDecimal(8, event.indexPrice());
-                statement.setBigDecimal(9, event.price1());
-                statement.setBigDecimal(10, event.price2());
-                statement.setBigDecimal(11, event.lastTradePrice());
-                statement.setBigDecimal(12, event.bestBidPrice());
-                statement.setBigDecimal(13, event.bestAskPrice());
-                statement.setBigDecimal(14, event.fundingRate());
-                statement.setTimestamp(15, event.nextFundingTime() == null ? null : Timestamp.from(event.nextFundingTime()));
-                statement.setLong(16, event.timeUntilFundingSeconds());
-                statement.setBigDecimal(17, event.basisAverage());
-                statement.setLong(18, event.basisWindowSeconds());
-                statement.setBigDecimal(19, event.clampLow());
-                statement.setBigDecimal(20, event.clampHigh());
-                statement.setString(21, event.status().name());
-                statement.setTimestamp(22, Timestamp.from(event.eventTime()));
-                statement.setTimestamp(23, Timestamp.from(event.publishedAt()));
-                statement.setString(24, record.payloadJson());
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                MarkPriceAuditRecord r = records.get(i);
+                MarkPriceEvent e = r.event().result();
+                ps.setString(1, e.productLine().name());
+                ps.setString(2, e.instrumentId());
+                ps.setLong(3, e.instrumentChangeId());
+                ps.setLong(4, e.sequence());
+                ps.setBigDecimal(5, e.markPrice());
+                ps.setLong(6, e.markPriceUnits());
+                ps.setLong(7, e.markPriceTicks());
+                ps.setBigDecimal(8, e.indexPrice());
+                ps.setBigDecimal(9, e.price1());
+                ps.setBigDecimal(10, e.price2());
+                ps.setBigDecimal(11, e.lastTradePrice());
+                ps.setBigDecimal(12, e.bestBidPrice());
+                ps.setBigDecimal(13, e.bestAskPrice());
+                ps.setBigDecimal(14, e.fundingRate());
+                ps.setTimestamp(15, e.nextFundingTime() == null ? null : Timestamp.from(e.nextFundingTime()));
+                ps.setLong(16, e.timeUntilFundingSeconds());
+                ps.setBigDecimal(17, e.basisAverage());
+                ps.setLong(18, e.basisWindowSeconds());
+                ps.setBigDecimal(19, e.clampLow());
+                ps.setBigDecimal(20, e.clampHigh());
+                ps.setString(21, e.status().name());
+                ps.setTimestamp(22, Timestamp.from(e.eventTime()));
+                ps.setTimestamp(23, Timestamp.from(e.publishedAt()));
+                ps.setString(24, r.payloadJson());
             }
 
             @Override
@@ -76,46 +74,14 @@ public class MarkPriceTickRepository {
     }
 
     public int deleteBefore(Instant cutoff, int batchSize) {
-        return jdbcTemplate.update("""
-                DELETE FROM price_mark_ticks
-                 WHERE ctid IN (
-                    SELECT ctid
-                      FROM price_mark_ticks
-                     WHERE event_time < ?
-                     LIMIT ?
-                 )
-                """, Timestamp.from(cutoff), batchSize);
+        return jdbcTemplate.update(
+                "DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM price_mark_ticks WHERE event_time < ? LIMIT ?)",
+                Timestamp.from(cutoff), batchSize);
     }
 
     public List<MarkPriceResponse> history(String instrumentId, Instant startTime, Instant endTime, int limit) {
-        return jdbcTemplate.query("""
-                SELECT *
-                  FROM price_mark_ticks
-                 WHERE instrument_id = ?
-                   AND event_time >= ?
-                   AND event_time < ?
-                 ORDER BY event_time ASC
-                 LIMIT ?
-                """, (rs, rowNum) -> new MarkPriceResponse(
-                        rs.getString("instrument_id"),
-                        rs.getBigDecimal("mark_price"),
-                        rs.getLong("mark_price_units"),
-                        rs.getBigDecimal("index_price"),
-                        rs.getBigDecimal("price1"),
-                        rs.getBigDecimal("price2"),
-                        rs.getBigDecimal("last_trade_price"),
-                        rs.getBigDecimal("best_bid_price"),
-                        rs.getBigDecimal("best_ask_price"),
-                        rs.getBigDecimal("funding_rate"),
-                        rs.getTimestamp("next_funding_time") == null ? null : rs.getTimestamp("next_funding_time").toInstant(),
-                        rs.getLong("time_until_funding_seconds"),
-                        rs.getBigDecimal("basis_average"),
-                        rs.getLong("basis_window_seconds"),
-                        rs.getBigDecimal("clamp_low"),
-                        rs.getBigDecimal("clamp_high"),
-                        rs.getLong("sequence"),
-                        PriceStatus.valueOf(rs.getString("status")),
-                        rs.getTimestamp("event_time").toInstant()),
-                instrumentId, Timestamp.from(startTime), Timestamp.from(endTime), limit);
+        return jdbcTemplate.query(
+                "SELECT * FROM price_mark_ticks WHERE instrument_id = ? AND event_time >= ? AND event_time < ? ORDER BY event_time ASC LIMIT ?",
+                MarkPriceResponse.class, instrumentId, startTime, endTime, limit);
     }
 }

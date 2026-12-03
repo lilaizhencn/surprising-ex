@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.RealtimeVersion;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
+import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import java.time.Instant;
 import java.util.Map;
@@ -185,13 +185,13 @@ class SubscriptionRegistryTest {
         registry.add(first); registry.add(second); registry.add(otherProduct);
         registry.subscribe(first, topic);
         registry.subscribe(otherProduct, new SubscriptionTopic(WsChannel.DEPTH, "1", null, null, ProductLine.SPOT));
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(1, java.util.List.of()), "v1", "book", Instant.now());
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(1, java.util.List.of()), "v1", "book", Instant.now());
         registry.subscribe(second, topic);
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(2, java.util.List.of()), "v2", "book", Instant.now());
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(1, java.util.List.of()), "v1", "book", Instant.now());
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(2, java.util.List.of()), "v2", "book", Instant.now());
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(1, java.util.List.of()), "v1", "book", Instant.now());
         registry.unsubscribe(first, topic);
         registry.subscribe(first, topic);
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(3, java.util.List.of()), "v3", "book", Instant.now());
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(3, java.util.List.of()), "v3", "book", Instant.now());
         var messages = ArgumentCaptor.forClass(String.class);
         verify(first, org.mockito.Mockito.times(3)).send(messages.capture());
         assertThat(messages.getAllValues().get(0)).contains("\"updateType\":\"SNAPSHOT\"");
@@ -214,7 +214,7 @@ class SubscriptionRegistryTest {
         registry.add(failed); registry.add(healthy);
         registry.subscribe(failed, topic); registry.subscribe(healthy, topic);
         for (int seq = 1; seq <= 2; seq++)
-            registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(seq, java.util.List.of()), "v" + seq, "book", Instant.now());
+            registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(seq, java.util.List.of()), "v" + seq, "book", Instant.now());
         var messages = ArgumentCaptor.forClass(String.class);
         verify(healthy, org.mockito.Mockito.times(2)).send(messages.capture());
         assertThat(messages.getAllValues().get(1)).contains("\"updateType\":\"DELTA\"");
@@ -232,16 +232,16 @@ class SubscriptionRegistryTest {
         var joined = connection("shared-joined");
         for (var client : java.util.List.of(first, second, joined)) registry.add(client);
         registry.subscribe(first, topic); registry.subscribe(second, topic);
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(1, java.util.List.of()),
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(1, java.util.List.of()),
                 "v1", "book", Instant.now());
         verify(mapper, org.mockito.Mockito.times(1)).writeValueAsString(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.clearInvocations(mapper);
         registry.subscribe(joined, topic);
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(2, java.util.List.of()),
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(2, java.util.List.of()),
                 "v2", "book", Instant.now());
         verify(mapper, org.mockito.Mockito.times(2)).writeValueAsString(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.clearInvocations(mapper);
-        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreOrderBookView(3, java.util.List.of()),
+        registry.publishDepth(topic, new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(3, java.util.List.of()),
                 "v3", "book", Instant.now());
         verify(mapper, org.mockito.Mockito.times(1)).writeValueAsString(org.mockito.ArgumentMatchers.any());
         var messages = ArgumentCaptor.forClass(String.class);
@@ -257,14 +257,14 @@ class SubscriptionRegistryTest {
         var topic = new SubscriptionTopic(WsChannel.DEPTH, "1", null, null, ProductLine.SPOT, 2);
         registry.add(client);
         registry.subscribe(client, topic);
-        var book1 = new com.surprising.aeron.protocol.CoreOrderBookView(1, java.util.List.of(
-                new com.surprising.aeron.protocol.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreOrderSide.BUY, 100, 2, 1),
-                new com.surprising.aeron.protocol.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreOrderSide.BUY, 99, 3, 1),
-                new com.surprising.aeron.protocol.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreOrderSide.BUY, 98, 4, 1)));
-        var book2 = new com.surprising.aeron.protocol.CoreOrderBookView(2, java.util.List.of(
-                new com.surprising.aeron.protocol.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreOrderSide.BUY, 100, 2, 1),
-                new com.surprising.aeron.protocol.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreOrderSide.BUY, 99, 3, 1),
-                new com.surprising.aeron.protocol.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreOrderSide.BUY, 98, 99, 5)));
+        var book1 = new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(1, java.util.List.of(
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 100, 2, 1),
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 99, 3, 1),
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 98, 4, 1)));
+        var book2 = new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(2, java.util.List.of(
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 100, 2, 1),
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 99, 3, 1),
+                new com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView("1", com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 98, 99, 5)));
         registry.publishDepth(new SubscriptionTopic(WsChannel.DEPTH, "1", null, null, ProductLine.SPOT), book1, "v1", "book", Instant.now());
         registry.publishDepth(new SubscriptionTopic(WsChannel.DEPTH, "1", null, null, ProductLine.SPOT), book2, "v2", "book", Instant.now());
         verify(client, org.mockito.Mockito.times(1)).send(any(String.class));

@@ -1,13 +1,14 @@
 package com.surprising.gateway.c2c.storage;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
 import com.surprising.gateway.c2c.config.C2cR2Properties;
 
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.gateway.provider.exception.KycDocumentStorageException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.storage.KycDocumentStorageService;
-import com.surprising.gateway.provider.exception.KycDocumentStorageUnavailableException;
+
 import java.net.URI;
 import java.time.*;
 import java.util.*;
@@ -86,7 +87,7 @@ public class C2cR2Storage implements AutoCloseable {
         return Map.of("uploadUrl",signed.url().toString(),"headers",headers,"expiresAt",signed.expiration().toString());
     }
     private PutObjectRequest put(String key,String mime,int bytes) {
-        if(bytes<1 || bytes>10485760) throw new IllegalArgumentException("文件大小无效");
+        Guards.rejectIf(bytes<1 || bytes>10485760, "文件大小无效");
         return PutObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).contentType(mime).contentLength((long)bytes)
                 .overrideConfiguration(c->c.putHeader("If-None-Match","*")).build();
     }

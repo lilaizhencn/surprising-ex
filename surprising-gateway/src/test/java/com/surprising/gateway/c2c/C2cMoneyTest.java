@@ -4,7 +4,7 @@ import com.surprising.gateway.c2c.utils.C2cMoney;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.gateway.c2c.model.C2cOrderStatus;
+import com.surprising.gateway.c2c.model.C2cModels.C2cOrderStatus;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 

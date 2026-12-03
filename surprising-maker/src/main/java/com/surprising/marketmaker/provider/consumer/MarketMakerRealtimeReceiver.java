@@ -1,10 +1,10 @@
 package com.surprising.marketmaker.provider.consumer;
 
 import com.surprising.aeron.client.AeronRealtimeReceiver;
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.service.MarketMakerMarkPriceCache;
-import com.surprising.price.api.model.MarkPriceEvent;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import com.surprising.product.api.ProductLine;
 import io.aeron.driver.MediaDriver;
 import jakarta.annotation.PreDestroy;

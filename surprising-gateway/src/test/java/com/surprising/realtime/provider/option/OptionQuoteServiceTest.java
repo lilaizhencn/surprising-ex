@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.price.api.model.*;
+import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.*;

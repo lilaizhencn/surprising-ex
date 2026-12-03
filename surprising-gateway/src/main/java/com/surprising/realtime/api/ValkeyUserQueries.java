@@ -26,7 +26,7 @@ public final class ValkeyUserQueries {
         var source = requireSource(product, user, minExportSequence,
                 java.util.List.of("ORDER:" + orderId));
         for (var frame : source.frames()) {
-            if (frame.kind() != com.surprising.aeron.protocol.RealtimeFrame.Kind.ORDER) continue;
+            if (frame.kind() != com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.ORDER) continue;
             var order = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeOrderState(frame.payload());
             if (frame.productLine() != product || frame.userId() != user
                     || order.productLine() != product || order.userId() != user || order.orderId() != orderId)
@@ -36,24 +36,24 @@ public final class ValkeyUserQueries {
         return null;
     }
 
-    public java.util.Optional<com.surprising.aeron.protocol.CoreBalanceView> balance(
+    public java.util.Optional<com.surprising.aeron.protocol.CoreProtocolModels.CoreBalanceView> balance(
             ProductLine product, long user, String asset, Long minExportSequence) {
         var account = requireAccount(require(product, user, minExportSequence,
                 java.util.List.of("USER:user", "BALANCE:" + asset)), product, user);
         return account.balances().stream().filter(v -> v.asset().equals(asset)).findFirst();
     }
 
-    public java.util.Optional<com.surprising.aeron.protocol.CorePositionView> position(
+    public java.util.Optional<com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView> position(
             ProductLine product, long user, String instrumentId,
-            com.surprising.aeron.protocol.CoreMarginMode marginMode,
-            com.surprising.aeron.protocol.CorePositionSide side, Long minExportSequence) {
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode marginMode,
+            com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, Long minExportSequence) {
         var account = requireAccount(require(product, user, minExportSequence,
                 java.util.List.of("USER:user", "POSITION:" + instrumentId + ":" + side)), product, user);
         return account.positions().stream().filter(v -> v.instrumentId().equals(instrumentId)
                 && v.marginMode() == marginMode && v.positionSide() == side).findFirst();
     }
 
-    private static com.surprising.aeron.protocol.CoreUserStateView requireAccount(
+    private static com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView requireAccount(
             UserReadView view, ProductLine product, long user) {
         var account = view.account();
         if (account == null || account.productLine() != product || account.userId() != user)

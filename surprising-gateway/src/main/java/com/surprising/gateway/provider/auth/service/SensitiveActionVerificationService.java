@@ -1,13 +1,12 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 
 import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -99,17 +98,13 @@ public class SensitiveActionVerificationService {
 
     private String normalizeScene(String sceneCode) {
         String normalized = sceneCode == null ? "" : sceneCode.trim().toUpperCase(Locale.ROOT);
-        if (normalized.isBlank()) {
-            throw new IllegalArgumentException("security scene is required");
-        }
+        Guards.rejectIf(normalized.isBlank(), "security scene is required");
         return normalized;
     }
 
     private String normalizeEmail(String email) {
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-        if (normalized.length() > 254 || !normalized.contains("@")) {
-            throw new IllegalArgumentException("email verification is unavailable for this account");
-        }
+        Guards.rejectIf(normalized.length() > 254 || !normalized.contains("@"), "email verification is unavailable for this account");
         return normalized;
     }
 

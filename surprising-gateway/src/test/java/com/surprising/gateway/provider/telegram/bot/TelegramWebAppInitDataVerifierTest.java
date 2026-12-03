@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TelegramWebAppInitDataVerifierTest {
 
-    private final TelegramWebAppInitDataVerifier verifier = new TelegramWebAppInitDataVerifier();
+    private final TelegramWebAppInitDataVerifier verifier = new TelegramWebAppInitDataVerifier(com.surprising.gateway.provider.support.JsonMappers.DEFAULT);
     private static final String BOT_TOKEN = "123456789:ABCdefGHIjklMNOpqrsTUVwxyz";
 
     @Test

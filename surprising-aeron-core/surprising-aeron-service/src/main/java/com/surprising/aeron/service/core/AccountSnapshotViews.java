@@ -3,7 +3,7 @@ package com.surprising.aeron.service.core;
 import com.surprising.aeron.bootstrap.account.SettlementLaneWorker;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.CoreAlgoOrderState;
-import com.surprising.aeron.model.CoreLeverageKey;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.AccountPartition;

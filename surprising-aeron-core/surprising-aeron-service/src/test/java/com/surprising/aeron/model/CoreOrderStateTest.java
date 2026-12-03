@@ -1,6 +1,8 @@
 package com.surprising.aeron.model;
 
-import com.surprising.aeron.protocol.CoreOrderSide;
+
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.Test;
 

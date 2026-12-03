@@ -1,20 +1,20 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.account.api.model.PositionResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPriceResponse;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.marketmaker.provider.model.MakerModels.ReferenceOrderBookSnapshot;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.trading.api.model.MakerQuoteInputs;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.PositionSide;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -128,12 +128,8 @@ final class MarketMakerMarketFeed {
                                      String instrumentId, InstrumentResponse instrument) {
         var state = aeronGateway.userState(strategy.getProductLine(), accountId);
         if (strategy.getProductLine() == ProductLine.SPOT) {
-            if (instrument == null || instrument.baseAsset() == null || instrument.baseAsset().isBlank()) {
-                throw new IllegalStateException("现货做市缺少基础资产快照");
-            }
-            if (instrument.quantityStepUnits() <= 0) {
-                throw new IllegalStateException("现货做市数量步长必须为正数");
-            }
+            Guards.rejectStateIf(instrument == null || Guards.isBlank(instrument.baseAsset()), "现货做市缺少基础资产快照");
+            Guards.rejectStateIf(instrument.quantityStepUnits() <= 0, "现货做市数量步长必须为正数");
             long equity = state == null ? 0L : state.balances().stream()
                     .filter(b -> instrument.baseAsset().equals(b.asset()))
                     .mapToLong(b -> Math.addExact(b.availableUnits(), b.lockedUnits()))
@@ -146,7 +142,7 @@ final class MarketMakerMarketFeed {
                 .filter(p -> instrumentId.equals(p.instrumentId())
                         && p.marginMode().name().equals(strategy.getMarginMode().name())
                         && p.positionSide().name().equals(PositionSide.NET.name()))
-                .mapToLong(com.surprising.aeron.protocol.CorePositionView::signedQuantitySteps)
+                .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps)
                 .findFirst().orElse(0L);
         return new PositionResponse(accountId, instrumentId,
                 strategy.getMarginMode(), PositionSide.NET, signed, 0L, 0L, Instant.now());
@@ -174,7 +170,7 @@ final class MarketMakerMarketFeed {
                         .filter(p -> instrumentId.equals(p.instrumentId())
                                 && p.marginMode().name().equals(strategy.getMarginMode().name())
                                 && p.positionSide().name().equals(PositionSide.NET.name()))
-                        .mapToLong(com.surprising.aeron.protocol.CorePositionView::signedQuantitySteps)
+                        .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps)
                         .findFirst().orElse(0L);
             }
             accountInputs.add(new MakerQuoteInputs.Account(accountId, signedInventorySteps, 0L));

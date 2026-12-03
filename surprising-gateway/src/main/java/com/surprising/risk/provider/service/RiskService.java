@@ -1,24 +1,17 @@
 package com.surprising.risk.provider.service;
 
-import com.surprising.aeron.protocol.CoreBalanceView;
-import com.surprising.aeron.protocol.CoreRiskScanControlView;
-import com.surprising.aeron.protocol.CoreRiskSnapshotView;
-import com.surprising.aeron.protocol.CoreUserStateView;
-import com.surprising.aeron.protocol.UpdateRiskScanControlCommand;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.risk.api.model.LiquidationCandidateQueryResponse;
-import com.surprising.risk.api.model.LiquidationCandidateResponse;
-import com.surprising.risk.api.model.LiquidationCandidateStatus;
-import com.surprising.risk.api.model.RiskAccountSnapshotResponse;
-import com.surprising.risk.api.model.RiskPositionQueryResponse;
-import com.surprising.risk.api.model.RiskPositionSnapshotResponse;
-import com.surprising.risk.api.model.RiskStatus;
+import com.surprising.risk.api.model.RiskApiModels.*;
+
 import com.surprising.risk.provider.config.RiskProperties;
 import com.surprising.risk.provider.repository.CoreRiskLiquidationProjectionRepository;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -51,11 +44,9 @@ public class RiskService {
     public RiskAccountSnapshotResponse latestAccount(long userId, String accountType, String settleAsset) {
         String asset = settleAsset;
         String expectedAccountType = properties.getProductLine().accountTypeCode();
-        if (accountType != null && !expectedAccountType.equals(accountType)) {
-            throw new IllegalArgumentException("accountType does not match risk product line");
-        }
+        Guards.rejectIf(accountType != null && !expectedAccountType.equals(accountType), "accountType does not match risk product line");
         CoreUserStateView user = aeron.userState(userId);
-        if (user == null) throw new IllegalStateException("risk snapshot not found");
+        Guards.rejectStateIf(user == null, "risk snapshot not found");
         requireProductLine(user.productLine());
         List<CoreRiskSnapshotView> snapshots = riskState(userId).stream()
                 .filter(value -> value.settleAsset().equals(asset))
@@ -112,9 +103,7 @@ public class RiskService {
             throw new IllegalArgumentException(
                     "margin policy is owned by versioned Aeron Core instrument state");
         } else if ("RISK_SCAN_CONTROL".equals(code)) {
-            if (command.expectedVersion() == null || command.expectedVersion() <= 0) {
-                throw new IllegalArgumentException("expectedVersion must be positive");
-            }
+            Guards.rejectIf(command.expectedVersion() == null || command.expectedVersion() <= 0, "expectedVersion must be positive");
             CoreRiskScanControlView current = aeron.riskScanControl();
             var update = new UpdateRiskScanControlCommand(command.expectedVersion(),
                     command.ruleName() == null ? current.ruleName() : command.ruleName(),
@@ -164,7 +153,7 @@ public class RiskService {
     }
 
     private void requireProductLine(ProductLine actual) {
-        if (actual != properties.getProductLine()) throw new IllegalStateException("Aeron user product line mismatch");
+        Guards.rejectStateIf(actual != properties.getProductLine(), "Aeron user product line mismatch");
     }
     private static long total(CoreBalanceView value) { return Math.addExact(value.availableUnits(), value.lockedUnits()); }
     private static long snapshotSequence(List<CoreRiskSnapshotView> values, long fallback) {
@@ -192,16 +181,12 @@ public class RiskService {
         return RiskStatus.NORMAL;
     }
 
-
-
-
-
     private static long nonNegative(long value, String field) {
-        if (value < 0) throw new IllegalArgumentException(field + " must be non-negative");
+        Guards.rejectIf(value < 0, field + " must be non-negative");
         return value;
     }
     private static int bounded(int value, int min, int max, String field) {
-        if (value < min || value > max) throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
+        Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;
     }
     private static RiskRuleResponse ruleFrom(CoreRiskScanControlView value) {

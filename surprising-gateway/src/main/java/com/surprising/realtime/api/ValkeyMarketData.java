@@ -1,8 +1,9 @@
 package com.surprising.realtime.api;
 
-import com.surprising.aeron.protocol.CoreOrderBookView;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.RealtimeFrame;
+
 import com.surprising.aeron.protocol.RealtimeFrameCodec;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.product.api.ProductLine;
@@ -35,8 +36,7 @@ public final class ValkeyMarketData {
     }
 
     public Book requireBook(ProductLine product, String instrumentId) {
-        if (product == null || !InstrumentIds.valid(instrumentId))
-            throw new IllegalArgumentException("invalid book identity");
+        Guards.rejectIf(product == null || !InstrumentIds.valid(instrumentId), "invalid book identity");
         long now = System.currentTimeMillis();
         try {
             // REST-only consumers also renew demand; the router coalesces it with WS demand.

@@ -1,9 +1,8 @@
 package com.surprising.realtime.provider.export.service;
 
-import com.surprising.aeron.protocol.CoreAlgoOrderView;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.repository.*;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.springframework.transaction.support.TransactionTemplate;

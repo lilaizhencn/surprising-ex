@@ -1,13 +1,13 @@
 package com.surprising.aeron.service.result;
 
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.TradingCoreRestoreTestSupport;
 import com.surprising.aeron.service.order.CoreTestCompletion;
@@ -69,7 +69,7 @@ class CoreResultLedgerTest {
             assertThat(ledger.duplicateResponse(ledger.get(id), stable, sequence).status())
                     .isEqualTo(ResponseStatus.DUPLICATE);
             // 保留相同头部 UUID 但改动载荷的冲突请求，只用于检查重复判定
-            var changed = new CoreMessage(owned.header(), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", sequence + 1)));
+            var changed = new CoreMessage(owned.header(), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", sequence + 1)));
             assertThat(ledger.duplicateResponse(ledger.get(id), calculator.of(changed), sequence).resultCode())
                     .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
         }
@@ -302,7 +302,7 @@ class CoreResultLedgerTest {
     private static CoreMessage checkpoint(UUID commandId, long sourceSequence, long delta) {
         return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, commandId,
                 ProductLine.SPOT, CommandSource.GATEWAY, 7, sourceSequence, 1001,
-                1_000 + sourceSequence, sourceSequence), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", delta)));
+                1_000 + sourceSequence, sourceSequence), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", delta)));
     }
 
     /**

@@ -2,17 +2,15 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.protocol.ReservationKind;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 
 import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.matcher.*;
@@ -34,17 +32,17 @@ public final class DirectMatcherTestInputs {
 
     /** 测试直接准备真实准入输入，生产 Matcher 不再维护另一种最小订单 DTO。 */
     public static ResolvedPlaceOrder order(ProductLine product, long orderId, String instrumentId,
-            com.surprising.aeron.protocol.CoreOrderSide side,
-            com.surprising.aeron.protocol.CoreOrderType type, CoreTimeInForce timeInForce,
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side,
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType type, CoreTimeInForce timeInForce,
             long price, long quantity) {
         var instrument = CoreInstrument.from(product, CoreStateTestFixtures.instrument(
                 product, instrumentId, "BTC", "USDT", CoreStateTestFixtures.settleAsset(product)));
         var intent = new PlaceOrderCommand(orderId, instrumentId, side,
-                type == com.surprising.aeron.protocol.CoreOrderType.MARKET ? 0 : price, quantity,
+                type == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET ? 0 : price, quantity,
                 false, CoreMarginMode.CROSS, CorePositionSide.NET, type, timeInForce,
                 timeInForce == CoreTimeInForce.GTX, "");
         boolean spot = product == ProductLine.SPOT;
-        String asset = spot && side == com.surprising.aeron.protocol.CoreOrderSide.SELL
+        String asset = spot && side == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL
                 ? instrument.baseAsset() : instrument.settleAsset();
         return new ResolvedPlaceOrder(intent, instrument, 0, price, price, price, 0, 0,
                 spot ? ReservationKind.SPOT_ASSET : ReservationKind.DERIVATIVE_MARGIN, asset, 0, 0);

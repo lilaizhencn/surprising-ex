@@ -4,33 +4,26 @@ import com.surprising.aeron.service.order.PendingOrderBatch;
 import com.surprising.aeron.service.order.DecodedOrderCommand;
 import com.surprising.aeron.service.order.ReplaceOrderCheckEvent;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
 import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
+
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CommandSource;
-import com.surprising.aeron.protocol.CoreMarginMode;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBatchResult;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.aeron.service.core.AccountLaneQueryTestSupport;
@@ -1149,9 +1142,9 @@ class CoreOrderedOrderBatchTest {
                     .containsExactly(ResponseStatus.APPLIED, ResponseStatus.REJECTED, ResponseStatus.APPLIED);
             assertThat(result.items().get(1).resultCode()).isEqualTo(CoreResultCode.DUPLICATE_ORDER_ID);
             assertThat(state.tradingState().orders().get(11_001L).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
             assertThat(state.tradingState().orders().get(11_003L).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
 
             // 随后要注入致命事实的原批次 UUID
             UUID fatalId = UUID.randomUUID();
@@ -1352,7 +1345,7 @@ class CoreOrderedOrderBatchTest {
             assertThat(amended.items().get(1).resultCode()).isEqualTo(CoreResultCode.ORDER_NOT_FOUND);
             assertThat(state.tradingState().orders().get(12_001L)).isNull();
             assertThat(state.tradingState().orders().get(12_002L).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
 
             // 含自有、重复或缺失订单的待测撤单命令
             CoreMessage cancel = command(CoreMessageType.CANCEL_ORDER_BATCH, UUID.randomUUID(), 4,
@@ -1450,7 +1443,7 @@ class CoreOrderedOrderBatchTest {
             assertThat(divergence).isInstanceOf(
                     FatalMatchingDivergenceException.class);
             assertThat(AccountLaneQueryTestSupport.read(state.accountBook(), 1001, () -> state.accountBook().order(12_101)).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
             assertThat(AccountLaneQueryTestSupport.read(state.accountBook(), 1001, () -> state.accountBook().order(12_102))).isNull();
             assertThat(AccountLaneQueryTestSupport.read(state.accountBook(), 1001, () -> state.accountBook().order(12_103))).isNull();
             assertThat(state.pendingMatching().size()).isEqualTo(1);
@@ -2003,7 +1996,7 @@ class CoreOrderedOrderBatchTest {
             assertThat(state.tradingState().users().get(1001L).reservations()).isEmpty();
             assertThat(state.tradingState().users().get(1001L).balances().get("USDT").availableUnits()).isEqualTo(100_000);
             assertThat(state.tradingState().orders().get(13_102L).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
         }
     }
 
@@ -2051,9 +2044,9 @@ class CoreOrderedOrderBatchTest {
             assertThat(state.pendingMatching().size()).isZero();
             assertThat(state.commandResults()).doesNotContainKey(commandId);
             assertThat(state.tradingState().orders().get(13_001L).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
             assertThat(state.tradingState().orders().get(13_002L).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreOrderStatus.OPEN);
+                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
         }
     }
 
@@ -2281,7 +2274,7 @@ class CoreOrderedOrderBatchTest {
             assertThat(CoreTestCompletion.takeMatchingResult(state, sequence)).isNull();
             assertThatThrownBy(() -> state.apply(command(ProductLine.LINEAR_PERPETUAL,
                     CoreMessageType.ADJUST_BALANCE, UUID.randomUUID(), 5,
-                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)), 1001))).isSameAs(divergence);
+                    com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)), 1001))).isSameAs(divergence);
         }
     }
 
@@ -2731,6 +2724,6 @@ class CoreOrderedOrderBatchTest {
      */
     private static CoreMessage probe(UUID commandId, long sequence) {
         return command(CoreMessageType.ADJUST_BALANCE, commandId, sequence,
-                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)));
+                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
     }
 }

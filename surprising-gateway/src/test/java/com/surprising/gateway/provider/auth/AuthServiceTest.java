@@ -1,9 +1,6 @@
 package com.surprising.gateway.provider.auth;
 
-
-import com.surprising.gateway.provider.auth.model.AuthResponse;
-import com.surprising.gateway.provider.auth.model.AuthPageQuery;
-import com.surprising.gateway.provider.auth.model.UserQueryFilter;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.config.GatewayProperties;
@@ -36,11 +33,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.gateway.provider.auth.model.AdminSessionResponse;
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.LoginRequest;
-import com.surprising.gateway.provider.auth.model.RegisterRequest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -66,7 +58,7 @@ class AuthServiceTest {
         org.mockito.Mockito.doThrow(new com.surprising.gateway.provider.legal.exception.LegalProblem(
                 com.surprising.gateway.provider.legal.exception.LegalProblem.Kind.CONSENT_REQUIRED,"review required"))
                 .when(legal).validateRegistration(any());
-        var metadata=new com.surprising.gateway.provider.auth.model.AuthClientMetadata(null,"127.0.0.1",null,List.of(),false);
+        var metadata=new com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata(null,"127.0.0.1",null,List.of(),false);
         assertThatThrownBy(()->service.register(new RegisterRequest(null,"StrongPassword1!","user@example.com"),metadata))
                 .isInstanceOf(com.surprising.gateway.provider.legal.exception.LegalProblem.class);
         verifyNoInteractions(repository,passwordHasher,jwtTokenService,emailVerificationService,affiliate);
@@ -81,7 +73,7 @@ class AuthServiceTest {
         org.mockito.Mockito.doThrow(new com.surprising.gateway.provider.legal.exception.LegalProblem(
                 com.surprising.gateway.provider.legal.exception.LegalProblem.Kind.CONSENT_REQUIRED,"review required"))
                 .when(legal).recordAndRequire(eq(42L),any(),any());
-        var metadata=new com.surprising.gateway.provider.auth.model.AuthClientMetadata(null,"127.0.0.1",null,List.of(),administrativeClient);
+        var metadata=new com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata(null,"127.0.0.1",null,List.of(),administrativeClient);
         assertThatThrownBy(()->service.loginTelegram(42,metadata)).isInstanceOf(com.surprising.gateway.provider.legal.exception.LegalProblem.class);
         verify(repository,org.mockito.Mockito.never()).createSession(anyLong(),any(),any(),any(),any(),any());
         verifyNoInteractions(jwtTokenService);
@@ -91,7 +83,7 @@ class AuthServiceTest {
         var user=new AuthenticatedUser(42,"admin",null,"NORMAL",List.of("ADMIN"),Instant.now());
         when(repository.user(42)).thenReturn(Optional.of(user));
         when(repository.credential(42)).thenReturn(Optional.of(new GatewayUserRepository.UserCredential(42,"admin",null,null,"NORMAL",Instant.now())));
-        var metadata=new com.surprising.gateway.provider.auth.model.AuthClientMetadata(null,"127.0.0.1",null,List.of(),true);
+        var metadata=new com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata(null,"127.0.0.1",null,List.of(),true);
         service.loginTelegram(42,metadata);
         verifyNoInteractions(legal);
         verify(repository).createSession(eq(42L),any(),any(),any(),any(),any());

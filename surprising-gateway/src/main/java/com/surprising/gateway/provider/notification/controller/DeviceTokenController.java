@@ -1,7 +1,8 @@
 package com.surprising.gateway.provider.notification.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.CurrentUser;
-import com.surprising.gateway.provider.notification.model.UserDeviceToken;
+import com.surprising.gateway.provider.notification.model.NotificationModels.UserDeviceToken;
 import com.surprising.gateway.provider.notification.service.DeviceRegistrationService;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +39,7 @@ public class DeviceTokenController {
     public Map<String, Object> register(
             @CurrentUser long userId,
             @RequestBody RegisterDeviceRequest request) {
-        if (request.deviceToken() == null || request.deviceToken().isBlank()) {
+        if (Guards.isBlank(request.deviceToken())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required");
         }
         deviceService.registerDevice(userId, request.deviceToken(), request.platform(), request.deviceName(), request.locale());
@@ -49,7 +50,7 @@ public class DeviceTokenController {
     public Map<String, Object> unregister(
             @CurrentUser long userId,
             @RequestBody UnregisterDeviceRequest request) {
-        if (request.deviceToken() == null || request.deviceToken().isBlank()) {
+        if (Guards.isBlank(request.deviceToken())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required");
         }
         boolean unregistered = deviceService.unregisterDevice(userId, request.deviceToken());

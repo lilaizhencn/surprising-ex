@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.order.repository.TradingMetricsRepository;
@@ -51,7 +52,6 @@ public class TradingMetricsService {
     private static long number(JsonNode value) { return new BigInteger(value.asText()).longValueExact(); }
     private static void requireNumbers(ObjectNode data, String section, String... fields) {
         if (!(data.get(section) instanceof ObjectNode values)) throw new IllegalArgumentException("statistics section missing");
-        for (String field : fields) if (new BigInteger(values.get(field).asText()).signum() < 0)
-            throw new IllegalArgumentException("invalid statistics count");
+        for (String field : fields) Guards.rejectIf(new BigInteger(values.get(field).asText()).signum() < 0, "invalid statistics count");
     }
 }

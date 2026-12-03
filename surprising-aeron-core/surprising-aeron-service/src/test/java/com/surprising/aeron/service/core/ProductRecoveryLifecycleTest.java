@@ -1,8 +1,9 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.order.CoreTestCompletion;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.UUID;
@@ -63,7 +64,7 @@ class ProductRecoveryLifecycleTest {
                     CoreMarginMode.CROSS, CorePositionSide.NET, CoreTriggerOrderStatus.PENDING,
                     0, 0, 0, "", 0, 0, 0, 0, 1);
             apply(live, command(product, 6, 22, CoreMessageType.PLACE_TRIGGER_ORDER,
-                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                    CoreTriggerOrderCodec.encodePlacement(new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         trigger.triggerOrderId(), trigger.clientTriggerOrderId(), trigger.ocoGroupId(),
                                 trigger.instrumentId(), trigger.side(), trigger.triggerType(),
                                 trigger.triggerCondition(), trigger.triggerPriceTicks(), trigger.activationPriceTicks(),
@@ -129,7 +130,7 @@ class ProductRecoveryLifecycleTest {
                 // 止损腿客户编号为空白的非法 OCO 配对请求。
                 var invalidPair = command(product, 12, 22, CoreMessageType.PLACE_TRIGGER_OCO_PAIR,
                         CoreTriggerOrderCodec.encodePlacementList(List.of(takeProfit, ocoStopLoss(product,
-                                " ")).stream().map(placement -> new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                                " ")).stream().map(placement -> new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         placement.triggerOrderId(), placement.clientTriggerOrderId(), placement.ocoGroupId(),
                                 placement.instrumentId(), placement.side(), placement.triggerType(),
                                 placement.triggerCondition(), placement.triggerPriceTicks(),
@@ -142,7 +143,7 @@ class ProductRecoveryLifecycleTest {
                 // 在两个实例上应用并检查重复返回的合法 OCO 配对命令。
                 CoreMessage placeTrigger = command(product, 13, 22, CoreMessageType.PLACE_TRIGGER_OCO_PAIR,
                         CoreTriggerOrderCodec.encodePlacementList(List.of(takeProfit,
-                                stopLoss).stream().map(placement -> new com.surprising.aeron.protocol.PlaceTriggerOrderCommand(
+                                stopLoss).stream().map(placement -> new com.surprising.aeron.protocol.CoreProtocolModels.PlaceTriggerOrderCommand(
                         placement.triggerOrderId(), placement.clientTriggerOrderId(), placement.ocoGroupId(),
                                 placement.instrumentId(), placement.side(), placement.triggerType(),
                                 placement.triggerCondition(), placement.triggerPriceTicks(),

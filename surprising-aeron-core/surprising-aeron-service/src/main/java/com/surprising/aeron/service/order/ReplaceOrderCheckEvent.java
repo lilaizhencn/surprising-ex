@@ -1,9 +1,9 @@
 package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CoreOrderType;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ReplaceOrderCommand;
 import com.surprising.aeron.service.account.AccountLaneCommand;
@@ -72,7 +72,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
             if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
                     && position != null && position.signedQuantitySteps() != 0
                     && (position.signedQuantitySteps() > 0)
-                    != (side() == com.surprising.aeron.protocol.CoreOrderSide.BUY)) {
+                    != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
                 closeCapacityCancellations = Position.CloseCapacity.conflictsFor(
                         lane, userId, symbolId(), positionKey, positionSide(), side(), originalOrderId, quantitySteps());
             }

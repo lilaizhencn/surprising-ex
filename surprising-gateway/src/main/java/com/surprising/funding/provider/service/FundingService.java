@@ -1,18 +1,17 @@
 package com.surprising.funding.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.extern.slf4j.Slf4j;
 
-import com.surprising.aeron.protocol.ApplyFundingCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.client.AeronLifecycleRetry;
 import com.surprising.aeron.protocol.CoreFundingProgressCodec;
-import com.surprising.aeron.protocol.CoreFundingProgressView;
+
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.funding.api.model.FundingPaymentQueryResponse;
-import com.surprising.funding.api.model.FundingRateQueryResponse;
-import com.surprising.funding.api.model.FundingRateResponse;
-import com.surprising.funding.api.model.FundingSettlementResponse;
+import com.surprising.funding.api.model.FundingApiModels.*;
+
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.repository.FundingLeaseRepository;
 import com.surprising.funding.provider.repository.FundingPaymentRepository;
@@ -20,7 +19,7 @@ import com.surprising.funding.provider.repository.FundingRateInputRepository;
 import com.surprising.funding.provider.repository.FundingRateRepository;
 import com.surprising.funding.provider.repository.FundingSequenceRepository;
 import com.surprising.funding.provider.repository.FundingSettlementRateRepository;
-import com.surprising.price.api.model.PerpFundingRateEvent;
+import com.surprising.price.api.model.PriceApiModels.PerpFundingRateEvent;
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.funding.provider.model.CoreFundingSettlement;
 import com.surprising.funding.provider.model.FundingPageQuery;
@@ -36,7 +35,6 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class FundingService {
-
 
     private final FundingProperties properties;
     private final FundingLeaseRepository leaseRepository;
@@ -76,9 +74,7 @@ public class FundingService {
         this.latestFundingRateCache = latestFundingRateCache;
         this.kafkaTemplate = kafkaTemplate;
         this.aeron = aeron;
-        if (!properties.getKafka().isFundingProductLine()) {
-            throw new IllegalArgumentException("funding provider requires a funding ProductLine");
-        }
+        Guards.rejectIf(!properties.getKafka().isFundingProductLine(), "funding provider requires a funding ProductLine");
         this.nodeId = resolveNodeId(properties.getCoordination().getNodeId());
     }
 
@@ -126,15 +122,13 @@ public class FundingService {
                 var gateResponse = aeron.query(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, UUID.randomUUID(),
                         com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
                                 new com.surprising.aeron.protocol.CoreMaintenanceCodec.Query(rate.instrumentId(), 0, 1)));
-                if (gateResponse == null || gateResponse.status() != com.surprising.aeron.protocol.ResponseStatus.OK) {
-                    throw new IllegalStateException("Aeron maintenance state unavailable");
-                }
+                Guards.rejectStateIf(gateResponse == null || gateResponse.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK, "Aeron maintenance state unavailable");
                 var gate = com.surprising.aeron.protocol.CoreMaintenanceCodec.decodePage(gateResponse.data()).state();
-                if (gate.mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.CLOSED) {
+                if (gate.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED) {
                     latestFundingRateCache.removeIfCurrent(rate);
                     continue; // No funding payment occurred; do not publish a false FINAL rate.
                 }
-                if (gate.mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.SETTLEMENT) continue;
+                if (gate.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT) continue;
                 var probe = new CoreFundingSettlement(rate.fundingTime().toEpochMilli(), rate);
                 CoreFundingProgressView persisted = decodeProgressOrQuery(rate.instrumentId(), probe, null);
                 if (persisted != null && (persisted.settlementId() > probe.settlementId()
@@ -160,16 +154,12 @@ public class FundingService {
                                     cursor, ApplyFundingCommand.DEFAULT_MAX_USERS)));
                     pages++;
                     CoreFundingProgressView progress = decodeProgressOrQuery(rate.instrumentId(), settlement, response);
-                    if (progress == null) {
-                        throw new IllegalStateException("Aeron funding progress is required");
-                    }
+                    Guards.rejectStateIf(progress == null, "Aeron funding progress is required");
                     if (progress.complete()) {
                         complete = true;
                         break;
                     }
-                    if (progress.nextCursorUserId() <= cursor) {
-                        throw new IllegalStateException("Aeron funding cursor did not advance");
-                    }
+                    Guards.rejectStateIf(progress.nextCursorUserId() <= cursor, "Aeron funding cursor did not advance");
                     cursor = progress.nextCursorUserId();
                 }
                 if (!complete) continue;
@@ -189,7 +179,7 @@ public class FundingService {
         markPriceCache.fresh(rate.instrumentId(), properties.getCalculation().getMaxMarkAge())
                 .orElseThrow(() -> new IllegalStateException("fresh mark price not found for " + rate.instrumentId()));
         long settlementId = rate.fundingTime().toEpochMilli();
-        if (settlementId <= 0) throw new IllegalArgumentException("funding time must produce a positive settlement id");
+        Guards.rejectIf(settlementId <= 0, "funding time must produce a positive settlement id");
         return new CoreFundingSettlement(settlementId, settlementRepository.reserve(rate, settlementId));
     }
 
@@ -206,8 +196,8 @@ public class FundingService {
                 throw new IllegalStateException("Aeron funding progress unavailable", exception);
             }
         }
-        if (effective == null || (effective.status() != com.surprising.aeron.protocol.ResponseStatus.OK
-                && effective.commandStatus() != com.surprising.aeron.protocol.ResponseStatus.APPLIED)
+        if (effective == null || (effective.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK
+                && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED)
                 || effective.data().length == 0) {
             throw new IllegalStateException("Aeron funding progress unavailable");
         }
@@ -255,11 +245,9 @@ public class FundingService {
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) throw new IllegalArgumentException("instrumentId is required");
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 
@@ -270,6 +258,6 @@ public class FundingService {
     }
 
     private String resolveNodeId(String configured) {
-        return configured == null || configured.isBlank() ? "funding-" + UUID.randomUUID() : configured.trim();
+        return Guards.isBlank(configured) ? "funding-" + UUID.randomUUID() : configured.trim();
     }
 }

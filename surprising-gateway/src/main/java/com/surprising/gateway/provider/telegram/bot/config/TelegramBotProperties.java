@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.telegram.bot.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -20,6 +21,6 @@ public class TelegramBotProperties {
     private Long alertChatId = null;
 
     public boolean isConfigured() {
-        return token != null && !token.isBlank();
+        return Guards.hasText(token);
     }
 }

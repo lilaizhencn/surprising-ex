@@ -9,8 +9,4 @@ public record InsuranceLedgerQueryResponse(
         boolean hasMore,
         String sort,
         int limit) {
-
-    public InsuranceLedgerQueryResponse(int count, List<InsuranceFundLedgerResponse> entries) {
-        this(count, entries, null, false, "createdAt.desc", count);
-    }
 }

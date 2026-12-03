@@ -1,20 +1,8 @@
 package com.surprising.account.api.client;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.BalanceQueryResponse;
-import com.surprising.account.api.model.BalanceResponse;
-import com.surprising.account.api.model.PositionMarginAdjustmentRequest;
-import com.surprising.account.api.model.PositionMarginAdjustmentResponse;
-import com.surprising.account.api.model.PositionMarginResponse;
-import com.surprising.account.api.model.PositionModeResponse;
-import com.surprising.account.api.model.PositionModeUpdateRequest;
-import com.surprising.account.api.model.PositionQueryResponse;
-import com.surprising.account.api.model.PositionResponse;
-import com.surprising.account.api.model.ProductBalanceQueryResponse;
-import com.surprising.account.api.model.ProductBalanceResponse;
-import com.surprising.account.api.model.ProductTransferRequest;
-import com.surprising.account.api.model.ProductTransferResponse;
+import com.surprising.account.api.model.AccountApiModels.*;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;

@@ -3,10 +3,10 @@ package com.surprising.price.mark.service;
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.ApplyMarkPriceCommand;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.price.api.model.MarkPriceEvent;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import jakarta.annotation.PreDestroy;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;

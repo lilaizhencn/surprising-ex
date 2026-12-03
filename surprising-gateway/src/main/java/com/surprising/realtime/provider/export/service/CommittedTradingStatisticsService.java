@@ -1,8 +1,10 @@
 package com.surprising.realtime.provider.export.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.export.CommittedCommandResult;
-import com.surprising.aeron.protocol.export.CommittedTradingActivity;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommandStatisticsBucket;
 import com.surprising.realtime.provider.export.repository.*;
@@ -42,15 +44,15 @@ public class CommittedTradingStatisticsService {
     public void persist(ProductLine product,List<CommittedCommandResult> results) {
         var ordered=new TreeMap<Long,CommittedCommandResult>();
         for(var result:results) {
-            if(result.product()!=product)throw new IllegalArgumentException("cross-product statistics command");
+            Guards.rejectIf(result.product()!=product, "cross-product statistics command");
             var prior=ordered.putIfAbsent(result.clusterPosition(),result);
-            if(prior!=null&&!prior.equals(result))throw new IllegalStateException("conflicting statistics command position");
+            Guards.rejectStateIf(prior!=null&&!prior.equals(result), "conflicting statistics command position");
         }
         if(ordered.isEmpty())return;
         long cursor = cursors.lock(product);
         var buckets=new LinkedHashMap<CommandStatisticsBucket,Long>();
         for(var result:ordered.tailMap(cursor,false).values()) {
-            if(result.occurredAt()<=0)throw new IllegalArgumentException("invalid command statistics time");
+            Guards.rejectIf(result.occurredAt()<=0, "invalid command statistics time");
             var key=new CommandStatisticsBucket(result.occurredAt()/60000*60000,result.userId(),result.commandType(),result.status(),result.code());
             buckets.merge(key,1L,Math::addExact);
         }

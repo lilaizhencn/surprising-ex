@@ -1,5 +1,6 @@
 package com.surprising.trading.order.utils;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.TradeReadCursor;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -10,7 +11,7 @@ public final class TradeReadCursors {
     private TradeReadCursors() {}
 
     public static TradeReadCursor.Fill fill(String cursor) {
-        if (cursor == null || cursor.isBlank()) return null;
+        if (Guards.isBlank(cursor)) return null;
         try {
             String[] parts = decoded(cursor);
             if (parts.length != 5 || !parts[0].equals("user-fill-v1")) throw new IllegalArgumentException();
@@ -26,7 +27,7 @@ public final class TradeReadCursors {
     }
 
     public static TradeReadCursor.Execution execution(String cursor) {
-        if (cursor == null || cursor.isBlank()) return null;
+        if (Guards.isBlank(cursor)) return null;
         try {
             String[] parts = decoded(cursor);
             if (parts.length != 4 || !parts[0].equals("trade-v1")) throw new IllegalArgumentException();

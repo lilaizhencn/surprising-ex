@@ -5,8 +5,8 @@ import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.provider.announcement.exception.AnnouncementProblem;
 import com.surprising.gateway.provider.auth.client.GoogleIdentityClient;
 import com.surprising.gateway.provider.auth.service.LoginVerificationService;
-import com.surprising.gateway.provider.exception.KycDocumentStorageException;
-import com.surprising.gateway.provider.exception.ProductUnavailableException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.service.GatewayRequestLimits.Rejection;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;

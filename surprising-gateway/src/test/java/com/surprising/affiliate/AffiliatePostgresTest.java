@@ -10,6 +10,7 @@ import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.repository.*;
 import com.surprising.affiliate.service.*;
 import com.surprising.gateway.provider.model.*;
+import com.surprising.gateway.provider.model.GatewayModels.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.ProductTransferService;
 import java.nio.file.*;
@@ -807,11 +808,11 @@ class AffiliatePostgresTest {
 
     void transfer(
       com.surprising.aeron.protocol.CoreMessageType type,
-      com.surprising.account.api.model.ProductTransferOperationRequest value,
+      com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest value,
       long user,
       String phase
     ) {
-      var command = new com.surprising.aeron.protocol.TransferFundsCommand(
+      var command = new com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand(
         value.transferId(),
         value.sourceProductLine(),
         value.targetProductLine(),
@@ -839,7 +840,7 @@ class AffiliatePostgresTest {
     }
 
     public void transferOut(
-      com.surprising.account.api.model.ProductTransferOperationRequest value
+      com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest value
     ) {
       transfer(
         com.surprising.aeron.protocol.CoreMessageType.TRANSFER_OUT,
@@ -854,7 +855,7 @@ class AffiliatePostgresTest {
     }
 
     public void transferIn(
-      com.surprising.account.api.model.ProductTransferOperationRequest value
+      com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest value
     ) {
       transfer(
         com.surprising.aeron.protocol.CoreMessageType.TRANSFER_IN,
@@ -865,7 +866,7 @@ class AffiliatePostgresTest {
     }
 
     public void completeTransfer(
-      com.surprising.account.api.model.ProductTransferOperationRequest value
+      com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest value
     ) {
       apply(
         com.surprising.aeron.protocol.CoreMessageType.COMPLETE_TRANSFER,
@@ -876,7 +877,7 @@ class AffiliatePostgresTest {
           )
         ),
         com.surprising.aeron.protocol.TradingCommandCodec.encodeCompleteTransfer(
-          new com.surprising.aeron.protocol.CompleteTransferCommand(
+          new com.surprising.aeron.protocol.CoreProtocolModels.CompleteTransferCommand(
             value.transferId()
           )
         )

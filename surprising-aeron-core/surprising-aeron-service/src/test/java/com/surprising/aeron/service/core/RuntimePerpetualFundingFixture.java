@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.ApplyFundingCommand;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.snapshot.state.SnapshotLoader;
 import static com.surprising.aeron.service.funding.FundingSettlementService.*;

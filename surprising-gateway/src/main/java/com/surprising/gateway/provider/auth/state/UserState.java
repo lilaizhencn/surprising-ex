@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.state;
 
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -28,13 +29,6 @@ public record UserState(long userId, String username, String email, String displ
                      String status, List<String> roles, List<String> permissions,
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound) {
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, telegramBound, null, null, null);
-    }
-
-    public UserState(long userId, String username, String email, String displayName, Instant createdAt,
-                     String status, List<String> roles, List<String> permissions,
-                     Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound,
-                     String subAccountStatus, String subAccountPermissions) {
-        this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, telegramBound, subAccountStatus, subAccountPermissions, null);
     }
 
     public boolean subAccountFrozen() {
@@ -67,13 +61,11 @@ public record UserState(long userId, String username, String email, String displ
 
     static UserState fromFields(long userId, Map<String, String> fields) {
         String status=fields.get("status");
-        if(status==null || !Set.of("NORMAL","FROZEN","TRADE_DISABLED","WITHDRAW_DISABLED").contains(status))
-            throw new IllegalArgumentException("invalid user auth state");
+        Guards.rejectIf(status==null || !Set.of("NORMAL","FROZEN","TRADE_DISABLED","WITHDRAW_DISABLED").contains(status), "invalid user auth state");
         String createdAt = fields.get("createdAt");
         String subStatus = emptyToNull(fields.get("subAccountStatus"));
         String subPermissions = emptyToNull(fields.get("subAccountPermissions"));
-        if (subStatus != null && !Set.of("ACTIVE", "FROZEN").contains(subStatus))
-            throw new IllegalArgumentException("invalid user auth state");
+        Guards.rejectIf(subStatus != null && !Set.of("ACTIVE", "FROZEN").contains(subStatus), "invalid user auth state");
         return new UserState(userId, fields.get("username"), fields.get("email"), fields.get("displayName"),
                 createdAt == null ? null : Instant.ofEpochMilli(Long.parseLong(createdAt)),
                 fields.get("status"), split(fields.get("roles")), split(fields.get("permissions")),
@@ -83,17 +75,17 @@ public record UserState(long userId, String username, String email, String displ
     }
 
     private static Long parseParent(String value) {
-        if (value == null || value.isBlank()) return null;
+        if (Guards.isBlank(value)) return null;
         long parent = Long.parseLong(value);
         return parent > 0 ? parent : null;
     }
 
     private static String emptyToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
+        return Guards.isBlank(value) ? null : value;
     }
 
     private static List<String> split(String value) {
-        if (value == null || value.isEmpty()) return List.of();
+        if (Guards.isEmpty(value)) return List.of();
         return Arrays.asList(value.split(","));
     }
 }

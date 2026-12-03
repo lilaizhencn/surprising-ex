@@ -33,7 +33,7 @@ class WebSocketSessionAuthorizationTest {
              var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             registry.add(connection);
             connection.authenticate(7, "old", Instant.now().plusSeconds(60));
-            var topic = new com.surprising.websocket.api.model.SubscriptionTopic(com.surprising.websocket.api.model.WsChannel.ORDERS,
+            var topic = new com.surprising.websocket.api.model.SubscriptionTopic(com.surprising.websocket.api.model.WsApiModels.WsChannel.ORDERS,
                     "*", null, 7L, com.surprising.product.api.ProductLine.SPOT);
             registry.subscribe(connection, topic);
             var validating = executor.submit(() -> authorization.revalidate(connection));

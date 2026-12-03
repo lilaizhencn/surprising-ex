@@ -1,7 +1,8 @@
 package com.surprising.price.index.client;
 
-import com.surprising.price.api.model.QuoteTransport;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.client.ExternalSpotTickerParser.ParsedTicker;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
@@ -89,9 +90,7 @@ public class ExternalSpotPriceClient {
 
     public BigDecimal fetchTickerPrice(String baseUrl, String path, String parser) throws Exception {
         HttpResponse<String> response = sendGet(baseUrl + path);
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalArgumentException("ticker http status " + response.statusCode());
-        }
+        Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, "ticker http status " + response.statusCode());
         ParsedTicker ticker = ExternalSpotTickerParser.parseTicker(
                 parser, objectMapper.readTree(response.body()), properties.getCalculation().getScale());
         return ticker.price();
@@ -156,7 +155,7 @@ public class ExternalSpotPriceClient {
             if (!source.getSourceSymbol().equals(root.path("symbol").asString())
                     || !normalizedCurrency(source.getQuoteCurrency()).equals(normalizedCurrency(source.getTargetQuoteCurrency())))
                 throw new IllegalArgumentException("option quote symbol and quote currency must match configuration");
-            var reference = new com.surprising.price.api.model.OptionPriceReference(
+            var reference = new com.surprising.price.api.model.PriceApiModels.OptionPriceReference(
                     new BigDecimal(root.path("markPrice").asString()),
                     new BigDecimal(root.path("sameExpiryForwardPrice").asString()),
                     Instant.parse(root.path("expiryTime").asString()));
@@ -183,7 +182,7 @@ public class ExternalSpotPriceClient {
     }
 
     private String parser(IndexPriceProperties.SourceConfig source, boolean websocket) {
-        if (websocket && source.getWebsocketParser() != null && !source.getWebsocketParser().isBlank()) {
+        if (websocket && Guards.hasText(source.getWebsocketParser())) {
             return source.getWebsocketParser();
         }
         return source.getParser();
@@ -195,9 +194,7 @@ public class ExternalSpotPriceClient {
         if (quote.equals(targetQuote)) {
             return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), BigDecimal.ONE, null);
         }
-        if (!"USD".equals(quote) || !"USDT".equals(targetQuote)) {
-            throw new IllegalArgumentException("Unsupported quote conversion: " + quote + " -> " + targetQuote);
-        }
+        Guards.rejectIf(!"USD".equals(quote) || !"USDT".equals(targetQuote), "Unsupported quote conversion: " + quote + " -> " + targetQuote);
 
         try {
             BigDecimal rate = fetchConversionRate(source);
@@ -222,9 +219,7 @@ public class ExternalSpotPriceClient {
     }
 
     private BigDecimal fetchConversionRate(IndexPriceProperties.SourceConfig source) throws Exception {
-        if (source.getConversionBaseUrl() == null || source.getConversionPath() == null || source.getConversionParser() == null) {
-            throw new IllegalArgumentException("conversion endpoint is not configured");
-        }
+        Guards.rejectIf(source.getConversionBaseUrl() == null || source.getConversionPath() == null || source.getConversionParser() == null, "conversion endpoint is not configured");
 
         String cacheKey = source.getConversionBaseUrl() + source.getConversionPath() + source.getConversionParser();
         CachedConversionRate cached = conversionRateCache.get(cacheKey);
@@ -243,9 +238,7 @@ public class ExternalSpotPriceClient {
         if (value == null) {
             return null;
         }
-        if (rate == null || rate.signum() <= 0) {
-            throw new IllegalArgumentException("conversion rate must be positive");
-        }
+        Guards.rejectIf(rate == null || rate.signum() <= 0, "conversion rate must be positive");
         String operation = conversionOperation(source);
         if ("DIVIDE".equals(operation)) {
             return value.divide(rate, properties.getCalculation().getScale(), RoundingMode.HALF_UP);
@@ -257,7 +250,7 @@ public class ExternalSpotPriceClient {
     }
 
     private String conversionOperation(IndexPriceProperties.SourceConfig source) {
-        return source.getConversionOperation() == null || source.getConversionOperation().isBlank()
+        return Guards.isBlank(source.getConversionOperation())
                 ? "MULTIPLY"
                 : source.getConversionOperation().trim().toUpperCase(Locale.ROOT);
     }
@@ -269,7 +262,7 @@ public class ExternalSpotPriceClient {
     }
 
     private String normalizedCurrency(String currency) {
-        return currency == null || currency.isBlank() ? "USDT" : currency.trim().toUpperCase(Locale.ROOT);
+        return Guards.isBlank(currency) ? "USDT" : currency.trim().toUpperCase(Locale.ROOT);
     }
 
     private Long elapsedMillis(Instant start, Instant end) {

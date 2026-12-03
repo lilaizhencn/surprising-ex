@@ -1,13 +1,14 @@
 package com.surprising.aeron.service.query;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.TradingCore;
@@ -143,7 +144,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                     com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(selected));
         }
         if (algoPage != null) {
-            var selected = new ArrayList<com.surprising.aeron.protocol.CoreAlgoOrderView>(algoPage.views().length);
+            var selected = new ArrayList<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView>(algoPage.views().length);
             int children = 0;
             for (var view : algoPage.views()) if (view != null) {
                 children = Math.addExact(children, view.childOrderIds().size());
@@ -159,7 +160,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
             var selected = new ArrayList<com.surprising.aeron.protocol.CoreOrderStateView>(openOrders.length);
             for (var order : openOrders) if (order != null) selected.add(order);
             return new CoreResponse(ResponseStatus.OK, commandCount,
-                    CoreStateQueryCodec.encodeOpenOrders(new com.surprising.aeron.protocol.CoreOpenOrdersView(selected)));
+                    CoreStateQueryCodec.encodeOpenOrders(new com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenOrdersView(selected)));
         }
         CoreResponse selected = null;
         long lanes = laneMask;

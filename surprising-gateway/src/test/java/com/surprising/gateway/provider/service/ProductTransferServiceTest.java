@@ -8,14 +8,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductBalanceResponse;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.account.api.model.AccountApiModels.*;
+
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.service.AccountCommandGateway;
-import com.surprising.gateway.provider.model.ProductTransferCommand;
-import com.surprising.gateway.provider.model.ProductTransferResult;
-import com.surprising.gateway.provider.model.ProductTransferStatus;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;

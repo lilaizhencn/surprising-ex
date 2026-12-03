@@ -2,8 +2,8 @@ package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.repository.C2cSubmissions;
-import com.surprising.gateway.c2c.model.C2cAdPublish;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.c2c.model.C2cModels.C2cAdPublish;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

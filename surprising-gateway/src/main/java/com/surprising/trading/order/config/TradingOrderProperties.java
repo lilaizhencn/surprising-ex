@@ -1,12 +1,11 @@
 package com.surprising.trading.order.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import jakarta.annotation.PostConstruct;
 
 @Getter
 public class TradingOrderProperties {
@@ -43,31 +42,25 @@ public class TradingOrderProperties {
 
         public void setHostnames(java.util.List<String> hostnames) {
             if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != 3)
-                    || hostnames.stream().anyMatch(value -> value == null || value.isBlank())) {
+                    || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
                 throw new IllegalArgumentException("aeron hostnames must contain one or three non-blank members");
             }
             this.hostnames = java.util.List.copyOf(hostnames);
         }
         public void setEgressHostname(String egressHostname) {
-            if (egressHostname == null || egressHostname.isBlank()) {
-                throw new IllegalArgumentException("aeron egress hostname is required");
-            }
+            Guards.requireNonBlank(egressHostname, "aeron egress hostname is required");
             this.egressHostname = egressHostname.trim();
         }
         public void setResponseTimeout(Duration responseTimeout) {
-            if (responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative()) {
-                throw new IllegalArgumentException("aeron response timeout must be positive");
-            }
+            Guards.rejectIf(responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative(), "aeron response timeout must be positive");
             this.responseTimeout = responseTimeout;
         }
         public void setClientConnections(int clientConnections) {
-            if (clientConnections < 1 || clientConnections > 64) {
-                throw new IllegalArgumentException("aeron client connections must be in [1,64]");
-            }
+            Guards.rejectIf(clientConnections < 1 || clientConnections > 64, "aeron client connections must be in [1,64]");
             this.clientConnections = clientConnections;
         }
         public void setNodeId(int nodeId) {
-            if (nodeId < 0 || nodeId > 1023) throw new IllegalArgumentException("order nodeId must be in [0,1023]");
+            Guards.rejectIf(nodeId < 0 || nodeId > 1023, "order nodeId must be in [0,1023]");
             this.nodeId = nodeId;
         }
     }
@@ -81,9 +74,7 @@ public class TradingOrderProperties {
         private ProductLine productLine;
 
         public void setClientId(String clientId) {
-            if (clientId == null || clientId.isBlank()) {
-                throw new IllegalArgumentException("订单节点 clientId 不能为空");
-            }
+            Guards.requireNonBlank(clientId, "订单节点 clientId 不能为空");
             this.clientId = clientId.trim();
         }
     }
@@ -94,9 +85,7 @@ public class TradingOrderProperties {
         private Duration sendTimeout = Duration.ofSeconds(3);
 
         public void setSendTimeout(Duration sendTimeout) {
-            if (sendTimeout == null || sendTimeout.isZero() || sendTimeout.isNegative()) {
-                throw new IllegalArgumentException("事件通知 sendTimeout 必须为正数");
-            }
+            Guards.rejectIf(sendTimeout == null || sendTimeout.isZero() || sendTimeout.isNegative(), "事件通知 sendTimeout 必须为正数");
             this.sendTimeout = sendTimeout;
         }
     }
@@ -110,8 +99,8 @@ public class TradingOrderProperties {
         private long limitPriceBandPpm = 50_000L;
         private long limitPricePassiveBandPpm = 500_000L;
         private long limitPriceMaxMarkAgeMs = 5_000L;
-        public com.surprising.aeron.protocol.CoreOrderProtection protection() {
-            return new com.surprising.aeron.protocol.CoreOrderProtection(marketMaxSlippagePpm, marketMaxMarkAgeMs,
+        public com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection protection() {
+            return new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(marketMaxSlippagePpm, marketMaxMarkAgeMs,
                     limitPriceProtectionEnabled, limitPriceBandPpm, limitPriceMaxMarkAgeMs);
         }
 
@@ -136,9 +125,7 @@ public class TradingOrderProperties {
         private Duration claimLease = Duration.ofSeconds(30);
 
         public void setClaimLease(Duration claimLease) {
-            if (claimLease == null || claimLease.isZero() || claimLease.isNegative()) {
-                throw new IllegalArgumentException("algo claim lease must be positive");
-            }
+            Guards.rejectIf(claimLease == null || claimLease.isZero() || claimLease.isNegative(), "algo claim lease must be positive");
             this.claimLease = claimLease;
         }
     }

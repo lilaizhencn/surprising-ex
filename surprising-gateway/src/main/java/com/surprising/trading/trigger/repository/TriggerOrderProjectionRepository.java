@@ -1,8 +1,9 @@
 package com.surprising.trading.trigger.repository;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreTriggerOrderCodec;
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
@@ -19,8 +20,7 @@ public class TriggerOrderProjectionRepository {
     public TriggerOrderProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public Optional<CoreTriggerOrderStateView> get(ProductLine product, Long userId, long triggerId) {
-        if (product == null || triggerId <= 0 || userId != null && userId <= 0)
-            throw new IllegalArgumentException("invalid trigger query identity");
+        Guards.rejectIf(product == null || triggerId <= 0 || userId != null && userId <= 0, "invalid trigger query identity");
         try {
             var args = new ArrayList<Object>(List.of(product.name(), triggerId));
             String user = userId == null ? "" : " AND user_id=?";
@@ -62,7 +62,7 @@ public class TriggerOrderProjectionRepository {
     private CoreTriggerOrderStateView decode(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         try {
             var values = CoreTriggerOrderCodec.decodeList(rs.getBytes("raw_trigger_state"));
-            if (values.size() != 1) throw new IllegalStateException("invalid trigger row size");
+            Guards.rejectStateIf(values.size() != 1, "invalid trigger row size");
             var v = values.getFirst();
             if (!v.productLine().name().equals(rs.getString("product_line")) || v.triggerOrderId() != rs.getLong("trigger_order_id")
                     || v.userId() != rs.getLong("user_id") || !v.instrumentId().equals(rs.getString("instrument_id"))

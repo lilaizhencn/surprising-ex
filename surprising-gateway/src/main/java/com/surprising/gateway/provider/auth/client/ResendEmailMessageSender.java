@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,10 +16,6 @@ public class ResendEmailMessageSender implements EmailMessageSender {
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
     private final HttpClient httpClient;
 
-    public ResendEmailMessageSender(GatewayProperties properties, com.surprising.gateway.provider.service.GatewayRequestLimits limits) {
-        this(properties, limits, HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build());
-    }
-
     @Autowired
     public ResendEmailMessageSender(GatewayProperties properties,
                                     com.surprising.gateway.provider.service.GatewayRequestLimits limits,
@@ -31,9 +28,7 @@ public class ResendEmailMessageSender implements EmailMessageSender {
     @Override
     public void send(String recipient, String subject, String text) {
         GatewayProperties.Security security = properties.getSecurity();
-        if (security.getResendApiKey().isBlank() || security.getResendFrom().isBlank()) {
-            throw new IllegalStateException("resend email provider is not configured");
-        }
+        Guards.rejectStateIf(security.getResendApiKey().isBlank() || security.getResendFrom().isBlank(), "resend email provider is not configured");
         limits.checkEmail(recipient);
         String payload = "{\"from\":\"" + escape(security.getResendFrom())
                 + "\",\"to\":[\"" + escape(recipient)
@@ -48,9 +43,7 @@ public class ResendEmailMessageSender implements EmailMessageSender {
                 .build();
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("resend email delivery failed: HTTP " + response.statusCode());
-            }
+            Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "resend email delivery failed: HTTP " + response.statusCode());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("resend email delivery interrupted", ex);

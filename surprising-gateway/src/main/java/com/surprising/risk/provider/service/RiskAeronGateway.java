@@ -1,5 +1,6 @@
 package com.surprising.risk.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.client.ResultUnknownException;
@@ -8,12 +9,10 @@ import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreRiskQueryCodec;
 import com.surprising.aeron.protocol.CoreRiskScanControlCodec;
-import com.surprising.aeron.protocol.CoreRiskScanControlView;
-import com.surprising.aeron.protocol.CoreRiskSnapshotView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreUserStateView;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.UpdateRiskScanControlCommand;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -33,9 +32,7 @@ public class RiskAeronGateway {
 
     public List<CoreRiskSnapshotView> riskState(long userId) {
         var response = query(CoreMessageType.RISK_STATE_QUERY, userId);
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron risk state query failed");
-        }
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron risk state query failed");
         return CoreRiskQueryCodec.decode(response.data());
     }
 
@@ -45,17 +42,13 @@ public class RiskAeronGateway {
                 && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
             return null;
         }
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron user state query failed");
-        }
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron user state query failed");
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
 
     public CoreRiskScanControlView riskScanControl() {
         var response = query(CoreMessageType.RISK_SCAN_CONTROL_QUERY, 0);
-        if (response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException(response.resultCode() + ": Aeron risk scan control query failed");
-        }
+        Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron risk scan control query failed");
         return CoreRiskScanControlCodec.decodeView(response.data());
     }
 

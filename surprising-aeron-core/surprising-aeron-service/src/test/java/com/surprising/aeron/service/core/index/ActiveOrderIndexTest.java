@@ -4,22 +4,18 @@ import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.HashMap;
 import java.util.Map;
@@ -256,8 +252,8 @@ class ActiveOrderIndexTest {
         }
         // 包含本用例用户、合约和订单的冷状态
         var state = new TradingCoreState(ProductLine.SPOT, 1,
-                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY),
-                        12L, new UserAccountSnapshot(ProductLine.SPOT, 12, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)), orders,
+                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY),
+                        12L, new UserAccountSnapshot(ProductLine.SPOT, 12, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), orders,
                 instruments(ProductLine.SPOT, "1", "2"), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         // 本用例 Owner 活跃订单路由索引
         var index = new ActiveOrderIndex(state);
@@ -284,7 +280,7 @@ class ActiveOrderIndexTest {
                 CoreOrderStatus.OPEN, 1);
         // 用来投影账户准入索引的原 U 本位永续冷状态
         TradingCoreState before = new TradingCoreState(ProductLine.LINEAR_PERPETUAL, 1,
-                Map.of(11L, new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)),
+                Map.of(11L, new UserAccountSnapshot(ProductLine.LINEAR_PERPETUAL, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)),
                 Map.of(7L, opening, 8L, reducing), instruments(ProductLine.LINEAR_PERPETUAL, "1"),
                 CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         // 本用例原始身份表，用于冷订单转运行时及反向标的查询
@@ -319,7 +315,7 @@ class ActiveOrderIndexTest {
         CoreOrderState order = new CoreOrderState(7, ProductLine.SPOT, 11, "1", CoreOrderSide.BUY, 100, 5, 0, false, CoreOrderStatus.OPEN, 1);
         // 包含本用例用户、合约和订单的冷状态
         TradingCoreState state = new TradingCoreState(ProductLine.SPOT, 1,
-                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)), Map.of(7L, order),
+                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), Map.of(7L, order),
                 instruments(ProductLine.SPOT, "1"), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
 
         // 本用例 Owner 活跃订单路由索引
@@ -340,7 +336,7 @@ class ActiveOrderIndexTest {
         }
         // 包含本用例用户、合约和订单的冷状态
         TradingCoreState state = new TradingCoreState(ProductLine.SPOT, 1,
-                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)), orders,
+                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), orders,
                 instruments(ProductLine.SPOT, "1"), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         // 本用例 Owner 活跃订单路由索引
         ActiveOrderIndex index = new ActiveOrderIndex(state);
@@ -373,8 +369,8 @@ class ActiveOrderIndexTest {
         CoreOrderState third = new CoreOrderState(8, ProductLine.SPOT, 12, "1", CoreOrderSide.BUY, 102, 1, 0, false, CoreOrderStatus.OPEN, 1);
         // 包含本用例用户、合约和订单的冷状态
         TradingCoreState state = new TradingCoreState(ProductLine.SPOT, 1,
-                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY),
-                        12L, new UserAccountSnapshot(ProductLine.SPOT, 12, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)),
+                Map.of(11L, new UserAccountSnapshot(ProductLine.SPOT, 11, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY),
+                        12L, new UserAccountSnapshot(ProductLine.SPOT, 12, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)),
                 Map.of(7L, first, 8L, third, 9L, second), instruments(ProductLine.SPOT, "1"), CoreRiskState.empty(),
                 CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         // 本用例 Owner 活跃订单路由索引

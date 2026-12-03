@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.Duration;
@@ -23,22 +24,18 @@ public final class DailyIncomeCalculator {
         Objects.requireNonNull(openingEquity, "opening equity is required");
         Objects.requireNonNull(closingEquity, "closing equity is required");
         Objects.requireNonNull(flows, "complete external flows are required");
-        if (!asOf.isAfter(start) || Duration.between(start, asOf).compareTo(Duration.ofDays(1)) > 0)
-            throw new IllegalArgumentException("income period must be within one day");
-
+        Guards.rejectIf(!asOf.isAfter(start) || Duration.between(start, asOf).compareTo(Duration.ofDays(1)) > 0, "income period must be within one day");
         BigDecimal elapsed = BigDecimal.valueOf(Duration.between(start, asOf).toMillis());
-        if (elapsed.signum() == 0) throw new IllegalArgumentException("income period must span a millisecond");
+        Guards.rejectIf(elapsed.signum() == 0, "income period must span a millisecond");
         BigDecimal netFlows = BigDecimal.ZERO;
         BigDecimal weightedFlows = BigDecimal.ZERO;
         var references = new HashSet<String>();
         for (ExternalFlow flow : flows) {
             Objects.requireNonNull(flow, "external flow is required");
-            if (flow.referenceId() == null || flow.referenceId().isBlank() || !references.add(flow.referenceId()))
-                throw new IllegalArgumentException("external flow reference must be unique");
+            Guards.rejectIf(Guards.isBlank(flow.referenceId()) || !references.add(flow.referenceId()), "external flow reference must be unique");
             Objects.requireNonNull(flow.occurredAt(), "external flow time is required");
             Objects.requireNonNull(flow.value(), "external flow valuation is required");
-            if (flow.occurredAt().isBefore(start) || flow.occurredAt().isAfter(asOf))
-                throw new IllegalArgumentException("external flow is outside the income period");
+            Guards.rejectIf(flow.occurredAt().isBefore(start) || flow.occurredAt().isAfter(asOf), "external flow is outside the income period");
             netFlows = netFlows.add(flow.value());
             BigDecimal remaining = BigDecimal.valueOf(Duration.between(flow.occurredAt(), asOf).toMillis());
             weightedFlows = weightedFlows.add(flow.value().multiply(remaining));

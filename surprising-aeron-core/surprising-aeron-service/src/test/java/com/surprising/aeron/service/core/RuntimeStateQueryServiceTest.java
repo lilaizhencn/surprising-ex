@@ -2,15 +2,10 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.ReservationKind;
+import com.surprising.aeron.model.CoreStateModels.*;
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.identity.IdIndex;

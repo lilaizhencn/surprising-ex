@@ -9,10 +9,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.surprising.candlestick.api.model.CandleStatus;
-import com.surprising.candlestick.api.model.CandleUpdatedEvent;
-import com.surprising.candlestick.api.model.TradeEvent;
-import com.surprising.candlestick.api.model.TradeSide;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.repository.PostgresCandleSink;
 import com.surprising.candlestick.provider.service.CandleHotCache;
 import com.surprising.candlestick.provider.service.PublicTradeEventMapper;
@@ -22,8 +20,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Properties;
-import com.surprising.trading.api.model.PublicTradeEvent;
-import com.surprising.trading.api.model.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.streams.StreamsBuilder;
 import org.apache.kafka.streams.StreamsConfig;
@@ -37,9 +35,9 @@ class CandlestickRollupTopologyTest {
     @Test
     void revisionsReplaceEveryPeriodAndQueuedMinuteNotificationsCannotDoubleCount() {
         var properties = new CandlestickProperties();
-        properties.setPeriods(java.util.Arrays.stream(com.surprising.candlestick.api.model.CandlePeriod.values())
-                .map(com.surprising.candlestick.api.model.CandlePeriod::code).toList());
-        var durable = new java.util.TreeMap<Instant, com.surprising.candlestick.api.model.CandleResponse>();
+        properties.setPeriods(java.util.Arrays.stream(com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod.values())
+                .map(com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod::code).toList());
+        var durable = new java.util.TreeMap<Instant, com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse>();
         var repository = mock(com.surprising.candlestick.provider.repository.CandleQueryRepository.class);
         when(repository.findRange(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq("1m"),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyInt()))
@@ -58,7 +56,7 @@ class CandlestickRollupTopologyTest {
             input.pipeInput("1", first);
             assertThat(output.readValuesToList()).hasSize(properties.getPeriods().size() - 1);
             var future = minuteAt("2026-08-25T10:01:00Z", CandleStatus.CLOSED);
-            for (var m : List.of(first, future)) durable.put(m.openTime(), new com.surprising.candlestick.api.model.CandleResponse(
+            for (var m : List.of(first, future)) durable.put(m.openTime(), new com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse(
                     m.instrumentId(), m.period(), m.openTime(), m.closeTime(), m.openPrice(), m.highPrice(), m.lowPrice(),
                     m.closePrice(), m.baseVolume(), m.quoteVolume(), m.tradeCount(), m.firstTradeId(), m.lastTradeId(),
                     m.firstSequence(), m.lastSequence(), m.status(), m.eventTime()));
@@ -89,12 +87,12 @@ class CandlestickRollupTopologyTest {
     void activeWeekCannotDoubleCountAnOldMinuteAfterItsSeenMarkerExpires() {
         var properties = new CandlestickProperties();
         properties.setPeriods(List.of("1m", "1w"));
-        var week = com.surprising.candlestick.api.model.CandlePeriod.W1;
+        var week = com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod.W1;
         var first = minuteAt("2026-08-21T10:00:00Z", CandleStatus.CLOSED);
         var last = minuteAt("2026-08-25T10:00:00Z", CandleStatus.CLOSED);
         var repository = mock(com.surprising.candlestick.provider.repository.CandleQueryRepository.class);
         var rows = java.util.stream.Stream.of(first, last).map(m ->
-                new com.surprising.candlestick.api.model.CandleResponse(m.instrumentId(), m.period(),
+                new com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse(m.instrumentId(), m.period(),
                         m.openTime(), m.closeTime(), m.openPrice(), m.highPrice(), m.lowPrice(), m.closePrice(),
                         m.baseVolume(), m.quoteVolume(), m.tradeCount(), m.firstTradeId(), m.lastTradeId(),
                         m.firstSequence(), m.lastSequence(), m.status(), m.eventTime())).toList();
@@ -136,12 +134,12 @@ class CandlestickRollupTopologyTest {
     void weeklyRevisionRebuildIsBoundedTo10080MinutesAndRemainsIdempotent() {
         var properties = new CandlestickProperties();
         properties.setPeriods(List.of("1m", "1w"));
-        var week = com.surprising.candlestick.api.model.CandlePeriod.W1;
+        var week = com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod.W1;
         Instant open = week.floor(Instant.parse("2026-08-25T10:00:00Z"));
-        var rows = new java.util.ArrayList<com.surprising.candlestick.api.model.CandleResponse>(10080);
+        var rows = new java.util.ArrayList<com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse>(10080);
         for (int i = 0; i < 10080; i++) {
             Instant time = open.plusSeconds(i * 60L);
-            rows.add(new com.surprising.candlestick.api.model.CandleResponse("1", "1m", time, time.plusSeconds(60),
+            rows.add(new com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse("1", "1m", time, time.plusSeconds(60),
                     BigDecimal.ONE, BigDecimal.TWO, BigDecimal.ONE, BigDecimal.TWO, BigDecimal.ONE, BigDecimal.TWO,
                     1, "first-"+i, "last-"+i, (long)i+1, (long)i+1, CandleStatus.CLOSED, time.plusSeconds(60)));
         }
@@ -224,13 +222,13 @@ class CandlestickRollupTopologyTest {
             CandleUpdatedEvent closed = output.readValue();
             assertThat(closed.period()).isEqualTo("1m");
             assertThat(closed.status()).isEqualTo(CandleStatus.CLOSED);
-            var frames = org.mockito.ArgumentCaptor.forClass(com.surprising.aeron.protocol.RealtimeFrame.class);
+            var frames = org.mockito.ArgumentCaptor.forClass(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.class);
             verify(router, times(4)).offer(frames.capture());
             assertThat(frames.getAllValues()).allSatisfy(frame -> {
-                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.RealtimeFrame.Kind.CANDLE);
+                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.CANDLE);
                 assertThat(frame.productLine()).isEqualTo(properties.getProductLine());
             });
-            assertThat(frames.getAllValues()).extracting(com.surprising.aeron.protocol.RealtimeFrame::entityId)
+            assertThat(frames.getAllValues()).extracting(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame::entityId)
                     .containsExactlyInAnyOrder("1m", "1m", "5m", "5m");
         }
     }
@@ -366,7 +364,7 @@ class CandlestickRollupTopologyTest {
         var minutes = mock(com.surprising.candlestick.provider.repository.CandleQueryRepository.class);
         when(minutes.findRange(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq("1m"),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyInt()))
-                .thenAnswer(call -> { var c = durable.get(); return List.of(new com.surprising.candlestick.api.model.CandleResponse(
+                .thenAnswer(call -> { var c = durable.get(); return List.of(new com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse(
                         c.getInstrumentId(), c.getPeriod(), c.getOpenTime(), c.getCloseTime(), c.getOpenPrice(),
                         c.getHighPrice(), c.getLowPrice(), c.getClosePrice(), c.getBaseVolume(), c.getQuoteVolume(),
                         c.getTradeCount(), c.getFirstTradeId(), c.getLastTradeId(), c.getFirstSequence(), c.getLastSequence(),
@@ -423,7 +421,7 @@ class CandlestickRollupTopologyTest {
                     Instant open = call.getArgument(2);
                     var m = minuteAt(open.equals(Instant.parse("2026-08-25T10:00:00Z"))
                             ? "2026-08-25T10:01:00Z" : open.toString(), CandleStatus.CLOSED);
-                    return List.of(new com.surprising.candlestick.api.model.CandleResponse(m.instrumentId(), m.period(),
+                    return List.of(new com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse(m.instrumentId(), m.period(),
                             m.openTime(), m.closeTime(), m.openPrice(), m.highPrice(), m.lowPrice(), m.closePrice(),
                             m.baseVolume(), m.quoteVolume(), m.tradeCount(), m.firstTradeId(), m.lastTradeId(),
                             m.firstSequence(), m.lastSequence(), m.status(), m.eventTime()));
@@ -443,8 +441,8 @@ class CandlestickRollupTopologyTest {
                 minute.emittedAt(), minute.sourcePartition(), minute.sourceOffset());
     }
 
-    private com.surprising.candlestick.api.model.CandleResponse response(CandleUpdatedEvent m) {
-        return new com.surprising.candlestick.api.model.CandleResponse(m.instrumentId(), m.period(),
+    private com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse response(CandleUpdatedEvent m) {
+        return new com.surprising.candlestick.api.model.CandlestickApiModels.CandleResponse(m.instrumentId(), m.period(),
                 m.openTime(), m.closeTime(), m.openPrice(), m.highPrice(), m.lowPrice(), m.closePrice(),
                 m.baseVolume(), m.quoteVolume(), m.tradeCount(), m.firstTradeId(), m.lastTradeId(),
                 m.firstSequence(), m.lastSequence(), m.status(), m.eventTime());

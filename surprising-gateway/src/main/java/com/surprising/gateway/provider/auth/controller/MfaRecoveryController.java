@@ -1,12 +1,12 @@
 package com.surprising.gateway.provider.auth.controller;
 
+import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.CurrentUser;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.MfaRecoveryRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.MfaRecoveryService;
-import com.surprising.gateway.provider.auth.model.CurrentUser;
-
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -14,14 +14,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 public class MfaRecoveryController {
@@ -29,68 +22,46 @@ public class MfaRecoveryController {
     private final MfaRecoveryService recovery;
 
     public MfaRecoveryController(AuthService auth, MfaRecoveryService recovery) {
-        this.auth = auth; this.recovery = recovery;
+        this.auth = auth;
+        this.recovery = recovery;
     }
 
     @PostMapping("/api/v1/security/mfa/recovery/challenge")
-    public MfaRecoveryService.RecoveryChallenge issue(
-            @CurrentUser long userId,
-            @Valid @RequestBody RecoveryChallengeRequest request,
-            HttpServletRequest servletRequest) {
-        try {
-            return recovery.issue(userId, request.currentPassword(),
-                    servletRequest.getRemoteAddr(), Instant.now());
-        } catch (IllegalArgumentException ex) { throw badRequest(ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }
+    public MfaRecoveryService.RecoveryChallenge issue(@CurrentUser long userId,
+                                                      @Valid @RequestBody RecoveryChallengeRequest req, HttpServletRequest httpReq) {
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.PRECONDITION_REQUIRED,
+                () -> recovery.issue(userId, req.currentPassword(), httpReq.getRemoteAddr(), Instant.now()));
     }
 
     @PostMapping("/api/v1/security/mfa/recovery")
-    public MfaRecoveryRepository.RecoveryRequest submit(
-            @CurrentUser long userId,
-            @Valid @RequestBody RecoverySubmitRequest request) {
-        try {
-            return recovery.submit(userId,
-                    new MfaRecoveryService.RecoverySubmission(request.challengeId(), request.currentPassword(),
-                            request.code(), request.reason()), Instant.now());
-        } catch (IllegalArgumentException ex) { throw badRequest(ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }
+    public MfaRecoveryRepository.RecoveryRequest submit(@CurrentUser long userId, @Valid @RequestBody RecoverySubmitRequest req) {
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.PRECONDITION_REQUIRED,
+                () -> recovery.submit(userId, new MfaRecoveryService.RecoverySubmission(
+                        req.challengeId(), req.currentPassword(), req.code(), req.reason()), Instant.now()));
     }
 
     @GetMapping("/api/v1/security/mfa/recovery")
-    public MfaRecoveryRepository.RecoveryRequest status(@CurrentUser long userId) {
-        return recovery.status(userId);
-    }
+    public MfaRecoveryRepository.RecoveryRequest status(@CurrentUser long userId) { return recovery.status(userId); }
 
     @GetMapping("/api/v1/admin/compliance/mfa-recovery")
-    public List<MfaRecoveryRepository.RecoveryRequest> pending(
-            @RequestHeader("Authorization") String bearer) {
+    public List<MfaRecoveryRepository.RecoveryRequest> pending(@RequestHeader("Authorization") String bearer) {
         auth.requireAdminPermission(bearer, "admin.compliance.read");
         return recovery.pending();
     }
 
     @PostMapping("/api/v1/admin/compliance/mfa-recovery/{requestId}/decision")
-    public MfaRecoveryRepository.RecoveryRequest decide(
-            @RequestHeader("Authorization") String bearer,
-            @PathVariable long requestId,
-            @Valid @RequestBody RecoveryDecisionRequest request,
-            HttpServletRequest servletRequest) {
-        try {
+    public MfaRecoveryRepository.RecoveryRequest decide(@RequestHeader("Authorization") String bearer,
+                                                        @PathVariable long requestId, @Valid @RequestBody RecoveryDecisionRequest req,
+                                                        HttpServletRequest httpReq) {
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN, () -> {
             JwtPrincipal admin = auth.requireAdminPermission(bearer, "admin.compliance.write");
-            return recovery.decide(requestId, admin, request.approved(), request.reason(),
-                    servletRequest.getHeader("User-Agent"), servletRequest.getRemoteAddr(), Instant.now());
-        } catch (IllegalArgumentException ex) { throw badRequest(ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
-    }
-
-    private ResponseStatusException badRequest(IllegalArgumentException ex) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+            return recovery.decide(requestId, admin, req.approved(), req.reason(),
+                    httpReq.getHeader("User-Agent"), httpReq.getRemoteAddr(), Instant.now());
+        });
     }
 
     public record RecoveryChallengeRequest(@NotBlank @Size(max = 128) String currentPassword) {}
     public record RecoverySubmitRequest(long challengeId, @NotBlank @Size(max = 128) String currentPassword,
-                                        @NotBlank @Size(min = 6, max = 6) String code,
-                                        @NotBlank @Size(min = 8, max = 500) String reason) {}
-    public record RecoveryDecisionRequest(boolean approved,
-                                          @jakarta.validation.constraints.NotBlank @Size(min = 8, max = 500)
-                                          String reason) {}
+                                        @NotBlank @Size(min = 6, max = 6) String code, @NotBlank @Size(min = 8, max = 500) String reason) {}
+    public record RecoveryDecisionRequest(boolean approved, @NotBlank @Size(min = 8, max = 500) String reason) {}
 }

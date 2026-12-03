@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 
 import static com.surprising.trading.order.service.OrderCoreMapper.*;
@@ -7,82 +8,37 @@ import static com.surprising.trading.order.service.OrderCoreMapper.*;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.AmendOrderCommand;
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CoreCommandResultCodec;
-import com.surprising.aeron.protocol.CoreCommandResultView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBatchResult;
-import com.surprising.aeron.protocol.CoreOrderSide;
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CorePositionView;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.CoreUserStateView;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.ValkeyUserQueries;
-import com.surprising.realtime.api.exception.ReadViewUnavailableException;
-import com.surprising.trading.api.model.AdminBatchCancelOrdersRequest;
-import com.surprising.trading.api.model.AdminCancelByInstrumentRequest;
-import com.surprising.trading.api.model.AdminCancelOrderResult;
-import com.surprising.trading.api.model.AdminCancelOrdersPreviewResponse;
-import com.surprising.trading.api.model.AdminCancelOrdersResponse;
-import com.surprising.trading.api.model.AdminTradeQueryResponse;
-import com.surprising.trading.api.model.AmendOrderBatchItemResponse;
-import com.surprising.trading.api.model.AmendOrderBatchResponse;
-import com.surprising.trading.api.model.AmendOrderRequest;
-import com.surprising.trading.api.model.AmendOrderResponse;
-import com.surprising.trading.api.model.BatchAmendOrdersRequest;
-import com.surprising.trading.api.model.BatchCancelOrdersRequest;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.CancelOpenOrdersRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.CancellationPlanResponse;
-import com.surprising.trading.api.model.ClosePositionRequest;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.MarketPriceProtection;
-import com.surprising.trading.api.model.OrderBatchItemResponse;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+
 import com.surprising.trading.api.model.OrderCommandResult;
-import com.surprising.trading.api.model.OrderPriceProtectionResponse;
-import com.surprising.trading.api.model.OrderQueryResponse;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderSubmissionResponse;
-import com.surprising.trading.api.model.OrderType;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TestOrderResponse;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.api.model.TradeFillQueryResponse;
+
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.exception.OrderCommandRejectedException;
-import com.surprising.trading.order.model.ActiveOrderPageQuery;
-import com.surprising.trading.order.model.InstrumentRule;
+import com.surprising.trading.order.model.OrderDomainModels.*;
+
 import com.surprising.trading.order.model.TradeReadCursor;
-import com.surprising.trading.order.model.ValidationResult;
+
 import com.surprising.trading.order.repository.AeronOrderProjectionRepository;
-import com.surprising.trading.order.repository.ProjectionReadResult;
 import com.surprising.trading.order.repository.TradeProjectionRepository;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,7 +47,6 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class OrderService {
-
 
     private final TradingOrderProperties properties;
     private final OrderValidator orderValidator;
@@ -236,14 +191,13 @@ public class OrderService {
 
     private PlaceOrderRequest prepareOrder(PlaceOrderRequest request, boolean algoChild) {
         PlaceOrderRequest normalized = normalize(request);
-        if (normalized.clientOrderId().startsWith("algo-") != algoChild)
-            throw new IllegalArgumentException("clientOrderId uses the reserved algo child namespace");
+        Guards.rejectIf(normalized.clientOrderId().startsWith("algo-") != algoChild, "clientOrderId uses the reserved algo child namespace");
         if (orderValidator != null) {
             InstrumentRule instrument = orderValidator.currentRule(normalized.instrumentId()).orElse(null);
             ValidationResult validation = instrument == null
                     ? orderValidator.validate(normalized)
                     : orderValidator.validate(normalized, instrument);
-            if (!validation.accepted()) throw new IllegalArgumentException(validation.rejectReason());
+            Guards.rejectIf(!validation.accepted(), validation.rejectReason());
         }
         return normalized;
     }
@@ -376,12 +330,8 @@ public class OrderService {
     }
 
     public OrderResponse closePosition(ClosePositionRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("close position request is required");
-        }
-        if (request.userId() <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.requireNonNull(request, "close position request is required");
+        Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         String clientOrderId = normalizeClientOrderId(request.clientOrderId());
         String instrumentId = normalizeInstrumentId(request.instrumentId());
         MarginMode marginMode = MarginMode.defaultIfNull(request.marginMode());
@@ -389,9 +339,7 @@ public class OrderService {
         ProductLine productLine = currentProductLine();
         long quantity = requireClosePosition(
                 productLine, request.userId(), instrumentId, marginMode, positionSide);
-        if (quantity == 0L) {
-            throw new IllegalStateException("open position not found");
-        }
+        Guards.rejectStateIf(quantity == 0L, "open position not found");
         OrderSide closeSide = quantity > 0L ? OrderSide.SELL : OrderSide.BUY;
         PlaceOrderRequest closeOrder = new PlaceOrderRequest(
                 request.userId(),
@@ -411,12 +359,12 @@ public class OrderService {
 
     long requireClosePosition(ProductLine line, long userId, String instrumentId,
                               MarginMode mode, PositionSide side) {
-        if (line == null) throw new IllegalArgumentException("product line is required");
+        Guards.requireNonNull(line, "product line is required");
         if (line == ProductLine.SPOT) throw new IllegalStateException("open position not found");
         CoreUserStateView state = requireAeron().userState(userId);
-        if (state == null) throw new IllegalStateException("Aeron user state not found: " + userId);
+        Guards.rejectStateIf(state == null, "Aeron user state not found: " + userId);
         if (state.productLine() != line) throw new IllegalStateException("Aeron user product line mismatch");
-        if (state.positionMode() == com.surprising.aeron.protocol.CorePositionMode.HEDGE
+        if (state.positionMode() == com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.HEDGE
                 && !PositionSide.defaultIfNull(side).isHedgeSide()) {
             throw new IllegalArgumentException("positionSide LONG or SHORT is required in HEDGE position mode");
         }
@@ -444,9 +392,7 @@ public class OrderService {
     }
 
     public OrderResponse cancel(CancelOrderRequest request) {
-        if (request.userId() <= 0 || request.orderId() <= 0) {
-            throw new IllegalArgumentException("userId and orderId must be positive");
-        }
+        Guards.rejectIf(request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
         return cancelById(request.userId(), request.orderId());
     }
 
@@ -457,17 +403,13 @@ public class OrderService {
     }
 
     public OrderCommandReceipt cancelCommand(CancelOrderRequest request) {
-        if (request == null || request.userId() <= 0 || request.orderId() <= 0) {
-            throw new IllegalArgumentException("userId and orderId must be positive");
-        }
+        Guards.rejectIf(request == null || request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
         requireAeron();
         return receipt(submitCancelCommand(request.userId(), request.orderId()));
     }
 
     public CompletionStage<OrderCommandReceipt> cancelCommandAsync(CancelOrderRequest request) {
-        if (request == null || request.userId() <= 0 || request.orderId() <= 0) {
-            throw new IllegalArgumentException("userId and orderId must be positive");
-        }
+        Guards.rejectIf(request == null || request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
         requireAeron();
         return submitCancelCommandAsync(request.userId(), request.orderId()).thenApply(this::receipt);
     }
@@ -625,10 +567,10 @@ public class OrderService {
     PlaceOrderCommand buildPlaceCommand(long orderId, PlaceOrderRequest request) {
         long limitPriceTicks = request.orderType() == OrderType.LIMIT ? request.priceTicks() : 0;
         if (request.orderType() == OrderType.MARKET && configuredProductLine() == ProductLine.SPOT) {
-            if (bboOrderBook == null) throw new IllegalStateException("SPOT market order book is unavailable");
+            Guards.rejectStateIf(bboOrderBook == null, "SPOT market order book is unavailable");
             var book = bboOrderBook.orderBookSnapshot(request.instrumentId(), 1);
             var side = request.side() == OrderSide.BUY ? book.asks() : book.bids();
-            if (side.isEmpty()) throw new IllegalArgumentException("SPOT_MARKET_LIQUIDITY_UNAVAILABLE");
+            Guards.rejectIf(side.isEmpty(), "SPOT_MARKET_LIQUIDITY_UNAVAILABLE");
             limitPriceTicks = MarketPriceProtection.protectedPriceTicks(
                     request.side(), side.getFirst().priceTicks(), properties.getRisk().getMarketMaxSlippagePpm());
         }
@@ -682,21 +624,17 @@ public class OrderService {
     }
 
     private static ProductLine requireProductLine(ProductLine productLine) {
-        if (productLine == null) {
-            throw new IllegalStateException("trading provider product line is required");
-        }
+        Guards.rejectStateIf(productLine == null, "trading provider product line is required");
         return productLine;
     }
 
     OrderAeronGateway requireAeron() {
-        if (aeron == null) throw new IllegalStateException("Aeron order gateway is required");
+        Guards.rejectStateIf(aeron == null, "Aeron order gateway is required");
         return aeron;
     }
 
     ProductLine requireCurrentProductLine(ProductLine productLine) {
-        if (productLine != currentProductLine()) {
-            throw new IllegalArgumentException("product line does not match this order core");
-        }
+        Guards.rejectIf(productLine != currentProductLine(), "product line does not match this order core");
         return productLine;
     }
 
@@ -746,7 +684,7 @@ public class OrderService {
     public record CommandExecution(UUID commandId, List<Long> prospectiveOrderIds,
                                    CoreCommandOutcome outcome, CommandKind kind) {
         public CommandExecution {
-            if (commandId == null || prospectiveOrderIds == null || prospectiveOrderIds.isEmpty()
+            if (commandId == null || Guards.isEmpty(prospectiveOrderIds)
                     || outcome == null || kind == null) {
                 throw new IllegalArgumentException("invalid order command execution");
             }

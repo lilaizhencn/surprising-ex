@@ -5,36 +5,20 @@ import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.service.account.AccountCommandService;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
 import com.surprising.aeron.service.settlement.RuntimeDerivativeMatchFixture;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskSnapshot;
-import com.surprising.aeron.model.CoreRiskStatus;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreSettlementProgressView;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResolveLiquidationCommand;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
-import com.surprising.aeron.protocol.UpdateLeverageCommand;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
@@ -51,8 +35,8 @@ import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import com.surprising.aeron.service.insurance.command.InsuranceFundCommands;
 import com.surprising.aeron.support.math.*;
 import com.surprising.aeron.support.math.OptionContractMath;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.math.BigDecimal;
@@ -213,7 +197,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
             assertThat(LedgerControlTestSupport.commit(accountBook, identities, false)).isEqualTo(SnapshotWriter.writeSnapshot(cold, coldIdentities));
             cold.clearChangedKeys();
             // 给缺口对应结算资产保险基金增加二十的补款命令
-            var topUp = new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(variant.settleAsset(), 20);
+            var topUp = new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(variant.settleAsset(), 20);
             LedgerControlTestSupport.await(accountBook, InsuranceFundCommands.prepare(accountBook, identities, topUp));
             LedgerControlTestSupport.await(cold, InsuranceFundCommands.prepare(cold, coldIdentities, topUp));
             LedgerControlTestSupport.commit(accountBook, identities, true); cold.clearChangedKeys();
@@ -462,7 +446,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
         assertThat(paused.users().get(USER_ID).balances()).isEqualTo(beforeUser.balances());
         assertThat(paused.users().get(USER_ID).positions()).isEqualTo(beforeUser.positions());
         assertThat(paused.treasuryState().lifecycleProgress().get(isolatedSymbol).requiredInsuranceUnits()).isEqualTo(20);
-        state = reducer.adjustInsuranceFund(paused, new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", 20));
+        state = reducer.adjustInsuranceFund(paused, new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", 20));
         // 本次到期结算完成后的冷状态，供持仓释放和资金守恒断言
         TradingCoreState settled = reducer.settleInstrument(state, command);
 
@@ -506,7 +490,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
             var user = new UserAccountSnapshot(state.productLine(), USER_ID, 2,
                     Map.of("USDT", new AssetBalance("USDT", 0, 20)), Map.of(),
                     Map.of(longPosition.key(), longPosition, shortPosition.key(), shortPosition),
-                    com.surprising.aeron.protocol.CorePositionMode.HEDGE);
+                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.HEDGE);
             state = new TradingCoreState(state.productLine(), 3, Map.of(USER_ID, user), Map.of(),
                     state.instruments(), state.riskState(), state.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
             // 本次到期结算完成后的冷状态，供持仓释放和资金守恒断言
@@ -647,7 +631,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
                     accountBook.instrument(option.instrumentId()), 1, 1, 1, 0, 0, 0, 0,
                     CoreLiquidationState.Status.PLANNED, 0));
             // 对手工排入的受保护期权多头计划发起的强平执行命令
-            var execution = new com.surprising.aeron.protocol.ExecuteLiquidationCommand(
+            var execution = new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationCommand(
                     99, 1, PREMIUM_PRICE, 0);
             RuntimeDerivativeLiquidationFixture.applyExecutionRuntime(execution, List.of(), accountBook, identities);
             assertThat(accountBook.liquidation(99).status()).isEqualTo(CoreLiquidationState.Status.CANCELED);
@@ -735,7 +719,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
         ExecuteAdlCommand adl = new ExecuteAdlCommand(plan.liquidationId(), USER_ID, option.instrumentId(),
                 CoreMarginMode.CROSS, CorePositionSide.NET, QUANTITY, PREMIUM_PRICE, 2, 1, 1_960);
         assertThat(reducer.adlCandidates(insured, option.settleAsset(), 10))
-                .extracting(com.surprising.aeron.protocol.CoreAdlCandidateView::userId)
+                .extracting(com.surprising.aeron.protocol.CoreProtocolModels.CoreAdlCandidateView::userId)
                 .containsExactly(USER_ID);
         // ADL 补足亏空后的状态，买方仍剩一份、总现金保持四千
         TradingCoreState completed = reducer.executeAdl(insured, adl);

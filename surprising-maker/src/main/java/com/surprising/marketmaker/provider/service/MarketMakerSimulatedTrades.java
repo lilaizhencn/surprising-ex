@@ -1,18 +1,17 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.account.api.model.PositionResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.ExternalTrade;
+import com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade;
 import com.surprising.marketmaker.provider.model.StrategyRuntimeState;
-import com.surprising.price.api.model.MarkPriceResponse;
-import com.surprising.trading.api.model.BatchPlaceOrderRequest;
-import com.surprising.trading.api.model.OrderBatchResponse;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderStatus;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import java.time.Instant;
 import java.util.List;
@@ -115,7 +114,7 @@ final class MarketMakerSimulatedTrades {
         int count = requests.size();
         OrderCommandReceipt receipt = aeronGateway.placeBatch(strategy.getProductLine(), new BatchPlaceOrderRequest(requests));
         OrderBatchResponse response = MakerQuoteMatchingSupport.receiptResult(receipt, OrderBatchResponse.class);
-        if (response == null) throw new IllegalStateException(MakerQuoteMatchingSupport.receiptMessage(receipt));
+        Guards.rejectStateIf(response == null, MakerQuoteMatchingSupport.receiptMessage(receipt));
         int accepted = 0;
         int executed = 0;
         int missingOrderDetails = 0;
@@ -143,7 +142,7 @@ final class MarketMakerSimulatedTrades {
         List<Long> accountIds = properties.getTrade().getAccountIds().isEmpty()
                 ? strategy.getAccountIds()
                 : properties.getTrade().getAccountIds();
-        if (accountIds == null || accountIds.isEmpty()) {
+        if (Guards.isEmpty(accountIds)) {
             return 0L;
         }
         return accountIds.get((int) Math.floorMod(cycleSequence, accountIds.size()));

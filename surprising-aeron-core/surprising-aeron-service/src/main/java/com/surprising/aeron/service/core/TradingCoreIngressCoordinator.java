@@ -5,7 +5,7 @@ import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.protocol.CommandFingerprint;
 import com.surprising.aeron.service.result.CommandResultLog;
 import com.surprising.aeron.service.result.FundsCommandIndex;

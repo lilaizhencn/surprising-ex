@@ -1,9 +1,11 @@
 package com.surprising.realtime.provider;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.realtime.provider.config.RealtimeRouterProperties;
 
 import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.*;
 import io.aeron.*;
@@ -93,7 +95,7 @@ public final class RealtimeRouter implements AutoCloseable {
                         config.channel(),
                         config.stream(),
                         frame -> {
-                            if (!offer(frame)) throw new IllegalStateException("realtime router input capacity exceeded");
+                            Guards.rejectStateIf(!offer(frame), "realtime router input capacity exceeded");
                         }, failure -> { /* The owner observes receiver.recoveryRequired/recoveryVersion. */ });
         worker = Thread.ofPlatform().name("realtime-router").unstarted(this::run);
         try { worker.start(); }

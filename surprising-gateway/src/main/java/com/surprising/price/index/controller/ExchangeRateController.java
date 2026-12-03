@@ -1,9 +1,9 @@
 package com.surprising.price.index.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.PriceApiPaths;
-import com.surprising.price.api.model.ExchangeRateConvertResponse;
-import com.surprising.price.api.model.ExchangeRateQueryResponse;
-import com.surprising.price.api.model.ExchangeRateResponse;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.service.ExchangeRateService;
 import java.math.BigDecimal;
 import com.surprising.price.index.utils.CurrencyFormats;
@@ -48,9 +48,7 @@ public class ExchangeRateController {
                                                @RequestParam("fromCurrency") String fromCurrency,
                                                @RequestParam("toCurrency") String toCurrency) {
         try {
-            if (amount == null || amount.signum() <= 0) {
-                throw new IllegalArgumentException("amount must be positive");
-            }
+            Guards.rejectIf(amount == null || amount.signum() <= 0, "amount must be positive");
             return exchangeRateService.convert(amount, CurrencyFormats.normalize(fromCurrency), CurrencyFormats.normalize(toCurrency));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);

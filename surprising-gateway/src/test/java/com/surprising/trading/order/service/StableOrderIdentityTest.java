@@ -10,23 +10,21 @@ import static org.mockito.Mockito.when;
 
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
-import com.surprising.aeron.protocol.CoreCommandResultView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreOrderPreflightView;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.trading.order.model.StableOrderIdentity;
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
 import java.util.List;
 import java.util.UUID;
@@ -117,8 +115,8 @@ class StableOrderIdentityTest {
                 OrderSide.BUY, OrderType.LIMIT, TimeInForce.GTC,
                 60_000L, 2L, null, null, false, false, null,
                 65_000L, 58_000L,
-                com.surprising.trading.api.model.TriggerPriceSource.MARK,
-                com.surprising.trading.api.model.SelfTradePreventionMode.EXPIRE_MAKER);
+                com.surprising.trading.api.model.TradingApiModels.TriggerPriceSource.MARK,
+                com.surprising.trading.api.model.TradingApiModels.SelfTradePreventionMode.EXPIRE_MAKER);
 
         orderService.placeCommand(rawRequest);
 
@@ -127,9 +125,9 @@ class StableOrderIdentityTest {
         assertThat(preparedCaptor.getValue().takeProfitPriceTicks()).isEqualTo(65_000L);
         assertThat(preparedCaptor.getValue().stopLossPriceTicks()).isEqualTo(58_000L);
         assertThat(preparedCaptor.getValue().tpSlPriceSource())
-                .isEqualTo(com.surprising.trading.api.model.TriggerPriceSource.MARK);
+                .isEqualTo(com.surprising.trading.api.model.TradingApiModels.TriggerPriceSource.MARK);
         assertThat(preparedCaptor.getValue().stpMode())
-                .isEqualTo(com.surprising.trading.api.model.SelfTradePreventionMode.EXPIRE_MAKER);
+                .isEqualTo(com.surprising.trading.api.model.TradingApiModels.SelfTradePreventionMode.EXPIRE_MAKER);
     }
 
     private static OrderService service(OrderAeronGateway aeron, TradingOrderProperties properties) {

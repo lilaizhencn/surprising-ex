@@ -2,48 +2,35 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
 
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.CoreFeePolicyState;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.AdjustInsuranceFundCommand;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
+
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CommandSource;
-import com.surprising.aeron.protocol.ContinueRiskScanCommand;
+
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
 import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTimeInForce;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
+
 import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResolveLiquidationCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-import com.surprising.aeron.protocol.TransferFundsCommand;
+
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.product.api.ProductLine;
@@ -480,11 +467,11 @@ class RuntimeCommitRecoveryTest {
                 CoreMessage executeLiquidation;
                 if (batch) {
                     // 本页批量强平动作，或原工作页中选定用户的单项动作
-                    var action = new com.surprising.aeron.protocol.ExecuteLiquidationBatchAction(
+                    var action = new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationBatchAction(
                             current.liquidationId(), current.userId(), current.instrumentId(), current.triggerPriceSequence(), 1, current.nextCancelOrderId());
                     executeLiquidation = operationsCommand(operationsSequence++, CoreMessageType.EXECUTE_LIQUIDATION_BATCH,
                             TradingCommandCodec.encodeExecuteLiquidationBatch(
-                                    new com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand(List.of(action), 1, 0, null, 0)));
+                                    new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationBatchCommand(List.of(action), 1, 0, null, 0)));
                 } else {
                     executeLiquidation = operationsCommand(operationsSequence++, CoreMessageType.EXECUTE_LIQUIDATION,
                             TradingCommandCodec.encodeExecuteLiquidation(new ExecuteLiquidationCommand(

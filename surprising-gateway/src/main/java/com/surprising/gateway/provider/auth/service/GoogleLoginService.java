@@ -1,7 +1,8 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.GoogleIdentityClient;
-import com.surprising.gateway.provider.auth.model.AuthClientMetadata;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
 import com.surprising.gateway.provider.auth.model.LoginResult;
 import com.surprising.gateway.provider.auth.repository.GoogleLoginRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
@@ -48,8 +49,7 @@ public class GoogleLoginService {
             throw new IllegalArgumentException("Invalid Google login challenge");
         var profile = google.verify(credential, nonce, platform);
         Instant now = Instant.now();
-        if ("WEB".equals(platform) && !identities.consumeChallenge(hash(nonce), request.deviceId(), now))
-            throw new IllegalArgumentException("Google login expired or already used");
+        Guards.rejectIf("WEB".equals(platform) && !identities.consumeChallenge(hash(nonce), request.deviceId(), now), "Google login expired or already used");
         long userId = identities.lockIdentity(profile.subject()).orElseGet(() -> {
             // Email is not an account linking credential, especially for funded exchange accounts.
             var user = users.createUser(null, null, null, now);
@@ -66,8 +66,7 @@ public class GoogleLoginService {
         return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value);
     }
     private static void requireDevice(String device) {
-        if (device == null || device.isBlank() || device.length() > 128)
-            throw new IllegalArgumentException("Device identifier is required");
+        Guards.rejectIf(Guards.isBlank(device) || device.length() > 128, "Device identifier is required");
     }
     public record Challenge(String nonce, Instant expiresAt) {}
 }

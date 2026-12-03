@@ -1,30 +1,18 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreMarkPriceState;
+
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CorePositionState;
-import com.surprising.aeron.model.CoreRiskSnapshot;
-import com.surprising.aeron.model.CoreRiskState;
-import com.surprising.aeron.model.CoreRiskStatus;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-import com.surprising.aeron.protocol.ExecuteAdlCommand;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ResolveLiquidationCommand;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.adl.AdlService;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -39,7 +27,7 @@ import com.surprising.aeron.service.snapshot.state.TradingStateSnapshotCodec;
 import com.surprising.aeron.service.insurance.command.InsuranceFundCommands;
 import com.surprising.aeron.support.math.*;
 import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -240,7 +228,7 @@ class CorePerpetualFinancialMatrixTest {
         long insuranceCoverage = variant.type() == ContractType.LINEAR_PERPETUAL ? 25 : 50_000;
         // 强平状态上已向保险基金注资后的冷状态
         TradingCoreState funded = reducer.adjustInsuranceFund(liquidated,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(
                         variant.settleAsset(), insuranceCoverage));
         insuranceCoverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(funded, 1);
         // 保险确认后仍需 ADL 补亏的冷状态，作为自动减仓起点
@@ -383,7 +371,7 @@ class CorePerpetualFinancialMatrixTest {
             // 给保险外部注入的数量，随后按分配政策确定实际覆盖
             long coverage = variant.type() == ContractType.LINEAR_PERPETUAL ? 25 : 50_000;
             // 本次向结算资产保险基金增加指定数量的命令
-            var adjustment = new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(variant.settleAsset(), coverage);
+            var adjustment = new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(variant.settleAsset(), coverage);
             expected = reducer.adjustInsuranceFund(expected, adjustment);
             LedgerControlTestSupport.await(accountBook, InsuranceFundCommands.prepare(accountBook, identities, adjustment));
             assertThat(LedgerControlTestSupport.commit(accountBook, identities, true)).isEqualTo(expected);
@@ -416,10 +404,10 @@ class CorePerpetualFinancialMatrixTest {
         var marked = mark(opening, variant, 90, 1);
         var actions = marked.riskState().liquidations().values().stream()
                 .sorted(Comparator.comparingLong(CoreLiquidationState::liquidationId))
-                .map(plan -> new com.surprising.aeron.protocol.ExecuteLiquidationBatchAction(plan.liquidationId(),
+                .map(plan -> new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationBatchAction(plan.liquidationId(),
                         plan.userId(), plan.instrumentId(), plan.triggerPriceSequence(), 90, 0)).toList();
         assertThat(actions).hasSize(2);
-        var batch = new com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand(actions, 1_024, 100_000, null, 0);
+        var batch = new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationBatchCommand(actions, 1_024, 100_000, null, 0);
         TradingCoreState expected = marked;
         for (var action : actions) expected = reducer.executeLiquidation(expected, new ExecuteLiquidationCommand(
                 action.liquidationId(), action.triggerPriceSequence(), action.executionPriceTicks(), batch.liquidationFeeRatePpm()));
@@ -1138,7 +1126,7 @@ class CorePerpetualFinancialMatrixTest {
         long coverage = full ? deficit : 25;
         // 强平状态上已向保险基金注资后的冷状态
         TradingCoreState funded = reducer.adjustInsuranceFund(liquidated,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(variant.settleAsset(), coverage));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(variant.settleAsset(), coverage));
         coverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(funded, 1);
         // 按政策算定的实际覆盖量确认强平保险结果的命令
         ResolveLiquidationCommand command = new ResolveLiquidationCommand(
@@ -1188,7 +1176,7 @@ class CorePerpetualFinancialMatrixTest {
                 new ExecuteLiquidationCommand(1, liquidationSequence(marked), 1, 0));
         // 强平状态上已向保险基金注资后的冷状态
         TradingCoreState funded = reducer.adjustInsuranceFund(liquidated,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(variant.settleAsset(), 25));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(variant.settleAsset(), 25));
         // 本轮先注入保险、再由分配政策算定的实际覆盖量
         long insuranceCoverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(funded, 1);
         // 本场景业务步骤完成后的冷状态，交给局部断言与资金行使用
@@ -1196,7 +1184,7 @@ class CorePerpetualFinancialMatrixTest {
                 new ResolveLiquidationCommand(1, ResolveLiquidationCommand.Resolution.INSURANCE,
                         insuranceCoverage));
         // 按当前盈利及排序规则查询出的 ADL 候选，预期第一做市用户先于第二用户
-        List<com.surprising.aeron.protocol.CoreAdlCandidateView> candidates =
+        List<com.surprising.aeron.protocol.CoreProtocolModels.CoreAdlCandidateView> candidates =
                 reducer.adlCandidates(ending, variant.settleAsset(), 10);
 
         assertThat(candidates).extracting(/* 当前抽取用户 ID 的 ADL 候选 */ candidate -> candidate.userId()).containsExactly(MAKER_ID, SECOND_MAKER_ID);
@@ -1225,7 +1213,7 @@ class CorePerpetualFinancialMatrixTest {
         long requestedInsuranceCoverage = variant.type() == ContractType.LINEAR_PERPETUAL ? 25 : 50_000;
         // 强平状态上已向保险基金注资后的冷状态
         TradingCoreState funded = reducer.adjustInsuranceFund(liquidated,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(
                         variant.settleAsset(), requestedInsuranceCoverage));
         // 本轮先注入保险、再由分配政策算定的实际覆盖量
         long insuranceCoverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(funded, 1);
@@ -1537,7 +1525,7 @@ class CorePerpetualFinancialMatrixTest {
     private PlaceOrderCommand pricedOrder(long orderId, Variant variant, CoreOrderSide side, long quantity,
                                           long priceTicks, boolean reduceOnly,
                                           long makerFeeRatePpm, long takerFeeRatePpm) {
-        return new PlaceOrderCommand(orderId, SYMBOL, side, priceTicks, quantity, reduceOnly, variant.marginMode(), CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+        return new PlaceOrderCommand(orderId, SYMBOL, side, priceTicks, quantity, reduceOnly, variant.marginMode(), CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
     }
 
     /**

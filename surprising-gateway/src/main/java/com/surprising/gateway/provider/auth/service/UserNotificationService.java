@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.gateway.provider.auth.model.NotificationView;
+import com.surprising.gateway.provider.auth.model.AuthModels.NotificationView;
 import com.surprising.gateway.provider.auth.repository.UserNotificationRepository;
 import java.time.Instant;
 import java.util.List;

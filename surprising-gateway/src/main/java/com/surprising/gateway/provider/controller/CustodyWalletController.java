@@ -2,9 +2,9 @@ package com.surprising.gateway.provider.controller;
 
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.model.KycProfile;
+
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.client.CustodyWalletClient;

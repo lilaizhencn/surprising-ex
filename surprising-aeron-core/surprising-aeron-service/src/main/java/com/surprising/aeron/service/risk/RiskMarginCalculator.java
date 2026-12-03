@@ -1,9 +1,9 @@
 package com.surprising.aeron.service.risk;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.CoreRiskStatus;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.model.CoreStateModels.CoreRiskStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -34,7 +34,7 @@ public final class RiskMarginCalculator {
         int accountLaneId = currentScan != null && !currentScan.riskComplete() ? currentScan.accountLaneId() : 0;
         boolean disabled = !accountBook.riskScanControl().enabled();
         var progress = !disabled && currentScan != null && !currentScan.riskComplete()
-                ? currentScan.laneProgress() : java.util.List.<com.surprising.aeron.model.RiskLaneProgress>of();
+                ? currentScan.laneProgress() : java.util.List.<com.surprising.aeron.model.CoreStateModels.RiskLaneProgress>of();
         RiskScanner.State nextScan = new RiskScanner.State(symbolId, accountLaneId,
                 command.priceSequence(), scanStart, disabled,
                 true, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -52,7 +52,7 @@ public final class RiskMarginCalculator {
         }
     }
 
-    public static boolean canLiquidate(com.surprising.instrument.api.model.ContractType type, long quantity) {
+    public static boolean canLiquidate(com.surprising.instrument.api.model.InstrumentApiModels.ContractType type, long quantity) {
         return quantity != 0 && !(type.isOption() && quantity > 0);
     }
 

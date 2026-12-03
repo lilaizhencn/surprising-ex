@@ -4,7 +4,7 @@ import com.surprising.gateway.c2c.model.C2cAdminReviewModels;
 import com.surprising.gateway.c2c.controller.C2cController;
 import com.surprising.gateway.c2c.controller.C2cMeController;
 import com.surprising.gateway.c2c.controller.C2cMerchantController;
-import com.surprising.gateway.c2c.model.C2cVerification;
+import com.surprising.gateway.c2c.model.C2cModels.C2cVerification;
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.c2c.service.C2cAdminReviewService;
@@ -14,7 +14,7 @@ import com.surprising.gateway.c2c.service.C2cMerchantBondService;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import com.surprising.account.api.model.ProductBalanceResponse;
+import com.surprising.account.api.model.AccountApiModels.ProductBalanceResponse;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -44,7 +44,7 @@ class C2cMerchantBondPostgresTest {
     @Test void unavailableSpotReturnsNativeProductFailureBeforeCreatingAnyFundsIntent() throws Exception {
         int bondsBefore=f.db.jdbc.queryForObject("SELECT count(*) FROM c2c_merchant_bonds",Integer.class);
         int intentsBefore=f.db.jdbc.queryForObject("SELECT count(*) FROM c2c_fund_intents WHERE owner_type='MERCHANT'",Integer.class);
-        doThrow(new com.surprising.gateway.provider.exception.ProductUnavailableException(com.surprising.product.api.ProductLine.SPOT))
+        doThrow(new com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException(com.surprising.product.api.ProductLine.SPOT))
                 .when(f.products).requireEnabled(com.surprising.product.api.ProductLine.SPOT);
         var result=f.call(HttpMethod.POST,"/api/v1/c2c/me/merchant-bond",12,
                 new C2cMerchantController.Deposit(UUID.randomUUID(),"1",new C2cVerification("123456","")),404);
@@ -53,7 +53,7 @@ class C2cMerchantBondPostgresTest {
         assertThat(f.db.jdbc.queryForObject("SELECT count(*) FROM c2c_fund_intents WHERE owner_type='MERCHANT'",Integer.class)).isEqualTo(intentsBefore);
         verifyNoInteractions(f.core);
         assertThat(com.surprising.gateway.c2c.controller.advice.C2cHttpErrors.status(
-                new com.surprising.gateway.provider.exception.ProductUnavailableException(com.surprising.product.api.ProductLine.SPOT)).value()).isEqualTo(404);
+                new com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException(com.surprising.product.api.ProductLine.SPOT)).value()).isEqualTo(404);
     }
 
     @Test void approvalRequiresCommittedBondAndDuplicateDepositUsesOnlyOneOriginalIntent() throws Exception {
@@ -90,7 +90,7 @@ class C2cMerchantBondPostgresTest {
         when(f.core.transferOut(any())).thenReturn((ProductBalanceResponse) null);
         settle();
         assertThat(bond(deposit(request)).get("status")).isEqualTo("LOCKED");
-        var commands=org.mockito.ArgumentCaptor.forClass(com.surprising.account.api.model.ProductTransferOperationRequest.class);
+        var commands=org.mockito.ArgumentCaptor.forClass(com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest.class);
         verify(f.core,times(2)).transferOut(commands.capture());
         assertThat(commands.getAllValues().get(0).transferId()).isEqualTo(commands.getAllValues().get(1).transferId());
     }

@@ -6,10 +6,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPricePublishedEvent;
-import com.surprising.price.api.model.PriceStatus;
-import com.surprising.price.mark.model.MarkPriceAuditRecord;
+import com.surprising.price.api.model.PriceApiModels.*;
+
+import com.surprising.price.mark.model.MarkPriceModels.MarkPriceAuditRecord;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;

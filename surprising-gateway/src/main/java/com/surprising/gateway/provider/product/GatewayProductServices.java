@@ -1,17 +1,18 @@
 package com.surprising.gateway.provider.product;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProductsProperties;
-import com.surprising.gateway.provider.exception.ProductUnavailableException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException;
 
-import com.surprising.gateway.provider.model.GatewayProductSetting;
+import com.surprising.gateway.provider.model.GatewayModels.GatewayProductSetting;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.client.SurprisingAeronClient;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.client.topology.AeronClusterTopologyProvider;
-import com.surprising.instrument.api.model.InstrumentEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.product.api.ProductLine;
 import jakarta.annotation.PreDestroy;
 import java.nio.file.Path;
@@ -161,8 +162,7 @@ public final class GatewayProductServices implements AutoCloseable {
                 continue;
             }
             requireActivationOpen(child);
-            if (response.status() != ResponseStatus.OK)
-                throw new IllegalStateException("Core readiness rejected: " + response.resultCode());
+            Guards.rejectStateIf(response.status() != ResponseStatus.OK, "Core readiness rejected: " + response.resultCode());
             return;
         }
     }
@@ -175,8 +175,7 @@ public final class GatewayProductServices implements AutoCloseable {
     }
 
     private void requireActivationOpen(AnnotationConfigApplicationContext child) {
-        if (Thread.currentThread().isInterrupted())
-            throw new IllegalStateException("Product activation interrupted");
+        Guards.rejectStateIf(Thread.currentThread().isInterrupted(), "Product activation interrupted");
         if (closed || !child.isActive()) throw new IllegalStateException("Product activation stopped");
     }
 
@@ -186,9 +185,9 @@ public final class GatewayProductServices implements AutoCloseable {
                 .getListenerContainers().stream().filter(org.springframework.kafka.listener.MessageListenerContainer::isAutoStartup).toList();
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
         while (listeners.stream().anyMatch(listener -> !listener.isRunning()
-                || listener.getAssignedPartitions() == null || listener.getAssignedPartitions().isEmpty())) {
+                || Guards.isEmpty(listener.getAssignedPartitions()))) {
             requireActivationOpen(child);
-            if (System.nanoTime() >= deadline) throw new IllegalStateException("Kafka consumers are not assigned");
+            Guards.rejectStateIf(System.nanoTime() >= deadline, "Kafka consumers are not assigned");
             try { java.util.concurrent.TimeUnit.MILLISECONDS.sleep(25); }
             catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -229,7 +228,7 @@ public final class GatewayProductServices implements AutoCloseable {
         List<String> hosts = (topologyProvider != null)
                 ? topologyProvider.lookupHostnames(product)
                 : core.getHostnames();
-        if (hosts == null || hosts.isEmpty()) {
+        if (Guards.isEmpty(hosts)) {
             hosts = core.getHostnames();
         }
         String joinedHosts = String.join(",", hosts);
@@ -258,7 +257,7 @@ public final class GatewayProductServices implements AutoCloseable {
     }
 
     private static String perProductChannel(String baseChannel, ProductLine product) {
-        if (baseChannel == null || baseChannel.isBlank()) return baseChannel;
+        if (Guards.isBlank(baseChannel)) return baseChannel;
         int colon = baseChannel.lastIndexOf(':');
         if (colon < 0 || colon == baseChannel.length() - 1) return baseChannel;
         try {

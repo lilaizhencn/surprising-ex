@@ -1,37 +1,39 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductTransferRequest;
-import com.surprising.account.api.model.ProductTransferResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.*;
+
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.asset.model.AssetConfiguration.Asset;
 import com.surprising.asset.model.AssetConfiguration.Network;
 import com.surprising.asset.repository.AssetNetworkRepository;
 import com.surprising.asset.repository.AssetRepository;
-import com.surprising.gateway.provider.auth.model.KycProfile;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.repository.UserDepositAddressRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * 公开 Open API 资金与充提端点处理（transfer、deposit、capital/config、withdraw）。
- */
-@org.springframework.stereotype.Service
+@Service
 public class OpenCapitalApiService {
+    private static final Map<String, AccountType[]> TRANSFER_ROUTES = Map.of(
+            "MAIN_UMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.USDT_PERPETUAL},
+            "UMFUTURE_MAIN", new AccountType[]{AccountType.USDT_PERPETUAL, AccountType.FUNDING},
+            "MAIN_CM", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
+            "CM_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
+            "MAIN_CMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
+            "CMFUTURE_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
+            "MAIN_SPOT", new AccountType[]{AccountType.FUNDING, AccountType.SPOT},
+            "SPOT_MAIN", new AccountType[]{AccountType.SPOT, AccountType.FUNDING});
 
     private final GatewayProperties properties;
     private final AccountService accountService;
@@ -44,18 +46,6 @@ public class OpenCapitalApiService {
     private final AssetNetworkRepository networkRepository;
     private final OpenApiSupport support;
 
-    public OpenCapitalApiService(GatewayProperties properties,
-                                 AccountService accountService,
-                                 SensitiveActionVerificationService verificationService,
-                                 ComplianceService complianceService,
-                                 CustodyWalletClient custodyWalletClient,
-                                 CustodyWithdrawalService withdrawalService,
-                                 UserDepositAddressRepository depositAddressRepository,
-                                 OpenApiSupport support) {
-        this(properties, accountService, verificationService, complianceService, custodyWalletClient,
-                withdrawalService, depositAddressRepository, null, null, support);
-    }
-
     @Autowired
     public OpenCapitalApiService(GatewayProperties properties,
                                  @Autowired(required = false) AccountService accountService,
@@ -67,41 +57,25 @@ public class OpenCapitalApiService {
                                  @Autowired(required = false) AssetRepository assetRepository,
                                  @Autowired(required = false) AssetNetworkRepository networkRepository,
                                  OpenApiSupport support) {
-        this.properties = properties;
-        this.accountService = accountService;
-        this.verificationService = verificationService;
-        this.complianceService = complianceService;
-        this.custodyWalletClient = custodyWalletClient;
-        this.withdrawalService = withdrawalService;
-        this.depositAddressRepository = depositAddressRepository;
-        this.assetRepository = assetRepository;
-        this.networkRepository = networkRepository;
-        this.support = support;
+        this.properties = properties; this.accountService = accountService;
+        this.verificationService = verificationService; this.complianceService = complianceService;
+        this.custodyWalletClient = custodyWalletClient; this.withdrawalService = withdrawalService;
+        this.depositAddressRepository = depositAddressRepository; this.assetRepository = assetRepository;
+        this.networkRepository = networkRepository; this.support = support;
     }
 
     public ResponseEntity<byte[]> transfer(HttpServletRequest request, byte[] body) {
         Map<String, Object> params = support.parameters(request, body);
         long userId = support.authenticate(request, "TRADE", body);
         String type = support.required(params, "type").toUpperCase(Locale.ROOT);
+        AccountType[] pair = TRANSFER_ROUTES.get(type);
+        Guards.requireNonNull(pair, "unsupported transfer type");
         String asset = support.required(params, "asset");
-        GatewayProperties.SymbolScale scale = properties.getBinanceApi().scale(asset);
-        String idempotencyKey = support.first(params, "clientTranId", "clientOrderId");
-        if (idempotencyKey == null) {
-            idempotencyKey = request.getHeader("Idempotency-Key");
-        }
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new IllegalArgumentException("clientTranId or Idempotency-Key is required");
-        }
-        ProductTransferRequest transferRequest = new ProductTransferRequest(
-                userId,
-                AccountType.valueOf(transferAccount(type, true)),
-                AccountType.valueOf(transferAccount(type, false)),
-                asset.toUpperCase(Locale.ROOT),
-                support.decimalUnits(support.required(params, "amount"), scale.getQuantityScale()),
-                idempotencyKey.trim(),
-                "binance asset transfer"
-        );
-        ProductTransferResponse result = accountService.transfer(transferRequest);
+        var scale = properties.getBinanceApi().scale(asset);
+        String key = support.idempotencyKey(params, request, "clientTranId or Idempotency-Key is required", "clientTranId", "clientOrderId");
+        var result = accountService.transfer(new ProductTransferRequest(
+                userId, pair[0], pair[1], asset.toUpperCase(Locale.ROOT),
+                support.decimalUnits(support.required(params, "amount"), scale.getQuantityScale()), key, "binance asset transfer"));
         return support.json(HttpStatus.OK, Map.of("tranId", result.transferId()));
     }
 
@@ -115,197 +89,125 @@ public class OpenCapitalApiService {
                 "coin", coin,
                 "address", result == null ? "" : support.stringValue(result.get("address")),
                 "tag", result == null ? "" : support.stringValue(result.get("memo")),
-                "url", ""
-        ));
+                "url", ""));
     }
 
     public ResponseEntity<byte[]> depositHistory(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
-        String chain = request.getParameter("network");
-        String asset = request.getParameter("coin");
-        return support.json(HttpStatus.OK, custodyWalletClient.deposits(userId, chain, asset,
-                support.capped(request.getParameter("limit"))));
+        return support.json(HttpStatus.OK, custodyWalletClient.deposits(
+                userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
     }
 
     public ResponseEntity<byte[]> capitalConfig(HttpServletRequest request) {
         support.authenticate(request, "READ");
-        GatewayProperties.CustodyWallet wallet = properties.getCustodyWallet();
-        if (!wallet.isEnabled()) {
-            return support.json(HttpStatus.OK, List.of());
-        }
+        if (!properties.getCustodyWallet().isEnabled()) return support.json(HttpStatus.OK, List.of());
         List<Map<String, Object>> custodyChains = custodyWalletClient.chains();
         if (assetRepository != null && networkRepository != null) {
             List<Asset> dbAssets = assetRepository.list(false);
-            if (!dbAssets.isEmpty()) {
-                List<Network> enabledRoutes = networkRepository.enabled();
-                List<Map<String, Object>> items = new ArrayList<>();
-                for (Asset asset : dbAssets) {
-                    if (!asset.listed() || !asset.visible()) continue;
-                    List<Map<String, Object>> networkList = new ArrayList<>();
-                    for (Network route : enabledRoutes) {
-                        if (route.assetId() != asset.assetId()) continue;
-                        Map<String, Object> chain = custodyChains.stream()
-                                .filter(c -> route.networkCode().equals(c.get("chain"))
-                                        && Boolean.TRUE.equals(c.get("enabled"))
-                                        && c.get("assetSymbols") instanceof Collection<?> symbols
-                                        && symbols.contains(asset.asset()))
-                                .findFirst().orElse(null);
-                        if (chain == null) continue;
-                        Map<String, Object> net = new LinkedHashMap<>();
-                        net.put("coin", asset.asset());
-                        net.put("network", route.networkCode());
-                        net.put("name", route.displayName());
-                        net.put("tokenStandard", route.tokenStandard());
-                        net.put("isDefault", route.isDefault());
-                        net.put("depositEnable", asset.depositEnabled() && route.depositEnabled()
-                                && Boolean.TRUE.equals(chain.get("scanEnabled")) && !route.maintenanceMode());
-                        net.put("withdrawEnable", asset.withdrawalEnabled() && route.withdrawalEnabled()
-                                && Boolean.TRUE.equals(chain.get("withdrawalEnabled")) && !route.maintenanceMode());
-                        net.put("busy", route.maintenanceMode());
-                        net.put("withdrawFee", route.withdrawalFee().stripTrailingZeros().toPlainString());
-                        net.put("withdrawMin", route.minWithdrawal().stripTrailingZeros().toPlainString());
-                        net.put("withdrawMax", route.maxWithdrawal() == null ? "0" : route.maxWithdrawal().stripTrailingZeros().toPlainString());
-                        net.put("depositMin", route.minDeposit().stripTrailingZeros().toPlainString());
-                        net.put("minConfirm", route.confirmations());
-                        net.put("unLockConfirm", route.unlockConfirmations());
-                        net.put("sameAddress", route.memoRequired());
-                        net.put("addressRegex", route.addressRegex());
-                        net.put("memoRegex", route.memoRegex());
-                        net.put("contractAddress", route.contractAddress());
-                        net.put("estimatedArrivalTime", route.estimatedArrivalMinutes());
-                        net.put("specialTips", route.specialTips());
-                        networkList.add(net);
-                    }
-                    if (!networkList.isEmpty()) {
-                        Map<String, Object> coin = new LinkedHashMap<>();
-                        coin.put("coin", asset.asset());
-                        coin.put("name", asset.displayName());
-                        coin.put("trading", asset.tradingEnabled());
-                        coin.put("depositAllEnable", asset.depositEnabled());
-                        coin.put("withdrawAllEnable", asset.withdrawalEnabled());
-                        coin.put("networkList", networkList);
-                        items.add(coin);
-                    }
-                }
-                return support.json(HttpStatus.OK, items);
+            if (!dbAssets.isEmpty()) return support.json(HttpStatus.OK, dbCapitalConfig(dbAssets, networkRepository.enabled(), custodyChains));
+        }
+        return support.json(HttpStatus.OK, fallbackCapitalConfig(custodyChains));
+    }
+
+    private List<Map<String, Object>> dbCapitalConfig(List<Asset> dbAssets, List<Network> enabledRoutes, List<Map<String, Object>> custodyChains) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Asset asset : dbAssets) {
+            if (!asset.listed() || !asset.visible()) continue;
+            List<Map<String, Object>> networkList = new ArrayList<>();
+            for (Network route : enabledRoutes) {
+                if (route.assetId() != asset.assetId()) continue;
+                Map<String, Object> chain = custodyChains.stream()
+                        .filter(c -> route.networkCode().equals(c.get("chain")) && Boolean.TRUE.equals(c.get("enabled"))
+                                && c.get("assetSymbols") instanceof Collection<?> s && s.contains(asset.asset()))
+                        .findFirst().orElse(null);
+                if (chain == null) continue;
+                networkList.add(networkEntry(asset, route, chain));
+            }
+            if (!networkList.isEmpty()) {
+                Map<String, Object> coin = new LinkedHashMap<>();
+                coin.put("coin", asset.asset()); coin.put("name", asset.displayName());
+                coin.put("trading", asset.tradingEnabled()); coin.put("depositAllEnable", asset.depositEnabled());
+                coin.put("withdrawAllEnable", asset.withdrawalEnabled()); coin.put("networkList", networkList);
+                items.add(coin);
             }
         }
-        Map<String, List<Map<String, Object>>> networksByAsset = new LinkedHashMap<>();
+        return items;
+    }
+
+    private static Map<String, Object> networkEntry(Asset a, Network r, Map<String, Object> c) {
+        Map<String, Object> n = new LinkedHashMap<>();
+        n.put("coin", a.asset()); n.put("network", r.networkCode()); n.put("name", r.displayName());
+        n.put("tokenStandard", r.tokenStandard()); n.put("isDefault", r.isDefault());
+        n.put("depositEnable", a.depositEnabled() && r.depositEnabled() && Boolean.TRUE.equals(c.get("scanEnabled")) && !r.maintenanceMode());
+        n.put("withdrawEnable", a.withdrawalEnabled() && r.withdrawalEnabled() && Boolean.TRUE.equals(c.get("withdrawalEnabled")) && !r.maintenanceMode());
+        n.put("busy", r.maintenanceMode());
+        n.put("withdrawFee", plain(r.withdrawalFee())); n.put("withdrawMin", plain(r.minWithdrawal()));
+        n.put("withdrawMax", r.maxWithdrawal() == null ? "0" : plain(r.maxWithdrawal()));
+        n.put("depositMin", plain(r.minDeposit()));
+        n.put("minConfirm", r.confirmations()); n.put("unLockConfirm", r.unlockConfirmations());
+        n.put("sameAddress", r.memoRequired()); n.put("addressRegex", r.addressRegex());
+        n.put("memoRegex", r.memoRegex()); n.put("contractAddress", r.contractAddress());
+        n.put("estimatedArrivalTime", r.estimatedArrivalMinutes()); n.put("specialTips", r.specialTips());
+        return n;
+    }
+
+    private static String plain(BigDecimal v) { return v.stripTrailingZeros().toPlainString(); }
+
+    private List<Map<String, Object>> fallbackCapitalConfig(List<Map<String, Object>> custodyChains) {
+        Map<String, List<Map<String, Object>>> byAsset = new LinkedHashMap<>();
         for (Map<String, Object> chain : custodyChains) {
-            if (!Boolean.TRUE.equals(chain.get("enabled"))) {
-                continue;
-            }
             String network = support.stringValue(chain.get("chain"));
-            if (network.isBlank()) {
-                continue;
-            }
+            if (!Boolean.TRUE.equals(chain.get("enabled")) || network.isBlank()
+                    || !(chain.get("assetSymbols") instanceof List<?> assetList)) continue;
             boolean withdrawEnabled = Boolean.TRUE.equals(chain.get("withdrawalEnabled"));
-            Object assets = chain.get("assetSymbols");
-            if (!(assets instanceof List<?> assetList)) {
-                continue;
-            }
             for (Object asset : assetList) {
-                String normalizedAsset = String.valueOf(asset).trim().toUpperCase(Locale.ROOT);
-                if (normalizedAsset.isBlank()) {
-                    continue;
-                }
-                List<Map<String, Object>> networks = networksByAsset.computeIfAbsent(
-                        normalizedAsset, ignored -> new ArrayList<>());
-                networks.add(Map.of(
-                        "coin", normalizedAsset,
-                        "network", network.toUpperCase(Locale.ROOT),
-                        "depositEnable", true,
-                        "withdrawEnable", withdrawEnabled,
-                        "isDefault", networks.isEmpty()));
+                String norm = String.valueOf(asset).trim().toUpperCase(Locale.ROOT);
+                if (norm.isBlank()) continue;
+                var list = byAsset.computeIfAbsent(norm, k -> new ArrayList<>());
+                list.add(Map.of("coin", norm, "network", network.toUpperCase(Locale.ROOT),
+                        "depositEnable", true, "withdrawEnable", withdrawEnabled, "isDefault", list.isEmpty()));
             }
         }
-        List<Map<String, Object>> result = networksByAsset.entrySet().stream()
-                .map(entry -> Map.<String, Object>of(
-                        "coin", entry.getKey(),
-                        "name", entry.getKey(),
-                        "networkList", entry.getValue()))
-                .toList();
-        return support.json(HttpStatus.OK, result);
+        return byAsset.entrySet().stream()
+                .map(e -> Map.<String, Object>of("coin", e.getKey(), "name", e.getKey(), "networkList", e.getValue())).toList();
     }
 
     public ResponseEntity<byte[]> withdrawQuote(HttpServletRequest request, byte[] body) {
         support.authenticate(request, "WITHDRAW", body);
         var params = support.parameters(request, body);
         return support.json(HttpStatus.OK, withdrawalService.quote(
-                support.required(params, "coin"),
-                support.required(params, "network"),
-                support.required(params, "amount")));
+                support.required(params, "coin"), support.required(params, "network"), support.required(params, "amount")));
     }
 
     public ResponseEntity<byte[]> withdraw(HttpServletRequest request, byte[] body) {
         Map<String, Object> params = support.parameters(request, body);
-        boolean apiKeyRequest = request.getHeader("X-MBX-APIKEY") != null
-                && !request.getHeader("X-MBX-APIKEY").isBlank();
+        String apiKeyHeader = request.getHeader("X-MBX-APIKEY");
+        boolean apiKeyRequest = Guards.hasText(apiKeyHeader);
         long userId = support.authenticate(request, "WITHDRAW", body);
-        String asset = support.required(params, "coin");
-        String chain = support.required(params, "network");
-        String idempotencyKey = support.first(params, "withdrawOrderId", "clientOrderId");
-        if (idempotencyKey == null) {
-            idempotencyKey = request.getHeader("Idempotency-Key");
-        }
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new IllegalArgumentException("withdrawOrderId or Idempotency-Key is required");
-        }
-        String amount = support.required(params, "amount");
-        String revision = support.required(params, "networkRevision");
-        var intent = new CustodyWithdrawalService.WithdrawalRequest(null, chain, asset, support.required(params, "address"), amount, null, Long.parseLong(revision));
-        var result = withdrawalService.replay(userId, idempotencyKey, intent);
+        String key = support.idempotencyKey(params, request, "withdrawOrderId or Idempotency-Key is required", "withdrawOrderId", "clientOrderId");
+        var intent = new CustodyWithdrawalService.WithdrawalRequest(
+                null, support.required(params, "network"), support.required(params, "coin"),
+                support.required(params, "address"), support.required(params, "amount"), null,
+                Long.parseLong(support.required(params, "networkRevision")));
+        var result = withdrawalService.replay(userId, key, intent);
         if (result == null) {
-            requireWithdrawalSecurity(request, userId, apiKeyRequest ? "API_WITHDRAWAL" : "WITHDRAWAL");
-            requireKyc(userId);
+            if (!verificationService.verify(userId, apiKeyRequest ? "API_WITHDRAWAL" : "WITHDRAWAL",
+                    request.getHeader("X-Security-Email-Code"), request.getHeader("X-Security-TOTP-Code"), Instant.now()))
+                throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "security verification is required or invalid");
+            if (!support.isKycVerified(complianceService.kyc(userId)))
+                throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "verified KYC is required for withdrawals");
             complianceService.requireWithdrawalEligibility(userId);
-            result = withdrawalService.submit(userId, idempotencyKey, intent);
+            result = withdrawalService.submit(userId, key, intent);
         }
-        return support.json(HttpStatus.OK, Map.of("id", result.walletWithdrawalId() == null
-                        ? result.withdrawalId().toString() : result.walletWithdrawalId(),
-                "withdrawalId", result.withdrawalId().toString(), "status", result.status(),
-                "msg", "success", "success", true, "amount", result.amount(), "platformFee", result.fee(), "receivedAmount", result.receivedAmount()));
+        return support.json(HttpStatus.OK, Map.of(
+                "id", result.walletWithdrawalId() == null ? result.withdrawalId().toString() : result.walletWithdrawalId(),
+                "withdrawalId", result.withdrawalId().toString(), "status", result.status(), "msg", "success", "success", true,
+                "amount", result.amount(), "platformFee", result.fee(), "receivedAmount", result.receivedAmount()));
     }
 
     public ResponseEntity<byte[]> withdrawHistory(HttpServletRequest request) {
         long userId = support.authenticate(request, "READ");
-        return support.json(HttpStatus.OK, withdrawalService.history(userId, request.getParameter("network"),
-                request.getParameter("coin"), support.capped(request.getParameter("limit"))));
-    }
-
-    private void requireKyc(long userId) {
-        KycProfile profile = complianceService.kyc(userId);
-        if (!isKycVerified(profile)) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED,
-                    "verified KYC is required for withdrawals");
-        }
-    }
-
-    private boolean isKycVerified(KycProfile profile) {
-        return profile != null && "VERIFIED".equalsIgnoreCase(profile.status())
-                && (profile.expiresAt() == null || !profile.expiresAt().isBefore(Instant.now()));
-    }
-
-    private void requireWithdrawalSecurity(HttpServletRequest request, long userId, String scene) {
-        if (!verificationService.verify(userId, scene,
-                request.getHeader("X-Security-Email-Code"),
-                request.getHeader("X-Security-TOTP-Code"), Instant.now())) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED,
-                    "security verification is required or invalid");
-        }
-    }
-
-    private String transferAccount(String type, boolean source) {
-        return switch (type) {
-            case "MAIN_UMFUTURE" -> source ? "FUNDING" : "USDT_PERPETUAL";
-            case "UMFUTURE_MAIN" -> source ? "USDT_PERPETUAL" : "FUNDING";
-            case "MAIN_CM" -> source ? "FUNDING" : "COIN_PERPETUAL";
-            case "CM_MAIN" -> source ? "COIN_PERPETUAL" : "FUNDING";
-            case "MAIN_CMFUTURE" -> source ? "FUNDING" : "COIN_PERPETUAL";
-            case "CMFUTURE_MAIN" -> source ? "COIN_PERPETUAL" : "FUNDING";
-            case "MAIN_SPOT" -> source ? "FUNDING" : "SPOT";
-            case "SPOT_MAIN" -> source ? "SPOT" : "FUNDING";
-            default -> throw new IllegalArgumentException("unsupported transfer type");
-        };
+        return support.json(HttpStatus.OK, withdrawalService.history(
+                userId, request.getParameter("network"), request.getParameter("coin"), support.capped(request.getParameter("limit"))));
     }
 }

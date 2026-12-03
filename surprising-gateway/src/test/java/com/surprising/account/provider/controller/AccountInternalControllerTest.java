@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductTransferRecordQueryResponse;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.account.provider.service.AccountService;
@@ -16,8 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class AccountInternalControllerTest {
-
-
 
     private final AccountCommandGateway commandGateway = mock(AccountCommandGateway.class);
 

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
@@ -24,8 +25,7 @@ public class PasswordHasher {
     }
 
     public String hash(String password) {
-        if (password == null || password.length() < 8 || password.length() > 128)
-            throw new IllegalArgumentException("password length must be 8-128");
+        Guards.rejectIf(password == null || password.length() < 8 || password.length() > 128, "password length must be 8-128");
         byte[] salt = new byte[SALT_LENGTH_BYTES];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(salt);
         byte[] derived = derive(password, salt, ITERATIONS);

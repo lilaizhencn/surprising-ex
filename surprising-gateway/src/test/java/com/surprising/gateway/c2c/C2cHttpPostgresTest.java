@@ -1,10 +1,10 @@
 package com.surprising.gateway.c2c;
 
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.utils.C2cPaymentFormats;
 import com.surprising.gateway.c2c.controller.C2cController;
 import com.surprising.gateway.c2c.controller.C2cStatusController;
-import com.surprising.gateway.c2c.model.C2cVerification;
+
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import com.surprising.gateway.c2c.repository.C2cSubmissions;
@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.gateway.c2c.model.C2cOrderStatus;
 import com.surprising.gateway.c2c.service.C2cMarketService;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import java.util.*;

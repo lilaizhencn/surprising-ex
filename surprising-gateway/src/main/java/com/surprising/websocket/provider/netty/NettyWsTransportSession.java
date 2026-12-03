@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.netty;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.provider.session.WsCloseStatus;
 import com.surprising.websocket.provider.session.WsTransportSession;
 import io.netty.buffer.ByteBuf;
@@ -66,7 +67,7 @@ public final class NettyWsTransportSession implements WsTransportSession {
 
     @Override
     public boolean sendBatch(List<String> payloads) {
-        if (payloads == null || payloads.isEmpty()) {
+        if (Guards.isEmpty(payloads)) {
             return true;
         }
         if (!isOpen() || !channel.isWritable()) {
@@ -90,7 +91,7 @@ public final class NettyWsTransportSession implements WsTransportSession {
 
     @Override
     public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
-        if (sharedFrames == null || sharedFrames.isEmpty()) {
+        if (Guards.isEmpty(sharedFrames)) {
             return true;
         }
         if (!isOpen() || !channel.isWritable()) {

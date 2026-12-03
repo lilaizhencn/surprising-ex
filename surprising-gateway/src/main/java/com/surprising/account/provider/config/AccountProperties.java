@@ -1,5 +1,6 @@
 package com.surprising.account.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -39,9 +40,7 @@ public class AccountProperties {
         private String sourceIdentity = "account-provider-node";
 
         public void setSourceIdentity(String sourceIdentity) {
-            if (sourceIdentity == null || sourceIdentity.isBlank()) {
-                throw new IllegalArgumentException("账户 Aeron sourceIdentity 不能为空");
-            }
+            Guards.requireNonBlank(sourceIdentity, "账户 Aeron sourceIdentity 不能为空");
             this.sourceIdentity = sourceIdentity.trim();
         }
         private java.util.List<String> hostnames = java.util.List.of("localhost", "localhost", "localhost");
@@ -51,21 +50,21 @@ public class AccountProperties {
 
         public void setHostnames(java.util.List<String> hostnames) {
             if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != 3)
-                    || hostnames.stream().anyMatch(value -> value == null || value.isBlank())) {
+                    || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
                 throw new IllegalArgumentException("aeron hostnames must contain one or three non-blank members");
             }
             this.hostnames = java.util.List.copyOf(hostnames);
         }
         public void setEgressHostname(String egressHostname) {
-            if (egressHostname == null || egressHostname.isBlank()) throw new IllegalArgumentException("aeron egress hostname is required");
+            Guards.requireNonBlank(egressHostname, "aeron egress hostname is required");
             this.egressHostname = egressHostname.trim();
         }
         public void setResponseTimeout(Duration responseTimeout) {
-            if (responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative()) throw new IllegalArgumentException("aeron response timeout must be positive");
+            Guards.rejectIf(responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative(), "aeron response timeout must be positive");
             this.responseTimeout = responseTimeout;
         }
         public void setClientConnections(int clientConnections) {
-            if (clientConnections < 1 || clientConnections > 64) throw new IllegalArgumentException("aeron client connections must be in [1,64]");
+            Guards.rejectIf(clientConnections < 1 || clientConnections > 64, "aeron client connections must be in [1,64]");
             this.clientConnections = clientConnections;
         }
     }

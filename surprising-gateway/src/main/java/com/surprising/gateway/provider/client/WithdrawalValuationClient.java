@@ -1,7 +1,8 @@
 package com.surprising.gateway.provider.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.price.api.model.ExchangeRateConvertResponse;
+import com.surprising.price.api.model.PriceApiModels.ExchangeRateConvertResponse;
 import com.surprising.price.index.service.ExchangeRateService;
 import com.surprising.price.index.utils.CurrencyFormats;
 import java.math.BigDecimal;
@@ -23,9 +24,7 @@ public class WithdrawalValuationClient {
     }
 
     public BigDecimal toUsdt(String asset, BigDecimal amount) {
-        if (asset == null || asset.isBlank() || amount == null || amount.signum() <= 0) {
-            throw new IllegalArgumentException("asset and positive amount are required");
-        }
+        Guards.rejectIf(Guards.isBlank(asset) || amount == null || amount.signum() <= 0, "asset and positive amount are required");
         if (exchangeRateService == null) {
             throw new ValuationUnavailableException("withdrawal valuation service is unavailable");
         }

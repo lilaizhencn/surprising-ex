@@ -1,26 +1,15 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.model.CoreMarkPriceState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CorePositionState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ResolveLiquidationCommand;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -33,7 +22,7 @@ import com.surprising.aeron.service.treasury.SystemFunds;
 import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.support.math.*;
 import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Map;
@@ -123,15 +112,15 @@ class CoreLifecycleStateTest {
         // 测试构造的同币对 LONG 和 SHORT 两腿持仓表。
         Map<String, CorePositionState> hedgedPositions = new TreeMap<>();
         hedgedPositions.put("1:LONG", new CorePositionState("1", "USDT",
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.LONG, 10, 100, 1_000, 0, 0));
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.LONG, 10, 100, 1_000, 0, 0));
         hedgedPositions.put("1:SHORT", new CorePositionState("1", "USDT",
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.SHORT, -10, 100, 1_000, 0, 0));
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.SHORT, -10, 100, 1_000, 0, 0));
         // 设为双向持仓模式并保留原余额和预留的测试用户。
         UserAccountSnapshot hedgedUser = new UserAccountSnapshot(base.productLine(), 1, current.revision() + 1,
                 current.balances(), current.reservations(), hedgedPositions,
-                com.surprising.aeron.protocol.CorePositionMode.HEDGE);
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.HEDGE);
         // 复制旧用户表后替换当前用户的测试集合。
         Map<Long, UserAccountSnapshot> users = new TreeMap<>(base.users());
         users.put(1L, hedgedUser);
@@ -148,8 +137,8 @@ class CoreLifecycleStateTest {
         // 先合并两腿净收付再按可用余额限制扣款；明细的迭代顺序不是本测试依赖的业务约定。
         assertThat(netZero.payments()).extracting(/* 当前正在提取用户、持仓方向或有符号金额的资金费明细。 */ payment -> payment.positionSide(), /* 当前正在提取用户、持仓方向或有符号金额的资金费明细。 */ payment -> payment.amountUnits())
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(com.surprising.aeron.protocol.CorePositionSide.LONG, -10L),
-                        org.assertj.core.groups.Tuple.tuple(com.surprising.aeron.protocol.CorePositionSide.SHORT, 10L));
+                        org.assertj.core.groups.Tuple.tuple(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.LONG, -10L),
+                        org.assertj.core.groups.Tuple.tuple(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.SHORT, 10L));
         assertThat(netZero.state().users().get(1L)).isEqualTo(hedged.users().get(1L));
 
         // 应付十但当前总可用只有五的测试前置状态。
@@ -490,7 +479,7 @@ class CoreLifecycleStateTest {
 
         // 资金费或保险调整后的业务状态。
         TradingCoreState funded = reducer.adjustInsuranceFund(liquidated,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", deficit));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", deficit));
         // 保险回执或 ADL 处理完成后的业务状态。
         TradingCoreState resolved = reducer.resolveLiquidation(funded,
                 new ResolveLiquidationCommand(1, ResolveLiquidationCommand.Resolution.INSURANCE, deficit));
@@ -631,7 +620,7 @@ class CoreLifecycleStateTest {
         long deficit = liquidated.riskState().liquidations().get(1L).deficitUnits();
         // 资金费或保险调整后的业务状态。
         TradingCoreState funded = reducer.adjustInsuranceFund(liquidated,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", 25));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", 25));
         // 按当前保险分配规则为本强平记录算出的可覆盖金额。
         long coverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(funded, 1);
 
@@ -661,7 +650,7 @@ class CoreLifecycleStateTest {
                     new ExecuteLiquidationCommand(plan.liquidationId(), plan.triggerPriceSequence(), 1, 0));
         }
         state = reducer.adjustInsuranceFund(state,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", 1));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", 1));
 
         // 属于用户一的强平亏空记录。
         CoreLiquidationState firstUser = state.riskState().liquidations().values().stream()
@@ -768,7 +757,7 @@ class CoreLifecycleStateTest {
         // 当前强平记录尚需覆盖的亏空金额。
         long deficit = state.riskState().liquidations().get(1L).deficitUnits();
         state = reducer.adjustInsuranceFund(state,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", 25));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", 25));
         // 按当前保险分配规则为本强平记录算出的可覆盖金额。
         long coverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(state, 1);
         state = reducer.resolveLiquidation(state,
@@ -779,9 +768,9 @@ class CoreLifecycleStateTest {
         TradingCoreState beforeAdl = state;
 
         // 从盈利用户二的空仓中减去五份并覆盖剩余亏空的 ADL 请求。
-        var command = new com.surprising.aeron.protocol.ExecuteAdlCommand(1, 2, "1",
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.NET,
+        var command = new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand(1, 2, "1",
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 -10, 200, 1, 5, deficit - coverage);
         // 独立运行时投影或业务状态对照使用的身份表。
         IdIndex identities = new IdIndex();
@@ -812,7 +801,7 @@ class CoreLifecycleStateTest {
                 1_700_000_000_000L));
         state = reducer.executeLiquidation(state, new ExecuteLiquidationCommand(1, 1, 1, 0));
         state = reducer.adjustInsuranceFund(state,
-                new com.surprising.aeron.protocol.AdjustInsuranceFundCommand("USDT", 25));
+                new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand("USDT", 25));
         // 按当前保险分配规则为本强平记录算出的可覆盖金额。
         long coverage = RuntimeTestStateTransitions.expectedInsuranceCoverage(state, 1);
         // 已应用部分保险、仍有 ADL 亏空的拒绝场景前置状态。
@@ -822,25 +811,25 @@ class CoreLifecycleStateTest {
         long residual = beforeAdl.riskState().liquidations().get(1L).deficitUnits();
 
         assertThatThrownBy(() -> RuntimeDerivativeLiquidationFixture.simulateAdl(beforeAdl,
-                new com.surprising.aeron.protocol.ExecuteAdlCommand(1, 2, "1",
-                        com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                        com.surprising.aeron.protocol.CorePositionSide.NET,
+                new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand(1, 2, "1",
+                        com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                        com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                         -9, 200, 1, 5, residual), new IdIndex()))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         /* 实际捕获的业务拒绝异常，用于检查准确拒绝码。 */ exception -> assertThat(exception.code()).isEqualTo("ADL_POSITION_CONFLICT"));
 
         assertThatThrownBy(() -> RuntimeDerivativeLiquidationFixture.simulateAdl(beforeAdl,
-                new com.surprising.aeron.protocol.ExecuteAdlCommand(1, 2, "1",
-                        com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                        com.surprising.aeron.protocol.CorePositionSide.NET,
+                new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand(1, 2, "1",
+                        com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                        com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                         -10, 200, 2, 5, residual), new IdIndex()))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         /* 实际捕获的业务拒绝异常，用于检查准确拒绝码。 */ exception -> assertThat(exception.code()).isEqualTo("STALE_MARK_PRICE"));
 
         assertThatThrownBy(() -> RuntimeDerivativeLiquidationFixture.simulateAdl(beforeAdl,
-                new com.surprising.aeron.protocol.ExecuteAdlCommand(1, 2, "1",
-                        com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                        com.surprising.aeron.protocol.CorePositionSide.NET,
+                new com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand(1, 2, "1",
+                        com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                        com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                         -10, 200, 1, 1, residual), new IdIndex()))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         /* 实际捕获的业务拒绝异常，用于检查准确拒绝码。 */ exception -> assertThat(exception.code()).isEqualTo("ADL_PROFIT_INSUFFICIENT"));
@@ -922,11 +911,11 @@ class CoreLifecycleStateTest {
         balances.put("USDT", new AssetBalance("USDT", wallet - margin, margin));
         // 复制原用户持仓后，显式覆盖币对一净持仓的测试表。
         Map<String, CorePositionState> positions = new TreeMap<>(current.positions());
-        positions.put("1", new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, quantity,
+        positions.put("1", new CorePositionState("1", "USDT", com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, quantity,
                 entryPrice, Math.multiplyExact(Math.absExact(quantity), entryPrice), 0, margin));
         // 用指定钱包和持仓数据新构造的用户业务值。
         UserAccountSnapshot user = new UserAccountSnapshot(funded.productLine(), userId, current.revision() + 1,
-                balances, current.reservations(), positions, com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                balances, current.reservations(), positions, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 复制旧用户表后替换当前用户的测试集合。
         Map<Long, UserAccountSnapshot> users = new TreeMap<>(funded.users());
         users.put(userId, user);
@@ -939,7 +928,7 @@ class CoreLifecycleStateTest {
      * @param orderId 到期撤单场景的订单编号
      */
     private static PlaceOrderCommand lifecycleOrder(long orderId) {
-        return new PlaceOrderCommand(orderId, "1", CoreOrderSide.BUY, 10, 1, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+        return new PlaceOrderCommand(orderId, "1", CoreOrderSide.BUY, 10, 1, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
     }
 
     /**

@@ -4,8 +4,8 @@ import com.surprising.price.index.exception.StaleIndexPriceException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.PriceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.config.IndexPriceProperties;
 import java.math.BigDecimal;
 import java.time.Clock;

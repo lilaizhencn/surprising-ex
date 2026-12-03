@@ -2,12 +2,11 @@ package com.surprising.trading.order.service;
 
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.client.ResultUnknownException;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.UpsertFeePolicyCommand;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleSourceType;
-import com.surprising.trading.api.model.FeeScheduleStatus;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 

@@ -9,19 +9,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
-import com.surprising.account.api.model.PositionModeUpdateRequest;
-import com.surprising.account.api.model.ProductTransferOperationRequest;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
+
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.aeron.protocol.CoreBalanceView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CorePositionMode;
+
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreUserStateView;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.PositionMode;
+import com.surprising.trading.api.model.TradingApiModels.PositionMode;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +28,7 @@ class AccountCommandGatewayTest {
     @Test
     void pendingTransfersPreserveBothUsersAndAllPublicFields() {
         var aeron = mock(AccountAeronGateway.class);
-        var command = new com.surprising.aeron.protocol.TransferFundsCommand(91, ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
+        var command = new com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand(91, ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
                 "SPOT", "USDT_PERPETUAL", "USDT", 37, "transfer-91", "allocation", 7, 8);
         when(aeron.query(eq(CoreMessageType.PENDING_TRANSFER_QUERY), any(), any()))
                 .thenReturn(new CoreResponse(ResponseStatus.OK, 1,
@@ -139,7 +137,7 @@ class AccountCommandGatewayTest {
         when(aeron.userState(7)).thenReturn(new CoreUserStateView(ProductLine.LINEAR_PERPETUAL, 7, 1,
                 CorePositionMode.ONE_WAY, List.of(), List.of(), List.of()));
         var gateway = new AccountCommandGateway(properties(ProductLine.LINEAR_PERPETUAL), aeron, journal);
-        gateway.adjustProductBalance(new com.surprising.account.api.model.ProductBalanceAdjustmentRequest(
+        gateway.adjustProductBalance(new com.surprising.account.api.model.GatewayAccountModels.ProductBalanceAdjustmentRequest(
                 7, AccountType.USDT_PERPETUAL, "USDT", 0, "create-7", "create account"), null, null);
         var id = java.util.UUID.nameUUIDFromBytes("LINEAR_PERPETUAL:7:product-balance-adjust:create-7"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));

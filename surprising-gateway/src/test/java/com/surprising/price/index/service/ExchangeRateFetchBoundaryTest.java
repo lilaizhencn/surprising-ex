@@ -68,7 +68,7 @@ class ExchangeRateFetchBoundaryTest {
         var properties = new IndexPriceProperties();
         var repository = mock(ExchangeRateRepository.class);
         var cache = new ExchangeRateSnapshotCache();
-        var old = new com.surprising.price.api.model.ExchangeRateResponse("USD", "CNY", new BigDecimal("7.1"),
+        var old = new com.surprising.price.api.model.PriceApiModels.ExchangeRateResponse("USD", "CNY", new BigDecimal("7.1"),
                 "previous", java.time.Instant.now(), java.time.Instant.now());
         cache.restore(List.of(old));
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

@@ -1,15 +1,14 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.instrument.api.model.ContractType;
 import com.surprising.trading.api.model.MarketPriceProtection;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.InstrumentRule;
+import com.surprising.trading.order.model.OrderDomainModels.*;
 import com.surprising.trading.order.repository.OrderMarkPriceRepository;
-import com.surprising.trading.order.model.ValidationResult;
+
 import java.util.OptionalLong;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

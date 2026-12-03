@@ -1,9 +1,9 @@
 package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.service.settlement.TradeSettlementPlan;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.model.InstrumentId;
-import com.surprising.aeron.protocol.ReservationKind;
+import com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
 import lombok.Getter;

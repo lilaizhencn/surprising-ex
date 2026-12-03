@@ -1,10 +1,9 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
-import com.surprising.trading.api.model.FeeScheduleEvent;
-import com.surprising.trading.api.model.FeeScheduleEventType;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleStatus;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import java.time.Instant;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,23 +23,15 @@ public class FeeScheduleEventPublisher {
         this.projectionRepository = projectionRepository;
     }
 
-    public FeeScheduleEventPublisher(FeeScheduleSnapshotCache snapshotCache) {
-        this(snapshotCache, null);
-    }
-
     public void publish(FeeScheduleResponse schedule) {
-        if (schedule == null) {
-            throw new IllegalArgumentException("fee schedule is required");
-        }
+        Guards.requireNonNull(schedule, "fee schedule is required");
         FeeScheduleEventType type = schedule.status() == FeeScheduleStatus.DISABLED
                 ? FeeScheduleEventType.DISABLED : FeeScheduleEventType.UPSERTED;
         FeeScheduleEvent event = new FeeScheduleEvent(FeeScheduleEvent.CURRENT_SCHEMA_VERSION,
                 schedule.productLine(), schedule.feeScheduleId(), type, schedule,
                 schedule.updatedAt() == null ? Instant.now() : schedule.updatedAt());
         FeeScheduleSnapshotCache.ApplyResult result = snapshotCache.apply(event);
-        if (result == FeeScheduleSnapshotCache.ApplyResult.CONFLICT) {
-            throw new IllegalStateException("费率 JVM 快照同一修订号出现不同状态");
-        }
+        Guards.rejectStateIf(result == FeeScheduleSnapshotCache.ApplyResult.CONFLICT, "费率 JVM 快照同一修订号出现不同状态");
         if (projectionRepository != null) {
             projectionRepository.project(event.schedule());
         }

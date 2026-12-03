@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -46,9 +47,7 @@ public class WebSocketProperties {
         private int maxPollRecords = 1000;
 
         public void setProductLine(ProductLine productLine) {
-            if (productLine == null) {
-                throw new IllegalArgumentException("websocket product line is required");
-            }
+            Guards.requireNonNull(productLine, "websocket product line is required");
             this.productLine = productLine;
         }
 
@@ -73,9 +72,7 @@ public class WebSocketProperties {
         }
 
         private ProductTopicNames productTopics() {
-            if (productLine == null) {
-                throw new IllegalStateException("websocket product line is required");
-            }
+            Guards.rejectStateIf(productLine == null, "websocket product line is required");
             return ProductTopicNames.of(productLine);
         }
     }

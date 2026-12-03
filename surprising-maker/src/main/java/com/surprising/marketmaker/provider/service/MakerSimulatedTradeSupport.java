@@ -1,16 +1,14 @@
 package com.surprising.marketmaker.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.ExternalTrade;
-import com.surprising.price.api.model.MarkPriceResponse;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -32,7 +30,7 @@ final class MakerSimulatedTradeSupport {
                                                        long position,
                                                        List<ExternalTrade> prints,
                                                        Supplier<String> clientOrderIdSupplier) {
-        if (!instrument.marketOrderEnabled() || prints == null || prints.isEmpty()) return List.of();
+        if (!instrument.marketOrderEnabled() || Guards.isEmpty(prints)) return List.of();
         RandomGenerator fullSweep = new RandomGenerator() {
             @Override
             public long nextLong() {
@@ -181,7 +179,7 @@ final class MakerSimulatedTradeSupport {
         List<OrderBookLevel> levels = side == OrderSide.BUY
                 ? orderBook == null ? List.of() : orderBook.asks()
                 : orderBook == null ? List.of() : orderBook.bids();
-        if (levels == null || levels.isEmpty()) {
+        if (Guards.isEmpty(levels)) {
             return new TradeTarget(0L, 0L);
         }
         int targetDistinctLevels = random.nextInt(Math.max(1, maxSweepLevels)) + 1;

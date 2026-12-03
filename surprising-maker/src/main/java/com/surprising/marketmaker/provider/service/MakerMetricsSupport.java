@@ -1,18 +1,18 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyResponse;
-import com.surprising.marketmaker.api.model.MarketMakerStrategyStatus;
+import com.surprising.marketmaker.api.model.MakerApiModels.*;
+
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAnomaly;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerLiquidityMetric;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerMetricsTotals;
 import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerStrategyMetric;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.OrderBookLevel;
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
-import com.surprising.trading.api.model.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Comparator;
@@ -44,12 +44,12 @@ final class MakerMetricsSupport {
     }
 
     static long bandNotional(List<OrderBookLevel> levels, OrderSide takingSide, long ppm, long multiplier) {
-        if (levels == null || levels.isEmpty()) return 0;
+        if (Guards.isEmpty(levels)) return 0;
         levels = levels.stream().sorted(takingSide == OrderSide.SELL
                 ? Comparator.comparingLong(OrderBookLevel::priceTicks).reversed()
                 : Comparator.comparingLong(OrderBookLevel::priceTicks)).toList();
         long best = levels.getFirst().priceTicks();
-        if (best <= 0 || multiplier <= 0) throw new IllegalStateException("invalid linear liquidity units");
+        Guards.rejectStateIf(best <= 0 || multiplier <= 0, "invalid linear liquidity units");
         var threshold = BigInteger.valueOf(best).multiply(BigInteger.valueOf(ppm));
         var notional = BigInteger.ZERO;
         long previous = best;

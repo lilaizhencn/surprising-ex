@@ -3,7 +3,7 @@ package com.surprising.instrument.api.math;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import org.junit.jupiter.api.Test;
 
 class PerpetualContractMathTest {

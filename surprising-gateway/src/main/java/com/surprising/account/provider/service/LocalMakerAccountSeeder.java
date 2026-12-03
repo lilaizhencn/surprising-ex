@@ -1,9 +1,9 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
+import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRequest;
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.aeron.protocol.CoreBalanceView;
-import com.surprising.aeron.protocol.CoreUserStateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import org.slf4j.Logger;

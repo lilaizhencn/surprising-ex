@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth;
 
-
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -11,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import com.surprising.jpa.JpaSqlOperations;
 import tools.jackson.databind.ObjectMapper;
-import com.surprising.gateway.provider.auth.model.KycDocument;
+
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.KycDocumentService;
 class KycEvidenceReferenceTest {

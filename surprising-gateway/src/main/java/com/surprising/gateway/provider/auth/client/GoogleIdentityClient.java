@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GoogleLoginProperties;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -22,10 +23,6 @@ public class GoogleIdentityClient {
 
     private final GoogleLoginProperties properties;
     private final JwtDecoder decoder;
-
-    public GoogleIdentityClient(GoogleLoginProperties properties) {
-        this(properties, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
-    }
 
     @Autowired
     public GoogleIdentityClient(GoogleLoginProperties properties, HttpClient gatewayHttpClient) {
@@ -51,10 +48,8 @@ public class GoogleIdentityClient {
     }
 
     public Profile verify(String credential, String nonce, String platform) {
-        if (!properties.enabled()) throw new IllegalStateException("Google login is not configured");
-        if (credential == null || credential.length() > 16384 || credential.isBlank())
-            throw new IllegalArgumentException("Invalid Google credential");
-        try {
+        Guards.rejectStateIf(!properties.enabled(), "Google login is not configured");
+        Guards.rejectIf(credential == null || credential.length() > 16384 || credential.isBlank(), "Invalid Google credential");try {
             return validate(decoder.decode(credential), properties, nonce, platform, Instant.now());
         } catch (BadJwtException | IllegalArgumentException failure) {
             // Provider tokens, claims and remote errors never enter API errors or logs.

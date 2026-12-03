@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 
 import com.surprising.aeron.client.CoreCommandOutcome;
@@ -9,17 +10,12 @@ import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.ValkeyUserQueries;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
-import com.surprising.trading.api.model.AdminTradeQueryResponse;
-import com.surprising.trading.api.model.CancellationPlanResponse;
-import com.surprising.trading.api.model.OrderCommandReceipt;
-import com.surprising.trading.api.model.OrderPriceProtectionResponse;
-import com.surprising.trading.api.model.OrderQueryResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderSubmissionResponse;
-import com.surprising.trading.api.model.TradeFillQueryResponse;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.ActiveOrderPageQuery;
+import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.model.TradeReadCursor;
 import com.surprising.trading.order.repository.AeronOrderProjectionRepository;
 import com.surprising.trading.order.repository.ProjectionReadResult;
@@ -66,8 +62,7 @@ public class OrderQueryService {
 
     public ObjectNode tradingMetrics(int window, int limit, ProductLine requestedProduct) {
         var product = currentProductLine();
-        if (requestedProduct != null && requestedProduct != product)
-            throw new IllegalArgumentException("product line does not match provider");
+        Guards.rejectIf(requestedProduct != null && requestedProduct != product, "product line does not match provider");
         if (tradingMetrics == null) throw new ReadViewUnavailableException("TRADING_METRICS_UNAVAILABLE");
         return tradingMetrics.require(product, window, limit);
     }
@@ -76,7 +71,7 @@ public class OrderQueryService {
                                            Long orderId, Long startTime, Long endTime,
                                            int limit, TradeReadCursor.Fill cursor) {
         if (tradeProjection == null) throw new ReadViewUnavailableException("TRADE_READ_VIEW_UNAVAILABLE");
-        String instrument = instrumentId == null || instrumentId.isBlank() ? null : normalizeInstrumentId(instrumentId);
+        String instrument = Guards.isBlank(instrumentId) ? null : normalizeInstrumentId(instrumentId);
         return tradeProjection.ownFills(currentProductLine(), userId, instrument, orderId, startTime, endTime, limit, cursor);
     }
 
@@ -84,10 +79,9 @@ public class OrderQueryService {
                                                Long orderId, int limit, TradeReadCursor.Execution cursor,
                                                boolean ascending, ProductLine requestedProduct) {
         ProductLine product = currentProductLine();
-        if (requestedProduct != null && requestedProduct != product)
-            throw new IllegalArgumentException("product line does not match provider");
+        Guards.rejectIf(requestedProduct != null && requestedProduct != product, "product line does not match provider");
         if (tradeProjection == null) throw new ReadViewUnavailableException("TRADE_READ_VIEW_UNAVAILABLE");
-        String instrument = instrumentId == null || instrumentId.isBlank() ? null : normalizeInstrumentId(instrumentId);
+        String instrument = Guards.isBlank(instrumentId) ? null : normalizeInstrumentId(instrumentId);
         return tradeProjection.search(product, userId, instrument, orderId, limit, cursor, ascending);
     }
 
@@ -97,14 +91,12 @@ public class OrderQueryService {
     }
 
     public OrderCommandReceipt commandResult(long userId, UUID commandId) {
-        if (commandId == null) {
-            throw new IllegalArgumentException("commandId is required");
-        }
+        Guards.requireNonNull(commandId, "commandId is required");
         return requireProjection().commandResult(currentProductLine(), userId, commandId);
     }
 
     public OrderCommandReceipt commandResultFromCore(UUID commandId) {
-        if (commandId == null) throw new IllegalArgumentException("commandId is required");
+        Guards.requireNonNull(commandId, "commandId is required");
         ProductLine product = currentProductLine();
         try {
             CoreResponse response = requireAeron().commandResult(commandId);
@@ -135,14 +127,14 @@ public class OrderQueryService {
     }
 
     public OrderSubmissionResponse submission(long userId, String clientOrderId) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         String key = normalizeClientOrderId(clientOrderId);
         var product = currentProductLine();
         return requireProjection().submission(product, userId, key, StableOrderIdentity.commandId(product, userId, key));
     }
 
     public CancellationPlanResponse cancellationPlan(long userId, String instrumentId) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         var product = currentProductLine();
         String instrument = instrumentId == null ? null : normalizeInstrumentId(instrumentId);
         var view = requireRealtimeQueries().require(product, userId, null);
@@ -152,21 +144,21 @@ public class OrderQueryService {
     }
 
     public OrderCommandReceipt cancellationBatch(long userId, String batchKey) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         var product = currentProductLine();
         return requireProjection().cancellationBatch(product, userId,
                 OrderService.batchCommandId(product, userId, "cancel", normalizeClientOrderId(batchKey)));
     }
 
     public OrderCommandReceipt amendment(long userId, String clientRequestId) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         var product = currentProductLine();
         return requireProjection().amendment(product, userId,
                 StableOrderIdentity.replacementCommandId(product, userId, normalizeClientOrderId(clientRequestId)));
     }
 
     public OrderCommandReceipt cancellation(long userId, long orderId) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         requireOrderId(orderId);
         var product = currentProductLine();
         return requireProjection().cancellation(product, userId, orderId,
@@ -180,9 +172,7 @@ public class OrderQueryService {
     }
 
     public List<OrderResponse> lifecycleOpenOrders(String instrumentId, int limit) {
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         ProductLine productLine = properties.getProductLine();
         return requireAeron().lifecycleOpenOrders(instrumentId, limit).stream()
                 .map(view -> OrderCoreMapper.requireLocalOrder(view, productLine))
@@ -194,15 +184,13 @@ public class OrderQueryService {
     }
 
     public OrderResponse get(long userId, long orderId, Long minExportSequence) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         requireOrderId(orderId);
         var order = requireRealtimeQueries().order(currentProductLine(), userId, orderId, minExportSequence);
         OrderResponse current = order == null
                 ? terminalOrder(requireProjection().byOrder(currentProductLine(), userId, orderId, minExportSequence))
                 : OrderCoreMapper.toOrder(order);
-        if (current == null) throw new IllegalStateException("order not found: " + orderId);
+        Guards.rejectStateIf(current == null, "order not found: " + orderId);
         return current;
     }
 
@@ -211,15 +199,13 @@ public class OrderQueryService {
     }
 
     public OrderResponse getByClientOrderId(long userId, String clientOrderId, Long minExportSequence) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalized = normalizeClientOrderId(clientOrderId);
         OrderResponse current = requireRealtimeQueries().require(currentProductLine(), userId, minExportSequence).openOrders().stream()
                 .filter(v -> normalized.equals(v.clientOrderId())).map(OrderCoreMapper::toOrder).findFirst().orElse(null);
         if (current == null) current = terminalOrder(requireProjection().byClientOrderId(
                 currentProductLine(), userId, normalized, minExportSequence));
-        if (current == null) throw new IllegalStateException("order not found: " + normalized);
+        Guards.rejectStateIf(current == null, "order not found: " + normalized);
         return current;
     }
 
@@ -240,9 +226,7 @@ public class OrderQueryService {
     }
 
     List<OrderResponse> activeOpenOrders(ProductLine productLine, Long userId, String instrumentId, int limit) {
-        if (productLine != currentProductLine()) {
-            throw new IllegalArgumentException("product line does not match this order core");
-        }
+        Guards.rejectIf(productLine != currentProductLine(), "product line does not match this order core");
         if (userId != null) return openOrders(userId, instrumentId, new ActiveOrderPageQuery(limit, 0L), null).orders();
         return readyProjection(requireProjection().openOrders(productLine, null, instrumentId, null, limit, null));
     }
@@ -255,24 +239,16 @@ public class OrderQueryService {
     public OrderQueryResponse historyOrders(long userId, String instrumentId, int limit, Long minimumOrderId,
                                             Long startTimeMillis, Long endTimeMillis, String cursor,
                                             Long minExportSequence, String status) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
-        if (minimumOrderId != null && minimumOrderId <= 0L) {
-            throw new IllegalArgumentException("orderId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
+        Guards.rejectIf(minimumOrderId != null && minimumOrderId <= 0L, "orderId must be positive");
         Instant startTime = epochMillis(startTimeMillis, "startTime");
         Instant endTime = epochMillis(endTimeMillis, "endTime");
-        if (startTime != null && endTime != null && startTime.isAfter(endTime)) {
-            throw new IllegalArgumentException("startTime must not be after endTime");
-        }
-        OrderStatus historyStatus = status == null || status.isBlank() ? null : OrderStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+        Guards.rejectIf(startTime != null && endTime != null && startTime.isAfter(endTime), "startTime must not be after endTime");
+        OrderStatus historyStatus = Guards.isBlank(status) ? null : OrderStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
         if (historyStatus != null && !Set.of(OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED).contains(historyStatus))
             throw new IllegalArgumentException("history status must be FILLED, CANCELED or REJECTED");
-        String normalizedInstrumentId = instrumentId == null || instrumentId.isBlank() ? null : normalizeInstrumentId(instrumentId);
+        String normalizedInstrumentId = Guards.isBlank(instrumentId) ? null : normalizeInstrumentId(instrumentId);
         return toQueryResponse(requireProjection().historyOrders(currentProductLine(), userId, normalizedInstrumentId,
                 limit, minimumOrderId, startTimeMillis, endTimeMillis, cursor, minExportSequence, historyStatus),
                 "updatedAt.desc", limit);
@@ -289,17 +265,11 @@ public class OrderQueryService {
 
     public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId,
                                           int limit, String cursor, String sort, ProductLine productLine) {
-        if (userId != null && userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        if (orderId != null && orderId <= 0) {
-            throw new IllegalArgumentException("orderId must be positive");
-        }
-        if (limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
-        String normalizedInstrumentId = instrumentId == null || instrumentId.isBlank() ? null : normalizeInstrumentId(instrumentId);
-        OrderStatus normalizedStatus = status == null || status.isBlank()
+        Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
+        Guards.rejectIf(orderId != null && orderId <= 0, "orderId must be positive");
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
+        String normalizedInstrumentId = Guards.isBlank(instrumentId) ? null : normalizeInstrumentId(instrumentId);
+        OrderStatus normalizedStatus = Guards.isBlank(status)
                 ? null
                 : OrderStatus.valueOf(status.trim().toUpperCase());
         ProductLine resolvedProductLine = productLine == null ? currentProductLine() : productLine;
@@ -350,9 +320,7 @@ public class OrderQueryService {
     }
 
     private OrderAeronGateway requireAeron() {
-        if (aeron == null) {
-            throw new IllegalStateException("aeron order gateway is not configured");
-        }
+        Guards.rejectStateIf(aeron == null, "aeron order gateway is not configured");
         return aeron;
     }
 
@@ -361,42 +329,30 @@ public class OrderQueryService {
     }
 
     private static String normalizeInstrumentId(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId must not be blank");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId must not be blank");
         String trimmed = instrumentId.trim();
         for (int index = 0; index < trimmed.length(); index++) {
-            if (!Character.isDigit(trimmed.charAt(index))) {
-                throw new IllegalArgumentException("instrumentId must be numeric");
-            }
+            Guards.rejectIf(!Character.isDigit(trimmed.charAt(index)), "instrumentId must be numeric");
         }
         return trimmed;
     }
 
     private static String normalizeClientOrderId(String clientOrderId) {
-        if (clientOrderId == null || clientOrderId.isBlank()) {
-            throw new IllegalArgumentException("clientOrderId must not be blank");
-        }
+        Guards.requireNonBlank(clientOrderId, "clientOrderId must not be blank");
         String trimmed = clientOrderId.trim();
-        if (trimmed.length() > 64) {
-            throw new IllegalArgumentException("clientOrderId must be <= 64 characters");
-        }
+        Guards.rejectIf(trimmed.length() > 64, "clientOrderId must be <= 64 characters");
         return trimmed;
     }
 
     private static void requireOrderId(long orderId) {
-        if (orderId <= 0L) {
-            throw new IllegalArgumentException("orderId must be positive");
-        }
+        Guards.rejectIf(orderId <= 0L, "orderId must be positive");
     }
 
     private static Instant epochMillis(Long value, String field) {
         if (value == null) {
             return null;
         }
-        if (value < 0L) {
-            throw new IllegalArgumentException(field + " must be non-negative");
-        }
+        Guards.rejectIf(value < 0L, field + " must be non-negative");
         try {
             return Instant.ofEpochMilli(value);
         } catch (RuntimeException ex) {

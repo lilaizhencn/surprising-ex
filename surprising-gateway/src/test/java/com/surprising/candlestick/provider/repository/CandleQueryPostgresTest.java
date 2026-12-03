@@ -22,7 +22,7 @@ class CandleQueryPostgresTest {
             tx.setRollbackOnly();
             var now = Instant.now();
             var open = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).minusSeconds(120);
-            var period = com.surprising.candlestick.api.model.CandlePeriod.W1;
+            var period = com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod.W1;
             org.junit.jupiter.api.Assumptions.assumeTrue(period.closeTime(period.floor(open)).isAfter(now));
             new PostgresCandleSink(jdbc).upsertBatch(java.util.List.of(minute(open, 2, "110", "3")));
             var repository = new CandleQueryRepository(jdbc);
@@ -35,7 +35,7 @@ class CandleQueryPostgresTest {
             assertThat(row.tradeCount()).isEqualTo(2);
             assertThat(row.baseVolume()).isEqualByComparingTo("3");
             assertThat(row.quoteVolume()).isEqualByComparingTo("330");
-            assertThat(row.status()).isEqualTo(com.surprising.candlestick.api.model.CandleStatus.PARTIAL);
+            assertThat(row.status()).isEqualTo(com.surprising.candlestick.api.model.CandlestickApiModels.CandleStatus.PARTIAL);
             assertThat(service.latest("2147483598", "1w").orElseThrow().baseVolume()).isEqualByComparingTo("3");
         });
     }
@@ -95,7 +95,7 @@ class CandleQueryPostgresTest {
                 open.plusSeconds(60), new java.math.BigDecimal("100"), new java.math.BigDecimal(close),
                 new java.math.BigDecimal("100"), new java.math.BigDecimal(close), new java.math.BigDecimal(volume),
                 new java.math.BigDecimal(volume).multiply(new java.math.BigDecimal(close)), sequence, "first", "last" + sequence,
-                1L, sequence, com.surprising.candlestick.api.model.CandleStatus.CLOSED, open.plusSeconds(60 + sequence), 0, sequence);
+                1L, sequence, com.surprising.candlestick.api.model.CandlestickApiModels.CandleStatus.CLOSED, open.plusSeconds(60 + sequence), 0, sequence);
     }
 
     @Test

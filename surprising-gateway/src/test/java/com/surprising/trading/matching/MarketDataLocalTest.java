@@ -1,6 +1,7 @@
 package com.surprising.trading.matching;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.ValkeyMarketData;
 import com.surprising.trading.order.controller.TradingMarketController;
@@ -31,9 +32,9 @@ class MarketDataLocalTest {
         assertThat(book.sequence()).isEqualTo(321);
         assertThat(book.depth()).isEqualTo(2);
         assertThat(book.eventTime().toEpochMilli()).isEqualTo(1234);
-        assertThat(book.bids()).extracting(com.surprising.trading.api.model.OrderBookLevel::priceTicks)
+        assertThat(book.bids()).extracting(com.surprising.trading.api.model.TradingApiModels.OrderBookLevel::priceTicks)
                 .containsExactly(100L, 99L);
-        assertThat(book.asks()).extracting(com.surprising.trading.api.model.OrderBookLevel::priceTicks)
+        assertThat(book.asks()).extracting(com.surprising.trading.api.model.TradingApiModels.OrderBookLevel::priceTicks)
                 .containsExactly(101L, 102L);
         verify(realtime).requireBook(product, "1");
         verifyNoMoreInteractions(realtime);

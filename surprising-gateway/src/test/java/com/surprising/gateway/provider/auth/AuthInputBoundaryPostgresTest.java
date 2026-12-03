@@ -3,6 +3,7 @@ package com.surprising.gateway.provider.auth;
 import com.surprising.gateway.provider.auth.controller.*;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.auth.model.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.gateway.provider.auth.service.*;
@@ -78,8 +79,8 @@ class AuthInputBoundaryPostgresTest {
         assertThat(passwords.matches(secret,credential.passwordHash())).isTrue();assertThat(passwords.matches(secret.trim(),credential.passwordHash())).isFalse();
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body(Map.of("identifier"," MIXED@INPUT.TEST ","password",secret)))).andExpect(status().isOk());
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body(Map.of("identifier","mixed@input.test","password",secret.trim())))).andExpect(status().isUnauthorized());
-        assertThat(fixture.sessions.findPage(credential.userId(),true,new com.surprising.gateway.provider.auth.model.AuthPageQuery(10,null,
-                com.surprising.gateway.provider.auth.model.AuthPageQuery.Order.CREATED_DESC)).items()).hasSize(2);
+        assertThat(fixture.sessions.findPage(credential.userId(),true,new com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery(10,null,
+                com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery.Order.CREATED_DESC)).items()).hasSize(2);
     }
     @Test void phoneFormattingDoesNotBypassRegistrationSwitch() throws Exception {
         byte[] input=body(Map.of("phone","+86 138-0013-8000","password","Password1!"));

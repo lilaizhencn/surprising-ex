@@ -6,20 +6,13 @@ import com.surprising.aeron.protocol.CoreOrderStateView;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreTradeFeeObservation;
-import com.surprising.aeron.protocol.RealtimeFrame;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-import com.surprising.aeron.protocol.TransferFundsCommand;
-import com.surprising.aeron.protocol.WireMessageKind;
-import com.surprising.aeron.protocol.export.CommittedBalanceFlow;
-import com.surprising.aeron.protocol.export.CommittedCommandResult;
-import com.surprising.aeron.protocol.export.CommittedDeliveryPage;
-import com.surprising.aeron.protocol.export.CommittedFundingPage;
-import com.surprising.aeron.protocol.export.CommittedTradingActivity;
-import com.surprising.aeron.protocol.export.LiquidationChange;
+
+import com.surprising.aeron.protocol.export.CoreExportModels.*;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.funding.FundingSettlementService;
 import com.surprising.aeron.service.query.CommittedTradingActivityCapture;
@@ -275,7 +268,7 @@ public final class CoreProjectionTap {
         try {
             return switch (command.header().messageType()) {
                 case ADJUST_BALANCE -> new BalanceTarget(user,
-                        com.surprising.aeron.model.AssetBalance.normalizeAsset(
+                        com.surprising.aeron.model.CoreStateModels.AssetBalance.normalizeAsset(
                                 TradingCommandCodec.decodeBalanceAdjustment(command.payload()).asset()), null);
                 case TRANSFER_OUT, TRANSFER_IN -> {
                     var transfer = TradingCommandCodec.decodeTransferFunds(command.payload());

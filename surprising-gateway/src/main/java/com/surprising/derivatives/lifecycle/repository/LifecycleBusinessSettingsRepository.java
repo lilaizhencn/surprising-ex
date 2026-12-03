@@ -40,11 +40,10 @@ public class LifecycleBusinessSettingsRepository {
     }
     public Optional<LifecycleSettingsSnapshot> save(ProductLine line, LifecycleBusinessSettings settings,
                                                    long expectedVersion, String admin, String reason) {
-        return jdbc.query("""
+        return jdbc.queryOptional("""
                 UPDATE lifecycle_business_settings SET settings=?::jsonb,version=version+1,updated_by=?,reason=?,updated_at=now()
                 WHERE product_line=? AND version=? RETURNING version,settings,updated_by,reason,updated_at
-                """, (rs, row) -> decode(rs), json.writeValueAsString(settings), admin, reason, line.name(), expectedVersion)
-                .stream().findFirst();
+                """, (rs, row) -> decode(rs), json.writeValueAsString(settings), admin, reason, line.name(), expectedVersion);
     }
     private LifecycleSettingsSnapshot decode(ResultSet rs) throws SQLException {
         return new LifecycleSettingsSnapshot(rs.getLong("version"), rules.readValue(rs.getString("settings")),

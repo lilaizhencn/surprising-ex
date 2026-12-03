@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.task;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.provider.service.SubscriptionRegistry;
 import com.surprising.websocket.provider.service.WebSocketSessionAuthorization;
 import com.surprising.websocket.provider.session.WsCloseStatus;
@@ -57,8 +58,7 @@ public final class WebSocketSessionAuthorizationTask implements AutoCloseable {
         checks.shutdownNow();
         checking.clear();
         try {
-            if (!checks.awaitTermination(5, TimeUnit.SECONDS))
-                throw new IllegalStateException("websocket authorization workers did not terminate");
+            Guards.rejectStateIf(!checks.awaitTermination(5, TimeUnit.SECONDS), "websocket authorization workers did not terminate");
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("interrupted while stopping websocket authorization workers", failure);

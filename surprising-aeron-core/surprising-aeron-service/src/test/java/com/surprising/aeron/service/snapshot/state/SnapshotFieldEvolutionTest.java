@@ -1,10 +1,8 @@
 package com.surprising.aeron.service.snapshot.state;
 
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
@@ -108,9 +106,9 @@ class SnapshotFieldEvolutionTest {
         // 用于提供空用户、订单、币对和财库的基础现货状态。
         var empty = TradingCoreState.empty(ProductLine.SPOT);
         // 本用例固定最近成交价为零的币对标记价记录。
-        var mark = new com.surprising.aeron.model.CoreMarkPriceState("1", 100, 0, 0, 1, 1000, 0);
+        var mark = new com.surprising.aeron.model.CoreStateModels.CoreMarkPriceState("1", 100, 0, 0, 1, 1000, 0);
         // 仅含这条标记价、没有其他风险记录的状态。
-        var risk = new com.surprising.aeron.model.CoreRiskState(Map.of("1", mark), Map.of(), Map.of(), Map.of(), 1, com.surprising.aeron.model.CoreRiskState.defaultScanControl(), 0);
+        var risk = new com.surprising.aeron.model.CoreStateModels.CoreRiskState(Map.of("1", mark), Map.of(), Map.of(), Map.of(), 1, com.surprising.aeron.model.CoreStateModels.CoreRiskState.defaultScanControl(), 0);
         // 当前字段演进用例要编码并在变换后恢复的原业务状态。
         var state = new TradingCoreState(empty.productLine(), 0, empty.users(), empty.orders(),
                 empty.instruments(), risk, empty.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -150,14 +148,14 @@ class SnapshotFieldEvolutionTest {
                             1, inverse ? 3 : -99, inverse ? 100 : -99, risk, 0, 0,
                             line.isDeliveryProduct() ? 2_000 : -99, option ? 0 : -99, option ? 100 : -99,
                             1, true, true, true, 3, 15, line.isDerivative() ? -99 : 7,
-                            new com.surprising.aeron.protocol.CoreOrderProtection(20_000, 8_000, true, 30_000, 4_000)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(20_000, 8_000, true, 30_000, 4_000)));
             var empty = TradingCoreState.empty(line);
             var runtimeMark = new com.surprising.aeron.service.market.MarkPrice(
                     instrument.instrumentIdValue(), instrument, 100, 99, option ? 98 : -99, 1, 1_000, 97);
             assertThat(runtimeMark.forwardPriceTicks()).isEqualTo(option ? 98 : 0);
-            var mark = new com.surprising.aeron.model.CoreMarkPriceState("1", 100, 99,
+            var mark = new com.surprising.aeron.model.CoreStateModels.CoreMarkPriceState("1", 100, 99,
                     runtimeMark.forwardPriceTicks(), 1, 1_000, 97);
-            var riskState = new com.surprising.aeron.model.CoreRiskState(Map.of("1", mark), Map.of(),
+            var riskState = new com.surprising.aeron.model.CoreStateModels.CoreRiskState(Map.of("1", mark), Map.of(),
                     Map.of(), Map.of(), 1, empty.riskState().scanControl(), 0);
             var state = new TradingCoreState(line, 0, empty.users(), empty.orders(),
                     Map.of("1", instrument), riskState, empty.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -210,10 +208,10 @@ class SnapshotFieldEvolutionTest {
             var transitions = new com.surprising.aeron.service.order.state.RuntimeTestStateTransitions();
             var empty = transitions.adjustBalance(transitions.registerInstrument(TradingCoreState.empty(line),
                     com.surprising.aeron.service.core.CoreStateTestFixtures.instrument(line, "1", "BTC", quote, settle)),
-                    7, new com.surprising.aeron.protocol.BalanceAdjustmentCommand(settle, 50_000));
+                    7, new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand(settle, 50_000));
             var order = new com.surprising.aeron.model.CoreOrderState(11, line, 7, "1",
-                    com.surprising.aeron.protocol.CoreOrderSide.BUY, 100, 10, 3, false,
-                    com.surprising.aeron.model.CoreOrderStatus.CANCELED, 1);
+                    com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 100, 10, 3, false,
+                    com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.CANCELED, 1);
             var state = new TradingCoreState(line, 1, empty.users(), Map.of(11L, order),
                     empty.instruments(), empty.riskState(), empty.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
             byte[] encoded = TradingStateSnapshotCodec.encode(state);
@@ -252,12 +250,12 @@ class SnapshotFieldEvolutionTest {
                     com.surprising.aeron.service.core.CoreStateTestFixtures.instrument(line, "1", "BTC", quote,
                             com.surprising.aeron.service.core.CoreStateTestFixtures.settleAsset(line)));
             var user = new com.surprising.aeron.service.account.UserAccountSnapshot(
-                    line, 7, 0, Map.of(), Map.of(), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                    line, 7, 0, Map.of(), Map.of(), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
             var empty = TradingCoreState.empty(line);
             for (long ratio : ratios) {
-                var risk = new com.surprising.aeron.model.CoreRiskSnapshot(7, "1",
-                        com.surprising.aeron.protocol.CorePositionSide.NET, 9, 1_000, 20, 100, ratio);
-                var riskState = new com.surprising.aeron.model.CoreRiskState(Map.of(), Map.of(risk.key(), risk),
+                var risk = new com.surprising.aeron.model.CoreStateModels.CoreRiskSnapshot(7, "1",
+                        com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, 9, 1_000, 20, 100, ratio);
+                var riskState = new com.surprising.aeron.model.CoreStateModels.CoreRiskState(Map.of(), Map.of(risk.key(), risk),
                         Map.of(), Map.of(), 1, empty.riskState().scanControl(), 0);
                 var state = new TradingCoreState(line, 0, Map.of(7L, user), Map.of(), Map.of("1", instrument),
                         riskState, empty.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());

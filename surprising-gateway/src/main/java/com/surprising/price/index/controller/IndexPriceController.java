@@ -1,8 +1,8 @@
 package com.surprising.price.index.controller;
 
 import com.surprising.price.api.PriceApiPaths;
-import com.surprising.price.api.model.IndexPriceQueryResponse;
-import com.surprising.price.api.model.IndexPriceResponse;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.service.IndexPriceQueryService;
 import com.surprising.price.index.service.LatestIndexPriceCache;
 import java.time.Instant;

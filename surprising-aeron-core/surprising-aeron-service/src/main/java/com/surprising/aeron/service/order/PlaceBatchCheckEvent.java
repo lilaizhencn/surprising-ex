@@ -90,7 +90,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                     orders[index] = order;
                     int symbolId = order.symbolId();
                     int assetId = accountBook.productLine().isDerivative() ? decision.settleAssetId()
-                            : order.side() == com.surprising.aeron.protocol.CoreOrderSide.BUY
+                            : order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
                             ? decision.quoteAssetId() : decision.baseAssetId();
                     long key = IdIndex.clientKeyValue(
                             identities.prepareClientKeyInLane(lane, userId, order.clientOrderId()));
@@ -100,7 +100,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                     if (accountBook.productLine().isDerivative() && positionKey != 0) {
                         var position = lane.position(positionKey);
                         if (position != null && position.signedQuantitySteps() != 0
-                                && (position.signedQuantitySteps() > 0) != (order.side() == com.surprising.aeron.protocol.CoreOrderSide.BUY)) {
+                                && (position.signedQuantitySteps() > 0) != (order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
                             var summary = lane.orderCheckSummary(symbolId, userId,
                                     order.positionSide(), order.side(), order.marginMode());
                             if (summary.reduceOnlyQuantity() > 0 && Math.addExact(Math.addExact(summary.pendingQuantity(), summary.reduceOnlyQuantity()), order.quantitySteps())

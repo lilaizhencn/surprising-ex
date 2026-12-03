@@ -2,10 +2,9 @@ package com.surprising.aeron.benchmarks.workload;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.aeron.protocol.CoreBookLevelView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBookBootstrapPage;
-import com.surprising.aeron.protocol.CoreOrderSide;
+
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;

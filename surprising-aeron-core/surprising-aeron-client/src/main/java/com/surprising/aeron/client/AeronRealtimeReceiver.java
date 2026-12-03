@@ -1,6 +1,6 @@
 package com.surprising.aeron.client;
 
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.aeron.protocol.RealtimeFrameCodec;
 import io.aeron.Aeron;
 import io.aeron.FragmentAssembler;

@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
 import com.surprising.trading.api.model.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import com.surprising.trading.order.service.*;

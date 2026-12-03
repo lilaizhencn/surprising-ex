@@ -1,5 +1,6 @@
 package com.surprising.websocket.provider.netty;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
 import com.surprising.websocket.api.WebSocketApiPaths;
@@ -54,7 +55,7 @@ final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter 
         }
         String remoteAddress = remoteIp(ctx);
         String clientIp = clientIpResolver.resolve(remoteAddress, request.headers()::get);
-        if (clientIp == null || clientIp.isBlank()) {
+        if (Guards.isBlank(clientIp)) {
             reject(ctx, request, HttpResponseStatus.FORBIDDEN);
             return;
         }
@@ -69,13 +70,13 @@ final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter 
 
     private boolean isOriginAllowed(String origin) {
         List<String> allowed = properties.getSecurity().getAllowedOrigins();
-        if (allowed == null || allowed.isEmpty()) {
+        if (Guards.isEmpty(allowed)) {
             return false;
         }
         if (allowed.contains("*")) {
             return true;
         }
-        if (origin == null || origin.isBlank()) {
+        if (Guards.isBlank(origin)) {
             return false;
         }
         for (String pattern : allowed) {

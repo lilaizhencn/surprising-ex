@@ -2,6 +2,7 @@ package com.surprising.realtime.api;
 
 import com.surprising.aeron.protocol.*;
 
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.util.*;
 
 /** HTTP materialization lives outside Core. Entity updates contain absolute values. */

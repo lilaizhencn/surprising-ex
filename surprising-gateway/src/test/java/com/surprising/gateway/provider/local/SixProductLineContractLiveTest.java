@@ -17,6 +17,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import com.surprising.aeron.client.SurprisingAeronClient;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import com.surprising.jpa.JpaSqlOperations;
@@ -496,7 +497,7 @@ class SixProductLineContractLiveTest {
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(90);
             for (;;) {
                 var current = repository.current(id, line).orElseThrow();
-                if (current.status() == com.surprising.instrument.api.model.InstrumentStatus.SETTLING) break;
+                if (current.status() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.SETTLING) break;
                 assertThat(System.nanoTime()).as("automatic expiry to SETTLING").isLessThan(deadline);
                 Thread.sleep(200);
             }
@@ -644,7 +645,7 @@ class SixProductLineContractLiveTest {
             var readiness = new InstrumentLifecycleReadinessService(new InstrumentLifecycleDrainRepository(jdbc));
             long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(180);
             for (var c : cases) {
-                while (repository.current(c.id, line).orElseThrow().status() != com.surprising.instrument.api.model.InstrumentStatus.SETTLING) {
+                while (repository.current(c.id, line).orElseThrow().status() != com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.SETTLING) {
                     assertThat(System.nanoTime()).as("option clock expiry").isLessThan(deadline);
                     Thread.sleep(200);
                 }

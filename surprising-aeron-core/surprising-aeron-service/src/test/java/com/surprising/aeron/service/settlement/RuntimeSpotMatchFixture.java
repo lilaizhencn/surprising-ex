@@ -2,8 +2,8 @@ package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -36,7 +36,7 @@ public final class RuntimeSpotMatchFixture {
         // 当前主动订单的权威值，每笔应用前重新读取以累计数量。
         Order taker = requireOpen(accountBook, takerOrderId);
         if (matches.isEmpty() && !taker.timeInForce().immediate()
-                && taker.orderType() != com.surprising.aeron.protocol.CoreOrderType.MARKET) {
+                && taker.orderType() != com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET) {
             return;
         }
         // 运行时规范现货币对，须与订单保存的对象一致。
@@ -76,7 +76,7 @@ public final class RuntimeSpotMatchFixture {
         }
         taker = accountBook.order(takerOrderId);
         if (!taker.canceled() && (taker.timeInForce().immediate()
-                || taker.orderType() == com.surprising.aeron.protocol.CoreOrderType.MARKET)) {
+                || taker.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET)) {
             accountBook.replaceOrder(taker.withStatus(CoreOrderStatus.CANCELED, Math.incrementExact(taker.revision()), -1, -1));
         }
         releaseTerminalReservation(accountBook, takerOrderId);

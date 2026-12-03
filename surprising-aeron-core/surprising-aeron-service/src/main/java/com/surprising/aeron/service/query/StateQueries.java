@@ -1,15 +1,14 @@
 package com.surprising.aeron.service.query;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.protocol.CoreBalanceView;
-import com.surprising.aeron.protocol.CoreLeverageView;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CorePositionView;
-import com.surprising.aeron.protocol.CoreReservationView;
-import com.surprising.aeron.protocol.CoreUserStateView;
+
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.AccountBook;
@@ -73,7 +72,7 @@ public final class StateQueries {
                     position.marginMode(), position.positionSide(),
                     position.signedQuantitySteps(), position.entryPriceTicks(), position.entryValueTicks(),
                     position.realizedPnlUnits(), position.positionMarginUnits());
-            String key = position.positionSide() == com.surprising.aeron.protocol.CorePositionSide.NET
+            String key = position.positionSide() == com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET
                     ? instrumentId : instrumentId + ':' + position.positionSide().name();
             positionEntries.add(new PositionEntry(key, view));
         }

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.support;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
@@ -14,7 +15,7 @@ public final class LegalAcceptanceHeader {
     private static final java.util.regex.Pattern REVISION_ID_PATTERN = java.util.regex.Pattern.compile("[1-9][0-9]{0,18}");
     private LegalAcceptanceHeader() { }
     public static List<Acceptance> parse(String header) {
-        if(header==null || header.isBlank())return List.of();
+        if(Guards.isBlank(header))return List.of();
         if(header.length()>512)throw invalid();
         String[] parts=header.split(",",-1);
         if(parts.length>10)throw invalid();

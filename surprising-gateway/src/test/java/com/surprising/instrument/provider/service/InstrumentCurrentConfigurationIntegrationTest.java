@@ -3,6 +3,7 @@ package com.surprising.instrument.provider.service;
 import com.surprising.asset.repository.AssetRepository;
 import static org.assertj.core.api.Assertions.*;
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.provider.repository.*;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;

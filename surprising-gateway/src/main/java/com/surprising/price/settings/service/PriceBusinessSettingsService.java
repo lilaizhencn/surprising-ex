@@ -1,5 +1,6 @@
 package com.surprising.price.settings.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.common.PriceCoordinationProperties;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
@@ -32,7 +33,7 @@ public class PriceBusinessSettingsService {
             IndexPriceProperties index, MarkPriceProperties mark, ApplicationEventPublisher events) {
         this.settings = settings; this.json = json; this.index = index; this.mark = mark; this.events = events;
         this.line = index.getProductLine();
-        if (line == null || line != mark.getProductLine()) throw new IllegalArgumentException("index and mark settings product line mismatch");
+        Guards.rejectIf(line == null || line != mark.getProductLine(), "index and mark settings product line mismatch");
     }
 
     @PostConstruct
@@ -42,7 +43,7 @@ public class PriceBusinessSettingsService {
     }
     public PriceSettingsSnapshot current() {
         var snapshot = current.get();
-        if (snapshot == null) throw new IllegalStateException("price settings not initialized");
+        Guards.rejectStateIf(snapshot == null, "price settings not initialized");
         return snapshot;
     }
 
@@ -54,7 +55,7 @@ public class PriceBusinessSettingsService {
     }
     public void reload() {
         var value = settings.find(line);
-        if (value == null) throw new IllegalStateException("price settings missing");
+        Guards.rejectStateIf(value == null, "price settings missing");
         installIfNewer(value);
     }
 

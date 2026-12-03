@@ -1,5 +1,7 @@
 package com.surprising.aeron.protocol;
 
+
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 /** Public values are immutable; decoder slots belong to one active command. */
 public final class AmendOrderCommand {
     private long originalOrderId;

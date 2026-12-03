@@ -1,6 +1,6 @@
 package com.surprising.asset;
 
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;

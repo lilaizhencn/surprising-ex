@@ -2,8 +2,8 @@ package com.surprising.price.index.client;
 
 import static org.mockito.Mockito.*;
 
-import com.surprising.price.api.model.QuoteTransport;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
 import com.surprising.price.index.service.IndexInstrumentConfigService;

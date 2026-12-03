@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.controller;
 
 import com.surprising.gateway.provider.auth.controller.AdminApprovalRequestBinding;
-import com.surprising.gateway.provider.auth.model.AdminRequestMetadata;
-import com.surprising.gateway.provider.exception.AdminApprovalRequiredException;
+import com.surprising.gateway.provider.auth.model.AuthModels.AdminRequestMetadata;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
@@ -36,10 +36,11 @@ public final class GatewayControllerSupport {
     }
 
     public static void runVoid(Runnable action) {
-        run(() -> {
-            action.run();
-            return null;
-        });
+        runVoid(HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN, action);
+    }
+
+    public static void runVoid(HttpStatus badArgStatus, HttpStatus illegalStateStatus, Runnable action) {
+        run(badArgStatus, illegalStateStatus, () -> { action.run(); return null; });
     }
 
     public static <T> T readBody(ObjectMapper objectMapper, byte[] body, Class<T> type) {

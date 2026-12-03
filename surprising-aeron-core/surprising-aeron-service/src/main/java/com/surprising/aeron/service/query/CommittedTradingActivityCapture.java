@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.query;
 
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
-import com.surprising.aeron.protocol.export.CommittedTradingActivity;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
+import com.surprising.aeron.protocol.export.CoreExportModels.CommittedTradingActivity;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import java.math.BigInteger;

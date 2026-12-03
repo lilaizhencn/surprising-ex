@@ -1,12 +1,12 @@
 package com.surprising.price.index.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.IndexSourceConfig;
+import com.surprising.instrument.api.model.InstrumentApiModels.IndexSourceConfig;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,13 +27,11 @@ public class IndexInstrumentConfigLoader {
 
     public List<IndexPriceProperties.SymbolConfig> load() {
         var productLine = properties.getProductLine();
-        if (snapshotCache == null || !snapshotCache.initialized(productLine)) {
-            throw new IllegalStateException("指数价格合约 JVM 快照尚未就绪");
-        }
+        Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "指数价格合约 JVM 快照尚未就绪");
         return snapshotCache.current(productLine).stream()
                 .filter(instrument -> instrument.status().visible()
                         || (productLine.isDeliveryProduct()
-                            && instrument.status() == com.surprising.instrument.api.model.InstrumentStatus.SETTLING))
+                            && instrument.status() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.SETTLING))
                 .map(this::toSymbol)
                 .filter(instrumentId -> !instrumentId.getSources().isEmpty())
                 .toList();

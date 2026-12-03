@@ -1,6 +1,8 @@
 package com.surprising.gateway.provider.controller;
 
 import com.surprising.account.api.model.*;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.auth.model.OperatingUser;
 import com.surprising.gateway.provider.product.GatewayProductSelection;

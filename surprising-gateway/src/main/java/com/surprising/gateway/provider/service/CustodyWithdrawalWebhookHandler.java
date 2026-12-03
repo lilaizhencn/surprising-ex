@@ -1,20 +1,23 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.gateway.provider.model.CustodyWithdrawalModels;
+import com.surprising.trading.api.utils.Guards;
+import static com.surprising.gateway.provider.service.CustodyWithdrawalPayloadSupport.json;
+import static com.surprising.gateway.provider.service.CustodyWithdrawalPayloadSupport.stringValue;
+
+import com.surprising.gateway.provider.model.CustodyWithdrawalModels.WithdrawalRecord;
+import com.surprising.gateway.provider.support.JsonMappers;
 import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Validates and applies custody wallet withdrawal webhooks to local withdrawal state.
- */
 @Service
 public class CustodyWithdrawalWebhookHandler {
+    private static final Set<String> TERMINAL_STATUSES = Set.of("COMPLETED", "REFUNDED", "REJECTED");
 
     private final CustodyWithdrawalStateService states;
     private final ObjectMapper objectMapper;
@@ -22,141 +25,76 @@ public class CustodyWithdrawalWebhookHandler {
     @Autowired
     public CustodyWithdrawalWebhookHandler(CustodyWithdrawalStateService states, ObjectMapper objectMapper) {
         this.states = states;
-        this.objectMapper = com.surprising.gateway.provider.support.JsonMappers.orDefault(objectMapper);
+        this.objectMapper = JsonMappers.orDefault(objectMapper);
     }
 
     @Transactional
-    public void handleWebhook(String eventType, Map<String, Object> event) {
-        handleWebhook(null, eventType, event);
-    }
+    public void handleWebhook(String eventType, Map<String, Object> event) { handleWebhook(null, eventType, event); }
 
     @Transactional
     public void handleWebhook(String providerEventId, String eventType, Map<String, Object> event) {
-        Map<String, Object> data = mapValue(event.get("data"));
-        String walletWithdrawalId = stringValue(data.get("withdrawalId"), null);
-        String externalReference = stringValue(data.get("externalReference"), null);
-        if (walletWithdrawalId == null || externalReference == null) {
-            throw new IllegalArgumentException("withdrawal webhook wallet id and external reference are required");
-        }
-        CustodyWithdrawalModels.WithdrawalRecord record = providerEventId == null
-                ? states.findByWalletReference(walletWithdrawalId, externalReference)
-                : states.findByWalletReference(walletWithdrawalId, externalReference, providerEventId);
-        if (record == null) {
-            throw new IllegalArgumentException("withdrawal webhook does not match a local withdrawal");
-        }
-        String normalizedType = eventType.toUpperCase(Locale.ROOT);
+        if (!(event.get("data") instanceof Map<?, ?> raw)) throw new IllegalArgumentException("withdrawal webhook data is invalid");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) raw;
+        String walletId = stringValue(data.get("withdrawalId"), null);
+        String extRef = stringValue(data.get("externalReference"), null);
+        Guards.rejectIf(walletId == null || extRef == null, "withdrawal webhook wallet id and external reference are required");
+        WithdrawalRecord record = providerEventId == null
+                ? states.findByWalletReference(walletId, extRef)
+                : states.findByWalletReference(walletId, extRef, providerEventId);
+        Guards.requireNonNull(record, "withdrawal webhook does not match a local withdrawal");
+        String type = eventType.toUpperCase(Locale.ROOT);
         validateWebhookData(record, data);
-        if ("COMPLETED".equals(record.status()) || "REFUNDED".equals(record.status())
-                || "REJECTED".equals(record.status())) {
-            if (terminalWebhookIsIdempotent(record.status(), normalizedType)) {
-                if (providerEventId == null) {
-                    states.recordWebhookObservation(record.withdrawalId(), walletWithdrawalId, json(event),
-                            "idempotent terminal webhook: " + normalizedType);
-                } else {
-                    states.recordWebhookObservation(record.withdrawalId(), walletWithdrawalId, json(event),
-                            "idempotent terminal webhook: " + normalizedType, providerEventId);
-                }
-                return;
-            }
-            throw new IllegalStateException("withdrawal webhook conflicts with terminal local status");
+        String response = json(objectMapper, event);
+        if (TERMINAL_STATUSES.contains(record.status())) {
+            boolean idempotent = ("COMPLETED".equals(record.status()) && "WITHDRAWAL.CONFIRMED".equals(type))
+                    || ("REFUNDED".equals(record.status()) && "WITHDRAWAL.FAILED".equals(type));
+            Guards.rejectStateIf(!idempotent, "withdrawal webhook conflicts with terminal local status");
+            String msg = "idempotent terminal webhook: " + type;
+            if (providerEventId == null) states.recordWebhookObservation(record.withdrawalId(), walletId, response, msg);
+            else states.recordWebhookObservation(record.withdrawalId(), walletId, response, msg, providerEventId);
+            return;
         }
-        String response = json(event);
-        switch (normalizedType) {
+        switch (type) {
             case "WITHDRAWAL.CREATED", "WITHDRAWAL.BROADCAST" -> {
-                if (providerEventId == null) {
-                    states.markSubmitted(record.withdrawalId(), response, walletWithdrawalId);
-                } else {
-                    states.markSubmitted(record.withdrawalId(), response, walletWithdrawalId, providerEventId);
-                }
+                if (providerEventId == null) states.markSubmitted(record.withdrawalId(), response, walletId);
+                else states.markSubmitted(record.withdrawalId(), response, walletId, providerEventId);
             }
             case "WITHDRAWAL.BROADCAST_UNKNOWN" -> {
-                boolean observed = states.recordLateBroadcastUnknownObservation(record.withdrawalId(),
-                        walletWithdrawalId, response,
-                        "late broadcast-unknown webhook ignored after local status advanced", providerEventId);
-                if (!observed) {
-                    if (providerEventId == null) {
-                        states.markBroadcastUnknown(record.withdrawalId(), response,
-                                "custody wallet broadcast status is unknown", walletWithdrawalId);
-                    } else {
-                        states.markBroadcastUnknown(record.withdrawalId(), response,
-                                "custody wallet broadcast status is unknown", walletWithdrawalId, providerEventId);
-                    }
+                if (!states.recordLateBroadcastUnknownObservation(record.withdrawalId(), walletId, response,
+                        "late broadcast-unknown webhook ignored after local status advanced", providerEventId)) {
+                    if (providerEventId == null)
+                        states.markBroadcastUnknown(record.withdrawalId(), response, "custody wallet broadcast status is unknown", walletId);
+                    else
+                        states.markBroadcastUnknown(record.withdrawalId(), response, "custody wallet broadcast status is unknown", walletId, providerEventId);
                 }
             }
             case "WITHDRAWAL.CONFIRMED" -> {
-                if (providerEventId == null) {
-                    states.markCompleted(record.withdrawalId(), response, walletWithdrawalId);
-                } else {
-                    states.markCompleted(record.withdrawalId(), response, walletWithdrawalId, providerEventId);
-                }
+                if (providerEventId == null) states.markCompleted(record.withdrawalId(), response, walletId);
+                else states.markCompleted(record.withdrawalId(), response, walletId, providerEventId);
             }
             case "WITHDRAWAL.FAILED" -> {
-                if (providerEventId == null) {
-                    states.markFailurePending(record.withdrawalId(), response,
-                            "custody wallet withdrawal failed", walletWithdrawalId);
-                } else {
-                    states.markFailurePending(record.withdrawalId(), response,
-                            "custody wallet withdrawal failed", walletWithdrawalId, providerEventId);
-                }
+                if (providerEventId == null) states.markFailurePending(record.withdrawalId(), response, "custody wallet withdrawal failed", walletId);
+                else states.markFailurePending(record.withdrawalId(), response, "custody wallet withdrawal failed", walletId, providerEventId);
             }
             default -> throw new IllegalArgumentException("unsupported withdrawal webhook event type");
         }
     }
 
-    private boolean terminalWebhookIsIdempotent(String status, String eventType) {
-        return ("COMPLETED".equals(status) && "WITHDRAWAL.CONFIRMED".equals(eventType))
-                || ("REFUNDED".equals(status) && "WITHDRAWAL.FAILED".equals(eventType));
-    }
-
-    private void validateWebhookData(CustodyWithdrawalModels.WithdrawalRecord record,
-                                     Map<String, Object> data) {
-        if (!record.fundingSource().equals(data.get("fundingSource"))
-                || !("user:" + record.userId()).equals(data.get("subject"))) {
-            throw new IllegalArgumentException(
-                    "withdrawal webhook funding source or beneficiary does not match local intent");
-        }
-        if (!record.toAddress().equals(data.get("toAddress"))) {
+    private void validateWebhookData(WithdrawalRecord record, Map<String, Object> data) {
+        Guards.rejectIf(!record.fundingSource().equals(data.get("fundingSource")) || !("user:" + record.userId()).equals(data.get("subject")), "withdrawal webhook funding source or beneficiary does not match local intent");
+        if (!record.toAddress().equals(data.get("toAddress")))
             throw new IllegalArgumentException("withdrawal webhook recipient does not match local intent");
-        }
         String asset = stringValue(data.get("assetSymbol"), stringValue(data.get("asset"), null));
-        if (asset == null || !record.assetSymbol().equalsIgnoreCase(asset)) {
-            throw new IllegalArgumentException("withdrawal webhook asset does not match local intent");
-        }
+        Guards.rejectIf(asset == null || !record.assetSymbol().equalsIgnoreCase(asset), "withdrawal webhook asset does not match local intent");
         String chain = stringValue(data.get("chain"), stringValue(data.get("chainId"), null));
-        if (chain == null || !record.chain().equalsIgnoreCase(chain)) {
-            throw new IllegalArgumentException("withdrawal webhook chain does not match local intent");
-        }
+        Guards.rejectIf(chain == null || !record.chain().equalsIgnoreCase(chain), "withdrawal webhook chain does not match local intent");
         String amount = stringValue(data.get("amount"), stringValue(data.get("withdrawalAmount"), null));
-        if (amount == null) {
-            throw new IllegalArgumentException("withdrawal webhook amount does not match local intent");
-        }
+        Guards.requireNonNull(amount, "withdrawal webhook amount does not match local intent");
         try {
-            if (new BigDecimal(amount).compareTo(new BigDecimal(record.fees().receivedAmount())) != 0) {
-                throw new IllegalArgumentException("withdrawal webhook amount does not match local intent");
-            }
+            Guards.rejectIf(new BigDecimal(amount).compareTo(new BigDecimal(record.fees().receivedAmount())) != 0, "withdrawal webhook amount does not match local intent");
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("withdrawal webhook amount is invalid", ex);
-        }
-    }
-
-    private Map<String, Object> mapValue(Object value) {
-        if (!(value instanceof Map<?, ?> map)) {
-            throw new IllegalArgumentException("withdrawal webhook data is invalid");
-        }
-        @SuppressWarnings("unchecked")
-        Map<String, Object> converted = (Map<String, Object>) map;
-        return converted;
-    }
-
-    private String stringValue(Object value, String fallback) {
-        return value == null || String.valueOf(value).isBlank() ? fallback : String.valueOf(value);
-    }
-
-    private String json(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JacksonException ex) {
-            throw new IllegalStateException("withdrawal payload cannot be serialized", ex);
         }
     }
 }

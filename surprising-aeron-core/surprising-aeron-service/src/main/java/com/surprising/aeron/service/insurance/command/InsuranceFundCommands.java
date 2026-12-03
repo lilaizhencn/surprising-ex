@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.insurance.command;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.AdjustInsuranceFundCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.treasury.SystemLedgerCommand;

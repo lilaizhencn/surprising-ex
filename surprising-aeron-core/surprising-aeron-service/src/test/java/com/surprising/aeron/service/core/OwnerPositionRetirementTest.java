@@ -1,8 +1,9 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.CoreRiskState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -99,7 +100,7 @@ class OwnerPositionRetirementTest {
                             java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 50_000))),
                     0, 0, 0, -1, 0));
             // 包含测试合约的初始业务状态
-            var initial = new TradingCoreState(line, 0, Map.of(7L, new UserAccountSnapshot(line, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY)), Map.of(),
+            var initial = new TradingCoreState(line, 0, Map.of(7L, new UserAccountSnapshot(line, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), Map.of(),
                     Map.of("1", instrument), CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
             accountBook = SnapshotLoader.loadSnapshot(initial, identities);
             // 合约注册后的稠密符号编号

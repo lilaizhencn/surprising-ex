@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.result;
 
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.aeron.service.core.TradingCore;
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -4,7 +4,7 @@ import com.surprising.aeron.service.position.Position;
 
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
@@ -427,7 +427,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             try {
                 com.surprising.aeron.service.order.OrderCheckService.resolveInto(this, decision.context(), userId, intent());
                 int assetId = accountBook.productLine().isDerivative() ? decision.settleAssetId()
-                        : side() == com.surprising.aeron.protocol.CoreOrderSide.BUY ? decision.quoteAssetId() : decision.baseAssetId();
+                        : side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY ? decision.quoteAssetId() : decision.baseAssetId();
                 identity = identities.prepareClientKeyInLane(lane, userId, clientOrderId());
                 long clientKey = com.surprising.aeron.service.core.identity.IdIndex.clientKeyValue(identity);
                 long positionKey = identities.findPositionKeyValueInLane(lane, userId, instrument(), positionSide());
@@ -437,7 +437,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
                 com.surprising.aeron.service.position.Position position = positionKey == 0 ? null : lane.position(positionKey);
                 if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
                         && position != null && position.signedQuantitySteps() != 0
-                        && (position.signedQuantitySteps() > 0) != (side() == com.surprising.aeron.protocol.CoreOrderSide.BUY)) {
+                        && (position.signedQuantitySteps() > 0) != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
                     closeCapacityCancellations = com.surprising.aeron.service.position.Position.CloseCapacity.conflictsFor(lane, userId, symbolId(),
                             positionKey, positionSide(), side(), orderId(), quantitySteps());
                 }

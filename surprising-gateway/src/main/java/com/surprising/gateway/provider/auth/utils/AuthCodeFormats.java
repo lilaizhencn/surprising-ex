@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.utils;
 
+import com.surprising.trading.api.utils.Guards;
 import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -18,17 +19,13 @@ public final class AuthCodeFormats {
 
     public static String role(String roleCode) {
         String normalized = roleCode == null ? "" : roleCode.trim().toUpperCase(Locale.ROOT);
-        if (!ROLE_PATTERN.matcher(normalized).matches()) {
-            throw new IllegalArgumentException("invalid role code");
-        }
+        Guards.rejectIf(!ROLE_PATTERN.matcher(normalized).matches(), "invalid role code");
         return normalized;
     }
 
     public static String permission(String permissionCode) {
         String normalized = permissionCode == null ? "" : permissionCode.trim().toLowerCase(Locale.ROOT);
-        if (!PERMISSION_PATTERN.matcher(normalized).matches()) {
-            throw new IllegalArgumentException("invalid permission code");
-        }
+        Guards.rejectIf(!PERMISSION_PATTERN.matcher(normalized).matches(), "invalid permission code");
         return normalized;
     }
 }

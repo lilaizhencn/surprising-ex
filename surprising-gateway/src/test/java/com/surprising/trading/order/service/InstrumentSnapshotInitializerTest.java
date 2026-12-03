@@ -6,7 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentSnapshotResponse;
 import com.surprising.instrument.provider.service.InstrumentSnapshotSync;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;

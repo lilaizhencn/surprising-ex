@@ -1,43 +1,28 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.account.api.model.BalanceQueryResponse;
-import com.surprising.account.api.model.BalanceResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.account.api.model.AccountApiModels.BalanceResponse;
 import com.surprising.account.provider.service.AccountService;
-import com.surprising.gateway.provider.auth.model.KycProfile;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.OrderCommandReceipt;
-import com.surprising.trading.api.model.OrderQueryResponse;
-import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
-import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.PositionSide;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.order.model.ActiveOrderPageQuery;
+import com.surprising.trading.api.model.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.order.exception.OrderCommandRejectedException;
+import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.service.OrderService;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * 公开 Open API 交易与账户端点处理（order、openOrders、allOrders、account、account/status）。
- */
 @Service
 public class OpenTradingApiService {
-
     private final GatewayProperties properties;
     private final OrderService orderService;
     private final AccountService accountService;
@@ -45,37 +30,30 @@ public class OpenTradingApiService {
     private final OpenApiSupport support;
 
     public OpenTradingApiService(GatewayProperties properties,
-                                 @org.springframework.beans.factory.annotation.Autowired(required = false) OrderService orderService,
-                                 @org.springframework.beans.factory.annotation.Autowired(required = false) AccountService accountService,
-                                 ComplianceService complianceService,
-                                 OpenApiSupport support) {
-        this.properties = properties;
-        this.orderService = orderService;
-        this.accountService = accountService;
-        this.complianceService = complianceService;
-        this.support = support;
+                                 @Autowired(required = false) OrderService orderService,
+                                 @Autowired(required = false) AccountService accountService,
+                                 ComplianceService complianceService, OpenApiSupport support) {
+        this.properties = properties; this.orderService = orderService; this.accountService = accountService;
+        this.complianceService = complianceService; this.support = support;
     }
 
     public ResponseEntity<byte[]> account(HttpServletRequest request, byte[] body) {
         long userId = support.authenticate(request, "READ", body);
-        BalanceQueryResponse balanceResp = accountService.balances(userId);
-        boolean canWithdraw = properties.getCustodyWallet().isEnabled()
-                && isKycVerified(complianceService.kyc(userId));
-        List<Map<String, Object>> balances = new ArrayList<>();
-        if (balanceResp.balances() != null) {
-            for (BalanceResponse b : balanceResp.balances()) {
-                String asset = b.asset();
-                GatewayProperties.SymbolScale scale = properties.getBinanceApi().scale(asset);
-                balances.add(Map.of("asset", asset,
-                        "free", support.decimalString(b.availableUnits(), scale.getQuantityScale()),
-                        "locked", support.decimalString(b.lockedUnits(), scale.getQuantityScale())));
-            }
-        }
+        var balanceResp = accountService.balances(userId);
+        boolean walletEnabled = properties.getCustodyWallet().isEnabled();
+        List<Map<String, Object>> balances = balanceResp.balances() == null ? List.of()
+                : balanceResp.balances().stream().map(this::balanceView).toList();
         return support.json(HttpStatus.OK, Map.of("makerCommission", 0, "takerCommission", 0,
                 "buyerCommission", 0, "sellerCommission", 0, "canTrade", true,
-                "canWithdraw", canWithdraw, "canDeposit", properties.getCustodyWallet().isEnabled(),
-                "updateTime", System.currentTimeMillis(),
+                "canWithdraw", walletEnabled && support.isKycVerified(complianceService.kyc(userId)),
+                "canDeposit", walletEnabled, "updateTime", System.currentTimeMillis(),
                 "accountType", "SPOT", "balances", balances));
+    }
+
+    private Map<String, Object> balanceView(BalanceResponse b) {
+        int scale = properties.getBinanceApi().scale(b.asset()).getQuantityScale();
+        return Map.of("asset", b.asset(), "free", support.decimalString(b.availableUnits(), scale),
+                "locked", support.decimalString(b.lockedUnits(), scale));
     }
 
     public ResponseEntity<byte[]> accountStatus(HttpServletRequest request) {
@@ -86,44 +64,35 @@ public class OpenTradingApiService {
     public ResponseEntity<byte[]> openOrders(HttpServletRequest request, byte[] body) {
         long userId = support.authenticate(request, "READ", body);
         String symbol = request.getParameter("symbol");
-        String instrumentId = (symbol != null && !symbol.isBlank())
-                ? properties.getBinanceApi().backendInstrumentId(symbol, support.productLine(request))
-                : null;
-        int limit = support.capped(request.getParameter("limit"));
-        OrderQueryResponse openOrdersResp = orderService.openOrders(userId, instrumentId, new ActiveOrderPageQuery(limit, 0L), null);
-        List<Map<String, Object>> result = new ArrayList<>();
-        if (openOrdersResp.orders() != null) {
-            for (OrderResponse ord : openOrdersResp.orders()) {
-                String rowSymbol = (symbol == null || symbol.isBlank())
-                        ? properties.getBinanceApi().externalSymbol(ord.instrumentId(), support.productLine(request))
-                        : symbol;
-                result.add(orderView(ord, rowSymbol, properties.getBinanceApi().scale(rowSymbol)));
-            }
-        }
-        return support.json(HttpStatus.OK, result);
+        ProductLine line = support.productLine(request);
+        var resp = orderService.openOrders(userId, optionalInstrumentId(symbol, line),
+                new ActiveOrderPageQuery(support.capped(request.getParameter("limit")), 0L), null);
+        return support.json(HttpStatus.OK, orderViews(resp.orders(), symbol, line));
     }
 
     public ResponseEntity<byte[]> historyOrders(HttpServletRequest request, byte[] body) {
         long userId = support.authenticate(request, "READ", body);
         String symbol = request.getParameter("symbol");
-        String instrumentId = (symbol != null && !symbol.isBlank())
-                ? properties.getBinanceApi().backendInstrumentId(symbol, support.productLine(request))
-                : null;
-        int limit = support.capped(request.getParameter("limit"));
-        Long orderId = support.longParameter(request, "orderId");
-        Long startTime = support.longParameter(request, "startTime");
-        Long endTime = support.longParameter(request, "endTime");
-        OrderQueryResponse historyResp = orderService.historyOrders(userId, instrumentId, limit, orderId, startTime, endTime, null, null, null);
-        List<OrderResponse> list = new ArrayList<>(historyResp.orders() != null ? historyResp.orders() : List.of());
-        list.sort(Comparator.comparingLong(OrderResponse::orderId));
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (OrderResponse ord : list) {
-            String rowSymbol = (symbol == null || symbol.isBlank())
-                    ? properties.getBinanceApi().externalSymbol(ord.instrumentId(), support.productLine(request))
-                    : symbol;
-            result.add(orderView(ord, rowSymbol, properties.getBinanceApi().scale(rowSymbol)));
-        }
-        return support.json(HttpStatus.OK, result);
+        ProductLine line = support.productLine(request);
+        var resp = orderService.historyOrders(userId, optionalInstrumentId(symbol, line), support.capped(request.getParameter("limit")),
+                support.longParameter(request, "orderId"), support.longParameter(request, "startTime"),
+                support.longParameter(request, "endTime"), null, null, null);
+        List<OrderResponse> sorted = resp.orders() == null ? List.of()
+                : resp.orders().stream().sorted(Comparator.comparingLong(OrderResponse::orderId)).toList();
+        return support.json(HttpStatus.OK, orderViews(sorted, symbol, line));
+    }
+
+    private String optionalInstrumentId(String symbol, ProductLine line) {
+        return Guards.hasText(symbol) ? properties.getBinanceApi().backendInstrumentId(symbol, line) : null;
+    }
+
+    private List<Map<String, Object>> orderViews(List<OrderResponse> orders, String symbol, ProductLine line) {
+        if (orders == null) return List.of();
+        return orders.stream().map(ord -> {
+            String rowSymbol = (Guards.isBlank(symbol))
+                    ? properties.getBinanceApi().externalSymbol(ord.instrumentId(), line) : symbol;
+            return orderView(ord, rowSymbol, properties.getBinanceApi().scale(rowSymbol));
+        }).toList();
     }
 
     public ResponseEntity<byte[]> order(HttpServletRequest request, byte[] body) {
@@ -132,89 +101,55 @@ public class OpenTradingApiService {
         long userId = support.authenticate(request, "GET".equals(method) ? "READ" : "TRADE", body);
         String symbol = support.required(params, "symbol");
         String instrumentId = properties.getBinanceApi().backendInstrumentId(symbol, support.productLine(request));
-        if ("POST".equals(method)) {
-            return placeOrder(params, userId, symbol, instrumentId);
-        }
-        if ("DELETE".equals(method)) {
-            return cancelOrder(params, userId, symbol);
-        }
-        return queryOrder(params, userId, symbol);
+        return switch (method) {
+            case "POST" -> placeOrder(params, userId, symbol, instrumentId);
+            case "DELETE" -> cancelOrder(params, userId, symbol);
+            default -> queryOrder(params, userId, symbol);
+        };
     }
 
     private ResponseEntity<byte[]> placeOrder(Map<String, Object> params, long userId, String symbol, String instrumentId) {
-        GatewayProperties.SymbolScale scale = properties.getBinanceApi().scale(symbol);
-        String clientOrderId = support.first(params, "newClientOrderId", "clientOrderId");
-        String side = support.required(params, "side").toUpperCase(Locale.ROOT);
+        var scale = properties.getBinanceApi().scale(symbol);
         String type = support.required(params, "type").toUpperCase(Locale.ROOT);
-        String tif = support.first(params, "timeInForce") == null
-                ? (type.equals("MARKET") ? "IOC" : "GTC")
-                : String.valueOf(support.first(params, "timeInForce")).toUpperCase(Locale.ROOT);
-        long priceTicks = type.equals("MARKET") ? 0L
-                : support.decimalUnits(support.required(params, "price"), scale.getPriceScale());
-        long quantitySteps = support.decimalUnits(support.required(params, "quantity"), scale.getQuantityScale());
-        boolean reduceOnly = support.booleanValue(params.get("reduceOnly"));
-        boolean postOnly = "GTX".equals(tif);
-
-        PlaceOrderRequest placeRequest = new PlaceOrderRequest(
-                userId,
-                clientOrderId,
-                instrumentId,
-                OrderSide.valueOf(side),
-                OrderType.valueOf(type),
-                TimeInForce.valueOf(tif.equals("GTX") ? "GTC" : tif),
-                priceTicks,
-                quantitySteps,
-                MarginMode.CROSS,
-                PositionSide.NET,
-                reduceOnly,
-                postOnly
-        );
-        OrderCommandReceipt receipt;
-        try {
-            receipt = orderService.placeCommand(placeRequest);
-        } catch (Exception ex) {
-            throw unwrapCommandException(ex);
-        }
-        if (receipt != null && receipt.result() instanceof OrderResponse resp) {
-            return support.json(HttpStatus.OK, orderView(resp, symbol, scale));
-        }
-        throw nonCommittedOrderException(receipt);
+        String rawTif = support.first(params, "timeInForce");
+        String tif = rawTif == null ? ("MARKET".equals(type) ? "IOC" : "GTC") : rawTif.toUpperCase(Locale.ROOT);
+        long priceTicks = "MARKET".equals(type) ? 0L : support.decimalUnits(support.required(params, "price"), scale.getPriceScale());
+        var req = new PlaceOrderRequest(userId, support.first(params, "newClientOrderId", "clientOrderId"), instrumentId,
+                OrderSide.valueOf(support.required(params, "side").toUpperCase(Locale.ROOT)), OrderType.valueOf(type),
+                TimeInForce.valueOf("GTX".equals(tif) ? "GTC" : tif), priceTicks,
+                support.decimalUnits(support.required(params, "quantity"), scale.getQuantityScale()),
+                MarginMode.CROSS, PositionSide.NET, support.booleanValue(params.get("reduceOnly")), "GTX".equals(tif));
+        return executeCommand(() -> orderService.placeCommand(req), symbol, scale);
     }
 
     private ResponseEntity<byte[]> cancelOrder(Map<String, Object> params, long userId, String symbol) {
         Long orderId = support.longParameter(params, "orderId");
+        return executeCommand(() -> orderService.cancelCommand(new CancelOrderRequest(userId, orderId)),
+                symbol, properties.getBinanceApi().scale(symbol));
+    }
+
+    private ResponseEntity<byte[]> executeCommand(Supplier<OrderCommandReceipt> action, String symbol, GatewayProperties.SymbolScale scale) {
         OrderCommandReceipt receipt;
-        try {
-            receipt = orderService.cancelCommand(new CancelOrderRequest(userId, orderId));
-        } catch (Exception ex) {
-            throw unwrapCommandException(ex);
-        }
-        if (receipt != null && receipt.result() instanceof OrderResponse resp) {
-            GatewayProperties.SymbolScale scale = properties.getBinanceApi().scale(symbol);
+        try { receipt = action.get(); }
+        catch (ResponseStatusException | IllegalArgumentException ex) { throw ex; }
+        catch (OrderCommandRejectedException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
+        catch (Exception ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
+        if (receipt != null && receipt.result() instanceof OrderResponse resp)
             return support.json(HttpStatus.OK, orderView(resp, symbol, scale));
-        }
         throw nonCommittedOrderException(receipt);
     }
 
     private ResponseEntity<byte[]> queryOrder(Map<String, Object> params, long userId, String symbol) {
         String orderId = support.first(params, "orderId");
         String clientOrderId = support.first(params, "origClientOrderId", "clientOrderId");
-        GatewayProperties.SymbolScale scale = properties.getBinanceApi().scale(symbol);
-        if (orderId != null) {
-            OrderResponse orderResp = orderService.get(userId, Long.parseLong(orderId), null);
-            return support.json(HttpStatus.OK, orderView(orderResp, symbol, scale));
-        }
-        if (clientOrderId != null) {
-            OrderResponse orderResp = orderService.getByClientOrderId(userId, clientOrderId, null);
-            return support.json(HttpStatus.OK, orderView(orderResp, symbol, scale));
-        }
+        var scale = properties.getBinanceApi().scale(symbol);
+        if (orderId != null) return support.json(HttpStatus.OK, orderView(orderService.get(userId, Long.parseLong(orderId), null), symbol, scale));
+        if (clientOrderId != null) return support.json(HttpStatus.OK, orderView(orderService.getByClientOrderId(userId, clientOrderId, null), symbol, scale));
         throw new IllegalArgumentException("orderId or origClientOrderId is required");
     }
 
     private ResponseStatusException nonCommittedOrderException(OrderCommandReceipt receipt) {
-        if (receipt == null) {
-            return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "order command returned no receipt");
-        }
+        if (receipt == null) return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "order command returned no receipt");
         HttpStatus status = switch (receipt.code()) {
             case "IDEMPOTENCY_CONFLICT" -> HttpStatus.CONFLICT;
             case "CLIENT_BACKPRESSURED" -> HttpStatus.TOO_MANY_REQUESTS;
@@ -222,59 +157,33 @@ public class OpenTradingApiService {
             case "RESULT_UNKNOWN_OUTSIDE_RETENTION" -> HttpStatus.GONE;
             default -> HttpStatus.SERVICE_UNAVAILABLE;
         };
-        String reason = receipt.message() != null && !receipt.message().isBlank()
-                ? receipt.code() + ": " + receipt.message()
-                : receipt.code();
+        String reason = Guards.hasText(receipt.message()) ? receipt.code() + ": " + receipt.message() : receipt.code();
         return new ResponseStatusException(status, reason);
     }
 
-    private RuntimeException unwrapCommandException(Exception ex) {
-        if (ex instanceof ResponseStatusException rse) {
-            return rse;
-        }
-        if (ex instanceof IllegalArgumentException iae) {
-            return iae;
-        }
-        if (ex instanceof com.surprising.trading.order.exception.OrderCommandRejectedException rejected) {
-            return new ResponseStatusException(HttpStatus.CONFLICT, rejected.getMessage(), rejected);
-        }
-        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
+    private Map<String, Object> orderView(OrderResponse o, String requestedSymbol, GatewayProperties.SymbolScale scale) {
+        String symbol = (Guards.isBlank(requestedSymbol))
+                ? properties.getBinanceApi().externalSymbol(o.instrumentId(), ProductLine.SPOT) : requestedSymbol;
+        long ts = o.createdAt() != null ? o.createdAt().toEpochMilli() : System.currentTimeMillis();
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("symbol", symbol); r.put("orderId", o.orderId()); r.put("orderListId", -1);
+        r.put("clientOrderId", o.clientOrderId()); r.put("transactTime", ts);
+        r.put("price", support.decimalString(o.priceTicks(), scale.getPriceScale()));
+        r.put("origQty", support.decimalString(o.quantitySteps(), scale.getQuantityScale()));
+        r.put("executedQty", support.decimalString(o.executedQuantitySteps(), scale.getQuantityScale()));
+        r.put("cummulativeQuoteQty", "0");
+        r.put("status", mapStatus(o.status() != null ? o.status().name() : "NEW"));
+        r.put("timeInForce", o.timeInForce() != null ? o.timeInForce().name() : "GTC");
+        r.put("type", o.orderType() != null ? o.orderType().name() : "LIMIT");
+        r.put("side", o.side() != null ? o.side().name() : "BUY");
+        r.put("workingTime", ts); r.put("selfTradePreventionMode", "NONE");
+        return r;
     }
 
-    private boolean isKycVerified(KycProfile profile) {
-        return profile != null && "VERIFIED".equalsIgnoreCase(profile.status())
-                && (profile.expiresAt() == null || !profile.expiresAt().isBefore(Instant.now()));
-    }
-
-    private Map<String, Object> orderView(OrderResponse order, String requestedSymbol,
-                                          GatewayProperties.SymbolScale scale) {
-        String symbol = (requestedSymbol == null || requestedSymbol.isBlank())
-                ? properties.getBinanceApi().externalSymbol(order.instrumentId(), ProductLine.SPOT) : requestedSymbol;
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("symbol", symbol);
-        result.put("orderId", order.orderId());
-        result.put("orderListId", -1);
-        result.put("clientOrderId", order.clientOrderId());
-        result.put("transactTime", order.createdAt() != null ? order.createdAt().toEpochMilli() : System.currentTimeMillis());
-        result.put("price", support.decimalString(order.priceTicks(), scale.getPriceScale()));
-        result.put("origQty", support.decimalString(order.quantitySteps(), scale.getQuantityScale()));
-        result.put("executedQty", support.decimalString(order.executedQuantitySteps(), scale.getQuantityScale()));
-        result.put("cummulativeQuoteQty", "0");
-        result.put("status", status(order.status() != null ? order.status().name() : "NEW"));
-        result.put("timeInForce", order.timeInForce() != null ? order.timeInForce().name() : "GTC");
-        result.put("type", order.orderType() != null ? order.orderType().name() : "LIMIT");
-        result.put("side", order.side() != null ? order.side().name() : "BUY");
-        result.put("workingTime", order.createdAt() != null ? order.createdAt().toEpochMilli() : System.currentTimeMillis());
-        result.put("selfTradePreventionMode", "NONE");
-        return result;
-    }
-
-    private String status(String value) {
+    private static String mapStatus(String value) {
         return switch (value) {
-            case "FILLED" -> "FILLED";
-            case "PARTIALLY_FILLED" -> "PARTIALLY_FILLED";
+            case "FILLED", "PARTIALLY_FILLED", "REJECTED" -> value;
             case "CANCELED", "CANCEL_REQUESTED" -> "CANCELED";
-            case "REJECTED" -> "REJECTED";
             default -> "NEW";
         };
     }

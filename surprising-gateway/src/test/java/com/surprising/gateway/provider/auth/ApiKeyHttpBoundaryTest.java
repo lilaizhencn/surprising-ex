@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
-import com.surprising.gateway.provider.auth.model.ApiKeyAuthenticationRequest;
+import com.surprising.gateway.provider.auth.model.AuthModels.ApiKeyAuthenticationRequest;
 import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;

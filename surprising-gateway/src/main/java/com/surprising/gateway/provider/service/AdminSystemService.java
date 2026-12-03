@@ -1,15 +1,14 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.client.SystemHealthClient;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.config.GatewayProperties.BackendRoute;
-import com.surprising.gateway.provider.model.RouteResponse;
-import com.surprising.gateway.provider.model.SystemRoutesResponse;
-import com.surprising.gateway.provider.model.SystemHealthItem;
-import com.surprising.gateway.provider.model.SystemHealthResponse;
-import com.surprising.gateway.provider.exception.AdminSystemUnauthorizedException;
-import com.surprising.gateway.provider.exception.AdminSystemForbiddenException;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -109,9 +108,7 @@ public class AdminSystemService {
     }
 
     private static String trimTrailingSlash(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("backend baseUrl is required");
-        }
+        Guards.requireNonBlank(value, "backend baseUrl is required");
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 
@@ -188,12 +185,5 @@ public class AdminSystemService {
             BackendRoute route,
             String baseUrl) {
     }
-
-
-
-
-
-
-
 
 }

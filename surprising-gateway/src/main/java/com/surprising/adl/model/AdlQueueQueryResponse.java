@@ -9,8 +9,4 @@ public record AdlQueueQueryResponse(
         boolean hasMore,
         String sort,
         int limit) {
-
-    public AdlQueueQueryResponse(int count, List<AdlQueuePositionResponse> positions) {
-        this(count, positions, null, false, "priorityScorePpm.desc", count);
-    }
 }

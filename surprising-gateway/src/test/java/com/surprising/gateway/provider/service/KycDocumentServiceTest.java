@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.service;
 
 import com.surprising.gateway.provider.storage.KycDocumentStorageService;
-import com.surprising.gateway.provider.exception.KycDocumentNotFoundException;
-import com.surprising.gateway.provider.exception.KycDocumentStorageUnavailableException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,12 +13,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.gateway.provider.auth.model.KycDocument;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.KycDocumentRepository;
 import com.surprising.gateway.provider.auth.controller.UserComplianceController;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.nio.file.Files;
 import java.nio.file.Path;

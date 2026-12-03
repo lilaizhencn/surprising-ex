@@ -1,12 +1,12 @@
 package com.surprising.account.provider.repository;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.account.api.model.GatewayAccountModels.ProductTransferRecordResponse;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
-import com.surprising.account.api.model.ProductTransferRecordResponse;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.ArrayList;
 import java.util.List;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -18,23 +18,16 @@ public class ProductTransferRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(Long userId,
-                                                                          AccountType accountType,
-                                                                          String asset,
+    public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(Long userId, AccountType accountType, String asset,
                                                                           AccountHistoryPageQuery pageQuery) {
         String normalizedAccountType = accountType == null ? null : accountType.name();
         int safeLimit = pageQuery.limit();
-        AdminCursorPage.SortSpec sortSpec = new AdminCursorPage.SortSpec(
-                "createdAt", "created_at", "transfer_id", pageQuery.descending());
+        var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "transfer_id", pageQuery.descending());
         AdminCursorPage.Cursor decodedCursor = pageQuery.after();
         List<Object> args = new ArrayList<>();
-        args.add(userId);
-        args.add(userId);
-        args.add(normalizedAccountType);
-        args.add(normalizedAccountType);
-        args.add(normalizedAccountType);
-        args.add(asset);
-        args.add(asset);
+        args.add(userId); args.add(userId);
+        args.add(normalizedAccountType); args.add(normalizedAccountType); args.add(normalizedAccountType);
+        args.add(asset); args.add(asset);
         AdminCursorPage.addCursorArgs(args, decodedCursor);
         args.add(safeLimit + 1);
         List<ProductTransferRecordResponse> rows = jdbcTemplate.query("""
@@ -43,26 +36,10 @@ public class ProductTransferRepository {
                   FROM account_product_transfers
                  WHERE (CAST(? AS text) IS NULL OR user_id = ?)
                    AND (CAST(? AS text) IS NULL OR source_account_type = ? OR target_account_type = ?)
-                   AND (CAST(? AS text) IS NULL OR asset = ?)
-                %s
-                 ORDER BY %s %s, %s %s
-                 LIMIT ?
-                """.formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
+                   AND (CAST(? AS text) IS NULL OR asset = ?) %s
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
                         sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
-                (rs, rowNum) -> new ProductTransferRecordResponse(
-                        rs.getLong("transfer_id"),
-                        rs.getLong("user_id"),
-                        AccountType.valueOf(rs.getString("source_account_type")),
-                        AccountType.valueOf(rs.getString("target_account_type")),
-                        rs.getString("asset"),
-                        rs.getLong("amount_units"),
-                        rs.getString("reference_id"),
-                        rs.getString("status"),
-                        rs.getString("reason"),
-                        rs.getTimestamp("created_at").toInstant(),
-                        rs.getTimestamp("updated_at").toInstant()), args.toArray());
-        return AdminCursorPage.page(rows, safeLimit, sortSpec, ProductTransferRecordResponse::createdAt,
-                ProductTransferRecordResponse::transferId);
+                JpaSqlOperations.mapperFor(ProductTransferRecordResponse.class), args.toArray());
+        return AdminCursorPage.page(rows, safeLimit, sortSpec, ProductTransferRecordResponse::createdAt, ProductTransferRecordResponse::transferId);
     }
-
 }

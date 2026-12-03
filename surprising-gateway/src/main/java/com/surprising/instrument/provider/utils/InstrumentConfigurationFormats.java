@@ -1,6 +1,8 @@
 package com.surprising.instrument.provider.utils;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -10,25 +12,25 @@ public final class InstrumentConfigurationFormats {
     private InstrumentConfigurationFormats() {}
 
     public static void validate(InstrumentUpsertRequest request) {
-        if (request == null) throw new IllegalArgumentException("instrument configuration is required");
+        Guards.requireNonNull(request, "instrument configuration is required");
         requireSymbol(request.symbol());
         if (request.instrumentId() != null) requirePositive("instrumentId", request.instrumentId());
         requirePositive("baseAssetId", request.baseAssetId());
         requirePositive("quoteAssetId", request.quoteAssetId());
         requirePositive("settleAssetId", request.settleAssetId());
         requirePositive("contractValueAssetId", request.contractValueAssetId());
-        if (request.status() == null) throw new IllegalArgumentException("status is required");
+        Guards.requireNonNull(request.status(), "status is required");
         requirePrecision("pricePrecision", request.pricePrecision());
         requirePrecision("quantityPrecision", request.quantityPrecision());
         requireChoices("supportedOrderTypes", request.supportedOrderTypes(), Set.of("LIMIT", "MARKET"));
         requireChoices("supportedTimeInForce", request.supportedTimeInForce(), Set.of("GTC", "IOC", "FOK", "GTX"));
-        if (request.instrumentType() == null) throw new IllegalArgumentException("instrumentType is required");
+        Guards.requireNonNull(request.instrumentType(), "instrumentType is required");
         if (request.contractType() == null) throw new IllegalArgumentException("contractType is required");
-        if (request.instrumentType() == InstrumentType.OPTION && request.underlyingInstrumentId() != null && !request.underlyingInstrumentId().isBlank())
+        if (request.instrumentType() == InstrumentType.OPTION && Guards.hasText(request.underlyingInstrumentId()))
             com.surprising.product.api.utils.InstrumentIds.parse(request.underlyingInstrumentId());
         if (request.indexSources() != null) {
             for (IndexSourceConfig source : request.indexSources()) {
-                if (source == null) throw new IllegalArgumentException("index source must not be null");
+                Guards.requireNonNull(source, "index source must not be null");
                 validateSource(source);
             }
         }
@@ -36,13 +38,12 @@ public final class InstrumentConfigurationFormats {
 
     private static void validateSource(IndexSourceConfig source) {
         requireUrl("index source baseUrl", source.baseUrl(), Set.of("https", "http"));
-        if (source.path() == null || !source.path().startsWith("/") || source.path().startsWith("//"))
-            throw new IllegalArgumentException("index source path must start with a single slash");
-        if (source.sourceSymbol() == null || source.sourceSymbol().isBlank()
-                || source.parser() == null || source.parser().isBlank())
+        Guards.rejectIf(source.path() == null || !source.path().startsWith("/") || source.path().startsWith("//"), "index source path must start with a single slash");
+        if (Guards.isBlank(source.sourceSymbol())
+                || Guards.isBlank(source.parser()))
             throw new IllegalArgumentException("index source symbol and parser are required");
-        if (source.quoteCurrency() == null || source.quoteCurrency().isBlank()
-                || source.targetQuoteCurrency() == null || source.targetQuoteCurrency().isBlank())
+        if (Guards.isBlank(source.quoteCurrency())
+                || Guards.isBlank(source.targetQuoteCurrency()))
             throw new IllegalArgumentException("index source quote currencies are required");
         requireParser(source.parser());
         if (!source.quoteCurrency().equalsIgnoreCase(source.targetQuoteCurrency())) {
@@ -55,19 +56,16 @@ public final class InstrumentConfigurationFormats {
         if (source.websocketEnabled()) {
             requireParser(source.websocketParser());
             requireUrl("index source websocketUrl", source.websocketUrl(), Set.of("wss", "ws"));
-            if (source.websocketParser() == null || source.websocketParser().isBlank()
-                    || source.websocketSubscribeMessage() == null || source.websocketSubscribeMessage().isBlank())
+            if (Guards.isBlank(source.websocketParser())
+                    || Guards.isBlank(source.websocketSubscribeMessage()))
                 throw new IllegalArgumentException("WebSocket parser and subscription message are required");
             try { new tools.jackson.databind.ObjectMapper().readTree(source.websocketSubscribeMessage()); }
             catch (RuntimeException error) { throw new IllegalArgumentException("WebSocket subscription message must be valid JSON"); }
         }
-        if (source.conversionMode() == null || !Set.of("DISCOUNT", "DISABLE").contains(source.conversionMode()))
-            throw new IllegalArgumentException("conversionMode must be DISCOUNT or DISABLE");
+        Guards.rejectIf(source.conversionMode() == null || !Set.of("DISCOUNT", "DISABLE").contains(source.conversionMode()), "conversionMode must be DISCOUNT or DISABLE");
         if (source.conversionOperation() == null || !Set.of("MULTIPLY", "DIVIDE").contains(source.conversionOperation()))
             throw new IllegalArgumentException("conversionOperation must be MULTIPLY or DIVIDE");
-        if (source.source() == null || source.source().isBlank()) {
-            throw new IllegalArgumentException("index source name is required");
-        }
+        Guards.requireNonBlank(source.source(), "index source name is required");
     }
 
     private static void requireParser(String parser) {
@@ -77,11 +75,11 @@ public final class InstrumentConfigurationFormats {
     }
 
     private static void requirePrecision(String name, int value) {
-        if (value < 0 || value > 18) throw new IllegalArgumentException(name + " must be in [0,18]");
+        Guards.rejectIf(value < 0 || value > 18, name + " must be in [0,18]");
     }
 
     private static void requireChoices(String name, List<String> values, Set<String> allowed) {
-        if (values == null || values.isEmpty() || values.stream().anyMatch(v -> v == null || !allowed.contains(v))
+        if (Guards.isEmpty(values) || values.stream().anyMatch(v -> v == null || !allowed.contains(v))
                 || new HashSet<>(values).size() != values.size())
             throw new IllegalArgumentException(name + " must contain unique supported values: " + allowed);
     }
@@ -103,6 +101,6 @@ public final class InstrumentConfigurationFormats {
     }
 
     private static void requirePositive(String name, long value) {
-        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
+        Guards.rejectIf(value <= 0, name + " must be positive");
     }
 }

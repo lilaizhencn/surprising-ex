@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.ResponseStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
 import java.time.Duration;

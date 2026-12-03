@@ -4,8 +4,8 @@ import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 
 import com.surprising.instrument.api.InstrumentEventKeys;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
-import com.surprising.instrument.api.model.InstrumentEvent;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import tools.jackson.databind.ObjectMapper;

@@ -1,5 +1,6 @@
 package com.surprising.candlestick.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -52,7 +53,7 @@ public class CandlestickProperties {
         }
 
         public String getApplicationId() {
-            if (applicationIdOverride != null && !applicationIdOverride.isBlank()) {
+            if (Guards.hasText(applicationIdOverride)) {
                 return applicationIdOverride.trim();
             }
             return productTopics().consumerGroup("candlestick");

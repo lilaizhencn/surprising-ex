@@ -1,9 +1,9 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.protocol.CoreOrderType;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ReservationKind;
+
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -103,14 +103,14 @@ public class ResolvedPlaceOrder {
     public final boolean resolvedOrderInitialized() { return resolved; }
     public long orderId() { return intent.orderId(); }
     public String instrumentId() { return intent.instrumentId(); }
-    public com.surprising.aeron.protocol.CoreOrderSide side() { return intent.side(); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side() { return intent.side(); }
     public long limitPriceTicks() { return intent.limitPriceTicks(); }
     public long quantitySteps() { return intent.quantitySteps(); }
     public boolean reduceOnly() { return intent.reduceOnly(); }
-    public com.surprising.aeron.protocol.CoreMarginMode marginMode() { return intent.marginMode(); }
-    public com.surprising.aeron.protocol.CorePositionSide positionSide() { return intent.positionSide(); }
-    public com.surprising.aeron.protocol.CoreOrderType orderType() { return intent.orderType(); }
-    public com.surprising.aeron.protocol.CoreTimeInForce timeInForce() { return intent.timeInForce(); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode marginMode() { return intent.marginMode(); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide positionSide() { return intent.positionSide(); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType() { return intent.orderType(); }
+    public com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce() { return intent.timeInForce(); }
     public boolean postOnly() { return intent.postOnly(); }
     public boolean hasIntent() { return intent != null; }
     public String clientOrderId() { return intent == null ? "" : intent.clientOrderId(); }

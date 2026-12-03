@@ -1,5 +1,7 @@
 package com.surprising.trading.api.model;
 
+
+import com.surprising.trading.api.model.TradingApiModels.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;

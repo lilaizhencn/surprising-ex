@@ -1,6 +1,6 @@
 package com.surprising.aeron.support.ingress;
 
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
 import com.surprising.aeron.protocol.CoreMessageHeader;
@@ -8,7 +8,7 @@ import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreProtocol;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.aeron.protocol.ProtocolException;
-import com.surprising.aeron.protocol.WireMessageKind;
+
 import java.nio.ByteOrder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

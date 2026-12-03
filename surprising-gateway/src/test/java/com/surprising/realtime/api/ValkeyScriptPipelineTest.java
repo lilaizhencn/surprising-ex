@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import org.junit.jupiter.api.Test;

@@ -29,10 +29,6 @@ public class MarketVolatilityAlertService {
     private final PushDispatcher pushDispatcher;
     private final ObjectMapper objectMapper;
 
-    public MarketVolatilityAlertService(NotificationPreferenceRepository preferenceRepository, PushDispatcher pushDispatcher) {
-        this(preferenceRepository, pushDispatcher, com.surprising.gateway.provider.support.JsonMappers.DEFAULT);
-    }
-
     @org.springframework.beans.factory.annotation.Autowired
     public MarketVolatilityAlertService(
             NotificationPreferenceRepository preferenceRepository,

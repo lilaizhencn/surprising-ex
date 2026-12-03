@@ -1,39 +1,31 @@
 package com.surprising.aeron.benchmarks.workload;
 
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
-
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.aeron.client.AeronLifecycleRetry;
 import com.surprising.aeron.client.ResultUnknownException;
 import com.surprising.aeron.client.SurprisingAeronClient;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CommandSource;
+
 import com.surprising.aeron.protocol.CoreAdlQueryCodec;
 import com.surprising.aeron.protocol.CoreFundingProgressCodec;
 import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkView;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
+
 import com.surprising.aeron.protocol.CoreRiskQueryCodec;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.CoreSettlementProgressCodec;
-import com.surprising.aeron.protocol.CoreSettlementProgressView;
+
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreUserStateView;
-import com.surprising.aeron.protocol.ExecuteLiquidationCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.instrument.api.model.ContractType;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -265,7 +257,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         if (productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY) {
             long insuranceSeed = 2_000;
             command(CoreMessageType.ADJUST_INSURANCE_FUND, 0, TradingCommandCodec.encodeAdjustInsuranceFund(
-                            new com.surprising.aeron.protocol.AdjustInsuranceFundCommand(settleAsset(), insuranceSeed)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand(settleAsset(), insuranceSeed)));
             expectedFunds.merge(settleAsset(), insuranceSeed, Math::addExact);
             rows.add("INSURANCE_FUND_SEEDED");
         }
@@ -664,7 +656,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         CoreLiquidationWorkView work = liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.EXECUTION);
         if (work.riskScanPending()) {
             command(CoreMessageType.CONTINUE_RISK_SCAN, 0,
-                    TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.ContinueRiskScanCommand(256)));
+                    TradingCommandCodec.encodeContinueRiskScan(new com.surprising.aeron.protocol.CoreProtocolModels.ContinueRiskScanCommand(256)));
             work = liquidationWork(instrumentId, work.nextCursorLiquidationId(),
                     CoreLiquidationWorkView.Purpose.EXECUTION);
         }

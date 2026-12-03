@@ -3,30 +3,17 @@ package com.surprising.aeron.service.core;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.service.account.AccountCommandService;
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.AssetBalance;
-import com.surprising.aeron.model.CoreCancelAllAfterKey;
-import com.surprising.aeron.model.CoreCancelAllAfterState;
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CorePositionState;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.AdjustPositionMarginCommand;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
+
 import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.UpdateLeverageCommand;
-import com.surprising.aeron.protocol.UpdatePositionModeCommand;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -142,8 +129,8 @@ class RuntimeStateBusinessRulesTest {
         // 本用例需要拒绝的委托意图，错误预留类型或资产另由 resolved 显式附加
         PlaceOrderCommand invalid = new PlaceOrderCommand(1, "5", CoreOrderSide.BUY, 60_000, 1,
                 false, CoreMarginMode.CROSS, CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreOrderType.LIMIT,
-                com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
         assertThatThrownBy(() -> reducer.placeOrder(funded, 101,
                 resolved(funded, invalid, ReservationKind.DERIVATIVE_MARGIN, "USDT", 0, 0)))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
@@ -271,9 +258,9 @@ class RuntimeStateBusinessRulesTest {
         TradingCoreState state = funded(ProductLine.LINEAR_PERPETUAL, "USDT", 1_000);
         state = reducer.adjustBalance(state, 202, new BalanceAdjustmentCommand("USDT", 1_000));
         // 价格二十的挂单买单，给市价卖单提供较优成交价
-        PlaceOrderCommand makerBuy = new PlaceOrderCommand(2, "1", CoreOrderSide.BUY, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "maker-2");
+        PlaceOrderCommand makerBuy = new PlaceOrderCommand(2, "1", CoreOrderSide.BUY, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "maker-2");
         // 价格零的市价 IOC 卖单，由既有准入确定参考价与冻结
-        PlaceOrderCommand takerSell = new PlaceOrderCommand(1, "1", CoreOrderSide.SELL, 0, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreTimeInForce.IOC, false, "taker-1");
+        PlaceOrderCommand takerSell = new PlaceOrderCommand(1, "1", CoreOrderSide.SELL, 0, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.IOC, false, "taker-1");
         state = reducer.placeOrder(state, 202, makerBuy);
         state = reducer.placeOrder(state, 101, takerSell);
 
@@ -297,11 +284,11 @@ class RuntimeStateBusinessRulesTest {
         TradingCoreState state = funded(ProductLine.LINEAR_PERPETUAL, "USDT", 1_000);
         state = reducer.adjustBalance(state, 202, new BalanceAdjustmentCommand("USDT", 1_000));
         // 先后顺序由用例控制的价格二十卖单，用于检查多笔报价下的保证金分配
-        PlaceOrderCommand higherMakerAsk = new PlaceOrderCommand(2, "1", CoreOrderSide.SELL, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "maker-high");
+        PlaceOrderCommand higherMakerAsk = new PlaceOrderCommand(2, "1", CoreOrderSide.SELL, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "maker-high");
         // 同一挂单用户价格十的卖单，与高价单共同验证分笔成交保证金
-        PlaceOrderCommand lowerMakerAsk = new PlaceOrderCommand(3, "1", CoreOrderSide.SELL, 10, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "maker-low");
+        PlaceOrderCommand lowerMakerAsk = new PlaceOrderCommand(3, "1", CoreOrderSide.SELL, 10, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "maker-low");
         // 市价 IOC 买单，预期只成交较低卖价的一笔
-        PlaceOrderCommand takerBuy = new PlaceOrderCommand(1, "1", CoreOrderSide.BUY, 0, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreTimeInForce.IOC, false, "taker");
+        PlaceOrderCommand takerBuy = new PlaceOrderCommand(1, "1", CoreOrderSide.BUY, 0, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.IOC, false, "taker");
         state = reducer.placeOrder(state, 202, higherMakerAsk);
         state = reducer.placeOrder(state, 202, lowerMakerAsk);
         state = reducer.placeOrder(state, 101, takerBuy);
@@ -326,13 +313,13 @@ class RuntimeStateBusinessRulesTest {
         state = reducer.adjustBalance(state, 202, new BalanceAdjustmentCommand("USDT", 1_000));
         state = reducer.adjustBalance(state, 303, new BalanceAdjustmentCommand("USDT", 1_000));
         // 同一挂单用户价格十的卖单，与高价单共同验证分笔成交保证金
-        PlaceOrderCommand lowerMakerAsk = new PlaceOrderCommand(2, "1", CoreOrderSide.SELL, 10, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "maker-low");
+        PlaceOrderCommand lowerMakerAsk = new PlaceOrderCommand(2, "1", CoreOrderSide.SELL, 10, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "maker-low");
         // 先后顺序由用例控制的价格二十卖单，用于检查多笔报价下的保证金分配
-        PlaceOrderCommand higherMakerAsk = new PlaceOrderCommand(3, "1", CoreOrderSide.SELL, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "maker-high");
+        PlaceOrderCommand higherMakerAsk = new PlaceOrderCommand(3, "1", CoreOrderSide.SELL, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "maker-high");
         // 用户一百零一的市价买单，先成交低价卖单
-        PlaceOrderCommand firstTaker = new PlaceOrderCommand(1, "1", CoreOrderSide.BUY, 0, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreTimeInForce.IOC, false, "taker-1");
+        PlaceOrderCommand firstTaker = new PlaceOrderCommand(1, "1", CoreOrderSide.BUY, 0, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.IOC, false, "taker-1");
         // 用户三百零三价格二十的 IOC 买单，后成交高价卖单
-        PlaceOrderCommand secondTaker = new PlaceOrderCommand(4, "1", CoreOrderSide.BUY, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.IOC, false, "taker-2");
+        PlaceOrderCommand secondTaker = new PlaceOrderCommand(4, "1", CoreOrderSide.BUY, 20, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.IOC, false, "taker-2");
         state = reducer.placeOrder(state, 202, lowerMakerAsk);
         state = reducer.placeOrder(state, 202, higherMakerAsk);
         state = reducer.placeOrder(state, 101, firstTaker);
@@ -372,10 +359,10 @@ class RuntimeStateBusinessRulesTest {
 
         // 已有基础持仓后，卖方再挂数量二十的加仓单所得到的状态
         TradingCoreState withMaker = reducer.placeOrder(state, 202,
-                new PlaceOrderCommand(3, "1", CoreOrderSide.SELL, 10, 20, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, ""));
+                new PlaceOrderCommand(3, "1", CoreOrderSide.SELL, 10, 20, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, ""));
         // 买方也挂数量二十后、尚未应用成交的状态，用来检查跨档预冻结总量
         TradingCoreState withAdd = reducer.placeOrder(withMaker, 101,
-                new PlaceOrderCommand(4, "1", CoreOrderSide.BUY, 10, 20, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, ""));
+                new PlaceOrderCommand(4, "1", CoreOrderSide.BUY, 10, 20, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, ""));
 
         assertThat(withAdd.users().get(101L).balances().get("USDT").lockedUnits()).isEqualTo(60);
         // 应用本用例显式成交事件后的冷状态，供费用、持仓及守恒断言
@@ -400,7 +387,7 @@ class RuntimeStateBusinessRulesTest {
                 new BalanceAdjustmentCommand("USDT", 1_000));
 
         assertThatThrownBy(() -> reducer.placeOrder(funded, 101,
-                new PlaceOrderCommand(9, "1", CoreOrderSide.BUY, 10, 30, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "")))
+                new PlaceOrderCommand(9, "1", CoreOrderSide.BUY, 10, 30, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "")))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         /* 本次预期的业务拒绝异常，用稳定代码核对拒绝原因 */ exception -> assertThat(exception.code()).isEqualTo("LEVERAGE_EXCEEDS_RISK_BRACKET"));
     }
@@ -419,7 +406,7 @@ class RuntimeStateBusinessRulesTest {
         TradingCoreState placed = state;
 
         assertThatThrownBy(() -> reducer.placeOrder(placed, 101,
-                new PlaceOrderCommand(2, "1", CoreOrderSide.BUY, 10, 6, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "")))
+                new PlaceOrderCommand(2, "1", CoreOrderSide.BUY, 10, 6, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "")))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         /* 本次预期的业务拒绝异常，用稳定代码核对拒绝原因 */ exception -> assertThat(exception.code()).isEqualTo("POSITION_NOTIONAL_LIMIT_EXCEEDED"));
     }
@@ -475,7 +462,7 @@ class RuntimeStateBusinessRulesTest {
         // 本用例已经给用户一百零一注资的冷状态，后续转换不能改写它
         TradingCoreState funded = funded(ProductLine.LINEAR_PERPETUAL, "USDT", 1_000);
         // 没有持仓时需要被拒绝的只减仓卖单
-        PlaceOrderCommand reduceOnly = new PlaceOrderCommand(1, "1", CoreOrderSide.SELL, 60_000, 1, true, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+        PlaceOrderCommand reduceOnly = new PlaceOrderCommand(1, "1", CoreOrderSide.SELL, 60_000, 1, true, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
 
         assertThatThrownBy(() -> reducer.placeOrder(funded, 101, reduceOnly))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
@@ -494,7 +481,7 @@ class RuntimeStateBusinessRulesTest {
         TradingCoreState hedge = reducer.updatePositionMode(funded, 101,
                 new UpdatePositionModeCommand(CorePositionMode.HEDGE));
         // 双向模式下逐仓 LONG 买单，用于阻止仍有挂单时切换模式
-        PlaceOrderCommand openLong = new PlaceOrderCommand(91, "1", CoreOrderSide.BUY, 10, 10, false, CoreMarginMode.ISOLATED, CorePositionSide.LONG, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+        PlaceOrderCommand openLong = new PlaceOrderCommand(91, "1", CoreOrderSide.BUY, 10, 10, false, CoreMarginMode.ISOLATED, CorePositionSide.LONG, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
         // 本用例接受委托后的冷状态，保留订单和预留事实供断言
         TradingCoreState placed = reducer.placeOrder(hedge, 101, openLong);
 
@@ -590,7 +577,7 @@ class RuntimeStateBusinessRulesTest {
         TradingCoreState leveraged = reducer.updateLeverage(funded, 101,
                 new UpdateLeverageCommand("1", CoreMarginMode.CROSS, 5_000_000L));
         // 价格十、数量十的全仓净仓买单，用于核对五倍杠杆下预留二十
-        PlaceOrderCommand order = new PlaceOrderCommand(301, "1", CoreOrderSide.BUY, 10, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+        PlaceOrderCommand order = new PlaceOrderCommand(301, "1", CoreOrderSide.BUY, 10, 10, false, CoreMarginMode.CROSS, CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
 
         // 本用例接受委托后的冷状态，保留订单和预留事实供断言
         TradingCoreState placed = reducer.placeOrder(leveraged, 101, order);
@@ -708,8 +695,8 @@ class RuntimeStateBusinessRulesTest {
         TradingCoreState withChild = reducer.placeOrder(created, 101,
                 new PlaceOrderCommand(601, "1", CoreOrderSide.BUY, 10, 10, false,
                         CoreMarginMode.CROSS, CorePositionSide.NET,
-                        com.surprising.aeron.protocol.CoreOrderType.LIMIT,
-                        com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "algo-501-0"));
+                        com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT,
+                        com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "algo-501-0"));
         // 父单新修订关联真实子单后的冷状态
         TradingCoreState linked = reducer.upsertAlgoOrder(withChild, 101, algo(501, 101, 2, List.of(601L)));
 
@@ -733,29 +720,29 @@ class RuntimeStateBusinessRulesTest {
         // 本用例从空现货状态开始，只推进延时全撤计时器，不创建真实订单
         TradingCoreState state = TradingCoreState.empty(ProductLine.SPOT);
         // 为用户一百零一设置标的一延时全撤计时器的命令
-        var set = new com.surprising.aeron.protocol.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreCancelAllAfterAction.SET, "1", 1_000, 0, 1_000);
+        var set = new com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterAction.SET, "1", 1_000, 0, 1_000);
         // 计时器已设置为 ACTIVE 的冷状态
         TradingCoreState active = reducer.updateCancelAllAfter(state, 101, set);
         // 首个有效计时器及其修订，供认领命令做版本校验
         CoreCancelAllAfterState activeTimer = active.cancelAllAfterTimers()
                 .get(new CoreCancelAllAfterKey(101, "1"));
         // 按有效修订和到期时间认领计时器的命令
-        var claim = new com.surprising.aeron.protocol.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreCancelAllAfterAction.CLAIM, "1", 1_000, activeTimer.revision(), 2_000);
+        var claim = new com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterAction.CLAIM, "1", 1_000, activeTimer.revision(), 2_000);
         // 计时器已认领为 TRIGGERING 的冷状态
         TradingCoreState triggering = reducer.updateCancelAllAfter(active, 101, claim);
         // 已认领计时器及其新修订，供完成命令校验
         CoreCancelAllAfterState triggeringTimer = triggering.cancelAllAfterTimers()
                 .get(new CoreCancelAllAfterKey(101, "1"));
         // 按当前认领修订结束计时器的命令，未在此实际执行撤单
-        var complete = new com.surprising.aeron.protocol.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreCancelAllAfterAction.COMPLETE, "1", 1_000, triggeringTimer.revision(), 2_100);
+        var complete = new com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterAction.COMPLETE, "1", 1_000, triggeringTimer.revision(), 2_100);
         // 计时器记录为已触发的冷状态
         TradingCoreState completed = reducer.updateCancelAllAfter(triggering, 101, complete);
 
-        assertThat(activeTimer.status()).isEqualTo(com.surprising.aeron.protocol.CoreCancelAllAfterStatus.ACTIVE);
+        assertThat(activeTimer.status()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterStatus.ACTIVE);
         assertThat(triggeringTimer.status())
-                .isEqualTo(com.surprising.aeron.protocol.CoreCancelAllAfterStatus.TRIGGERING);
+                .isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterStatus.TRIGGERING);
         assertThat(completed.cancelAllAfterTimers().get(activeTimer.key()).status())
-                .isEqualTo(com.surprising.aeron.protocol.CoreCancelAllAfterStatus.TRIGGERED);
+                .isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterStatus.TRIGGERED);
         assertThat(TradingStateSnapshotCodec.decode(TradingStateSnapshotCodec.encode(completed), ProductLine.SPOT))
                 .isEqualTo(completed);
         assertThatThrownBy(() -> reducer.updateCancelAllAfter(triggering, 101, claim))
@@ -767,18 +754,18 @@ class RuntimeStateBusinessRulesTest {
     void anExpiredTimerClaimAdvancesRevisionAndRejectsTheOldCompletion() {
         var key = new CoreCancelAllAfterKey(101, "1");
         var active = reducer.updateCancelAllAfter(TradingCoreState.empty(ProductLine.SPOT), 101,
-                com.surprising.aeron.protocol.CoreCancelAllAfterCommand.set("1", 1000, 1000));
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand.set("1", 1000, 1000));
         var claimed = reducer.updateCancelAllAfter(active, 101,
-                com.surprising.aeron.protocol.CoreCancelAllAfterCommand.claim("1", 1, 2000));
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand.claim("1", 1, 2000));
         assertThatThrownBy(() -> reducer.updateCancelAllAfter(claimed, 101,
-                com.surprising.aeron.protocol.CoreCancelAllAfterCommand.claim("1", 2, 31_999)))
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand.claim("1", 2, 31_999)))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         ex -> assertThat(ex.code()).isEqualTo("CANCEL_ALL_AFTER_NOT_DUE"));
         var reclaimed = reducer.updateCancelAllAfter(claimed, 101,
-                com.surprising.aeron.protocol.CoreCancelAllAfterCommand.claim("1", 2, 32_000));
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand.claim("1", 2, 32_000));
         assertThat(reclaimed.cancelAllAfterTimers().get(key).revision()).isEqualTo(3);
         assertThatThrownBy(() -> reducer.updateCancelAllAfter(reclaimed, 101,
-                com.surprising.aeron.protocol.CoreCancelAllAfterCommand.complete("1", 2, 32_001)))
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterCommand.complete("1", 2, 32_001)))
                 .isInstanceOfSatisfying(CoreStateRejectedException.class,
                         ex -> assertThat(ex.code()).isEqualTo("STALE_CANCEL_ALL_AFTER_REVISION"));
     }
@@ -790,11 +777,11 @@ class RuntimeStateBusinessRulesTest {
      * @param revision 本算法父单的目标业务修订，辅助构造时在对应位置传入同一值
      * @param children 本算法父单需要关联的真实子订单 ID 清单
      */
-    private static com.surprising.aeron.protocol.CoreAlgoOrderView algo(
+    private static com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView algo(
             long id, long userId, long revision, List<Long> children) {
-        return new com.surprising.aeron.protocol.CoreAlgoOrderView(id, userId, "algo-client", "1", 0,
+        return new com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView(id, userId, "algo-client", "1", 0,
                 CoreOrderSide.BUY, 0, 100, 10, 1, 10, CoreMarginMode.CROSS, CorePositionSide.NET,
-                false, com.surprising.aeron.protocol.CoreTimeInForce.IOC, 0, 0, "",
+                false, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.IOC, 0, 0, "",
                 1, 1, 1, revision, revision, children, 0, 0, 0, 0);
     }
 
@@ -824,7 +811,7 @@ class RuntimeStateBusinessRulesTest {
     private static PlaceOrderCommand order(
             long orderId,
             CoreOrderSide side) {
-        return new PlaceOrderCommand(orderId, "1", side, 10, 10, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, com.surprising.aeron.protocol.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+        return new PlaceOrderCommand(orderId, "1", side, 10, 10, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT, com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
     }
 
     /**
@@ -848,8 +835,8 @@ class RuntimeStateBusinessRulesTest {
         // 准备附加显式预留及费用快照的固定限价下单意图
         PlaceOrderCommand intent = new PlaceOrderCommand(orderId, "1", side, 10, 10, false,
                 CoreMarginMode.CROSS, CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreOrderType.LIMIT,
-                com.surprising.aeron.protocol.CoreTimeInForce.GTC, false, "");
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC, false, "");
         return resolved(state, intent, kind, asset, makerFeeRatePpm, takerFeeRatePpm);
     }
 

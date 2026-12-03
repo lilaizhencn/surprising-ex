@@ -1,5 +1,6 @@
 package com.surprising.trading.order.config;
 
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
@@ -13,7 +14,7 @@ public class OrderInfrastructureConfiguration {
         binder.bind("surprising.trading.order.kafka",Bindable.ofInstance(p.getKafka()));
         binder.bind("surprising.trading.order.aeron",Bindable.ofInstance(p.getAeron()));
         binder.bind("surprising.trading.order.event-publish",Bindable.ofInstance(p.getEventPublish()));
-        if(p.getProductLine()==null)throw new IllegalArgumentException("order product line required");
+        Guards.requireNonNull(p.getProductLine(), "order product line required");
         return p;
     }
 }

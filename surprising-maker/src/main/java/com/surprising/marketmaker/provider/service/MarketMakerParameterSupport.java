@@ -1,9 +1,10 @@
 package com.surprising.marketmaker.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.MarginMode;
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -17,14 +18,12 @@ final class MarketMakerParameterSupport {
 
     static String normalizeRequired(String value, String field) {
         String normalized = normalizeOptional(value);
-        if (normalized == null) {
-            throw new IllegalArgumentException(field + " is required");
-        }
+        Guards.requireNonNull(normalized, field + " is required");
         return normalized;
     }
 
     static String normalizeOptional(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return null;
         }
         return value.trim().toUpperCase(Locale.ROOT);
@@ -32,20 +31,14 @@ final class MarketMakerParameterSupport {
 
     static String normalizeSymbol(String value) {
         String normalized = normalizeRequired(value, "instrumentId");
-        if (!InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + value);
-        }
+        Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + value);
         return normalized;
     }
 
     static String normalizeReason(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("reason is required");
-        }
+        Guards.requireNonBlank(value, "reason is required");
         String normalized = value.trim();
-        if (normalized.length() > 500) {
-            throw new IllegalArgumentException("reason must be at most 500 characters");
-        }
+        Guards.rejectIf(normalized.length() > 500, "reason must be at most 500 characters");
         return normalized;
     }
 
@@ -65,9 +58,7 @@ final class MarketMakerParameterSupport {
         if (value == null) {
             return null;
         }
-        if (value <= 0) {
-            throw new IllegalArgumentException(field + " must be positive");
-        }
+        Guards.rejectIf(value <= 0, field + " must be positive");
         return value;
     }
 
@@ -75,9 +66,7 @@ final class MarketMakerParameterSupport {
         if (value == null) {
             return null;
         }
-        if (value < 0) {
-            throw new IllegalArgumentException(field + " must be non-negative");
-        }
+        Guards.rejectIf(value < 0, field + " must be non-negative");
         return value;
     }
 
@@ -85,9 +74,7 @@ final class MarketMakerParameterSupport {
         if (value == null) {
             return null;
         }
-        if (value < min || value > max) {
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        }
+        Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;
     }
 
@@ -95,9 +82,7 @@ final class MarketMakerParameterSupport {
         if (value == null) {
             return null;
         }
-        if (value < min || value > max) {
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        }
+        Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;
     }
 
@@ -112,7 +97,7 @@ final class MarketMakerParameterSupport {
     }
 
     static String resolveNodeId(String configuredNodeId) {
-        if (configuredNodeId != null && !configuredNodeId.isBlank()) {
+        if (Guards.hasText(configuredNodeId)) {
             return configuredNodeId.trim();
         }
         return "market-maker-" + UUID.randomUUID();

@@ -2,8 +2,8 @@ package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.core.AccountBook;

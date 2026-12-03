@@ -1,6 +1,6 @@
 package com.surprising.realtime.provider.option.model;
 
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.OptionType;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.option.utils.Black76Reference;
 import java.math.BigDecimal;

@@ -4,10 +4,11 @@ import com.surprising.aeron.client.AeronRealtimeReceiver;
 import com.surprising.aeron.client.AeronRealtimeSender;
 import com.surprising.aeron.client.RealtimeOutbox;
 import com.surprising.aeron.config.RealtimeConfiguration;
-import com.surprising.aeron.model.CoreLeverageKey;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.RealtimeFrame;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.TradingCore;
@@ -48,7 +49,7 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
     private long committedPosition;
     private long nextSnapshotNanos;
     private boolean projectionEnabled;
-    private java.util.function.Consumer<com.surprising.aeron.protocol.export.LiquidationChange> projectionLiquidationObserver;
+    private java.util.function.Consumer<com.surprising.aeron.protocol.export.CoreExportModels.LiquidationChange> projectionLiquidationObserver;
 
     public TradingRealtimeBoundary(ProductLine productLine) { this(productLine, RealtimeConfiguration.standalone()); }
 
@@ -58,7 +59,7 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
     }
 
     public void enableProjection(
-            java.util.function.Consumer<com.surprising.aeron.protocol.export.LiquidationChange> liquidationObserver) {
+            java.util.function.Consumer<com.surprising.aeron.protocol.export.CoreExportModels.LiquidationChange> liquidationObserver) {
         this.projectionEnabled = true;
         this.projectionLiquidationObserver = liquidationObserver;
     }
@@ -205,17 +206,17 @@ public static final class StateCapture {
     }
 
     @Setter
-    private java.util.function.Consumer<com.surprising.aeron.protocol.export.LiquidationChange> liquidationObserver;
+    private java.util.function.Consumer<com.surprising.aeron.protocol.export.CoreExportModels.LiquidationChange> liquidationObserver;
 
     public void liquidation(RiskScanner.LiquidationOrder value) {
         if (active() && value != null && liquidationObserver != null) {
-            var order = new com.surprising.aeron.protocol.export.LiquidationOrder(
+            var order = new com.surprising.aeron.protocol.export.CoreExportModels.LiquidationOrder(
                     value.liquidationId(), value.userId(), value.instrument().instrumentId(),
                     value.instrument().contractType().name(), value.instrument().settleAsset(),
                     value.marginMode(), value.positionSide(), value.triggerPriceSequence(), value.signedQuantitySteps(),
                     value.closeQuantitySteps(), value.executionPriceTicks(), value.liquidationFeeRatePpm(),
                     value.liquidationFeeUnits(), value.status().name());
-            liquidationObserver.accept(new com.surprising.aeron.protocol.export.LiquidationChange(order, sequence, timestamp));
+            liquidationObserver.accept(new com.surprising.aeron.protocol.export.CoreExportModels.LiquidationChange(order, sequence, timestamp));
         }
     }
 

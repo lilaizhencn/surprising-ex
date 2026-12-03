@@ -1,10 +1,10 @@
 package com.surprising.derivatives.lifecycle.model;
 
+import com.surprising.trading.api.utils.Guards;
 /** 后台保存的生命周期业务参数；连接、线程和节点身份不属于该记录。 */
 public record LifecycleBusinessSettings(Funding funding, Liquidation liquidation, Insurance insurance, Adl adl) {
     public LifecycleBusinessSettings {
-        if (funding == null || liquidation == null || insurance == null || adl == null)
-            throw new IllegalArgumentException("complete lifecycle business settings are required");
+        Guards.rejectIf(funding == null || liquidation == null || insurance == null || adl == null, "complete lifecycle business settings are required");
     }
 
     public record Funding(boolean calculationEnabled, boolean settlementEnabled, boolean coordinationEnabled,
@@ -46,8 +46,7 @@ public record LifecycleBusinessSettings(Funding funding, Liquidation liquidation
             range("adl.batchSize", batchSize, 1, 1_000);
             range("adl.maxDeleveragesPerDeficit", maxDeleveragesPerDeficit, 1, 1_000);
             range("adl.candidateMultiplier", candidateMultiplier, 1, 1_000);
-            if ((long) maxDeleveragesPerDeficit * candidateMultiplier > 1_000)
-                throw new IllegalArgumentException("ADL candidate count must not exceed 1000");
+            Guards.rejectIf((long) maxDeleveragesPerDeficit * candidateMultiplier > 1_000, "ADL candidate count must not exceed 1000");
         }
     }
 
@@ -58,7 +57,6 @@ public record LifecycleBusinessSettings(Funding funding, Liquidation liquidation
     }
 
     private static void range(String field, long value, long minimum, long maximum) {
-        if (value < minimum || value > maximum)
-            throw new IllegalArgumentException(field + " must be in [" + minimum + "," + maximum + "]");
+        Guards.rejectIf(value < minimum || value > maximum, field + " must be in [" + minimum + "," + maximum + "]");
     }
 }

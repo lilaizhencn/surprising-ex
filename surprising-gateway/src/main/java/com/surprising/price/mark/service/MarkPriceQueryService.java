@@ -1,8 +1,8 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.price.api.model.MarkPriceEvent;
-import com.surprising.price.api.model.MarkPriceQueryResponse;
-import com.surprising.price.api.model.MarkPriceResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.mark.repository.MarkPriceTickRepository;
 import java.time.Instant;
@@ -41,9 +41,7 @@ public class MarkPriceQueryService {
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) {
-            throw new IllegalArgumentException("invalid instrumentId");
-        }
+        Guards.rejectIf(instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId), "invalid instrumentId");
         return instrumentId;
     }
 
@@ -56,8 +54,6 @@ public class MarkPriceQueryService {
     }
 
     private void validateRange(Instant startTime, Instant endTime) {
-        if (startTime == null || endTime == null || !startTime.isBefore(endTime)) {
-            throw new IllegalArgumentException("invalid time range");
-        }
+        Guards.rejectIf(startTime == null || endTime == null || !startTime.isBefore(endTime), "invalid time range");
     }
 }

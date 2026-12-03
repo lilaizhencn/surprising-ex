@@ -1,9 +1,9 @@
 package com.surprising.derivatives.lifecycle.config;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.risk.provider.config.RiskProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
@@ -24,9 +24,7 @@ public class FundingConfiguration {
         org.springframework.boot.context.properties.bind.Binder.get(environment).bind("surprising.funding.kafka",
                 org.springframework.boot.context.properties.bind.Bindable.ofInstance(funding.getKafka()));
         funding.getCoordination().setNodeId(environment.getProperty("FUNDING_NODE_ID"));
-        if (funding.getProductLine() != risk.getProductLine()) {
-            throw new IllegalStateException("funding and lifecycle must use the same product line");
-        }
+        Guards.rejectStateIf(funding.getProductLine() != risk.getProductLine(), "funding and lifecycle must use the same product line");
         return funding;
     }
 

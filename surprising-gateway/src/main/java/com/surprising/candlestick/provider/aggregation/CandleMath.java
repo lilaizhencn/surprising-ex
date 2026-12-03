@@ -1,6 +1,7 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.candlestick.api.model.TradeEvent;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.TradeEvent;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -23,16 +24,10 @@ public final class CandleMath {
      * data.</p>
      */
     public static void apply(CandleAccumulator candle, TradeEvent trade, Instant updatedAt) {
-        if (trade.price() == null || trade.price().signum() <= 0) {
-            throw new IllegalArgumentException("trade price must be positive");
-        }
-        if (trade.quantity() == null || trade.quantity().signum() <= 0) {
-            throw new IllegalArgumentException("trade quantity must be positive");
-        }
+        Guards.rejectIf(trade.price() == null || trade.price().signum() <= 0, "trade price must be positive");
+        Guards.rejectIf(trade.quantity() == null || trade.quantity().signum() <= 0, "trade quantity must be positive");
         Instant tradeTime = trade.tradeTime();
-        if (tradeTime == null) {
-            throw new IllegalArgumentException("tradeTime is required");
-        }
+        Guards.requireNonNull(tradeTime, "tradeTime is required");
 
         BigDecimal price = trade.price();
         BigDecimal quantity = trade.quantity();

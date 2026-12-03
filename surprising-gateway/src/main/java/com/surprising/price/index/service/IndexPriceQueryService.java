@@ -1,6 +1,6 @@
 package com.surprising.price.index.service;
 
-import com.surprising.price.api.model.IndexPriceResponse;
+import com.surprising.price.api.model.PriceApiModels.IndexPriceResponse;
 import com.surprising.price.index.repository.IndexPriceComponentRepository;
 import com.surprising.price.index.repository.IndexPriceTickRepository;
 import java.time.Instant;

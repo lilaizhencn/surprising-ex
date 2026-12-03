@@ -1,51 +1,34 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
-
+import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 import static com.surprising.gateway.provider.utils.KycDocumentFormats.*;
 
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.gateway.provider.service.KycDocumentService;
-import com.surprising.gateway.provider.model.KycDocumentUpload;
-import com.surprising.gateway.provider.auth.client.KycProvider;
+import com.surprising.gateway.provider.auth.model.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.CountryRepository;
+import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycSubmissionResponse;
-import com.surprising.gateway.provider.auth.model.KycSimulationRequest;
-import com.surprising.gateway.provider.auth.model.KycProviderInfo;
-import com.surprising.gateway.provider.exception.KycDocumentNotFoundException;
-import com.surprising.gateway.provider.exception.KycDocumentStorageException;
-import com.surprising.gateway.provider.exception.KycDocumentStorageUnavailableException;
+import com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload;
+import com.surprising.gateway.provider.service.KycDocumentService;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.util.List;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import java.util.Locale;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/compliance")
 public class UserComplianceController {
 
     private final ComplianceService complianceService;
-
     private final AuthService authService;
     private final KycDocumentService documents;
     private final GatewayProperties properties;
@@ -59,15 +42,15 @@ public class UserComplianceController {
     }
 
     @GetMapping("/countries")
-    public List<CountryRepository.Country> countries(@RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.countries(authorization));
+    public List<CountryRepository.Country> countries(@RequestHeader("Authorization") String auth) {
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.countries(auth));
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping("/kyc/documents/{documentId}")
-    public ResponseEntity<Void> deleteDraft(@RequestHeader("Authorization") String authorization, @PathVariable long documentId) {
+    @DeleteMapping("/kyc/documents/{documentId}")
+    public ResponseEntity<Void> deleteDraft(@RequestHeader("Authorization") String auth, @PathVariable long documentId) {
         try {
             return run(HttpStatus.UNAUTHORIZED, HttpStatus.CONFLICT, () -> {
-                complianceService.deleteKycDraft(authorization, documentId);
+                complianceService.deleteKycDraft(auth, documentId);
                 return ResponseEntity.noContent().build();
             });
         } catch (KycDocumentNotFoundException ex) {
@@ -76,66 +59,54 @@ public class UserComplianceController {
     }
 
     @GetMapping("/kyc")
-    public KycProfile kyc(@RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKyc(authorization));
+    public KycProfile kyc(@RequestHeader("Authorization") String auth) {
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKyc(auth));
     }
 
     @GetMapping("/kyc/provider")
-    public KycProviderInfo kycProvider(@RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.UNAUTHORIZED, null, () -> complianceService.userKycProviderInfo(authorization));
+    public KycProviderInfo kycProvider(@RequestHeader("Authorization") String auth) {
+        return run(HttpStatus.UNAUTHORIZED, null, () -> complianceService.userKycProviderInfo(auth));
     }
 
     @PostMapping("/kyc")
-    public KycSubmissionResponse submitKyc(@RequestHeader("Authorization") String authorization,
-                                @Valid @RequestBody KycSubmissionRequest request) {
-        return run(() -> complianceService.submitUserKyc(authorization, ComplianceRequestBinding.submission(request)));
+    public KycSubmissionResponse submitKyc(@RequestHeader("Authorization") String auth, @Valid @RequestBody KycSubmissionRequest req) {
+        return run(() -> complianceService.submitUserKyc(auth, ComplianceRequestBinding.submission(req)));
     }
 
     @PostMapping("/kyc/simulation/complete")
-    public KycProfile completeKycSimulation(@RequestHeader("Authorization") String authorization,
-                                             @Valid @RequestBody KycSimulationRequest request) {
-        return run(() -> complianceService.completeKycSimulation(authorization, request.decision().trim().toUpperCase(java.util.Locale.ROOT)));
+    public KycProfile completeKycSimulation(@RequestHeader("Authorization") String auth, @Valid @RequestBody KycSimulationRequest req) {
+        return run(() -> complianceService.completeKycSimulation(auth, req.decision().trim().toUpperCase(Locale.ROOT)));
     }
 
     @PostMapping("/kyc/session/refresh")
-    public KycProviderSession refreshKycSession(@RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.refreshUserKycSession(authorization));
+    public KycProviderSession refreshKycSession(@RequestHeader("Authorization") String auth) {
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.refreshUserKycSession(auth));
     }
 
     @PostMapping(value = "/kyc/webhooks/{provider}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> providerWebhook(@PathVariable String provider,
-            @RequestHeader HttpHeaders headers, @RequestBody byte[] body) {
+    public ResponseEntity<Void> providerWebhook(@PathVariable String provider, @RequestHeader HttpHeaders headers, @RequestBody byte[] body) {
         return run(HttpStatus.UNAUTHORIZED, HttpStatus.SERVICE_UNAVAILABLE, () -> {
-            complianceService.applyProviderCallback(
-                    com.surprising.gateway.provider.auth.utils.ComplianceValidation.provider(provider),
-                    headers.toSingleValueMap(), body);
+            complianceService.applyProviderCallback(ComplianceValidation.provider(provider), headers.toSingleValueMap(), body);
             return ResponseEntity.ok().build();
         });
     }
 
     @PostMapping(value = "/kyc/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public KycDocument uploadKycDocument(@RequestHeader("Authorization") String authorization,
-                                         @RequestParam("documentType") String documentType,
-                                         @RequestPart("file") MultipartFile file) {
+    public KycDocument uploadKycDocument(@RequestHeader("Authorization") String auth,
+                                         @RequestParam("documentType") String documentType, @RequestPart("file") MultipartFile file) {
         try {
-            long userId = authService.authenticateBearer(authorization).userId();
+            long userId = authService.authenticateBearer(auth).userId();
             String type = normalizeDocumentType(documentType);
-            if (file == null || file.isEmpty()) throw new IllegalArgumentException("KYC document file is required");
-            byte[] content;
-            try { content = file.getBytes(); }
-            catch (java.io.IOException ex) { throw new IllegalArgumentException("KYC document file cannot be read", ex); }
-            if (content.length == 0 || content.length > properties.getKycDocuments().getMaxFileSizeBytes()) {
-                throw new IllegalArgumentException("KYC document file size is invalid");
-            }
+            Guards.rejectIf(file == null || file.isEmpty(), "KYC document file is required");
+            byte[] content = file.getBytes();
+            Guards.rejectIf(content.length == 0 || content.length > properties.getKycDocuments().getMaxFileSizeBytes(), "KYC document file size is invalid");
             String contentType = detectedContentType(content);
             String declared = normalizeContentType(file.getContentType());
-            if (declared != null && !"application/octet-stream".equals(declared) && !contentType.equals(declared)) {
-                throw new IllegalArgumentException("KYC document content type does not match file content");
-            }
-            String extension = extension(contentType);
-            var upload = new KycDocumentUpload(type, content, contentType,
-                    safeFilename(file.getOriginalFilename(), extension), extension);
-            return documents.upload(userId, upload);
+            Guards.rejectIf(declared != null && !"application/octet-stream".equals(declared) && !contentType.equals(declared), "KYC document content type does not match file content");
+            String ext = extension(contentType);
+            return documents.upload(userId, new KycDocumentUpload(type, content, contentType, safeFilename(file.getOriginalFilename(), ext), ext));
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "KYC document file cannot be read", ex);
         } catch (KycDocumentStorageUnavailableException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
         } catch (KycDocumentStorageException ex) {
@@ -148,32 +119,13 @@ public class UserComplianceController {
     }
 
     @GetMapping("/kyc/documents")
-    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKycDocuments(authorization));
+    public List<KycDocument> kycDocuments(@RequestHeader("Authorization") String auth) {
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, () -> complianceService.userKycDocuments(auth));
     }
 
     @GetMapping("/kyc/documents/{documentId}")
-    public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String authorization,
-                                              @PathVariable long documentId) {
-        try {
-            return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN,
-                    () -> documentResponse(complianceService.userKycDocument(authorization, documentId)));
-        } catch (KycDocumentNotFoundException ex) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-        } catch (KycDocumentStorageException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
-        }
-    }
-
-    private ResponseEntity<byte[]> documentResponse(ComplianceService.KycDocumentContent content) {
-        MediaType mediaType = MediaType.parseMediaType(content.document().contentType());
-        String extension = MediaType.APPLICATION_PDF.includes(mediaType)
-                ? ".pdf" : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
-        return ResponseEntity.ok()
-                .contentType(mediaType)
-                .contentLength(content.content().length)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "inline; filename=\"kyc-document-" + content.document().documentId() + extension + "\"")
-                .body(content.content());
+    public ResponseEntity<byte[]> kycDocument(@RequestHeader("Authorization") String auth, @PathVariable long documentId) {
+        return run(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN,
+                () -> ComplianceRequestBinding.documentResponse(() -> complianceService.userKycDocument(auth, documentId)));
     }
 }

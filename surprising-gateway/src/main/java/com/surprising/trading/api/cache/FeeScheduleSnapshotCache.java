@@ -1,10 +1,9 @@
 package com.surprising.trading.api.cache;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.FeeScheduleEvent;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleSourceType;
-import com.surprising.trading.api.model.FeeScheduleStatus;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -116,7 +115,7 @@ public final class FeeScheduleSnapshotCache {
                                                    long userId,
                                                    String instrumentId,
                                                    Instant now) {
-        if (!initialized(productLine) || userId <= 0 || instrumentId == null || instrumentId.isBlank()) {
+        if (!initialized(productLine) || userId <= 0 || Guards.isBlank(instrumentId)) {
             return Optional.empty();
         }
         String normalizedSymbol = normalize(instrumentId);
@@ -166,9 +165,7 @@ public final class FeeScheduleSnapshotCache {
     }
 
     private static void requireProductLine(ProductLine productLine) {
-        if (productLine == null) {
-            throw new IllegalArgumentException("productLine is required");
-        }
+        Guards.requireNonNull(productLine, "productLine is required");
     }
 
     private record ScheduleKey(ProductLine productLine, long feeScheduleId) {

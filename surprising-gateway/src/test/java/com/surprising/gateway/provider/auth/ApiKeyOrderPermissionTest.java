@@ -15,8 +15,8 @@ import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.controller.OpenApiController;
 import com.surprising.instrument.provider.service.InstrumentService;
-import com.surprising.trading.api.model.CancelOrderRequest;
-import com.surprising.trading.api.model.OrderCommandReceipt;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import com.surprising.trading.order.service.OrderService;

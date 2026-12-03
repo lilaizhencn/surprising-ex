@@ -1,5 +1,6 @@
 package com.surprising.liquidation.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.liquidation.api.LiquidationApiPaths;
 import com.surprising.liquidation.api.model.LiquidationOrderQueryResponse;
 import com.surprising.liquidation.provider.service.LiquidationRuntimeConfigService;
@@ -60,8 +61,7 @@ public class LiquidationController {
             @RequestBody RuntimeConfigUpdate request) {
         try {
             if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
-                    || admin == null || !admin.matches("[1-9][0-9]*") || request.reason() == null
-                    || request.reason().isBlank() || request.reason().length() > 1000)
+                    || admin == null || !admin.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
             return runtimeConfigService.update(admin, request.expectedVersion(), request.executionEnabled(),
                     request.liquidationFeeRatePpm(), request.delayMs(), request.workBatchSize(),

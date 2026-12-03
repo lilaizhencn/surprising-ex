@@ -1,11 +1,11 @@
 package com.surprising.gateway.provider.config;
 
-import com.surprising.gateway.provider.product.GatewayProductServices;
-
-import com.surprising.gateway.provider.service.GatewayProductSettings;
 import com.surprising.account.provider.service.AccountAeronGateway;
 import com.surprising.aeron.client.SurprisingAeronClient;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.gateway.provider.product.GatewayProductServices;
+import com.surprising.gateway.provider.service.GatewayProductSettings;
 import com.surprising.trading.order.service.MarkPriceReadinessHealthIndicator;
 import io.aeron.driver.MediaDriver;
 import java.nio.file.Path;
@@ -17,33 +17,30 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @Configuration(proxyBeanMethods = false)
 public class GatewayProductsHealth {
     @Bean("taskScheduler")
-    org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler gatewayScheduler() {
-        var scheduler = new org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(4);
-        scheduler.setThreadNamePrefix("gateway-shared-scheduled-");
-        scheduler.setRemoveOnCancelPolicy(true);
-        scheduler.setAwaitTerminationSeconds(5);
-        return scheduler;
-    }
+    ThreadPoolTaskScheduler gatewayScheduler() { return scheduler(4, "gateway-shared-scheduled-", true); }
+
     @Bean("gatewayProductActivationScheduler")
-    org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler activationScheduler() {
-        var scheduler = new org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(1);
-        scheduler.setThreadNamePrefix("gateway-product-activation-");
-        scheduler.setAwaitTerminationSeconds(5);
-        return scheduler;
+    ThreadPoolTaskScheduler activationScheduler() { return scheduler(1, "gateway-product-activation-", false); }
+
+    private static ThreadPoolTaskScheduler scheduler(int poolSize, String prefix, boolean removeOnCancel) {
+        var s = new ThreadPoolTaskScheduler();
+        s.setPoolSize(poolSize);
+        s.setThreadNamePrefix(prefix);
+        s.setRemoveOnCancelPolicy(removeOnCancel);
+        s.setAwaitTerminationSeconds(5);
+        return s;
     }
 
     @Bean(name = "productCommandMediaDriver", destroyMethod = "close")
     public MediaDriver productCommandMediaDriver() {
-        String directory = Path.of(System.getProperty("java.io.tmpdir"),
-                "surprising-gateway-command-" + ProcessHandle.current().pid()
-                        + "-" + UUID.randomUUID()).toString();
-        return SurprisingAeronClient.newMediaDriver(directory);
+        String dir = Path.of(System.getProperty("java.io.tmpdir"),
+                "surprising-gateway-command-" + ProcessHandle.current().pid() + "-" + UUID.randomUUID()).toString();
+        return SurprisingAeronClient.newMediaDriver(dir);
     }
 
     @Bean("gatewaySharedJsonProducerFactory")
@@ -65,24 +62,25 @@ public class GatewayProductsHealth {
             return (ready ? Health.up() : Health.outOfService()).withDetails(details).build();
         };
     }
+
     @Bean("gatewayProducts")
     HealthIndicator cores(GatewayProductServices products, GatewayProductSettings settings) {
         return () -> {
             var details = new LinkedHashMap<String, Object>();
             boolean ready = true;
             for (var desired : settings.list()) {
-                var product = desired.productLine();
                 if (!desired.enabled()) continue;
+                var product = desired.productLine();
                 if (!products.enabled().contains(product)) {
                     details.put(product.name(), products.errors().getOrDefault(product, "INITIALIZING"));
                     ready = false;
                     continue;
                 }
                 try {
-                    var response = products.service(product, AccountAeronGateway.class)
+                    var res = products.service(product, AccountAeronGateway.class)
                             .query(CoreMessageType.LANE_METRICS_QUERY, UUID.randomUUID(), new byte[0]);
-                    boolean up = response.status() == ResponseStatus.OK;
-                    details.put(product.name(), up ? "UP" : response.resultCode().name());
+                    boolean up = res.status() == ResponseStatus.OK;
+                    details.put(product.name(), up ? "UP" : res.resultCode().name());
                     ready &= up;
                 } catch (RuntimeException ex) {
                     details.put(product.name(), "UNAVAILABLE");

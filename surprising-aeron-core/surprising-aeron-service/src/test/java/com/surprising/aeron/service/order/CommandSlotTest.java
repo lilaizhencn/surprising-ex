@@ -4,15 +4,12 @@ import com.surprising.aeron.service.order.PendingOrderBatch;
 import com.surprising.aeron.service.order.DecodedOrderCommand;
 import com.surprising.aeron.service.order.DirectOrderCommand;
 import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CommandSource;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionSide;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.service.core.TradingCore;
@@ -102,7 +99,7 @@ class CommandSlotTest {
             slot.initialize(first, CommandFingerprint.of(first), new TradingCore.SourceKey(
                     CommandSource.OPERATIONS, 1), 10, 20, 1, 2, 3);
             slot.deferControl(() -> true);
-            slot.result(com.surprising.aeron.protocol.ResponseStatus.REJECTED,
+            slot.result(com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.REJECTED,
                     com.surprising.aeron.protocol.CoreResultCode.INVALID_COMMAND);
             slot.markFinalizationPrepared();
             slot.clear();

@@ -1,10 +1,10 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.candlestick.api.model.TradeEvent;
+import com.surprising.candlestick.api.model.CandlestickApiModels.TradeEvent;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.PublicTradeEvent;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -57,7 +57,7 @@ class RecentTradeQueryServiceTest {
             PublicTradeEvent event = call.getArgument(0);
             return new TradeEvent(event.instrumentId(), event.tradeId(), event.sequence(), event.eventTime(),
                     BigDecimal.valueOf(80000), new BigDecimal("0.06"),
-                    com.surprising.candlestick.api.model.TradeSide.BUY, null, null);
+                    com.surprising.candlestick.api.model.CandlestickApiModels.TradeSide.BUY, null, null);
         });
     }
 

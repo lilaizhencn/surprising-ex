@@ -1,7 +1,8 @@
 package com.surprising.gateway.provider.product;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.gateway.provider.exception.ProductUnavailableException;
+import com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException;
 import com.surprising.gateway.provider.support.CachedRequestBody;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
@@ -82,7 +83,7 @@ public final class GatewayProductSelection {
         if (node.isObject() || node.isArray()) for (JsonNode child : node) collect(selected, child);
     }
     private void add(Set<ProductLine> selected, String value) {
-        if (value == null || value.isBlank()) return;
+        if (Guards.isBlank(value)) return;
         if ("FUNDING".equalsIgnoreCase(value)) { selected.add(ProductLine.SPOT); return; }
         selected.add(ProductLine.fromExternalCode(value).orElseThrow(() -> badRequest("unsupported product line: " + value)));
     }

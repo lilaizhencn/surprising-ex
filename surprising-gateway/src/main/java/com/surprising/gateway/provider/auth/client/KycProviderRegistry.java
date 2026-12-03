@@ -1,12 +1,8 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
-import com.surprising.gateway.provider.auth.model.KycProviderResult;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
-import com.surprising.gateway.provider.auth.model.KycProfile;
-import com.surprising.gateway.provider.auth.model.KycVerificationOption;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,19 +25,15 @@ public class KycProviderRegistry {
 
     public KycProviderSession start(long userId, KycSubmissionRequest request,
                                                  List<KycDocument> documents) {
-        if (!verificationOptions().contains(new KycVerificationOption(request.applicantType(), request.kycLevel()))) {
-            throw new IllegalArgumentException("the requested KYC applicant type and level are not supported by the configured provider");
-        }
+        Guards.rejectIf(!verificationOptions().contains(new KycVerificationOption(request.applicantType(), request.kycLevel())), "the requested KYC applicant type and level are not supported by the configured provider");
         KycProvider provider = providers.get(normalize(properties.getKyc().getProvider()));
-        if (provider == null) {
-            throw new IllegalArgumentException("KYC provider is not configured: " + properties.getKyc().getProvider());
-        }
+        Guards.requireNonNull(provider, "KYC provider is not configured: " + properties.getKyc().getProvider());
         return provider.start(userId, request, documents);
     }
 
     public Optional<KycProviderResult> verifyCallback(String providerCode, Map<String, String> headers, byte[] body) {
         KycProvider provider = providers.get(normalize(providerCode));
-        if (provider == null) throw new IllegalArgumentException("KYC provider is not configured: " + providerCode);
+        Guards.requireNonNull(provider, "KYC provider is not configured: " + providerCode);
         return provider.verifyCallback(headers, body);
     }
 
@@ -57,7 +49,7 @@ public class KycProviderRegistry {
                     case "SELF" -> true;
                     case "SUMSUB" -> {
                         String level = properties.getKyc().getSumsub().getLevelNames().get(option.applicantType() + "_" + option.kycLevel());
-                        yield level != null && !level.isBlank();
+                        yield Guards.hasText(level);
                     }
                     case "VERIFF" -> "INDIVIDUAL".equals(option.applicantType())
                             && properties.getKyc().getVeriff().getKycLevel().equals(option.kycLevel());
@@ -66,9 +58,9 @@ public class KycProviderRegistry {
     }
 
     public KycProviderSession refreshSession(KycProfile profile, String redirectUrl) {
-        if (simulationEnabled()) throw new IllegalStateException("KYC simulation does not issue provider tokens");
+        Guards.rejectStateIf(simulationEnabled(), "KYC simulation does not issue provider tokens");
         KycProvider provider = providers.get(normalize(profile.provider()));
-        if (provider == null) throw new IllegalArgumentException("KYC provider is not configured: " + profile.provider());
+        Guards.requireNonNull(provider, "KYC provider is not configured: " + profile.provider());
         return provider.refreshSession(profile, redirectUrl);
     }
 
@@ -80,7 +72,7 @@ public class KycProviderRegistry {
     }
 
     public KycProviderSession simulationSession(long userId) {
-        if (!simulationEnabled()) throw new IllegalStateException("KYC simulation is disabled");
+        Guards.rejectStateIf(!simulationEnabled(), "KYC simulation is disabled");
         return new KycProviderSession(selectedProvider(), "SIM-" + selectedProvider() + "-" + userId,
                 null, null, "PENDING", true);
     }

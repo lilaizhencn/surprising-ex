@@ -1,5 +1,6 @@
 package com.surprising.account.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
 
@@ -7,14 +8,12 @@ import com.surprising.account.provider.model.AccountHistoryPageQuery;
 public final class AccountHistoryRequestBinding {
     private AccountHistoryRequestBinding() {}
     public static void userId(Long value) {
-        if (value == null || value <= 0L) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(value == null || value <= 0L, "userId must be positive");
     }
     public static AccountHistoryPageQuery page(int limit, String cursor, String sort) {
-        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1, 1000]");
-        String token = sort == null || sort.isBlank() ? "createdAt.desc" : sort.trim();
-        if (!token.equals("createdAt.asc") && !token.equals("createdAt.desc")) {
-            throw new IllegalArgumentException("unsupported sort: " + sort);
-        }
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
+        String token = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
+        Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), "unsupported sort: " + sort);
         try {
             return new AccountHistoryPageQuery(limit,
                     AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
@@ -24,7 +23,7 @@ public final class AccountHistoryRequestBinding {
     }
 
     public static String optionalAsset(String asset) {
-        return asset == null || asset.isBlank() ? null : normalizeAsset(asset);
+        return Guards.isBlank(asset) ? null : normalizeAsset(asset);
     }
 
     private static final java.util.regex.Pattern REF_PATTERN = java.util.regex.Pattern.compile("[A-Z0-9_:-]{2,80}");
@@ -38,24 +37,20 @@ public final class AccountHistoryRequestBinding {
     }
 
     private static String optionalIdentifier(String value, String fieldName) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return null;
         }
         String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!REF_PATTERN.matcher(normalized).matches()) {
-            throw new IllegalArgumentException("invalid " + fieldName + ": " + value);
-        }
+        Guards.rejectIf(!REF_PATTERN.matcher(normalized).matches(), "invalid " + fieldName + ": " + value);
         return normalized;
     }
 
     public static String optionalReferenceId(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return null;
         }
         String normalized = value.trim();
-        if (normalized.length() > 200) {
-            throw new IllegalArgumentException("referenceId is too long");
-        }
+        Guards.rejectIf(normalized.length() > 200, "referenceId is too long");
         return normalized;
     }
 

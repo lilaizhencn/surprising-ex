@@ -11,9 +11,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.gateway.provider.model.ProductTransferCommand;
-import com.surprising.gateway.provider.model.ProductTransferResult;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
 import com.surprising.gateway.provider.service.ProductTransferService;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.product.GatewayProductServices;
@@ -28,7 +28,7 @@ import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeServic
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderStatus;
+import com.surprising.trading.api.model.TradingApiModels.OrderStatus;
 import com.surprising.trading.order.service.OrderService;
 import java.time.Instant;
 import java.util.List;
@@ -50,7 +50,7 @@ class TelegramFinancialHandlersTest {
         when(auth.resolveUserId(USER)).thenReturn(42L);
         when(wallet.createAddress(42L, "TRON", 1L)).thenThrow(new IllegalStateException("custody down"));
 
-        new TelegramDepositHandler(wallet, auth, qr, bot).handleGetAddress(99L, 7L, USER, "TRON");
+        new TelegramDepositHandler(wallet, auth, qr, bot, null).handleGetAddress(99L, 7L, USER, "TRON");
 
         verify(qr, never()).generateQrCodePng(anyString(), eq(300), eq(300));
         verify(bot, never()).sendPhoto(anyLong(), any(), anyString(), anyString(), any());
@@ -104,7 +104,7 @@ class TelegramFinancialHandlersTest {
                 TelegramSessionState.Step.IDLE,
                 Map.of("symbol", "BTC-USDT", "side", "BUY", "quantity", "0.5"),
                 Instant.now().plusSeconds(60));
-        new TelegramTradeHandler(products, auth, sessions, security, bot, new TelegramBotProperties())
+        new TelegramTradeHandler(products, auth, sessions, security, bot, new TelegramBotProperties(), null)
                 .executeTrade(99L, 7L, USER, state);
 
         verify(bot).editMessageText(eq(99L), eq(7L), contains("INSUFFICIENT_AVAILABLE_BALANCE"), any());

@@ -3,28 +3,26 @@ package com.surprising.aeron.service.core;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.*;
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreAlgoOrderState;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.model.CoreOrderStatus;
-import com.surprising.aeron.model.CoreRiskState;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
-import com.surprising.aeron.protocol.CoreAlgoOrderView;
-import com.surprising.aeron.protocol.CoreMarginMode;
+
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -215,10 +213,10 @@ class CoreAlgoLaneQueryTest {
                 201L, order(201, 7, 10, 4, CoreOrderStatus.OPEN));
         // 用户 1 的账户，保留订单 103 的十单位保证金冻结。
         var first = new UserAccountSnapshot(LINE, 1, 0, Map.of("USDT", new AssetBalance("USDT", 990, 10)),
-                Map.of(103L, new OrderFundsReservation.Snapshot(103, "1", ReservationKind.DERIVATIVE_MARGIN, "USDT", 10, 0, 0, 5)), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(103L, new OrderFundsReservation.Snapshot(103, "1", ReservationKind.DERIVATIVE_MARGIN, "USDT", 10, 0, 0, 5)), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 用户 7 的账户，保留订单 201 的六十单位保证金冻结。
         var second = new UserAccountSnapshot(LINE, 7, 0, Map.of("USDT", new AssetBalance("USDT", 940, 60)),
-                Map.of(201L, new OrderFundsReservation.Snapshot(201, "1", ReservationKind.DERIVATIVE_MARGIN, "USDT", 60, 0, 0, 10)), Map.of(), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(201L, new OrderFundsReservation.Snapshot(201, "1", ReservationKind.DERIVATIVE_MARGIN, "USDT", 60, 0, 0, 10)), Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         // 每父单9,000个扫描项均在单单上限内；两个Lane合起来超过全局16,384扫描项。
         var firstChildren = oversized ? Collections.nCopies(9000, 102L) : List.of(102L, 103L, 104L);
         // 父单 502 的子单引用；超限分支重复订单 201，用来增加扫描项。

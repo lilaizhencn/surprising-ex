@@ -3,7 +3,7 @@ package com.surprising.aeron.client;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.WireMessageKind;
+import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
 import io.aeron.driver.MediaDriver;
@@ -278,7 +278,7 @@ public final class AeronClientPool implements AutoCloseable {
     public CoreResponse lifecycleOpenOrders(long userId, String instrumentId, int limit) {
         return lifecycleControlQuery(CoreMessageType.USER_OPEN_ORDERS_QUERY, UUID.randomUUID(), userId,
                 com.surprising.aeron.protocol.CoreStateQueryCodec.encodeOpenOrdersQuery(
-                        new com.surprising.aeron.protocol.CoreOpenOrdersQuery(instrumentId, 0L, limit)));
+                        new com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenOrdersQuery(instrumentId, 0L, limit)));
     }
 
     private CompletableFuture<CoreResponse> enqueueQuery(

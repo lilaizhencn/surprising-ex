@@ -1,6 +1,6 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.price.api.model.MarkPriceEvent;
+import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import com.surprising.product.api.ProductLine;
 import java.time.Clock;
 import java.time.Duration;

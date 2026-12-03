@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode;
 
 /** 查杠杆时复用的可变探针，模拟正式杠杆键的哈希与字段比较。只在所属执行线程查找，不作为映射中的持久键。 */
 public final class LeverageLookup {

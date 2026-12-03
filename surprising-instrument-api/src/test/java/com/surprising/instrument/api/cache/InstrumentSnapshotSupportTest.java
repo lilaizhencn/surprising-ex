@@ -2,15 +2,10 @@ package com.surprising.instrument.api.cache;
 
 import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 
-import com.surprising.instrument.api.model.ContractSettlementMethod;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.InstrumentEvent;
-import com.surprising.instrument.api.model.InstrumentEventType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
-import com.surprising.instrument.api.model.OptionExerciseStyle;
-import com.surprising.instrument.api.model.OptionType;
+
 import com.surprising.product.api.ProductLine;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -62,7 +57,7 @@ class InstrumentSnapshotSupportTest {
                 getClass().getClassLoader(), new Class<?>[]{com.surprising.instrument.api.client.InstrumentRpcApi.class},
                 (proxy, method, args) -> {
                     if (!method.getName().equals("snapshot")) throw new UnsupportedOperationException();
-                    return new com.surprising.instrument.api.model.InstrumentSnapshotResponse(ProductLine.OPTION,
+                    return new com.surprising.instrument.api.model.InstrumentApiModels.InstrumentSnapshotResponse(ProductLine.OPTION,
                             0L, List.of(), java.util.Map.of());
                 });
         var cache = new InstrumentSnapshotCache();

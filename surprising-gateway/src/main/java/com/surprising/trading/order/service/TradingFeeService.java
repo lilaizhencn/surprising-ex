@@ -1,18 +1,16 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.model.EffectiveTradingFeeResponse;
-import com.surprising.trading.api.model.FeeScheduleQueryResponse;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleStatus;
-import com.surprising.trading.api.model.FeeScheduleUpsertRequest;
-import com.surprising.trading.api.model.FeeScheduleSnapshotResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.ProductLineConfiguration;
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.InstrumentRule;
-import com.surprising.trading.order.model.OrderFeeSnapshot;
-import com.surprising.trading.order.model.FeeSchedulePageQuery;
+import com.surprising.trading.order.model.OrderDomainModels.*;
+
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import java.time.Instant;
 import java.util.List;
@@ -54,9 +52,7 @@ public class TradingFeeService {
                                                     String instrumentId,
                                                     long instrumentChangeId,
                                                     ProductLine productLine) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalizedSymbol = instrumentId;
         long resolvedVersion = instrumentChangeId > 0 ? instrumentChangeId : currentVersion(normalizedSymbol);
         Instant now = Instant.now();
@@ -64,9 +60,7 @@ public class TradingFeeService {
                 ? java.util.Optional.<OrderFeeSnapshot>empty()
                 : feeSnapshotLookup.lookup(productLine, userId, normalizedSymbol, resolvedVersion, now))
                 .orElseThrow(() -> new IllegalStateException("fee schedule unavailable"));
-        if (productLine != null && snapshot.productLine() != productLine) {
-            throw new IllegalStateException("fee schedule unavailable for productLine: " + productLine);
-        }
+        Guards.rejectStateIf(productLine != null && snapshot.productLine() != productLine, "fee schedule unavailable for productLine: " + productLine);
         return new EffectiveTradingFeeResponse(userId, snapshot.productLine(), normalizedSymbol, resolvedVersion,
                 snapshot.makerFeeRatePpm(), snapshot.takerFeeRatePpm(), snapshot.source(), now);
     }
@@ -75,23 +69,19 @@ public class TradingFeeService {
         validateSchedulePolicy(request);
         requireCurrentProductLine(request.productLine());
         long feeScheduleId = request.feeScheduleId();
-        if (feeScheduleId <= 0) {
-            throw new IllegalArgumentException("feeScheduleId must be positive");
-        }
+        Guards.rejectIf(feeScheduleId <= 0, "feeScheduleId must be positive");
         Instant now = Instant.now();
         FeeScheduleResponse previous = feeScheduleSnapshotCache == null ? null
                 : feeScheduleSnapshotCache.find(request.productLine(), feeScheduleId).orElse(null);
         FeeScheduleResponse response = new FeeScheduleResponse(feeScheduleId, request.productLine(), request.userId(),
                 request.instrumentId(), request.makerFeeRatePpm(), request.takerFeeRatePpm(),
-                request.sourceType() == null ? com.surprising.trading.api.model.FeeScheduleSourceType.USER_OVERRIDE
+                request.sourceType() == null ? com.surprising.trading.api.model.TradingApiModels.FeeScheduleSourceType.USER_OVERRIDE
                         : request.sourceType(),
                 request.tierCode(), request.reason(),
                 request.status() == null ? FeeScheduleStatus.ACTIVE : request.status(),
                 request.effectiveTime() == null ? now : request.effectiveTime(), request.expireTime(),
                 previous == null || previous.createdAt() == null ? now : previous.createdAt(), now);
-        if (eventPublisher == null) {
-            throw new IllegalStateException("费率事件发布器未配置");
-        }
+        Guards.rejectStateIf(eventPublisher == null, "费率事件发布器未配置");
         eventPublisher.publish(response);
         coreImporter.importPolicy(response);
         return response;
@@ -102,15 +92,11 @@ public class TradingFeeService {
     }
 
     public FeeScheduleResponse disableSchedule(long feeScheduleId, ProductLine productLine) {
-        if (feeScheduleId <= 0) {
-            throw new IllegalArgumentException("feeScheduleId must be positive");
-        }
+        Guards.rejectIf(feeScheduleId <= 0, "feeScheduleId must be positive");
         requireCurrentProductLine(productLine);
         FeeScheduleResponse current = feeScheduleSnapshotCache == null ? null
                 : feeScheduleSnapshotCache.find(productLine, feeScheduleId).orElse(null);
-        if (current == null) {
-            throw new IllegalStateException("fee schedule not found in JVM snapshot: " + feeScheduleId);
-        }
+        Guards.rejectStateIf(current == null, "fee schedule not found in JVM snapshot: " + feeScheduleId);
         if (current.status() == FeeScheduleStatus.DISABLED) {
             return current;
         }
@@ -118,9 +104,7 @@ public class TradingFeeService {
                 current.userId(), current.instrumentId(), current.makerFeeRatePpm(), current.takerFeeRatePpm(),
                 current.sourceType(), current.tierCode(), current.reason(), FeeScheduleStatus.DISABLED,
                 current.effectiveTime(), current.expireTime(), current.createdAt(), Instant.now());
-        if (eventPublisher == null) {
-            throw new IllegalStateException("费率事件发布器未配置");
-        }
+        Guards.rejectStateIf(eventPublisher == null, "费率事件发布器未配置");
         eventPublisher.publish(response);
         coreImporter.importPolicy(response);
         return response;
@@ -128,13 +112,9 @@ public class TradingFeeService {
 
     /** 唯一内部 RPC 的启动快照查询；其他模块不直接读取费率表。 */
     public FeeScheduleSnapshotResponse snapshot(ProductLine productLine) {
-        if (productLine == null) {
-            throw new IllegalArgumentException("productLine is required");
-        }
+        Guards.requireNonNull(productLine, "productLine is required");
         requireCurrentProductLine(productLine);
-        if (feeScheduleSnapshotCache == null || !feeScheduleSnapshotCache.initialized(productLine)) {
-            throw new IllegalStateException("费率 JVM 快照尚未初始化: " + productLine);
-        }
+        Guards.rejectStateIf(feeScheduleSnapshotCache == null || !feeScheduleSnapshotCache.initialized(productLine), "费率 JVM 快照尚未初始化: " + productLine);
         List<FeeScheduleResponse> schedules = feeScheduleSnapshotCache.schedules(productLine);
         long sequence = schedules.stream().mapToLong(FeeScheduleResponse::feeScheduleId).max().orElse(0L);
         return new FeeScheduleSnapshotResponse(productLine, sequence,
@@ -148,14 +128,10 @@ public class TradingFeeService {
     }
 
     private void validateSchedulePolicy(FeeScheduleUpsertRequest request) {
-        if (request.makerFeeRatePpm() > request.takerFeeRatePpm()) {
-            throw new IllegalArgumentException("makerFeeRatePpm cannot exceed takerFeeRatePpm");
-        }
+        Guards.rejectIf(request.makerFeeRatePpm() > request.takerFeeRatePpm(), "makerFeeRatePpm cannot exceed takerFeeRatePpm");
         Instant effectiveTime = request.effectiveTime();
         Instant expireTime = request.expireTime();
-        if (effectiveTime != null && expireTime != null && !expireTime.isAfter(effectiveTime)) {
-            throw new IllegalArgumentException("expireTime must be after effectiveTime");
-        }
+        Guards.rejectIf(effectiveTime != null && expireTime != null && !expireTime.isAfter(effectiveTime), "expireTime must be after effectiveTime");
     }
 
     private long currentVersion(String instrumentId) {
@@ -165,9 +141,7 @@ public class TradingFeeService {
     }
 
     private void requireCurrentProductLine(ProductLine requested) {
-        if (properties == null || properties.getKafka() == null) {
-            throw new IllegalStateException("交易费率服务未配置产品线");
-        }
+        Guards.rejectStateIf(properties == null || properties.getKafka() == null, "交易费率服务未配置产品线");
         ProductLineConfiguration.requireSame(properties.getProductLine(), requested, "trading fee");
     }
 

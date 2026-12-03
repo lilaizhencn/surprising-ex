@@ -1,22 +1,21 @@
 package com.surprising.websocket.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.provider.session.ClientConnection;
 
 import com.surprising.websocket.provider.model.ChannelMetric;
-import com.surprising.websocket.provider.model.DepthUpdate;
 import com.surprising.websocket.provider.model.WebSocketAdminMetrics;
 
-import com.surprising.aeron.protocol.CoreOrderBookView;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView;
 import com.surprising.websocket.api.model.SubscriptionTopic;
-import com.surprising.websocket.api.model.WsChannel;
-import com.surprising.websocket.api.model.WsServerMessage;
+import com.surprising.websocket.api.model.WsApiModels.*;
+
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,9 +66,7 @@ public class SubscriptionRegistry {
 
     public ClientConnection connection(String sessionId) {
         ClientConnection connection = sessions.get(sessionId);
-        if (connection == null) {
-            throw new IllegalStateException("websocket session is not registered: " + sessionId);
-        }
+        Guards.rejectStateIf(connection == null, "websocket session is not registered: " + sessionId);
         return connection;
     }
 
@@ -103,13 +100,10 @@ public class SubscriptionRegistry {
 
     public void subscribe(ClientConnection connection, SubscriptionTopic topic) {
         synchronized (connection) {
-            if (sessions.get(connection.id()) != connection)
-                throw new IllegalStateException("websocket session is not registered");
+            Guards.rejectStateIf(sessions.get(connection.id()) != connection, "websocket session is not registered");
             Set<SubscriptionTopic> topics = sessionTopics.get(connection.id());
             if (topics.contains(topic)) return;
-            if (topics.size() >= properties.getSession().getMaxSubscriptions())
-                throw new IllegalStateException("maximum websocket subscriptions exceeded");
-            // Install the local recipient first: a synchronous first Core baseline must not be lost.
+            Guards.rejectStateIf(topics.size() >= properties.getSession().getMaxSubscriptions(), "maximum websocket subscriptions exceeded");// Install the local recipient first: a synchronous first Core baseline must not be lost.
             topics.add(topic);
             subscribers.computeIfAbsent(topic, ignored -> ConcurrentHashMap.newKeySet()).add(connection);
             depthFanout.registerTopic(topic);
@@ -203,7 +197,7 @@ public class SubscriptionRegistry {
 
     /** 将同一批次的事件一次性投递到每个连接的有界环形队列。 */
     public void publishBatch(SubscriptionTopic topic, List<?> payloads, Instant eventTime) {
-        if (payloads == null || payloads.isEmpty()) {
+        if (Guards.isEmpty(payloads)) {
             return;
         }
         fanoutBatches.increment();
@@ -218,7 +212,7 @@ public class SubscriptionRegistry {
 
     public void publishUserSnapshot(com.surprising.product.api.ProductLine product, long userId, Object payload) {
         Set<ClientConnection> candidates = userConnections.get(userId);
-        if (candidates == null || candidates.isEmpty()) return;
+        if (Guards.isEmpty(candidates)) return;
         String encoded = null;
         for (ClientConnection connection : candidates) {
             Set<SubscriptionTopic> topics = sessionTopics.get(connection.id());
@@ -363,7 +357,7 @@ public class SubscriptionRegistry {
 
     private void sendEncoded(SubscriptionTopic subscription, String singleMessage, List<String> messages) {
         Set<ClientConnection> connections = subscribers.get(subscription);
-        if (connections == null || connections.isEmpty()) return;
+        if (Guards.isEmpty(connections)) return;
         List<io.netty.buffer.ByteBuf> frames = null;
         List<String> batchView = null;
         try {
@@ -413,7 +407,6 @@ public class SubscriptionRegistry {
         private int topicCount;
         private int subscriberCount;
     }
-
 
     public WebSocketAdminMetrics metrics(String adminUserId, String adminUsername) {
         return new WebSocketAdminMetrics(java.time.Instant.now(), adminUserId, adminUsername,

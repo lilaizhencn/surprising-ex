@@ -1,11 +1,13 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.candlestick.api.model.TradeEvent;
-import com.surprising.candlestick.api.model.TradeSide;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+
 import com.surprising.candlestick.provider.aggregation.CandleKey;
+import com.surprising.gateway.provider.support.PublicTradeDecimals;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
-import com.surprising.trading.api.model.PublicTradeEvent;
+import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
@@ -17,8 +19,6 @@ import org.springframework.stereotype.Service;
  */
 @Service("candlestickPublicTradeEventMapper")
 public class PublicTradeEventMapper {
-
-    private static final int DISPLAY_SCALE = 18;
 
     private final InstrumentSnapshotCache snapshotCache;
     private final com.surprising.product.api.ProductLine productLine;
@@ -45,45 +45,29 @@ public class PublicTradeEventMapper {
     }
 
     public TradeEvent toTradeEvent(PublicTradeEvent publicTrade) {
-        if (publicTrade == null) {
-            throw new IllegalArgumentException("public trade is required");
-        }
+        PublicTradeDecimals.validate(publicTrade);
         String instrumentId = CandleKey.normalizeSymbol(publicTrade.instrumentId());
-        if (publicTrade.tradeId() == null || publicTrade.tradeId().isBlank()) {
-            throw new IllegalArgumentException("public trade id is required");
-        }
-        if (publicTrade.sequence() < 0) {
-            throw new IllegalArgumentException("public trade sequence must be non-negative");
-        }
-        if (publicTrade.priceTicks() <= 0 || publicTrade.quantitySteps() <= 0) {
-            throw new IllegalArgumentException("public trade price and quantity must be positive");
-        }
-        if (publicTrade.eventTime() == null) {
-            throw new IllegalArgumentException("public trade eventTime is required");
-        }
 
         InstrumentScale scale = scales.computeIfAbsent(instrumentId, this::loadScale);
-        BigDecimal price = toDecimal(publicTrade.priceTicks(), scale.priceTickUnits(), scale.quoteScaleUnits());
+        BigDecimal price = PublicTradeDecimals.toDecimal(publicTrade.priceTicks(), scale.priceTickUnits(), scale.quoteScaleUnits());
         BigDecimal quantity;
         if (productLine == com.surprising.product.api.ProductLine.LINEAR_PERPETUAL
                 || productLine == com.surprising.product.api.ProductLine.LINEAR_DELIVERY) {
-            quantity = toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
+            quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
         } else if (productLine == com.surprising.product.api.ProductLine.INVERSE_PERPETUAL
                 || productLine == com.surprising.product.api.ProductLine.INVERSE_DELIVERY) {
-            if (scale.notionalMultiplierUnits() <= 0) {
-                throw new IllegalArgumentException("inverse contract quote face must be positive");
-            }
+            Guards.rejectIf(scale.notionalMultiplierUnits() <= 0, "inverse contract quote face must be positive");
             // Quote face / actual quote price gives executed base volume. Quote asset
             // scale cancels; quantityStepUnits is not the inverse contract face.
             quantity = BigDecimal.valueOf(publicTrade.quantitySteps())
                     .multiply(BigDecimal.valueOf(scale.notionalMultiplierUnits()))
                     .divide(BigDecimal.valueOf(publicTrade.priceTicks())
-                            .multiply(BigDecimal.valueOf(scale.priceTickUnits())), DISPLAY_SCALE, RoundingMode.HALF_UP)
+                            .multiply(BigDecimal.valueOf(scale.priceTickUnits())), PublicTradeDecimals.DISPLAY_SCALE, RoundingMode.HALF_UP)
                     .stripTrailingZeros();
         } else if (scale.quantityStepUnits() > 0) {
-            quantity = toDecimal(publicTrade.quantitySteps(), scale.quantityStepUnits(), scale.baseScaleUnits());
+            quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.quantityStepUnits(), scale.baseScaleUnits());
         } else {
-            quantity = toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
+            quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
         }
         return new TradeEvent(
                 instrumentId,
@@ -98,9 +82,7 @@ public class PublicTradeEventMapper {
     }
 
     private InstrumentScale loadScale(String instrumentId) {
-        if (snapshotCache == null || !snapshotCache.initialized(productLine)) {
-            throw new IllegalStateException("K 线合约 JVM 快照尚未就绪");
-        }
+        Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "K 线合约 JVM 快照尚未就绪");
         var instrument = snapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId))
                 .orElseThrow(() -> new IllegalArgumentException("committed trade encoding unavailable: " + instrumentId));
         long baseScaleUnits = snapshotCache.scale(productLine, instrument.baseAsset())
@@ -111,18 +93,8 @@ public class PublicTradeEventMapper {
                 instrument.contractMultiplierPpm(), instrument.notionalMultiplierUnits(), baseScaleUnits, quoteScaleUnits);
     }
 
-    private BigDecimal toDecimal(long steps, long unitSize, long scaleUnits) {
-        if (unitSize <= 0 || scaleUnits <= 0) {
-            throw new IllegalArgumentException("instrument scale values must be positive");
-        }
-        return BigDecimal.valueOf(steps)
-                .multiply(BigDecimal.valueOf(unitSize))
-                .divide(BigDecimal.valueOf(scaleUnits), DISPLAY_SCALE, RoundingMode.HALF_UP)
-                .stripTrailingZeros();
-    }
-
     private TradeSide side(String takerSide) {
-        if (takerSide == null || takerSide.isBlank()) {
+        if (Guards.isBlank(takerSide)) {
             return TradeSide.UNKNOWN;
         }
         try {

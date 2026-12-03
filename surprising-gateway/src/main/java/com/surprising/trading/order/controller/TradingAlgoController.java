@@ -1,14 +1,10 @@
 package com.surprising.trading.order.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.AlgoOrderBatchResponse;
-import com.surprising.trading.api.model.AlgoOrderQueryResponse;
-import com.surprising.trading.api.model.AlgoOrderResponse;
-import com.surprising.trading.api.model.AlgoOrderSubmissionResponse;
-import com.surprising.trading.api.model.CancelAlgoOrderRequest;
-import com.surprising.trading.api.model.CancelOpenAlgoOrdersRequest;
-import com.surprising.trading.api.model.PlaceAlgoOrderRequest;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.order.service.AlgoOrderService;
 import java.util.NoSuchElementException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,9 +71,9 @@ public class TradingAlgoController {
             @RequestParam(value = "limit", defaultValue = "100") int limit) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
-            if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+            Guards.rejectIf(userId <= 0, "userId must be positive");
             if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1, 1000]");
-            instrumentId = instrumentId == null || instrumentId.isBlank() ? null : instrumentId;
+            instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId;
             if (instrumentId != null) InstrumentIds.parse(instrumentId);
             return algoOrderService.openOrders(userId, instrumentId, limit);
         } catch (IllegalArgumentException ex) {
@@ -93,8 +89,8 @@ public class TradingAlgoController {
             @RequestParam("clientAlgoOrderId") String clientAlgoOrderId) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
-            if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
-            if (clientAlgoOrderId == null || clientAlgoOrderId.isBlank() || clientAlgoOrderId.trim().length() > 64) {
+            Guards.rejectIf(userId <= 0, "userId must be positive");
+            if (Guards.isBlank(clientAlgoOrderId) || clientAlgoOrderId.trim().length() > 64) {
                 throw new IllegalArgumentException("clientAlgoOrderId is required and must be at most 64 characters");
             }
             var result = algoOrderService.submission(userId, clientAlgoOrderId.trim());
@@ -115,7 +111,7 @@ public class TradingAlgoController {
             @PathVariable("algoOrderId") long algoOrderId) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
-            if (algoOrderId <= 0) throw new IllegalArgumentException("algoOrderId must be positive");
+            Guards.rejectIf(algoOrderId <= 0, "algoOrderId must be positive");
             if (userId <= 0) throw new IllegalArgumentException("invalid algo owner");
             return algoOrderService.get(userId, algoOrderId);
         } catch (NoSuchElementException missing) {

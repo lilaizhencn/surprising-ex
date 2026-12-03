@@ -1,9 +1,12 @@
 package com.surprising.account.provider.controller;
 
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.account.api.model.*;
 
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
 /** 实时账户HTTP/本地入口格式绑定；不读取账户或决定资金操作。 */
 public final class AccountInputBinding {
     private AccountInputBinding() { }
@@ -11,47 +14,37 @@ public final class AccountInputBinding {
     private static final java.util.regex.Pattern ASSET_PATTERN = java.util.regex.Pattern.compile("[A-Z0-9]{2,20}");
 
     public static String asset(String asset) {
-        if (asset == null || asset.isBlank()) {
-            throw new IllegalArgumentException("asset is required");
-        }
+        Guards.requireNonBlank(asset, "asset is required");
         String value = asset.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!ASSET_PATTERN.matcher(value).matches()) {
-            throw new IllegalArgumentException("invalid asset: " + asset);
-        }
+        Guards.rejectIf(!ASSET_PATTERN.matcher(value).matches(), "invalid asset: " + asset);
         return value;
     }
 
     public static String instrument(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 
     public static MarginMode marginMode(String value) {
-        return value == null || value.isBlank() ? MarginMode.CROSS
+        return Guards.isBlank(value) ? MarginMode.CROSS
                 : MarginMode.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
     }
 
     public static PositionSide positionSide(String value) {
-        return value == null || value.isBlank()
+        return Guards.isBlank(value)
                 ? PositionSide.NET
                 : PositionSide.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
     }
 
     private static String reference(String value) {
-        if (value == null || value.isBlank() || value.length() > 128) {
-            throw new IllegalArgumentException("referenceId is required and must be <= 128 characters");
-        }
+        Guards.rejectIf(Guards.isBlank(value) || value.length() > 128, "referenceId is required and must be <= 128 characters");
         return value.trim();
     }
 
     private static void request(Object request) {
-        if (request == null) throw new IllegalArgumentException("request is required");
+        Guards.requireNonNull(request, "request is required");
     }
 
     public static BalanceAdjustmentRequest adjustment(BalanceAdjustmentRequest value) {
@@ -79,6 +72,6 @@ public final class AccountInputBinding {
     }
 
     public static PositionSide optionalPositionSide(String value) {
-        return value == null || value.isBlank() ? null : positionSide(value);
+        return Guards.isBlank(value) ? null : positionSide(value);
     }
 }

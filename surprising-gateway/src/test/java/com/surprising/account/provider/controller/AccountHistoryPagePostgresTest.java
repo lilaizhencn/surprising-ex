@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.surprising.account.api.model.AccountType;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.account.provider.repository.*;
 import com.surprising.account.provider.service.*;

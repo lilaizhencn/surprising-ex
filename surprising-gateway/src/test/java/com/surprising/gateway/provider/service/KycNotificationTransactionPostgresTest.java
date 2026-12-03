@@ -1,10 +1,7 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.gateway.provider.auth.model.KycProviderResult;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-
-import com.surprising.gateway.provider.auth.model.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,7 +14,7 @@ import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
-import com.surprising.gateway.provider.auth.model.KycUpdateRequest;
+
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.client.KycProvider;
 import com.surprising.gateway.provider.auth.client.KycProviderRegistry;
@@ -77,7 +74,7 @@ class KycNotificationTransactionPostgresTest {
             if (!statement.isBlank()) jdbc.execute(statement);
         }
         profiles = new ComplianceKycRepository(jdbc);
-        profiles.submit(42, new com.surprising.gateway.provider.auth.model.KycSubmissionRequest("INDIVIDUAL", "STANDARD", "SG", "PASSPORT", "SUMSUB", "session-42", null, "PENDING", List.of()), "[]", Instant.now().minusSeconds(1));
+        profiles.submit(42, new com.surprising.gateway.provider.auth.model.AuthModels.KycSubmissionRequest("INDIVIDUAL", "STANDARD", "SG", "PASSPORT", "SUMSUB", "session-42", null, "PENDING", List.of()), "[]", Instant.now().minusSeconds(1));
         notifications = new SecurityNotificationService(new SecurityEmailNotificationRepository(jdbc),
                 (recipient, subject, body) -> delivered.add(subject));
         var users = mock(AuthPersistenceService.class);

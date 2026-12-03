@@ -2,8 +2,10 @@ package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.AccountCommandService;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -30,7 +32,7 @@ class AccountControlTaskResultTest {
         var position = new CorePositionState("1", "USDT", CoreMarginMode.ISOLATED, CorePositionSide.NET,
                 10, 100, 1000, 0, 100);
         var user = new UserAccountSnapshot(product, 7, 1, Map.of("USDT", new AssetBalance("USDT", 900, 100)),
-                Map.of(), Map.of("1", position), com.surprising.aeron.protocol.CorePositionMode.ONE_WAY);
+                Map.of(), Map.of("1", position), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY);
         var initial = new TradingCoreState(product, 1, Map.of(7L, user), Map.of(), Map.of("1", instrument),
                 CoreRiskState.empty(), CoreTreasuryState.empty(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
         var ids = new IdIndex();

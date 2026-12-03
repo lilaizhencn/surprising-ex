@@ -1,6 +1,6 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.account.api.model.BalanceAdjustmentRequest;
+import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRequest;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;

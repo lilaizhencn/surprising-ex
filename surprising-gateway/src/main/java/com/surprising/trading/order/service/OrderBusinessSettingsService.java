@@ -1,9 +1,10 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.order.model.OrderBusinessSettings;
+import com.surprising.trading.order.model.OrderDomainModels.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.OrderSettingsSnapshot;
+
 import com.surprising.trading.order.repository.OrderBusinessSettingsRepository;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
@@ -34,9 +35,9 @@ public class OrderBusinessSettingsService {
     }
 
     public OrderSettingsSnapshot current(ProductLine requested) {
-        if (requested != line) throw new IllegalArgumentException("order settings product line mismatch");
+        Guards.rejectIf(requested != line, "order settings product line mismatch");
         var snapshot = current.get();
-        if (snapshot == null) throw new IllegalStateException("order settings not initialized");
+        Guards.rejectStateIf(snapshot == null, "order settings not initialized");
         return snapshot;
     }
 
@@ -53,7 +54,7 @@ public class OrderBusinessSettingsService {
 
     public void reload() {
         var value = settings.find(line);
-        if (value == null) throw new IllegalStateException("order settings missing");
+        Guards.rejectStateIf(value == null, "order settings missing");
         installIfNewer(value);
     }
 

@@ -1,6 +1,6 @@
 package com.surprising.price.index.service;
 
-import com.surprising.instrument.api.model.InstrumentEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.price.index.client.ExternalSpotWebSocketManager;
 import com.surprising.price.index.config.IndexPriceProperties;
 import java.util.List;

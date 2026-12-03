@@ -1,11 +1,8 @@
 package com.surprising.aeron.benchmarks.workload;
 
-import com.surprising.aeron.protocol.CoreBookLevelView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderBookBootstrapPage;
-import com.surprising.aeron.protocol.CoreOrderBookBootstrapQuery;
-import com.surprising.aeron.protocol.CoreOrderBookQuery;
-import com.surprising.aeron.protocol.CoreOrderBookView;
+
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
 import java.util.ArrayList;
 

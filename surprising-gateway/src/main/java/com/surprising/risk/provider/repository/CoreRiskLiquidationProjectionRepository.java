@@ -1,16 +1,16 @@
 package com.surprising.risk.provider.repository;
 
+import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
-import com.surprising.risk.api.model.LiquidationCandidateResponse;
-import com.surprising.risk.api.model.LiquidationCandidateStatus;
+import com.surprising.realtime.api.exception.ReadViewUnavailableException;
+import com.surprising.risk.api.model.RiskApiModels.*;
+
 import com.surprising.risk.provider.config.RiskProperties;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.api.model.PositionSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.List;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.dao.DataAccessException;
-import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -24,10 +24,7 @@ public class CoreRiskLiquidationProjectionRepository {
         this.productLine = properties.getProductLine();
     }
 
-    public List<LiquidationCandidateResponse> find(LiquidationCandidateStatus status, int limit, Long afterId,
-                                                    boolean descending) {
-        String comparison = descending ? "<" : ">";
-        String direction = descending ? "DESC" : "ASC";
+    public List<LiquidationCandidateResponse> find(LiquidationCandidateStatus status, int limit, Long afterId, boolean descending) {
         String statuses = switch (status) {
             case NEW -> "('PLANNED')";
             case PROCESSING -> "('ORDERED','INSURANCE_REQUIRED','ADL_REQUIRED')";
@@ -35,20 +32,16 @@ public class CoreRiskLiquidationProjectionRepository {
             case CANCELED -> "('CANCELED')";
         };
         long cursor = afterId == null ? (descending ? Long.MAX_VALUE : 0L) : afterId;
+        String sql = "SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side, signed_quantity_steps, status, updated_at_epoch_ms "
+                + "FROM trading_liquidations WHERE product_line = ? AND status IN " + statuses
+                + " AND liquidation_id " + (descending ? "<" : ">") + " ? ORDER BY liquidation_id " + (descending ? "DESC" : "ASC") + " LIMIT ?";
         try {
-            return jdbcTemplate.query("""
-                SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side,
-                       signed_quantity_steps, status, updated_at_epoch_ms
-                  FROM trading_liquidations
-                 WHERE product_line = ? AND status IN """ + statuses + " AND liquidation_id " + comparison
-                        + " ? ORDER BY liquidation_id " + direction + " LIMIT ?", (rs, rowNum) -> new LiquidationCandidateResponse(
-                rs.getLong("liquidation_id"), null, rs.getLong("user_id"),
-                rs.getString("instrument_id"), MarginMode.valueOf(rs.getString("margin_mode")),
-                PositionSide.valueOf(rs.getString("position_side")),
-                productLine.accountTypeCode(), rs.getString("asset"), rs.getLong("signed_quantity_steps"),
-                null, null, null, null, mapStatus(rs.getString("status")),
-                Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))),
-                productLine.name(), cursor, limit);
+            return jdbcTemplate.query(sql, (rs, rowNum) -> new LiquidationCandidateResponse(
+                    rs.getLong("liquidation_id"), null, rs.getLong("user_id"), rs.getString("instrument_id"),
+                    MarginMode.valueOf(rs.getString("margin_mode")), PositionSide.valueOf(rs.getString("position_side")),
+                    productLine.accountTypeCode(), rs.getString("asset"), rs.getLong("signed_quantity_steps"),
+                    null, null, null, null, mapStatus(rs.getString("status")),
+                    Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))), productLine, cursor, limit);
         } catch (DataAccessException failure) {
             throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_UNAVAILABLE", failure);
         } catch (IllegalArgumentException invalid) {

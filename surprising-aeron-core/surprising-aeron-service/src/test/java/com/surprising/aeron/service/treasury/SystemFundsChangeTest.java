@@ -1,11 +1,9 @@
 package com.surprising.aeron.service.treasury;
 
 import com.surprising.aeron.service.settlement.TradeSettlementPosting;
-import com.surprising.aeron.protocol.CoreRiskLimitBracket;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
-import com.surprising.aeron.protocol.CoreInstrumentRiskLimits;
-
-import com.surprising.aeron.model.CoreRiskState;
+import com.surprising.aeron.model.CoreStateModels.CoreRiskState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.service.core.AccountBook;

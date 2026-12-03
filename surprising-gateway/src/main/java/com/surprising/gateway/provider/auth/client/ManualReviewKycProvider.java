@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.gateway.provider.auth.model.KycProviderSession;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 
-import com.surprising.gateway.provider.auth.model.KycDocument;
-import com.surprising.gateway.provider.auth.model.KycSubmissionRequest;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -13,9 +12,7 @@ public class ManualReviewKycProvider implements KycProvider {
 
     @Override
     public KycProviderSession start(long userId, KycSubmissionRequest request, List<KycDocument> documents) {
-        if (documents == null || documents.isEmpty()) {
-            throw new IllegalArgumentException("manual KYC review requires uploaded documents");
-        }
+        Guards.rejectIf(Guards.isEmpty(documents), "manual KYC review requires uploaded documents");
         return new KycProviderSession(code(), null, null, null, "PENDING", false);
     }
 }

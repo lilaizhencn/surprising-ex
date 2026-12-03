@@ -3,6 +3,7 @@ package com.surprising.gateway.provider.product;
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.client.SurprisingAeronClient;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.nio.file.Path;
 import java.time.Duration;

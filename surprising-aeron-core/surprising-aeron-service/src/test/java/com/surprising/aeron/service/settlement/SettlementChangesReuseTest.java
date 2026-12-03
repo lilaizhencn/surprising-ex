@@ -2,7 +2,7 @@ package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.core.AccountBook;
@@ -153,8 +153,8 @@ class SettlementChangesReuseTest {
             var instrument = CoreStateTestFixtures.runtimeInstrument();
             // 用于检查初值、原位更新和删除发布的持仓运行时值。
             var source = new Position(7, 0, 0,
-                    com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                    com.surprising.aeron.protocol.CorePositionSide.NET,
+                    com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                    com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                     instrument, 2, 100, 200, 0, 20);
             delta.putPosition(1, source);
             delta.preparePublication();

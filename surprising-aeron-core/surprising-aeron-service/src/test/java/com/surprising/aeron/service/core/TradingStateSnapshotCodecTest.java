@@ -1,14 +1,10 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.model.CoreMarkPriceState;
-import com.surprising.aeron.model.CoreRiskState;
-import com.surprising.aeron.model.RiskLaneProgress;
+import com.surprising.aeron.model.CoreStateModels.*;
+
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.ApplyMarkPriceCommand;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CoreTimeInForce;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.service.core.index.TriggerOrderIndex;
@@ -40,16 +36,16 @@ class TradingStateSnapshotCodecTest {
                 7, new BalanceAdjustmentCommand("USDT", 50_000));
         // 测试订单字段值，人工设置成交金额高低位并补提交元数据后作为构造输入。
         var mutableOrder = CoreStateTestFixtures.filledOrder(CoreStateTestFixtures.order(11, 7, 5, 10),
-                3, 7, 4, com.surprising.aeron.model.CoreOrderStatus.OPEN, 2);
+                3, 7, 4, com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN, 2);
         mutableOrder.executionValue(1, -1);
         var runtimeOrder = mutableOrder.snapshot().withCommitMetadata(100, 200);
         // 人工构造的不可变订单，含指定成交金额高低位。
         var order = new com.surprising.aeron.model.CoreOrderState(11, ProductLine.SPOT, 7,
                 "1", CoreOrderSide.BUY, 5, 10, 3, false,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 CoreOrderType.LIMIT, CoreTimeInForce.GTC, false, "", new java.util.UUID(0, 11),
                 0, 0, 4, runtimeOrder.executedValueHigh(), runtimeOrder.executedValueLow(),
-                100, 100, 200, com.surprising.aeron.model.CoreOrderStatus.OPEN, 2);
+                100, 100, 200, com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN, 2);
         // 当前待编码或直接测试构造契约的交易状态。
         var state = new TradingCoreState(empty.productLine(), 2, empty.users(), Map.of(11L, order),
                 empty.instruments(), empty.riskState(), empty.treasuryState(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
@@ -75,7 +71,7 @@ class TradingStateSnapshotCodecTest {
                 new BalanceAdjustmentCommand("USDT", 50_000));
         state = reducer.applyMarkPrice(state,
                 new ApplyMarkPriceCommand("6", 500, 1_000, 1_000, 1, 1_000));
-        state = reducer.placeOrder(state, 7, new PlaceOrderCommand(71, "6", CoreOrderSide.BUY, 500, 2, false, com.surprising.aeron.protocol.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CorePositionSide.NET, CoreOrderType.LIMIT, CoreTimeInForce.GTX, true, "option-client-71"));
+        state = reducer.placeOrder(state, 7, new PlaceOrderCommand(71, "6", CoreOrderSide.BUY, 500, 2, false, com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, CoreOrderType.LIMIT, CoreTimeInForce.GTX, true, "option-client-71"));
 
         // 当前格式往返解码后的交易状态。
         TradingCoreState restored = TradingStateSnapshotCodec.decode(

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
 import java.util.EnumMap;
@@ -29,7 +30,7 @@ public class GatewayProductsProperties {
 
     public void validate(ProductLine product) {
         Core core = coreFor(product);
-        if (core == null) throw new IllegalArgumentException("missing Gateway Core connection: " + product);
+        Guards.requireNonNull(core, "missing Gateway Core connection: " + product);
         core.validate();
     }
 
@@ -47,7 +48,7 @@ public class GatewayProductsProperties {
 
         void validate() {
             if ((hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(String::isBlank)
-                    || egressHostname == null || egressHostname.isBlank() || responseTimeout == null
+                    || Guards.isBlank(egressHostname) || responseTimeout == null
                     || responseTimeout.compareTo(Duration.ofMillis(1)) < 0 || responseTimeout.compareTo(Duration.ofMinutes(1)) > 0
                     || clientConnections < 1 || clientConnections > 64)
                 throw new IllegalArgumentException("invalid Gateway Core connection configuration");

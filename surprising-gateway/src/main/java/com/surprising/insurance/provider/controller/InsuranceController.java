@@ -1,5 +1,6 @@
 package com.surprising.insurance.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.insurance.api.InsuranceApiPaths;
 import com.surprising.insurance.api.model.InsuranceCoverageQueryResponse;
 import com.surprising.insurance.api.model.InsuranceFundAdjustmentRequest;
@@ -113,8 +114,7 @@ public class InsuranceController {
                                                    @RequestBody RuntimeConfigUpdate request) {
         try {
             if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
-                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || request.reason() == null
-                    || request.reason().isBlank() || request.reason().length() > 1000)
+                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
                 throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
             return runtimeConfigService.update(
                     adminUserId, request.expectedVersion(), request.coverageEnabled(), request.scanDelayMs(), request.batchSize(), request.reason().trim());
@@ -132,16 +132,14 @@ public class InsuranceController {
     }
 
     private void requireAdmin(String adminUserId) {
-        if (adminUserId == null || adminUserId.isBlank()) {
+        if (Guards.isBlank(adminUserId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
         }
     }
     private InsuranceHistoryPageQuery historyPage(int limit, String cursor, String sort) {
-        if (limit < 1 || limit > 1000) throw new IllegalArgumentException("limit must be in [1,1000]");
-        String order = sort == null || sort.isBlank() ? "createdAt.desc" : sort.trim();
-        if (!order.equals("createdAt.desc") && !order.equals("createdAt.asc")) {
-            throw new IllegalArgumentException("unsupported sort: " + sort);
-        }
+        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
+        String order = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
+        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), "unsupported sort: " + sort);
         try {
             var after = AdminCursorPage.decodeCursor(cursor);
             return new InsuranceHistoryPageQuery(limit, after == null ? null : after.timestamp(),
@@ -152,13 +150,11 @@ public class InsuranceController {
     }
 
     private String optionalAsset(String asset) {
-        return asset == null || asset.isBlank() ? null : normalizeAsset(asset);
+        return Guards.isBlank(asset) ? null : normalizeAsset(asset);
     }
 
     private String normalizeAsset(String asset) {
-        if (asset == null || asset.isBlank()) {
-            throw new IllegalArgumentException("asset is required");
-        }
+        Guards.requireNonBlank(asset, "asset is required");
         String normalized = asset.trim().toUpperCase();
         if (!normalized.matches("[A-Z0-9]{2,20}")) {
             throw new IllegalArgumentException("invalid asset: " + asset);
@@ -167,7 +163,7 @@ public class InsuranceController {
     }
 
     private Long positiveUser(Long value) {
-        if (value != null && value <= 0) throw new IllegalArgumentException("userId must be positive");
+        Guards.rejectIf(value != null && value <= 0, "userId must be positive");
         return value;
     }
 

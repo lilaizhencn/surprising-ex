@@ -1,6 +1,7 @@
 package com.surprising.realtime.provider.export;
 
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import java.util.List;
@@ -51,12 +52,12 @@ class CommittedOrderProjectionPostgresTest {
             var service = context.getBean(CommittedOrderProjectionService.class);
             var product = ProductLine.OPTION;
             long now = System.currentTimeMillis();
-            var first = new com.surprising.aeron.protocol.export.CommittedCommandResult(
+            var first = new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(
                     product, 7, new java.util.UUID(0, 1), CoreMessageType.PLACE_ORDER, "first", "604",
                     ResponseStatus.APPLIED, CoreResultCode.NONE, 10, 10, now, List.of());
             service.persist(product, List.of(), List.of(first), 10);
             jdbc.execute("ALTER TABLE projection_watermarks ADD CONSTRAINT mvc_watermark_fault CHECK(last_export_sequence < 20)");
-            var second = new com.surprising.aeron.protocol.export.CommittedCommandResult(
+            var second = new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(
                     product, 7, new java.util.UUID(0, 2), CoreMessageType.PLACE_ORDER, "second", "604",
                     ResponseStatus.APPLIED, CoreResultCode.NONE, 20, 20, now, List.of());
             assertThatThrownBy(() -> service.persist(product, List.of(), List.of(second), 20))
@@ -73,19 +74,19 @@ class CommittedOrderProjectionPostgresTest {
         factory.addAdvice((org.aopalliance.intercept.MethodInterceptor)invocation->invocation.proceed());
         var proxy=(CommittedOrderProjectionService)factory.getProxy();
         assertThat(org.springframework.aop.support.AopUtils.isCglibProxy(proxy)).isTrue();
-        var result=new com.surprising.aeron.protocol.export.CommittedCommandResult(ProductLine.OPTION,7,new java.util.UUID(0,1),
+        var result=new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(ProductLine.OPTION,7,new java.util.UUID(0,1),
                 CoreMessageType.PLACE_ORDER,"client","604",ResponseStatus.APPLIED,CoreResultCode.NONE,10,10,System.currentTimeMillis(),List.of());
         proxy.persist(ProductLine.OPTION,List.of(),List.of(result),10);
-        proxy.statistics().publish(ProductLine.OPTION,new com.surprising.aeron.protocol.export.CommittedTradingActivity(0,0,0,0,0,List.of()),10,System.currentTimeMillis());
+        proxy.statistics().publish(ProductLine.OPTION,new com.surprising.aeron.protocol.export.CoreExportModels.CommittedTradingActivity(0,0,0,0,0,List.of()),10,System.currentTimeMillis());
         assertThat(jdbc.queryForObject("SELECT sum(commands) FROM trading_command_stats",Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM trading_stats_snapshots",Integer.class)).isEqualTo(4);
     }
 
     @Test void conflictingRetryCountsAsRejectedButCannotReplaceTheOriginalSuccessfulReceipt() {
         var line=ProductLine.OPTION;long now=System.currentTimeMillis();
-        var original=new com.surprising.aeron.protocol.export.CommittedCommandResult(line,7,new java.util.UUID(0,1),
+        var original=new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(line,7,new java.util.UUID(0,1),
                 CoreMessageType.PLACE_ORDER,"client","604",ResponseStatus.APPLIED,CoreResultCode.NONE,10,10,now,List.of());
-        var conflict=new com.surprising.aeron.protocol.export.CommittedCommandResult(line,7,original.commandId(),
+        var conflict=new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(line,7,original.commandId(),
                 CoreMessageType.PLACE_ORDER,"client","604",ResponseStatus.REJECTED,CoreResultCode.IDEMPOTENCY_CONFLICT,20,20,now,List.of());
         repository.persist(line,List.of(),List.of(original),10);repository.persist(line,List.of(),List.of(conflict),20);
         assertThat(jdbc.queryForObject("SELECT result_code FROM trading_command_results",String.class)).isEqualTo("NONE");
@@ -171,10 +172,10 @@ class CommittedOrderProjectionPostgresTest {
 
     @Test void makerProtectionReceiptsAreRetainedWhileTransientQuoteReceiptsStayFiltered() {
         jdbc.update("INSERT INTO market_maker_strategies VALUES ('OPTION', ARRAY[900]::bigint[])");
-        var receipts=new java.util.ArrayList<com.surprising.aeron.protocol.export.CommittedCommandResult>();
+        var receipts=new java.util.ArrayList<com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult>();
         for(var type:List.of(CoreMessageType.PLACE_TRIGGER_OCO_PAIR,CoreMessageType.PLACE_TRIGGER_ORDER,CoreMessageType.CANCEL_TRIGGER_ORDER,CoreMessageType.CANCEL_ORDER)) {
             int i=receipts.size()+1;
-            receipts.add(new com.surprising.aeron.protocol.export.CommittedCommandResult(
+            receipts.add(new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(
                     ProductLine.OPTION,900,new java.util.UUID(0,i),type,null,null,ResponseStatus.APPLIED,CoreResultCode.NONE,i,32L*i,1000L+i,List.of()));
         }
         repository.persist(ProductLine.OPTION,List.of(),receipts,10);
@@ -200,12 +201,12 @@ class CommittedOrderProjectionPostgresTest {
         assertThat(jdbc.queryForObject("SELECT last_export_sequence FROM projection_watermarks WHERE product_line='SPOT'", Long.class)).isEqualTo(10);
     }
 
-    private static com.surprising.aeron.protocol.export.CommittedCommandResult batchResult(boolean conflict) {
-        return new com.surprising.aeron.protocol.export.CommittedCommandResult(
+    private static com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult batchResult(boolean conflict) {
+        return new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(
                 ProductLine.SPOT, 7, new java.util.UUID(3, 4), CoreMessageType.CANCEL_ORDER_BATCH, null, null,
                 ResponseStatus.APPLIED, CoreResultCode.NONE, 9, 288, 1700000000009L, List.of(
-                    new com.surprising.aeron.protocol.export.CommittedCommandResult.CancelBatchItem(0, 91, !conflict, conflict ? "ORDER_NOT_FOUND" : "NONE"),
-                    new com.surprising.aeron.protocol.export.CommittedCommandResult.CancelBatchItem(1, 92, false, "ORDER_NOT_FOUND")));
+                    new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult.CancelBatchItem(0, 91, !conflict, conflict ? "ORDER_NOT_FOUND" : "NONE"),
+                    new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult.CancelBatchItem(1, 92, false, "ORDER_NOT_FOUND")));
     }
 
     @Test void rejectedCommandsWithoutOrdersRemainQueryableAfterRestartAndMoreThan128OtherResults() {
@@ -213,7 +214,7 @@ class CommittedOrderProjectionPostgresTest {
         repository.persist(ProductLine.SPOT, List.of(), List.of(result), 0);
         repository = ProjectionTestFixtures.orders(jdbc, new DataSourceTransactionManager(source));
         repository.persist(ProductLine.SPOT, List.of(), List.of(result), 0);
-        var later = new java.util.ArrayList<com.surprising.aeron.protocol.export.CommittedCommandResult>();
+        var later = new java.util.ArrayList<com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult>();
         for (int i=2;i<150;i++) later.add(result(i, 7, CoreResultCode.NONE));
         repository.persist(ProductLine.SPOT, List.of(), later, 0);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM trading_command_results", Integer.class)).isEqualTo(149);
@@ -241,9 +242,9 @@ class CommittedOrderProjectionPostgresTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("cross-product command result");
     }
 
-    private static com.surprising.aeron.protocol.export.CommittedCommandResult result(
+    private static com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult result(
             long id, long user, CoreResultCode code) {
-        return new com.surprising.aeron.protocol.export.CommittedCommandResult(
+        return new com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult(
                 ProductLine.SPOT, user, new java.util.UUID(0, id), CoreMessageType.CANCEL_ORDER,
                 null, null, code == CoreResultCode.NONE ? ResponseStatus.APPLIED : ResponseStatus.REJECTED,
                 code, id, id * 32, 1700000000000L + id, List.of());

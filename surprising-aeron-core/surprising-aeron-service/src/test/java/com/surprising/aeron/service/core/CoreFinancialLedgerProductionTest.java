@@ -5,13 +5,14 @@ import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.aeron.service.snapshot.state.SnapshotWriter;
 import com.surprising.aeron.service.snapshot.state.SnapshotLoader;
 import com.surprising.aeron.service.insurance.command.InsuranceFundCommands;
-import com.surprising.instrument.api.model.ContractType;
-import com.surprising.instrument.api.model.OptionType;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.UUID;

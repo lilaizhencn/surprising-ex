@@ -19,8 +19,8 @@ public class MaintenanceActionRepository {
         jdbc.update("INSERT INTO trading_maintenance_action(task_id,action_key,request_json) VALUES(?,?,?) ON CONFLICT DO NOTHING",t.taskId(),key,request);
     }
     public MaintenanceAction pendingAction(MaintenanceTask t) {
-        return jdbc.query("SELECT * FROM trading_maintenance_action WHERE task_id=? AND NOT completed ORDER BY action_key LIMIT 1",
-                (r,n) -> new MaintenanceAction(r.getString("action_key"),r.getString("request_json"),r.getString("result_json"),r.getBoolean("completed")),t.taskId()).stream().findFirst().orElse(null);
+        return jdbc.queryOptional("SELECT * FROM trading_maintenance_action WHERE task_id=? AND NOT completed ORDER BY action_key LIMIT 1",
+                (r,n) -> new MaintenanceAction(r.getString("action_key"),r.getString("request_json"),r.getString("result_json"),r.getBoolean("completed")),t.taskId()).orElse(null);
     }
     public void completeAction(MaintenanceTask t, MaintenanceAction a, String result) {
         jdbc.update("UPDATE trading_maintenance_action SET completed=true,result_json=?,updated_at=now() WHERE task_id=? AND action_key=?",result,t.taskId(),a.key());

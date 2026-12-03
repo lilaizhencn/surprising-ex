@@ -1,9 +1,8 @@
 package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreSettlementProgressView;
-import com.surprising.aeron.protocol.SettleInstrumentCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.AccountExposureIndex;
 import com.surprising.aeron.service.core.AccountBook;

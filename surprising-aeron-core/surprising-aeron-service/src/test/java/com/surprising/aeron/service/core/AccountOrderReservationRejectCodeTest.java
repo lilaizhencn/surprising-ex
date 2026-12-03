@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.BalanceAdjustmentCommand;
-import com.surprising.aeron.protocol.CoreOrderSide;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
@@ -89,10 +89,10 @@ class AccountOrderReservationRejectCodeTest {
     private static PlaceOrderCommand buyOrder(long orderId) {
         return new PlaceOrderCommand(
                 orderId, "1", CoreOrderSide.BUY, 10, 10, false,
-                com.surprising.aeron.protocol.CoreMarginMode.CROSS,
-                com.surprising.aeron.protocol.CorePositionSide.NET,
-                com.surprising.aeron.protocol.CoreOrderType.LIMIT,
-                com.surprising.aeron.protocol.CoreTimeInForce.GTC,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
+                com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT,
+                com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC,
                 false, "");
     }
 }

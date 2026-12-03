@@ -6,12 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import com.surprising.trading.api.model.BatchPlaceTriggerOrderRequest;
-import com.surprising.trading.api.model.OrderSide;
-import com.surprising.trading.api.model.OrderType;
+import com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
-import com.surprising.trading.api.model.TimeInForce;
-import com.surprising.trading.api.model.TriggerOrderType;
+
 import com.surprising.trading.order.controller.TradingTriggerController;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.util.concurrent.CompletableFuture;
@@ -37,7 +36,7 @@ class TriggerOrderRequestHandlerTest {
             org.assertj.core.api.Assertions.assertThat(cancellation).isEqualTo(java.util.UUID.nameUUIDFromBytes(
                     ("TRIGGER_CANCEL:1001:" + Long.MAX_VALUE).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             for (var command : java.util.List.of(placement, cancellation)) {
-                var receipt = new com.surprising.trading.api.model.OrderCommandReceipt(command,
+                var receipt = new com.surprising.trading.api.model.TradingApiModels.OrderCommandReceipt(command,
                         "RESULT_UNKNOWN", "RESULT_UNKNOWN", "pending", null, java.util.List.of(), null, null);
                 when(results.commandResult(1001, command)).thenReturn(receipt);
                 org.assertj.core.api.Assertions.assertThat(command.equals(placement)
@@ -72,7 +71,7 @@ class TriggerOrderRequestHandlerTest {
         var service = new TriggerOrderService(properties, core, null, null);
         var results = mock(com.surprising.trading.order.service.OrderQueryService.class);
         var command = service.ocoCommandId(1001L, "tp-original", "sl-original");
-        var receipt = new com.surprising.trading.api.model.OrderCommandReceipt(command,
+        var receipt = new com.surprising.trading.api.model.TradingApiModels.OrderCommandReceipt(command,
                 "RESULT_UNKNOWN", "RESULT_UNKNOWN", "pending", null, java.util.List.of(), null, null);
         when(results.commandResult(1001L, command)).thenReturn(receipt);
         org.assertj.core.api.Assertions.assertThat(new TradingTriggerController(results, service)

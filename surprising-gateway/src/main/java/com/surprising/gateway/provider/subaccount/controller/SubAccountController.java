@@ -1,12 +1,13 @@
 package com.surprising.gateway.provider.subaccount.controller;
 
-import com.surprising.account.api.model.AccountType;
-import com.surprising.account.api.model.ProductBalanceQueryResponse;
-import com.surprising.gateway.provider.auth.model.AuthResponse;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.account.api.model.AccountApiModels.*;
+
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.model.CurrentUser;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.subaccount.model.*;
+import com.surprising.gateway.provider.subaccount.model.SubAccountModels.*;
 import com.surprising.gateway.provider.subaccount.service.SubAccountService;
 import jakarta.validation.Valid;
 import java.util.List;

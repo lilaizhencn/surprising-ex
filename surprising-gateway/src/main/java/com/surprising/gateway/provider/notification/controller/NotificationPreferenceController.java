@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.notification.controller;
 
 import com.surprising.gateway.provider.auth.model.CurrentUser;
-import com.surprising.gateway.provider.notification.model.NotificationPreference;
+import com.surprising.gateway.provider.notification.model.NotificationModels.NotificationPreference;
 import com.surprising.gateway.provider.notification.service.NotificationPreferenceService;
 import java.math.BigDecimal;
 import org.springframework.web.bind.annotation.GetMapping;

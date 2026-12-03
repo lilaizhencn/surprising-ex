@@ -115,7 +115,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                 if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
                         && currentPosition != null && currentPosition.signedQuantitySteps() != 0
                         && (currentPosition.signedQuantitySteps() > 0)
-                        != (side() == com.surprising.aeron.protocol.CoreOrderSide.BUY)) {
+                        != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
                     closeCapacityCancellations = Position.CloseCapacity.conflictsFor(
                             lane, userId, symbolId, positionKey, positionSide(), side(), orderId(), quantitySteps());
                 }

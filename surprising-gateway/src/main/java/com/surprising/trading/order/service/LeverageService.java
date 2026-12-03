@@ -1,17 +1,18 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.LeverageSettingRequest;
-import com.surprising.trading.api.model.LeverageSettingResponse;
-import com.surprising.trading.api.model.MarginMode;
-import com.surprising.trading.order.model.InstrumentRule;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+
+import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import com.surprising.trading.order.repository.OrderLeverageMath;
 import java.time.Instant;
 import java.util.UUID;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.UpdateLeverageCommand;
+
 import org.springframework.stereotype.Service;
 import com.surprising.realtime.api.ValkeyUserQueries;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
@@ -34,22 +35,14 @@ public class LeverageService {
     }
 
     public LeverageSettingResponse set(LeverageSettingRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("leverage setting request is required");
-        }
-        if (request.userId() <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.requireNonNull(request, "leverage setting request is required");
+        Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         String instrumentId = normalizeSymbol(request.instrumentId());
         MarginMode marginMode = MarginMode.defaultIfNull(request.marginMode());
         InstrumentRule rule = tradingRule(instrumentId);
         ProductLine productLine = productLine(rule, request.productLine());
-        if (request.leveragePpm() < MIN_LEVERAGE_PPM) {
-            throw new IllegalArgumentException("leveragePpm must be at least 1x");
-        }
-        if (request.leveragePpm() > rule.maxLeveragePpm()) {
-            throw new IllegalArgumentException("leveragePpm exceeds instrument max leverage");
-        }
+        Guards.rejectIf(request.leveragePpm() < MIN_LEVERAGE_PPM, "leveragePpm must be at least 1x");
+        Guards.rejectIf(request.leveragePpm() > rule.maxLeveragePpm(), "leveragePpm exceeds instrument max leverage");
         Instant updatedAt = Instant.now();
         // A rejected attempt must not poison a later retry after open exposure has been cleared.
         UUID commandId = UUID.randomUUID();
@@ -67,9 +60,7 @@ public class LeverageService {
     }
 
     public LeverageSettingResponse get(long userId, String instrumentId, MarginMode marginMode, ProductLine productLine) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalizedSymbol = normalizeSymbol(instrumentId);
         MarginMode normalizedMarginMode = MarginMode.defaultIfNull(marginMode);
         InstrumentRule rule = instrumentRuleLookup.currentRule(normalizedSymbol)
@@ -94,17 +85,13 @@ public class LeverageService {
     private InstrumentRule tradingRule(String instrumentId) {
         InstrumentRule rule = instrumentRuleLookup.currentRule(instrumentId)
                 .orElseThrow(() -> new IllegalStateException("instrument not found: " + instrumentId));
-        if (!"TRADING".equals(rule.status())) {
-            throw new IllegalStateException("instrument is not trading: " + instrumentId);
-        }
+        Guards.rejectStateIf(!"TRADING".equals(rule.status()), "instrument is not trading: " + instrumentId);
         return rule;
     }
 
     private ProductLine productLine(InstrumentRule rule, ProductLine requestedProductLine) {
         ProductLine instrumentProductLine = ProductLine.requireContractTypeCode(rule.contractType().name());
-        if (requestedProductLine != null && requestedProductLine != instrumentProductLine) {
-            throw new IllegalArgumentException("productLine does not match instrument contractType");
-        }
+        Guards.rejectIf(requestedProductLine != null && requestedProductLine != instrumentProductLine, "productLine does not match instrument contractType");
         return instrumentProductLine;
     }
 
@@ -123,13 +110,9 @@ public class LeverageService {
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

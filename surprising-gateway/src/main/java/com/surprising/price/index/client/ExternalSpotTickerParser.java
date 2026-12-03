@@ -1,5 +1,6 @@
 package com.surprising.price.index.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.index.config.IndexPriceProperties;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,7 +36,7 @@ final class ExternalSpotTickerParser {
                     && matchesOptionalInstrument(root, "product_id", expected);
             case "KRAKEN_TICKER" -> "ticker".equals(root.path("channel").asString())
                     && matchesOptionalInstrument(root.path("data").path(0), "symbol", expected);
-            case "BYBIT_TICKER" -> expected != null && !expected.isBlank()
+            case "BYBIT_TICKER" -> Guards.hasText(expected)
                     && ("tickers." + expected).equals(root.path("topic").asString());
             default -> true;
         };
@@ -84,9 +85,7 @@ final class ExternalSpotTickerParser {
         JsonNode ticker = root.path("data").path(0);
         BigDecimal indexPrice = decimal(ticker, "idxPx");
         Instant sourceTime = epochMillis(ticker.path("ts").asString(null));
-        if (!positive(indexPrice)) {
-            throw new IllegalArgumentException("OKX index ticker has no valid idxPx");
-        }
+        Guards.rejectIf(!positive(indexPrice), "OKX index ticker has no valid idxPx");
         return new ParsedTicker(indexPrice, null, null, sourceTime, firstText(ticker, "instId"));
     }
 
@@ -127,9 +126,7 @@ final class ExternalSpotTickerParser {
         }
 
         JsonNode result = root.path("result");
-        if (result.propertyNames().isEmpty()) {
-            throw new IllegalArgumentException("Kraken response has no ticker result");
-        }
+        Guards.rejectIf(result.propertyNames().isEmpty(), "Kraken response has no ticker result");
         String instrument = result.propertyNames().iterator().next();
         JsonNode ticker = result.path(instrument);
         BigDecimal bid = decimal(ticker.path("b"), 0);
@@ -191,14 +188,14 @@ final class ExternalSpotTickerParser {
     }
 
     private static Instant epochMillis(String value) {
-        if (value == null || value.isBlank()) {
+        if (Guards.isBlank(value)) {
             return Instant.now();
         }
         return Instant.ofEpochMilli(Long.parseLong(value));
     }
 
     private static boolean sameProtocolInstrument(String actual, String expected) {
-        if (actual == null || actual.isEmpty() || expected == null || expected.isEmpty()
+        if (Guards.isEmpty(actual) || Guards.isEmpty(expected)
                 || actual.length() != expected.length()) {
             return false;
         }

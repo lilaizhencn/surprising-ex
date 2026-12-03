@@ -1,6 +1,7 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cPriceAlertTrigger;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.c2c.model.C2cModels.C2cPriceAlertTrigger;
 import com.surprising.gateway.c2c.repository.C2cNotificationRepository;
 import com.surprising.gateway.c2c.repository.C2cPriceAlertRepository;
 import com.surprising.gateway.c2c.repository.C2cQuoteRepository;
@@ -28,7 +29,7 @@ public class C2cNotificationService {
     public int processBatch() {
         var triggered = alerts.lockTriggered(32);
         int fired = alerts.fire(triggered.stream().map(C2cPriceAlertTrigger::id).toList());
-        if (fired != triggered.size()) throw new IllegalStateException("锁定预警的触发数量不一致");
+        Guards.rejectStateIf(fired != triggered.size(), "锁定预警的触发数量不一致");
         notifications.insertPriceAlerts(triggered);
         grants.deleteExpired(100);
         quotes.deleteExpiredUnreferenced(100);

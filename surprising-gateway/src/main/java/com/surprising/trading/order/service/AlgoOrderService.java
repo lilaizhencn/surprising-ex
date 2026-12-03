@@ -1,25 +1,17 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.AlgoOrderBatchItemResponse;
-import com.surprising.trading.api.model.AlgoOrderBatchResponse;
-import com.surprising.trading.api.model.AlgoOrderQueryResponse;
-import com.surprising.trading.api.model.AlgoOrderResponse;
-import com.surprising.trading.api.model.AlgoOrderStatus;
-import com.surprising.trading.api.model.AlgoOrderType;
-import com.surprising.trading.api.model.CancelAlgoOrderRequest;
-import com.surprising.trading.api.model.CancelOpenAlgoOrdersRequest;
-import com.surprising.trading.api.model.CancelOrderRequest;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.OrderStatus;
-import com.surprising.trading.api.model.OrderType;
-import com.surprising.trading.api.model.PlaceAlgoOrderRequest;
+
 import com.surprising.trading.api.model.PlaceOrderRequest;
-import com.surprising.trading.api.model.TimeInForce;
+
 import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.trading.order.model.AlgoOrderRecord;
+import com.surprising.trading.order.model.OrderDomainModels.AlgoOrderRecord;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -66,13 +58,9 @@ public class AlgoOrderService {
     }
 
     public AlgoOrderResponse place(PlaceAlgoOrderRequest request) {
-        if (request == null || request.userId() <= 0) {
-            throw new IllegalArgumentException("algo order request and userId are required");
-        }
+        Guards.rejectIf(request == null || request.userId() <= 0, "algo order request and userId are required");
         String instrumentId = normalizeSymbol(request.instrumentId());
-        if (request.algoType() == null || request.side() == null) {
-            throw new IllegalArgumentException("algoType and side are required");
-        }
+        Guards.rejectIf(request.algoType() == null || request.side() == null, "algoType and side are required");
         if (request.quantitySteps() <= 0 || request.childQuantitySteps() <= 0
                 || request.childQuantitySteps() > request.quantitySteps()) {
             throw new IllegalArgumentException("quantitySteps and childQuantitySteps are invalid");
@@ -82,25 +70,17 @@ public class AlgoOrderService {
         if (request.algoType() == AlgoOrderType.TWAP) {
             validateRange(request.intervalSeconds(), properties.getAlgo().getMinIntervalSeconds(),
                     properties.getAlgo().getMaxIntervalSeconds(), "intervalSeconds");
-            if (request.durationSeconds() < request.intervalSeconds()) {
-                throw new IllegalArgumentException("durationSeconds must be >= intervalSeconds");
-            }
+            Guards.rejectIf(request.durationSeconds() < request.intervalSeconds(), "durationSeconds must be >= intervalSeconds");
             long maxSlices = (request.durationSeconds() + request.intervalSeconds() - 1L)
                     / request.intervalSeconds();
             long minChild = request.quantitySteps() / maxSlices
                     + (request.quantitySteps() % maxSlices == 0 ? 0 : 1);
-            if (request.childQuantitySteps() < minChild) {
-                throw new IllegalArgumentException("childQuantitySteps is too small to finish TWAP inside durationSeconds");
-            }
+            Guards.rejectIf(request.childQuantitySteps() < minChild, "childQuantitySteps is too small to finish TWAP inside durationSeconds");
         }
         TimeInForce tif = normalizeTimeInForce(request);
         String clientAlgoOrderId = emptyToNull(request.clientAlgoOrderId());
-        if (clientAlgoOrderId == null) {
-            throw new IllegalArgumentException("clientAlgoOrderId is required");
-        }
-        if (clientAlgoOrderId.length() > 64) {
-            throw new IllegalArgumentException("clientAlgoOrderId length must be <= 64");
-        }
+        Guards.requireNonNull(clientAlgoOrderId, "clientAlgoOrderId is required");
+        Guards.rejectIf(clientAlgoOrderId.length() > 64, "clientAlgoOrderId length must be <= 64");
         ProductLine productLine = currentProductLine();
         requireLocalProductLine(productLine);
         long algoOrderId = StableOrderIdentity.algoOrderId(productLine, request.userId(), clientAlgoOrderId);
@@ -115,9 +95,7 @@ public class AlgoOrderService {
     }
 
     public AlgoOrderResponse cancel(CancelAlgoOrderRequest request) {
-        if (request == null || request.userId() <= 0 || request.algoOrderId() <= 0) {
-            throw new IllegalArgumentException("userId and algoOrderId must be positive");
-        }
+        Guards.rejectIf(request == null || request.userId() <= 0 || request.algoOrderId() <= 0, "userId and algoOrderId must be positive");
         AlgoOrderRecord record = store.record(store.get(request.userId(), request.algoOrderId()));
         requireCurrentProductLine(record);
         if (isTerminal(record.status())) {
@@ -127,14 +105,10 @@ public class AlgoOrderService {
     }
 
     public AlgoOrderBatchResponse cancelOpen(CancelOpenAlgoOrdersRequest request) {
-        if (request == null || request.userId() <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(request == null || request.userId() <= 0, "userId must be positive");
         int limit = request.limit() == null ? MAX_OPEN_CANCEL_LIMIT : request.limit();
-        if (limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
-        String instrumentId = request.instrumentId() == null || request.instrumentId().isBlank()
+        Guards.rejectIf(limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT, "limit must be in [1, 1000]");
+        String instrumentId = Guards.isBlank(request.instrumentId())
                 ? null : normalizeSymbol(request.instrumentId());
         List<AlgoOrderResponse> canceled = store.query(request.userId(), instrumentId, 0, limit).stream()
                 .filter(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]))
@@ -148,29 +122,27 @@ public class AlgoOrderService {
     }
 
     public AlgoOrderResponse get(long userId, long algoOrderId) {
-        if (algoOrderId <= 0) throw new IllegalArgumentException("algoOrderId must be positive");
+        Guards.rejectIf(algoOrderId <= 0, "algoOrderId must be positive");
         if (userId <= 0) throw new IllegalArgumentException("invalid algo owner");
         var view = projection.byId(currentProductLine(), userId, algoOrderId);
         if (view == null) throw new java.util.NoSuchElementException( "algo order is not present in the committed read view");
         return store.response(view);
     }
 
-    public com.surprising.trading.api.model.AlgoOrderSubmissionResponse submission(long userId, String clientKey) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+    public com.surprising.trading.api.model.TradingApiModels.AlgoOrderSubmissionResponse submission(long userId, String clientKey) {
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         String key = emptyToNull(clientKey);
-        if (key == null || key.length() > 64) throw new IllegalArgumentException("clientAlgoOrderId is required and must be at most 64 characters");
+        Guards.rejectIf(key == null || key.length() > 64, "clientAlgoOrderId is required and must be at most 64 characters");
         var product = currentProductLine();
         var command = StableOrderIdentity.algoCommandId(product, userId, key);
         long id = StableOrderIdentity.algoOrderId(product, userId, key);
         var receipt = receipts.algoSubmission(product, userId, command);
         var parent = projection.byClient(product, userId, key);
         boolean terminal = "TERMINAL".equals(receipt.outcome());
-        if (parent != null && (parent.algoOrderId() != id || terminal && !"NONE".equals(receipt.code())))
-            throw new IllegalStateException("conflicting committed algo creation facts");
-        // A retained parent is also definitive evidence of creation, even when a snapshot
+        Guards.rejectStateIf(parent != null && (parent.algoOrderId() != id || terminal && !"NONE".equals(receipt.code())), "conflicting committed algo creation facts");// A retained parent is also definitive evidence of creation, even when a snapshot
         // predates receipt retention. A missing parent/receipt never proves non-admission.
         boolean accepted = parent != null || terminal && "NONE".equals(receipt.code());
-        return new com.surprising.trading.api.model.AlgoOrderSubmissionResponse(userId, product, key, id, command,
+        return new com.surprising.trading.api.model.TradingApiModels.AlgoOrderSubmissionResponse(userId, product, key, id, command,
                 accepted || terminal ? "TERMINAL" : "RESULT_UNKNOWN", accepted ? "NONE" : receipt.code(),
                 parent == null ? null : store.response(parent));
     }
@@ -191,13 +163,9 @@ public class AlgoOrderService {
     }
 
     public AlgoOrderQueryResponse openOrders(long userId, String instrumentId, int limit) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        if (limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT) {
-            throw new IllegalArgumentException("limit must be in [1, 1000]");
-        }
-        instrumentId = instrumentId == null || instrumentId.isBlank() ? null : instrumentId;
+        Guards.rejectIf(userId <= 0, "userId must be positive");
+        Guards.rejectIf(limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT, "limit must be in [1, 1000]");
+        instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId;
         if (instrumentId != null) {
             com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         }
@@ -333,7 +301,7 @@ public class AlgoOrderService {
         return locks;
     }
 
-    private com.surprising.aeron.protocol.CoreAlgoOrderView recoverUnlinkedChild(com.surprising.aeron.protocol.CoreAlgoOrderView parent) {
+    private com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView recoverUnlinkedChild(com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView parent) {
         long childOrderId = parent.pendingClosedChildId();
         if (childOrderId == 0) {
             var child = store.unlinkedChild(parent);
@@ -378,25 +346,18 @@ public class AlgoOrderService {
                 order.createdAt(), now);
     }
 
-
     private TimeInForce normalizeTimeInForce(PlaceAlgoOrderRequest request) {
         if (request.algoType() == AlgoOrderType.TWAP) {
             return TimeInForce.IOC;
         }
-        if (request.priceTicks() <= 0) {
-            throw new IllegalArgumentException("ICEBERG requires limit priceTicks");
-        }
+        Guards.rejectIf(request.priceTicks() <= 0, "ICEBERG requires limit priceTicks");
         TimeInForce tif = request.timeInForce() == null ? TimeInForce.GTC : request.timeInForce();
-        if (tif != TimeInForce.GTC && tif != TimeInForce.GTX) {
-            throw new IllegalArgumentException("ICEBERG timeInForce must be GTC or GTX");
-        }
+        Guards.rejectIf(tif != TimeInForce.GTC && tif != TimeInForce.GTX, "ICEBERG timeInForce must be GTC or GTX");
         return request.postOnly() ? TimeInForce.GTX : tif;
     }
 
     private void validateRange(long value, long min, long max, String name) {
-        if (value < min || value > max) {
-            throw new IllegalArgumentException(name + " must be in [" + min + ", " + max + "]");
-        }
+        Guards.rejectIf(value < min || value > max, name + " must be in [" + min + ", " + max + "]");
     }
 
     private AlgoOrderBatchResponse batchResponse(List<AlgoOrderBatchItemResponse> results) {
@@ -414,18 +375,14 @@ public class AlgoOrderService {
     }
 
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || instrumentId.isBlank()) {
-            throw new IllegalArgumentException("instrumentId is required");
-        }
+        Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!com.surprising.product.api.utils.InstrumentIds.valid(normalized)) {
-            throw new IllegalArgumentException("invalid instrumentId: " + instrumentId);
-        }
+        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 
     private String emptyToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+        return Guards.isBlank(value) ? null : value.trim();
     }
 
     private ProductLine currentProductLine() {
@@ -433,12 +390,10 @@ public class AlgoOrderService {
     }
 
     private void requireLocalProductLine(ProductLine productLine) {
-        if (productLine == null) throw new IllegalStateException("订单节点产品线未配置");
+        Guards.rejectStateIf(productLine == null, "订单节点产品线未配置");
     }
 
     private void requireCurrentProductLine(AlgoOrderRecord order) {
-        if (order.productLine() != currentProductLine()) {
-            throw new IllegalStateException("算法单不属于当前产品线: " + order.algoOrderId());
-        }
+        Guards.rejectStateIf(order.productLine() != currentProductLine(), "算法单不属于当前产品线: " + order.algoOrderId());
     }
 }

@@ -1,5 +1,6 @@
 package com.surprising.derivatives.lifecycle.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.insurance.provider.config.InsuranceProperties;
@@ -50,14 +51,12 @@ public class LifecycleBusinessSettingsService {
     }
     public LifecycleSettingsSnapshot current() {
         var value = current.get();
-        if (value == null) throw new IllegalStateException("lifecycle business settings are not initialized");
+        Guards.rejectStateIf(value == null, "lifecycle business settings are not initialized");
         return value;
     }
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LifecycleSettingsSnapshot save(LifecycleBusinessSettings value, long expectedVersion, String admin, String reason) {
-        if (!line.isDerivative()) {
-            throw new IllegalArgumentException("spot product line has no derivatives lifecycle settings");
-        }
+        Guards.rejectIf(!line.isDerivative(), "spot product line has no derivatives lifecycle settings");
         if (current().version() != expectedVersion)
             throw new OptimisticLockingFailureException("lifecycle settings changed; reload before saving");
         var saved = settings.save(line, value, expectedVersion, admin, reason)
@@ -69,7 +68,7 @@ public class LifecycleBusinessSettingsService {
             return;
         }
         var value = settings.find(line);
-        if (value == null) throw new IllegalStateException("lifecycle business settings are missing");
+        Guards.rejectStateIf(value == null, "lifecycle business settings are missing");
         installIfNewer(value);
     }
 

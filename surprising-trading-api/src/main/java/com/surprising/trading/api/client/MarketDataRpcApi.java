@@ -1,6 +1,6 @@
 package com.surprising.trading.api.client;
 
-import com.surprising.trading.api.model.OrderBookSnapshotResponse;
+import com.surprising.trading.api.model.TradingApiModels.OrderBookSnapshotResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

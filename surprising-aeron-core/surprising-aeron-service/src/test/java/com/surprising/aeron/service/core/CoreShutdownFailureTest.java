@@ -39,9 +39,9 @@ class CoreShutdownFailureTest {
                     com.surprising.aeron.protocol.CoreMessageHeader.command(
                             com.surprising.aeron.protocol.CoreMessageType.ADJUST_BALANCE,
                             java.util.UUID.randomUUID(), ProductLine.SPOT,
-                            com.surprising.aeron.protocol.CommandSource.GATEWAY, 1, 1, 7, 1, 1),
+                            com.surprising.aeron.protocol.CoreProtocolModels.CommandSource.GATEWAY, 1, 1, 7, 1, 1),
                     com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(
-                            new com.surprising.aeron.protocol.BalanceAdjustmentCommand("USDT", 1)));
+                            new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
             assertThatThrownBy(() -> core.apply(command)).isInstanceOf(IllegalStateException.class)
                     .hasMessage("snapshot fence is active");
             release.complete(null);

@@ -1,12 +1,11 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.FeeScheduleQueryResponse;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleSourceType;
-import com.surprising.trading.api.model.FeeScheduleStatus;
-import com.surprising.trading.api.model.FeeScheduleUpsertRequest;
-import com.surprising.trading.order.model.FeeSchedulePageQuery;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
+import com.surprising.trading.order.model.OrderDomainModels.FeeSchedulePageQuery;
 import com.surprising.trading.order.model.VipTierModels;
 import com.surprising.trading.order.model.VipTierModels.UserVipStatusResponse;
 import com.surprising.trading.order.model.VipTierModels.VipTierDefinition;
@@ -50,9 +49,7 @@ public class VipTierService {
      * 计算并查询用户的 VIP 等级状态。
      */
     public UserVipStatusResponse getUserVipStatus(long userId) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
 
         long volume30d = query30DayVolumeUsd(userId);
         VipTierDefinition currentTier = resolveTier(volume30d);
@@ -125,9 +122,7 @@ public class VipTierService {
                                               Long takerFeeDiscountPpm,
                                               String reason,
                                               ProductLine productLine) {
-        if (userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        Guards.rejectIf(userId <= 0, "userId must be positive");
         VipTierDefinition tier = VipTierModels.VIP_TIERS.stream()
                 .filter(t -> t.tierLevel() == vipLevel)
                 .findFirst()
@@ -147,10 +142,8 @@ public class VipTierService {
                 || targetTaker < -1_000_000L || targetTaker > 1_000_000L) {
             throw new IllegalArgumentException("fee rate must be within +/- 100%");
         }
-        if (targetMaker > targetTaker) {
-            throw new IllegalArgumentException("makerFeeRatePpm cannot exceed takerFeeRatePpm");
-        }
-        String normalizedReason = reason == null || reason.isBlank()
+        Guards.rejectIf(targetMaker > targetTaker, "makerFeeRatePpm cannot exceed takerFeeRatePpm");
+        String normalizedReason = Guards.isBlank(reason)
                 ? "Admin manual VIP override to " + tier.tierCode()
                 : reason.trim();
         ProductLine targetProduct = productLine != null ? productLine : ProductLine.LINEAR_PERPETUAL;

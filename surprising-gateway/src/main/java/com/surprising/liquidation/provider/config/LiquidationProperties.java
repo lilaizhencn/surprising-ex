@@ -1,5 +1,6 @@
 package com.surprising.liquidation.provider.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 
 import com.surprising.product.api.ProductLine;
@@ -27,25 +28,19 @@ public class LiquidationProperties {
         private int maxWorkBytes = 1_048_576;
 
         public void setDelayMs(long value) {
-            if (value < 1) throw new IllegalArgumentException("coordinator.delay-ms must be positive");
+            Guards.rejectIf(value < 1, "coordinator.delay-ms must be positive");
             delayMs = value;
         }
         public void setWorkBatchSize(int value) {
-            if (value < 1 || value > 1_000) {
-                throw new IllegalArgumentException("coordinator.work-batch-size must be in [1,1000]");
-            }
+            Guards.rejectIf(value < 1 || value > 1_000, "coordinator.work-batch-size must be in [1,1000]");
             workBatchSize = value;
         }
         public void setMaxPagesPerRun(int value) {
-            if (value < 1 || value > 1_000) {
-                throw new IllegalArgumentException("coordinator.max-pages-per-run must be in [1,1000]");
-            }
+            Guards.rejectIf(value < 1 || value > 1_000, "coordinator.max-pages-per-run must be in [1,1000]");
             maxPagesPerRun = value;
         }
         public void setMaxWorkBytes(int value) {
-            if (value < 256 || value > 1_048_576) {
-                throw new IllegalArgumentException("coordinator.max-work-bytes must be in [256,1048576]");
-            }
+            Guards.rejectIf(value < 256 || value > 1_048_576, "coordinator.max-work-bytes must be in [256,1048576]");
             maxWorkBytes = value;
         }
     }
@@ -57,9 +52,7 @@ public class LiquidationProperties {
 
         public void setEnabled(boolean value) { enabled = value; }
         public void setLiquidationFeeRatePpm(long value) {
-            if (value < 0 || value > 1_000_000) {
-                throw new IllegalArgumentException("liquidation-fee-rate-ppm must be in [0,1000000]");
-            }
+            Guards.rejectIf(value < 0 || value > 1_000_000, "liquidation-fee-rate-ppm must be in [0,1000000]");
             liquidationFeeRatePpm = value;
         }
     }

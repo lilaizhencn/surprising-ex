@@ -1,11 +1,10 @@
 package com.surprising.instrument.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.InstrumentApiPaths;
-import com.surprising.instrument.api.model.InstrumentQueryResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;
 import java.util.Locale;
@@ -44,7 +43,7 @@ public class InstrumentInternalController {
     }
 
     @GetMapping("/trade-encoding")
-    public com.surprising.instrument.api.model.InstrumentTradeEncoding tradeEncoding(@RequestParam ProductLine productLine,
+    public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(@RequestParam ProductLine productLine,
             @RequestParam int instrumentId, @RequestParam long changeId) {
         return instrumentService.tradeEncoding(productLine,instrumentId,changeId);
     }
@@ -70,9 +69,7 @@ public class InstrumentInternalController {
                                                String productLineHeader) {
         try {
             ProductLine productLine = productLine(productLineValue, productLineHeader);
-            if (productLine == null) {
-                throw new IllegalArgumentException("productLine is required");
-            }
+            Guards.requireNonNull(productLine, "productLine is required");
             return instrumentService.snapshot(productLine);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
@@ -80,8 +77,8 @@ public class InstrumentInternalController {
     }
 
     private ProductLine productLine(String queryValue, String headerValue) {
-        String value = queryValue != null && !queryValue.isBlank() ? queryValue : headerValue;
-        if (value == null || value.isBlank()) {
+        String value = Guards.hasText(queryValue) ? queryValue : headerValue;
+        if (Guards.isBlank(value)) {
             return null;
         }
         String normalized = value.trim();

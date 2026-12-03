@@ -5,9 +5,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.instrument.api.model.IndexSourceConfig;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.RiskLimitBracket;
+
 import com.surprising.instrument.provider.repository.InstrumentIndexSourceRepository;
 import com.surprising.instrument.provider.repository.InstrumentRepository;
 import com.surprising.instrument.provider.repository.InstrumentRiskBracketRepository;
@@ -44,7 +44,7 @@ class InstrumentStorageServiceTest {
         when(core.symbol()).thenReturn("BTC-USDT");
         org.mockito.Mockito.when(core.instrumentId()).thenReturn(1);
         when(core.changeId()).thenReturn(3L);
-        when(core.contractType()).thenReturn(com.surprising.instrument.api.model.ContractType.LINEAR_PERPETUAL);
+        when(core.contractType()).thenReturn(com.surprising.instrument.api.model.InstrumentApiModels.ContractType.LINEAR_PERPETUAL);
         when(instrumentRepository.current(1, com.surprising.product.api.ProductLine.LINEAR_PERPETUAL)).thenReturn(Optional.of(core));
         when(riskBracketRepository.findAll(List.of(key))).thenReturn(Map.of(key, List.of(bracket)));
         when(indexSourceRepository.findAll(List.of(key))).thenReturn(Map.of(key, List.of(source)));

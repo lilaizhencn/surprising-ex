@@ -1,5 +1,6 @@
 package com.surprising.trading.trigger.config;
 
+import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,9 +21,7 @@ public class TriggerProperties {
 
     @PostConstruct
     void validate() {
-        if (productLine == null) {
-            throw new IllegalStateException("trigger product line is required");
-        }
+        Guards.rejectStateIf(productLine == null, "trigger product line is required");
     }
 
     public void setExecution(Execution execution) {
@@ -41,30 +40,22 @@ public class TriggerProperties {
         private long maintenanceDelayMs = 1000L;
 
         public void setTriggerBatchSize(int triggerBatchSize) {
-            if (triggerBatchSize <= 0) {
-                throw new IllegalArgumentException("trigger batch size must be positive");
-            }
+            Guards.rejectIf(triggerBatchSize <= 0, "trigger batch size must be positive");
             this.triggerBatchSize = triggerBatchSize;
         }
 
         public void setMaxTriggerScanPages(int maxTriggerScanPages) {
-            if (maxTriggerScanPages <= 0) {
-                throw new IllegalArgumentException("max trigger scan pages must be positive");
-            }
+            Guards.rejectIf(maxTriggerScanPages <= 0, "max trigger scan pages must be positive");
             this.maxTriggerScanPages = maxTriggerScanPages;
         }
 
         public void setStaleTriggeringAfter(Duration staleTriggeringAfter) {
-            if (staleTriggeringAfter == null || staleTriggeringAfter.isNegative() || staleTriggeringAfter.isZero()) {
-                throw new IllegalArgumentException("stale triggering duration must be positive");
-            }
+            Guards.rejectIf(staleTriggeringAfter == null || staleTriggeringAfter.isNegative() || staleTriggeringAfter.isZero(), "stale triggering duration must be positive");
             this.staleTriggeringAfter = staleTriggeringAfter;
         }
 
         public void setMaintenanceDelayMs(long maintenanceDelayMs) {
-            if (maintenanceDelayMs <= 0) {
-                throw new IllegalArgumentException("maintenance delay must be positive");
-            }
+            Guards.rejectIf(maintenanceDelayMs <= 0, "maintenance delay must be positive");
             this.maintenanceDelayMs = maintenanceDelayMs;
         }
     }
@@ -80,23 +71,17 @@ public class TriggerProperties {
         private int nodeId;
 
         public void setHostnames(List<String> hostnames) {
-            if (hostnames == null || hostnames.isEmpty()) {
-                throw new IllegalArgumentException("Aeron hostnames are required");
-            }
+            Guards.rejectIf(Guards.isEmpty(hostnames), "Aeron hostnames are required");
             this.hostnames = List.copyOf(hostnames);
         }
 
         public void setResponseTimeout(Duration responseTimeout) {
-            if (responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero()) {
-                throw new IllegalArgumentException("Aeron response timeout must be positive");
-            }
+            Guards.rejectIf(responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero(), "Aeron response timeout must be positive");
             this.responseTimeout = responseTimeout;
         }
 
         public void setClientConnections(int clientConnections) {
-            if (clientConnections <= 0) {
-                throw new IllegalArgumentException("Aeron client connections must be positive");
-            }
+            Guards.rejectIf(clientConnections <= 0, "Aeron client connections must be positive");
             this.clientConnections = clientConnections;
         }
 

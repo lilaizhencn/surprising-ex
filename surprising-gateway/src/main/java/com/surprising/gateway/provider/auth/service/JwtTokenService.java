@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -55,9 +56,7 @@ public class JwtTokenService {
             throw new IllegalArgumentException("invalid session token");
         }
         Instant expiresAt = Instant.ofEpochSecond(asLong(claims.get("exp")));
-        if (!expiresAt.isAfter(Instant.now())) {
-            throw new IllegalArgumentException("session token expired");
-        }
+        Guards.rejectIf(!expiresAt.isAfter(Instant.now()), "session token expired");
         @SuppressWarnings("unchecked")
         List<String> roles = claims.get("roles") instanceof List<?> values
                 ? values.stream().map(Object::toString).toList()
@@ -69,9 +68,7 @@ public class JwtTokenService {
     }
 
     private Map<String, Object> verify(String token) {
-        if (token == null || token.isBlank()) {
-            throw new IllegalArgumentException("missing access token");
-        }
+        Guards.requireNonBlank(token, "missing access token");
         int firstDot = token.indexOf('.');
         int secondDot = firstDot < 0 ? -1 : token.indexOf('.', firstDot + 1);
         if (firstDot <= 0 || secondDot <= firstDot + 1 || secondDot == token.length() - 1
@@ -109,9 +106,7 @@ public class JwtTokenService {
     }
 
     private static String asString(Object value) {
-        if (value == null) {
-            throw new IllegalArgumentException("missing token claim");
-        }
+        Guards.requireNonNull(value, "missing token claim");
         return value.toString();
     }
 

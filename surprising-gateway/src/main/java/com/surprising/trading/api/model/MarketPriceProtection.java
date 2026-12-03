@@ -1,5 +1,8 @@
 package com.surprising.trading.api.model;
 
+
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.api.model.TradingApiModels.*;
 public final class MarketPriceProtection {
 
     public static final long PPM = 1_000_000L;
@@ -8,9 +11,7 @@ public final class MarketPriceProtection {
     }
 
     public static long protectedPriceTicks(OrderSide side, long markPriceTicks, long maxSlippagePpm) {
-        if (markPriceTicks <= 0) {
-            throw new IllegalArgumentException("markPriceTicks must be positive");
-        }
+        Guards.rejectIf(markPriceTicks <= 0, "markPriceTicks must be positive");
         long boundedSlippage = Math.max(0L, Math.min(PPM - 1L, maxSlippagePpm));
         DivisionResult slippage = multiplyDivide(markPriceTicks, boundedSlippage, PPM);
         if (side == OrderSide.BUY) {

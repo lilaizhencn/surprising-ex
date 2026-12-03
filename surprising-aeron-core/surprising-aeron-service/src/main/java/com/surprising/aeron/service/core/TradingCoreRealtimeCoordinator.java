@@ -1,9 +1,9 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.client.RealtimeOutbox;
-import com.surprising.aeron.protocol.CoreOrderBookView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.RealtimeFrame;
+
 import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.service.order.OrderCommand;
 import com.surprising.aeron.service.order.ResolvedPlaceOrder;

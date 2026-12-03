@@ -1,9 +1,8 @@
 package com.surprising.aeron.service.funding;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.ApplyFundingCommand;
-import com.surprising.aeron.protocol.CoreFundingPaymentView;
-import com.surprising.aeron.protocol.CoreFundingProgressView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.account.AccountExposureIndex;
 import com.surprising.aeron.service.core.AccountBook;
@@ -39,8 +38,8 @@ public final class FundingSettlementService {
         if (instrument == null) {
             throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument state is missing");
         }
-        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                || instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreInstrumentMaintenance.Mode.CLOSED) {
+        if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
+                || instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED) {
             throw new CoreStateRejectedException("LIFECYCLE_IN_PROGRESS", "fixed-price clearance has stopped funding");
         }
         int symbolId = identities.symbolId(instrument.instrumentIdValue());

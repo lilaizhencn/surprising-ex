@@ -3,7 +3,7 @@ package com.surprising.aeron.tools.diagnostics;
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.aeron.client.SurprisingAeronClient;
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;

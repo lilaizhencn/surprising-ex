@@ -1,20 +1,16 @@
 package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreMarginMode;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CoreOrderType;
-import com.surprising.aeron.protocol.CorePositionMode;
-import com.surprising.aeron.protocol.CorePositionSide;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ReservationKind;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.AccountBook;
@@ -966,7 +962,7 @@ public final class OrderCheckService {
         instrument.requireOrderEnabled(intent);
         if (instrument.expiryEpochMillis() > 0 && clusterTimestamp >= instrument.expiryEpochMillis())
             throw new CoreStateRejectedException(lifecycleSettled ? "INSTRUMENT_SETTLED" : "INVALID_COMMAND", "expired instrument cannot accept new orders");
-        boolean spot = instrument.contractType() == com.surprising.instrument.api.model.ContractType.SPOT;
+        boolean spot = instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT;
         if (spot && intent.orderType() == CoreOrderType.MARKET && intent.limitPriceTicks() <= 0)
             throw new CoreStateRejectedException("INVALID_COMMAND", "spot market order requires a protection bound");
         if (!spot && intent.orderType() == CoreOrderType.MARKET && intent.limitPriceTicks() != 0)
@@ -985,7 +981,7 @@ public final class OrderCheckService {
         requireLimitPriceBand(intent, instrument, markPriceTicks);
         long reservationPriceTicks = reservationPrice(intent, instrument, markPriceTicks, matchingPriceTicks);
         ReservationKind reservationKind = instrument.contractType()
-                == com.surprising.instrument.api.model.ContractType.SPOT
+                == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT
                 ? ReservationKind.SPOT_ASSET : ReservationKind.DERIVATIVE_MARGIN;
         String reservationAsset = reservationKind == ReservationKind.DERIVATIVE_MARGIN ? instrument.settleAsset()
                 : intent.side() == CoreOrderSide.BUY ? instrument.quoteAsset() : instrument.baseAsset();
@@ -1005,7 +1001,7 @@ public final class OrderCheckService {
     }
 
     private static void requireLimitPriceBand(PlaceOrderCommand intent, CoreInstrument instrument, long markPriceTicks) {
-        if (instrument.contractType() == com.surprising.instrument.api.model.ContractType.SPOT
+        if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT
                 || intent.orderType() != CoreOrderType.LIMIT || !instrument.orderProtection().limitPriceProtectionEnabled()) return;
         long boundary = protectedPrice(intent.side(), markPriceTicks, instrument.orderProtection().limitPriceBandPpm());
         if (intent.side() == CoreOrderSide.BUY ? intent.limitPriceTicks() > boundary : intent.limitPriceTicks() < boundary)
@@ -1029,7 +1025,7 @@ public final class OrderCheckService {
 
     private static long reservationPrice(PlaceOrderCommand intent, CoreInstrument instrument,
                                          long markPriceTicks, long matchingPriceTicks) {
-        if (instrument.contractType() == com.surprising.instrument.api.model.ContractType.SPOT) {
+        if (instrument.contractType() == com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT) {
             return matchingPriceTicks;
         }
         if (instrument.contractType().isOption()) return matchingPriceTicks;

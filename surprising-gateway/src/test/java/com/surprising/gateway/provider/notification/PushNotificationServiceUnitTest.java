@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.notification;
 
 import com.surprising.gateway.provider.auth.repository.UserNotificationRepository;
-import com.surprising.gateway.provider.notification.model.NotificationPreference;
-import com.surprising.gateway.provider.notification.model.UserDeviceToken;
+import com.surprising.gateway.provider.notification.model.NotificationModels.*;
+
 import com.surprising.gateway.provider.notification.repository.NotificationPreferenceRepository;
 import com.surprising.gateway.provider.notification.repository.PushOutboxRepository;
 import com.surprising.gateway.provider.notification.repository.UserDeviceTokenRepository;

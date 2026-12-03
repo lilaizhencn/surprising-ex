@@ -2,7 +2,7 @@ package com.surprising.aeron.service.core.index;
 
 import com.surprising.aeron.service.query.QueryTooLargeException;
 
-import com.surprising.aeron.model.AssetBalance;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
@@ -65,7 +65,7 @@ public final class AdlPositionIndex {
     }
 
     void apply(long positionKey, IndexedPosition previous, long userId, String instrumentId, String asset,
-            com.surprising.aeron.protocol.CorePositionSide side, long quantity) {
+            com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         assertBusinessOwner();
         if (positions.get(positionKey) != previous)
             throw new IllegalStateException("ADL position index differs from shared position index");
@@ -94,7 +94,7 @@ public final class AdlPositionIndex {
         private String instrumentId, asset;
         @Accessors(fluent = true, chain = false)
         @Getter(value = AccessLevel.PACKAGE)
-        private com.surprising.aeron.protocol.CorePositionSide positionSide;
+        private com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide positionSide;
         long userId() { return userId; }
         long signedQuantitySteps() { return signedQuantitySteps; }
         String instrumentId() { return instrumentId; }
@@ -109,7 +109,7 @@ public final class AdlPositionIndex {
     }
 
     /** 查询阶段复制出的只读 ADL 持仓路由，只包含用户、外部合约编号和持仓腿，后续账户 Lane 仍需读取并校验实际持仓。 */
-    public record PositionKey(long userId, String instrumentId, com.surprising.aeron.protocol.CorePositionSide positionSide)
+    public record PositionKey(long userId, String instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide positionSide)
             implements Comparable<PositionKey> {
         @Override
         public int compareTo(PositionKey other) {

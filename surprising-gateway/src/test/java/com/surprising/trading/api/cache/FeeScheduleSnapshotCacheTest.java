@@ -3,11 +3,8 @@ package com.surprising.trading.api.cache;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.FeeScheduleResponse;
-import com.surprising.trading.api.model.FeeScheduleEvent;
-import com.surprising.trading.api.model.FeeScheduleEventType;
-import com.surprising.trading.api.model.FeeScheduleSourceType;
-import com.surprising.trading.api.model.FeeScheduleStatus;
+import com.surprising.trading.api.model.TradingApiModels.*;
+
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;

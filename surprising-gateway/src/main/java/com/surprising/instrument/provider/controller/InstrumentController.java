@@ -1,14 +1,14 @@
 package com.surprising.instrument.provider.controller;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
-import com.surprising.instrument.api.model.InstrumentQueryResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
 import com.surprising.instrument.provider.exception.InstrumentOperationException;
-import com.surprising.instrument.provider.model.InstrumentPageQuery;
-import com.surprising.instrument.api.model.InstrumentChangeEntry;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
+
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.instrument.provider.utils.InstrumentConfigurationFormats;
 import com.surprising.product.api.ProductLine;
@@ -53,7 +53,7 @@ public class InstrumentController {
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
         try {
             var line = productLine(queryProductLine, headerProductLine);
-            if (line == null) throw new IllegalArgumentException("productLine is required");
+            Guards.requireNonNull(line, "productLine is required");
             return instrumentService.defaultInstrument(line);
         } catch (IllegalArgumentException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
@@ -187,9 +187,7 @@ public class InstrumentController {
         try {
             requireAudit(operator, reason);
             ProductLine productLine = productLine(queryProductLine, headerProductLine);
-            if (productLine == null) {
-                throw new IllegalArgumentException("settlement productLine is required");
-            }
+            Guards.requireNonNull(productLine, "settlement productLine is required");
             return instrumentService.closeForSettlement(instrumentId, productLine, settlementPriceTicks, underlyingSettlementPriceUnits, operator, reason);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
@@ -247,8 +245,7 @@ public class InstrumentController {
     }
 
     private void requireAudit(String operator, String reason) {
-        if (operator == null || operator.isBlank() || reason == null || reason.isBlank() || reason.length() > 1000)
-            throw new IllegalArgumentException("administrator and change reason (1-1000 characters) are required");
+        Guards.rejectIf(Guards.isBlank(operator) || Guards.isBlank(reason) || reason.length() > 1000, "administrator and change reason (1-1000 characters) are required");
     }
 
     private static ResponseStatusException httpError(InstrumentOperationException error) {
@@ -259,15 +256,15 @@ public class InstrumentController {
     }
 
     private static InstrumentPageQuery pageQuery(int limit, String cursor, String sort) {
-        String token = sort == null || sort.isBlank() ? "symbol.asc" : sort.trim();
+        String token = Guards.isBlank(sort) ? "symbol.asc" : sort.trim();
         var order = Arrays.stream(InstrumentPageQuery.Sort.values()).filter(value -> value.token().equals(token))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
         InstrumentPageQuery.Cursor decoded = null;
-        if (cursor != null && !cursor.isBlank()) {
+        if (Guards.hasText(cursor)) {
             try {
                 String raw = new String(Base64.getUrlDecoder().decode(cursor.trim()), StandardCharsets.UTF_8);
                 int split = raw.lastIndexOf('|');
-                if (split <= 0 || split == raw.length() - 1) throw new IllegalArgumentException("invalid cursor");
+                Guards.rejectIf(split <= 0 || split == raw.length() - 1, "invalid cursor");
                 var timestamp = order.symbolSort() ? null : Instant.parse(raw.substring(0, split));
                 decoded = new InstrumentPageQuery.Cursor(raw.substring(split + 1), timestamp);
             } catch (RuntimeException invalid) {
@@ -279,17 +276,17 @@ public class InstrumentController {
 
     private ProductLine requiredProductLine(String queryValue, String headerValue) {
         ProductLine value = productLine(queryValue, headerValue);
-        if (value == null) throw new IllegalArgumentException("productLine is required for instrument identity");
+        Guards.requireNonNull(value, "productLine is required for instrument identity");
         return value;
     }
 
     private ProductLine productLine(String queryValue, String headerValue) {
-        if (queryValue != null && !queryValue.isBlank() && headerValue != null && !headerValue.isBlank()
+        if (Guards.hasText(queryValue) && Guards.hasText(headerValue)
                 && productLine(queryValue, null) != productLine(null, headerValue)) {
             throw new IllegalArgumentException("productLine query and header disagree");
         }
-        String value = queryValue != null && !queryValue.isBlank() ? queryValue : headerValue;
-        if (value == null || value.isBlank()) {
+        String value = Guards.hasText(queryValue) ? queryValue : headerValue;
+        if (Guards.isBlank(value)) {
             return null;
         }
         String normalized = value.trim();

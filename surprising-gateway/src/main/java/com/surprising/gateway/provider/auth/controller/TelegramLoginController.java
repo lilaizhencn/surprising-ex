@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
-import com.surprising.gateway.provider.auth.service.LoginVerificationService;
 import com.surprising.gateway.provider.auth.service.TelegramLoginService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -92,7 +91,7 @@ public class TelegramLoginController {
 
     @PostMapping("/webapp/login")
     public ResponseEntity<?> loginWebApp(@RequestBody WebAppLoginRequest request, HttpServletRequest http) {
-        if (request == null || request.initData() == null || request.initData().isBlank()) {
+        if (request == null || Guards.isBlank(request.initData())) {
             return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
                     .body(java.util.Map.of("message", "initData is required"));
         }

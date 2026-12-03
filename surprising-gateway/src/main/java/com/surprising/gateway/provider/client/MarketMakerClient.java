@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.client;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.interceptor.GatewayAccessSupport.GatewayIdentity;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,7 +53,7 @@ public class MarketMakerClient {
         }
         String path = request.getRequestURI();
         String query = request.getQueryString();
-        String fullUrl = baseUrl + path + (query != null && !query.isBlank() ? "?" + query : "");
+        String fullUrl = baseUrl + path + (Guards.hasText(query) ? "?" + query : "");
         return URI.create(fullUrl);
     }
 

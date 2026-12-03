@@ -329,7 +329,7 @@ public final class TradingOwnerTestSupport implements ClusteredService {
     /**
      * 借出真实实时边界的有界快照请求队列。
      */
-    public ManyToOneConcurrentArrayQueue<com.surprising.aeron.protocol.RealtimeFrame> snapshotRequests() {
+    public ManyToOneConcurrentArrayQueue<com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame> snapshotRequests() {
         try {
             var boundaryField = TradingCoreOwner.class.getDeclaredField("realtimeBoundary");
             boundaryField.setAccessible(true);
@@ -337,7 +337,7 @@ public final class TradingOwnerTestSupport implements ClusteredService {
             var requestsField = boundary.getClass().getDeclaredField("requests");
             requestsField.setAccessible(true);
             @SuppressWarnings("unchecked")
-            var requests = (ManyToOneConcurrentArrayQueue<com.surprising.aeron.protocol.RealtimeFrame>)
+            var requests = (ManyToOneConcurrentArrayQueue<com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame>)
                     requestsField.get(boundary);
             return requests;
         } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }

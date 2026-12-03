@@ -10,10 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.surprising.price.api.model.IndexPriceEvent;
-import com.surprising.price.api.model.PricePublishedEvent;
-import com.surprising.price.api.model.QuoteTransport;
-import com.surprising.price.api.model.SourceStatus;
+import com.surprising.price.api.model.PriceApiModels.*;
+
 import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
@@ -66,7 +64,7 @@ class IndexPriceServiceTest {
         verify(kafkaTemplate).send(eq("surprising.option.price.events.v1"),
                 eq("45"), any(PricePublishedEvent.class));
         verify(markPriceService).acceptIndexPrice(any(IndexPriceEvent.class));
-        verify(realtime).publish(eq(ProductLine.OPTION), eq(com.surprising.aeron.protocol.RealtimeFrame.Kind.INDEX),
+        verify(realtime).publish(eq(ProductLine.OPTION), eq(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.INDEX),
                 eq("45"), eq("45"), eq(77L), any(Instant.class), any(IndexPriceEvent.class));
     }
 

@@ -1,5 +1,6 @@
 package com.surprising.adl.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 public final class AdlMath {
 
     public static final long PPM = 1_000_000L;
@@ -59,9 +60,7 @@ public final class AdlMath {
     }
 
     private static long multiplyDivideCapped(long left, long right, long divisor) {
-        if (divisor <= 0) {
-            throw new IllegalArgumentException("divisor must be positive");
-        }
+        Guards.rejectIf(divisor <= 0, "divisor must be positive");
         try {
             return Math.multiplyExact(left, right) / divisor;
         } catch (ArithmeticException ex) {

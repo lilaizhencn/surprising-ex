@@ -5,11 +5,11 @@ import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.protocol.CoreLiquidationBatchResultView;
-import com.surprising.aeron.protocol.CoreLiquidationProgressView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ResponseStatus;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
@@ -548,7 +548,7 @@ public final class OrderCommitService {
         return slot.controlPending();
     }
 
-    void applyLiquidationBatch(com.surprising.aeron.protocol.ExecuteLiquidationBatchCommand batch,
+    void applyLiquidationBatch(com.surprising.aeron.protocol.CoreProtocolModels.ExecuteLiquidationBatchCommand batch,
             OrderMatchingResult matchingResult,
             OrderCommand pending) {
         for (var action : batch.actions()) owner.resultBuilder.markUserChanged(action.userId());
@@ -929,7 +929,7 @@ public final class OrderCommitService {
     }
 
     public void initializeMatcherProgress(int count) { appliedMatcherSequences = new long[count]; }
-    private void applySettlementChangedIds(com.surprising.aeron.protocol.SettleInstrumentCommand command) {
+    private void applySettlementChangedIds(com.surprising.aeron.protocol.CoreProtocolModels.SettleInstrumentCommand command) {
         var progress = owner.lifecycleProgress(command.instrumentId());
         if (progress == null || !progress.ordersComplete()) {
             ActiveOrderIndex.LifecycleOrderChunk chunk = owner.activeOrderIndex().lifecycleOrders(

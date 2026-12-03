@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.protocol.ProtocolException;
-import com.surprising.aeron.protocol.TransferFundsCommand;
+import com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

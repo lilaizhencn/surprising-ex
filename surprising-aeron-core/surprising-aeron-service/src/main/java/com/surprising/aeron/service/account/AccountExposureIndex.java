@@ -4,10 +4,9 @@ import com.surprising.aeron.service.risk.RiskMarginCalculator;
 
 import com.surprising.aeron.service.order.*;
 
-import com.surprising.aeron.model.CoreLeverageKey;
-import com.surprising.aeron.protocol.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreOrderSide;
-import com.surprising.aeron.protocol.CorePositionSide;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+
 import com.surprising.aeron.service.core.LeverageLookup;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -327,7 +326,7 @@ final class LaneColdState {
     final LongObjectHashMap<com.surprising.aeron.model.CoreAlgoOrderState> algoOrders = new LongObjectHashMap<>();
     final LongObjectHashMap<com.surprising.aeron.model.CoreTriggerOrderState> triggerOrders = new LongObjectHashMap<>();
     final LongObjectHashMap<LongHashSet> triggerIdsByUser = new LongObjectHashMap<>();
-    final LongObjectHashMap<com.surprising.aeron.protocol.TransferFundsCommand> pendingTransfers = new LongObjectHashMap<>();
+    final LongObjectHashMap<com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers = new LongObjectHashMap<>();
     RiskScanner.LiquidationBatch riskLiquidationBatch;
     final LeverageLookup leverageLookup = new LeverageLookup();
     final IdIndex.LookupScratch identityLookupScratch = new IdIndex.LookupScratch();

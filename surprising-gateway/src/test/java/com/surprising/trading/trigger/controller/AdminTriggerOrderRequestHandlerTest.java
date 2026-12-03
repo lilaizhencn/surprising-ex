@@ -2,7 +2,7 @@ package com.surprising.trading.trigger.controller;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.trading.order.controller.AdminTradingController;

@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.model.CoreOrderStatus;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.protocol.CoreTriggerOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -55,7 +55,7 @@ public final class TradeSettlementPlan {
     private static final long[] NO_ORDERS = new long[0];
     @Getter(value = AccessLevel.PACKAGE)
     private Order admittedTaker;
-    private com.surprising.aeron.protocol.CoreOrderSide directTakerSide;
+    private com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide directTakerSide;
     private int directTakerSymbolId;
     private CoreInstrument directTakerInstrument;
     private final LongHashSet directOrderKeys = new LongHashSet();
@@ -89,7 +89,7 @@ public final class TradeSettlementPlan {
     }
 
     private void buildDirectNative(long sequence, long orderId, long userId,
-                                   com.surprising.aeron.protocol.CoreOrderSide side, int symbolId,
+                                   com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, int symbolId,
                                    CoreInstrument takerInstrument, long remainingQuantity, Order taker,
                                    exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         clearReferences();
@@ -221,16 +221,16 @@ public final class TradeSettlementPlan {
                     || accountBook.topology().accountLaneId(event.matchedOrderUid()) != lane.laneId()) continue;
             Order maker = lane.order(event.matchedOrderId());
             requireDirectOrder(maker, event.matchedOrderUid(), directTakerSide
-                    == com.surprising.aeron.protocol.CoreOrderSide.BUY
-                    ? com.surprising.aeron.protocol.CoreOrderSide.SELL
-                    : com.surprising.aeron.protocol.CoreOrderSide.BUY);
+                    == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
+                    ? com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL
+                    : com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY);
             if (maker.remainingQuantitySteps() < event.size())
                 throw new IllegalStateException("fill exceeds Lane maker remaining quantity");
             accountBook.retainDirectPositionIdentity(lane, identities, instrument, maker);
         }
     }
 
-    private void requireDirectOrder(Order order, long userId, com.surprising.aeron.protocol.CoreOrderSide side) {
+    private void requireDirectOrder(Order order, long userId, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side) {
         if (order == null || order.status() != CoreOrderStatus.OPEN || order.userId() != userId
                 || order.symbolId() != directTakerSymbolId || order.side() != side
                 || order.instrument() != directTakerInstrument)
@@ -241,7 +241,7 @@ public final class TradeSettlementPlan {
 
     public TradeSettlementPlan completeTrigger(com.surprising.aeron.model.CoreTriggerOrderState value) {
         if (value == null || value.userId() != activeUserId || (rejectedTaker
-                ? value.status() != com.surprising.aeron.protocol.CoreTriggerOrderStatus.TRIGGER_FAILED
+                ? value.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.TRIGGER_FAILED
                         || value.placedOrderId() != 0
                 : value.placedOrderId() != takerOrderId) || completedTrigger != null)
             throw new IllegalArgumentException("invalid settlement trigger completion");

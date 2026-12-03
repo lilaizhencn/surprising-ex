@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
@@ -101,9 +102,7 @@ public class TotpService {
     public String decryptSecret(String ciphertext) {
         try {
             byte[] combined = Base64.getDecoder().decode(ciphertext);
-            if (combined.length <= GCM_NONCE_BYTES) {
-                throw new IllegalArgumentException("invalid mfa secret ciphertext");
-            }
+            Guards.rejectIf(combined.length <= GCM_NONCE_BYTES, "invalid mfa secret ciphertext");
             byte[] nonce = Arrays.copyOfRange(combined, 0, GCM_NONCE_BYTES);
             byte[] encrypted = Arrays.copyOfRange(combined, GCM_NONCE_BYTES, combined.length);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -138,7 +137,7 @@ public class TotpService {
     private SecretKeySpec encryptionKey() {
         try {
             String configured = properties.getSecurity().getMfaSecretEncryptionKey();
-            String material = configured == null || configured.isBlank()
+            String material = Guards.isBlank(configured)
                     ? properties.getSecurity().getJwtSecret()
                     : configured;
             byte[] digest = com.surprising.gateway.provider.support.Sha256Digests.bytes(material);
@@ -177,17 +176,13 @@ public class TotpService {
     private static byte[] base32Decode(String value) {
         String normalized = value == null ? "" : value.trim().replace("=", "").replace(" ", "")
                 .toUpperCase(Locale.ROOT);
-        if (normalized.isBlank()) {
-            throw new IllegalArgumentException("mfa secret is required");
-        }
+        Guards.rejectIf(normalized.isBlank(), "mfa secret is required");
         ByteBuffer output = ByteBuffer.allocate(normalized.length() * 5 / 8 + 1);
         int buffer = 0;
         int bitsLeft = 0;
         for (char item : normalized.toCharArray()) {
             int index = BASE32_ALPHABET.indexOf(item);
-            if (index < 0) {
-                throw new IllegalArgumentException("mfa secret contains invalid characters");
-            }
+            Guards.rejectIf(index < 0, "mfa secret contains invalid characters");
             buffer = (buffer << 5) | index;
             bitsLeft += 5;
             if (bitsLeft >= 8) {

@@ -1,19 +1,17 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
-import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
-
+import com.surprising.gateway.provider.auth.model.CurrentUser;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.LoginVerificationModels.*;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.LoginVerificationService;
-import com.surprising.gateway.provider.auth.model.CurrentUser;
-
 import jakarta.validation.Valid;
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 /** 登录因素的绑定入口；必须验证已有全部因素及新联系方式，成功后才启用。 */
 @RestController
@@ -22,61 +20,39 @@ public class LoginVerificationSettingsController {
     private final AuthService auth;
     private final LoginVerificationService verification;
 
-    public LoginVerificationSettingsController(
-            AuthService auth, LoginVerificationService verification) {
+    public LoginVerificationSettingsController(AuthService auth, LoginVerificationService verification) {
         this.auth = auth;
         this.verification = verification;
     }
 
     @GetMapping
-    public List<LoginVerificationModels.Setting> methods(@CurrentUser long userId) {
-        return verification.settings(userId);
-    }
+    public List<Setting> methods(@CurrentUser long userId) { return verification.settings(userId); }
 
     @GetMapping("/authentication")
-    public ResponseEntity<LoginVerificationModels.PrimaryAuthentication> authentication(
-            @CurrentUser JwtPrincipal principal) {
-        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
-                .body(verification.primaryAuthentication(principal.userId(), Instant.now(),
-                        auth.primaryAuthenticatedAt(principal)));
+    public ResponseEntity<PrimaryAuthentication> authentication(@CurrentUser JwtPrincipal p) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(verification.primaryAuthentication(p.userId(), Instant.now(), auth.primaryAuthenticatedAt(p)));
     }
 
     @PostMapping("/{method}/verify-password")
-    public void verifyPassword(
-            @CurrentUser JwtPrincipal principal,
-            @PathVariable String method,
-            @Valid @RequestBody PasswordVerificationRequest request) {
-        verification.verifySettingPassword(principal.userId(), method, request.currentPassword(),
-                Instant.now(), auth.primaryAuthenticatedAt(principal));
+    public void verifyPassword(@CurrentUser JwtPrincipal p, @PathVariable String method, @Valid @RequestBody PasswordVerificationRequest req) {
+        verification.verifySettingPassword(p.userId(), method, req.currentPassword(), Instant.now(), auth.primaryAuthenticatedAt(p));
     }
 
-    public record PasswordVerificationRequest(
-            @jakarta.validation.constraints.Size(max = 128) String currentPassword) {}
+    public record PasswordVerificationRequest(@Size(max = 128) String currentPassword) {}
 
     @PostMapping("/{method}/bind")
-    public LoginVerificationModels.BindingResponse begin(
-            @CurrentUser JwtPrincipal principal,
-            @PathVariable String method,
-            @Valid @RequestBody LoginVerificationModels.SettingRequest request) {
-        return verification.beginBinding(principal.userId(), method, request, Instant.now(),
-                auth.primaryAuthenticatedAt(principal));
+    public BindingResponse begin(@CurrentUser JwtPrincipal p, @PathVariable String method, @Valid @RequestBody SettingRequest req) {
+        return verification.beginBinding(p.userId(), method, req, Instant.now(), auth.primaryAuthenticatedAt(p));
     }
 
     @PostMapping("/{method}/resend")
-    public LoginVerificationModels.ChallengeResponse resend(
-            @CurrentUser long userId,
-            @PathVariable String method,
-            @Valid @RequestBody LoginVerificationModels.ResendRequest request) {
-        return verification.resendBindingCode(
-                userId, method, request, Instant.now());
+    public ChallengeResponse resend(@CurrentUser long userId, @PathVariable String method, @Valid @RequestBody ResendRequest req) {
+        return verification.resendBindingCode(userId, method, req, Instant.now());
     }
 
     @PostMapping("/{method}/confirm")
-    public void confirm(
-            @CurrentUser JwtPrincipal principal,
-            @PathVariable String method,
-            @Valid @RequestBody LoginVerificationModels.SettingConfirmation request) {
-        verification.confirmBinding(principal.userId(), method, request, Instant.now(),
-                auth.primaryAuthenticatedAt(principal));
+    public void confirm(@CurrentUser JwtPrincipal p, @PathVariable String method, @Valid @RequestBody SettingConfirmation req) {
+        verification.confirmBinding(p.userId(), method, req, Instant.now(), auth.primaryAuthenticatedAt(p));
     }
 }

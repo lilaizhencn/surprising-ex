@@ -4,7 +4,10 @@ import com.surprising.account.provider.repository.BalanceAdjustmentRepository;
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.account.provider.service.*;
 import com.surprising.account.api.model.*;
+import com.surprising.account.api.model.AccountApiModels.*;
+import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.*;
 import java.util.*;
@@ -117,9 +120,9 @@ class AccountInputBoundaryTest {
     @ParameterizedTest @EnumSource(value=ProductLine.class,names="SPOT",mode=EnumSource.Mode.EXCLUDE)
     void positionCommandsKeepNativeEnumsAndStableIds(ProductLine line) throws Exception {
         setup(line);when(aeron.userState(42)).thenReturn(new CoreUserStateView(line,42,1,CorePositionMode.HEDGE,List.of(new CoreBalanceView("USDT",900,100)),List.of(),List.of(new CorePositionView("1","USDT",CoreMarginMode.ISOLATED,CorePositionSide.SHORT,-11,100,1000,0,220))));
-        mvc.perform(post("/api/v1/accounts/position-mode").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(new PositionModeUpdateRequest(42,line,com.surprising.trading.api.model.PositionMode.HEDGE," mode-key ")))).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/accounts/position-mode").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(new PositionModeUpdateRequest(42,line,com.surprising.trading.api.model.TradingApiModels.PositionMode.HEDGE," mode-key ")))).andExpect(status().isOk());
         var mode=org.mockito.ArgumentCaptor.forClass(byte[].class);verify(aeron).command(eq(CoreMessageType.UPDATE_POSITION_MODE),eq(UUID.nameUUIDFromBytes((line+":42:position-mode:mode-key").getBytes(java.nio.charset.StandardCharsets.UTF_8))),eq(42L),mode.capture());assertThat(TradingCommandCodec.decodeUpdatePositionMode(mode.getValue()).positionMode()).isEqualTo(CorePositionMode.HEDGE);
-        mvc.perform(post("/api/v1/accounts/position-margin-adjustments").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(new PositionMarginAdjustmentRequest(42," 1 ",com.surprising.trading.api.model.MarginMode.ISOLATED,com.surprising.trading.api.model.PositionSide.SHORT,50," margin-key ","reason")))).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/accounts/position-margin-adjustments").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(new PositionMarginAdjustmentRequest(42," 1 ",com.surprising.trading.api.model.TradingApiModels.MarginMode.ISOLATED,com.surprising.trading.api.model.TradingApiModels.PositionSide.SHORT,50," margin-key ","reason")))).andExpect(status().isOk());
         var margin=org.mockito.ArgumentCaptor.forClass(byte[].class);verify(aeron).command(eq(CoreMessageType.ADJUST_POSITION_MARGIN),eq(UUID.nameUUIDFromBytes((line+":42:position-margin:margin-key").getBytes(java.nio.charset.StandardCharsets.UTF_8))),eq(42L),margin.capture());var decoded=TradingCommandCodec.decodeAdjustPositionMargin(margin.getValue());assertThat(decoded.instrumentId()).isEqualTo("1");assertThat(decoded.positionSide()).isEqualTo(CorePositionSide.SHORT);assertThat(decoded.amountUnits()).isEqualTo(50);verifyNoInteractions(views);
     }
 }

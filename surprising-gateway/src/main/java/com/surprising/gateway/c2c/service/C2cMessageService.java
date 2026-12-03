@@ -1,11 +1,11 @@
 package com.surprising.gateway.c2c.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
-import com.surprising.gateway.c2c.model.C2cAttachment;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cChatViews;
-import com.surprising.gateway.c2c.model.C2cConversation;
-import com.surprising.gateway.c2c.model.C2cMessage;
+
 import com.surprising.gateway.c2c.repository.C2cConversationRepository;
 import com.surprising.gateway.c2c.repository.C2cMessageReadRepository;
 import com.surprising.gateway.c2c.repository.C2cMessageRepository;
@@ -112,16 +112,16 @@ public class C2cMessageService {
         return reads.forConversation(conversation.id()).stream().map(row -> new C2cChatViews.Read(row.userId(),row.messageId(),row.eventId(),row.revision())).toList();
     }
     private void requireMessage(UUID conversation,long id) {
-        if(!messages.exists(conversation,id)) throw new IllegalArgumentException("消息位置不属于此会话");
+        Guards.rejectIf(!messages.exists(conversation,id), "消息位置不属于此会话");
     }
     private void requireEvent(UUID order,long id) {
-        if(!events.exists(order,id)) throw new IllegalArgumentException("事件位置不属于此订单");
+        Guards.rejectIf(!events.exists(order,id), "事件位置不属于此订单");
     }
     private C2cChatViews.Message view(C2cMessage message) {
         return view(message,message.attachment()==null?null:attachments.ready(message.attachment()));
     }
     private C2cChatViews.Message view(C2cMessage message,C2cAttachment file) {
-        if(message.attachment()!=null && file==null) throw new IllegalArgumentException("文件尚不可用");
+        Guards.rejectIf(message.attachment()!=null && file==null, "文件尚不可用");
         return new C2cChatViews.Message(message.id(),message.conversation(),message.request(),message.sender(),message.kind(),message.text(),
                 file==null?null:attachments.view(file),message.createdAt().toString(),"SENT");
     }

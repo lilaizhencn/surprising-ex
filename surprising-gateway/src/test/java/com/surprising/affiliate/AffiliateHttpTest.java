@@ -25,7 +25,7 @@ class AffiliateHttpTest {
     service = mock(AffiliateService.class);
     auth = mock(AuthService.class);
     mvc = MockMvcBuilders.standaloneSetup(
-      new AffiliateController(auth, service, mock(AffiliateQueryService.class))
+      new AffiliateController(service, mock(AffiliateQueryService.class))
     )
       .setCustomArgumentResolvers(new com.surprising.gateway.provider.config.CurrentUserArgumentResolver(auth))
       .setControllerAdvice(new com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler())

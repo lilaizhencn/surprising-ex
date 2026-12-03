@@ -1,20 +1,18 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput;
-import com.surprising.gateway.c2c.model.C2cPaymentAccountInput.Details;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+import com.surprising.gateway.c2c.model.C2cModels.C2cPaymentAccountInput.Details;
 import com.surprising.gateway.c2c.utils.C2cPaymentFormats;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
 
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 
-import com.surprising.gateway.c2c.model.C2cPaymentAccount;
-import com.surprising.gateway.c2c.model.C2cPaymentDetails;
-import com.surprising.gateway.c2c.model.C2cPaymentEnvelope;
 import com.surprising.gateway.c2c.repository.C2cAttachmentRepository;
 import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
 import com.surprising.gateway.c2c.repository.C2cPaymentMethodRepository;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.service.TotpService;
 import java.text.Normalizer;
@@ -76,7 +74,7 @@ public class C2cPaymentAccountService {
         String number=details.accountNumber().trim();
         String masked="****"+number.substring(Math.max(0,number.length()-4));
         if (id==null) {
-            if (revision!=0) throw new IllegalArgumentException("新账号版本无效");
+            Guards.rejectIf(revision!=0, "新账号版本无效");
             id=UUID.randomUUID();
             accounts.insert(id,userId,fiat,method,encrypted,masked);
         } else {
@@ -96,7 +94,7 @@ public class C2cPaymentAccountService {
 
     @Transactional
     public C2cPaymentAccount review(UUID id,long revision,boolean approved,String reason,JwtPrincipal administrator) {
-        if(reason==null || reason.isBlank() || reason.length()>1000) throw new IllegalArgumentException("请填写实名核验结论");
+        Guards.rejectIf(Guards.isBlank(reason) || reason.length()>1000, "请填写实名核验结论");
         var value=accounts.lock(id).orElseThrow(()->new IllegalArgumentException("收款账号不存在"));
         if(value.userId()==administrator.userId()) throw C2cProblem.conflict("不能审核本人的收款账号");
         if(!"PENDING".equals(value.status()) || value.revision()!=revision) throw C2cProblem.conflict("收款审核状态已变更");
@@ -115,15 +113,13 @@ public class C2cPaymentAccountService {
 
     public C2cPaymentDetails details(C2cPaymentAccount account) {
         var result = details(account.userId(), account.ciphertext());
-        if (!account.fiat().equals(result.fiat()) || !account.method().equals(result.methodCode()))
-            throw new IllegalStateException("收款方式与资料不匹配");
+        Guards.rejectStateIf(!account.fiat().equals(result.fiat()) || !account.method().equals(result.methodCode()), "收款方式与资料不匹配");
         return result;
     }
 
     public C2cPaymentDetails details(long ownerUserId, String ciphertext) {
         var envelope=json.readValue(secrets.decryptSecret(ciphertext),C2cPaymentEnvelope.class);
-        if(!"C2C_PAYMENT".equals(envelope.purpose()) || !Long.toString(ownerUserId).equals(envelope.userId()))
-            throw new IllegalStateException("收款资料归属不匹配");
+        Guards.rejectStateIf(!"C2C_PAYMENT".equals(envelope.purpose()) || !Long.toString(ownerUserId).equals(envelope.userId()), "收款资料归属不匹配");
         return new C2cPaymentDetails(envelope.fiat(),envelope.methodCode(),envelope.holderName(),envelope.accountNumber(),
                 envelope.bankName(),envelope.qrAttachmentId());
     }
@@ -131,7 +127,7 @@ public class C2cPaymentAccountService {
     private void validateDetails(long userId,String fiat,String method,C2cPaymentAccountInput input) {
         var details=input.details();
         var methodPolicy=methods.available(method,fiat).orElseThrow(()->new IllegalArgumentException("该币种收款方式尚未开放"));
-        if(methodPolicy.requiresBankName() && !input.bankDetailsComplete()) throw new IllegalArgumentException("请填写正确的银行名称和卡号");
+        Guards.rejectIf(methodPolicy.requiresBankName() && !input.bankDetailsComplete(), "请填写正确的银行名称和卡号");
         if(details.qrAttachmentId()!=null && (!methodPolicy.supportsQr() || !attachments.readyPaymentQr(details.qrAttachmentId(),userId)))
             throw new IllegalArgumentException("收款码归属不匹配");
     }

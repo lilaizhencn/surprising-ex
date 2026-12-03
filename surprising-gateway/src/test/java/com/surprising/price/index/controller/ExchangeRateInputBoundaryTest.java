@@ -1,7 +1,7 @@
 package com.surprising.price.index.controller;
 
 import com.surprising.price.api.PriceApiPaths;
-import com.surprising.price.api.model.ExchangeRateResponse;
+import com.surprising.price.api.model.PriceApiModels.ExchangeRateResponse;
 import com.surprising.price.index.client.*;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.repository.ExchangeRateRepository;

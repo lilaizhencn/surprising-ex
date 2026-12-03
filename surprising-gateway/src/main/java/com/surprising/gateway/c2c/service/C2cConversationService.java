@@ -3,9 +3,9 @@ package com.surprising.gateway.c2c.service;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 
-import com.surprising.gateway.c2c.model.C2cConversation;
+import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cChatRows.Inbox;
-import com.surprising.gateway.c2c.model.C2cOrderStatus;
+
 import com.surprising.gateway.c2c.repository.C2cConversationRepository;
 import com.surprising.gateway.c2c.repository.C2cMessageReadRepository;
 import com.surprising.gateway.c2c.repository.C2cProfileRepository;

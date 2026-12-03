@@ -1,18 +1,17 @@
 package com.surprising.funding.provider.repository;
 
-import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.funding.provider.model.FundingPageQuery;
-import com.surprising.funding.api.model.FundingRateHistoryResponse;
+import com.surprising.funding.api.model.FundingApiModels.FundingRateHistoryResponse;
 import com.surprising.funding.provider.config.FundingProperties;
-import java.util.ArrayList;
-import java.util.List;
+import com.surprising.funding.provider.model.FundingPageQuery;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.AdminCursorPage;
+import java.util.ArrayList;
 import org.springframework.stereotype.Repository;
 
-/** Final rate history is the product-isolated committed settlement projection. Prediction
- * ticks are not proof that a rate was actually used to settle an interval. */
+/** Final rate history is the product-isolated committed settlement projection. */
 @Repository
 public class FundingRateRepository {
+
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 
@@ -21,11 +20,8 @@ public class FundingRateRepository {
         this.properties = properties;
     }
 
-    /** 必要关联只读：以core_funding_settlement_projection的APPLIED事实为准，
-     * 同产品/合约/结算身份且费率一致时才关联funding_settlement_rates补充预测组成。
-     * 无冻结记录或费率不匹配时保留NULL，不能把预测冒充已结算事实；筛选与游标分页在同一SQL内完成。 */
-    public AdminCursorPage.CursorPage<FundingRateHistoryResponse> historyPage(String instrumentId,
-            FundingPageQuery query) {
+    /** 必要关联只读：以core_funding_settlement_projection的APPLIED事实为准，同产品/合约/结算身份且费率一致时才关联funding_settlement_rates补充预测组成。 */
+    public AdminCursorPage.CursorPage<FundingRateHistoryResponse> historyPage(String instrumentId, FundingPageQuery query) {
         int safeLimit = query.limit();
         var sortSpec = new AdminCursorPage.SortSpec("eventTime", "event_time", "sequence", query.descending());
         var decoded = query.cursor();
@@ -37,25 +33,17 @@ public class FundingRateRepository {
         var rows = jdbcTemplate.query("""
                 SELECT * FROM (
                   SELECT p.instrument_id, p.export_sequence AS sequence, p.funding_rate_ppm,
-                    to_timestamp(p.settlement_id/1000.0) AS funding_time,
-                    f.premium_rate_ppm, f.interest_rate_ppm, f.funding_interval_hours,
-                    'FINAL' AS status, to_timestamp(p.occurred_at_epoch_ms/1000.0) AS event_time
-                  FROM funding_settlements p
-                  LEFT JOIN funding_settlement_rates f ON f.product_line=p.product_line
-                    AND f.instrument_id=p.instrument_id AND f.settlement_id=p.settlement_id
-                    AND f.funding_rate_ppm=p.funding_rate_ppm
-                  WHERE p.product_line=? AND p.instrument_id=? AND p.command_status='APPLIED'
-                ) settled WHERE true %s ORDER BY %s %s, %s %s LIMIT ?
-                """.formatted(AdminCursorPage.seekCondition(sortSpec, decoded), sortSpec.column(),
+                         f.premium_rate_ppm, f.interest_rate_ppm, to_timestamp(p.settlement_id/1000.0) AS funding_time,
+                         f.funding_interval_hours, 'FINAL' AS status, to_timestamp(p.occurred_at_epoch_ms/1000.0) AS event_time
+                    FROM funding_settlements p
+                    LEFT JOIN funding_settlement_rates f ON f.product_line=p.product_line
+                      AND f.instrument_id=p.instrument_id AND f.settlement_id=p.settlement_id
+                      AND f.funding_rate_ppm=p.funding_rate_ppm
+                   WHERE p.product_line=? AND p.instrument_id=? AND p.command_status='APPLIED'
+                ) settled WHERE true %s ORDER BY %s %s, %s %s LIMIT ?""".formatted(
+                        AdminCursorPage.seekCondition(sortSpec, decoded), sortSpec.column(),
                         sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
-                (rs, row) -> new FundingRateHistoryResponse(rs.getString("instrument_id"), rs.getLong("sequence"),
-                        rs.getLong("funding_rate_ppm"), (Long) rs.getObject("premium_rate_ppm"),
-                        (Long) rs.getObject("interest_rate_ppm"), rs.getTimestamp("funding_time").toInstant(),
-                        (Integer) rs.getObject("funding_interval_hours"), "FINAL", rs.getTimestamp("event_time").toInstant()),
-                args.toArray());
-        return AdminCursorPage.page(rows, safeLimit, sortSpec, FundingRateHistoryResponse::eventTime,
-                FundingRateHistoryResponse::sequence);
+                FundingRateHistoryResponse.class, args.toArray());
+        return AdminCursorPage.page(rows, safeLimit, sortSpec, FundingRateHistoryResponse::eventTime, FundingRateHistoryResponse::sequence);
     }
-
-
 }

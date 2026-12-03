@@ -2,6 +2,7 @@ package com.surprising.aeron.benchmarks.workload;
 
 import com.surprising.aeron.client.SurprisingAeronClient;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.ClusterTool;
 import io.aeron.cluster.RecordingLog;

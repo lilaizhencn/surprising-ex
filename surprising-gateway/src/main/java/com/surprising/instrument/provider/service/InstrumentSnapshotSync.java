@@ -1,8 +1,9 @@
 package com.surprising.instrument.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.InstrumentEventKeys;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.InstrumentEvent;
+import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 import com.surprising.product.api.ProductLine;
 import jakarta.annotation.PostConstruct;
@@ -28,9 +29,7 @@ public class InstrumentSnapshotSync {
     public void initialize() {
         for (ProductLine productLine : ProductLine.values()) {
             var snapshot = instrumentService.snapshot(productLine);
-            if (snapshot == null || snapshot.productLine() != productLine) {
-                throw new IllegalStateException("合约快照产品线不匹配: " + productLine);
-            }
+            Guards.rejectStateIf(snapshot == null || snapshot.productLine() != productLine, "合约快照产品线不匹配: " + productLine);
             snapshotCache.replace(productLine, snapshot.instruments(), snapshot.assetScales());
         }
     }

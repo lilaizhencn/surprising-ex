@@ -1,15 +1,16 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.gateway.provider.auth.model.AdminSessionRevokeResponse;
-import com.surprising.gateway.provider.auth.model.JwtPrincipal;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
 import com.surprising.gateway.provider.auth.repository.LoginSessionRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserAccessBlockRepository;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.auth.service.UserSecurityService;
-import com.surprising.gateway.provider.exception.SecurityVerificationRequiredException;
-import com.surprising.gateway.provider.model.UserDeviceStatus;
-import com.surprising.gateway.provider.model.UserIpStatus;
+import com.surprising.gateway.provider.exception.GatewayExceptions.SecurityVerificationRequiredException;
+import com.surprising.gateway.provider.model.GatewayModels.*;
+
 import java.net.InetAddress;
 import java.time.Instant;
 import java.util.List;
@@ -62,8 +63,7 @@ public class UserAccessService {
 
     @Transactional(noRollbackFor = SecurityVerificationRequiredException.class)
     public void blockDevice(JwtPrincipal actor, String deviceId, String emailCode, String totpCode) {
-        if (deviceId.equals(sessions.deviceIdForSession(actor.userId(), actor.sessionId()).orElse(null)))
-            throw new IllegalArgumentException("cannot block the current device");
+        Guards.rejectIf(deviceId.equals(sessions.deviceIdForSession(actor.userId(), actor.sessionId()).orElse(null)), "cannot block the current device");
         Instant now = Instant.now();
         requireVerification(actor.userId(), "SECURITY_SETTINGS", emailCode, totpCode, now);
         blocks.block(actor.userId(), "DEVICE", deviceId, now);
@@ -79,8 +79,7 @@ public class UserAccessService {
 
     @Transactional(noRollbackFor = SecurityVerificationRequiredException.class)
     public void blockIp(long userId, String ipAddress, String currentIp, String emailCode, String totpCode) {
-        if (InetAddress.ofLiteral(ipAddress).equals(InetAddress.ofLiteral(currentIp)))
-            throw new IllegalArgumentException("cannot block the current IP");
+        Guards.rejectIf(InetAddress.ofLiteral(ipAddress).equals(InetAddress.ofLiteral(currentIp)), "cannot block the current IP");
         Instant now = Instant.now();
         requireVerification(userId, "SECURITY_SETTINGS", emailCode, totpCode, now);
         blocks.block(userId, "IP", ipAddress, now);

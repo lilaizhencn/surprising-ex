@@ -1,6 +1,7 @@
 package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.model.*;
+import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
@@ -147,7 +148,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
                     t.side().wireCode(), SnapshotEnumCodes.encode(t.triggerType()), SnapshotEnumCodes.encode(t.triggerCondition()),
                     t.triggerPriceTicks(), t.highestPriceTicks(), t.lowestPriceTicks(), SnapshotEnumCodes.encode(t.status()),
                     t.placedOrderId(), t.triggerSequence(), t.triggeredPriceTicks(), t.updatedAtEpochMillis(), t.revision());
-            if (t.priceSource() != com.surprising.aeron.protocol.CoreTriggerPriceSource.MARK) {
+            if (t.priceSource() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK) {
                 hash = CoreStateHash.mix(hash, SnapshotEnumCodes.encode(t.priceSource()));
             }
         }

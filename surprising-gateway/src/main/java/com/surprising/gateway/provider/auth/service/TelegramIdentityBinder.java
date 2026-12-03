@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.auth.repository.TelegramIdentityRepository;
 import com.surprising.gateway.provider.auth.state.AuthState;
@@ -37,7 +38,7 @@ public class TelegramIdentityBinder {
 
     @Transactional
     public long bind(String subject, String nicknameIfNew) {
-        if (identities.revoked(subject)) throw new IllegalStateException("telegram identity was unbound");
+        Guards.rejectStateIf(identities.revoked(subject), "telegram identity was unbound");
         var existing = identities.find(subject);
         if (existing.isPresent()) {
             requireActiveUser(existing.get());
@@ -81,7 +82,7 @@ public class TelegramIdentityBinder {
 
     private void requireActiveUser(long userId) {
         var user=userRows.find(userId).orElseThrow(()->new IllegalArgumentException("telegram user is unavailable"));
-        if("FROZEN".equals(user.status())) throw new IllegalStateException("user is not active");
+        Guards.rejectStateIf("FROZEN".equals(user.status()), "user is not active");
     }
 
     private long register(String subject, String nicknameIfNew) {
@@ -90,7 +91,7 @@ public class TelegramIdentityBinder {
         var user = users.createUser(null, null, null, now);
         users.ensureDefaultRole(user.userId(), now);
         identities.bind(subject, user.userId(), now);
-        if (nicknameIfNew != null && !nicknameIfNew.isBlank()) {
+        if (Guards.hasText(nicknameIfNew)) {
             userRows.updateNickname(user.userId(), nicknameIfNew, now);
         }
         return user.userId();

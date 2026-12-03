@@ -1,13 +1,12 @@
 package com.surprising.aeron.service.snapshot;
 
-import com.surprising.aeron.model.CoreFeePolicyState;
+import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CommandSource;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.aeron.protocol.ProtocolException;
-import com.surprising.aeron.protocol.ResponseStatus;
-import com.surprising.aeron.protocol.TransferFundsCommand;
+
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot;
 import com.surprising.aeron.service.matcher.OrderBookSnapshotCodec;

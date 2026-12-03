@@ -1,13 +1,12 @@
 package com.surprising.gateway.provider.auth.service;
 
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.LoginResult;
 import com.surprising.gateway.provider.auth.client.TelegramOidcClient;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 
 import com.surprising.gateway.provider.auth.repository.TelegramLoginFlowRepository;
-import com.surprising.gateway.provider.auth.model.AuthClientMetadata;
-import java.nio.charset.StandardCharsets;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import java.time.Instant;
 import java.util.Base64;
@@ -50,10 +49,10 @@ public class TelegramLoginService {
     @Transactional
     public Started start(String deviceId, boolean returnToApp) {
         requireDevice(deviceId);
-        if (!enabled()) throw new IllegalStateException("Telegram login is not configured");
+        Guards.rejectStateIf(!enabled(), "Telegram login is not configured");
         flows.lockDevice(deviceId);
         flows.removeExpired();
-        if (flows.activeCount(deviceId) >= 5) throw new IllegalArgumentException("too many Telegram login attempts");
+        Guards.rejectIf(flows.activeCount(deviceId) >= 5, "too many Telegram login attempts");
         String state = random(), verifier = random(), nonce = random(), pkce = random();
         Instant expires = Instant.now().plusSeconds(300);
         flows.create(hash(state), hash(verifier), nonce, pkce, deviceId, expires, returnToApp);
@@ -68,7 +67,7 @@ public class TelegramLoginService {
         var flow = flows.claimCallback(key, Instant.now())
                 .orElseThrow(() -> new IllegalArgumentException("Telegram login expired or already used"));
         String returnUrl = flow.returnToApp() ? "surprising://auth/telegram?flowId=" + state : null;
-        if (error != null || code == null || code.isBlank() || code.length() > 4096) {
+        if (error != null || Guards.isBlank(code) || code.length() > 4096) {
             flows.failed(key);
             return new Callback(false, returnUrl);
         }
@@ -92,7 +91,7 @@ public class TelegramLoginService {
         String key = hash(state);
         var result = flows.lockResult(key, hash(verifier), deviceId, Instant.now())
                 .orElseThrow(() -> new IllegalArgumentException("Telegram login expired or already used"));
-        if (result.failed()) throw new IllegalArgumentException("Telegram authorization was not completed");
+        Guards.rejectIf(result.failed(), "Telegram authorization was not completed");
         if (result.subject() == null) return null;
         Instant now = Instant.now();
         // No password, email, phone or nickname is used to identify or auto-link an account.
@@ -119,19 +118,14 @@ public class TelegramLoginService {
     }
 
     private static void requireDevice(String deviceId) {
-        if (deviceId == null || deviceId.isBlank() || deviceId.length() > 128)
-            throw new IllegalArgumentException("device identifier is required");
+        Guards.rejectIf(Guards.isBlank(deviceId) || deviceId.length() > 128, "device identifier is required");
     }
 
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public LoginResult loginWebApp(String initData, AuthClientMetadata request) {
-        if (webAppVerifier == null || botProperties == null || !botProperties.isConfigured()) {
-            throw new IllegalStateException("Telegram bot token is not configured");
-        }
+        Guards.rejectStateIf(webAppVerifier == null || botProperties == null || !botProperties.isConfigured(), "Telegram bot token is not configured");
         var verifiedOpt = webAppVerifier.verify(initData, botProperties.getToken());
-        if (verifiedOpt.isEmpty()) {
-            throw new IllegalArgumentException("invalid Telegram WebApp initData");
-        }
+        Guards.rejectIf(verifiedOpt.isEmpty(), "invalid Telegram WebApp initData");
         var user = verifiedOpt.get();
         String subject = String.valueOf(user.telegramId());
         Instant now = Instant.now();

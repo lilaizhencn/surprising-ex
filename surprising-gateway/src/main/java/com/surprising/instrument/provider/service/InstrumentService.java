@@ -1,27 +1,22 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.instrument.api.model.InstrumentEvent;
-import com.surprising.instrument.api.InstrumentEventKeys;
-import com.surprising.instrument.api.model.InstrumentEventType;
-import com.surprising.instrument.api.model.InstrumentQueryResponse;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.instrument.api.model.InstrumentStatus;
-import com.surprising.instrument.api.model.InstrumentSnapshotResponse;
-import com.surprising.instrument.api.model.InstrumentType;
+
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
-import com.surprising.instrument.api.model.DeliverySettlementEvent;
-import com.surprising.instrument.api.model.OptionExerciseEvent;
+
 import com.surprising.instrument.provider.config.InstrumentProperties;
 import com.surprising.product.api.ProductLine;
-import com.surprising.instrument.provider.model.InstrumentPageQuery;
-import com.surprising.instrument.provider.model.InstrumentCatalog;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.*;
+
 import com.surprising.instrument.provider.exception.InstrumentOperationException;
 import static com.surprising.instrument.provider.exception.InstrumentOperationException.Reason.*;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.Map;
-import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -43,7 +38,6 @@ public class InstrumentService {
     private final java.util.concurrent.locks.ReentrantLock snapshotLock = new java.util.concurrent.locks.ReentrantLock();
     private static final long CONFIG_RECHECK_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
     private record CatalogSnapshot(String version, InstrumentSnapshotResponse response, long checkedAt) {}
-
 
     public InstrumentService(InstrumentStorageService storageService,
                              InstrumentValidator instrumentValidator,
@@ -81,12 +75,10 @@ public class InstrumentService {
     }
 
     public InstrumentResponse latest(int instrumentId, ProductLine productLine) {
-        if (instrumentId <= 0 || productLine == null) throw new IllegalArgumentException("productLine and positive instrumentId are required");
+        Guards.rejectIf(instrumentId <= 0 || productLine == null, "productLine and positive instrumentId are required");
         var value = storageService.latest(instrumentId, productLine)
                 .orElseThrow(() -> new InstrumentOperationException(NOT_FOUND, "instrument not found for productLine: " + productLine + ":" + instrumentId));
-        if (value.contractType().productLine() != productLine || value.instrumentId() != instrumentId) {
-            throw new IllegalStateException("instrument product current mismatch");
-        }
+        Guards.rejectStateIf(value.contractType().productLine() != productLine || value.instrumentId() != instrumentId, "instrument product current mismatch");
         return value;
     }
 
@@ -124,7 +116,7 @@ public class InstrumentService {
                 && instrument.status() == InstrumentStatus.SETTLING);
     }
 
-    public com.surprising.instrument.api.model.InstrumentTradeEncoding tradeEncoding(ProductLine line,int instrumentId,long id) { return storageService.tradeEncoding(line,instrumentId,id); }
+    public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(ProductLine line,int instrumentId,long id) { return storageService.tradeEncoding(line,instrumentId,id); }
 
     public InstrumentQueryResponse list(InstrumentType type, InstrumentStatus status) {
         var rows = storageService.list(type, status);
@@ -148,7 +140,7 @@ public class InstrumentService {
      * 返回指定产品线的完整合约快照，供其他服务启动初始化和缓存修复使用。
      */
     public InstrumentSnapshotResponse snapshot(ProductLine productLine) {
-        if (productLine == null) throw new IllegalArgumentException("productLine is required");
+        Guards.requireNonNull(productLine, "productLine is required");
         long now = nanoTime.getAsLong();
         CatalogSnapshot cached = catalogSnapshots.get(productLine);
         if (cached != null && now - cached.checkedAt() < CONFIG_RECHECK_NANOS) return cached.response();
@@ -159,7 +151,7 @@ public class InstrumentService {
             if (previous != null && now - previous.checkedAt() < CONFIG_RECHECK_NANOS) return previous.response();
             var configuration = storageService.configuration(productLine, previous == null ? null : previous.version());
             if (configuration == null) {
-                if (previous == null) throw new IllegalStateException("合约快照尚未就绪");
+                Guards.rejectStateIf(previous == null, "合约快照尚未就绪");
                 catalogSnapshots.put(productLine, new CatalogSnapshot(previous.version(), previous.response(), now));
                 return previous.response();
             }
@@ -195,7 +187,7 @@ public class InstrumentService {
                 page.hasMore(), page.sort(), page.limit());
     }
 
-    public java.util.List<com.surprising.instrument.api.model.InstrumentChangeEntry> changes(
+    public java.util.List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(
             int instrumentId,ProductLine line,long beforeId,int limit) {
         return storageService.changes(line,instrumentId,beforeId,limit);
     }
@@ -229,7 +221,7 @@ public class InstrumentService {
 
     private void requireEditVersion(Integer instrumentId, ProductLine line, long expectedChangeId) {
         if (instrumentId == null) {
-            if (expectedChangeId != 0) throw new IllegalArgumentException("new instrument requires expectedChangeId 0");
+            Guards.rejectIf(expectedChangeId != 0, "new instrument requires expectedChangeId 0");
             return;
         }
         storageService.lockForUpdate(instrumentId, line);
@@ -364,9 +356,7 @@ public class InstrumentService {
     @Transactional
     public InstrumentResponse closeForSettlement(int instrumentId, ProductLine productLine, long settlementPriceTicks,
             long underlyingSettlementPriceUnits, String operator, String reason) {
-        if (productLine == null || (!productLine.isDeliveryProduct() && productLine != ProductLine.OPTION)) {
-            throw new IllegalArgumentException("交割或行权必须指定到期产品线");
-        }
+        Guards.rejectIf(productLine == null || (!productLine.isDeliveryProduct() && productLine != ProductLine.OPTION), "交割或行权必须指定到期产品线");
         InstrumentResponse current = latest(instrumentId, productLine);
         storageService.lockForUpdate(current.instrumentId(), current.contractType().productLine());
         current = latest(instrumentId, productLine);
@@ -389,7 +379,7 @@ public class InstrumentService {
     private long optionCashSettlementUnitsPerContract(InstrumentResponse option,
                                                        long underlyingSettlementPriceUnits) {
         if (underlyingSettlementPriceUnits <= 0L || option.strikePriceUnits() == null
-                || option.underlyingInstrumentId() == null || option.underlyingInstrumentId().isBlank()
+                || Guards.isBlank(option.underlyingInstrumentId())
                 || option.optionType() == null) {
             throw new IllegalArgumentException("期权行权缺少完整标的结算信息");
         }
@@ -401,14 +391,12 @@ public class InstrumentService {
         }
         BigInteger underlyingPrice = BigInteger.valueOf(underlyingSettlementPriceUnits);
         BigInteger strike = BigInteger.valueOf(option.strikePriceUnits());
-        BigInteger intrinsic = option.optionType() == com.surprising.instrument.api.model.OptionType.CALL
+        BigInteger intrinsic = option.optionType() == com.surprising.instrument.api.model.InstrumentApiModels.OptionType.CALL
                 ? underlyingPrice.subtract(strike).max(BigInteger.ZERO)
                 : strike.subtract(underlyingPrice).max(BigInteger.ZERO);
         BigInteger tick = BigInteger.valueOf(option.priceTickUnits());
         BigInteger[] quotientAndRemainder = intrinsic.divideAndRemainder(tick);
-        if (quotientAndRemainder[1].signum() != 0) {
-            throw new IllegalArgumentException("标的结算价未落在期权价格档位");
-        }
+        Guards.rejectIf(quotientAndRemainder[1].signum() != 0, "标的结算价未落在期权价格档位");
         return quotientAndRemainder[0]
                 .multiply(BigInteger.valueOf(option.notionalMultiplierUnits()))
                 .longValueExact();

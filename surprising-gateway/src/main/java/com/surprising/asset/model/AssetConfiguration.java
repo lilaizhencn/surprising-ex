@@ -1,5 +1,6 @@
 package com.surprising.asset.model;
 
+import com.surprising.trading.api.utils.Guards;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -85,7 +86,7 @@ public final class AssetConfiguration {
     ) {
         public AssetRequest {
             aliasName = aliasName == null ? "" : aliasName.trim();
-            assetType = (assetType == null || assetType.isBlank())
+            assetType = (Guards.isBlank(assetType))
                     ? "CRYPTO"
                     : assetType.trim().toUpperCase(Locale.ROOT);
             displayDecimals = displayDecimals == null ? defaultDisplayDecimals(scaleUnits) : displayDecimals;
@@ -201,7 +202,7 @@ public final class AssetConfiguration {
             String reason
     ) {
         public NetworkRequest {
-            tokenStandard = (tokenStandard == null || tokenStandard.isBlank())
+            tokenStandard = (Guards.isBlank(tokenStandard))
                     ? (nativeAsset ? "NATIVE" : "TOKEN")
                     : tokenStandard.trim();
             enabled = enabled == null ? Boolean.TRUE : enabled;

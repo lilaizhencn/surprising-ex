@@ -1,8 +1,8 @@
 package com.surprising.marketmaker.provider.service;
 
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.marketmaker.provider.model.ExternalTrade;
-import com.surprising.marketmaker.provider.model.ReferenceOrderBookSnapshot;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 

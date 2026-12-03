@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.service;
 
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.UploadSecurityProperties;
 import java.io.*;
 import java.net.*;
@@ -41,7 +42,7 @@ public class UploadContentScanner implements AutoCloseable {
                     result.write(value);
                 }
                 String verdict = result.toString(StandardCharsets.US_ASCII);
-                if (verdict.endsWith(" FOUND")) throw new IllegalArgumentException("unsafe file content");
+                Guards.rejectIf(verdict.endsWith(" FOUND"), "unsafe file content");
                 if (!verdict.equals("stream: OK")) throw new IOException("scanner did not confirm clean content");
             } finally { deadline.cancel(false); }
         } catch (IOException unavailable) {
