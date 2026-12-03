@@ -161,7 +161,7 @@ public class AffiliateLedgerRepository {
         LEFT JOIN gateway_users sender ON sender.user_id=b.user_id JOIN gateway_users recipient ON recipient.user_id=p.user_id
         WHERE g.first_fee_at<=clock_timestamp()-(?*interval '1 hour')
           AND (? OR (g.available_at<=clock_timestamp() AND p.auto_settlement AND (p.next_settlement_at<=clock_timestamp() OR g.first_fee_at<=p.settlement_cutoff_at)))
-        ORDER BY """ + order + " LIMIT ? FOR UPDATE OF g SKIP LOCKED", manual, hours, hours, manual, limit);
+        ORDER BY """ + " " + order + " LIMIT ? FOR UPDATE OF g SKIP LOCKED", manual, hours, hours, manual, limit);
   }
 
   public int reserve(Map<String, Object> group, int limit) {
