@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreAlgoOrderState;
 import com.surprising.aeron.model.CoreStateModels.*;
@@ -20,9 +21,7 @@ final class AlgoOrderOperations {
     }
 
     void updateCancelAllAfter(long userId, CoreCancelAllAfterCommand command) {
-        if (command == null || userId <= 0) {
-            throw new IllegalArgumentException("invalid runtime cancel-all-after update");
-        }
+        CoreGuards.rejectIf(command == null || userId <= 0, "invalid runtime cancel-all-after update");
         book.assertOwner();
         CoreCancelAllAfterKey key = new CoreCancelAllAfterKey(userId, command.symbolScope());
         CoreCancelAllAfterState current = book.cancelAllAfterTimer(key);
@@ -87,9 +86,7 @@ final class AlgoOrderOperations {
     }
 
     void upsertAlgoOrder(IdIndex identities, long userId, CoreAlgoOrderCommand command, long clusterTimestamp) {
-        if (identities == null || command == null || userId <= 0) {
-            throw new IllegalArgumentException("invalid runtime algo order update");
-        }
+        CoreGuards.rejectIf(identities == null || command == null || userId <= 0, "invalid runtime algo order update");
         var current = book.algoOrder(command.algoOrderId());
         int symbolId = -1;
         if (command instanceof CoreAlgoOrderCommand.Create create) symbolId = identities.symbolId(create.instrumentId());
@@ -98,7 +95,7 @@ final class AlgoOrderOperations {
     }
 
     void upsertAlgoOrder(long userId, CoreAlgoOrderCommand command, int symbolId, long clusterTimestamp) {
-        if (command == null || userId <= 0) throw new IllegalArgumentException("invalid prepared algo update");
+        CoreGuards.rejectIf(command == null || userId <= 0, "invalid prepared algo update");
         book.assertOwner();
         CoreAlgoOrderState current = book.algoOrder(command.algoOrderId());
         if (current != null && current.userId() != userId) {
@@ -109,7 +106,7 @@ final class AlgoOrderOperations {
             case CoreAlgoOrderCommand.Create create -> {
                 if (current != null) throw new CoreStateRejectedException("INVALID_ALGO_ORDER_CREATE",
                         "algo order already exists");
-                if (symbolId < 0 || clusterTimestamp <= 0) throw new IllegalArgumentException("invalid algo creation context");
+                CoreGuards.rejectIf(symbolId < 0 || clusterTimestamp <= 0, "invalid algo creation context");
                 if (create.clientAlgoOrderId().isBlank()) {
                     throw new CoreStateRejectedException("INVALID_COMMAND", "clientAlgoOrderId is required");
                 }
@@ -128,7 +125,7 @@ final class AlgoOrderOperations {
             }
             case CoreAlgoOrderCommand.Update update -> {
                 if (current == null) throw new CoreStateRejectedException("ENTITY_NOT_FOUND", "algo order is missing");
-                if (symbolId < 0) throw new IllegalArgumentException("invalid algo update symbol");
+                CoreGuards.rejectIf(symbolId < 0, "invalid algo update symbol");
                 if (current.terminal() || current.statusCode() == 2 && update.statusCode() < 2) {
                     throw new CoreStateRejectedException("INVALID_ALGO_ORDER_REVISION",
                             "terminal or cancel-requested algo cannot resume execution");

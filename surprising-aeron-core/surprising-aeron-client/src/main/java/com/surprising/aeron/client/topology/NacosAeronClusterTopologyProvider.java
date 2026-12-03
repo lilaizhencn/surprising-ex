@@ -1,5 +1,6 @@
 package com.surprising.aeron.client.topology;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.alibaba.nacos.api.PropertyKeyConst;
 import com.alibaba.nacos.api.naming.NamingFactory;
 import com.alibaba.nacos.api.naming.NamingService;
@@ -43,14 +44,12 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
             String group) {
         this.namingService = Objects.requireNonNull(namingService, "namingService");
         this.ownsNamingService = ownsNamingService;
-        this.serviceName = (serviceName == null || serviceName.isBlank()) ? "surprising-aeron-core" : serviceName.trim();
-        this.group = (group == null || group.isBlank()) ? "DEFAULT_GROUP" : group.trim();
+        this.serviceName = (CoreGuards.isBlank(serviceName)) ? "surprising-aeron-core" : serviceName.trim();
+        this.group = (CoreGuards.isBlank(group)) ? "DEFAULT_GROUP" : group.trim();
     }
 
     private static NamingService createNamingService(String serverAddr) {
-        if (serverAddr == null || serverAddr.isBlank()) {
-            throw new IllegalStateException("Nacos server address is required for Aeron topology discovery");
-        }
+        CoreGuards.rejectStateIf(CoreGuards.isBlank(serverAddr), "Nacos server address is required for Aeron topology discovery");
         try {
             Properties properties = new Properties();
             properties.put(PropertyKeyConst.SERVER_ADDR, serverAddr.trim());
@@ -71,9 +70,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
         } catch (Exception e) {
             throw new IllegalStateException(failureMessage(productLine), e);
         }
-        if (instances == null || instances.isEmpty()) {
-            throw new IllegalStateException(failureMessage(productLine) + ": Nacos returned no instances");
-        }
+        CoreGuards.rejectStateIf(instances == null || instances.isEmpty(), failureMessage(productLine) + ": Nacos returned no instances");
         List<Instance> matched = instances.stream().filter(inst -> {
                     Map<String, String> meta = inst.getMetadata();
                     return meta != null && productLine.name().equalsIgnoreCase(meta.get("productLine"));

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.telegram.bot.client;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
@@ -75,7 +76,7 @@ public class TelegramBotClient {
             if (Guards.hasText(caption)) { body.add("caption", caption); body.add("parse_mode", "HTML"); }
             if (replyMarkup != null) body.add("reply_markup", replyMarkup);
             body.add("photo", new ByteArrayResource(photoBytes) {
-                @Override public String getFilename() { return filename != null ? filename : "qrcode.png"; }
+                @Override public String getFilename() { return Objects.requireNonNullElse(filename, "qrcode.png"); }
             });
             return post("sendPhoto", body, MediaType.MULTIPART_FORM_DATA).getStatusCode().is2xxSuccessful();
         } catch (RestClientException ex) {

@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
@@ -86,9 +87,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
 
     public static SurprisingAeronClient connect(ProductLine productLine, List<String> hostnames, String egressHostname,
             Duration responseTimeout) {
-        if (responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero()) {
-            throw new IllegalArgumentException("responseTimeout must be positive");
-        }
+        CoreGuards.rejectIf(responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero(), "responseTimeout must be positive");
         MediaDriver mediaDriver = newMediaDriver();
         AsyncConnection connection = null;
         try {
@@ -99,9 +98,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
             long deadline = System.nanoTime() + responseTimeout.toNanos();
             IdleStrategy connectIdle = new BackoffIdleStrategy();
             while (System.nanoTime() < deadline) {
-                if (Thread.currentThread().isInterrupted()) {
-                    throw new IllegalStateException("interrupted connecting to Aeron Cluster");
-                }
+                CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "interrupted connecting to Aeron Cluster");
                 SurprisingAeronClient connected = connection.poll();
                 if (connected != null) return connected;
                 connectIdle.idle();
@@ -122,9 +119,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
     static AsyncConnection connectAsync(ProductLine productLine, List<String> hostnames, String egressHostname,
             Duration responseTimeout,
             MediaDriver mediaDriver) {
-        if (responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero()) {
-            throw new IllegalArgumentException("responseTimeout must be positive");
-        }
+        CoreGuards.rejectIf(responseTimeout == null || responseTimeout.isNegative() || responseTimeout.isZero(), "responseTimeout must be positive");
         return new AsyncConnection(productLine, hostnames, egressHostname, responseTimeout, mediaDriver);
     }
 
@@ -153,14 +148,13 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
                 .driverTimeoutMs(60_000L)
                 .dirDeleteOnStart(true)
                 .dirDeleteOnShutdown(true);
-        if (aeronDirectoryName != null && !aeronDirectoryName.isBlank()) context.aeronDirectoryName(aeronDirectoryName);
+        if (CoreGuards.hasText(aeronDirectoryName)) context.aeronDirectoryName(aeronDirectoryName);
         return MediaDriver.launchEmbedded(context);
     }
 
     public static Duration pooledConnectionTimeout() {
         Duration timeout = Duration.ofMillis(Long.getLong("surprising.aeron.client.connect-timeout-ms", 30_000L));
-        if (timeout.isZero() || timeout.isNegative())
-            throw new IllegalArgumentException("Aeron connect timeout must be positive");
+        CoreGuards.rejectIf(timeout.isZero() || timeout.isNegative(), "Aeron connect timeout must be positive");
         return timeout;
     }
 
@@ -207,9 +201,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
 
     private long offerToCluster(CoreMessage message) {
         ensureOpen();
-        if (message.header().productLine() != productLine) {
-            throw new IllegalArgumentException("client and message product line differ");
-        }
+        CoreGuards.rejectIf(message.header().productLine() != productLine, "client and message product line differ");
         int encodedLength = CoreMessageCodec.encodedLength(message);
         if (ingressBuffer.capacity() < encodedLength) {
             ingressBuffer = new UnsafeBuffer(new byte[grownCapacity(ingressBuffer.capacity(), encodedLength)]);
@@ -239,14 +231,12 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
 
     private int pollClusterEgress(int fragmentLimit) {
         ensureOpen();
-        if (fragmentLimit <= 0) throw new IllegalArgumentException("fragmentLimit must be positive");
+        CoreGuards.rejectIf(fragmentLimit <= 0, "fragmentLimit must be positive");
         int workCount = 0;
         int remainingFragments = fragmentLimit;
         while (remainingFragments >= AERON_EGRESS_POLL_LIMIT) {
             int polled = cluster.pollEgress();
-            if (polled < 0) {
-                throw new IllegalStateException("Aeron egress poll returned invalid fragment count: " + polled);
-            }
+            CoreGuards.rejectStateIf(polled < 0, "Aeron egress poll returned invalid fragment count: " + polled);
             workCount += polled;
             remainingFragments -= AERON_EGRESS_POLL_LIMIT;
             if (polled < AERON_EGRESS_POLL_LIMIT) break;
@@ -308,11 +298,9 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
                 throw new ProtocolException("invalid header length: " + headerLength);
             }
             long sourceSequence = buffer.getLong(offset + 36, ByteOrder.LITTLE_ENDIAN);
-            if (sourceSequence < 0) throw new IllegalArgumentException("sourceSequence must not be negative");
+            CoreGuards.rejectIf(sourceSequence < 0, "sourceSequence must not be negative");
             long submittedAtEpochMillis = buffer.getLong(offset + 52, ByteOrder.LITTLE_ENDIAN);
-            if (submittedAtEpochMillis < 0) {
-                throw new IllegalArgumentException("submittedAtEpochMillis must not be negative");
-            }
+            CoreGuards.rejectIf(submittedAtEpochMillis < 0, "submittedAtEpochMillis must not be negative");
             long correlationId = buffer.getLong(offset + 60, ByteOrder.LITTLE_ENDIAN);
             int payloadLength = buffer.getInt(offset + 68, ByteOrder.LITTLE_ENDIAN);
             if (payloadLength < 0 || payloadLength > CoreMessageCodec.MAX_PAYLOAD_LENGTH
@@ -408,8 +396,7 @@ public final class SurprisingAeronClient implements AeronClientPool.Session, Egr
     }
 
     private void requireIoOwner() {
-        if (Thread.currentThread() != ioOwner)
-            throw new IllegalStateException("pooled Aeron client I/O belongs to its dispatcher");
+        CoreGuards.rejectStateIf(Thread.currentThread() != ioOwner, "pooled Aeron client I/O belongs to its dispatcher");
     }
 
     private void ensureOpen() { if (closed) throw new IllegalStateException("Aeron client is closed"); }

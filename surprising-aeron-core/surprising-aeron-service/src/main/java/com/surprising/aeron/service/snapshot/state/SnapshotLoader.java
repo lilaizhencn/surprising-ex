@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.config.CoreConfiguration;
@@ -50,7 +51,7 @@ public final class SnapshotLoader {
 
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities,
             LaneTopology topology, CoreRuntimeConfiguration configuration) {
-        if (source == null || identities == null) throw new IllegalArgumentException("source and identities are required");
+        CoreGuards.rejectIf(source == null || identities == null, "source and identities are required");
         AccountBook accountBook = new AccountBook(topology, configuration);
         identities.bindClientLanes(accountBook);
         accountBook.replaceAuxiliaryState(source);
@@ -164,9 +165,7 @@ public final class SnapshotLoader {
             ClientOrderKey key = entry.getKey();
             long clientKey = identities.clientKey(key.userId(), key.clientOrderId());
             Long projectedOrderId = accountBook.orderIdByClient(key.userId(), clientKey);
-            if (!Long.valueOf(entry.getValue()).equals(projectedOrderId)) {
-                throw new IllegalStateException("runtime client order projection mismatch: " + key);
-            }
+            CoreGuards.rejectStateIf(!Long.valueOf(entry.getValue()).equals(projectedOrderId), "runtime client order projection mismatch: " + key);
         }
     }
 
@@ -197,7 +196,7 @@ public final class SnapshotLoader {
 
     private static CoreInstrument requireInstrument(TradingCoreState source, String instrumentId) {
         CoreInstrument instrument = source.instruments().get(InstrumentId.requireValid(instrumentId));
-        if (instrument == null) throw new IllegalStateException("instrument is not registered: " + instrumentId);
+        CoreGuards.rejectStateIf(instrument == null, "instrument is not registered: " + instrumentId);
         return instrument;
     }
 }

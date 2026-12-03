@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.instrument.command;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreMaintenanceCodec;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
@@ -12,9 +13,7 @@ public final class InstrumentConfigurationCommands {
     private InstrumentConfigurationCommands() { }
     public static void applyConfiguration(AccountBook accountBook, IdIndex identities,
                                          RegisterInstrumentCommand command) {
-        if (accountBook == null || identities == null || command == null) {
-            throw new IllegalArgumentException("invalid runtime instrument update");
-        }
+        CoreGuards.rejectIf(accountBook == null || identities == null || command == null, "invalid runtime instrument update");
         accountBook.assertOwner();
         CoreInstrument instrument = CoreInstrument.from(accountBook.productLine(), command);
         int symbolId = identities.symbolId(instrument.instrumentIdValue());
@@ -61,9 +60,7 @@ public final class InstrumentConfigurationCommands {
 
     public static void updateMaintenance(AccountBook accountBook, IdIndex identities,
                                    CoreMaintenanceCodec.Command command) {
-        if (accountBook == null || identities == null || command == null) {
-            throw new IllegalArgumentException("invalid runtime instrument maintenance update");
-        }
+        CoreGuards.rejectIf(accountBook == null || identities == null || command == null, "invalid runtime instrument maintenance update");
         accountBook.assertOwner();
         CoreInstrument instrument = accountBook.instrument(command.instrumentId());
         if (instrument == null) {

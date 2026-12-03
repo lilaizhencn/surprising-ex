@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.query;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
@@ -51,7 +52,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
         for (long liquidationId : candidates) {
             if (index == count) break;
             var route = owner.liquidationIndex().route(liquidationId);
-            if (route == null) throw new IllegalStateException("liquidation query route is missing");
+            CoreGuards.rejectStateIf(route == null, "liquidation query route is missing");
             instruments[index] = owner.accountBook().instrument(route.instrumentId());
             assetIds[index] = owner.identities().assetId(instruments[index].settleAsset());
             marks[index] = owner.accountBook().markPrice(owner.identities().findSymbolId(route.instrumentId()));

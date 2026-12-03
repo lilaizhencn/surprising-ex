@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementPlan;
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.model.InstrumentId;
@@ -70,8 +71,7 @@ public final class OrderFundsReservation {
             target.orderSlot = true;
             return target;
         }
-        if (!target.orderSlot || !target.mutable)
-            throw new IllegalArgumentException("reservation is not an authoritative order slot");
+        CoreGuards.rejectIf(!target.orderSlot || !target.mutable, "reservation is not an authoritative order slot");
         target.orderId = orderId; target.userId = userId; target.symbolId = symbolId;
         target.kind = kind; target.assetId = assetId; target.totalReservedUnits = reservedUnits;
         target.releasedUnits = target.consumedUnits = 0;
@@ -94,8 +94,7 @@ public final class OrderFundsReservation {
             target.publicationSlot = true;
             return target;
         }
-        if (!target.publicationSlot || target.mutable || target.orderSlot)
-            throw new IllegalArgumentException("reservation copy target is not a publication slot");
+        CoreGuards.rejectIf(!target.publicationSlot || target.mutable || target.orderSlot, "reservation copy target is not a publication slot");
         target.orderId = orderId; target.userId = userId; target.symbolId = symbolId;
         target.kind = kind; target.assetId = assetId; target.totalReservedUnits = totalReservedUnits;
         target.releasedUnits = releasedUnits; target.consumedUnits = consumedUnits;
@@ -104,8 +103,7 @@ public final class OrderFundsReservation {
     }
 
     public void clearPublicationSlot() {
-        if (!publicationSlot || mutable || orderSlot)
-            throw new IllegalStateException("reservation is not a publication slot");
+        CoreGuards.rejectStateIf(!publicationSlot || mutable || orderSlot, "reservation is not a publication slot");
         orderId = userId = 0;
         kind = null;
     }
@@ -118,18 +116,17 @@ public final class OrderFundsReservation {
     public OrderFundsReservation publicationValue() { return mutable ? snapshot() : this; }
 
     public void releaseInPlace(long units) {
-        if (units < 0 || units > reservedUnits()) throw new IllegalArgumentException("invalid runtime release");
+        CoreGuards.rejectIf(units < 0 || units > reservedUnits(), "invalid runtime release");
         releasedUnits = Math.addExact(releasedUnits, units);
     }
 
     public void setConsumedInPlace(long nextConsumed) {
-        if (nextConsumed < consumedUnits || Math.addExact(releasedUnits, nextConsumed) > totalReservedUnits)
-            throw new IllegalArgumentException("invalid runtime consumption");
+        CoreGuards.rejectIf(nextConsumed < consumedUnits || Math.addExact(releasedUnits, nextConsumed) > totalReservedUnits, "invalid runtime consumption");
         consumedUnits = nextConsumed;
     }
 
     public OrderFundsReservation release(long units) {
-        if (units < 0 || units > reservedUnits()) throw new IllegalArgumentException("invalid runtime release");
+        CoreGuards.rejectIf(units < 0 || units > reservedUnits(), "invalid runtime release");
         if (units == 0) return this;
         return new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
                 totalReservedUnits, Math.addExact(releasedUnits, units), consumedUnits, orderQuantitySteps);
@@ -262,8 +259,7 @@ public static final class PendingTracker {
 }
 
     public void registerBatch(long sequence, long userId, Order[] orders, int count) {
-        if (batches.containsKey(sequence) || pendingReservationsBySequence.containsKey(sequence))
-            throw new IllegalStateException("batch reservation was registered twice");
+        CoreGuards.rejectStateIf(batches.containsKey(sequence) || pendingReservationsBySequence.containsKey(sequence), "batch reservation was registered twice");
         batches.put(sequence, new PendingBatch(userId, orders, count));
         pendingReservationCountsByUser.addToValue(userId, count);
         totalPendingReservations = Math.addExact(totalPendingReservations, count);
@@ -272,7 +268,7 @@ public static final class PendingTracker {
     public void completedBatchItems(long sequence, int count) {
         PendingBatch batch = batches.get(sequence);
         if (batch == null || count == 0) return;
-        if (count > batch.remaining) throw new IllegalStateException("batch reservation completion overflow");
+        CoreGuards.rejectStateIf(count > batch.remaining, "batch reservation completion overflow");
         batch.remaining -= count;
         totalPendingReservations = Math.subtractExact(totalPendingReservations, count);
         int remaining = pendingReservationCountsByUser.addToValue(batch.userId, -count);
@@ -298,18 +294,16 @@ public static final class PendingTracker {
             }
             return count;
         });
-        if (completed != batch.remaining) throw new IllegalStateException("batch Lane reservation count mismatch");
+        CoreGuards.rejectStateIf(completed != batch.remaining, "batch Lane reservation count mismatch");
         completedBatchItems(sequence, completed);
     }
 
     public void collectControlReservation(Order order, long coreSequence) {
         owner.assertOwner();
-        if (coreSequence <= 0 || order == null || order.userId() <= 0)
-            throw new IllegalStateException("control reservation receipt is missing");
+        CoreGuards.rejectStateIf(coreSequence <= 0 || order == null || order.userId() <= 0, "control reservation receipt is missing");
         long orderId = order.orderId();
         long userId = order.userId();
-        if (pendingReservationUsers.containsKey(orderId))
-            throw new IllegalStateException("control reservation receipt was collected twice");
+        CoreGuards.rejectStateIf(pendingReservationUsers.containsKey(orderId), "control reservation receipt was collected twice");
         indexPendingReservation(userId, orderId, coreSequence, Math.incrementExact(totalPendingReservations));
         // 这里只登记身份路由，不能再向第二个 Owner 缓冲复制相同订单。
         owner.changedOrder(orderId);
@@ -332,9 +326,7 @@ public static final class PendingTracker {
         owner.accountRollback().captureOrderBefore(orderId);
         owner.accountRollback().captureReservationBefore(orderId);
         int nextTotalPendingReservations = Math.subtractExact(totalPendingReservations, 1);
-        if (nextTotalPendingReservations < 0) {
-            throw new IllegalStateException("pending reservation counters are inconsistent");
-        }
+        CoreGuards.rejectStateIf(nextTotalPendingReservations < 0, "pending reservation counters are inconsistent");
         requirePendingReservationIndex(orderId, coreSequence, userId);
         OrderFundsReservation reservation = owner.onLane(userId, accountLane -> {
             OrderFundsReservation currentReservation = accountLane.reservation(orderId);
@@ -353,14 +345,14 @@ public static final class PendingTracker {
 
     public void completePendingReservations(long coreSequence) {
         owner.assertOwner();
-        if (coreSequence <= 0) throw new IllegalArgumentException("coreSequence must be positive");
+        CoreGuards.rejectIf(coreSequence <= 0, "coreSequence must be positive");
         PendingBatch batch = batches.get(coreSequence);
         if (batch != null) { completeBatchRemainder(coreSequence, batch); return; }
         long firstOrderId = pendingReservationsBySequence.firstOrderId(coreSequence);
         if (firstOrderId == 0) return;
         if (!pendingReservationsBySequence.hasAdditional(coreSequence)) {
             long userId = pendingReservationUsers.getOrDefault(firstOrderId, 0);
-            if (userId == 0) throw new IllegalStateException("pending reservation owner is missing");
+            CoreGuards.rejectStateIf(userId == 0, "pending reservation owner is missing");
             completePendingReservation(userId, firstOrderId, coreSequence);
             return;
         }
@@ -369,7 +361,7 @@ public static final class PendingTracker {
         long[] userIds = new long[pending.length];
         for (int index = 0; index < pending.length; index++) {
             long userId = pendingReservationUsers.getOrDefault(pending[index], 0);
-            if (userId == 0) throw new IllegalStateException("pending reservation owner is missing");
+            CoreGuards.rejectStateIf(userId == 0, "pending reservation owner is missing");
             userIds[index] = userId;
         }
         int remainingPendingReservations = totalPendingReservations;
@@ -378,9 +370,7 @@ public static final class PendingTracker {
         for (int index = 0; index < pending.length; index++) {
             long orderId = pending[index];
             long userId = userIds[index];
-            if (orderId <= 0 || userId <= 0) {
-                throw new IllegalArgumentException("invalid pending reservation completion");
-            }
+            CoreGuards.rejectIf(orderId <= 0 || userId <= 0, "invalid pending reservation completion");
             owner.accountRollback().captureUserBefore(userId);
             owner.accountRollback().captureOrderBefore(orderId);
             owner.accountRollback().captureReservationBefore(orderId);
@@ -394,9 +384,7 @@ public static final class PendingTracker {
                 return reservation;
             });
             remainingPendingReservations = Math.subtractExact(remainingPendingReservations, 1);
-            if (remainingPendingReservations < 0) {
-                throw new IllegalStateException("pending reservation counters are inconsistent");
-            }
+            CoreGuards.rejectStateIf(remainingPendingReservations < 0, "pending reservation counters are inconsistent");
             selectedLanes |= owner.topology().accountLaneMask(userId);
         }
         while (selectedLanes != 0) {
@@ -427,9 +415,7 @@ public static final class PendingTracker {
 
     void requirePendingReservationIndex(long orderId, long coreSequence, long userId) {
         long indexedUserId = pendingReservationUsers.getOrDefault(orderId, 0);
-        if (indexedUserId != userId || !pendingReservationsBySequence.contains(coreSequence, orderId)) {
-            throw new IllegalStateException("pending reservation index differs from account lane state");
-        }
+        CoreGuards.rejectStateIf(indexedUserId != userId || !pendingReservationsBySequence.contains(coreSequence, orderId), "pending reservation index differs from account lane state");
     }
 
     public void unindexPendingReservation(long orderId, long coreSequence, long userId,
@@ -452,7 +438,7 @@ public static final class PendingTracker {
             long orderId = plan.orderId(index);
             if (!pendingReservationsBySequence.contains(plan.coreSequence(), orderId)) continue;
             long userId = pendingReservationUsers.getOrDefault(orderId, 0);
-            if (userId == 0) throw new IllegalStateException("matcher pending reservation owner is missing");
+            CoreGuards.rejectStateIf(userId == 0, "matcher pending reservation owner is missing");
             removedByUser.addToValue(userId, 1);
             removed++;
         }
@@ -477,9 +463,7 @@ public static final class PendingTracker {
         owner.assertOwner();
         AccountPartition scoped = owner.currentLaneCommandScope();
         if (scoped != null) {
-            if (scoped.laneId() != owner.topology().accountLaneId(userId)) {
-                throw new IllegalStateException("pending reservation query crossed its owner lane");
-            }
+            CoreGuards.rejectStateIf(scoped.laneId() != owner.topology().accountLaneId(userId), "pending reservation query crossed its owner lane");
             return scoped.pendingReservation(orderId);
         }
         if (pendingReservationUsers.getOrDefault(orderId, 0) == userId) return true;
@@ -502,9 +486,7 @@ public static final class PendingTracker {
         owner.assertOwner();
         AccountPartition scoped = owner.currentLaneCommandScope();
         if (scoped != null) {
-            if (scoped.laneId() != owner.topology().accountLaneId(userId)) {
-                throw new IllegalStateException("pending reservation count crossed its owner lane");
-            }
+            CoreGuards.rejectStateIf(scoped.laneId() != owner.topology().accountLaneId(userId), "pending reservation count crossed its owner lane");
             return scoped.pendingReservationCount(userId);
         }
         return pendingReservationCountsByUser.get(userId);
@@ -516,8 +498,7 @@ public static final class PendingTracker {
         if (owner.accountLanesStarted() && !owner.ownerLaneAccess()) {
             int tracked = pendingReservationUsers.size();
             for (PendingBatch batch : batches.values()) tracked = Math.addExact(tracked, batch.remaining);
-            if (tracked != totalPendingReservations || pendingReservationCountsByUser.sum() != totalPendingReservations)
-                throw new IllegalStateException("Owner pending reservation routing counts differ");
+            CoreGuards.rejectStateIf(tracked != totalPendingReservations || pendingReservationCountsByUser.sum() != totalPendingReservations, "Owner pending reservation routing counts differ");
             return;
         }
         int lanePendingReservations = 0;
@@ -557,15 +538,13 @@ public static final class PendingTracker {
                 firstOrderBySequence.put(coreSequence, orderId);
                 return;
             }
-            if (firstOrderId == orderId) throw new IllegalStateException("reservation is already indexed for sequence");
+            CoreGuards.rejectStateIf(firstOrderId == orderId, "reservation is already indexed for sequence");
             LongHashSet additionalOrderIds = additionalOrdersBySequence.get(coreSequence);
             if (additionalOrderIds == null) {
                 additionalOrderIds = new LongHashSet();
                 additionalOrdersBySequence.put(coreSequence, additionalOrderIds);
             }
-            if (!additionalOrderIds.add(orderId)) {
-                throw new IllegalStateException("reservation is already indexed for sequence");
-            }
+            CoreGuards.rejectStateIf(!additionalOrderIds.add(orderId), "reservation is already indexed for sequence");
         }
 
         boolean containsKey(long coreSequence) { return firstOrderBySequence.containsKey(coreSequence); }
@@ -593,12 +572,10 @@ public static final class PendingTracker {
 
         void remove(long coreSequence, long orderId) {
             long firstOrderId = firstOrderBySequence.get(coreSequence);
-            if (firstOrderId == 0) throw new IllegalStateException("pending reservation sequence is missing");
+            CoreGuards.rejectStateIf(firstOrderId == 0, "pending reservation sequence is missing");
             LongHashSet additionalOrderIds = additionalOrdersBySequence.get(coreSequence);
             if (firstOrderId != orderId) {
-                if (additionalOrderIds == null || !additionalOrderIds.remove(orderId)) {
-                    throw new IllegalStateException("pending reservation is missing from sequence");
-                }
+                CoreGuards.rejectStateIf(additionalOrderIds == null || !additionalOrderIds.remove(orderId), "pending reservation is missing from sequence");
                 if (additionalOrderIds.isEmpty()) additionalOrdersBySequence.removeKey(coreSequence);
                 return;
             }

@@ -366,7 +366,7 @@ public final class TradingApiModels {
         ISOLATED;
 
         public static MarginMode defaultIfNull(MarginMode marginMode) {
-            return marginMode == null ? CROSS : marginMode;
+            return Objects.requireNonNullElse(marginMode, CROSS);
         }
 
         public static MarginMode fromNullableDbValue(String value) {
@@ -517,7 +517,7 @@ public final class TradingApiModels {
         HEDGE;
 
         public static PositionMode defaultIfNull(PositionMode positionMode) {
-            return positionMode == null ? ONE_WAY : positionMode;
+            return Objects.requireNonNullElse(positionMode, ONE_WAY);
         }
 
         public static PositionMode fromNullableDbValue(String value) {
@@ -531,7 +531,7 @@ public final class TradingApiModels {
         SHORT;
 
         public static PositionSide defaultIfNull(PositionSide positionSide) {
-            return positionSide == null ? NET : positionSide;
+            return Objects.requireNonNullElse(positionSide, NET);
         }
 
         public boolean isHedgeSide() {
@@ -575,7 +575,7 @@ public final class TradingApiModels {
         EXPIRE_BOTH;
 
         public static SelfTradePreventionMode defaultIfNull(SelfTradePreventionMode mode) {
-            return mode != null ? mode : NONE;
+            return Objects.requireNonNullElse(mode, NONE);
         }
     }
 

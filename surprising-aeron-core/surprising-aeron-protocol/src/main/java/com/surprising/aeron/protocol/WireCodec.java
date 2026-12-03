@@ -14,7 +14,7 @@ final class WireCodec {
         Writer() { this(128); }
 
         Writer(int capacity) {
-            if (capacity < 0) throw new IllegalArgumentException("writer capacity must not be negative");
+            CoreGuards.rejectIf(capacity < 0, "writer capacity must not be negative");
             this.output = new byte[capacity];
         }
 
@@ -46,11 +46,11 @@ final class WireCodec {
 
         Writer text(String value, int maxBytes, boolean allowEmpty) {
             if (value == null) {
-                if (!allowEmpty) throw new IllegalArgumentException("text is required");
+                CoreGuards.rejectIf(!allowEmpty, "text is required");
                 return intValue(0);
             }
             int len = CoreStateQueryCodec.utf8Length(value);
-            if ((!allowEmpty && len == 0) || len > maxBytes) throw new IllegalArgumentException("invalid text length");
+            CoreGuards.rejectIf((!allowEmpty && len == 0) || len > maxBytes, "invalid text length");
             intValue(len);
             if (len > 0) writeUtf8(value, len);
             return this;

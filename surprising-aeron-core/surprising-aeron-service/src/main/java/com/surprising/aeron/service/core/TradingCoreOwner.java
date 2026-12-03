@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.client.RealtimeOutbox;
@@ -68,7 +69,7 @@ public final class TradingCoreOwner {
             CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration,
             com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
         this.configuration = java.util.Objects.requireNonNull(configuration);
-        if (productLine == null) throw new IllegalArgumentException("product line is required");
+        CoreGuards.rejectIf(productLine == null, "product line is required");
         this.productLine = productLine;
         this.startupTopology = java.util.Objects.requireNonNull(startupTopology, "startupTopology");
         this.responseSink = java.util.Objects.requireNonNull(responseSink, "response sink");
@@ -206,7 +207,7 @@ public final class TradingCoreOwner {
                     checkProgressDeadline();
                     break;
                 }
-                if (last.response != null) throw new IllegalStateException("duplicate pipeline terminal response");
+                CoreGuards.rejectStateIf(last.response != null, "duplicate pipeline terminal response");
                 last.response = terminalResponse;
             }
             if (window.size() == 1) state.assertClusterCallbackComplete();
@@ -216,7 +217,7 @@ public final class TradingCoreOwner {
                     projectionTap.commitCommand(state, last.request, last.response, last.position, last.timestamp, projectionFrames);
                 }
             }
-            if (last.response == null) throw new IllegalStateException("missing pipeline terminal response");
+            CoreGuards.rejectStateIf(last.response == null, "missing pipeline terminal response");
             if (last.sessionId != NO_SESSION_ID) offerResponse(last.sessionId, last.request, last.response);
             commandPipeline.finishHeadCommit();
             state.accountBook.releaseCompletedSequentialLaneStage();
@@ -238,9 +239,7 @@ public final class TradingCoreOwner {
                 activeControl.timestamp(), activeControl.position(), false, matchingCommitHandler);
         if (state.pendingMatching().firstSequence() != 0) { checkProgressDeadline(); return false; }
         if (commandPipeline.hasMatchingResponseSequence()) {
-            if (commandPipeline.matchingResponse() == null) {
-                throw new IllegalStateException("missing terminal callback result");
-            }
+            CoreGuards.rejectStateIf(commandPipeline.matchingResponse() == null, "missing terminal callback result");
             commandPipeline.controlResponse(commandPipeline.matchingResponse());
         }
         if (state.bookQueries.hasPendingQueries() && state.bookQueries.hasPendingQuery(request.header().commandId())) {
@@ -410,7 +409,7 @@ public final class TradingCoreOwner {
     public void finishCommands() { finishSnapshotPrefix(snapshotDeadline()); }
 
     public TradingCore state() {
-        if (state == null) throw new IllegalStateException("clustered service is not started");
+        CoreGuards.rejectStateIf(state == null, "clustered service is not started");
         return state;
     }
 
@@ -425,7 +424,7 @@ public final class TradingCoreOwner {
     }
 
     public void restoreSnapshot(com.surprising.aeron.service.snapshot.SectionedCoreSnapshotRecovery recovery) {
-        if (recovery == null) throw new IllegalArgumentException("snapshot recovery is null");
+        CoreGuards.rejectIf(recovery == null, "snapshot recovery is null");
         replaceState(recovery.decodePassive(productLine, configuration, startupTopology));
     }
 

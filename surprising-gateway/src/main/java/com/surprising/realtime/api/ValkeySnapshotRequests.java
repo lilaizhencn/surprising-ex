@@ -48,7 +48,7 @@ public final class ValkeySnapshotRequests {
         var symbols =
                 redis.opsForZSet()
                         .rangeByScore(key, now + 1, Double.POSITIVE_INFINITY, offset, limit);
-        return symbols == null ? Set.of() : symbols;
+        return Objects.requireNonNullElse(symbols, Set.of());
     }
 
     public Set<String> active(ProductLine product, long now, long offset, int limit) {
@@ -57,6 +57,6 @@ public final class ValkeySnapshotRequests {
         var users =
                 redis.opsForZSet()
                         .rangeByScore(key, now + 1, Double.POSITIVE_INFINITY, offset, limit);
-        return users == null ? Set.of() : users;
+        return Objects.requireNonNullElse(users, Set.of());
     }
 }

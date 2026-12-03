@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.settlement;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.ReplaceOrderCheck;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
@@ -129,7 +130,7 @@ public final class TradeSettlement implements AccountLaneCommand,
             baseAssetIds = new int[size]; quoteAssetIds = new int[size]; settleAssetIds = new int[size];
         }
         void activate(int size) {
-            if (size <= 0 || size > plans.length) throw new IllegalArgumentException("invalid active batch size");
+            CoreGuards.rejectIf(size <= 0 || size > plans.length, "invalid active batch size");
             activeSize = size;
         }
         void clear() {
@@ -147,24 +148,22 @@ public final class TradeSettlement implements AccountLaneCommand,
         }
     }
     public exchange.core2.core.common.MatcherResult nativeResultSlot(int index) {
-        if (batchStorage == null || index < 0 || index >= state.batchPlanCount || directPublished)
-            throw new IllegalStateException("native result slot is not writable");
+        CoreGuards.rejectStateIf(batchStorage == null || index < 0 || index >= state.batchPlanCount || directPublished, "native result slot is not writable");
         var result = batchStorage.nativeResults[index];
         if (result == null) batchStorage.nativeResults[index] = result = exchange.core2.core.common.MatcherResult.commandSlot();
         return result;
     }
 
     public exchange.core2.core.common.MatcherResult replacementCancellationSlot() {
-        if (batchStorage == null || directPublished)
-            throw new IllegalStateException("replacement cancellation is not writable");
+        CoreGuards.rejectStateIf(batchStorage == null || directPublished, "replacement cancellation is not writable");
         if (batchStorage.replacementCancellation == null)
             batchStorage.replacementCancellation = exchange.core2.core.common.MatcherResult.commandSlot();
         return batchStorage.replacementCancellation;
     }
 
     public BatchStorage batchStorage(int size) {
-        if (state.batchPlanCount != 0) throw new IllegalStateException("settlement event is still active");
-        if (size <= 0) throw new IllegalArgumentException("settlement batch must not be empty");
+        CoreGuards.rejectStateIf(state.batchPlanCount != 0, "settlement event is still active");
+        CoreGuards.rejectIf(size <= 0, "settlement batch must not be empty");
         if (batchStorage == null || batchStorage.plans.length < size) batchStorage = new BatchStorage(size);
         batchStorage.activate(size);
         return batchStorage;
@@ -205,8 +204,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public void cancellation(long userId) {
-        if (state.batchPlanCount == 0 || state.dispatched || directPublished || userId <= 0)
-            throw new IllegalStateException("invalid direct cancellation preparation");
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || state.dispatched || directPublished || userId <= 0, "invalid direct cancellation preparation");
         state.cancellation = true;
         state.cancellationUserId = userId;
     }
@@ -220,26 +218,22 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public void replacement(com.surprising.aeron.service.order.ReplaceOrderCheck orderCheck, int assetId) {
-        if (state.dispatched || directPublished || state.batchPlanCount != 1 || orderCheck == null)
-            throw new IllegalStateException("invalid direct replacement preparation");
+        CoreGuards.rejectStateIf(state.dispatched || directPublished || state.batchPlanCount != 1 || orderCheck == null, "invalid direct replacement preparation");
         state.replacement = orderCheck;
         state.replacementAssetId = assetId;
     }
 
     public Order admittedOrder() {
-        if (state.batchPlanCount != 1) throw new IllegalStateException("single direct order is required");
+        CoreGuards.rejectStateIf(state.batchPlanCount != 1, "single direct order is required");
         return batchStorage.admittedOrders[0];
     }
 
     public boolean direct() { return state.batchPlanCount != 0; }
     public long coreSequence() { return state.directCoreSequence; }
     public void markLaneQueued(int laneId) {
-        if (state.batchPlanCount == 0 || !state.dispatched || laneId < 0 || laneId >= Long.SIZE)
-            throw new IllegalStateException("invalid direct settlement Lane queue");
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !state.dispatched || laneId < 0 || laneId >= Long.SIZE, "invalid direct settlement Lane queue");
         long bit = 1L << laneId;
-        if ((routedLaneMask & bit) == 0 || (state.queuedLaneMask & bit) != 0) {
-            throw new IllegalStateException("direct settlement Lane queue is outside its route");
-        }
+        CoreGuards.rejectStateIf((routedLaneMask & bit) == 0 || (state.queuedLaneMask & bit) != 0, "direct settlement Lane queue is outside its route");
         state.queuedLaneMask |= bit;
     }
     public boolean ready() { return directPublished && !state.matcherPublicationDeferred; }
@@ -254,9 +248,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     public boolean orderCheckAccepted() { return !state.orderCheckRequired || state.orderCheckAccepted; }
 
     public void orderCheckOrder(ResolvedPlaceOrder order, long userId) {
-        if (state.batchPlanCount == 0 || !state.orderCheckRequired || order == null || userId <= 0) {
-            throw new IllegalStateException("invalid place admission order");
-        }
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !state.orderCheckRequired || order == null || userId <= 0, "invalid place admission order");
         state.orderCheckOrder = order;
         state.orderCheckUserId = userId;
         state.orderCheckOrderId = order.orderId();
@@ -279,9 +271,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public void beginMatcherPublication() {
-        if (state.batchPlanCount == 0 || !state.dispatched || directPublished || state.matcherPublicationDeferred) {
-            throw new IllegalStateException("invalid matcher publication start");
-        }
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !state.dispatched || directPublished || state.matcherPublicationDeferred, "invalid matcher publication start");
         state.matcherPublicationDeferred = true;
     }
 
@@ -300,18 +290,15 @@ public final class TradeSettlement implements AccountLaneCommand,
         try {
             Order admitted = batchStorage.admittedOrders[0];
             if (state.cancellation) {
-                if (batchStorage.cancellationOrderIds[0] != orderId)
-                    throw new IllegalStateException("direct cancellation order is inconsistent");
+                CoreGuards.rejectStateIf(batchStorage.cancellationOrderIds[0] != orderId, "direct cancellation order is inconsistent");
                 batchStorage.plans[0].buildDirectNativeCancellation(state.directCoreSequence, state.cancellationUserId,
                         orderId, result, accountBook);
             } else if (state.orderCheckRequired && state.orderCheckAccepted) {
-                if (state.orderCheckOrder == null || state.orderCheckOrder.orderId() != orderId)
-                    throw new IllegalStateException("direct admission order is inconsistent");
+                CoreGuards.rejectStateIf(state.orderCheckOrder == null || state.orderCheckOrder.orderId() != orderId, "direct admission order is inconsistent");
                 batchStorage.plans[0].buildDirectNative(state.directCoreSequence, state.orderCheckUserId, state.orderCheckOrder,
                         batchStorage.instruments[0], result, accountBook);
             } else {
-                if (admitted == null || admitted.orderId() != orderId)
-                    throw new IllegalStateException("direct matcher order is inconsistent");
+                CoreGuards.rejectStateIf(admitted == null || admitted.orderId() != orderId, "direct matcher order is inconsistent");
                 batchStorage.plans[0].buildDirectNative(state.directCoreSequence, admitted,
                         batchStorage.instruments[0], result, accountBook);
             }
@@ -382,7 +369,7 @@ public final class TradeSettlement implements AccountLaneCommand,
             boolean businessRejection = cancellationAccepted && !placementAccepted
                     && result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_POST_ONLY_FAILED;
             Order admitted = batchStorage.admittedOrders[0];
-            if (admitted == null) throw new IllegalStateException("replacement order is missing");
+            CoreGuards.rejectStateIf(admitted == null, "replacement order is missing");
             batchStorage.plans[0].buildDirectNative(state.directCoreSequence, admitted,
                     batchStorage.instruments[0], result, accountBook);
             if (placementAccepted || businessRejection)
@@ -404,7 +391,7 @@ public final class TradeSettlement implements AccountLaneCommand,
             long commandIdMostSignificantBits, long commandIdLeastSignificantBits,
             long orderId, long matcherSequence, int matcherShard) {
         requireProof(state.batchPlanCount != 0 && state.dispatched && !directPublished && state.orderCheckRequired
-                        && !state.orderCheckAccepted && resultCode != null && !resultCode.isBlank(),
+                        && !state.orderCheckAccepted && CoreGuards.hasText(resultCode),
                 coreSequence, commandIdMostSignificantBits, commandIdLeastSignificantBits, matcherShard,
                 orderId == state.orderCheckOrderId && matcherSequence > 0, "direct matcher rejection proof is inconsistent");
         try {
@@ -435,15 +422,14 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public void addOrderCheckCancellations(java.util.List<Long> orderIds) {
-        if (state.batchPlanCount == 0 || directPublished || !state.orderCheckResolved || !state.orderCheckAccepted)
-            throw new IllegalStateException("place admission cancellations are not ready");
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || directPublished || !state.orderCheckResolved || !state.orderCheckAccepted, "place admission cancellations are not ready");
         if (orderIds.isEmpty()) return;
         var combined = new org.eclipse.collections.impl.set.mutable.primitive.LongHashSet();
         for (int index = 0; index < state.authorizedCancellations.size(); index++)
             combined.add(cancellationIdAt(state.authorizedCancellations, index));
         for (int index = 0; index < orderIds.size(); index++) {
             long orderId = cancellationIdAt(orderIds, index);
-            if (orderId <= 0) throw new IllegalArgumentException("invalid admission cancellation order");
+            CoreGuards.rejectIf(orderId <= 0, "invalid admission cancellation order");
             combined.add(orderId);
         }
         long[] sorted = combined.toArray();
@@ -452,8 +438,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public java.util.List<Long> orderCheckCancellations() {
-        if (state.batchPlanCount == 0 || !state.orderCheckResolved || !state.orderCheckAccepted)
-            throw new IllegalStateException("place admission cancellations are not ready");
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !state.orderCheckResolved || !state.orderCheckAccepted, "place admission cancellations are not ready");
         return state.authorizedCancellations;
     }
 
@@ -470,8 +455,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     public void recordDirectPreCancellation(long orderId) {
         boolean authorized = state.authorizedCancellations instanceof com.surprising.aeron.support.collection.ImmutableLongArrayList primitive
                 ? primitive.containsLong(orderId) : state.authorizedCancellations.contains(orderId);
-        if (state.batchPlanCount == 0 || directPublished || orderId <= 0 || !authorized)
-            throw new IllegalStateException("unauthorized direct pre-cancellation");
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || directPublished || orderId <= 0 || !authorized, "unauthorized direct pre-cancellation");
         if (state.directAcceptedCancellations == null)
             state.directAcceptedCancellations = new long[Math.max(4, state.authorizedCancellations.size())];
         if (state.directAcceptedCancellationCount == state.directAcceptedCancellations.length)
@@ -502,7 +486,7 @@ public final class TradeSettlement implements AccountLaneCommand,
 
     public void failDirect(Throwable failure) {
         if (state.batchPlanCount == 0 || directPublished) return;
-        if (!state.dispatched) throw new IllegalStateException("Matcher publication was not reserved");
+        CoreGuards.rejectStateIf(!state.dispatched, "Matcher publication was not reserved");
         state.directFailure = java.util.Objects.requireNonNull(failure);
         if (!state.matcherPublicationDeferred) notifyDirectPublication();
     }
@@ -519,9 +503,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public void matcherCompletionRoute(MatcherCompletionRoute route, int matcherShard) {
-        if (state.batchPlanCount == 0 || directPublished || state.matcherCompletionRoute != null || matcherShard < 0) {
-            throw new IllegalStateException("invalid matcher completion release callback");
-        }
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || directPublished || state.matcherCompletionRoute != null || matcherShard < 0, "invalid matcher completion release callback");
         state.matcherCompletionRoute = java.util.Objects.requireNonNull(route);
         state.matcherCompletionShard = matcherShard;
     }
@@ -583,28 +565,22 @@ public final class TradeSettlement implements AccountLaneCommand,
         return state.directNativeResult != null || state.directSyntheticResultCode != null;
     }
     private void requireDirectResult() {
-        if (state.batchPlanCount == 0 || !directPublished) throw new IllegalStateException("direct result is not published");
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || !directPublished, "direct result is not published");
         if (state.directFailure != null) throw new IllegalStateException("direct matcher failed", state.directFailure);
     }
 
     public void orderCheckRoute(int laneId) {
-        if (state.batchPlanCount == 0 || state.orderCheckRequired || laneId < 0) {
-            throw new IllegalStateException("invalid place admission route");
-        }
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || state.orderCheckRequired || laneId < 0, "invalid place admission route");
         state.orderCheckRequired = true;
     }
 
     public void reserveMatcherPublication() {
-        if (state.batchPlanCount == 0 || state.dispatched || directPublished) {
-            throw new IllegalStateException("invalid Matcher publication reservation");
-        }
+        CoreGuards.rejectStateIf(state.batchPlanCount == 0 || state.dispatched || directPublished, "invalid Matcher publication reservation");
         state.dispatched = true;
     }
 
     public void clear() {
-        if (!complete() || changes != null) {
-            throw new IllegalStateException("cannot recycle an incomplete matcher settlement");
-        }
+        CoreGuards.rejectStateIf(!complete() || changes != null, "cannot recycle an incomplete matcher settlement");
         if (systemFundsSettlement != null) systemFundsSettlement.clear();
         state.cancellation = false; directPublished = false; state.directFailure = null; state.dispatched = false;
         state.queuedLaneMask = 0;
@@ -651,8 +627,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     static Order requireOpen(Order order, long orderId) {
-        if (order == null || order.canceled() || order.remainingQuantitySteps() == 0)
-            throw new IllegalStateException("runtime matched order is not open: " + orderId);
+        CoreGuards.rejectStateIf(order == null || order.canceled() || order.remainingQuantitySteps() == 0, "runtime matched order is not open: " + orderId);
         return order;
     }
 
@@ -683,9 +658,7 @@ public final class TradeSettlement implements AccountLaneCommand,
             throw new IllegalStateException("matcher fact was routed to an unrelated account lane");
         }
         // 准入拒绝时只整理完成回执， 不执行正常成交资金计算，让 Owner 能退休已提交的事件。
-        if (state.orderCheckRequired && !state.orderCheckResolved) {
-            throw new IllegalStateException("place admission receipt is missing");
-        }
+        CoreGuards.rejectStateIf(state.orderCheckRequired && !state.orderCheckResolved, "place admission receipt is missing");
         if (state.orderCheckRequired && !state.orderCheckAccepted) {
             changes().prepareLaneTerminal(laneId, identities, lane, state.directCoreSequence);
             publishCompletion(lane);
@@ -727,9 +700,7 @@ public final class TradeSettlement implements AccountLaneCommand,
         AccountBook completionRuntime = accountBook;
         lane.recordSettlementOperation();
         int completionOffset = laneId * CACHE_LINE_LONGS;
-        if ((long) LONGS.getAcquire(completedLanes, completionOffset) != 0) {
-            throw new IllegalStateException("account lane completed the same matcher fact twice");
-        }
+        CoreGuards.rejectStateIf((long) LONGS.getAcquire(completedLanes, completionOffset) != 0, "account lane completed the same matcher fact twice");
         LONGS.setRelease(completedLanes, completionOffset, 1L);
         completionRuntime.publishDirectMatcherSettlementReady(laneId);
     }
@@ -800,8 +771,7 @@ public final class TradeSettlement implements AccountLaneCommand,
                     state.commitTimestamp, state.commitClusterPosition);
         if (!accepted()) return;
         Order prepared = batchStorage.admittedOrders[0];
-        if (lane.order(state.replacement.originalOrderId()).status() != CoreOrderStatus.CANCELED)
-            throw new IllegalStateException("accepted replacement did not cancel original order");
+        CoreGuards.rejectStateIf(lane.order(state.replacement.originalOrderId()).status() != CoreOrderStatus.CANCELED, "accepted replacement did not cancel original order");
         long clientKey = IdIndex.clientKeyValue(
                 identities.prepareClientKeyInLane(lane, userId, prepared.clientOrderId()));
         accountBook.accountRollback().captureBalanceBefore(lane, userId, state.replacementAssetId);
@@ -877,7 +847,7 @@ public final class TradeSettlement implements AccountLaneCommand,
         return batchStorage.plans[index];
     }
     public TradeSettlementChanges changes() {
-        if (changes == null) throw new IllegalStateException("matcher settlement changes are unavailable");
+        CoreGuards.rejectStateIf(changes == null, "matcher settlement changes are unavailable");
         return changes;
     }
 
@@ -889,9 +859,8 @@ public final class TradeSettlement implements AccountLaneCommand,
     }
 
     public void markCollected() {
-        if (!hasLedgerSettlement() || !complete())
-            throw new IllegalStateException("matcher financial settlement is incomplete");
-        if (state.collected) throw new IllegalStateException("matcher settlement event was already collected");
+        CoreGuards.rejectStateIf(!hasLedgerSettlement() || !complete(), "matcher financial settlement is incomplete");
+        CoreGuards.rejectStateIf(state.collected, "matcher settlement event was already collected");
         state.collected = true;
     }
 
@@ -904,15 +873,14 @@ public final class TradeSettlement implements AccountLaneCommand,
             if (aggregate == null) aggregate = delta;
             else aggregate.merge(delta);
         }
-        if (aggregate == null) throw new IllegalStateException("matcher settlement event has no lane delta");
+        CoreGuards.rejectStateIf(aggregate == null, "matcher settlement event has no lane delta");
         return aggregate;
     }
 
     public void submitSystemFundsSettlement() {
-        if (accountBook == null || changes == null || state.collected)
-            throw new IllegalStateException("Ledger settlement requires retained isolated account facts");
+        CoreGuards.rejectStateIf(accountBook == null || changes == null || state.collected, "Ledger settlement requires retained isolated account facts");
         if (systemFundsSettlement == null) systemFundsSettlement = new SystemFundsSettlement();
-        if (systemFundsSettlement.queued) throw new IllegalStateException("Treasury settlement was already queued");
+        CoreGuards.rejectStateIf(systemFundsSettlement.queued, "Treasury settlement was already queued");
         state.ownerObservedComplete = false;
         systemFundsSettlement.queued = true;
         complete();
@@ -927,8 +895,7 @@ public final class TradeSettlement implements AccountLaneCommand,
         private boolean completed;
 
         public void apply(SystemFunds systemFunds) {
-            if (completed || (systemFundsTrades && systemFunds.hasChangedValues()))
-                throw new IllegalStateException("invalid Ledger financial scope");
+            CoreGuards.rejectStateIf(completed || (systemFundsTrades && systemFunds.hasChangedValues()), "invalid Ledger financial scope");
             if (systemFundsTrades) mergeSystemFundsChanges().apply(systemFunds);
             changes.appendFundsDelta(requiredLaneMask, funds);
             if (systemFundsTrades) systemFunds.appendFundsDelta(funds);
@@ -942,17 +909,15 @@ public final class TradeSettlement implements AccountLaneCommand,
         }
 
         void clear() {
-            if (queued && !completed) throw new IllegalStateException("Ledger still owns this settlement");
-            if (!funds.isEmpty()) throw new IllegalStateException("Ledger funds scratch was not cleared");
+            CoreGuards.rejectStateIf(queued && !completed, "Ledger still owns this settlement");
+            CoreGuards.rejectStateIf(!funds.isEmpty(), "Ledger funds scratch was not cleared");
             queued = completed = false;
         }
     }
 
     private int laneSlot(int laneId) {
         long laneBit = 1L << laneId;
-        if ((requiredLaneMask & laneBit) == 0) {
-            throw new IllegalStateException("matcher fact has no treasury slot for lane " + laneId);
-        }
+        CoreGuards.rejectStateIf((requiredLaneMask & laneBit) == 0, "matcher fact has no treasury slot for lane " + laneId);
         return Long.bitCount(requiredLaneMask & (laneBit - 1));
     }
 

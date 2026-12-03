@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.aeron.protocol.ProtocolException;
@@ -36,8 +37,7 @@ public final class OrderBookSnapshotCodec {
     private static final int MAX_MODULE_BYTES = HARD_MAX_SNAPSHOT_BYTES - 128;
 
     public static byte[] encode(OrderBookSnapshot snapshot, int maximumSnapshotBytes) {
-        if (maximumSnapshotBytes <= Long.BYTES || maximumSnapshotBytes > HARD_MAX_SNAPSHOT_BYTES)
-            throw new IllegalArgumentException("invalid matcher snapshot byte limit");
+        CoreGuards.rejectIf(maximumSnapshotBytes <= Long.BYTES || maximumSnapshotBytes > HARD_MAX_SNAPSHOT_BYTES, "invalid matcher snapshot byte limit");
         try {
             BoundedByteArrayOutputStream body = new BoundedByteArrayOutputStream(maximumSnapshotBytes - Long.BYTES);
             try (DataOutputStream output = new DataOutputStream(body)) {
@@ -67,9 +67,7 @@ public final class OrderBookSnapshotCodec {
                 output.writeInt(snapshot.modules().size());
                 for (SerializedModule module : snapshot.modules()) {
                     byte[] data = module.data();
-                    if (data.length == 0 || data.length > MAX_MODULE_BYTES) {
-                        throw new IllegalArgumentException("matcher module exceeds maximum size");
-                    }
+                    CoreGuards.rejectIf(data.length == 0 || data.length > MAX_MODULE_BYTES, "matcher module exceeds maximum size");
                     output.writeInt(module.type().ordinal());
                     output.writeInt(module.instanceId());
                     output.writeLong(module.sequence());
@@ -80,9 +78,7 @@ public final class OrderBookSnapshotCodec {
                 }
             }
             int bodyLength = body.size();
-            if (bodyLength > maximumSnapshotBytes - Long.BYTES) {
-                throw new IllegalArgumentException("matcher snapshot exceeds maximum size");
-            }
+            CoreGuards.rejectIf(bodyLength > maximumSnapshotBytes - Long.BYTES, "matcher snapshot exceeds maximum size");
             byte[] encoded = new byte[bodyLength + Long.BYTES];
             body.copyTo(encoded);
             ByteBuffer.wrap(encoded, bodyLength, Long.BYTES)
@@ -185,7 +181,7 @@ public final class OrderBookSnapshotCodec {
 
     private static void writeText(DataOutputStream output, String value) throws IOException {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length == 0 || bytes.length > 256) throw new IllegalArgumentException("invalid matcher text");
+        CoreGuards.rejectIf(bytes.length == 0 || bytes.length > 256, "invalid matcher text");
         output.writeInt(bytes.length);
         output.write(bytes);
     }
@@ -226,9 +222,7 @@ public final class OrderBookSnapshotCodec {
         public synchronized void copyTo(byte[] destination) { System.arraycopy(buf, 0, destination, 0, count); }
 
         private void requireCapacity(int additionalBytes) {
-            if (additionalBytes < 0 || count > maximumBytes - additionalBytes) {
-                throw new IllegalArgumentException("matcher snapshot exceeds maximum size");
-            }
+            CoreGuards.rejectIf(additionalBytes < 0 || count > maximumBytes - additionalBytes, "matcher snapshot exceeds maximum size");
         }
     }
 }

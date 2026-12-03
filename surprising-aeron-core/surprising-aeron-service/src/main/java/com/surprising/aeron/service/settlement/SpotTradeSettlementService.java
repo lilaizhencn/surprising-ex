@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.settlement;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
@@ -104,9 +105,7 @@ public final class SpotTradeSettlementService {
             if (cursor == null) {
                 Order order = TradeSettlement.requireOpen(lane, orderId);
                 OrderFundsReservation reservation = lane.reservation(orderId);
-                if (reservation == null || reservation.userId() != order.userId()) {
-                    throw new IllegalStateException("runtime spot reservation is missing");
-                }
+                CoreGuards.rejectStateIf(reservation == null || reservation.userId() != order.userId(), "runtime spot reservation is missing");
                 cursor = free.pollFirst();
                 if (cursor == null) cursor = new SpotFillCursor();
                 cursor.reset(order, reservation, balanceState(order.userId(), baseAssetId),
@@ -207,17 +206,13 @@ public final class SpotTradeSettlementService {
             }
 
             void apply(long price, long quantity, boolean taker, SystemFundsChange systemFunds) {
-                if (price <= 0 || quantity <= 0 || quantity > remaining) {
-                    throw new IllegalArgumentException("invalid runtime spot fill");
-                }
+                CoreGuards.rejectIf(price <= 0 || quantity <= 0 || quantity > remaining, "invalid runtime spot fill");
                 long quoteUnits = CoreContractMath.spotQuoteUnits(instrument, price, quantity);
                 long baseUnits = CoreContractMath.spotBaseUnits(instrument, quantity);
                 long feeRate = taker ? originalOrder.takerFeeRatePpm() : originalOrder.makerFeeRatePpm();
                 long feeDelta = CoreContractMath.feeDeltaUnits(instrument, price, quantity, feeRate);
                 int debitAssetId = originalOrder.side() == CoreOrderSide.BUY ? quoteAssetId : baseAssetId;
-                if (originalReservation.assetId() != debitAssetId) {
-                    throw new IllegalStateException("spot fill debit asset does not match reservation");
-                }
+                CoreGuards.rejectStateIf(originalReservation.assetId() != debitAssetId, "spot fill debit asset does not match reservation");
                 long reservationDebit;
                 if (originalOrder.side() == CoreOrderSide.BUY) {
                     reservationDebit = Math.addExact(quoteUnits, Math.max(0, Math.negateExact(feeDelta)));
@@ -232,13 +227,11 @@ public final class SpotTradeSettlementService {
                     quote.available = applyQuoteProceeds(
                             quote.available, quote.locked, quoteUnits, feeDelta, quoteAssetId, systemFunds);
                 }
-                if (base.available < 0 || base.locked < 0 || quote.available < 0 || quote.locked < 0) {
-                    throw new IllegalStateException("runtime spot fill balance would become negative");
-                }
+                CoreGuards.rejectStateIf(base.available < 0 || base.locked < 0 || quote.available < 0 || quote.locked < 0, "runtime spot fill balance would become negative");
                 consumed = Math.addExact(consumed, reservationDebit);
                 long maxConsumed = Math.addExact(originalReservation.consumedUnits(),
                         originalReservation.reservedUnits());
-                if (consumed > maxConsumed) throw new IllegalStateException("runtime spot reservation was over-consumed");
+                CoreGuards.rejectStateIf(consumed > maxConsumed, "runtime spot reservation was over-consumed");
                 executed = Math.addExact(executed, quantity);
                 remaining = Math.subtractExact(remaining, quantity);
                 cumulativeFee = Math.addExact(cumulativeFee, Math.negateExact(feeDelta));
@@ -286,7 +279,7 @@ public final class SpotTradeSettlementService {
 
     static long creditAvailable(long available, long locked, long creditUnits,
                                 int assetId, SystemFundsChange systemFundsChange) {
-        if (creditUnits < 0) throw new IllegalArgumentException("spot credit units must be non-negative");
+        CoreGuards.rejectIf(creditUnits < 0, "spot credit units must be non-negative");
         if (creditUnits == 0) return available;
         long maxAvailable = Long.MAX_VALUE - locked;
         long headroom = available >= maxAvailable ? 0L : maxAvailable - available;

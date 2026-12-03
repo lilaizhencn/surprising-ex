@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.LockSupport;
 
@@ -23,19 +24,19 @@ public final class RealtimeOutbox {
     private final LongAdder dropped = new LongAdder();
 
     public RealtimeOutbox(int capacity, int maxBytes) {
-        if (capacity < 2 || maxBytes < 64) throw new IllegalArgumentException("invalid realtime capacity");
+        CoreGuards.rejectIf(capacity < 2 || maxBytes < 64, "invalid realtime capacity");
         slots = new byte[capacity][];
         mask = (capacity & (capacity - 1)) == 0 ? capacity - 1 : -1;
         this.maxBytes = maxBytes;
     }
 
     public void begin() {
-        if (active) throw new IllegalStateException("realtime batch already active");
+        CoreGuards.rejectStateIf(active, "realtime batch already active");
         staged = tail; stagedBytes = 0; failed = false; active = true;
     }
 
     public boolean stage(byte[] bytes) {
-        if (!active) throw new IllegalStateException("no realtime batch");
+        CoreGuards.rejectStateIf(!active, "no realtime batch");
         if (failed) return false;
         if (bytes == null) {
             failed = true; dropped.increment(); return false;

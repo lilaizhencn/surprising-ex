@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.adl;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand;
@@ -21,9 +22,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AdlService {
     public static AdlWork begin(AdlWork reuse, ExecuteAdlCommand command, AccountBook accountBook, IdIndex identities) {
-        if (command == null || accountBook == null || identities == null || !accountBook.productLine().isDerivative()) {
-            throw new IllegalArgumentException("invalid ADL apply");
-        }
+        CoreGuards.rejectIf(command == null || accountBook == null || identities == null || !accountBook.productLine().isDerivative(), "invalid ADL apply");
         accountBook.assertOwner();
         var route = accountBook.liquidationRoute(command.liquidationId());
         if (route == null) throw new CoreStateRejectedException("LIQUIDATION_NOT_FOUND", "liquidation route is missing");

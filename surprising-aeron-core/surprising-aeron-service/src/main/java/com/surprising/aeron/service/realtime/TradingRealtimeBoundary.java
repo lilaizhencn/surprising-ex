@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.realtime;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.client.AeronRealtimeReceiver;
 import com.surprising.aeron.client.AeronRealtimeSender;
 import com.surprising.aeron.client.RealtimeOutbox;
@@ -549,7 +550,7 @@ public record UserSnapshot(UserAccount user, List<BalanceValue> balances, List<O
                         + size(positionKeys)
                         + size(triggerIds)
                         + (leverageKeys == null ? 0 : leverageKeys.size());
-        if (count > 4096) throw new IllegalArgumentException("realtime user snapshot exceeds entity capacity");
+        CoreGuards.rejectIf(count > 4096, "realtime user snapshot exceeds entity capacity");
         var b = new ArrayList<BalanceValue>();
         if (balances != null) balances.forEachValue(
                     v -> b.add(new BalanceValue(v.assetId(), v.availableUnits(), v.lockedUnits())));

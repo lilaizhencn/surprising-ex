@@ -13,7 +13,7 @@ public final class CorePendingTransferCodec {
     private CorePendingTransferCodec() {}
 
     public static byte[] encodeQuery(int limit) {
-        if (limit <= 0 || limit > MAX_RESULTS) throw new IllegalArgumentException("invalid pending transfer limit");
+        CoreGuards.rejectIf(limit <= 0 || limit > MAX_RESULTS, "invalid pending transfer limit");
         return new Writer(Integer.BYTES).intValue(limit).toByteArray();
     }
 
@@ -26,9 +26,7 @@ public final class CorePendingTransferCodec {
     }
 
     public static byte[] encode(List<TransferFundsCommand> transfers) {
-        if (transfers == null || transfers.size() > MAX_RESULTS) {
-            throw new IllegalArgumentException("too many pending transfers");
-        }
+        CoreGuards.rejectIf(transfers == null || transfers.size() > MAX_RESULTS, "too many pending transfers");
         Writer w = new Writer(4 + transfers.size() * 96).intValue(transfers.size());
         for (TransferFundsCommand t : transfers) {
             byte[] encoded = TradingCommandCodec.encodeTransferFunds(t);

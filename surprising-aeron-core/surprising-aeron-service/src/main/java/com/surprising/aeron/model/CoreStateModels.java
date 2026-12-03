@@ -1,5 +1,6 @@
 package com.surprising.aeron.model;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
@@ -17,17 +18,15 @@ public final class CoreStateModels {
     public record AssetBalance(String asset, long availableUnits, long lockedUnits) {
         public AssetBalance {
             asset = normalizeAsset(asset);
-            if (availableUnits < 0 || lockedUnits < 0) {
-                throw new IllegalArgumentException("balance units must not be negative");
-            }
+            CoreGuards.rejectIf(availableUnits < 0 || lockedUnits < 0, "balance units must not be negative");
         }
 
         public static String normalizeAsset(String value) {
-            if (value == null || value.isBlank()) throw new IllegalArgumentException("asset is required");
+            CoreGuards.rejectIf(CoreGuards.isBlank(value), "asset is required");
             String trimmed = value.trim();
             if (validAsset(trimmed)) return trimmed;
             String normalized = trimmed.toUpperCase(Locale.ROOT);
-            if (!validAsset(normalized)) throw new IllegalArgumentException("invalid asset: " + value);
+            CoreGuards.rejectIf(!validAsset(normalized), "invalid asset: " + value);
             return normalized;
         }
 
@@ -45,9 +44,7 @@ public final class CoreStateModels {
     /** 断线保护或倒计时撤单的查找键，用用户编号和币对范围定位一份定时撤单状态。 */
     public record CoreCancelAllAfterKey(long userId, String symbolScope) implements Comparable<CoreCancelAllAfterKey> {
         public CoreCancelAllAfterKey {
-            if (userId <= 0 || symbolScope == null || symbolScope.isBlank()) {
-                throw new IllegalArgumentException("invalid cancel-all-after key");
-            }
+            CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(symbolScope), "invalid cancel-all-after key");
         }
 
         @Override
@@ -65,13 +62,11 @@ public final class CoreStateModels {
         private static final long CLAIM_LEASE_MILLIS = 30_000L;
 
         public CoreCancelAllAfterState {
-            if (userId <= 0 || symbolScope == null || symbolScope.isBlank() || status == null
+            if (userId <= 0 || CoreGuards.isBlank(symbolScope) || status == null
                     || triggerAtEpochMillis < 0 || updatedAtEpochMillis <= 0 || revision <= 0) {
                 throw new IllegalArgumentException("invalid cancel-all-after view");
             }
-            if (status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis == 0) {
-                throw new IllegalArgumentException("active cancel-all-after timer requires trigger time");
-            }
+            CoreGuards.rejectIf(status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis == 0, "active cancel-all-after timer requires trigger time");
         }
 
         public CoreCancelAllAfterKey key() { return new CoreCancelAllAfterKey(userId, symbolScope); }
@@ -97,7 +92,7 @@ public final class CoreStateModels {
             long effectiveFromEpochMillis,
             long expireAtEpochMillis) implements Comparable<CoreFeePolicyState> {
         public CoreFeePolicyState {
-            instrumentId = instrumentId == null || instrumentId.isBlank() ? "" : InstrumentId.requireValid(instrumentId);
+            instrumentId = CoreGuards.isBlank(instrumentId) ? "" : InstrumentId.requireValid(instrumentId);
             if (policyId <= 0 || policyRevision <= 0 || userId <= 0
                     || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
                     || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
@@ -136,7 +131,7 @@ public final class CoreStateModels {
             implements Comparable<CoreLeverageKey> {
         public CoreLeverageKey {
             instrumentId = InstrumentId.requireValid(instrumentId);
-            if (userId <= 0 || marginMode == null) throw new IllegalArgumentException("invalid leverage key");
+            CoreGuards.rejectIf(userId <= 0 || marginMode == null, "invalid leverage key");
         }
 
         @Override
@@ -193,13 +188,9 @@ public final class CoreStateModels {
         public CorePositionState {
             instrumentId = InstrumentId.requireValid(instrumentId);
             marginAsset = AssetBalance.normalizeAsset(marginAsset);
-            if (marginMode == null || positionSide == null || positionMarginUnits < 0) {
-                throw new IllegalArgumentException("position margin must not be negative");
-            }
+            CoreGuards.rejectIf(marginMode == null || positionSide == null || positionMarginUnits < 0, "position margin must not be negative");
             if (signedQuantitySteps == 0) {
-                if (entryPriceTicks != 0 || entryValueTicks != 0 || positionMarginUnits != 0) {
-                    throw new IllegalArgumentException("flat position contains open-position state");
-                }
+                CoreGuards.rejectIf(entryPriceTicks != 0 || entryValueTicks != 0 || positionMarginUnits != 0, "flat position contains open-position state");
             } else if (entryPriceTicks <= 0 || entryValueTicks <= 0) {
                 throw new IllegalArgumentException("open position is incomplete");
             }
@@ -275,7 +266,7 @@ public final class CoreStateModels {
                         || triggerOcoOrderId < 0 || triggerOcoCursor < 0 || lastScheduledRevision < 0) {
                     throw new IllegalArgumentException("invalid risk scan");
                 }
-                instrumentId = instrumentId == null || instrumentId.isBlank() ? "-" : instrumentId;
+                instrumentId = CoreGuards.isBlank(instrumentId) ? "-" : instrumentId;
             }
         }
     }
@@ -316,7 +307,7 @@ public final class CoreStateModels {
             if (userRevision < 0 || marketRevision < 0 || lastUserId < 0 || userId < 0 || phase < 0 || phase > 2 || reservationCursor < 0
                     || maintenanceMarginUnits < 0 || isolatedMarginUnits < 0 || isolatedReservationUnits < 0
                     || complete && userId != 0) throw new IllegalArgumentException("invalid risk Lane progress");
-            positionCursor = positionCursor == null || positionCursor.isBlank() ? "-" : positionCursor;
+            positionCursor = CoreGuards.isBlank(positionCursor) ? "-" : positionCursor;
         }
     }
 }

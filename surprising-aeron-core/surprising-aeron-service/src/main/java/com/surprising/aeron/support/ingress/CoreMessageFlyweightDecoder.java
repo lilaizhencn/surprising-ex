@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.ingress;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
@@ -33,9 +34,7 @@ public final class CoreMessageFlyweightDecoder {
     public CoreMessageFlyweightDecoder() { this(DEFAULT_CACHE_SLOTS); }
 
     public CoreMessageFlyweightDecoder(int cacheSlots) {
-        if (cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0) {
-            throw new IllegalArgumentException("cacheSlots must be a power of two: " + cacheSlots);
-        }
+        CoreGuards.rejectIf(cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0, "cacheSlots must be a power of two: " + cacheSlots);
         this.cacheSlots = cacheSlots;
         this.cacheSlotsMask = cacheSlots - 1;
         this.commandSlots = new CoreMessage[cacheSlots];

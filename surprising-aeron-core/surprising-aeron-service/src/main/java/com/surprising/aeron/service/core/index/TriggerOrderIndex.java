@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
@@ -105,7 +106,7 @@ public final class TriggerOrderIndex {
     public TriggerCandidatePage candidatesPage(int instrumentId, CoreTriggerPriceSource source,
                                                 long markPriceTicks, int phase, long priceCursor,
                                                 long orderCursor, long upperTriggerId, int limit) {
-        if (limit <= 0 || limit > 4_096) throw new IllegalArgumentException("candidate page limit must be in [1,4096]");
+        CoreGuards.rejectIf(limit <= 0 || limit > 4_096, "candidate page limit must be in [1,4096]");
         TriggerPriceBuckets price = idsByPrice.get(new PriceKey(instrumentId, source));
         if (price == null || markPriceTicks <= 0 || upperTriggerId <= 0 || phase >= PHASE_COMPLETE) {
             return TriggerCandidatePage.emptyPage();
@@ -189,9 +190,7 @@ public final class TriggerOrderIndex {
         public TriggerCandidatePage {
             ids = ids == null || ids.isEmpty() ? List.of()
                     : ids instanceof ImmutableLongArrayList ? ids : List.copyOf(ids);
-            if (nextPhase < PHASE_GREATER_OR_EQUAL || nextPhase > PHASE_COMPLETE) {
-                throw new IllegalArgumentException("invalid trigger candidate cursor");
-            }
+            CoreGuards.rejectIf(nextPhase < PHASE_GREATER_OR_EQUAL || nextPhase > PHASE_COMPLETE, "invalid trigger candidate cursor");
         }
 
         public long idAt(int index) {

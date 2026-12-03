@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.math;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
@@ -27,8 +28,7 @@ public final class CoreContractMath {
             long indexPriceTicks,
             long forwardPriceTicks) {
         if (quantitySteps <= 0 || instrument.contractType().isOption() && side == CoreOrderSide.BUY) return 0;
-        if (instrument.contractType() == ContractType.SPOT)
-            throw new IllegalArgumentException("unsupported contract type: " + instrument.contractType());
+        CoreGuards.rejectIf(instrument.contractType() == ContractType.SPOT, "unsupported contract type: " + instrument.contractType());
         CoreRiskLimitBracket bracket = riskBracket(instrument, riskNotionalUnits(instrument, quantitySteps,
                 instrument.contractType().isOption() ? indexPriceTicks : priceTicks));
         if (instrument.contractType().isOption())
@@ -40,7 +40,7 @@ public final class CoreContractMath {
     }
 
     public static long initialMarginRateFromLeverage(long leveragePpm) {
-        if (leveragePpm <= 0) throw new IllegalArgumentException("leverage must be positive");
+        CoreGuards.rejectIf(leveragePpm <= 0, "leverage must be positive");
         return divideCeiling(LEVERAGE_RATE_NUMERATOR, leveragePpm);
     }
 
@@ -72,8 +72,7 @@ public final class CoreContractMath {
     public static long maintenanceMarginUnits(CoreInstrument instrument, long signedQuantitySteps, long markPriceTicks,
             long indexPriceTicks,
             long forwardPriceTicks) {
-        if (instrument.contractType() == ContractType.SPOT)
-            throw new IllegalArgumentException("unsupported contract type: " + instrument.contractType());
+        CoreGuards.rejectIf(instrument.contractType() == ContractType.SPOT, "unsupported contract type: " + instrument.contractType());
         CoreRiskLimitBracket bracket = maintenanceRiskBracket(instrument, riskNotionalUnits(instrument,
                 Math.absExact(signedQuantitySteps), instrument.contractType().isOption()
                         ? indexPriceTicks : markPriceTicks));
@@ -97,7 +96,7 @@ public final class CoreContractMath {
     }
 
     public static CoreRiskLimitBracket maintenanceRiskBracket(CoreInstrument instrument, long notionalUnits) {
-        if (notionalUnits < 0) throw new IllegalArgumentException("notional must not be negative");
+        CoreGuards.rejectIf(notionalUnits < 0, "notional must not be negative");
         var brackets = instrument.riskLimitBrackets();
         for (CoreRiskLimitBracket bracket : brackets) {
             if (notionalUnits < bracket.notionalCapUnits()) return bracket;

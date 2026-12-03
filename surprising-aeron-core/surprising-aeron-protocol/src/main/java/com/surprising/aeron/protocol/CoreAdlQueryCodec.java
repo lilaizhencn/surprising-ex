@@ -13,9 +13,7 @@ public final class CoreAdlQueryCodec {
     public static byte[] encodeQuery(String asset, int limit) {
         String normalized = asset.trim().toUpperCase();
         int byteLength = CoreStateQueryCodec.utf8Length(normalized);
-        if (byteLength < 2 || byteLength > 20 || limit < 1 || limit > 1000) {
-            throw new IllegalArgumentException("invalid ADL candidate query");
-        }
+        CoreGuards.rejectIf(byteLength < 2 || byteLength > 20 || limit < 1 || limit > 1000, "invalid ADL candidate query");
         return new Writer(32).text(normalized, 20, false).intValue(limit).toByteArray();
     }
 

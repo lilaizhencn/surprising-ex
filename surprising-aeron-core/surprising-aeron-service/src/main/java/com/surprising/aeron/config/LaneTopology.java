@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 /** 产品 Core 内的执行路由。同一产品账户的全部资产、全仓/逐仓持仓、冻结及风险状态必须留在同一 Lane。matcher 数量和币对路由不得改变保证金共享范围。路由和种子随快照保存，恢复时不能重新按当前配置分配已有账户。 */
 public record LaneTopology(int matchingEngineCount, int accountLaneCount, long accountLaneSeed, int matcherWindowSize,
         int matchingCompletionCapacity,
@@ -21,21 +22,19 @@ public record LaneTopology(int matchingEngineCount, int accountLaneCount, long a
     public int matcherShardMask() { return matchingEngineCount - 1; }
 
     public int matcherShardId(int stableSymbolId) {
-        if (stableSymbolId <= 0) throw new IllegalArgumentException("stableSymbolId must be positive");
+        CoreGuards.rejectIf(stableSymbolId <= 0, "stableSymbolId must be positive");
         return stableSymbolId & matcherShardMask();
     }
 
     public int accountLaneId(long userId) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        CoreGuards.rejectIf(userId <= 0, "userId must be positive");
         return (int) (mix64(userId ^ accountLaneSeed) & (accountLaneCount - 1L));
     }
 
     public long accountLaneMask(long userId) { return 1L << accountLaneId(userId); }
 
     private static void requirePowerOfTwo(int value, int minimum, int maximum, String name) {
-        if (value < minimum || value > maximum || (value & (value - 1)) != 0) {
-            throw new IllegalArgumentException(name + " must be a power of two in [" + minimum + ',' + maximum + ']');
-        }
+        CoreGuards.rejectIf(value < minimum || value > maximum || (value & (value - 1)) != 0, name + " must be a power of two in [" + minimum + ',' + maximum + ']');
     }
 
     private static long mix64(long value) {

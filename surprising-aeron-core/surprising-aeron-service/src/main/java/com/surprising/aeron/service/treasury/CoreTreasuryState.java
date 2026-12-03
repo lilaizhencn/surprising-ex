@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
@@ -50,10 +51,8 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         Map<String, Long> result = new TreeMap<>();
         source.forEach((asset, units) -> {
             String normalizedAsset = AssetBalance.normalizeAsset(asset);
-            if (units == null) throw new IllegalArgumentException("invalid treasury units");
-            if (units != 0 && result.put(normalizedAsset, units) != null) {
-                throw new IllegalArgumentException("duplicate treasury asset");
-            }
+            CoreGuards.rejectIf(units == null, "invalid treasury units");
+            CoreGuards.rejectIf(units != 0 && result.put(normalizedAsset, units) != null, "duplicate treasury asset");
         });
         return StateMapSupport.freezeSorted(result);
     }
@@ -63,9 +62,7 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         Map<String, Long> result = new TreeMap<>();
         source.forEach((instrumentId, settlementId) -> {
             String normalizedSymbol = InstrumentId.requireValid(instrumentId);
-            if (settlementId == null || settlementId <= 0 || result.put(normalizedSymbol, settlementId) != null) {
-                throw new IllegalArgumentException("invalid settlement marker");
-            }
+            CoreGuards.rejectIf(settlementId == null || settlementId <= 0 || result.put(normalizedSymbol, settlementId) != null, "invalid settlement marker");
         });
         return StateMapSupport.freezeSorted(result);
     }
@@ -76,9 +73,7 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         source.forEach((instrumentId, progress) -> {
             String normalizedSymbol = InstrumentId.requireValid(instrumentId);
             validateProgress(normalizedSymbol, progress);
-            if (result.put(normalizedSymbol, progress) != null) {
-                throw new IllegalArgumentException("duplicate funding progress");
-            }
+            CoreGuards.rejectIf(result.put(normalizedSymbol, progress) != null, "duplicate funding progress");
         });
         return StateMapSupport.freezeSorted(result);
     }
@@ -89,23 +84,17 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         source.forEach((instrumentId, progress) -> {
             String normalizedSymbol = InstrumentId.requireValid(instrumentId);
             validateLifecycleProgress(normalizedSymbol, progress);
-            if (result.put(normalizedSymbol, progress) != null) {
-                throw new IllegalArgumentException("duplicate lifecycle progress");
-            }
+            CoreGuards.rejectIf(result.put(normalizedSymbol, progress) != null, "duplicate lifecycle progress");
         });
         return StateMapSupport.freezeSorted(result);
     }
 
     private static void validateProgress(String instrumentId, FundingProgress progress) {
-        if (!InstrumentId.requireValid(instrumentId).equals(instrumentId) || progress == null) {
-            throw new IllegalArgumentException("invalid funding progress");
-        }
+        CoreGuards.rejectIf(!InstrumentId.requireValid(instrumentId).equals(instrumentId) || progress == null, "invalid funding progress");
     }
 
     private static void validateLifecycleProgress(String instrumentId, LifecycleProgress progress) {
-        if (!InstrumentId.requireValid(instrumentId).equals(instrumentId) || progress == null) {
-            throw new IllegalArgumentException("invalid lifecycle progress");
-        }
+        CoreGuards.rejectIf(!InstrumentId.requireValid(instrumentId).equals(instrumentId) || progress == null, "invalid lifecycle progress");
     }
 
     /** 资金费续页的固定费率、用户游标和计算价格。 */

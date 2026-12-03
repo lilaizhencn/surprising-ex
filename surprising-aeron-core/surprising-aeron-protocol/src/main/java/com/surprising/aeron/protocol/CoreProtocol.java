@@ -20,16 +20,14 @@ public final class CoreProtocol {
     }
 
     static int responsePayloadLength(CoreResponse response) {
-        if (response == null) throw new IllegalArgumentException("core response is required");
+        CoreGuards.rejectIf(response == null, "core response is required");
         return Math.addExact(RESPONSE_FIXED_PAYLOAD_LENGTH, response.dataLength());
     }
 
     static int encodeResponsePayload(CoreResponse response, long committedCoreSequence,
                                      byte[] destination, int offset) {
         int length = responsePayloadLength(response);
-        if (committedCoreSequence < 0 || destination == null || offset < 0 || offset > destination.length - length) {
-            throw new IllegalArgumentException("invalid response payload destination");
-        }
+        CoreGuards.rejectIf(committedCoreSequence < 0 || destination == null || offset < 0 || offset > destination.length - length, "invalid response payload destination");
         byte[] data = response.dataUnsafe();
         int cursor = offset;
         putInt(destination, cursor, response.status().wireCode()); cursor += Integer.BYTES;

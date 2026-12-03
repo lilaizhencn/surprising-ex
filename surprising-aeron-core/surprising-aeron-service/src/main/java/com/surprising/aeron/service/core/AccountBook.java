@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.settlement.TradeSettlementPlan;
 import com.surprising.aeron.service.order.ReplaceOrderCheck;
@@ -210,7 +211,7 @@ public final class AccountBook implements AutoCloseable {
 
     BizIndex bizIndex() {
         assertOwner();
-        if (bizIndex == null) throw new IllegalStateException("position indexes are not bound");
+        CoreGuards.rejectStateIf(bizIndex == null, "position indexes are not bound");
         return bizIndex;
     }
 
@@ -224,7 +225,7 @@ public final class AccountBook implements AutoCloseable {
 
     public AccountBook(LaneTopology topology, CoreRuntimeConfiguration config) {
         java.util.Objects.requireNonNull(config);
-        if (topology == null) throw new IllegalArgumentException("lane topology is required");
+        CoreGuards.rejectIf(topology == null, "lane topology is required");
         this.topology = topology;
         this.accountLanes = new AccountPartition[topology.accountLaneCount()];
         this.accountRollback = new AccountTransactionRollback(this, topology.accountLaneCount());
@@ -276,8 +277,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public void requireLaneAccess(AccountPartition lane, long userId) {
-        if (lane == null || lane.laneId() != topology.accountLaneId(userId) || accountLanes[lane.laneId()] != lane)
-            throw new IllegalStateException("account access crossed its owning Lane");
+        CoreGuards.rejectStateIf(lane == null || lane.laneId() != topology.accountLaneId(userId) || accountLanes[lane.laneId()] != lane, "account access crossed its owning Lane");
         lane.assertOwner();
     }
 
@@ -300,16 +300,14 @@ public final class AccountBook implements AutoCloseable {
 
     public int laneWorkerDepth(int laneId) {
         assertOwner();
-        if (laneId < 0 || laneId >= accountLanes.length) throw new IllegalArgumentException("invalid Lane id");
+        CoreGuards.rejectIf(laneId < 0 || laneId >= accountLanes.length, "invalid Lane id");
         SettlementLaneWorker worker = laneLifecycle.worker(laneId);
         return worker == null ? 0 : Math.max(0, worker.depth());
     }
 
     public void writeAccountLaneMetrics(int laneId, com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder encoder) {
         assertOwner();
-        if (laneId < 0 || laneId >= accountLanes.length || encoder == null) {
-            throw new IllegalArgumentException("invalid Lane metrics request");
-        }
+        CoreGuards.rejectIf(laneId < 0 || laneId >= accountLanes.length || encoder == null, "invalid Lane metrics request");
         int depth = laneWorkerDepth(laneId);
         accountLanes[laneId].writeMetrics(encoder, depth, laneWorkerCapacity(laneId),
                 observeLaneQueueHighWaterMark(laneId, depth));
@@ -331,7 +329,7 @@ public final class AccountBook implements AutoCloseable {
 
     public void releaseRetiredOrderFence(long sequence) {
         assertOwner();
-        if (sequence < retiredOwnerSequence) throw new IllegalStateException("order retirement fence moved backwards");
+        CoreGuards.rejectStateIf(sequence < retiredOwnerSequence, "order retirement fence moved backwards");
         retiredOwnerSequence = sequence;
     }
 
@@ -362,7 +360,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public long ledgerOrderCheckOpenInterest(String instrumentId) {
-        if (bizIndex == null) throw new IllegalStateException("position indexes are not bound");
+        CoreGuards.rejectStateIf(bizIndex == null, "position indexes are not bound");
         return bizIndex.openInterest().openInterestSteps(instrumentId);
     }
 
@@ -378,9 +376,8 @@ public final class AccountBook implements AutoCloseable {
 
     public void dispatchLedgerCommand(SystemLedgerCommand command) {
         assertOwner();
-        if (command == null) throw new IllegalArgumentException("Ledger command is required");
-        if (ledgerControl != null && ledgerControl != command)
-            throw new IllegalStateException("another control command owns the Ledger financial scope");
+        CoreGuards.rejectIf(command == null, "Ledger command is required");
+        CoreGuards.rejectStateIf(ledgerControl != null && ledgerControl != command, "another control command owns the Ledger financial scope");
         ledgerControl = command;
         command.apply(systemFunds);
     }
@@ -405,12 +402,10 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public RiskScanner.LiquidationBatch riskLiquidationBatch(int capacity) {
-        if (capacity <= 0 || capacity > 4_096) {
-            throw new IllegalArgumentException("invalid risk liquidation batch capacity");
-        }
+        CoreGuards.rejectIf(capacity <= 0 || capacity > 4_096, "invalid risk liquidation batch capacity");
         AccountPartition lane = currentLaneCommandScope();
         if (lane == null && accountLanes != null && accountLanes.length > 0) lane = accountLanes[0];
-        if (lane == null) throw new IllegalStateException("risk liquidation batch requires an owning Lane scope");
+        CoreGuards.rejectStateIf(lane == null, "risk liquidation batch requires an owning Lane scope");
         RiskScanner.LiquidationBatch batch = lane.riskLiquidationBatch();
         if (batch == null || batch.capacity() < capacity) {
             batch = new RiskScanner.LiquidationBatch(capacity);
@@ -437,9 +432,7 @@ public final class AccountBook implements AutoCloseable {
     public <T> T onLane(int laneId, java.util.function.Function<AccountPartition, T> operation) {
         AccountPartition scoped = currentLaneCommandScope();
         if (scoped != null) {
-            if (scoped.laneId() != laneId) {
-                throw new IllegalStateException("account lane command crossed its owner boundary");
-            }
+            CoreGuards.rejectStateIf(scoped.laneId() != laneId, "account lane command crossed its owner boundary");
             return operation.apply(scoped);
         }
         return inLaneCommandScope(accountLanes[laneId], operation);
@@ -498,7 +491,7 @@ public final class AccountBook implements AutoCloseable {
 
     public boolean currentLaneOwns(long userId) {
         AccountPartition scoped = currentLaneCommandScope();
-        if (scoped == null) throw new IllegalStateException("account lane command scope is required");
+        CoreGuards.rejectStateIf(scoped == null, "account lane command scope is required");
         return topology.accountLaneId(userId) == scoped.laneId();
     }
 
@@ -710,9 +703,7 @@ public final class AccountBook implements AutoCloseable {
     public long pollPlaceOrderCheckReady(int laneId) { assertOwner(); return placeOrderCheckReadyQueues[laneId].poll(); }
 
     public void publishAccountOrderCheckReadyShard(int matcherShard) {
-        if (matcherShard < 0 || matcherShard >= topology.matchingEngineCount()) {
-            throw new IllegalArgumentException("invalid matcher shard");
-        }
+        CoreGuards.rejectIf(matcherShard < 0 || matcherShard >= topology.matchingEngineCount(), "invalid matcher shard");
         accountOrderCheckReadyShards.setBit(matcherShard);
     }
 
@@ -782,9 +773,7 @@ public final class AccountBook implements AutoCloseable {
 
     public void recordUserSettlementChanges(long userId, int assetId, long positionKey) {
         assertOwner();
-        if (userId <= 0 || assetId < 0 || positionKey <= 0) {
-            throw new IllegalArgumentException("invalid user settlement changes");
-        }
+        CoreGuards.rejectIf(userId <= 0 || assetId < 0 || positionKey <= 0, "invalid user settlement changes");
         markUserChanged(userId);
         markBalancesChanged();
         changedPosition(positionKey);
@@ -840,7 +829,7 @@ public final class AccountBook implements AutoCloseable {
     public void bindOwner() {
         Thread current = Thread.currentThread();
         if (owner == null && OWNER_THREAD.compareAndSet(this, null, current)) return;
-        if (owner != current) throw new IllegalStateException("trading runtime state is bound to another thread");
+        CoreGuards.rejectStateIf(owner != current, "trading runtime state is bound to another thread");
     }
 
     public void assertOwner() {
@@ -852,7 +841,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public void releaseOwnerForHandoff() {
-        if (accountLanesStarted()) throw new IllegalStateException("all lanes must be closed before handoff");
+        CoreGuards.rejectStateIf(accountLanesStarted(), "all lanes must be closed before handoff");
         for (AccountPartition lane : accountLanes) lane.releaseOwnerForHandoff();
         systemFunds.releaseOwnerForHandoff();
         owner = null;
@@ -862,10 +851,8 @@ public final class AccountBook implements AutoCloseable {
 
     public void beginOrderBatchMutationScope() {
         assertOwner();
-        if (orderBatchMutationScope) throw new IllegalStateException("order batch mutation scope is already active");
-        if (snapshotProjectionStateDirty() || systemFunds.hasChangedValues() || ledgerControl != null) {
-            throw new IllegalStateException("order batch requires a clean command mutation set");
-        }
+        CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch mutation scope is already active");
+        CoreGuards.rejectStateIf(snapshotProjectionStateDirty() || systemFunds.hasChangedValues() || ledgerControl != null, "order batch requires a clean command mutation set");
         orderBatchMutationScope = true;
         systemFunds.beginOrderBatchMutationScope();
     }
@@ -878,7 +865,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     void rejectUnsupportedOrderBatchMutation(String domain) {
-        if (orderBatchMutationScope) throw new IllegalStateException("order batch cannot mutate " + domain);
+        CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain);
     }
 
     public java.util.function.BooleanSupplier beginCommandRollback(long revisionCheckpoint, long coreSequence) {
@@ -905,7 +892,7 @@ public final class AccountBook implements AutoCloseable {
 
     public void setMetadata(ProductLine productLine, long revision) {
         assertOwner();
-        if (productLine == null || revision < 0) throw new IllegalArgumentException("invalid runtime metadata");
+        CoreGuards.rejectIf(productLine == null || revision < 0, "invalid runtime metadata");
         this.productLine = productLine;
         this.revision = revision;
     }
@@ -915,20 +902,19 @@ public final class AccountBook implements AutoCloseable {
     public void setRiskScanControl(CoreRiskScanControlView value) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("risk-scan control");
-        if (value == null) throw new IllegalArgumentException("risk scan control is required");
+        CoreGuards.rejectIf(value == null, "risk scan control is required");
         riskScanControl = value;
     }
 
     void requireAccountReadOwnership() {
-        if (accountLanesStarted() && currentLaneCommandScope() == null && !ownerLaneAccess())
-            throw new IllegalStateException("account read requires its owning Lane thread");
+        CoreGuards.rejectStateIf(accountLanesStarted() && currentLaneCommandScope() == null && !ownerLaneAccess(), "account read requires its owning Lane thread");
     }
 
     public UserAccount user(long userId) { return entityQueries.user(userId); }
 
     public UserAccount requireUser(long userId) {
         UserAccount user = user(userId);
-        if (user == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
+        CoreGuards.rejectIf(user == null, "runtime user is not registered: " + userId);
         return user;
     }
 
@@ -1091,22 +1077,19 @@ public final class AccountBook implements AutoCloseable {
     public <T> T queryLedgerAtRest(java.util.function.Function<SystemFunds, T> read) {
         assertOwner();
         java.util.Objects.requireNonNull(read, "Ledger read is required");
-        if (ledgerControl != null) throw new IllegalStateException("Treasury query requires committed control work");
+        CoreGuards.rejectStateIf(ledgerControl != null, "Treasury query requires committed control work");
         return read.apply(systemFunds);
     }
 
     public void publishRiskPositionInputs() {
         assertOwner();
-        if (ledgerControl != null && !ledgerControl.allowsRiskInput())
-            throw new IllegalStateException("risk input requires a completed financial phase before scope close");
+        CoreGuards.rejectStateIf(ledgerControl != null && !ledgerControl.allowsRiskInput(), "risk input requires a completed financial phase before scope close");
         if (ledgerControl != null) ledgerControl.publishRiskPositionInputs();
     }
 
     public SystemFunds systemFunds() {
         assertOwner();
-        if (currentLaneCommandScope() != null) {
-            throw new IllegalStateException("Account Lane cannot access SystemLedger-owned Treasury");
-        }
+        CoreGuards.rejectStateIf(currentLaneCommandScope() != null, "Account Lane cannot access SystemLedger-owned Treasury");
         return systemFunds;
     }
 
@@ -1160,7 +1143,7 @@ public final class AccountBook implements AutoCloseable {
     public void putLeverage(CoreLeverageKey key, long leveragePpm) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("leverage state");
-        if (key == null || leveragePpm < 1_000_000L) throw new IllegalArgumentException("invalid runtime leverage");
+        CoreGuards.rejectIf(key == null || leveragePpm < 1_000_000L, "invalid runtime leverage");
         onLane(key.userId(), lane -> {
             lane.storeLeverage(key, leveragePpm);
             HashSet<CoreLeverageKey> userKeys = lane.leverageKeys(key.userId());
@@ -1221,7 +1204,7 @@ public final class AccountBook implements AutoCloseable {
     public void putAlgoOrder(CoreAlgoOrderState algoOrder) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("algo-order state");
-        if (algoOrder == null) throw new IllegalArgumentException("invalid runtime algo order");
+        CoreGuards.rejectIf(algoOrder == null, "invalid runtime algo order");
         onLane(algoOrder.userId(), lane -> {
             lane.storeAlgoOrder(algoOrder.algoOrderId(), algoOrder);
             publishAlgoOrder(algoOrder);
@@ -1237,7 +1220,7 @@ public final class AccountBook implements AutoCloseable {
     public void putCancelAllAfterTimer(CoreCancelAllAfterKey key, CoreCancelAllAfterState timer) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("timer state");
-        if (key == null || timer == null) throw new IllegalArgumentException("invalid runtime cancel-all-after timer");
+        CoreGuards.rejectIf(key == null || timer == null, "invalid runtime cancel-all-after timer");
         cancelAllAfterTimers.put(key, timer);
         changedCancelAllAfterTimers.add(key);
     }
@@ -1264,7 +1247,7 @@ public final class AccountBook implements AutoCloseable {
     public void putTriggerOrder(CoreTriggerOrderState triggerOrder) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("trigger-order state");
-        if (triggerOrder == null) throw new IllegalArgumentException("invalid runtime trigger order");
+        CoreGuards.rejectIf(triggerOrder == null, "invalid runtime trigger order");
         accountRollback.captureTriggerOrderBefore(triggerOrder.triggerOrderId(), triggerOrder.userId());
         onLane(triggerOrder.userId(), lane -> {
             lane.putTrigger(triggerOrder);
@@ -1276,8 +1259,7 @@ public final class AccountBook implements AutoCloseable {
     public void putTriggerOrder(AccountPartition lane, CoreTriggerOrderState triggerOrder) {
         requireLaneAccess(lane, triggerOrder.userId());
         rejectUnsupportedOrderBatchMutation("trigger-order state");
-        if (lane.matcherSettlementChanges() == null)
-            throw new IllegalStateException("trigger completion requires its settlement Lane");
+        CoreGuards.rejectStateIf(lane.matcherSettlementChanges() == null, "trigger completion requires its settlement Lane");
         lane.putTrigger(triggerOrder);
         laneDelta(lane).putTrigger(triggerOrder.triggerOrderId(), triggerOrder);
     }
@@ -1371,9 +1353,7 @@ public final class AccountBook implements AutoCloseable {
         assertOwner();
         AccountPartition scoped = currentLaneCommandScope();
         if (scoped != null) {
-            if (scoped.laneId() != topology.accountLaneId(userId)) {
-                throw new IllegalStateException("client-order lookup crossed its owner Lane");
-            }
+            CoreGuards.rejectStateIf(scoped.laneId() != topology.accountLaneId(userId), "client-order lookup crossed its owner Lane");
             return orderIdByClientValue(scoped, userId, clientKey);
         }
         return onLane(userId, lane -> {
@@ -1474,14 +1454,14 @@ public final class AccountBook implements AutoCloseable {
 
     public void setMarketRevision(long value) {
         assertOwner();
-        if (value < 0) throw new IllegalArgumentException("invalid market revision");
+        CoreGuards.rejectIf(value < 0, "invalid market revision");
         marketRevision = value;
     }
 
     public void setNextLiquidationId(long value) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("liquidation sequence");
-        if (value <= 0) throw new IllegalArgumentException("invalid next liquidation id");
+        CoreGuards.rejectIf(value <= 0, "invalid next liquidation id");
         nextLiquidationId = value;
     }
 
@@ -1489,9 +1469,7 @@ public final class AccountBook implements AutoCloseable {
         assertOwner();
         accountRollback.captureUserBefore(liquidation.userId());
         RiskScanner.LiquidationOrder previous = liquidation(liquidation.liquidationId());
-        if (previous == null) {
-            throw new IllegalArgumentException("runtime liquidation is not registered: " + liquidation.liquidationId());
-        }
+        CoreGuards.rejectIf(previous == null, "runtime liquidation is not registered: " + liquidation.liquidationId());
         if (previous.userId() != liquidation.userId()) {
             onLane(previous.userId(), lane -> {
                 removeActiveLiquidation(lane, previous);
@@ -1676,9 +1654,7 @@ public final class AccountBook implements AutoCloseable {
         Position previous = onLane(position.userId(), lane -> {
             accountRollback.capturePositionBefore(positionKey, position.userId());
             Position prev = lane.position(positionKey);
-            if (prev != null && prev.userId() != position.userId()) {
-                throw new IllegalArgumentException("runtime position owner cannot change");
-            }
+            CoreGuards.rejectIf(prev != null && prev.userId() != position.userId(), "runtime position owner cannot change");
             lane.storePosition(positionKey, position.laneValue());
             replacePositionIndexes(lane, positionKey, prev, position);
             return prev;

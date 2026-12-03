@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.repository;
 
+import java.util.Objects;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.sql.Timestamp;
@@ -45,6 +46,6 @@ public class UserDepositAddressRepository {
                     address = EXCLUDED.address, memo = EXCLUDED.memo, address_family = EXCLUDED.address_family, updated_at = EXCLUDED.updated_at
                 RETURNING """ + " " + COLS,
                 ROW_MAPPER, userId, networkCode, addressFamily, address,
-                memo == null ? "" : memo, addressVersion, now, now);
+                Objects.requireNonNullElse(memo, ""), addressVersion, now, now);
     }
 }

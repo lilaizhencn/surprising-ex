@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.product.api.ProductLine;
@@ -188,7 +189,7 @@ public final class SectionedCoreSnapshotRecovery {
     }
 
     private void ensureComplete() {
-        if (totalLength == 0) throw new IllegalStateException("incomplete Aeron core snapshot");
+        CoreGuards.rejectStateIf(totalLength == 0, "incomplete Aeron core snapshot");
         if (!complete || sectionIndex != sectionCount) {
             throw new ProtocolException("snapshot is truncated or incomplete");
         }

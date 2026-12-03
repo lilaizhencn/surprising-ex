@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
@@ -34,22 +35,16 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         Map<Long, CoreOrderState> sortedOrders = StateMapSupport.freezeSorted(orders);
         sortedUsers.forEach((userId, user) -> validateUser(productLine, userId, user));
         sortedOrders.forEach((orderId, order) -> validateOrder(productLine, sortedUsers, orderId, order));
-        if (clientOrderIndex == null) {
-            throw new IllegalArgumentException("client order index is required for an authoritative state transition");
-        }
+        CoreGuards.rejectIf(clientOrderIndex == null, "client order index is required for an authoritative state transition");
         Map<ClientOrderKey, Long> sortedClientOrders = StateMapSupport.freezeSorted(clientOrderIndex);
         int clientOrderCount = 0;
         for (CoreOrderState order : sortedOrders.values()) {
             if (order.clientOrderId().isEmpty()) continue;
             Long indexed = sortedClientOrders.get(new ClientOrderKey(order.userId(), order.clientOrderId()));
-            if (indexed == null || indexed.longValue() != order.orderId()) {
-                throw new IllegalArgumentException("client order index does not match authoritative orders");
-            }
+            CoreGuards.rejectIf(indexed == null || indexed.longValue() != order.orderId(), "client order index does not match authoritative orders");
             clientOrderCount++;
         }
-        if (clientOrderCount != sortedClientOrders.size()) {
-            throw new IllegalArgumentException("client order index does not match authoritative orders");
-        }
+        CoreGuards.rejectIf(clientOrderCount != sortedClientOrders.size(), "client order index does not match authoritative orders");
         users = sortedUsers;
         orders = sortedOrders;
         instruments = StateMapSupport.freezeSorted(instruments);
@@ -82,22 +77,16 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
     }
 
     private static void validateUser(ProductLine productLine, long userId, UserAccountSnapshot user) {
-        if (userId != user.userId() || user.productLine() != productLine) {
-            throw new IllegalArgumentException("user state belongs to another partition");
-        }
+        CoreGuards.rejectIf(userId != user.userId() || user.productLine() != productLine, "user state belongs to another partition");
     }
 
     private static void validateOrder(ProductLine productLine, Map<Long, UserAccountSnapshot> users,
                                       long orderId, CoreOrderState order) {
-        if (orderId != order.orderId() || order.productLine() != productLine || !users.containsKey(order.userId())) {
-            throw new IllegalArgumentException("order state belongs to another partition");
-        }
+        CoreGuards.rejectIf(orderId != order.orderId() || order.productLine() != productLine || !users.containsKey(order.userId()), "order state belongs to another partition");
     }
 
     private static void validateTimer(CoreCancelAllAfterKey key, CoreCancelAllAfterState timer) {
-        if (!key.equals(timer.key())) {
-            throw new IllegalArgumentException("cancel-all-after key does not match authoritative timer");
-        }
+        CoreGuards.rejectIf(!key.equals(timer.key()), "cancel-all-after key does not match authoritative timer");
     }
 
     private static void validateTrigger(ProductLine productLine, Map<Long, UserAccountSnapshot> users,
@@ -252,9 +241,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
             for (CoreOrderState order : orders.values()) {
                 if (!order.clientOrderId().isEmpty()) {
                     ClientOrderKey key = new ClientOrderKey(order.userId(), order.clientOrderId());
-                    if (index.put(key, order.orderId()) != null) {
-                        throw new IllegalArgumentException("duplicate clientOrderId for user");
-                    }
+                    CoreGuards.rejectIf(index.put(key, order.orderId()) != null, "duplicate clientOrderId for user");
                 }
             }
         }
@@ -264,9 +251,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
     /** 客户端单号的用户范围排序键，避免不同用户相同单号互相覆盖。 */
     public record ClientOrderKey(long userId, String clientOrderId) implements Comparable<ClientOrderKey> {
         public ClientOrderKey {
-            if (userId <= 0 || clientOrderId == null || clientOrderId.isBlank()) {
-                throw new IllegalArgumentException("invalid client order key");
-            }
+            CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(clientOrderId), "invalid client order key");
         }
 
         @Override

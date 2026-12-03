@@ -1,6 +1,7 @@
 package com.surprising.aeron.protocol;
 
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.Reader;
 import com.surprising.aeron.protocol.WireCodec.Writer;
@@ -39,7 +40,7 @@ public final class CoreCancelAllAfterCodec {
 
     public static byte[] encodeQuery(long userId, String symbolScope, long dueAtEpochMillis, int limit) {
         return new Writer(64).intValue(VERSION).longValue(userId)
-                .text(symbolScope == null ? "" : symbolScope, MAX_TEXT_BYTES, true)
+                .text(Objects.requireNonNullElse(symbolScope, ""), MAX_TEXT_BYTES, true)
                 .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
 
@@ -77,9 +78,7 @@ public final class CoreCancelAllAfterCodec {
 
     public record Query(long userId, String symbolScope, long dueAtEpochMillis, int limit) {
         public Query {
-            if (userId < 0 || symbolScope == null || dueAtEpochMillis < 0 || limit < 1 || limit > 1000) {
-                throw new IllegalArgumentException("invalid cancel-all-after query");
-            }
+            CoreGuards.rejectIf(userId < 0 || symbolScope == null || dueAtEpochMillis < 0 || limit < 1 || limit > 1000, "invalid cancel-all-after query");
         }
     }
 }

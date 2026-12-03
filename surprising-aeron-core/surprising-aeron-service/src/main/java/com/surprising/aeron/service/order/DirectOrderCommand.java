@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CommandFingerprint;
@@ -83,7 +84,7 @@ public final class DirectOrderCommand {
             TradingCore.SourceKey sourceKey, long timestamp, long position,
             long beforeRevision,
             long checkpoint, long identityCheckpoint) {
-        if (active) throw new IllegalStateException("direct command slot is occupied");
+        CoreGuards.rejectStateIf(active, "direct command slot is occupied");
         this.command = Objects.requireNonNull(command);
         this.fingerprint = Objects.requireNonNull(fingerprint);
         this.sourceKey = Objects.requireNonNull(sourceKey);
@@ -106,31 +107,31 @@ public final class DirectOrderCommand {
     public void clearCommitEvent() { commitEvent = null; }
 
     public void deferControl(BooleanSupplier work) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         controlWork = Objects.requireNonNull(work);
     }
 
     public void deferFundingControl(FundingSettlementService.FundingWork work) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         reusableFundingWork = Objects.requireNonNull(work);
         controlWork = fundingControl;
     }
 
     public void deferRiskScanControl(RiskScanner risk, int symbolId,
             String instrumentId, int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         riskScanControl.prepare(risk, symbolId, instrumentId, maxUsers, pendingBefore, startedAt, beforeRevision);
         controlWork = riskScanControl;
     }
 
     public void deferAdlControl(AdlService.AdlWork work) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         reusableAdlWork = Objects.requireNonNull(work);
         controlWork = adlControl;
     }
 
     public void deferLiquidationResolutionControl(LiquidationService.ResolutionWork work) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         reusableResolutionWork = Objects.requireNonNull(work);
         controlWork = liquidationResolutionControl;
     }
@@ -146,37 +147,37 @@ public final class DirectOrderCommand {
     }
 
     public void deferBalanceAdjustment(long userId, String asset, long deltaUnits) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.prepareBalanceAdjustment(owner.accountBook(), owner.identities(), userId, asset, deltaUnits);
         controlWork = accountControlWork;
     }
 
     public void deferTransferOut(long userId, TransferFundsCommand command) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.prepareTransferOut(owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
 
     public void deferTransferComplete(long userId, long transferId) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.prepareTransferCompletion(owner.accountBook(), userId, transferId);
         controlWork = accountControlWork;
     }
 
     public void deferLeverageChange(long userId, UpdateLeverageCommand command) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.prepareLeverageChange(owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
 
     public void deferPositionModeChange(long userId, UpdatePositionModeCommand command) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.preparePositionModeChange(owner.accountBook(), userId, command);
         controlWork = accountControlWork;
     }
 
     public void deferPositionMarginAdjustment(long userId, AdjustPositionMarginCommand command) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.preparePositionMarginAdjustment(owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
@@ -184,7 +185,7 @@ public final class DirectOrderCommand {
     public void deferTriggerMutationControl(long userId,
             TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2,
             long arg3, boolean flag, String text) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareMutation(userId, mutation, triggerOrderId, arg1, arg2, arg3, flag, text);
         owner.accountBook().dispatchControlLanes(
                 1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
@@ -194,7 +195,7 @@ public final class DirectOrderCommand {
     public void deferTriggerUpsertControl(long userId,
             CoreTriggerOrderStateView trigger, int symbolId, long positionKey,
             boolean instrumentSettled) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareTriggerUpsert(userId, trigger, symbolId, positionKey, instrumentSettled);
         owner.accountBook().dispatchControlLanes(
                 1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
@@ -204,7 +205,7 @@ public final class DirectOrderCommand {
     public void deferTriggerOcoPairControl(long userId,
             CoreTriggerOrderStateView first, CoreTriggerOrderStateView second,
             int symbolId, long positionKey, boolean instrumentSettled) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareTriggerUpsert(userId, first, symbolId, positionKey, instrumentSettled);
         triggerControl.secondTrigger = second;
         owner.accountBook().dispatchControlLanes(
@@ -213,7 +214,7 @@ public final class DirectOrderCommand {
     }
 
     public void deferAlgoUpsertControl(long userId, CoreAlgoOrderCommand algo, int symbolId, long clusterTimestamp) {
-        if (controlWork != null) throw new IllegalStateException("command already has pending work");
+        CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareAlgoUpsert(userId, algo, symbolId, clusterTimestamp);
         owner.accountBook().dispatchControlLanes(
                 1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
@@ -222,7 +223,7 @@ public final class DirectOrderCommand {
 
     public CoreResponse poll() {
         owner.assertOwner();
-        if (!active) throw new IllegalStateException("no pending direct command");
+        CoreGuards.rejectStateIf(!active, "no pending direct command");
         if (status == null) {
             try {
                 if (!controlWork.getAsBoolean()) return null;
@@ -396,7 +397,7 @@ public final class DirectOrderCommand {
                     case CANCEL -> accountBook.triggerOrders().cancelTriggerOrder(userId, triggerOrderId);
                     case CLAIM -> accountBook.triggerOrders().claimTriggerOrder(triggerOrderId, arg1, arg2, arg3);
                     case COMPLETE -> accountBook.triggerOrders().completeTriggerOrder(triggerOrderId,
-                            flag, arg1, text == null ? "" : text, arg2);
+                            flag, arg1, Objects.requireNonNullElse(text, ""), arg2);
                     case TRAILING -> accountBook.triggerOrders().updateTrailingTriggerOrder(triggerOrderId,
                             arg1, arg2, arg3);
                     case EXPIRE -> accountBook.triggerOrders().expireTriggerOrder(triggerOrderId, arg1);

@@ -222,7 +222,7 @@ public final class ValkeyReadViewStore {
         if (!values.containsKey("@fence")) return new ReadView("INITIALIZING", "", 0, List.of());
         String epoch = redis.opsForValue().get("rt:source:" + product.name());
         boolean gap =
-                !Objects.equals(values.getOrDefault("@epoch", "0"), epoch == null ? "0" : epoch);
+                !Objects.equals(values.getOrDefault("@epoch", "0"), Objects.requireNonNullElse(epoch, "0"));
         long snapshotAt = Long.parseLong(values.get("@snapshotAt").toString());
         var frames = new ArrayList<RealtimeFrame>();
         values.forEach(

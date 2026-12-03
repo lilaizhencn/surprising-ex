@@ -40,13 +40,13 @@ public final class CoreResponse {
 
     CoreResponse prepareCommandSlot(ResponseStatus status, ResponseStatus commandStatus,
             CoreResultCode resultCode, long sequence, byte[] data, int offset, int length) {
-        if (!commandSlot || this.status != null) throw new IllegalStateException("response slot is still leased");
+        CoreGuards.rejectStateIf(!commandSlot || this.status != null, "response slot is still leased");
         initialize(status, commandStatus, resultCode, sequence, sequence, data, offset, length, true);
         return this;
     }
 
     void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("response is not a command slot");
+        CoreGuards.rejectStateIf(!commandSlot, "response is not a command slot");
         status = commandStatus = null;
         resultCode = null;
         data = EMPTY_DATA;

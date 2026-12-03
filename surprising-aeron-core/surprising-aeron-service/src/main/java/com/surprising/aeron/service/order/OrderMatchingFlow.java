@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.liquidation.LiquidationService;
 import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
 
@@ -58,8 +59,7 @@ public final class OrderMatchingFlow {
         OrderCommand current = owner.pendingMatching().get(sequence);
         if (current != null) {
             if (current.replacementOrderCheck() != null) {
-                if (!current.replacementOrderCheck().complete())
-                    throw new IllegalStateException("terminal command has incomplete replacement admission");
+                CoreGuards.rejectStateIf(!current.replacementOrderCheck().complete(), "terminal command has incomplete replacement admission");
                 owner.accountBook().releaseReplaceOrderCheck(current.takeReplaceOrderCheck());
             }
             if (current.placeOrderCheck() != null && !current.placeOrderCheckOwnerCollected()
@@ -71,9 +71,7 @@ public final class OrderMatchingFlow {
                 current.placeOrderCheck().cancelMatcherWait();
             }
             releasePlaceOrderCheckIfConsumed(current);
-            if (current.placeOrderCheck() != null) {
-                throw new IllegalStateException("terminal command still owns an unconsumed place admission");
-            }
+            CoreGuards.rejectStateIf(current.placeOrderCheck() != null, "terminal command still owns an unconsumed place admission");
         }
         OrderCommand removed = owner.pendingMatching().remove(sequence);
         if (releasesSubmissionHead) owner.matchingProgress.submissionHeadReleased(shard);
@@ -82,16 +80,12 @@ public final class OrderMatchingFlow {
     }
 
     public void commitMatchingSequence(long sequence) {
-        if (!owner.pendingMatching().contains(sequence) || sequence <= owner.committedCoreSequence()) {
-            throw new IllegalStateException("matching sequence is not pending above the committed watermark");
-        }
+        CoreGuards.rejectStateIf(!owner.pendingMatching().contains(sequence) || sequence <= owner.committedCoreSequence(), "matching sequence is not pending above the committed watermark");
     }
 
     void putPendingMatching(OrderCommand pending) {
         pending.clusterIndependent = owner.clusterPipelineOrderCheck();
-        if (owner.pendingMatching().size() >= owner.pendingMatching().capacity()) {
-            throw new IllegalStateException("matching pending capacity is exhausted");
-        }
+        CoreGuards.rejectStateIf(owner.pendingMatching().size() >= owner.pendingMatching().capacity(), "matching pending capacity is exhausted");
         try {
             if (owner.clusterPipelineOrderCheck() && owner.preparedRouteUserLaneBit() != 0
                     && owner.preparedRouteMatcherShard() >= 0) {
@@ -118,7 +112,7 @@ public final class OrderMatchingFlow {
                 || pending.operation() == OrderCommand.Operation.SETTLEMENT
                 ? owner.orderChecks().pendingLifecycleSymbol(pending)
                 : owner.orderChecks().matchingSymbol(pending.operation(), pending.decodedCommand());
-        int shard = instrumentId == null || instrumentId.isBlank() ? 0 : owner.matchingAdapter().matcherShardId(instrumentId);
+        int shard = CoreGuards.isBlank(instrumentId) ? 0 : owner.matchingAdapter().matcherShardId(instrumentId);
         pending.cachedMatcherShard(shard);
         return shard;
     }
@@ -200,9 +194,7 @@ public final class OrderMatchingFlow {
     }
 
     public void publishMatchingCompletion(long sequence, OrderMatchingResult.Control result) {
-        if (result == null || result.nativeCoreSequence() != sequence) {
-            throw new IllegalStateException("synchronous matcher returned an invalid result");
-        }
+        CoreGuards.rejectStateIf(result == null || result.nativeCoreSequence() != sequence, "synchronous matcher returned an invalid result");
         owner.pendingMatching().required(sequence).publishMatchingCompletion(result);
         owner.pendingMatching().progressChanged();
     }
@@ -725,9 +717,7 @@ final class OrderMatchCallback implements Supplier<Object> {
 
     void preparePlace(TradingCore owner, int matcherShard, long userId,
                  ResolvedPlaceOrder resolvedOrder, Order admittedOrder, TradeSettlement direct) {
-        if ((resolvedOrder == null) == (admittedOrder == null)) {
-            throw new IllegalArgumentException("exactly one admitted PLACE order representation is required");
-        }
+        CoreGuards.rejectIf((resolvedOrder == null) == (admittedOrder == null), "exactly one admitted PLACE order representation is required");
         this.owner = Objects.requireNonNull(owner);
         this.action = Action.PLACE;
         this.matcherShard = matcherShard;
@@ -777,7 +767,7 @@ final class OrderMatchCallback implements Supplier<Object> {
 
     @Override
     public Object get() {
-        if (action == null) throw new IllegalStateException("matching task is not prepared");
+        CoreGuards.rejectStateIf(action == null, "matching task is not prepared");
         long logicalOrderId = action == Action.PLACE
                 ? admittedOrder != null ? admittedOrder.orderId() : resolvedOrder.orderId() : orderId;
         var failure = slot.applyMatcherPreCancellations(owner, matcherShard, logicalOrderId, direct);

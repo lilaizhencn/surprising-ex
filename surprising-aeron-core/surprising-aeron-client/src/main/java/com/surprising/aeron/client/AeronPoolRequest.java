@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
@@ -76,8 +77,7 @@ final class AeronPoolRequest {
         this.queueDeadlineNanos = 0;
         this.deadlineNanos = 0;
         long nextGeneration = Math.incrementExact(lifecycle >>> 2);
-        if (nextGeneration > (Long.MAX_VALUE >>> 1))
-            throw new IllegalStateException("Aeron request generation exhausted");
+        CoreGuards.rejectStateIf(nextGeneration > (Long.MAX_VALUE >>> 1), "Aeron request generation exhausted");
         lifecycle = nextGeneration << 2;
     }
 
@@ -92,8 +92,7 @@ final class AeronPoolRequest {
 
     void prepareForRetry() {
         long current = lifecycle;
-        if ((current & PHASE_MASK) != OFFERING || !LIFECYCLE.compareAndSet(this, current, current & ~PHASE_MASK))
-            throw new IllegalStateException("query retry lost its request lease");
+        CoreGuards.rejectStateIf((current & PHASE_MASK) != OFFERING || !LIFECYCLE.compareAndSet(this, current, current & ~PHASE_MASK), "query retry lost its request lease");
     }
 
     void startQueueTimeout(long timeoutNanos) {

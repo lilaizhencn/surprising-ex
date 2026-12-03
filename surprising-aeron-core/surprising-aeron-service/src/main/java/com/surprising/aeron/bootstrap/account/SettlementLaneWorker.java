@@ -1,5 +1,6 @@
 package com.surprising.aeron.bootstrap.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.ReplaceOrderCheckEvent;
 import com.surprising.aeron.service.order.*;
 
@@ -65,9 +66,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             java.util.function.Consumer<Throwable> failurePublisher, int matcherShardCount,
             TradingCpuAffinity affinity) {
         this.failurePublisher = java.util.Objects.requireNonNull(failurePublisher);
-        if (role == null || role.isBlank() || lane == null || requestedCapacity <= 0 || matcherShardCount <= 0) {
-            throw new IllegalArgumentException("invalid settlement lane worker");
-        }
+        CoreGuards.rejectIf(CoreGuards.isBlank(role) || lane == null || requestedCapacity <= 0 || matcherShardCount <= 0, "invalid settlement lane worker");
         int capacity = 1;
         while (capacity < requestedCapacity) capacity = Math.multiplyExact(capacity, 2);
         commands = new AccountLaneCommand[capacity];
@@ -95,7 +94,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     public void resumeHandoff(long epoch) { resumedHandoff = epoch; }
 
     public long submit(AccountLaneCommand command) {
-        if (command == null) throw new IllegalArgumentException("settlement command is required");
+        CoreGuards.rejectIf(command == null, "settlement command is required");
         assertHealthy();
         if (!running) throw new RejectedExecutionException("settlement lane is closed");
         long next = producerSequence.value;
@@ -113,7 +112,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     }
 
     public long submitOrderCheck(AccountLaneCommand command) {
-        if (command == null) throw new IllegalArgumentException("admission command is required");
+        CoreGuards.rejectIf(command == null, "admission command is required");
         assertHealthy();
         if (!running) throw new RejectedExecutionException("settlement lane is closed");
         long next = orderCheckProducerSequence.value;
@@ -130,8 +129,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     }
 
     public long publishMatcherSettlement(int matcherShard, TradeSettlement event) {
-        if (event == null || !event.readyForLane() || matcherShard < 0 || matcherShard >= matcherSettlementRings.length)
-            throw new IllegalArgumentException("invalid Matcher settlement publication");
+        CoreGuards.rejectIf(event == null || !event.readyForLane() || matcherShard < 0 || matcherShard >= matcherSettlementRings.length, "invalid Matcher settlement publication");
         assertHealthy();
         if (!running) throw new RejectedExecutionException("settlement lane is closed");
         MatcherSettlementRing ring = matcherSettlementRings[matcherShard];
@@ -191,7 +189,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
                 if (orderCheckNext < cachedOrderCheckProducerSeq) {
                     int orderCheckIndex = (int) orderCheckNext & orderCheckIndexMask;
                     AccountLaneCommand orderCheck = orderCheckCommands[orderCheckIndex];
-                    if (orderCheck == null) throw new IllegalStateException("admission publication gap");
+                    CoreGuards.rejectStateIf(orderCheck == null, "admission publication gap");
                     if (ready(orderCheck)) {
                         idleSpins = 0;
                         orderCheckCommands[orderCheckIndex] = null;
@@ -216,7 +214,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
                 if (next < cachedProducerSeq) {
                     int index = (int) next & indexMask;
                     AccountLaneCommand command = commands[index];
-                    if (command == null) throw new IllegalStateException("settlement lane publication gap");
+                    CoreGuards.rejectStateIf(command == null, "settlement lane publication gap");
                     if (ready(command)) {
                         idleSpins = 0;
                         commands[index] = null;
@@ -226,7 +224,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
                         payloadWaitSpins = 0;
                         continue;
                     }
-                    if (!running) throw new IllegalStateException("Lane stopped before its matcher payload arrived");
+                    CoreGuards.rejectStateIf(!running, "Lane stopped before its matcher payload arrived");
 
                     backoffPayloadWait(payloadWaitSpins++);
                     continue;
@@ -342,7 +340,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             }
         }
         if (interrupted) Thread.currentThread().interrupt();
-        if (thread.isAlive()) throw new IllegalStateException("settlement lane did not stop");
+        CoreGuards.rejectStateIf(thread.isAlive(), "settlement lane did not stop");
         assertHealthy();
     }
 
@@ -394,7 +392,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
                 }
             }
             int index = (int) position & mask;
-            if (events[index] != null) throw new IllegalStateException("Matcher settlement ring slot was not released");
+            CoreGuards.rejectStateIf(events[index] != null, "Matcher settlement ring slot was not released");
             events[index] = event;
             producerPosition = position + 1;
             return position;
@@ -414,11 +412,9 @@ public final class SettlementLaneWorker implements AutoCloseable {
             int index = (int) position & mask;
             if (position >= cachedProducerPosition) {
                 cachedProducerPosition = producerPosition;
-                if (position >= cachedProducerPosition) {
-                    throw new IllegalStateException("Matcher settlement ring is empty");
-                }
+                CoreGuards.rejectStateIf(position >= cachedProducerPosition, "Matcher settlement ring is empty");
             }
-            if (events[index] == null) throw new IllegalStateException("Matcher settlement ring is empty");
+            CoreGuards.rejectStateIf(events[index] == null, "Matcher settlement ring is empty");
             events[index] = null;
             CONSUMER_POSITION_VH.setRelease(this, position + 1);
         }

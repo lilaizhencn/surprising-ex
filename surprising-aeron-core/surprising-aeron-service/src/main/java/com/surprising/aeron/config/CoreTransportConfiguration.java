@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import io.aeron.ChannelUri;
 import io.aeron.driver.ThreadingMode;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -14,20 +15,14 @@ public record CoreTransportConfiguration(
         @DefaultValue("aeron:udp?term-length=16m") String clusterIngressChannel,
         @DefaultValue("aeron:ipc?term-length=1m") String archiveLocalControlChannel) {
     public CoreTransportConfiguration {
-        if (maxConcurrentSessions < 1 || maxConcurrentSessions > 1_024) {
-            throw new IllegalArgumentException("surprising.aeron.max-concurrent-sessions must be in [1,1024]");
-        }
-        if (core == null || service == null) {
-            throw new IllegalArgumentException("Aeron driver and service configuration are required");
-        }
+        CoreGuards.rejectIf(maxConcurrentSessions < 1 || maxConcurrentSessions > 1_024, "surprising.aeron.max-concurrent-sessions must be in [1,1024]");
+        CoreGuards.rejectIf(core == null || service == null, "Aeron driver and service configuration are required");
         clusterIngressChannel = requireChannel("cluster-ingress-channel", clusterIngressChannel);
         archiveLocalControlChannel = requireChannel("archive-local-control-channel", archiveLocalControlChannel);
     }
 
     private static String requireChannel(String property, String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("surprising.aeron." + property + " must be an Aeron channel URI");
-        }
+        CoreGuards.rejectIf(CoreGuards.isBlank(value), "surprising.aeron." + property + " must be an Aeron channel URI");
         String channel = value.trim();
         try {
             ChannelUri.parse(channel);

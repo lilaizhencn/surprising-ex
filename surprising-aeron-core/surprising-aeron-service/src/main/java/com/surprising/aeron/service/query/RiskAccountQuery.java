@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.query;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
@@ -101,7 +102,7 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         long previous, complete;
         do {
             previous = completedLaneMask.get(); complete = previous | bit;
-            if ((previous & bit) != 0) throw new IllegalStateException("risk query Lane completed twice");
+            CoreGuards.rejectStateIf((previous & bit) != 0, "risk query Lane completed twice");
         } while (!completedLaneMask.compareAndSet(previous, complete));
         if (complete != laneMask) return;
         CoreResponse response;

@@ -12,14 +12,12 @@ public final class CancelOrderBatchCommand {
 
     public CancelOrderBatchCommand(List<CancelOrderCommand> orders) {
         slots = null;
-        if (orders == null || orders.isEmpty() || orders.size() > MAX_ORDERS) {
-            throw new IllegalArgumentException("invalid cancel order batch");
-        }
+        CoreGuards.rejectIf(orders == null || orders.isEmpty() || orders.size() > MAX_ORDERS, "invalid cancel order batch");
         int count = orders.size();
         CancelOrderCommand[] array = new CancelOrderCommand[count];
         int i = 0;
         for (CancelOrderCommand order : orders) {
-            if (order == null) throw new IllegalArgumentException("invalid cancel order batch");
+            CoreGuards.rejectIf(order == null, "invalid cancel order batch");
             array[i++] = order.isCommandSlot() ? order.immutableValue() : order;
         }
         this.orders = List.of(array);
@@ -31,17 +29,16 @@ public final class CancelOrderBatchCommand {
     public int size() { return orders.size(); }
     public CancelOrderCommand orderAt(int index) { return orders.get(index); }
     void activeCount(int count) {
-        if (slots == null) throw new IllegalStateException("batch is not a decoder slot");
+        CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot");
         slots.count = count;
     }
     CancelOrderCommand orderSlot(int index) {
-        if (slots == null || index < 0 || index >= slots.count)
-            throw new IllegalStateException("invalid cancel decoder item");
+        CoreGuards.rejectStateIf(slots == null || index < 0 || index >= slots.count, "invalid cancel decoder item");
         if (slots.values[index] == null) slots.values[index] = CancelOrderCommand.commandSlot();
         return slots.values[index];
     }
     public void clearCommandSlot() {
-        if (slots == null) throw new IllegalStateException("cannot clear an immutable batch");
+        CoreGuards.rejectStateIf(slots == null, "cannot clear an immutable batch");
         for (int index = 0; index < slots.count; index++)
             if (slots.values[index] != null) slots.values[index].clearCommandSlot();
         slots.count = 0;

@@ -14,17 +14,16 @@ public final class ReplaceOrderCommand {
     public long originalOrderId() { return originalOrderId; }
     public PlaceOrderCommand replacement() { return replacement; }
     private void assign(long originalOrderId, PlaceOrderCommand replacement) {
-        if (originalOrderId <= 0 || replacement == null || replacement.orderId() == originalOrderId)
-            throw new IllegalArgumentException("invalid replace order command");
+        CoreGuards.rejectIf(originalOrderId <= 0 || replacement == null || replacement.orderId() == originalOrderId, "invalid replace order command");
         this.originalOrderId = originalOrderId;
         this.replacement = replacement;
     }
     void decodedOriginalOrderId(long originalOrderId) {
-        if (!commandSlot) throw new IllegalStateException("cannot decode into an immutable replace command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot decode into an immutable replace command");
         assign(originalOrderId, replacement);
     }
     public void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("cannot clear an immutable replace command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable replace command");
         originalOrderId = 0;
         replacement.clearCommandSlot();
     }

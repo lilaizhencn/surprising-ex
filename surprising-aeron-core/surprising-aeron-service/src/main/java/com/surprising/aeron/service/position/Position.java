@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.position;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -66,8 +67,7 @@ public final class Position {
                 || instrument == null
                 || positionMarginUnits < 0) throw new IllegalArgumentException("invalid runtime position");
         if (signedQuantitySteps == 0) {
-            if (entryPriceTicks != 0 || entryValueTicks != 0 || positionMarginUnits != 0)
-                throw new IllegalArgumentException("flat runtime position contains open state");
+            CoreGuards.rejectIf(entryPriceTicks != 0 || entryValueTicks != 0 || positionMarginUnits != 0, "flat runtime position contains open state");
         } else if (entryPriceTicks <= 0 || entryValueTicks <= 0) {
             throw new IllegalArgumentException("open runtime position is incomplete");
         }
@@ -83,7 +83,7 @@ public final class Position {
 
     public Position copyIntoPublicationSlot(Position target) {
         if (target == null) target = new Position();
-        if (!target.publicationSlot) throw new IllegalArgumentException("position target is not a publication slot");
+        CoreGuards.rejectIf(!target.publicationSlot, "position target is not a publication slot");
         target.userId = userId;
         target.symbolId = symbolId;
         target.assetId = assetId;
@@ -99,7 +99,7 @@ public final class Position {
     }
 
     public void clearPublicationSlot() {
-        if (!publicationSlot) throw new IllegalStateException("position is not a publication slot");
+        CoreGuards.rejectStateIf(!publicationSlot, "position is not a publication slot");
         instrument = null;
         marginMode = null;
         positionSide = null;
@@ -115,9 +115,7 @@ public final class Position {
 
     public void applyInPlace(CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks,
                       long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
-        if (this.instrument != instrument && (instrument == null || !this.instrument.instrumentId().equals(instrument.instrumentId()))) {
-            throw new IllegalArgumentException("position instrument mismatch");
-        }
+        CoreGuards.rejectIf(this.instrument != instrument && (instrument == null || !this.instrument.instrumentId().equals(instrument.instrumentId())), "position instrument mismatch");
         validate(userId, symbolId, assetId, marginMode, positionSide, this.instrument,
                 signedQuantitySteps, entryPriceTicks, entryValueTicks, positionMarginUnits);
         this.signedQuantitySteps = signedQuantitySteps;
@@ -162,9 +160,7 @@ public final class Position {
         public static List<Long> conflictsFor(AccountPartition lane, long userId, int symbolId,
                 long positionKey, CorePositionSide positionSide, CoreOrderSide closeSide,
                 long excludedOrderId, long incomingQuantitySteps) {
-            if (incomingQuantitySteps <= 0) {
-                throw new IllegalArgumentException("incoming close quantity must be positive");
-            }
+            CoreGuards.rejectIf(incomingQuantitySteps <= 0, "incoming close quantity must be positive");
             Position position = lane.position(positionKey);
             long positionQuantity = position == null ? 0 : Math.absExact(position.signedQuantitySteps());
             long requestedQuantity = 0;

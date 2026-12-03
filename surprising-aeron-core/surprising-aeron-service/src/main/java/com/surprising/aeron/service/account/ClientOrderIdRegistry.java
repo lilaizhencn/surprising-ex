@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import java.util.Arrays;
 import lombok.Getter;
@@ -65,15 +66,14 @@ public final class ClientOrderIdRegistry {
     public String name(long key, long userId) {
         assertOwner();
         int row = row(key);
-        if (row < 0 || users[row] != userId)
-            throw new IllegalArgumentException("unknown runtime client key: " + userId + '/' + key);
+        CoreGuards.rejectIf(row < 0 || users[row] != userId, "unknown runtime client key: " + userId + '/' + key);
         return names[row];
     }
 
     public void rollback(long key, long userId, String name) {
         assertOwner();
         int row = row(key);
-        if (row < 0) throw new IllegalStateException("deterministic client identity collision");
+        CoreGuards.rejectStateIf(row < 0, "deterministic client identity collision");
         requireIdentity(row, userId, name);
         releaseRow(key, row);
     }
@@ -86,8 +86,7 @@ public final class ClientOrderIdRegistry {
 
     public void releaseOrderClientIdentities(IdIndex identities, long orderId, long userId) {
         assertOwner();
-        if (releasingClientIdentities != null)
-            throw new IllegalStateException("nested terminal client identity release");
+        CoreGuards.rejectStateIf(releasingClientIdentities != null, "nested terminal client identity release");
         releasingClientIdentities = java.util.Objects.requireNonNull(identities);
         releasingClientUser = userId;
         try { clientKeysByOrderId.forEach(orderId, releaseClientIdentity); }
@@ -100,7 +99,7 @@ public final class ClientOrderIdRegistry {
 
     public void removeClientOrdersForOrder(long userId, long orderId) {
         assertOwner();
-        if (unlinkingClientOrders != null) throw new IllegalStateException("nested client order unlink");
+        CoreGuards.rejectStateIf(unlinkingClientOrders != null, "nested client order unlink");
         Long2LongHashMap ordersByClient = clientOrderIndex.get(userId);
         if (ordersByClient != null) {
             unlinkingClientOrders = ordersByClient;
@@ -116,16 +115,14 @@ public final class ClientOrderIdRegistry {
     }
 
     private void requireIdentity(int row, long userId, String name) {
-        if (users[row] != userId || !names[row].equals(name))
-            throw new IllegalStateException("deterministic client identity collision");
+        CoreGuards.rejectStateIf(users[row] != userId || !names[row].equals(name), "deterministic client identity collision");
     }
 
     private int row(long key) { return (int) rowsByKey.get(key) - 1; }
 
     private void insert(long key, long userId, String name, long count) {
-        if (key <= 0 || userId <= 0 || name == null || name.isBlank() || count <= 0)
-            throw new IllegalArgumentException("invalid client identity");
-        if (rowsByKey.containsKey(key)) throw new IllegalStateException("duplicate imported client identity");
+        CoreGuards.rejectIf(key <= 0 || userId <= 0 || CoreGuards.isBlank(name) || count <= 0, "invalid client identity");
+        CoreGuards.rejectStateIf(rowsByKey.containsKey(key), "duplicate imported client identity");
         int row = freeCount == 0 ? nextRow : freeRows[freeCount - 1];
         if (row == keys.length) {
             int capacity = Math.multiplyExact(keys.length, 2);
@@ -145,7 +142,7 @@ public final class ClientOrderIdRegistry {
     }
 
     private void releaseRow(long key, int row) {
-        if (references[row] <= 0) throw new IllegalStateException("client identity released twice");
+        CoreGuards.rejectStateIf(references[row] <= 0, "client identity released twice");
         if (--references[row] != 0) return;
         rowsByKey.remove(key);
         keys[row] = users[row] = 0;

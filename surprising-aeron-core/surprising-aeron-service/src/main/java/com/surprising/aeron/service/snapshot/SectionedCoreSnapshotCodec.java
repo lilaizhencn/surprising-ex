@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.ProtocolException;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.product.api.ProductLine;
@@ -31,9 +32,7 @@ public final class SectionedCoreSnapshotCodec {
             - ENVELOPE_LENGTH - MAX_SECTION_COUNT * SECTION_HEADER_LENGTH;
 
     public static int sectionCount(int accountLaneCount) {
-        if (accountLaneCount < 1 || accountLaneCount > Long.SIZE) {
-            throw new IllegalArgumentException("invalid account lane section count");
-        }
+        CoreGuards.rejectIf(accountLaneCount < 1 || accountLaneCount > Long.SIZE, "invalid account lane section count");
         return BASE_SECTION_COUNT + accountLaneCount;
     }
 

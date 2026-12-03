@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode;
 import com.surprising.product.api.ProductLine;
 import lombok.Getter;
@@ -37,8 +38,7 @@ public final class UserAccount {
     }
 
     private static void validate(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) {
-        if (productLine == null || userId <= 0 || revision < 0 || positionMode == null)
-            throw new IllegalArgumentException("invalid runtime user");
+        CoreGuards.rejectIf(productLine == null || userId <= 0 || revision < 0 || positionMode == null, "invalid runtime user");
     }
 
     public UserAccount laneValue() {
@@ -47,7 +47,7 @@ public final class UserAccount {
 
     public UserAccount withState(long revision, CorePositionMode positionMode) {
         validate(productLine, userId, revision, positionMode);
-        if (commandSlot) throw new IllegalStateException("a user receipt cannot become account authority");
+        CoreGuards.rejectStateIf(commandSlot, "a user receipt cannot become account authority");
         if (!laneOwned) return new UserAccount(productLine, userId, revision, positionMode);
         this.revision = revision;
         this.positionMode = positionMode;
@@ -60,7 +60,7 @@ public final class UserAccount {
 
     public UserAccount copyIntoCommandSlot(UserAccount target) {
         if (target == null) return new UserAccount(productLine, userId, revision, positionMode, false, true);
-        if (!target.commandSlot) throw new IllegalArgumentException("user target is not a command cell");
+        CoreGuards.rejectIf(!target.commandSlot, "user target is not a command cell");
         target.productLine = productLine;
         target.userId = userId;
         target.revision = revision;
@@ -69,7 +69,7 @@ public final class UserAccount {
     }
 
     public void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("only a user command cell may be cleared");
+        CoreGuards.rejectStateIf(!commandSlot, "only a user command cell may be cleared");
         productLine = null;
         userId = revision = 0;
         positionMode = null;

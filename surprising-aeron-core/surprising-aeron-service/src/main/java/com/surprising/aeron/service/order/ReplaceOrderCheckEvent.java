@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.AmendOrderCommand;
@@ -42,8 +43,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         AccountBook completionRuntime = accountBook;
         int completionShard = matcherShard;
         int completionLane = lane.laneId();
-        if (completionLane != accountBook.topology().accountLaneId(userId))
-            throw new IllegalStateException("replacement admission crossed Account Lane");
+        CoreGuards.rejectStateIf(completionLane != accountBook.topology().accountLaneId(userId), "replacement admission crossed Account Lane");
         accountBook.enterLaneCommandScope(lane);
         try {
             Order original = lane.order(originalOrderId);
@@ -61,8 +61,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                     decision.lifecycleSettled(), decision.fundingInProgress());
             if (amend != null && accountBook.productLine() == com.surprising.product.api.ProductLine.SPOT) {
                 var reservation = lane.reservation(originalOrderId);
-                if (reservation == null || !reservationAsset().equals(identities.asset(reservation.assetId())))
-                    throw new IllegalStateException("spot amend original reservation is missing or mismatched");
+                CoreGuards.rejectStateIf(reservation == null || !reservationAsset().equals(identities.asset(reservation.assetId())), "spot amend original reservation is missing or mismatched");
                 var balance = accountBook.balance(userId, reservation.assetId());
                 if (balance == null) throw rejected("BALANCE_NOT_FOUND", "required balance is missing");
                 if (required > Math.addExact(balance.availableUnits(), reservation.reservedUnits()))
@@ -118,7 +117,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
     }
 
     private void requireComplete() {
-        if (!completed) throw new IllegalStateException("replacement admission is incomplete");
+        CoreGuards.rejectStateIf(!completed, "replacement admission is incomplete");
     }
     private static CoreStateRejectedException rejected(String code, String message) {
         return new CoreStateRejectedException(code, message);

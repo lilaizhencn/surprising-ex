@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.funding;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -27,9 +28,7 @@ public final class FundingSettlementService {
     public static FundingWork prepare(FundingWork reuse, ApplyFundingCommand command,
             Iterable<Long> indexedUserIds, AccountBook accountBook,
             IdIndex identities) {
-        if (command == null || indexedUserIds == null || accountBook == null || identities == null) {
-            throw new IllegalArgumentException("invalid perpetual funding apply");
-        }
+        CoreGuards.rejectIf(command == null || indexedUserIds == null || accountBook == null || identities == null, "invalid perpetual funding apply");
         accountBook.assertOwner();
         if (!accountBook.productLine().isFundingProduct()) {
             throw new CoreStateRejectedException("PRODUCT_LINE_UNSUPPORTED", "funding requires perpetual product");
@@ -160,7 +159,7 @@ public final class FundingSettlementService {
         }
 
         public FundingResult result() {
-            if (result == null) throw new IllegalStateException("funding has not completed");
+            CoreGuards.rejectStateIf(result == null, "funding has not completed");
             return result;
         }
 
@@ -245,9 +244,7 @@ public final class FundingSettlementService {
                             position.signedQuantitySteps(), notional, command.fundingRatePpm(), amount));
                 }
             }
-            if (debitRelief != 0) {
-                throw new IllegalStateException("runtime funding debit relief was not fully allocated");
-            }
+            CoreGuards.rejectStateIf(debitRelief != 0, "runtime funding debit relief was not fully allocated");
         }
         return new LaneFundingResult(payments, changedUserIds.freeze(), fundingResidual);
     }
@@ -255,9 +252,7 @@ public final class FundingSettlementService {
     /** 本页资金费结果：只读明细副本及全局分页进度。 */
     public record FundingResult(List<CoreFundingPaymentView> payments, CoreFundingProgressView progress) {
         public FundingResult {
-            if (payments == null || progress == null) {
-                throw new IllegalArgumentException("invalid runtime funding result");
-            }
+            CoreGuards.rejectIf(payments == null || progress == null, "invalid runtime funding result");
             payments = List.copyOf(payments);
         }
     }

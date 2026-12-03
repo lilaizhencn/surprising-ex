@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -43,17 +44,13 @@ final class AccountEntityMutations {
     }
 
     void advanceUserRevision(long userId, long count) {
-        if (count <= 0) throw new IllegalArgumentException("revision advance must be positive");
+        CoreGuards.rejectIf(count <= 0, "revision advance must be positive");
         book.assertOwner();
         TradeSettlementChanges settlementChanges = book.currentMatcherSettlementChangesScope();
         if (settlementChanges != null) {
             AccountPartition lane = book.currentLaneCommandScope();
-            if (lane == null || book.topology.accountLaneId(userId) != lane.laneId()) {
-                throw new IllegalStateException("user revision crossed its owner lane");
-            }
-            if (lane.user(userId) == null) {
-                throw new IllegalArgumentException("runtime user is not registered: " + userId);
-            }
+            CoreGuards.rejectStateIf(lane == null || book.topology.accountLaneId(userId) != lane.laneId(), "user revision crossed its owner lane");
+            CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
             settlementChanges.addUserRevision(lane.laneId(), userId, count);
             return;
         }
@@ -68,13 +65,13 @@ final class AccountEntityMutations {
             advanceUserRevision(userId, count);
             return;
         }
-        if (lane.user(userId) == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
+        CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
         lane.matcherSettlementChanges().addUserRevision(lane.laneId(), userId, count);
     }
 
     void setUserState(long userId, long revision, CorePositionMode mode) {
         book.assertOwner();
-        if (userId <= 0 || revision < 0 || mode == null) throw new IllegalArgumentException("invalid runtime user");
+        CoreGuards.rejectIf(userId <= 0 || revision < 0 || mode == null, "invalid runtime user");
         book.accountRollback.captureUserBefore(userId);
         UserAccount updated = book.onLane(userId, lane -> {
             UserAccount current = lane.user(userId);
@@ -170,9 +167,7 @@ final class AccountEntityMutations {
         book.accountRollback.captureUserBefore(order.userId());
         book.accountRollback.captureOrderBefore(order.orderId());
         Order previous = book.order(order.orderId());
-        if (previous != null && previous.userId() != order.userId()) {
-            throw new IllegalArgumentException("runtime order owner cannot change");
-        }
+        CoreGuards.rejectIf(previous != null && previous.userId() != order.userId(), "runtime order owner cannot change");
         book.onLane(order.userId(), lane -> { lane.putOrder(order); return null; });
         book.publishOrder(order.orderId(), order);
         if (book.currentMatcherSettlementChangesScope() == null) {
@@ -184,8 +179,7 @@ final class AccountEntityMutations {
     void replaceBalance(long userId, int assetId, long availableUnits, long lockedUnits) {
         book.assertOwner();
         AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null && scoped.laneId() != book.topology.accountLaneId(userId))
-            throw new IllegalStateException("balance write crossed its owner Lane");
+        CoreGuards.rejectStateIf(scoped != null && scoped.laneId() != book.topology.accountLaneId(userId), "balance write crossed its owner Lane");
         if (scoped != null) {
             book.accountRollback.captureUserBefore(userId);
             book.accountRollback.captureBalanceBefore(userId, assetId);
@@ -206,7 +200,7 @@ final class AccountEntityMutations {
             long availableUnits, long lockedUnits) {
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance current = balances == null ? null : balances.get(assetId);
-        if (current == null) throw new IllegalArgumentException("runtime balance is not registered");
+        CoreGuards.rejectIf(current == null, "runtime balance is not registered");
         current.replace(availableUnits, lockedUnits);
         book.accountRollback.captureBalanceAfter(lane, userId, assetId);
     }
@@ -225,9 +219,7 @@ final class AccountEntityMutations {
             CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
             long realizedPnlUnits, long positionMarginUnits, CoreMarginMode marginMode, CorePositionSide positionSide) {
         lane.assertOwner();
-        if (lane == null || lane.laneId() != book.topology.accountLaneId(userId)) {
-            throw new IllegalStateException("position update must execute in its owning Account Lane");
-        }
+        CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "position update must execute in its owning Account Lane");
         Position current = lane.position(positionKey);
         if (current == null) {
             Position created = new Position(userId, symbolId, assetId, marginMode, positionSide,
@@ -254,7 +246,7 @@ final class AccountEntityMutations {
             long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision,
             long commitTimestamp, long commitPosition) {
         lane.assertOwner();
-        if (lane == null) throw new IllegalStateException("order update must execute in its owning Account Lane");
+        CoreGuards.rejectStateIf(lane == null, "order update must execute in its owning Account Lane");
         Order order = lane.updateOrderInPlace(orderId, executed, remaining, feeUnits,
                 status, revision, commitTimestamp, commitPosition);
         order.executionValue(executedValueHigh, executedValueLow);
@@ -265,7 +257,7 @@ final class AccountEntityMutations {
     Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision,
             long commitTimestamp, long commitPosition) {
         lane.assertOwner();
-        if (lane == null) throw new IllegalStateException("order status update must execute in its owning Account Lane");
+        CoreGuards.rejectStateIf(lane == null, "order status update must execute in its owning Account Lane");
         Order order = lane.updateOrderStatusInPlace(orderId, status, revision, commitTimestamp, commitPosition);
         book.publishOrder(lane, orderId, order);
         return order;
@@ -274,12 +266,11 @@ final class AccountEntityMutations {
     OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed,
             long nextReleased, boolean publish) {
         lane.assertOwner();
-        if (lane == null) throw new IllegalStateException("reservation update must execute in its owning Account Lane");
+        CoreGuards.rejectStateIf(lane == null, "reservation update must execute in its owning Account Lane");
         OrderFundsReservation reservation = lane.reservation(orderId);
-        if (reservation == null) throw new IllegalArgumentException("runtime reservation is not registered: " + orderId);
+        CoreGuards.rejectIf(reservation == null, "runtime reservation is not registered: " + orderId);
         long previousReserved = reservation.reservedUnits();
-        if (nextReleased < reservation.releasedUnits())
-            throw new IllegalArgumentException("reservation release moved backwards");
+        CoreGuards.rejectIf(nextReleased < reservation.releasedUnits(), "reservation release moved backwards");
         reservation.setConsumedInPlace(nextConsumed);
         if (nextReleased != reservation.releasedUnits()) reservation.releaseInPlace(nextReleased - reservation.releasedUnits());
         lane.updatePendingReservationInPlace(reservation, previousReserved);
@@ -292,9 +283,7 @@ final class AccountEntityMutations {
         book.accountRollback.captureUserBefore(position.userId());
         book.accountRollback.capturePositionBefore(positionKey, position.userId());
         Position previous = book.position(positionKey);
-        if (previous != null && previous.userId() != position.userId()) {
-            throw new IllegalArgumentException("runtime position owner cannot change");
-        }
+        CoreGuards.rejectIf(previous != null && previous.userId() != position.userId(), "runtime position owner cannot change");
         book.onLane(position.userId(), lane -> {
             lane.storePosition(positionKey, position.laneValue());
             PositionIndexOps.replacePositionIndexes(lane, positionKey, previous, position);
@@ -311,9 +300,7 @@ final class AccountEntityMutations {
     void putLiquidation(RiskScanner.LiquidationOrder liquidation) {
         book.assertOwner();
         book.accountRollback.captureUserBefore(liquidation.userId());
-        if (book.liquidation(liquidation.liquidationId()) != null) {
-            throw new IllegalArgumentException("runtime liquidation already exists: " + liquidation.liquidationId());
-        }
+        CoreGuards.rejectIf(book.liquidation(liquidation.liquidationId()) != null, "runtime liquidation already exists: " + liquidation.liquidationId());
         book.onLane(liquidation.userId(), lane -> {
             lane.storeLiquidation(liquidation.liquidationId(), liquidation);
             AccountBook.indexActiveLiquidation(lane, liquidation);

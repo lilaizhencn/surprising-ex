@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementPosting;
 import java.util.Arrays;
 
@@ -28,9 +29,7 @@ public final class FundsTotal {
     public void add(int assetId, TradeSettlementPosting.OwnerKind ownerKind, long ownerId,
              TradeSettlementPosting.Subledger subledger, long deltaUnits) {
         if (deltaUnits == 0) return;
-        if (assetId < 0 || ownerKind == null || subledger == null) {
-            throw new IllegalArgumentException("invalid runtime funds posting");
-        }
+        CoreGuards.rejectIf(assetId < 0 || ownerKind == null || subledger == null, "invalid runtime funds posting");
         byte ownerKindCode = (byte) ownerKind.ordinal();
         byte subledgerCode = (byte) subledger.ordinal();
         for (int index = 0; index < size; index++) {
@@ -74,9 +73,7 @@ public final class FundsTotal {
             for (int posting = index; posting < size; posting++) {
                 if (assetIds[posting] == assetId) total = Math.addExact(total, units[posting]);
             }
-            if (total != 0) {
-                throw new IllegalArgumentException("runtime funds delta is not conserved for asset " + assetId);
-            }
+            CoreGuards.rejectIf(total != 0, "runtime funds delta is not conserved for asset " + assetId);
         }
     }
 

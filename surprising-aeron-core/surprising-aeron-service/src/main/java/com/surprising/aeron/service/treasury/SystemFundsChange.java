@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.protocol.CoreGuards;
 /** 所属命令或 Lane 的系统资金差额，按资产归集费用、保险、亏空、资金费残差、舍入及清算。 */
 public final class SystemFundsChange {
     public static final int SINGLE_COMMAND_CAPACITY = 4;
@@ -24,7 +25,7 @@ public final class SystemFundsChange {
     public SystemFundsChange() { this(SINGLE_COMMAND_CAPACITY); }
 
     public SystemFundsChange(int capacity) {
-        if (capacity <= 0) throw new IllegalArgumentException("treasury delta capacity must be positive");
+        CoreGuards.rejectIf(capacity <= 0, "treasury delta capacity must be positive");
         this.capacity = capacity;
     }
 
@@ -67,7 +68,7 @@ public final class SystemFundsChange {
     }
 
     public void merge(SystemFundsChange other) {
-        if (other == null) throw new IllegalArgumentException("treasury delta is required");
+        CoreGuards.rejectIf(other == null, "treasury delta is required");
         for (int index = 0; index < other.size; index++) {
             int assetId = (other.assetIds == null ? other.firstAssetId : other.assetIds[index]);
             addFee(assetId, (other.feeUnits == null ? other.firstFeeUnits : other.feeUnits[index]));
@@ -80,7 +81,7 @@ public final class SystemFundsChange {
     }
 
     public void apply(SystemFunds systemFunds) {
-        if (systemFunds == null) throw new IllegalArgumentException("treasury is required");
+        CoreGuards.rejectIf(systemFunds == null, "treasury is required");
         // 普通结算通常只有一个资产，先算好全部新值，再调用 setter，避免为加法预检重复读取。
         if (size == 1) {
             int assetId = (assetIds == null ? firstAssetId : assetIds[0]);
@@ -122,10 +123,10 @@ public final class SystemFundsChange {
     public void clear() { size = 0; }
 
     private int entry(int assetId) {
-        if (assetId < 0) throw new IllegalArgumentException("assetId must be non-negative");
+        CoreGuards.rejectIf(assetId < 0, "assetId must be non-negative");
         int existing = indexOf(assetId);
         if (existing >= 0) return existing;
-        if (size == capacity) throw new IllegalStateException("account lane treasury contribution capacity exceeded");
+        CoreGuards.rejectStateIf(size == capacity, "account lane treasury contribution capacity exceeded");
         if (size == 0 && assetIds == null) {
             firstAssetId = assetId;
             firstFeeUnits = 0;

@@ -1,5 +1,6 @@
 package com.surprising.instrument.provider.controller;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
@@ -132,7 +133,7 @@ public class InstrumentController {
         try {
             var line = requiredProductLine(queryProductLine, headerProductLine);
             var summary = instrumentService.daySummary(line, instrumentId);
-            return summary == null ? Map.of() : summary;
+            return Objects.requireNonNullElse(summary, Map.of());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }

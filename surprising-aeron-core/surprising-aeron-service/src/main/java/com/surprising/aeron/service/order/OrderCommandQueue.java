@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
@@ -40,10 +41,8 @@ public final class OrderCommandQueue {
     public void progressChanged() { dispatchRevision++; }
 
     public OrderCommandQueue(int requestedCapacity, int matcherShardCount) {
-        if (requestedCapacity <= 0 || requestedCapacity > 1 << 30) {
-            throw new IllegalArgumentException("pending matching capacity must be positive");
-        }
-        if (matcherShardCount <= 0) throw new IllegalArgumentException("matcher shard count must be positive");
+        CoreGuards.rejectIf(requestedCapacity <= 0 || requestedCapacity > 1 << 30, "pending matching capacity must be positive");
+        CoreGuards.rejectIf(matcherShardCount <= 0, "matcher shard count must be positive");
         int capacity = 1;
         while (capacity < requestedCapacity) capacity <<= 1;
         nextSlots = new int[capacity];
@@ -67,26 +66,23 @@ public final class OrderCommandQueue {
     }
 
     void put(OrderCommand pending) {
-        if (pending == null) throw new IllegalArgumentException("pending matching is required");
+        CoreGuards.rejectIf(pending == null, "pending matching is required");
         int index = slot(pending.sequence());
         OrderCommand existing = pendingAt(index);
         if (existing != null && linked(index)) {
-            if (existing.sequence() != pending.sequence()) {
-                throw new IllegalStateException("pending matching sequence window is full");
-            }
+            CoreGuards.rejectStateIf(existing.sequence() != pending.sequence(), "pending matching sequence window is full");
             requireAvailableCommandId(pending, existing);
             removeIndexes(existing);
-            if (contexts.required(pending.sequence()) != pending)
-                throw new IllegalStateException("command must use its claimed slot");
+            CoreGuards.rejectStateIf(contexts.required(pending.sequence()) != pending, "command must use its claimed slot");
             addIndexes(pending);
             progressChanged();
             return;
         }
-        if (size == contexts.capacity()) throw new IllegalStateException("pending matching ring is full");
+        CoreGuards.rejectStateIf(size == contexts.capacity(), "pending matching ring is full");
         requireAvailableCommandId(pending, null);
         OrderCommand context = contexts.claimed(pending.sequence())
                 ? contexts.required(pending.sequence()) : contexts.claim(pending.sequence());
-        if (context != pending) throw new IllegalStateException("command must use its claimed slot");
+        CoreGuards.rejectStateIf(context != pending, "command must use its claimed slot");
         previousSlots[index] = tail;
         nextSlots[index] = -1;
         if (tail == -1) head = index;
@@ -105,7 +101,7 @@ public final class OrderCommandQueue {
         OrderCommand context = contexts.claim(sequence);
         OrderCommand pending = context.initialize(sequence, operation, command, fingerprint,
                 preMatchingCancellationOrderIds, decodedCommand, orderCheck);
-        if (context != pending) throw new IllegalStateException("command must use its claimed slot");
+        CoreGuards.rejectStateIf(context != pending, "command must use its claimed slot");
         return pending;
     }
 
@@ -118,7 +114,7 @@ public final class OrderCommandQueue {
 
     void discardPrepared(long sequence) {
         int index = slot(sequence);
-        if (linked(index)) throw new IllegalStateException("cannot discard linked pending matching");
+        CoreGuards.rejectStateIf(linked(index), "cannot discard linked pending matching");
         if (contexts.claimed(sequence)) contexts.discard(sequence);
     }
 
@@ -128,9 +124,7 @@ public final class OrderCommandQueue {
         int entryIndex = indexOf(sequence);
         if (entryIndex < 0) return null;
         OrderCommand removed = pendingAt(entryIndex);
-        if (removed == null || removed.sequence() != sequence) {
-            throw new IllegalStateException("pending matching order is corrupted");
-        }
+        CoreGuards.rejectStateIf(removed == null || removed.sequence() != sequence, "pending matching order is corrupted");
         int previous = previousSlots[entryIndex];
         int next = nextSlots[entryIndex];
         if (ledgerDispatchHead == entryIndex) ledgerDispatchHead = next;
@@ -159,20 +153,17 @@ public final class OrderCommandQueue {
     public OrderCommand ledgerDispatchHead() { return ledgerDispatchHead < 0 ? null : pendingAt(ledgerDispatchHead); }
 
     public void completeLedgerDispatch(long sequence) {
-        if (ledgerDispatchHead < 0 || pendingAt(ledgerDispatchHead).sequence() != sequence)
-            throw new IllegalStateException("Ledger settlement dispatch is out of order");
+        CoreGuards.rejectStateIf(ledgerDispatchHead < 0 || pendingAt(ledgerDispatchHead).sequence() != sequence, "Ledger settlement dispatch is out of order");
         ledgerDispatchHead = nextSlots[ledgerDispatchHead];
     }
 
     void registerSubmission(long sequence, int matcherShard) {
-        if (matcherShard < 0 || matcherShard >= submissionHeads.length) {
-            throw new IllegalArgumentException("invalid matcher shard");
-        }
+        CoreGuards.rejectIf(matcherShard < 0 || matcherShard >= submissionHeads.length, "invalid matcher shard");
         int index = indexOf(sequence);
-        if (index < 0) throw new IllegalStateException("pending matching sequence is missing");
+        CoreGuards.rejectStateIf(index < 0, "pending matching sequence is missing");
         int registeredShard = submissionShards[index];
         if (registeredShard == matcherShard) return;
-        if (registeredShard >= 0) throw new IllegalStateException("matching submission shard changed");
+        CoreGuards.rejectStateIf(registeredShard >= 0, "matching submission shard changed");
         int tailSlot = submissionTails[matcherShard];
         submissionShards[index] = matcherShard;
         previousSubmissionSlots[index] = tailSlot;
@@ -283,9 +274,7 @@ public final class OrderCommandQueue {
     private void requireAvailableCommandId(OrderCommand pending, OrderCommand replaced) {
         var header = pending.command().header();
         OrderCommand duplicate = entriesByCommandId.get(header.commandIdMsb(), header.commandIdLsb());
-        if (duplicate != null && duplicate != replaced) {
-            throw new IllegalStateException("duplicate pending matching commandId");
-        }
+        CoreGuards.rejectStateIf(duplicate != null && duplicate != replaced, "duplicate pending matching commandId");
     }
 
     private int indexOf(long sequence) {
@@ -321,18 +310,16 @@ public static final class Pool {
     private int highWaterMark;
 
     public Pool(int capacity) {
-        if (capacity <= 0 || (capacity & (capacity - 1)) != 0) {
-            throw new IllegalArgumentException("lane command context capacity must be a power of two");
-        }
+        CoreGuards.rejectIf(capacity <= 0 || (capacity & (capacity - 1)) != 0, "lane command context capacity must be a power of two");
         contexts = new OrderCommand[capacity];
         for (int index = 0; index < capacity; index++) contexts[index] = new OrderCommand();
         mask = capacity - 1;
     }
 
     OrderCommand claim(long coreSequence) {
-        if (coreSequence <= 0) throw new IllegalArgumentException("coreSequence must be positive");
+        CoreGuards.rejectIf(coreSequence <= 0, "coreSequence must be positive");
         OrderCommand context = contexts[(int) coreSequence & mask];
-        if (context.claimed) throw new IllegalStateException("lane command context ring is full");
+        CoreGuards.rejectStateIf(context.claimed, "lane command context ring is full");
         context.coreSequence = coreSequence;
         context.claimed = true;
         inFlight++;
@@ -387,7 +374,7 @@ static final class CommandIdIndex {
     private int size;
 
     CommandIdIndex(int expectedEntries) {
-        if (expectedEntries <= 0) throw new IllegalArgumentException("expected entries must be positive");
+        CoreGuards.rejectIf(expectedEntries <= 0, "expected entries must be positive");
         int capacity = 1;
         while (capacity < expectedEntries * 2) capacity <<= 1;
         mostSignificantBits = new long[capacity];
@@ -411,7 +398,7 @@ static final class CommandIdIndex {
     }
 
     void put(long most, long least, OrderCommand value) {
-        if (value == null) throw new IllegalArgumentException("command value is required");
+        CoreGuards.rejectIf(value == null, "command value is required");
         int index = index(most, least);
         while (values[index] != null) {
             if (mostSignificantBits[index] == most && leastSignificantBits[index] == least) {
@@ -424,7 +411,7 @@ static final class CommandIdIndex {
         leastSignificantBits[index] = least;
         values[index] = value;
         size++;
-        if (size * 2 > values.length) throw new IllegalStateException("pending command-id index is full");
+        CoreGuards.rejectStateIf(size * 2 > values.length, "pending command-id index is full");
     }
 
     void remove(long most, long least, OrderCommand expected) {
@@ -513,8 +500,7 @@ public static final class IngressWindow {
     }
 
     public IngressWindow(int capacity) {
-        if (capacity < 64 || capacity > 4096 || Integer.bitCount(capacity) != 1)
-            throw new IllegalArgumentException("owner command window must be a power of two in [64,4096]");
+        CoreGuards.rejectIf(capacity < 64 || capacity > 4096 || Integer.bitCount(capacity) != 1, "owner command window must be a power of two in [64,4096]");
         entries = new Entry[capacity];
         indexMask = capacity - 1;
         int userMapCapacity = Math.max(512, capacity << 1);
@@ -535,8 +521,7 @@ public static final class IngressWindow {
     }
 
     public void route(int matcherShard, long userLaneBit) {
-        if (candidateUser <= 0 || matcherShard < 0 || userLaneBit == 0)
-            throw new IllegalArgumentException("invalid ingress route");
+        CoreGuards.rejectIf(candidateUser <= 0 || matcherShard < 0 || userLaneBit == 0, "invalid ingress route");
         routedSource = decodedSource;
         candidateMatcherShard = matcherShard;
         candidateUserLaneBit = userLaneBit;
@@ -612,8 +597,8 @@ public static final class IngressWindow {
     }
 
     public Entry add(long sessionId, CoreMessage request, long timestamp, long position) {
-        if (size == entries.length) throw new IllegalStateException("cluster command window is full");
-        if (!candidateRouted) throw new IllegalStateException("ingress route is missing");
+        CoreGuards.rejectStateIf(size == entries.length, "cluster command window is full");
+        CoreGuards.rejectStateIf(!candidateRouted, "ingress route is missing");
         Entry entry = get(size++);
         long absSeq = ++tailAbsSeq;
         entry.absSeq = absSeq;
@@ -665,15 +650,14 @@ public static final class IngressWindow {
 
     private int trackOrderId(long absSeq, int count, long orderId) {
         if (orderId <= 0) return count;
-        if (count >= MAX_TRACKED_ORDER_IDS) throw new IllegalArgumentException("too many tracked order IDs");
+        CoreGuards.rejectIf(count >= MAX_TRACKED_ORDER_IDS, "too many tracked order IDs");
         activeOrderLastAbsSeq.put(orderId, absSeq);
         activeOrderInserts++;
         return count + 1;
     }
 
     public void bindSequence(Entry entry, long sequence) {
-        if (entry == null || entry.physicalSlot < 0 || sequence < 0)
-            throw new IllegalArgumentException("invalid command window sequence binding");
+        CoreGuards.rejectIf(entry == null || entry.physicalSlot < 0 || sequence < 0, "invalid command window sequence binding");
         entry.sequence = sequence;
         if (sequence == 0) return;
         lastMatchingSequence = sequence;
@@ -690,7 +674,7 @@ public static final class IngressWindow {
     }
 
     public void removePrefix(int count) {
-        if (count < 0 || count > size) throw new IllegalArgumentException("invalid window prefix");
+        CoreGuards.rejectIf(count < 0 || count > size, "invalid window prefix");
         for (int i = 0; i < count; i++) {
             Entry entry = get(i);
             entry.decodedSlot.clearCommandSlot();
@@ -810,8 +794,7 @@ public static final class PipelineState {
     }
 
     public void rememberBlockedIngress(CoreMessage request, int prefixSize) {
-        if (prefixSize <= 0 || prefixSize > commandWindow.size())
-            throw new IllegalArgumentException("invalid ingress dependency prefix");
+        CoreGuards.rejectIf(prefixSize <= 0 || prefixSize > commandWindow.size(), "invalid ingress dependency prefix");
         blockedIngress = request;
         blockedThrough = commandWindow.get(prefixSize - 1);
     }
@@ -826,9 +809,7 @@ public static final class PipelineState {
     }
 
     public void beginHeadCommit() {
-        if (commandWindow.size() == 0 || committingHead != null) {
-            throw new IllegalStateException("invalid command drain boundary");
-        }
+        CoreGuards.rejectStateIf(commandWindow.size() == 0 || committingHead != null, "invalid command drain boundary");
         committingHead = commandWindow.get(0);
     }
 
@@ -837,7 +818,7 @@ public static final class PipelineState {
     public void startProgressDeadline() { progressDeadline = System.nanoTime() + COMMAND_TIMEOUT_NANOS; }
 
     public void finishHeadCommit() {
-        if (committingHead == null) throw new IllegalStateException("no command commit boundary");
+        CoreGuards.rejectStateIf(committingHead == null, "no command commit boundary");
         if (committingHead == blockedThrough) clearBlockedIngress();
         commandWindow.removePrefix(1);
         committingHead = null;
@@ -845,10 +826,9 @@ public static final class PipelineState {
     }
 
     public void completeControlMatching(long sequence, CoreResponse response) {
-        if (commandWindow.size() != 0 || response == null)
-            throw new IllegalStateException("control completion requires an empty trading window and a response");
+        CoreGuards.rejectStateIf(commandWindow.size() != 0 || response == null, "control completion requires an empty trading window and a response");
         if (sequence != matchingResponseSequence) return;
-        if (matchingResponse != null) throw new IllegalStateException("duplicate control matching completion");
+        CoreGuards.rejectStateIf(matchingResponse != null, "duplicate control matching completion");
         matchingResponse = response;
     }
 

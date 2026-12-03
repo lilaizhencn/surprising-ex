@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.utils;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -51,7 +52,7 @@ public final class ApiSignatureFormats {
                         parameters.add(encodeParameter(entry.getKey(), ""));
                     } else {
                         for (String value : values) {
-                            parameters.add(encodeParameter(entry.getKey(), value == null ? "" : value));
+                            parameters.add(encodeParameter(entry.getKey(), Objects.requireNonNullElse(value, "")));
                         }
                     }
                 });

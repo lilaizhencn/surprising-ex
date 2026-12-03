@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.*;
@@ -472,11 +473,10 @@ public final class TradingStateSnapshotCodec {
             Map<String, CoreInstrument> instruments) {
         var r = new SnapshotFields.Reader(encoded);
         String instrumentId = r.text(6);
-        if (instrumentId == null || instrumentId.isBlank()) throw new IllegalArgumentException("invalid trigger order state");
+        CoreGuards.rejectIf(CoreGuards.isBlank(instrumentId), "invalid trigger order state");
         CoreInstrument instrument = instruments.get(instrumentId);
         if (instrument == null) throw new ProtocolException("trigger instrument is missing");
-        if (instrument.contractType().productLine() != productLine)
-            throw new IllegalArgumentException("trigger order instrument mismatch");
+        CoreGuards.rejectIf(instrument.contractType().productLine() != productLine, "trigger order instrument mismatch");
         return new CoreTriggerOrderState(r.number(1), r.number(3), r.text(4), r.text(5),
                 instrument,
                 SnapshotEnumCodes.readCoreOrderSide(r.integer(7)),

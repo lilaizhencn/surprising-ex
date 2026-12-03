@@ -1,5 +1,6 @@
 package com.surprising.trading.order.controller;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
@@ -93,7 +94,7 @@ public class AdminTradingMaintenanceController {
             @RequestParam(value = "afterKey", defaultValue = "") String afterKey) {
         authorizeMaintenance(GatewayUserIdentity.requireAdminUserId(adminUserId), headerProductLine, productLine);
         positiveId(id);
-        return maintenanceService.actions(id, afterKey == null ? "" : afterKey);
+        return maintenanceService.actions(id, Objects.requireNonNullElse(afterKey, ""));
     }
 
     @PostMapping("/api/v1/admin/trading/orders/maintenance/{id}/release")

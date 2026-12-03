@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.ProductLineClusterLayout;
 import com.surprising.product.api.ProductLine;
 import io.aeron.ChannelUriStringBuilder;
@@ -26,9 +27,7 @@ public final class ClusterTopology {
     public ClusterTopology(ProductLine productLine, int nodeId, List<String> hostnames, Path dataDirectory) {
         this.productLine = Objects.requireNonNull(productLine, "productLine");
         ProductLineClusterLayout.requireHostnames(hostnames);
-        if (nodeId < 0 || nodeId >= hostnames.size()) {
-            throw new IllegalArgumentException("nodeId must identify a configured cluster member");
-        }
+        CoreGuards.rejectIf(nodeId < 0 || nodeId >= hostnames.size(), "nodeId must identify a configured cluster member");
         this.nodeId = nodeId;
         this.hostnames = List.copyOf(hostnames);
         this.dataDirectory = Objects.requireNonNull(dataDirectory, "dataDirectory");

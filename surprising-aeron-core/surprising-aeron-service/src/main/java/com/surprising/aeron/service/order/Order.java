@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -200,7 +201,7 @@ public final class Order {
             target = new Order();
             target.commandSlotValue = true;
         }
-        if (!target.commandSlotValue) throw new IllegalArgumentException("order copy target is not a command slot");
+        CoreGuards.rejectIf(!target.commandSlotValue, "order copy target is not a command slot");
         copyStateTo(target);
         target.mutable = false;
         return target;
@@ -251,7 +252,7 @@ public final class Order {
     }
 
     public void clearCommandSlot() {
-        if (!commandSlotValue) throw new IllegalStateException("cannot clear an authoritative order as a command slot");
+        CoreGuards.rejectStateIf(!commandSlotValue, "cannot clear an authoritative order as a command slot");
         productLine = null; instrument = null; side = null; marginMode = null; positionSide = null;
         orderType = null; timeInForce = null; clientOrderId = null; commandId = null; status = null;
         orderId = userId = revision = cachedPositionKey = 0;
@@ -279,7 +280,7 @@ public final class Order {
     public static Order prepareCommandOrder(Order target, ProductLine product, long userId,
             ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
         if (target == null) { target = new Order(); target.commandSlotValue = true; }
-        if (!target.commandSlotValue) throw new IllegalStateException("order is not a command slot");
+        CoreGuards.rejectStateIf(!target.commandSlotValue, "order is not a command slot");
         initializeOrderCheck(target, product, userId, intent, commandId, symbolId, timestamp, position);
         target.mutable = false;
         return target;
@@ -287,18 +288,16 @@ public final class Order {
 
     public static Order preparePooled(Order target, ProductLine product, long userId,
             ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
-        if (intent == null || commandId == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0)
-            throw new IllegalArgumentException("invalid pooled order admission");
+        CoreGuards.rejectIf(intent == null || commandId == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0, "invalid pooled order admission");
         if (target == null) { target = new Order(); target.pooledAuthority = true; }
-        if (!target.pooledAuthority || target.commandSlotValue) throw new IllegalStateException("order is not a Lane pool value");
+        CoreGuards.rejectStateIf(!target.pooledAuthority || target.commandSlotValue, "order is not a Lane pool value");
         initializeOrderCheck(target, product, userId, intent, commandId, symbolId, timestamp, position);
         return target;
     }
 
     private static void initializeOrderCheck(Order target, ProductLine product, long userId,
             ResolvedPlaceOrder intent, UUID commandId, int symbolId, long timestamp, long position) {
-        if (intent == null || commandId == null || product == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0)
-            throw new IllegalArgumentException("invalid order admission");
+        CoreGuards.rejectIf(intent == null || commandId == null || product == null || userId <= 0 || symbolId < 0 || timestamp < 0 || position < 0, "invalid order admission");
         target.orderId = intent.orderId(); target.productLine = product; target.userId = userId;
         target.symbolId = symbolId; target.instrument = intent.instrument(); target.side = intent.side();
         target.matchingPriceTicks = intent.matchingPriceTicks();
@@ -318,8 +317,7 @@ public final class Order {
                                            int assetId, long reservedUnits) {
         if (!pooledAuthority) return new OrderFundsReservation(orderId, userId, symbolId, kind,
                 assetId, reservedUnits, 0, 0, quantitySteps);
-        if (retiredAfterSequence != 0 || reservationPrepared)
-            throw new IllegalStateException("reservation is already prepared or its order is retired");
+        CoreGuards.rejectStateIf(retiredAfterSequence != 0 || reservationPrepared, "reservation is already prepared or its order is retired");
         reservationSlot = OrderFundsReservation.prepareForOrderSlot(reservationSlot, orderId, userId,
                 symbolId, kind, assetId, reservedUnits, quantitySteps);
         reservationPrepared = true;
@@ -328,13 +326,13 @@ public final class Order {
 
     public boolean retireForReuse(long sequence) {
         if (!pooledAuthority) return false;
-        if (sequence <= 0 || retiredAfterSequence != 0) throw new IllegalStateException("invalid order retirement");
+        CoreGuards.rejectStateIf(sequence <= 0 || retiredAfterSequence != 0, "invalid order retirement");
         retiredAfterSequence = sequence;
         return true;
     }
 
     public void clearRetiredReferences() {
-        if (!pooledAuthority || retiredAfterSequence == 0) throw new IllegalStateException("order was not retired");
+        CoreGuards.rejectStateIf(!pooledAuthority || retiredAfterSequence == 0, "order was not retired");
         clientOrderId = null; commandId = null; instrument = null; productLine = null;
         cachedPositionKey = 0;
     }
@@ -386,14 +384,14 @@ public final class Order {
     }
 
     public void applyCommitMetadataInPlace(long timestamp, long position) {
-        if (timestamp < 0 || position < 0) throw new IllegalArgumentException("invalid runtime order metadata");
+        CoreGuards.rejectIf(timestamp < 0 || position < 0, "invalid runtime order metadata");
         if (createdAtEpochMillis == 0) createdAtEpochMillis = timestamp;
         updatedAtEpochMillis = timestamp;
         clusterPosition = position;
     }
 
     public void executionValue(long high, long low) {
-        if (high < -1) throw new IllegalArgumentException("invalid execution value");
+        CoreGuards.rejectIf(high < -1, "invalid execution value");
         executedValueHigh = high;
         executedValueLow = low;
     }

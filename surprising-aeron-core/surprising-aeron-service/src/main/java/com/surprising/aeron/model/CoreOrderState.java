@@ -1,6 +1,7 @@
 package com.surprising.aeron.model;
 
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -42,9 +43,7 @@ public record CoreOrderState(long orderId, ProductLine productLine, long userId,
             throw new IllegalArgumentException("invalid order state");
         }
         instrumentId = InstrumentId.requireValid(instrumentId);
-        if (status == CoreOrderStatus.OPEN && executedQuantitySteps == quantitySteps) {
-            throw new IllegalArgumentException("open order must have remaining quantity");
-        }
+        CoreGuards.rejectIf(status == CoreOrderStatus.OPEN && executedQuantitySteps == quantitySteps, "open order must have remaining quantity");
     }
 
     public long priceTicks() {

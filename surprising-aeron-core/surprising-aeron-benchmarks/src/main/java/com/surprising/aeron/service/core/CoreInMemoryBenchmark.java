@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.BenchmarkMatchingAwait;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -83,33 +84,30 @@ public final class CoreInMemoryBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             initial = state.directCommand.poll();
-            if (System.nanoTime() >= directDeadline)
-                throw new IllegalStateException("direct command timed out: " + type);
+            CoreGuards.rejectStateIf(System.nanoTime() >= directDeadline, "direct command timed out: " + type);
             if (initial == null) Thread.onSpinWait();
         }
         ResponseStatus status = initial.status();
-        if (status != ResponseStatus.APPLIED && status != ResponseStatus.OK) {
-            throw new IllegalStateException("benchmark command rejected type=" + type);
-        }
+        CoreGuards.rejectStateIf(status != ResponseStatus.APPLIED && status != ResponseStatus.OK, "benchmark command rejected type=" + type);
         while (state.pendingMatching().size() > pendingBefore) {
             long sequence = state.pendingMatching().firstSequence();
             long deadline = System.nanoTime() + 30_000_000_000L;
             com.surprising.aeron.service.matcher.OrderMatchingResult matching =
                     BenchmarkMatchingAwait.awaitMatchingResult(state, sequence, 30_000_000_000L);
-            if (matching == null) throw new IllegalStateException("benchmark matching timed out");
+            CoreGuards.rejectStateIf(matching == null, "benchmark matching timed out");
             CoreResponse completed = null;
             while (completed == null && System.nanoTime() < deadline) {
                 completed = state.commits.completeMatching(
                         sequence, matching, message.header().submittedAtEpochMillis(), sequence);
                 if (completed == null) Thread.onSpinWait();
             }
-            if (completed == null) throw new IllegalStateException("benchmark matching completion lost");
+            CoreGuards.rejectStateIf(completed == null, "benchmark matching completion lost");
         }
     }
 
     private static int positive(String[] args, int index, int fallback) {
         int value = args.length > index ? Integer.parseInt(args[index]) : fallback;
-        if (value <= 0) throw new IllegalArgumentException("benchmark counts must be positive");
+        CoreGuards.rejectIf(value <= 0, "benchmark counts must be positive");
         return value;
     }
 

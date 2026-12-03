@@ -1,5 +1,7 @@
 package com.surprising.aeron.service.core.change;
 
+import java.util.Objects;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.service.order.OrderFundsReservation;
@@ -201,7 +203,7 @@ public static class Indexed<V, I> extends StateChangeBuffer<V> {
 
     void putPrepared(long key, I value) {
         int slot = indexOf(key);
-        if (slot < 0) throw new IllegalStateException("prepared index has no state change");
+        CoreGuards.rejectStateIf(slot < 0, "prepared index has no state change");
         setPrepared(slot, value);
     }
 
@@ -216,7 +218,7 @@ public static class Indexed<V, I> extends StateChangeBuffer<V> {
             while (length <= slot) length = Math.multiplyExact(length, 2);
             prepared = java.util.Arrays.copyOf(prepared, length);
         }
-        prepared[slot] = value == null ? DELETED_INDEX : value;
+        prepared[slot] = Objects.requireNonNullElse(value, DELETED_INDEX);
     }
 
     public boolean hasPreparedAt(int slot) { return slot < prepared.length && prepared[slot] != null; }
@@ -227,7 +229,7 @@ public static class Indexed<V, I> extends StateChangeBuffer<V> {
     }
 
     void drainIndexedTo(Indexed<V, I> target) {
-        if (target == this) throw new IllegalArgumentException("change source and target must differ");
+        CoreGuards.rejectIf(target == this, "change source and target must differ");
         for (int slot = 0; slot < size; slot++)
             target.putIndexed(keyAt(slot), valueAt(slot), hasPreparedAt(slot), preparedAt(slot));
         clear();
@@ -259,7 +261,7 @@ public static final class OwnerIndexed<V, I> {
     }
 
     public void adopt(int laneId, Indexed<V, I> source) {
-        if (laneId < 0 || laneId >= lanes.length) throw new IllegalArgumentException("invalid change Lane");
+        CoreGuards.rejectIf(laneId < 0 || laneId >= lanes.length, "invalid change Lane");
         if (source.isEmpty()) return;
         if (!direct.isEmpty()) {
             source.drainIndexedTo(direct);

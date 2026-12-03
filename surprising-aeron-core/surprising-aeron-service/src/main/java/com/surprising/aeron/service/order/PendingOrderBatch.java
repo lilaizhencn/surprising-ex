@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.position.Position;
 
 import com.surprising.aeron.protocol.CoreResultCode;
@@ -211,12 +212,12 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
     public boolean commitStarted() { return commitState == COMMITTING; }
 
     void markPredispatched() {
-        if (!canPredispatch()) throw new IllegalStateException("batch Lane work already owned");
+        CoreGuards.rejectStateIf(!canPredispatch(), "batch Lane work already owned");
         commitState = COMMIT_PREDISPATCHED;
     }
 
     void beginCommit() {
-        if (commitStarted()) throw new IllegalStateException("batch commit already started");
+        CoreGuards.rejectStateIf(commitStarted(), "batch commit already started");
         commitState = COMMITTING;
     }
 
@@ -390,7 +391,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
                     || commandId == null || command == null || decision == null || source == null || sourceIndex < 0)
                 throw new IllegalArgumentException("invalid batch place reservation");
             accountBook.assertOwner();
-            if (!completed) throw new IllegalStateException("Account Lane still owns this batch reservation");
+            CoreGuards.rejectStateIf(!completed, "Account Lane still owns this batch reservation");
             clear();
             this.decision = decision;
             this.source = source;
@@ -421,8 +422,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
 
         @Override public Object apply(int laneId) {
             com.surprising.aeron.service.account.AccountPartition lane = accountBook.currentLaneCommandScope();
-            if (lane == null || lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId))
-                throw new IllegalStateException("batch place reservation requires its Account Lane");
+            CoreGuards.rejectStateIf(lane == null || lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId), "batch place reservation requires its Account Lane");
             long identity = 0;
             try {
                 com.surprising.aeron.service.order.OrderCheckService.resolveInto(this, decision.context(), userId, intent());
@@ -444,7 +444,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
                 accountBook.placePreparedOrder(userId, this, commandId, required, clientKey, symbolId(), assetId);
                 lane.markPendingReservation(orderId(), sequence);
                 Order admitted = accountBook.laneDelta(laneId).orders().get(orderId());
-                if (admitted == null) throw new IllegalStateException("batch admission order is missing");
+                CoreGuards.rejectStateIf(admitted == null, "batch admission order is missing");
                 admittedOrder = source.captureAdmittedOrder(sourceIndex, admitted);
                 return null;
             } catch (RuntimeException | Error failure) {
@@ -456,7 +456,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         }
 
         public Order admittedOrder() {
-            if (admittedOrder == null) throw new IllegalStateException("batch reservation has not completed");
+            CoreGuards.rejectStateIf(admittedOrder == null, "batch reservation has not completed");
             return admittedOrder;
         }
 

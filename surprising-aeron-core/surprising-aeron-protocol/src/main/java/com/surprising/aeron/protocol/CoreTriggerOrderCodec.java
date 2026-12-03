@@ -1,6 +1,7 @@
 package com.surprising.aeron.protocol;
 
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.Reader;
 import com.surprising.aeron.protocol.WireCodec.Writer;
@@ -98,16 +99,16 @@ public final class CoreTriggerOrderCodec {
     }
 
     public static int encodedStateLength(CoreTriggerOrderStateView s) {
-        if (s == null) throw new IllegalArgumentException("trigger state is required");
+        CoreGuards.rejectIf(s == null, "trigger state is required");
         return Math.toIntExact(Integer.BYTES * 11L + Long.BYTES * 18L
                 + textLength(s.clientTriggerOrderId()) + textLength(s.ocoGroupId())
                 + textLength(s.instrumentId()) + textLength(s.rejectReason()));
     }
 
     private static int textLength(String value) {
-        if (value == null) throw new IllegalArgumentException("trigger text is required");
+        CoreGuards.rejectIf(value == null, "trigger text is required");
         int bytes = CoreStateQueryCodec.utf8Length(value);
-        if (bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("trigger text too long");
+        CoreGuards.rejectIf(bytes > MAX_TEXT_BYTES, "trigger text too long");
         return Math.addExact(Integer.BYTES, bytes);
     }
 
@@ -206,7 +207,7 @@ public final class CoreTriggerOrderCodec {
 
     public static byte[] encodeComplete(long triggerOrderId, boolean success, long placedOrderId, String rejectReason, long completedAtEpochMillis) {
         return new Writer(64).intValue(VERSION).longValue(triggerOrderId).bool(success).longValue(placedOrderId)
-                .text(rejectReason == null ? "" : rejectReason, MAX_TEXT_BYTES, true).longValue(completedAtEpochMillis).toByteArray();
+                .text(Objects.requireNonNullElse(rejectReason, ""), MAX_TEXT_BYTES, true).longValue(completedAtEpochMillis).toByteArray();
     }
 
     public static long[] decodeComplete(byte[] encoded) {

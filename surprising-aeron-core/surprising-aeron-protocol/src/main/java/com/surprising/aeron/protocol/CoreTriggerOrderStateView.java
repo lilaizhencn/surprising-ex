@@ -1,6 +1,7 @@
 package com.surprising.aeron.protocol;
 
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 
@@ -55,10 +56,10 @@ public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine product
     }
 
     public CoreTriggerOrderStateView {
-        clientTriggerOrderId = clientTriggerOrderId == null ? "" : clientTriggerOrderId;
-        ocoGroupId = ocoGroupId == null ? "" : ocoGroupId;
-        rejectReason = rejectReason == null ? "" : rejectReason;
-        if (triggerOrderId <= 0 || productLine == null || userId <= 0 || instrumentId == null || instrumentId.isBlank()
+        clientTriggerOrderId = Objects.requireNonNullElse(clientTriggerOrderId, "");
+        ocoGroupId = Objects.requireNonNullElse(ocoGroupId, "");
+        rejectReason = Objects.requireNonNullElse(rejectReason, "");
+        if (triggerOrderId <= 0 || productLine == null || userId <= 0 || CoreGuards.isBlank(instrumentId)
                 || side == null || triggerType == null || triggerCondition == null || triggerPriceTicks < 0
                 || callbackRatePpm < 0 || orderType == null || timeInForce == null || quantitySteps <= 0
                 || marginMode == null || positionSide == null || status == null || priceSource == null || revision < 0) {

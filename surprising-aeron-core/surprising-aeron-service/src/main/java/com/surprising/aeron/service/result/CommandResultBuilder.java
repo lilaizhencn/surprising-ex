@@ -1,5 +1,7 @@
 package com.surprising.aeron.service.result;
 
+import java.util.Objects;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.protocol.CoreCommandResultCodec;
@@ -261,7 +263,7 @@ public final class CommandResultBuilder {
         if (pending != null) {
             byte[] prepared = pending.lanePreparedResponse();
             if (pending.laneResultPrepared()) {
-                if (prepared == null) throw new IllegalStateException("Lane response was not encoded");
+                CoreGuards.rejectStateIf(prepared == null, "Lane response was not encoded");
                 return setResponse(prepared, 0, pending.lanePreparedResponseLength());
             }
         }
@@ -291,7 +293,7 @@ public final class CommandResultBuilder {
 
     private byte[] setResponse(byte[] response) {
         discardResponseStorage();
-        responseStorage = response == null ? EMPTY_RESULT : response;
+        responseStorage = Objects.requireNonNullElse(response, EMPTY_RESULT);
         responseOffset = 0;
         responseLength = responseStorage.length;
         return responseStorage;
@@ -300,9 +302,7 @@ public final class CommandResultBuilder {
     private byte[] setResponse(byte[] response, int offset, int length) {
         discardResponseStorage();
         if (response == null || length == 0) return setResponse(EMPTY_RESULT);
-        if (offset < 0 || length < 0 || offset > response.length - length) {
-            throw new IllegalArgumentException("invalid prepared Lane response");
-        }
+        CoreGuards.rejectIf(offset < 0 || length < 0 || offset > response.length - length, "invalid prepared Lane response");
         responseStorage = response;
         responseOffset = offset;
         responseLength = length;

@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
 
@@ -48,7 +49,7 @@ final class AccountEntityQueries {
         int laneId = book.topology.accountLaneId(userId);
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) {
-            if (scoped.laneId() != laneId) throw new IllegalStateException("balance query crossed its owner lane");
+            CoreGuards.rejectStateIf(scoped.laneId() != laneId, "balance query crossed its owner lane");
             IntObjectHashMap<AccountBalance> balances = scoped.userBalances(userId);
             return balances == null ? null : balances.get(assetId);
         }
@@ -107,9 +108,7 @@ final class AccountEntityQueries {
         book.requireAccountReadOwnership();
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) lane = book.accountLanes[book.topology.accountLaneId(userId)];
-        if (lane == null || lane.laneId() != book.topology.accountLaneId(userId)) {
-            throw new IllegalStateException("risk cursor must run in the user's Lane");
-        }
+        CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "risk cursor must run in the user's Lane");
         lane.assertOwner();
         return lane;
     }
@@ -269,9 +268,7 @@ final class AccountEntityQueries {
 
     LongArrayList positionKeysForUserAndSymbolPrimitive(long userId, int symbolId) {
         AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped == null || scoped.laneId() != book.topology.accountLaneId(userId)) {
-            throw new IllegalStateException("primitive position index access requires owning Lane scope");
-        }
+        CoreGuards.rejectStateIf(scoped == null || scoped.laneId() != book.topology.accountLaneId(userId), "primitive position index access requires owning Lane scope");
         LongObjectHashMap<LongArrayList> byUser = scoped.symbolPositionKeys(symbolId);
         LongArrayList keys = byUser == null ? null : byUser.get(userId);
         return keys == null ? AccountBook.EMPTY_POSITION_KEYS : keys;
@@ -302,7 +299,7 @@ final class AccountEntityQueries {
 
     boolean hasUnresolvedLiquidation(String instrumentId, int symbolId) {
         book.assertOwner();
-        if (book.currentLaneCommandScope() != null) throw new IllegalStateException("instrument check belongs to Core owner");
+        CoreGuards.rejectStateIf(book.currentLaneCommandScope() != null, "instrument check belongs to Core owner");
         if (book.bizIndex != null) return book.bizIndex.liquidations().hasUnresolved(
                 symbolId < 0 ? null : instrumentId);
         book.requireAccountReadOwnership();

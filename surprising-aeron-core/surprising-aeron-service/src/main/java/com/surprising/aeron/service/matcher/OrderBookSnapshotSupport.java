@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.model.CoreOrderState;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
@@ -163,16 +164,14 @@ final class OrderBookSnapshotSupport {
         int engineHash = 1;
         for (int shardId = 0; shardId < shards.size(); shardId++) {
             OrderBookEngine.MatcherShardSnapshot shard = shards.get(shardId);
-            if (shard.shardId() != shardId) throw new IllegalArgumentException("matcher shards are not ordered");
+            CoreGuards.rejectIf(shard.shardId() != shardId, "matcher shards are not ordered");
             engineHash = (engineHash * 31 + shardId) * 31 + shard.engineHash();
         }
         return engineHash;
     }
 
     List<CoreBookLevelView> orderBookLevels(String requestedSymbol, int depth) {
-        if (requestedSymbol == null || requestedSymbol.isBlank() || depth < 1 || depth > 100) {
-            throw new IllegalArgumentException("invalid single-instrumentId book query");
-        }
+        CoreGuards.rejectIf(CoreGuards.isBlank(requestedSymbol) || depth < 1 || depth > 100, "invalid single-instrumentId book query");
         String instrumentId = requestedSymbol.trim().toUpperCase(Locale.ROOT);
         Integer symbolId = engine.symbols.get(instrumentId);
         if (symbolId == null) return List.of();
@@ -180,9 +179,7 @@ final class OrderBookSnapshotSupport {
     }
 
     OrderBookDepthSnapshot orderBookBootstrapShard(int shardId, int depth) {
-        if (shardId < 0 || shardId >= engine.topology().matchingEngineCount() || depth < 1 || depth > 100) {
-            throw new IllegalArgumentException("invalid matcher shard bootstrap query");
-        }
+        CoreGuards.rejectIf(shardId < 0 || shardId >= engine.topology().matchingEngineCount() || depth < 1 || depth > 100, "invalid matcher shard bootstrap query");
         List<Map.Entry<String, Integer>> entries = new ArrayList<>();
         for (Map.Entry<String, Integer> entry : engine.symbols.entrySet()) {
             if (engine.topology().matcherShardId(entry.getValue()) == shardId) entries.add(entry);
@@ -198,9 +195,7 @@ final class OrderBookSnapshotSupport {
     }
 
     OrderBookDepthSnapshot mergeBookBootstrapShards(List<OrderBookDepthSnapshot> shards) {
-        if (shards == null || shards.size() != engine.topology().matchingEngineCount()) {
-            throw new IllegalArgumentException("incomplete matcher bootstrap shards");
-        }
+        CoreGuards.rejectIf(shards == null || shards.size() != engine.topology().matchingEngineCount(), "incomplete matcher bootstrap shards");
         ArrayList<String> mergedSymbols = new ArrayList<>();
         ArrayList<CoreBookLevelView> mergedLevels = new ArrayList<>();
         for (OrderBookDepthSnapshot shard : shards) {

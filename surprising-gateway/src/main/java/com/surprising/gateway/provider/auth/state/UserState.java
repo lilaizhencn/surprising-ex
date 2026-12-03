@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.state;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Arrays;
@@ -45,7 +46,7 @@ public record UserState(long userId, String username, String email, String displ
         if (email != null) fields.put("email", email);
         if (displayName != null) fields.put("displayName", displayName);
         if (createdAt != null) fields.put("createdAt", Long.toString(createdAt.toEpochMilli()));
-        fields.put("status", status == null ? "" : status);
+        fields.put("status", Objects.requireNonNullElse(status, ""));
         fields.put("roles", String.join(",", roles));
         fields.put("permissions", String.join(",", permissions));
         fields.put("blockedIps", String.join(",", blockedIps));
@@ -53,8 +54,8 @@ public record UserState(long userId, String username, String email, String displ
         fields.put("hasApiKey", hasApiKey ? "1" : "0");
         fields.put("telegramBound", telegramBound ? "1" : "0");
         fields.put("persistent", hasApiKey || telegramBound ? "1" : "0");
-        fields.put("subAccountStatus", subAccountStatus == null ? "" : subAccountStatus);
-        fields.put("subAccountPermissions", subAccountPermissions == null ? "" : subAccountPermissions);
+        fields.put("subAccountStatus", Objects.requireNonNullElse(subAccountStatus, ""));
+        fields.put("subAccountPermissions", Objects.requireNonNullElse(subAccountPermissions, ""));
         fields.put("subAccountParentUserId", subAccountParentUserId == null || subAccountParentUserId <= 0 ? "" : Long.toString(subAccountParentUserId));
         return fields;
     }

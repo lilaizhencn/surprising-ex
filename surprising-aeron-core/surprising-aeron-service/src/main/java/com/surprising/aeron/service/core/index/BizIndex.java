@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -146,7 +147,7 @@ public final class BizIndex {
     }
 
     private static <T> T require(T index, String name) {
-        if (index == null) throw new IllegalArgumentException(name + " index is required");
+        CoreGuards.rejectIf(index == null, name + " index is required");
         return index;
     }
 }

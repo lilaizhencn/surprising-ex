@@ -1,5 +1,6 @@
 package com.surprising.instrument.provider.service;
 
+import java.util.Objects;
 import com.surprising.instrument.provider.model.MarketSummaryRows.DaySummary;
 import com.surprising.instrument.provider.model.MarketSummaryRows.Sample;
 import com.surprising.instrument.provider.model.MarketSummaryRows.Summary;
@@ -145,8 +146,8 @@ public class MarketSummaryService {
         }
         DayWindow window = dayWindows.computeIfAbsent(new WindowKey(productLine, instrumentId), ignored -> new DayWindow());
         window.upsert(openTimeMillis, open, high, low, close,
-                volume == null ? BigDecimal.ZERO : volume,
-                quoteVolume == null ? BigDecimal.ZERO : quoteVolume);
+                Objects.requireNonNullElse(volume, BigDecimal.ZERO),
+                Objects.requireNonNullElse(quoteVolume, BigDecimal.ZERO));
     }
 
     /** 从内存 1440 分钟滑动窗口返回指定币对的 24h 滚动摘要；冷启动首次访问时从 DB 补齐历史窗口。 */

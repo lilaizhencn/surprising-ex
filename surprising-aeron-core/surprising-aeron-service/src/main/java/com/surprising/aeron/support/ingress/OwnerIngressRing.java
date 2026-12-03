@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.ingress;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CommandFingerprint;
 import com.surprising.aeron.protocol.CoreMessage;
 import lombok.Getter;
@@ -42,7 +43,7 @@ public final class OwnerIngressRing {
     public int size() { return (int) Math.max(0L, producedEntries - consumedEntries); }
 
     public void remove() {
-        if (consumedEntries >= producedEntries) throw new IllegalStateException("empty owner ingress");
+        CoreGuards.rejectStateIf(consumedEntries >= producedEntries, "empty owner ingress");
         Entry entry = entries[(int) consumedEntries & MASK];
         entry.clear();
         consumedEntries++;

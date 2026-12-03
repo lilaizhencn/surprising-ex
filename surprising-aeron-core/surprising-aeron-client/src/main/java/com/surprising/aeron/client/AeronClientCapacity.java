@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 public record AeronClientCapacity(int commandSessions, int reservedControlSessions, int commandMailboxCapacity,
         int queryMailboxCapacity,
         int maxCommandInFlightPerSession,
@@ -10,9 +11,7 @@ public record AeronClientCapacity(int commandSessions, int reservedControlSessio
     public AeronClientCapacity {
         requirePositive(commandSessions, "commandSessions");
         requirePositive(reservedControlSessions, "reservedControlSessions");
-        if (reservedControlSessions != 1) {
-            throw new IllegalArgumentException("reservedControlSessions must be exactly one");
-        }
+        CoreGuards.rejectIf(reservedControlSessions != 1, "reservedControlSessions must be exactly one");
         requirePositive(commandMailboxCapacity, "commandMailboxCapacity");
         requirePositive(queryMailboxCapacity, "queryMailboxCapacity");
         requirePositive(maxCommandInFlightPerSession, "maxCommandInFlightPerSession");
@@ -28,6 +27,6 @@ public record AeronClientCapacity(int commandSessions, int reservedControlSessio
     }
 
     private static void requirePositive(int value, String name) {
-        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
+        CoreGuards.rejectIf(value <= 0, name + " must be positive");
     }
 }

@@ -1,5 +1,6 @@
 package com.surprising.aeron.registry;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.alibaba.nacos.api.PropertyKeyConst;
 import com.alibaba.nacos.api.naming.NamingFactory;
 import com.alibaba.nacos.api.naming.NamingService;
@@ -52,9 +53,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
                     topology.productLine(), topology.nodeId());
             return;
         }
-        if (properties.serverAddr().isBlank()) {
-            throw new IllegalStateException("Nacos server address is required when Aeron node registration is enabled");
-        }
+        CoreGuards.rejectStateIf(properties.serverAddr().isBlank(), "Nacos server address is required when Aeron node registration is enabled");
         initNamingService();
         registerWithRetry();
     }

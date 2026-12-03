@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.query;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
@@ -60,7 +61,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         long previous, complete;
         do {
             previous = completedLaneMask.get(); complete = previous | bit;
-            if ((previous & bit) != 0) throw new IllegalStateException("account query Lane completed twice");
+            CoreGuards.rejectStateIf((previous & bit) != 0, "account query Lane completed twice");
         } while (!completedLaneMask.compareAndSet(previous, complete));
         if (complete != laneMask) return;
         CoreResponse completed;
@@ -77,8 +78,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
             for (int index = 0; index < transferPage.ids().length; index++) {
                 if (owner.accountBook().topology().accountLaneId(transferPage.users()[index]) != lane.laneId()) continue;
                 var value = owner.accountBook().pendingTransfer(transferPage.ids()[index]);
-                if (value == null || value.sourceUserId() != transferPage.users()[index])
-                    throw new IllegalArgumentException("pending transfer routing differs from Lane identity");
+                CoreGuards.rejectIf(value == null || value.sourceUserId() != transferPage.users()[index], "pending transfer routing differs from Lane identity");
                 transferPage.views()[index] = value;
             }
             return null;
@@ -167,7 +167,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         while (lanes != 0) {
             int laneId = Long.numberOfTrailingZeros(lanes); lanes &= lanes - 1;
             if (!found[laneId]) continue;
-            if (selected != null) throw new IllegalStateException("order identity is present in multiple Account Lanes");
+            CoreGuards.rejectStateIf(selected != null, "order identity is present in multiple Account Lanes");
             selected = responses[laneId];
         }
         return selected == null ? responses[Long.numberOfTrailingZeros(laneMask)] : selected;

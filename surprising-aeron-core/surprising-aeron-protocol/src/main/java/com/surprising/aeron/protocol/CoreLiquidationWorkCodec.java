@@ -44,9 +44,7 @@ public final class CoreLiquidationWorkCodec {
     }
 
     public static byte[] encodeWork(CoreLiquidationWorkView work) {
-        if (work.actions().size() + work.resolutions().size() > MAX_ACTIONS) {
-            throw new IllegalArgumentException("too many liquidation work items");
-        }
+        CoreGuards.rejectIf(work.actions().size() + work.resolutions().size() > MAX_ACTIONS, "too many liquidation work items");
         Writer w = new Writer(emptyWorkLength(work.riskScanContinuation())
                 + work.actions().size() * 96 + work.resolutions().size() * 96);
         w.intValue(VERSION).byteValue(ProductLineWireCode.encode(work.productLine()))
@@ -92,9 +90,9 @@ public final class CoreLiquidationWorkCodec {
     }
 
     private static int textLength(String value) {
-        if (value == null) throw new IllegalArgumentException("invalid text");
+        CoreGuards.rejectIf(value == null, "invalid text");
         int bytes = CoreStateQueryCodec.utf8Length(value);
-        if (bytes < 1 || bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("invalid text");
+        CoreGuards.rejectIf(bytes < 1 || bytes > MAX_TEXT_BYTES, "invalid text");
         return Integer.BYTES + bytes;
     }
 

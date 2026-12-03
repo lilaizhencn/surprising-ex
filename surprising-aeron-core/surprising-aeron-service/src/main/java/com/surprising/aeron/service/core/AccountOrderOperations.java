@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.service.account.AccountBalance;
@@ -42,20 +43,14 @@ final class AccountOrderOperations {
     }
 
     private Order cancelOrderInOwnerLane(AccountPartition lane, long orderId, long userId, long releaseUnits) {
-        if (lane.laneId() != book.topology.accountLaneId(userId)) {
-            throw new IllegalStateException("terminal order release crossed its owner Lane");
-        }
+        CoreGuards.rejectStateIf(lane.laneId() != book.topology.accountLaneId(userId), "terminal order release crossed its owner Lane");
         Order order = lane.order(orderId);
         OrderFundsReservation reservation = lane.reservation(orderId);
-        if (order == null || reservation == null || order.userId() != userId || order.canceled()) {
-            throw new IllegalArgumentException("runtime order is not cancelable: " + orderId);
-        }
-        if (releaseUnits != reservation.reservedUnits()) {
-            throw new IllegalArgumentException("runtime cancellation release mismatch: " + orderId);
-        }
+        CoreGuards.rejectIf(order == null || reservation == null || order.userId() != userId || order.canceled(), "runtime order is not cancelable: " + orderId);
+        CoreGuards.rejectIf(releaseUnits != reservation.reservedUnits(), "runtime cancellation release mismatch: " + orderId);
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(reservation.assetId());
-        if (balance == null) throw new IllegalArgumentException("runtime cancellation balance is missing: " + orderId);
+        CoreGuards.rejectIf(balance == null, "runtime cancellation balance is missing: " + orderId);
         book.accountRollback.captureBalanceBefore(userId, reservation.assetId());
         balance.release(releaseUnits);
         if (book.currentMatcherSettlementChangesScope() != null && book.currentLaneCommandScope() == lane) {
@@ -105,15 +100,13 @@ final class AccountOrderOperations {
     private void releaseOrderToTerminalInLane(AccountPartition lane, long userId, Order order,
             OrderFundsReservation preparedReservation, long timestamp, long position, CoreOrderStatus status) {
         book.requireLaneAccess(lane, userId);
-        if (lane.matcherSettlementChanges() == null)
-            throw new IllegalStateException("terminal order requires its settlement Lane");
-        if (order == null || order.userId() != userId || order.status().terminal())
-            throw new IllegalStateException("terminal order reservation is missing: " + (order == null ? 0 : order.orderId()));
+        CoreGuards.rejectStateIf(lane.matcherSettlementChanges() == null, "terminal order requires its settlement Lane");
+        CoreGuards.rejectStateIf(order == null || order.userId() != userId || order.status().terminal(), "terminal order reservation is missing: " + (order == null ? 0 : order.orderId()));
         long orderId = order.orderId();
         OrderFundsReservation reservation = preparedReservation == null ? lane.reservation(orderId) : preparedReservation;
-        if (reservation == null) throw new IllegalStateException("terminal order reservation is missing: " + orderId);
+        CoreGuards.rejectStateIf(reservation == null, "terminal order reservation is missing: " + orderId);
         AccountBalance balance = book.balance(lane, userId, reservation.assetId());
-        if (balance == null) throw new IllegalStateException("terminal order balance is missing: " + orderId);
+        CoreGuards.rejectStateIf(balance == null, "terminal order balance is missing: " + orderId);
         long releaseUnits = reservation.reservedUnits();
         book.accountRollback.captureBalanceBefore(lane, userId, reservation.assetId());
         balance.release(releaseUnits);
@@ -139,20 +132,16 @@ final class AccountOrderOperations {
     long releaseTerminalReservationInLane(AccountPartition lane, long orderId,
             Order preparedOrder, OrderFundsReservation preparedReservation) {
         lane.assertOwner();
-        if (lane == null || lane.matcherSettlementChanges() == null) {
-            throw new IllegalStateException("terminal release must execute in its owning Account Lane");
-        }
+        CoreGuards.rejectStateIf(lane == null || lane.matcherSettlementChanges() == null, "terminal release must execute in its owning Account Lane");
         Order order = preparedOrder == null ? lane.order(orderId) : preparedOrder;
         long targetOrderId = order != null ? order.orderId() : orderId;
         OrderFundsReservation reservation = preparedReservation == null ? lane.reservation(targetOrderId) : preparedReservation;
-        if (order == null || reservation == null || !order.canceled()) {
-            throw new IllegalArgumentException("runtime order is not terminal: " + targetOrderId);
-        }
+        CoreGuards.rejectIf(order == null || reservation == null || !order.canceled(), "runtime order is not terminal: " + targetOrderId);
         long releaseUnits = reservation.reservedUnits();
         if (releaseUnits == 0) return 0;
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(order.userId());
         AccountBalance balance = balances == null ? null : balances.get(reservation.assetId());
-        if (balance == null) throw new IllegalStateException("runtime terminal balance is missing: " + targetOrderId);
+        CoreGuards.rejectStateIf(balance == null, "runtime terminal balance is missing: " + targetOrderId);
         book.accountRollback.captureBalanceBefore(lane, order.userId(), reservation.assetId());
         balance.release(releaseUnits);
         long previousReserved = reservation.reservedUnits();
@@ -177,7 +166,7 @@ final class AccountOrderOperations {
         long orderId = order.orderId();
         long userId = order.userId();
         int assetId = reservation.assetId();
-        if (book.order(orderId) != null) throw new IllegalArgumentException("runtime order already exists: " + orderId);
+        CoreGuards.rejectIf(book.order(orderId) != null, "runtime order already exists: " + orderId);
         book.accountRollback.captureUserBefore(userId);
         book.accountRollback.captureOrderBefore(orderId, userId);
         book.accountRollback.captureReservationBefore(orderId, userId);
@@ -205,16 +194,13 @@ final class AccountOrderOperations {
         lane.assertOwner();
         long userId = order.userId(), orderId = order.orderId();
         int assetId = reservation.assetId();
-        if (lane.laneId() != book.topology.accountLaneId(userId))
-            throw new IllegalStateException("reservation crossed Account Lane");
+        CoreGuards.rejectStateIf(lane.laneId() != book.topology.accountLaneId(userId), "reservation crossed Account Lane");
         Long2LongHashMap userClientOrders = lane.userClientOrders(userId);
-        if (clientKey != 0 && userClientOrders != null && userClientOrders.containsKey(clientKey))
-            throw new IllegalArgumentException("runtime client order already exists: " + clientKey);
-        if (lane.user(userId) == null) throw new IllegalArgumentException("runtime user is not registered: " + userId);
+        CoreGuards.rejectIf(clientKey != 0 && userClientOrders != null && userClientOrders.containsKey(clientKey), "runtime client order already exists: " + clientKey);
+        CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
-        if (balance == null)
-            throw new IllegalArgumentException("runtime balance is not registered: " + userId + "/" + assetId);
+        CoreGuards.rejectIf(balance == null, "runtime balance is not registered: " + userId + "/" + assetId);
         balance.reserve(reservedUnits);
         lane.putOrder(order);
         lane.storeReservation(orderId, reservation);
@@ -237,8 +223,7 @@ final class AccountOrderOperations {
         if (!book.accountLanesStarted())
             return preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0);
         AccountPartition lane = book.currentLaneCommandScope();
-        if (lane == null || lane.laneId() != book.topology.accountLaneId(userId))
-            throw new IllegalStateException("active order creation requires its Account Lane");
+        CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "active order creation requires its Account Lane");
         return lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0, book.retiredOwnerSequence);
     }
 
@@ -315,8 +300,7 @@ final class AccountOrderOperations {
             long coreSequence, long openInterestSteps, IdIndex identities,
             long clientKey, int assetId, boolean lifecycleSettled, boolean fundingInProgress) {
         AccountPartition lane = book.currentLaneCommandScope();
-        if (lane == null || lane.laneId() != book.topology.accountLaneId(userId))
-            throw new IllegalStateException("trigger child requires its Account Lane");
+        CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "trigger child requires its Account Lane");
         long positionKey = identities.findPositionKeyValueInLane(lane, userId,
                 command.instrument(), command.positionSide());
         long required = OrderCheckService.requiredReservationPrepared(book, lane, userId, command,
@@ -324,7 +308,7 @@ final class AccountOrderOperations {
         placePreparedOrder(userId, command, commandId, required, clientKey, command.symbolId(), assetId);
         lane.markPendingReservation(command.orderId(), coreSequence);
         Order receipt = book.laneDelta(lane.laneId()).orders().get(command.orderId());
-        if (receipt == null) throw new IllegalStateException("trigger admission receipt is missing");
+        CoreGuards.rejectStateIf(receipt == null, "trigger admission receipt is missing");
         return receipt.copyIntoCommandSlot(null);
     }
 }

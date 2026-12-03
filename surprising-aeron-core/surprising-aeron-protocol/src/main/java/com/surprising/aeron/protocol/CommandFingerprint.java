@@ -19,9 +19,7 @@ public final class CommandFingerprint {
     private CommandFingerprint(byte[] value, boolean owned) { this(value, owned, false); }
 
     private CommandFingerprint(byte[] value, boolean owned, boolean slotValue) {
-        if (value.length != LENGTH) {
-            throw new IllegalArgumentException("command fingerprint must be " + LENGTH + " bytes");
-        }
+        CoreGuards.rejectIf(value.length != LENGTH, "command fingerprint must be " + LENGTH + " bytes");
         this.value = owned ? value : value.clone();
         this.slotValue = slotValue;
         initialized = !slotValue;
@@ -34,7 +32,7 @@ public final class CommandFingerprint {
     public CommandFingerprint copyIntoSlot(CommandFingerprint target) {
         requireInitialized();
         if (target == null) target = reusableSlot();
-        if (!target.slotValue) throw new IllegalArgumentException("fingerprint target is not a reusable slot");
+        CoreGuards.rejectIf(!target.slotValue, "fingerprint target is not a reusable slot");
         System.arraycopy(value, 0, target.value, 0, LENGTH);
         target.initialized = true;
         return target;
@@ -46,12 +44,12 @@ public final class CommandFingerprint {
     }
 
     void clearSlot() {
-        if (!slotValue) throw new IllegalStateException("fingerprint is not a reusable slot");
+        CoreGuards.rejectStateIf(!slotValue, "fingerprint is not a reusable slot");
         initialized = false;
     }
 
     private void requireInitialized() {
-        if (slotValue && !initialized) throw new IllegalStateException("fingerprint slot is not leased");
+        CoreGuards.rejectStateIf(slotValue && !initialized, "fingerprint slot is not leased");
     }
 
     public static CommandFingerprint of(CoreMessage message) { return new Calculator().of(message); }
@@ -95,7 +93,7 @@ public final class CommandFingerprint {
             offset = putInt(this.header, offset, msgHeader.source().wireCode());
             offset = putLong(this.header, offset, msgHeader.userId());
             offset = putInt(this.header, offset, payloadLength);
-            if (offset != HEADER_LENGTH) throw new IllegalStateException("invalid fingerprint header length");
+            CoreGuards.rejectStateIf(offset != HEADER_LENGTH, "invalid fingerprint header length");
 
             // Canonical-v2 is SHA-256 over these exact header and payload bytes. Snapshots and
             // committed receipts retain this identity; changing only the hash breaks retry safety.

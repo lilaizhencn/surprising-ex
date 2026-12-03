@@ -11,7 +11,7 @@ public final class CoreOrderPreflightCodec {
 
     public static byte[] encode(CoreOrderPreflightView view) {
         int assetLength = CoreStateQueryCodec.utf8Length(view.reservationAsset());
-        if (assetLength == 0 || assetLength > 64) throw new IllegalArgumentException("invalid reservation asset");
+        CoreGuards.rejectIf(assetLength == 0 || assetLength > 64, "invalid reservation asset");
         ByteBuffer buffer = ByteBuffer.allocate(Short.BYTES + assetLength + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN)
                 .putShort((short) assetLength);
         CoreStateQueryCodec.writeUtf8Bytes(buffer, view.reservationAsset());

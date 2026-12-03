@@ -1,5 +1,6 @@
 package com.surprising.aeron.bootstrap.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.service.account.AccountPartition;
@@ -38,7 +39,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
 
     public void start(TradingCpuAffinity affinity) {
         assertOwner.run();
-        if (started) throw new IllegalStateException("account lanes are already started");
+        CoreGuards.rejectStateIf(started, "account lanes are already started");
         try {
             for (int laneId = 0; laneId < lanes.length; laneId++) {
                 workers[laneId] = new SettlementLaneWorker("account", lanes[laneId],
@@ -66,8 +67,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         }
         for (SettlementLaneWorker worker : workers) {
             if (!worker.handoffReady(handoffEpoch)) {
-                if (Thread.currentThread().isInterrupted() || System.nanoTime() - handoffDeadline >= 0)
-                    throw new IllegalStateException("Account Lane ownership handoff interrupted or timed out");
+                CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted() || System.nanoTime() - handoffDeadline >= 0, "Account Lane ownership handoff interrupted or timed out");
                 return false;
             }
         }

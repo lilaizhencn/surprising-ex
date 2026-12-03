@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.identity;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.config.CoreConfiguration;
@@ -72,14 +73,13 @@ public final class IdIndex {
     public void bindClientLanes(AccountBook accountBook) {
         assertOwner();
         java.util.Objects.requireNonNull(accountBook, "runtime");
-        if (clientRuntime != null || accountBook.accountLanesStarted())
-            throw new IllegalStateException("client identities require one passive runtime binding");
+        CoreGuards.rejectStateIf(clientRuntime != null || accountBook.accountLanesStarted(), "client identities require one passive runtime binding");
         clientTopology = accountBook.topology();
         clientRuntime = accountBook;
     }
 
     private AccountPartition clientLane(long userId) {
-        if (clientRuntime == null) throw new IllegalStateException("client identity requires a runtime");
+        CoreGuards.rejectStateIf(clientRuntime == null, "client identity requires a runtime");
         return clientRuntime.accountLaneForUserReadOnly(userId);
     }
 
@@ -214,7 +214,7 @@ public final class IdIndex {
     public String asset(int assetId) {
         String[] current = assets;
         String asset = assetId < 0 || assetId >= current.length ? null : current[assetId];
-        if (asset == null) throw new IllegalArgumentException("unknown runtime asset id: " + assetId);
+        CoreGuards.rejectIf(asset == null, "unknown runtime asset id: " + assetId);
         return asset;
     }
 
@@ -224,7 +224,7 @@ public final class IdIndex {
 
     public int symbolId(int instrumentId) {
         assertOwner();
-        if (instrumentId <= 0) throw new IllegalArgumentException("positive instrumentId is required");
+        CoreGuards.rejectIf(instrumentId <= 0, "positive instrumentId is required");
         int existing = symbolIds.getIfAbsent(instrumentId, -1);
         if (existing >= 0) return existing;
         int id = nextSymbolId++;
@@ -243,7 +243,7 @@ public final class IdIndex {
     public String instrumentId(int symbolId) {
         String[] current = symbols;
         String instrumentId = symbolId < 0 || symbolId >= current.length ? null : current[symbolId];
-        if (instrumentId == null) throw new IllegalArgumentException("unknown runtime instrumentId id: " + symbolId);
+        CoreGuards.rejectIf(instrumentId == null, "unknown runtime instrumentId id: " + symbolId);
         return instrumentId;
     }
 
@@ -264,8 +264,8 @@ public final class IdIndex {
     }
 
     private static long clientKeyOrZero(long userId, String name) {
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
-        return name == null || name.isBlank() ? 0 : deterministicKey(userId, name);
+        CoreGuards.rejectIf(userId <= 0, "userId must be positive");
+        return CoreGuards.isBlank(name) ? 0 : deterministicKey(userId, name);
     }
 
     public void rollbackClientKeyInLane(AccountPartition lane, long userId, String clientOrderId, long preparedKey) {
@@ -280,9 +280,7 @@ public final class IdIndex {
     public long findPositionKeyValueInLane(AccountPartition lane, long userId,
                                     CoreInstrument instrument, CorePositionSide side) {
         lane.assertOwner();
-        if (lane.laneId() != clientTopology.accountLaneId(userId) || instrument == null || side == null) {
-            throw new IllegalStateException("position identity crossed account Lane");
-        }
+        CoreGuards.rejectStateIf(lane.laneId() != clientTopology.accountLaneId(userId) || instrument == null || side == null, "position identity crossed account Lane");
         long key = positionIdentityKey(userId, instrument.instrumentId(), side);
         PositionEntry entry = positionEntry(lane, key);
         return entry != null && entry.matches(userId, instrument.instrumentId(), side) ? key : 0;
@@ -313,18 +311,14 @@ public final class IdIndex {
 
     public long positionKey(long userId, String positionKey) {
         assertOwner();
-        if (userId <= 0 || positionKey == null || positionKey.isBlank()) {
-            throw new IllegalArgumentException("invalid position identity");
-        }
+        CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(positionKey), "invalid position identity");
         Long existing = findPositionIdentity(userId, positionKey);
         if (existing != null) return existing;
         PositionIdentity identity = new PositionIdentity(userId, positionKey);
         long key = deterministicPositionKey(identity);
         PositionEntry entry = new PositionEntry(identity, false);
         PositionEntry collision = positions.putIfAbsent(new PositionMapKey(key), entry);
-        if (collision != null && !collision.identity.equals(identity)) {
-            throw new IllegalStateException("deterministic position identity collision");
-        }
+        CoreGuards.rejectStateIf(collision != null && !collision.identity.equals(identity), "deterministic position identity collision");
         PositionEntry retained = collision == null ? entry : collision;
         ensurePositionIdentityRegistered(retained, key);
         recordPositionAllocation(key, retained);
@@ -333,29 +327,23 @@ public final class IdIndex {
     }
 
     public long positionKey(long userId, CoreInstrument instrument, CorePositionSide side) {
-        if (instrument == null) throw new IllegalArgumentException("invalid position identity");
+        CoreGuards.rejectIf(instrument == null, "invalid position identity");
         return positionKey(userId, instrument.instrumentId(), side);
     }
 
     public long positionKey(long userId, String instrumentId, CorePositionSide side) {
         assertOwner();
-        if (userId <= 0 || instrumentId == null || instrumentId.isBlank() || side == null) {
-            throw new IllegalArgumentException("invalid position identity");
-        }
+        CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(instrumentId) || side == null, "invalid position identity");
         long key = positionIdentityKey(userId, instrumentId, side);
         PositionEntry existing = positionEntry(key);
         if (existing != null) {
-            if (!existing.matches(userId, instrumentId, side)) {
-                throw new IllegalStateException("deterministic position identity collision");
-            }
+            CoreGuards.rejectStateIf(!existing.matches(userId, instrumentId, side), "deterministic position identity collision");
             return key;
         }
         String name = side == CorePositionSide.NET ? instrumentId : instrumentId + ':' + side.name();
         PositionEntry created = new PositionEntry(new PositionIdentity(userId, name), instrumentId, side, false);
         PositionEntry collision = positions.putIfAbsent(new PositionMapKey(key), created);
-        if (collision != null && !collision.matches(userId, instrumentId, side)) {
-            throw new IllegalStateException("deterministic position identity collision");
-        }
+        CoreGuards.rejectStateIf(collision != null && !collision.matches(userId, instrumentId, side), "deterministic position identity collision");
         PositionEntry retained = collision == null ? created : collision;
         ensurePositionIdentityRegistered(retained, key);
         recordPositionAllocation(key, retained);
@@ -373,7 +361,7 @@ public final class IdIndex {
                               CorePositionSide side) {
         lane.assertOwner();
         if (clientTopology.accountLaneId(userId) != lane.laneId()
-                || instrumentId == null || instrumentId.isBlank() || side == null) {
+                || CoreGuards.isBlank(instrumentId) || side == null) {
             throw new IllegalArgumentException("position identity belongs to another Lane");
         }
         while (true) {
@@ -385,9 +373,7 @@ public final class IdIndex {
                 entry = positions.putIfAbsent(new PositionMapKey(key), created);
                 if (entry == null) entry = created;
             }
-            if (!entry.matches(userId, instrumentId, side)) {
-                throw new IllegalStateException("deterministic position identity collision");
-            }
+            CoreGuards.rejectStateIf(!entry.matches(userId, instrumentId, side), "deterministic position identity collision");
             int uses = entry.get();
             if (uses < 0) { Thread.onSpinWait(); continue; }
             if (!entry.compareAndSet(uses, Math.incrementExact(uses))) continue;
@@ -400,10 +386,9 @@ public final class IdIndex {
     public void releasePublishedPosition(long key) {
         assertOwner();
         PositionEntry entry = positionEntry(key);
-        if (entry == null || entry.get() <= 0)
-            throw new IllegalStateException("position publication has no retained identity");
+        CoreGuards.rejectStateIf(entry == null || entry.get() <= 0, "position publication has no retained identity");
         recordPositionAllocation(key, entry);
-        if (entry.decrementAndGet() < 0) throw new IllegalStateException("position identity released twice");
+        CoreGuards.rejectStateIf(entry.decrementAndGet() < 0, "position identity released twice");
     }
 
     private void recordPositionAllocation(long key, PositionEntry entry) {
@@ -428,23 +413,16 @@ public final class IdIndex {
 
     public void rollbackPositionKeys(long checkpoint) {
         assertOwner();
-        if (checkpoint <= 0 || checkpoint > nextPositionKey) {
-            throw new IllegalArgumentException("invalid position identity checkpoint");
-        }
+        CoreGuards.rejectIf(checkpoint <= 0 || checkpoint > nextPositionKey, "invalid position identity checkpoint");
         while (nextPositionKey > checkpoint) {
             long allocation = --nextPositionKey;
             long key = positionAllocationKeys.removeKeyIfAbsent(allocation, 0);
             if (key == 0) continue;
-            if (positionKeyAllocations.removeKeyIfAbsent(key, allocation) != allocation) {
-                throw new IllegalStateException("position identity allocation index is inconsistent");
-            }
+            CoreGuards.rejectStateIf(positionKeyAllocations.removeKeyIfAbsent(key, allocation) != allocation, "position identity allocation index is inconsistent");
             PositionEntry entry = positionEntry(key);
-            if (entry != null && !entry.compareAndSet(0, -1))
-                throw new IllegalStateException("cannot roll back a Lane-owned position identity");
+            CoreGuards.rejectStateIf(entry != null && !entry.compareAndSet(0, -1), "cannot roll back a Lane-owned position identity");
             PositionIdentity identity = entry == null ? null : entry.identity;
-            if (identity == null || !Long.valueOf(key).equals(positionKeys.remove(identity))) {
-                throw new IllegalStateException("position identity checkpoint is inconsistent");
-            }
+            CoreGuards.rejectStateIf(identity == null || !Long.valueOf(key).equals(positionKeys.remove(identity)), "position identity checkpoint is inconsistent");
             entry.identityRegistered = false;
             ownerLookupScratch.positionEntries.remove(key);
             positions.remove(new PositionMapKey(key), entry);
@@ -470,19 +448,17 @@ public final class IdIndex {
 
     public long preparedPositionKey(long userId, String positionKey) {
         Long key = findPositionIdentity(userId, positionKey);
-        if (key == null) throw new IllegalStateException("position identity was not prepared by the Sequencer");
+        CoreGuards.rejectStateIf(key == null, "position identity was not prepared by the Sequencer");
         return key;
     }
 
     public long preparedPositionKey(AccountPartition lane, Order order) {
         lane.assertOwner();
         long userId = order.userId();
-        if (lane.laneId() != clientTopology.accountLaneId(userId))
-            throw new IllegalStateException("position identity crossed account Lane");
+        CoreGuards.rejectStateIf(lane.laneId() != clientTopology.accountLaneId(userId), "position identity crossed account Lane");
         long key = order.positionIdentityKey();
         PositionEntry entry = positionEntry(lane, key);
-        if (entry == null || !entry.matches(userId, order.instrument().instrumentId(), order.positionSide()))
-            throw new IllegalStateException("position identity was not prepared by the Sequencer");
+        CoreGuards.rejectStateIf(entry == null || !entry.matches(userId, order.instrument().instrumentId(), order.positionSide()), "position identity was not prepared by the Sequencer");
         return key;
     }
 
@@ -498,16 +474,14 @@ public final class IdIndex {
     public String positionKey(long userId, long positionKey) {
         PositionEntry entry = positionEntry(positionKey);
         PositionIdentity identity = entry == null ? null : entry.identity;
-        if (identity == null || identity.userId() != userId) {
-            throw new IllegalArgumentException("unknown runtime position key: " + userId + '/' + positionKey);
-        }
+        CoreGuards.rejectIf(identity == null || identity.userId() != userId, "unknown runtime position key: " + userId + '/' + positionKey);
         return identity.positionKey();
     }
 
     public PositionIdentity positionIdentity(long positionKey) {
         PositionEntry entry = positionEntry(positionKey);
         PositionIdentity identity = entry == null ? null : entry.identity;
-        if (identity == null) throw new IllegalArgumentException("unknown runtime position key: " + positionKey);
+        CoreGuards.rejectIf(identity == null, "unknown runtime position key: " + positionKey);
         return identity;
     }
 
@@ -582,9 +556,7 @@ public final class IdIndex {
 
     private static void trackAllocation(LongLongHashMap allocations, LongLongHashMap allocationsByKey,
                                         long allocation, long key) {
-        if (allocations.containsKey(allocation) || allocationsByKey.containsKey(key)) {
-            throw new IllegalStateException("runtime identity allocation collision");
-        }
+        CoreGuards.rejectStateIf(allocations.containsKey(allocation) || allocationsByKey.containsKey(key), "runtime identity allocation collision");
         allocations.put(allocation, key);
         allocationsByKey.put(key, allocation);
     }
@@ -592,9 +564,7 @@ public final class IdIndex {
     private static void removeAllocation(LongLongHashMap allocations, LongLongHashMap allocationsByKey, long key) {
         long allocation = allocationsByKey.removeKeyIfAbsent(key, 0);
         if (allocation == 0) return;
-        if (allocations.removeKeyIfAbsent(allocation, key) != key) {
-            throw new IllegalStateException("runtime identity allocation index is inconsistent");
-        }
+        CoreGuards.rejectStateIf(allocations.removeKeyIfAbsent(allocation, key) != key, "runtime identity allocation index is inconsistent");
     }
 
     /** 用户范围内的原持仓名值。 */

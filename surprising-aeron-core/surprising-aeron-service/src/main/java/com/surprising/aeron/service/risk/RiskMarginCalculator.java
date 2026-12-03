@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.risk;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreRiskStatus;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
@@ -15,9 +16,7 @@ import lombok.NoArgsConstructor;
 public final class RiskMarginCalculator {
     public static void applyMarkPriceRuntime(ApplyMarkPriceCommand command, AccountBook accountBook,
                                              IdIndex identities) {
-        if (command == null || accountBook == null || identities == null) {
-            throw new IllegalArgumentException("invalid perpetual risk apply");
-        }
+        CoreGuards.rejectIf(command == null || accountBook == null || identities == null, "invalid perpetual risk apply");
         CoreInstrument instrument = accountBook.requireInstrument(command.instrumentId());
         int symbolId = identities.symbolId(instrument.instrumentIdValue());
         MarkPrice current = accountBook.markPrice(symbolId);

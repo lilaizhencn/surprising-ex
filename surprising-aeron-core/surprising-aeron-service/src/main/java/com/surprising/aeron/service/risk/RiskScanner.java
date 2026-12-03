@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.risk;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.model.CoreStateModels.*;
 
@@ -64,7 +65,7 @@ public final class RiskScanner {
 
     public void resetForCommand(int maxWork) {
         accountBook.assertOwner();
-        if (maxWork <= 0 || maxWork > 4096) throw new IllegalArgumentException("invalid risk scan budget");
+        CoreGuards.rejectIf(maxWork <= 0 || maxWork > 4096, "invalid risk scan budget");
         // 直接命令槽由 Owner 串行复用。
         // 续步失败且 Lane 工作已回滚后， 这里可能仍停在阶段 1 或 2。
         // 下一命令重置时必须丢弃旧页和旧输入。
@@ -82,8 +83,7 @@ public final class RiskScanner {
     }
 
     public static int adaptiveBudget(int minimum, int pendingInstruments) {
-        if (minimum < 1 || minimum > 4096 || pendingInstruments < 0)
-            throw new IllegalArgumentException("invalid adaptive risk scan budget");
+        CoreGuards.rejectIf(minimum < 1 || minimum > 4096 || pendingInstruments < 0, "invalid adaptive risk scan budget");
         return (int) Math.min(4096L, Math.max(minimum, pendingInstruments * 8L));
     }
 
@@ -126,20 +126,17 @@ public final class RiskScanner {
 
     private void prepare(RiskScanner.State selected, int sliceBudget) {
         initial = selected;
-        if (initial == null || initial.riskComplete() || sliceBudget <= 0)
-            throw new IllegalStateException("risk scan is not pending");
+        CoreGuards.rejectStateIf(initial == null || initial.riskComplete() || sliceBudget <= 0, "risk scan is not pending");
         instrument = accountBook.instrument(identities.instrumentId(initial.symbolId()));
         mark = accountBook.markPrice(initial.symbolId());
-        if (instrument == null || mark == null || mark.priceSequence() != initial.priceSequence())
-            throw new IllegalStateException("risk scan input is missing");
+        CoreGuards.rejectStateIf(instrument == null || mark == null || mark.priceSequence() != initial.priceSequence(), "risk scan input is missing");
         settleAssetId = identities.assetId(instrument.settleAsset());
         this.sliceBudget = sliceBudget;
     }
 
     private void prepareRoutes() {
         List<RiskLaneProgress> cursors = initial.laneProgress();
-        if (!cursors.isEmpty() && cursors.size() != inputs.length)
-            throw new IllegalStateException("risk scan Lane topology differs");
+        CoreGuards.rejectStateIf(!cursors.isEmpty() && cursors.size() != inputs.length, "risk scan Lane topology differs");
         laneMask = creationMask = 0;
         work = 0;
         int participants = 0;
@@ -326,7 +323,7 @@ public final class RiskScanner {
                 AccountBalance balance = accountBook.balance(user.userId(), settleAssetId);
                 long total = balance == null ? 0 : Math.addExact(balance.availableUnits(), balance.lockedUnits());
                 wallet = Math.subtractExact(Math.subtractExact(total, isolatedMargin), isolatedReservation);
-                if (wallet < 0) throw new IllegalStateException("isolated margin exceeds wallet balance");
+                CoreGuards.rejectStateIf(wallet < 0, "isolated margin exceeds wallet balance");
             }
             long equity = Math.addExact(wallet, unrealized);
             long ratio = riskRatio(maintenance, equity);
@@ -568,7 +565,7 @@ public static final class LiquidationBatch {
             positions = new Position[capacity];
             priceSequences = new long[capacity];
         }
-        if (count == capacity) throw new IllegalStateException("risk creation budget exceeded");
+        CoreGuards.rejectStateIf(count == capacity, "risk creation budget exceeded");
         positions[count] = position;
         priceSequences[count++] = priceSequence;
     }
@@ -580,7 +577,7 @@ public static final class LiquidationBatch {
     }
 
     void apply(AccountBook accountBook) {
-        if (firstId <= 0) throw new IllegalStateException("risk liquidation IDs not assigned");
+        CoreGuards.rejectStateIf(firstId <= 0, "risk liquidation IDs not assigned");
         for (int i = 0; i < count; i++) {
             Position p = positions[i];
             accountBook.putLiquidation(new RiskScanner.LiquidationOrder(firstId + i, p.userId(), p.symbolId(), p.marginMode(),

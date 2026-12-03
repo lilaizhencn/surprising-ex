@@ -1,5 +1,6 @@
 package com.surprising.aeron.tools.reconciliation;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
@@ -48,7 +49,7 @@ final class FundsReconciliation {
     private FundsReconciliation() {}
 
     static Result reconcile(Config config, QueryGateway gateway) {
-        if (config == null || gateway == null) throw new IllegalArgumentException("config and gateway are required");
+        CoreGuards.rejectIf(config == null || gateway == null, "config and gateway are required");
         Progress progress = Progress.load(config);
         if (progress.phase == Phase.DONE) progress = new Progress();
 
@@ -76,16 +77,14 @@ final class FundsReconciliation {
                                         Role role, UserRanges ranges) {
         Phase wanted = role == Role.USER ? Phase.USERS : Phase.MAKERS;
         if (progress.phase.ordinal() > wanted.ordinal()) return;
-        if (progress.phase != wanted) throw new IllegalStateException("invalid reconciliation phase " + progress.phase);
+        CoreGuards.rejectStateIf(progress.phase != wanted, "invalid reconciliation phase " + progress.phase);
         long index = role == Role.USER ? progress.userIndex : progress.makerIndex;
         Iterator<Long> users = ranges.iterator(index);
         while (users.hasNext()) {
             long userId = users.next();
             CoreResponse userResponse = checked(gateway, progress, CoreMessageType.USER_STATE_QUERY, userId, new byte[0]);
             CoreUserStateView state = CoreStateQueryCodec.decodeUserState(userResponse.data());
-            if (state.productLine() != config.productLine || state.userId() != userId) {
-                throw new IllegalStateException("user state identity mismatch user=" + userId);
-            }
+            CoreGuards.rejectStateIf(state.productLine() != config.productLine || state.userId() != userId, "user state identity mismatch user=" + userId);
             CoreResponse riskResponse = checked(gateway, progress, CoreMessageType.RISK_STATE_QUERY, userId, new byte[0]);
             CoreRiskQueryCodec.decode(riskResponse.data());
             validateAccount(config, progress, role, state);
@@ -106,9 +105,7 @@ final class FundsReconciliation {
         for (var balance : state.balances()) {
             String asset = normalized(balance.asset(), "balance asset");
             requireExpectedAsset(config, asset);
-            if (balance.availableUnits() < 0 || balance.lockedUnits() < 0) {
-                throw new IllegalStateException("negative balance user=" + state.userId() + " asset=" + asset);
-            }
+            CoreGuards.rejectStateIf(balance.availableUnits() < 0 || balance.lockedUnits() < 0, "negative balance user=" + state.userId() + " asset=" + asset);
             putUnique(actual, new StateKey(role, state.userId(), asset, "-", Metric.AVAILABLE),
                     balance.availableUnits());
             putUnique(actual, new StateKey(role, state.userId(), asset, "-", Metric.LOCKED), balance.lockedUnits());
@@ -117,12 +114,10 @@ final class FundsReconciliation {
         for (var reservation : state.reservations()) {
             String asset = normalized(reservation.asset(), "reservation asset");
             requireExpectedAsset(config, asset);
-            if (reservation.reservedUnits() < 0 || reservation.releasedUnits() < 0 || reservation.consumedUnits() < 0) {
-                throw new IllegalStateException("negative reservation order=" + reservation.orderId());
-            }
+            CoreGuards.rejectStateIf(reservation.reservedUnits() < 0 || reservation.releasedUnits() < 0 || reservation.consumedUnits() < 0, "negative reservation order=" + reservation.orderId());
             long remaining = Math.subtractExact(Math.subtractExact(
                     reservation.reservedUnits(), reservation.releasedUnits()), reservation.consumedUnits());
-            if (remaining < 0) throw new IllegalStateException("over-released reservation order=" + reservation.orderId());
+            CoreGuards.rejectStateIf(remaining < 0, "over-released reservation order=" + reservation.orderId());
             merge(actual, new StateKey(role, state.userId(), asset, "-", Metric.RESERVATION), remaining);
         }
         for (var position : state.positions()) {
@@ -187,9 +182,7 @@ final class FundsReconciliation {
                     progress.liquidationCursor, config.liquidationPageSize, 1_048_576);
             CoreResponse response = checked(gateway, progress, CoreMessageType.LIQUIDATION_WORK_QUERY, 0, payload);
             CoreLiquidationWorkView page = CoreLiquidationWorkCodec.decodeWork(response.data());
-            if (page.productLine() != config.productLine) {
-                throw new IllegalStateException("liquidation product line mismatch");
-            }
+            CoreGuards.rejectStateIf(page.productLine() != config.productLine, "liquidation product line mismatch");
             if (!page.actions().isEmpty() || page.riskScanPending()) {
                 throw new IllegalStateException("resolution query returned unrelated liquidation work purpose="
                         + purpose);
@@ -216,9 +209,7 @@ final class FundsReconciliation {
                         new CoreLiquidationWorkView(config.productLine, 0, true, null,
                                 List.of(), List.of(resolution))));
             }
-            if (page.nextCursorLiquidationId() < lastResolutionId) {
-                throw new IllegalStateException("liquidation cursor precedes page data purpose=" + purpose);
-            }
+            CoreGuards.rejectStateIf(page.nextCursorLiquidationId() < lastResolutionId, "liquidation cursor precedes page data purpose=" + purpose);
             progress.liquidationPages = Math.incrementExact(progress.liquidationPages);
             progress.liquidationCursor = page.nextCursorLiquidationId();
             progress.save(config);
@@ -238,9 +229,7 @@ final class FundsReconciliation {
                     + (response == null ? "null" : response.resultCode()));
         }
         CoreResponse hashResponse = gateway.query(CoreMessageType.BUSINESS_STATE_HASH_QUERY, 0, new byte[0]);
-        if (hashResponse == null || hashResponse.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("business state hash query failed");
-        }
+        CoreGuards.rejectStateIf(hashResponse == null || hashResponse.status() != ResponseStatus.OK, "business state hash query failed");
         long stateHash = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeStateHash(hashResponse.data());
         if (progress.coreHashSeen && progress.coreStateHash != stateHash) {
             throw new IllegalStateException("Core state hash changed during checkpoint expected="
@@ -252,15 +241,13 @@ final class FundsReconciliation {
     }
 
     private static void validateFinal(Config config, Progress progress) {
-        if (progress.phase != Phase.VALIDATE) throw new IllegalStateException("reconciliation did not reach validation");
+        CoreGuards.rejectStateIf(progress.phase != Phase.VALIDATE, "reconciliation did not reach validation");
         compareExact("liquidation", config.ledger.liquidationState(), progress.liquidation);
         for (String asset : config.ledger.assets) {
             long expected = config.ledger.expectedFunds(asset);
             long actual = progress.funds.getOrDefault(asset, 0L);
             long difference = Math.subtractExact(actual, expected);
-            if (difference != 0) {
-                throw new IllegalStateException("funds mismatch asset=" + asset + " difference=" + difference);
-            }
+            CoreGuards.rejectStateIf(difference != 0, "funds mismatch asset=" + asset + " difference=" + difference);
         }
         Set<String> actualAssets = new TreeSet<>(progress.funds.keySet());
         if (!actualAssets.equals(config.ledger.assets)) {
@@ -271,17 +258,13 @@ final class FundsReconciliation {
     }
 
     private static void requireExpectedAsset(Config config, String asset) {
-        if (!config.ledger.assets.contains(asset)) {
-            throw new IllegalStateException("unexpected assets expected=" + config.ledger.assets + " actual=" + asset);
-        }
+        CoreGuards.rejectStateIf(!config.ledger.assets.contains(asset), "unexpected assets expected=" + config.ledger.assets + " actual=" + asset);
     }
 
     private static void compareExact(String label, Map<StateKey, Long> expected, Map<StateKey, Long> actual) {
         Set<StateKey> expectedKeys = new TreeSet<>(expected.keySet());
         Set<StateKey> actualKeys = new TreeSet<>(actual.keySet());
-        if (!actualKeys.equals(expectedKeys)) {
-            throw new IllegalStateException(label + " state key set mismatch expected=" + expectedKeys + " actual=" + actualKeys);
-        }
+        CoreGuards.rejectStateIf(!actualKeys.equals(expectedKeys), label + " state key set mismatch expected=" + expectedKeys + " actual=" + actualKeys);
         for (StateKey key : expectedKeys) {
             long difference = Math.subtractExact(actual.getOrDefault(key, 0L), expected.getOrDefault(key, 0L));
             if (difference != 0) {
@@ -327,19 +310,19 @@ final class FundsReconciliation {
 
     private static byte[] unhex(String value) {
         byte[] bytes = java.util.HexFormat.of().parseHex(value);
-        if (bytes.length != EMPTY_HASH.length) throw new IllegalArgumentException("invalid checkpoint hash");
+        CoreGuards.rejectIf(bytes.length != EMPTY_HASH.length, "invalid checkpoint hash");
         return bytes;
     }
 
     private static String normalized(String value, String label) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException(label + " is required");
+        CoreGuards.rejectIf(CoreGuards.isBlank(value), label + " is required");
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
     private static <K> void merge(Map<K, Long> values, K key, long amount) { values.merge(key, amount, Math::addExact); }
 
     private static <K> void putUnique(Map<K, Long> values, K key, long amount) {
-        if (values.putIfAbsent(key, amount) != null) throw new IllegalStateException("duplicate state key " + key);
+        CoreGuards.rejectStateIf(values.putIfAbsent(key, amount) != null, "duplicate state key " + key);
     }
 
     interface QueryGateway {
@@ -349,14 +332,10 @@ final class FundsReconciliation {
     record Config(ProductLine productLine, UserRanges users, UserRanges makers, Ledger ledger,
                   int liquidationPageSize, int maxLiquidationPages, Path checkpoint) {
         Config {
-            if (productLine == null) throw new IllegalArgumentException("product line is required");
-            if (users == null || makers == null || ledger == null) {
-                throw new IllegalArgumentException("ranges and ledger are required");
-            }
-            if (liquidationPageSize < 1 || liquidationPageSize > 1_000 || maxLiquidationPages < 1) {
-                throw new IllegalArgumentException("invalid liquidation bounds");
-            }
-            if (users.overlaps(makers)) throw new IllegalArgumentException("user/maker overlap");
+            CoreGuards.rejectIf(productLine == null, "product line is required");
+            CoreGuards.rejectIf(users == null || makers == null || ledger == null, "ranges and ledger are required");
+            CoreGuards.rejectIf(liquidationPageSize < 1 || liquidationPageSize > 1_000 || maxLiquidationPages < 1, "invalid liquidation bounds");
+            CoreGuards.rejectIf(users.overlaps(makers), "user/maker overlap");
             ledger.requireCoverage(Role.USER, users);
             ledger.requireCoverage(Role.MAKER, makers);
         }
@@ -435,7 +414,7 @@ final class FundsReconciliation {
 
         static StateKey decode(String value) {
             String[] fields = value.split("\\|", -1);
-            if (fields.length != 5) throw new IllegalArgumentException("invalid checkpoint state key");
+            CoreGuards.rejectIf(fields.length != 5, "invalid checkpoint state key");
             return new StateKey(Role.valueOf(fields[0]), Long.parseLong(fields[1]), fields[2], fields[3],
                     Metric.valueOf(fields[4]));
         }
@@ -480,7 +459,7 @@ final class FundsReconciliation {
         }
 
         static Ledger read(Path path) {
-            if (path == null) throw new IllegalArgumentException("ledger path is required");
+            CoreGuards.rejectIf(path == null, "ledger path is required");
             Map<StateKey, Long> values = new HashMap<>();
             try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 String line;
@@ -496,19 +475,19 @@ final class FundsReconciliation {
         }
 
         static Ledger parse(List<String> lines) {
-            if (lines == null) throw new IllegalArgumentException("ledger lines are required");
+            CoreGuards.rejectIf(lines == null, "ledger lines are required");
             Map<StateKey, Long> values = new HashMap<>();
             for (int index = 0; index < lines.size(); index++) parseLine(values, lines.get(index), index + 1);
             return completed(values);
         }
 
         private static Ledger completed(Map<StateKey, Long> values) {
-            if (values.isEmpty()) throw new IllegalArgumentException("ledger is empty");
+            CoreGuards.rejectIf(values.isEmpty(), "ledger is empty");
             return new Ledger(values);
         }
 
         private static void parseLine(Map<StateKey, Long> values, String line, int lineNumber) {
-            if (line == null || line.isBlank()) throw malformed(lineNumber, "blank row");
+            if (CoreGuards.isBlank(line)) throw malformed(lineNumber, "blank row");
             String[] fields = line.split("\\t", -1);
             if (fields.length != 7) throw malformed(lineNumber, "expected 7 tab-separated fields");
             try {
@@ -600,9 +579,7 @@ final class FundsReconciliation {
             long covered = 0;
             for (AccountKey account : coveredAccounts) {
                 if (account.role != role) continue;
-                if (!ranges.contains(account.userId)) {
-                    throw new IllegalArgumentException("ledger has out-of-range " + role + " user=" + account.userId);
-                }
+                CoreGuards.rejectIf(!ranges.contains(account.userId), "ledger has out-of-range " + role + " user=" + account.userId);
                 covered = Math.incrementExact(covered);
             }
             if (covered != ranges.size) {
@@ -635,11 +612,11 @@ final class FundsReconciliation {
         }
 
         static UserRanges parse(String configured) {
-            if (configured == null || configured.isBlank()) return new UserRanges(List.of());
+            if (CoreGuards.isBlank(configured)) return new UserRanges(List.of());
             List<Range> ranges = new ArrayList<>();
             for (String value : configured.split(",", -1)) {
                 String[] fields = value.trim().split(":", -1);
-                if (fields.length != 2) throw new IllegalArgumentException("invalid user range: " + value);
+                CoreGuards.rejectIf(fields.length != 2, "invalid user range: " + value);
                 long start;
                 long end;
                 try {
@@ -648,14 +625,12 @@ final class FundsReconciliation {
                 } catch (NumberFormatException exception) {
                     throw new IllegalArgumentException("invalid user range: " + value, exception);
                 }
-                if (start <= 0 || end <= start) throw new IllegalArgumentException("invalid user range: " + value);
+                CoreGuards.rejectIf(start <= 0 || end <= start, "invalid user range: " + value);
                 ranges.add(new Range(start, end));
             }
             ranges.sort((left, right) -> Long.compare(left.start, right.start));
             for (int index = 1; index < ranges.size(); index++) {
-                if (ranges.get(index).start < ranges.get(index - 1).endExclusive) {
-                    throw new IllegalArgumentException("overlapping user ranges");
-                }
+                CoreGuards.rejectIf(ranges.get(index).start < ranges.get(index - 1).endExclusive, "overlapping user ranges");
             }
             return new UserRanges(ranges);
         }
@@ -700,7 +675,7 @@ final class FundsReconciliation {
         public Iterator<Long> iterator() { return iterator(0); }
 
         Iterator<Long> iterator(long skip) {
-            if (skip < 0 || skip > size) throw new IllegalArgumentException("invalid range offset " + skip);
+            CoreGuards.rejectIf(skip < 0 || skip > size, "invalid range offset " + skip);
             return new Iterator<>() {
                 private int rangeIndex;
                 private long current = ranges.isEmpty() ? 0 : ranges.getFirst().start;
@@ -769,9 +744,7 @@ final class FundsReconciliation {
             } catch (IOException exception) {
                 throw new IllegalStateException("failed to read reconciliation checkpoint", exception);
             }
-            if (!config.fingerprint().equals(required(values, "fingerprint"))) {
-                throw new IllegalStateException("reconciliation checkpoint configuration changed");
-            }
+            CoreGuards.rejectStateIf(!config.fingerprint().equals(required(values, "fingerprint")), "reconciliation checkpoint configuration changed");
             Progress progress = new Progress();
             progress.phase = Phase.valueOf(required(values, "phase"));
             progress.userIndex = positiveOrZero(values, "userIndex");
@@ -811,7 +784,7 @@ final class FundsReconciliation {
                     values.setProperty("liquidation." + key.encoded(), Long.toString(amount)));
             Path absolute = config.checkpoint.toAbsolutePath();
             Path parent = absolute.getParent();
-            if (parent == null) throw new IllegalArgumentException("checkpoint requires a parent path");
+            CoreGuards.rejectIf(parent == null, "checkpoint requires a parent path");
             Path temporary = parent.resolve(absolute.getFileName() + ".tmp");
             try {
                 Files.createDirectories(parent);
@@ -831,13 +804,13 @@ final class FundsReconciliation {
 
         private static String required(Properties values, String name) {
             String value = values.getProperty(name);
-            if (value == null || value.isBlank()) throw new IllegalArgumentException("checkpoint missing " + name);
+            CoreGuards.rejectIf(CoreGuards.isBlank(value), "checkpoint missing " + name);
             return value;
         }
 
         private static long positiveOrZero(Properties values, String name) {
             long value = Long.parseLong(required(values, name));
-            if (value < 0) throw new IllegalArgumentException("checkpoint " + name + " is negative");
+            CoreGuards.rejectIf(value < 0, "checkpoint " + name + " is negative");
             return value;
         }
     }

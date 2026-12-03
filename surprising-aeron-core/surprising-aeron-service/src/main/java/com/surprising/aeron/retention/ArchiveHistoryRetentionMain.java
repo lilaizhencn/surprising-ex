@@ -1,5 +1,6 @@
 package com.surprising.aeron.retention;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import io.aeron.archive.client.AeronArchive;
 import io.aeron.archive.client.ArchiveException;
 import io.aeron.cluster.RecordingLog;
@@ -35,7 +36,7 @@ public final class ArchiveHistoryRetentionMain {
         if (clusterDir == null || aeronDir == null || checkpoint == null) {
             throw new IllegalArgumentException("cluster dir, aeron dir and export checkpoint are required");
         }
-        if (retentionDays < 1) throw new IllegalArgumentException("retention days must be positive");
+        CoreGuards.rejectIf(retentionDays < 1, "retention days must be positive");
         if (!Files.isRegularFile(checkpoint)) {
             System.out.println("RETENTION=SKIPPED reason=export-checkpoint-missing");
             return;
@@ -93,9 +94,7 @@ public final class ArchiveHistoryRetentionMain {
     }
 
     private static String required(String[] args, int index, String name) {
-        if (index >= args.length || args[index].isBlank()) {
-            throw new IllegalArgumentException(name + " requires a value");
-        }
+        CoreGuards.rejectIf(index >= args.length || args[index].isBlank(), name + " requires a value");
         return args[index];
     }
 }

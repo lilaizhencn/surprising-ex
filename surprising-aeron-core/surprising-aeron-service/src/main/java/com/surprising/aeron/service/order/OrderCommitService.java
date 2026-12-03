@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.liquidation.LiquidationService;
 import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
 
@@ -381,9 +382,7 @@ public final class OrderCommitService {
         CoreResponse response = storeTerminalResponse(pending, matchingResult, status, resultCode);
         if (pending.takePipelinedSettlementCounted()) {
             dispatchedSettlementInFlight--;
-            if (dispatchedSettlementInFlight < 0) {
-                throw new IllegalStateException("matcher settlement in-flight count underflow");
-            }
+            CoreGuards.rejectStateIf(dispatchedSettlementInFlight < 0, "matcher settlement in-flight count underflow");
         }
         owner.accountBook().releaseMatcherSettlement(pending.takeSettlementEvent());
         owner.matchingFlow.removePendingMatching(pending.sequence());
@@ -531,7 +530,7 @@ public final class OrderCommitService {
     }
 
     public void requireCompleteAccountLanes(OrderCommand context) {
-        if (!context.complete()) throw new IllegalStateException("account lane ACK barrier is incomplete");
+        CoreGuards.rejectStateIf(!context.complete(), "account lane ACK barrier is incomplete");
     }
 
     private void retainControlResponse(OrderCommand pending, OrderMatchingResult matchingResult) {
@@ -724,9 +723,7 @@ public final class OrderCommitService {
 
     int matcherProgressIndex(int matcherShardId) {
         int index = matcherShardId + 1;
-        if (index < 0 || index >= appliedMatcherSequences.length) {
-            throw new IllegalArgumentException("matcher shard is outside configured topology");
-        }
+        CoreGuards.rejectIf(index < 0 || index >= appliedMatcherSequences.length, "matcher shard is outside configured topology");
         return index;
     }
 
@@ -874,9 +871,7 @@ public final class OrderCommitService {
                             boolean advanceProgress, TradingCore.MatchingCommitHandler handler) {
         owner.assertOwner();
         owner.assertHealthy();
-        if (maxCompletions <= 0 || handler == null) {
-            throw new IllegalArgumentException("matching commit batch requires a positive limit and handler");
-        }
+        CoreGuards.rejectIf(maxCompletions <= 0 || handler == null, "matching commit batch requires a positive limit and handler");
         if (advanceProgress) advanceMatchingProgress(dispatchThroughSequence);
         int completed = 0;
         int attempts = 0;
@@ -902,7 +897,7 @@ public final class OrderCommitService {
                                          boolean advanceProgress) {
         owner.assertOwner();
         owner.assertHealthy();
-        if (throughSequence <= 0) throw new IllegalArgumentException("matching head sequence must be positive");
+        CoreGuards.rejectIf(throughSequence <= 0, "matching head sequence must be positive");
         if (advanceProgress) advanceMatchingProgress(dispatchThroughSequence);
         if (owner.pendingMatching().firstSequence() > throughSequence) return null;
         OrderCommand pending = pollReadyPending();
@@ -959,22 +954,20 @@ public static final class Publication {
     }
 
     public void initialize(long runtimePatchRevision, long publishedSequence) {
-        if (deferred || dirty || active) {
-            throw new IllegalStateException("cannot initialize an active commit publication");
-        }
-        if (publishedSequence < 0) throw new IllegalArgumentException("initial commit sequence is negative");
+        CoreGuards.rejectStateIf(deferred || dirty || active, "cannot initialize an active commit publication");
+        CoreGuards.rejectIf(publishedSequence < 0, "initial commit sequence is negative");
         this.runtimePatchRevision = runtimePatchRevision;
         this.publishedSequence = publishedSequence;
     }
 
     public void activate() {
-        if (closed) throw new IllegalStateException("cannot activate closed commit publication");
+        CoreGuards.rejectStateIf(closed, "cannot activate closed commit publication");
         activated = true;
     }
 
     public void assertHealthy() {
-        if (closed) throw new IllegalStateException("commit publication is closed");
-        if (!activated) throw new IllegalStateException("commit publication is not activated");
+        CoreGuards.rejectStateIf(closed, "commit publication is closed");
+        CoreGuards.rejectStateIf(!activated, "commit publication is not activated");
     }
 
     public void close() { closed = true; }
@@ -988,7 +981,7 @@ public static final class Publication {
     }
 
     public void begin() {
-        if (deferred) throw new IllegalStateException("snapshot projection batch is already active");
+        CoreGuards.rejectStateIf(deferred, "snapshot projection batch is already active");
         deferred = true;
         dirty = false;
     }
@@ -1000,24 +993,21 @@ public static final class Publication {
     }
 
     public void restore(boolean dirty) {
-        if (deferred || active) throw new IllegalStateException("another commit publication is active");
+        CoreGuards.rejectStateIf(deferred || active, "another commit publication is active");
         deferred = true;
         this.dirty = dirty;
     }
 
     void publish() {
-        if (active) throw new IllegalStateException("owner commit publisher is already active");
+        CoreGuards.rejectStateIf(active, "owner commit publisher is already active");
         active = true;
         try {
             assertHealthy();
             long sequence = Math.incrementExact(publishedSequence);
             try {
-                if (!owner.factContextActive()) {
-                    throw new IllegalStateException("runtime commit requires an active command scope");
-                }
+                CoreGuards.rejectStateIf(!owner.factContextActive(), "runtime commit requires an active command scope");
                 if (owner.realtimeCapture() != null) owner.accountBook().captureRealtimeChanges(owner.realtimeCapture());
-                if (owner.accountBook().committedRevision() < runtimePatchRevision)
-                    throw new IllegalStateException("runtime changed-index commit is out of order");
+                CoreGuards.rejectStateIf(owner.accountBook().committedRevision() < runtimePatchRevision, "runtime changed-index commit is out of order");
                 owner.accountBook().applyChangedIndexes();
                 publishedSequence = sequence;
                 runtimePatchRevision = owner.accountBook().committedRevision();

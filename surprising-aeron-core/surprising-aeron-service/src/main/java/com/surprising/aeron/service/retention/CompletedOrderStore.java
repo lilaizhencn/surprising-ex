@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.retention;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -45,8 +46,7 @@ final class CompletedOrderStore {
 
     boolean putIfAbsent(long id, long user, String client) {
         if (entitySlot(id) >= 0) return false;
-        if (id <= 0 || user <= 0 || client == null)
-            throw new IllegalArgumentException("invalid retained terminal order");
+        CoreGuards.rejectIf(id <= 0 || user <= 0 || client == null, "invalid retained terminal order");
         if (size == ids.length) grow();
         int slot = (head + size++) & (ids.length - 1);
         ids[slot] = id;

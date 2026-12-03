@@ -1,5 +1,7 @@
 package com.surprising.aeron.service.order;
 
+import java.util.Objects;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
@@ -158,9 +160,7 @@ public final class OrderBatchProcessor {
         if (batch.pipelineRegistered()) return;
         for (String instrumentId : batch.preparedSymbols) {
             PendingOrderBatch previous = pipelinedBatchBySymbol.put(instrumentId, batch);
-            if (previous != null && previous != batch && !pending.clusterIndependent) {
-                throw new IllegalStateException("pipelined instrumentId ownership conflict");
-            }
+            CoreGuards.rejectStateIf(previous != null && previous != batch && !pending.clusterIndependent, "pipelined instrumentId ownership conflict");
         }
         batch.pipelineRegistered(true);
         activePipelinedOrderBatches++;
@@ -171,9 +171,7 @@ public final class OrderBatchProcessor {
         for (String instrumentId : batch.preparedSymbols) pipelinedBatchBySymbol.remove(instrumentId, batch);
         batch.pipelineRegistered(false);
         activePipelinedOrderBatches--;
-        if (activePipelinedOrderBatches < 0) {
-            throw new IllegalStateException("active pipelined order batch count underflow");
-        }
+        CoreGuards.rejectStateIf(activePipelinedOrderBatches < 0, "active pipelined order batch count underflow");
     }
 
     boolean preparePipelinedPlaceBatch(PendingOrderBatch batch, OrderCommand pending) {
@@ -472,7 +470,7 @@ public final class OrderBatchProcessor {
         if (batch.kind == OrderBatchKind.PLACE) {
             OrderBatchItem item = batch.items.get(batch.nextIndex);
             Order admitted = item.admittedOrder;
-            if (admitted == null) throw new IllegalStateException("batch item admission order is missing");
+            CoreGuards.rejectStateIf(admitted == null, "batch item admission order is missing");
             pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
             direct = owner.accountBook().prepareDirectMatcherSettlement(
                     pending.sequence(), 0, owner.commits.validAccountLaneMask(), admitted, null, 1,
@@ -563,7 +561,7 @@ public final class OrderBatchProcessor {
         if (batch.kind == OrderBatchKind.CANCEL) {
             if (matchingResult instanceof com.surprising.aeron.service.settlement.TradeSettlement event
                     && event == batch.itemSettlementEvent && event.hasDirectNativeResult()) {
-                if (!event.complete()) throw new IllegalStateException("cancel chunk Lane is incomplete");
+                CoreGuards.rejectStateIf(!event.complete(), "cancel chunk Lane is incomplete");
                 batch.observedSettlementLaneMask |= event.requiredLaneMask();
                 owner.accountBook().collectOrderBatchMatcherSettlement(event, owner.completedOrderArchive());
                 owner.commits.publication.request();
@@ -666,8 +664,7 @@ public final class OrderBatchProcessor {
 
     void applyOrderBatchMatcherResult(PendingOrderBatch batch, OrderBatchItem item, OrderCommand pending,
             OrderMatchingResult matchingResult) {
-        if (item.admittedOrder == null && batch.kind == OrderBatchKind.PLACE)
-            throw new IllegalStateException("batch place admission receipt is missing");
+        CoreGuards.rejectStateIf(item.admittedOrder == null && batch.kind == OrderBatchKind.PLACE, "batch place admission receipt is missing");
         if (item.realtimeTakerOrder == null && owner.realtimeCapture() != null
                 && owner.realtimeCapture().active()) item.realtimeTakerOrder = item.admittedOrder;
 
@@ -681,15 +678,13 @@ public final class OrderBatchProcessor {
         }
         switch (batch.kind) {
             case PLACE -> {
-                if (batch.itemSettlementEvent != matchingResult || !batch.itemSettlementEvent.direct())
-                    throw new IllegalStateException("batch place requires its direct Lane event");
+                CoreGuards.rejectStateIf(batch.itemSettlementEvent != matchingResult || !batch.itemSettlementEvent.direct(), "batch place requires its direct Lane event");
                 return;
             }
             case CANCEL -> { return; }
 
             case AMEND -> {
-                if (batch.itemSettlementEvent != matchingResult || !batch.itemSettlementEvent.direct())
-                    throw new IllegalStateException("batch amendment requires a direct Lane event");
+                CoreGuards.rejectStateIf(batch.itemSettlementEvent != matchingResult || !batch.itemSettlementEvent.direct(), "batch amendment requires a direct Lane event");
                 return;
             }
             default -> throw new IllegalStateException("unsupported order batch kind");
@@ -753,9 +748,7 @@ public final class OrderBatchProcessor {
         }
         try {
             owner.accountBook().setMetadata(owner.productLine(), Math.incrementExact(owner.accountBook().revision()));
-            if (pending.completedLaneMask() != pending.expectedLaneMask()) {
-                throw new IllegalStateException("order batch account lane mask mismatch");
-            }
+            CoreGuards.rejectStateIf(pending.completedLaneMask() != pending.expectedLaneMask(), "order batch account lane mask mismatch");
             owner.commits.requireCompleteAccountLanes(pending);
         } catch (RuntimeException validationFailure) {
             throw failOrderBatch(batch, pending, "order batch final validation failed", validationFailure);
@@ -777,9 +770,7 @@ public final class OrderBatchProcessor {
         owner.accountBook().endOrderBatchMutationScope();
         if (pending.takePipelinedSettlementCounted()) {
             owner.commits.dispatchedSettlementInFlight(owner.commits.dispatchedSettlementInFlight() - 1);
-            if (owner.commits.dispatchedSettlementInFlight() < 0) {
-                throw new IllegalStateException("matcher settlement in-flight count underflow");
-            }
+            CoreGuards.rejectStateIf(owner.commits.dispatchedSettlementInFlight() < 0, "matcher settlement in-flight count underflow");
         }
         CoreMessage responseCommand = pending.command();
         unregisterBatch(pending, batch);
@@ -811,9 +802,7 @@ public final class OrderBatchProcessor {
     }
 
     int orderBatchMatcherShard(PendingOrderBatch batch) {
-        if (batch == null || batch.nextIndex < 0 || batch.nextIndex >= batch.items.size()) {
-            throw new IllegalArgumentException("order batch matcher route is unavailable");
-        }
+        CoreGuards.rejectIf(batch == null || batch.nextIndex < 0 || batch.nextIndex >= batch.items.size(), "order batch matcher route is unavailable");
         return matcherShardForBatchItem(batch, batch.items.get(batch.nextIndex));
     }
 
@@ -844,7 +833,7 @@ public final class OrderBatchProcessor {
             case AMEND -> {
                 var route = owner.activeOrderIndex().activeOrderRoute(((AmendOrderCommand) item.command).originalOrderId());
                 String previous = previousBatchOrderInstrument(batch, item.originalOrderId());
-                yield route == null ? previous == null ? "" : previous : route.instrumentId();
+                yield route == null ? Objects.requireNonNullElse(previous, "") : route.instrumentId();
             }
         };
         return instrumentId.isBlank() ? 0 : batch.decodedCommand == null

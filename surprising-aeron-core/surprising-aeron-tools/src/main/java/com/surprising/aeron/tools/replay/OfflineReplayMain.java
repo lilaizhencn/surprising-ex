@@ -1,5 +1,6 @@
 package com.surprising.aeron.tools.replay;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageCodec;
 import com.surprising.aeron.protocol.CoreResponse;
@@ -20,9 +21,7 @@ public final class OfflineReplayMain {
     private OfflineReplayMain() {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 2) {
-            throw new IllegalArgumentException("usage: OfflineReplayMain <PRODUCT_LINE> <length-prefixed-log>");
-        }
+        CoreGuards.rejectIf(args.length != 2, "usage: OfflineReplayMain <PRODUCT_LINE> <length-prefixed-log>");
         ProductLine productLine = ProductLine.requireExternalCode(args[0]);
         long messages = 0;
         try (TradingCore state = new TradingCore(productLine);
@@ -35,9 +34,7 @@ public final class OfflineReplayMain {
                 } catch (EOFException endOfFile) {
                     break;
                 }
-                if (length <= 0 || length > MAX_MESSAGE_LENGTH) {
-                    throw new IllegalArgumentException("invalid replay message length: " + length);
-                }
+                CoreGuards.rejectIf(length <= 0 || length > MAX_MESSAGE_LENGTH, "invalid replay message length: " + length);
                 byte[] encoded = input.readNBytes(length);
                 if (encoded.length != length) {
                     throw new EOFException("truncated replay message: expected=" + length
@@ -50,11 +47,10 @@ public final class OfflineReplayMain {
                 long directDeadline = System.nanoTime() + 30_000_000_000L;
                 while (state.directCommand.active()) {
                     response = state.directCommand.poll();
-                    if (System.nanoTime() >= directDeadline || Thread.currentThread().isInterrupted())
-                        throw new IllegalStateException("direct command replay did not complete");
+                    CoreGuards.rejectStateIf(System.nanoTime() >= directDeadline || Thread.currentThread().isInterrupted(), "direct command replay did not complete");
                     if (response == null) java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
                 }
-                if (response == null) throw new IllegalStateException("replay command has no response");
+                CoreGuards.rejectStateIf(response == null, "replay command has no response");
                 if (response.resultCode() == CoreResultCode.MATCHING_PENDING
                         || state.pendingMatching().size() > pendingBefore) {
                     drainMatching(state, pendingBefore, message, position);
@@ -78,8 +74,7 @@ public final class OfflineReplayMain {
             // Lane receipts and asynchronous Ledger publication.
             int completed = state.commits.commitReadyMatching(64,
                     message.header().submittedAtEpochMillis(), position, false, (sequence, response) -> {});
-            if (System.nanoTime() >= deadline || Thread.currentThread().isInterrupted())
-                throw new IllegalStateException("matching replay did not complete");
+            CoreGuards.rejectStateIf(System.nanoTime() >= deadline || Thread.currentThread().isInterrupted(), "matching replay did not complete");
             if (completed == 0) java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
         }
     }
@@ -91,6 +86,6 @@ public final class OfflineReplayMain {
             result = state.bookQueries.takeQueryResult(queryId);
             if (result == null) Thread.onSpinWait();
         }
-        if (result == null) throw new IllegalStateException("book query replay timed out queryId=" + queryId);
+        CoreGuards.rejectStateIf(result == null, "book query replay timed out queryId=" + queryId);
     }
 }

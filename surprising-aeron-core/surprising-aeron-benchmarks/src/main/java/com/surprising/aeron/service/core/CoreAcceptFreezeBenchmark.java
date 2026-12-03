@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.protocol.CoreMessage;
@@ -48,9 +49,7 @@ public final class CoreAcceptFreezeBenchmark {
                 CoreResponse response = apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY,
                         gatewaySequence++, 1_000_000L + index,
                         TradingCommandCodec.encodePlaceOrder(place(10_000_000L + index)));
-                if (response.status() != ResponseStatus.OK) {
-                    throw new IllegalStateException("order was not accepted: " + response.status());
-                }
+                CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "order was not accepted: " + response.status());
             }
             long elapsed = System.nanoTime() - started;
             log.info("{}", String.format(java.util.Locale.ROOT, "coreAcceptFreezeBenchmark=PASS productLine=%s orders=%d "
@@ -71,12 +70,10 @@ public final class CoreAcceptFreezeBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             response = state.directCommand.poll();
-            if (System.nanoTime() >= deadline) throw new IllegalStateException("direct command timed out: " + type);
+            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "direct command timed out: " + type);
             if (response == null) Thread.onSpinWait();
         }
-        if (response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("command rejected type=" + type + " status=" + response.status());
-        }
+        CoreGuards.rejectStateIf(response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK, "command rejected type=" + type + " status=" + response.status());
         return response;
     }
 
@@ -93,7 +90,7 @@ public final class CoreAcceptFreezeBenchmark {
 
     private static int positive(String[] args, int index, int fallback) {
         int value = args.length > index ? Integer.parseInt(args[index]) : fallback;
-        if (value <= 0) throw new IllegalArgumentException("benchmark counts must be positive");
+        CoreGuards.rejectIf(value <= 0, "benchmark counts must be positive");
         return value;
     }
 }

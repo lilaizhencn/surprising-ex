@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -30,7 +31,7 @@ public final class InsuranceAllocationPolicy {
 
     public static AllocationInputs prepareLaneAllocations(AccountBook accountBook, long[] ids,
             int[] assetIds, CoreInstrument[] instruments) {
-        if (accountBook.currentLaneCommandScope() == null) throw new IllegalStateException("insurance claim read requires Lane ownership");
+        CoreGuards.rejectStateIf(accountBook.currentLaneCommandScope() == null, "insurance claim read requires Lane ownership");
         Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset = new HashMap<>();
         for (int index = 0; index < ids.length; index++) {
             RiskScanner.LiquidationOrder value = accountBook.liquidation(ids[index]);

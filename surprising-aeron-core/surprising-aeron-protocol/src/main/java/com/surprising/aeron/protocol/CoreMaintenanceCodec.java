@@ -46,7 +46,7 @@ public final class CoreMaintenanceCodec {
     public static Page decodePage(byte[] bytes) {
         try {
         var b = read(bytes); var state = state(b); int more = b.getInt(), count = b.getInt();
-        if (more < 0 || more > 1 || count < 0 || count > 32) throw new IllegalArgumentException("invalid maintenance page");
+        CoreGuards.rejectIf(more < 0 || more > 1 || count < 0 || count > 32, "invalid maintenance page");
         var ids = new java.util.ArrayList<Long>(count); for (int i = 0; i < count; i++) ids.add(b.getLong());
         end(b); return new Page(state, ids, more == 1);
         } catch (java.nio.BufferUnderflowException e) { throw new IllegalArgumentException("truncated maintenance page",e); }
@@ -62,7 +62,7 @@ public final class CoreMaintenanceCodec {
     }
     private static String text(byte[] raw, ByteBuffer b) {
         int n = b.getInt();
-        if (n < 1 || n > 64 || n > b.remaining()) throw new IllegalArgumentException("invalid instrumentId length");
+        CoreGuards.rejectIf(n < 1 || n > 64 || n > b.remaining(), "invalid instrumentId length");
         String value = new String(raw, b.position(), n, StandardCharsets.US_ASCII);
         b.position(b.position() + n);
         return instrumentId(value);

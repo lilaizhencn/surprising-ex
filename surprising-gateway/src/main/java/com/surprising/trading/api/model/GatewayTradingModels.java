@@ -133,7 +133,7 @@ public final class GatewayTradingModels {
         public FeeScheduleSnapshotResponse {
             Guards.requireNonNull(productLine, "productLine is required");
             schedules = schedules == null ? List.of() : schedules.stream().filter(java.util.Objects::nonNull).toList();
-            checksum = checksum == null ? "" : checksum;
+            checksum = Objects.requireNonNullElse(checksum, "");
         }
     }
 

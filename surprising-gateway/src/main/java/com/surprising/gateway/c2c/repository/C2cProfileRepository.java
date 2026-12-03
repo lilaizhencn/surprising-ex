@@ -1,5 +1,6 @@
 package com.surprising.gateway.c2c.repository;
 
+import java.util.Objects;
 import com.surprising.gateway.c2c.model.C2cProfileRows.Profile;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.LinkedHashMap;
@@ -61,7 +62,7 @@ public class C2cProfileRepository {
                     row.put("blacklisted", r.getBoolean("blacklisted"));
                     row.put("blacklistReason", r.getString("blacklist_reason"));
                     String appealStatus = r.getString("unblock_appeal_status");
-                    row.put("status", appealStatus == null ? "BLACKLISTED" : appealStatus);
+                    row.put("status", Objects.requireNonNullElse(appealStatus, "BLACKLISTED"));
                     row.put("appealReason", r.getString("unblock_appeal_reason"));
                     row.put("reviewNote", r.getString("unblock_review_note"));
                     row.put("updatedAt", r.getTimestamp("updated_at").toInstant().toString());

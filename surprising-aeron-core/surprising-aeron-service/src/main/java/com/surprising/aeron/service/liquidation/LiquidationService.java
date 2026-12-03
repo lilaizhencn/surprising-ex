@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.liquidation;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.model.CoreStateModels.CoreRiskStatus;
@@ -76,7 +77,7 @@ public final class LiquidationService {
 
         private void initialize(AccountBook accountBook, IdIndex identities, int count) {
             accountBook.assertOwner();
-            if (this.accountBook != null) throw new IllegalStateException("liquidation checks already prepared");
+            CoreGuards.rejectStateIf(this.accountBook != null, "liquidation checks already prepared");
             if (count > results.length) {
                 int capacity = Math.max(count, Math.multiplyExact(results.length, 2));
                 liquidations = new RiskScanner.LiquidationOrder[capacity];
@@ -163,8 +164,7 @@ public final class LiquidationService {
         }
 
         private void requireResult(int index) {
-            if (!done || index < 0 || index >= count)
-                throw new IllegalStateException("liquidation Lane check is not complete");
+            CoreGuards.rejectStateIf(!done || index < 0 || index >= count, "liquidation Lane check is not complete");
         }
 
         public void clearReferences() {
@@ -178,18 +178,14 @@ public final class LiquidationService {
     public record ExecutionRequest(ExecuteLiquidationBatchAction action, Collection<CancellationOrder> canceledOrders,
                                    long nextCursorOrderId) {
         public ExecutionRequest {
-            if (action == null || nextCursorOrderId < 0) {
-                throw new IllegalArgumentException("invalid liquidation batch request");
-            }
+            CoreGuards.rejectIf(action == null || nextCursorOrderId < 0, "invalid liquidation batch request");
         }
     }
 
     public static java.util.function.BooleanSupplier beginExecutionBatch(
             List<ExecutionRequest> requests, long liquidationFeeRatePpm,
             AccountBook accountBook, IdIndex identities) {
-        if (requests == null || requests.isEmpty() || accountBook == null || identities == null) {
-            throw new IllegalArgumentException("invalid liquidation execution batch");
-        }
+        CoreGuards.rejectIf(requests == null || requests.isEmpty() || accountBook == null || identities == null, "invalid liquidation execution batch");
         accountBook.assertOwner();
         BatchExecutionStage[] stages = new BatchExecutionStage[requests.size()];
         long laneMask = 0;
@@ -264,9 +260,7 @@ public final class LiquidationService {
                              AccountBook accountBook,
                              IdIndex identities) {
             liquidated = false;
-            if (!accountBook.productLine().isDerivative()) {
-                throw new IllegalArgumentException("liquidation requires derivative product");
-            }
+            CoreGuards.rejectIf(!accountBook.productLine().isDerivative(), "liquidation requires derivative product");
             RiskScanner.LiquidationOrder liquidation = accountBook.liquidation(liquidationId);
             if (liquidation == null) {
                 throw new CoreStateRejectedException("LIQUIDATION_NOT_FOUND", "liquidation plan does not exist");
@@ -288,9 +282,7 @@ public final class LiquidationService {
             boolean hasCancellations = canceledOrders != null && !canceledOrders.isEmpty();
             if (hasCancellations) {
                 for (var order : canceledOrders) {
-                    if (order == null || order.userId() != liquidation.userId()) {
-                        throw new IllegalArgumentException("liquidation cancellation must belong to its account");
-                    }
+                    CoreGuards.rejectIf(order == null || order.userId() != liquidation.userId(), "liquidation cancellation must belong to its account");
                 }
             }
             CoreInstrument instrument = advance ? null : accountBook.instrument(identities.instrumentId(liquidation.symbolId()));
@@ -301,8 +293,7 @@ public final class LiquidationService {
             Position position = scoped == null || positionKey == 0 ? null : scoped.position(positionKey);
             int assetId = instrument == null ? 0 : scoped == null ? identities.assetId(instrument.settleAsset())
                     : position == null ? 0 : position.assetId();
-            if (position != null && !identities.asset(assetId).equals(instrument.settleAsset()))
-                throw new IllegalStateException("liquidation position settlement asset differs from instrument");
+            CoreGuards.rejectStateIf(position != null && !identities.asset(assetId).equals(instrument.settleAsset()), "liquidation position settlement asset differs from instrument");
             this.userId = liquidation.userId();
             this.assetId = assetId;
             this.positionKey = positionKey;
@@ -316,9 +307,7 @@ public final class LiquidationService {
                     throw new IllegalArgumentException("runtime liquidation cancellation requires open orders");
                 }
                 OrderFundsReservation reservation = accountBook.reservation(orderId);
-                if (reservation == null) {
-                    throw new IllegalStateException("runtime liquidation reservation is missing: " + orderId);
-                }
+                CoreGuards.rejectStateIf(reservation == null, "runtime liquidation reservation is missing: " + orderId);
                 accountBook.cancelOrder(orderId, liquidation.userId(), reservation.reservedUnits());
             }
             if (obsolete) {
@@ -342,9 +331,7 @@ public final class LiquidationService {
                 AccountBook accountBook, RiskScanner.LiquidationOrder liquidation, CoreInstrument instrument) {
             Position position = accountBook.position(positionKey);
             AccountBalance balance = accountBook.balance(liquidation.userId(), assetId);
-            if (position == null || balance == null) {
-                throw new IllegalStateException("runtime liquidation entities are missing");
-            }
+            CoreGuards.rejectStateIf(position == null || balance == null, "runtime liquidation entities are missing");
 
             long currentAbs = Math.absExact(position.signedQuantitySteps());
             long closeQuantity = liquidation.closeQuantitySteps();
@@ -520,9 +507,7 @@ public final class LiquidationService {
 
     public static ResolutionWork beginResolution(ResolutionWork reuse, ResolveLiquidationCommand command,
             AccountBook accountBook, IdIndex identities, Iterable<Long> candidateIds) {
-        if (command == null || accountBook == null || identities == null || !accountBook.productLine().isDerivative()) {
-            throw new IllegalArgumentException("invalid liquidation resolution apply");
-        }
+        CoreGuards.rejectIf(command == null || accountBook == null || identities == null || !accountBook.productLine().isDerivative(), "invalid liquidation resolution apply");
         accountBook.assertOwner();
         var route = accountBook.liquidationRoute(command.liquidationId());
         if (route == null) throw new CoreStateRejectedException("LIQUIDATION_NOT_FOUND", "liquidation route is missing");

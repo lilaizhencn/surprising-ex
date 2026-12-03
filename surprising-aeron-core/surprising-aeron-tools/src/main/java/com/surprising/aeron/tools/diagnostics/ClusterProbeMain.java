@@ -1,5 +1,6 @@
 package com.surprising.aeron.tools.diagnostics;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.aeron.client.SurprisingAeronClient;
@@ -30,7 +31,7 @@ public final class ClusterProbeMain {
         String mode = System.getProperty("surprising.aeron.probe-mode", "query");
         boolean queryOnly = "query".equalsIgnoreCase(mode);
         boolean metricsOnly = "metrics".equalsIgnoreCase(mode);
-        if (!queryOnly && !metricsOnly) throw new IllegalArgumentException("probe-mode must be query or metrics");
+        CoreGuards.rejectIf(!queryOnly && !metricsOnly, "probe-mode must be query or metrics");
         long now = System.currentTimeMillis();
         UUID commandId = UUID.randomUUID();
         CoreMessageHeader header = CoreMessageHeader.query(metricsOnly ? CoreMessageType.LANE_METRICS_QUERY

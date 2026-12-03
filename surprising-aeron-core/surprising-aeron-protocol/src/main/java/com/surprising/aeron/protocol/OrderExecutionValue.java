@@ -8,7 +8,7 @@ import java.math.RoundingMode;
 public final class OrderExecutionValue {
     private OrderExecutionValue() { }
     public static long addHigh(long high, long low, long price, long quantity) {
-        if (price <= 0 || quantity <= 0) throw new IllegalArgumentException("positive fill required");
+        CoreGuards.rejectIf(price <= 0 || quantity <= 0, "positive fill required");
         if (high < 0) return -1; // The source order explicitly has unrecorded execution history.
         long product = price * quantity;
         long nextLow = low + product;

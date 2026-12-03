@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.config;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.List;
@@ -8,7 +9,7 @@ import java.util.function.Supplier;
 final class ConfigValues {
     private ConfigValues() {}
 
-    static String nonNull(String v) { return v == null ? "" : v; }
+    static String nonNull(String v) { return Objects.requireNonNullElse(v, ""); }
     static String nonBlank(String v, String def) { return Guards.isBlank(v) ? def : v; }
     static String nonBlankTrim(String v, String def) { return Guards.isBlank(v) ? def : v.trim(); }
     static Duration positive(Duration v, Duration def) { return v == null || v.isZero() || v.isNegative() ? def : v; }

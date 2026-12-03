@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.result;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CommandFingerprint;
 import java.io.DataOutput;
 import java.io.IOException;
@@ -27,8 +28,7 @@ public final class FundsCommandIndex implements AutoCloseable {
     }
 
     private void assertOwner() {
-        if (owner != null && owner != Thread.currentThread())
-            throw new IllegalStateException("funds index belongs to bound owner thread");
+        CoreGuards.rejectStateIf(owner != null && owner != Thread.currentThread(), "funds index belongs to bound owner thread");
     }
 
     public void assertHealthy() { if (closed) throw new IllegalStateException("funds command index is closed"); }
@@ -53,7 +53,7 @@ public final class FundsCommandIndex implements AutoCloseable {
     public Match match(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
-        if (fingerprint == null) throw new IllegalArgumentException("funds identity is required");
+        CoreGuards.rejectIf(fingerprint == null, "funds identity is required");
         int slot = locate(msb, lsb, high, low, occupied);
         if (occupied[slot] == 0) return Match.ABSENT;
         return sameFingerprint(slot, fingerprint) ? Match.SAME : Match.CONFLICT;
@@ -62,11 +62,10 @@ public final class FundsCommandIndex implements AutoCloseable {
     public void put(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
-        if (fingerprint == null) throw new IllegalArgumentException("funds identity is required");
+        CoreGuards.rejectIf(fingerprint == null, "funds identity is required");
         int slot = locate(msb, lsb, high, low, occupied);
         if (occupied[slot] != 0) {
-            if (!sameFingerprint(slot, fingerprint))
-                throw new IllegalStateException("funds command fingerprint conflict");
+            CoreGuards.rejectStateIf(!sameFingerprint(slot, fingerprint), "funds command fingerprint conflict");
             return;
         }
         if (count >= occupied.length * 2 / 3) {
@@ -84,7 +83,7 @@ public final class FundsCommandIndex implements AutoCloseable {
     }
 
     public void put(UUID id, CommandFingerprint fingerprint) {
-        if (id == null) throw new IllegalArgumentException("funds identity is required");
+        CoreGuards.rejectIf(id == null, "funds identity is required");
         put(id.getMostSignificantBits(), id.getLeastSignificantBits(), fingerprint);
     }
 
@@ -167,7 +166,7 @@ public final class FundsCommandIndex implements AutoCloseable {
     }
 
     private void grow() {
-        if (occupied.length >= 1 << 28) throw new IllegalStateException("funds command index capacity exhausted");
+        CoreGuards.rejectStateIf(occupied.length >= 1 << 28, "funds command index capacity exhausted");
         int capacity = occupied.length << 1;
         long[] nextHigh = new long[capacity], nextLow = new long[capacity];
         long[] next0 = new long[capacity], next1 = new long[capacity];

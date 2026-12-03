@@ -56,9 +56,7 @@ public final class CoreLaneMetricsCodec {
         public Encoder(int matchingEngines, int lanes, int dispatchDepth, int dispatchCapacity, int dispatchHighWater,
                        int completionDepth, int completionCapacity, int completionHighWater,
                        int contextDepth, int contextCapacity, int contextHighWater, long committedSequence) {
-            if (matchingEngines <= 0 || lanes <= 0 || lanes > Long.SIZE || committedSequence < 0) {
-                throw new IllegalArgumentException("invalid Core lane metrics header");
-            }
+            CoreGuards.rejectIf(matchingEngines <= 0 || lanes <= 0 || lanes > Long.SIZE || committedSequence < 0, "invalid Core lane metrics header");
             checkQueue(dispatchDepth, dispatchCapacity, dispatchHighWater);
             checkQueue(completionDepth, completionCapacity, completionHighWater);
             checkQueue(contextDepth, contextCapacity, contextHighWater);
@@ -77,9 +75,7 @@ public final class CoreLaneMetricsCodec {
                               int depth, int capacity, int highWater, long rejected, long oldestPending) {
             checkLane(lane);
             checkQueue(depth, capacity, highWater);
-            if (revision < 0 || applied < committed || committed < 0 || rejected < 0 || oldestPending < 0) {
-                throw new IllegalArgumentException("invalid Account Lane metrics");
-            }
+            CoreGuards.rejectIf(revision < 0 || applied < committed || committed < 0 || rejected < 0 || oldestPending < 0, "invalid Account Lane metrics");
             int offset = FIXED_INT_COUNT * Integer.BYTES + Long.BYTES;
             buffer.putLong(offset + lane * Long.BYTES, revision);
             buffer.putLong(offset + (lanes + lane) * Long.BYTES, applied);
@@ -130,11 +126,9 @@ public final class CoreLaneMetricsCodec {
         }
 
         public byte[] finish() {
-            if (buffer == null) throw new IllegalStateException("Lane metrics encoder is sealed");
+            CoreGuards.rejectStateIf(buffer == null, "Lane metrics encoder is sealed");
             long expected = lanes == Long.SIZE ? -1L : (1L << lanes) - 1;
-            if (stateWritten != expected || operationsWritten != expected) {
-                throw new IllegalStateException("Lane metrics are incomplete");
-            }
+            CoreGuards.rejectStateIf(stateWritten != expected || operationsWritten != expected, "Lane metrics are incomplete");
             byte[] payload = buffer.array();
             buffer = null;
             return payload;
@@ -146,14 +140,12 @@ public final class CoreLaneMetricsCodec {
         }
 
         private void checkLane(int lane) {
-            if (buffer == null) throw new IllegalStateException("Lane metrics encoder is sealed");
-            if (lane < 0 || lane >= lanes) throw new IllegalArgumentException("invalid laneId");
+            CoreGuards.rejectStateIf(buffer == null, "Lane metrics encoder is sealed");
+            CoreGuards.rejectIf(lane < 0 || lane >= lanes, "invalid laneId");
         }
 
         private static void checkQueue(int depth, int capacity, int highWater) {
-            if (depth < 0 || capacity <= 0 || depth > capacity || highWater < depth || highWater > capacity) {
-                throw new IllegalArgumentException("invalid Lane queue metrics");
-            }
+            CoreGuards.rejectIf(depth < 0 || capacity <= 0 || depth > capacity || highWater < depth || highWater > capacity, "invalid Lane queue metrics");
         }
     }
 

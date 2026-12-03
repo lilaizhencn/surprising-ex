@@ -61,7 +61,7 @@ public final class CoreStateQueryCodec {
     public static String decodeSettlementProgressQuery(byte[] encoded) { return decodeFundingProgressQuery(encoded); }
 
     public static byte[] encodeCommandResultQuery(UUID commandId) {
-        if (commandId == null) throw new IllegalArgumentException("commandId is required");
+        CoreGuards.rejectIf(commandId == null, "commandId is required");
         Writer writer = new Writer(Long.BYTES * 2);
         writer.longValue(commandId.getMostSignificantBits());
         writer.longValue(commandId.getLeastSignificantBits());
@@ -193,7 +193,7 @@ public final class CoreStateQueryCodec {
     }
 
     public static int encodedUserStateLength(CoreUserStateView state) {
-        if (state == null) throw new IllegalArgumentException("user state is required");
+        CoreGuards.rejectIf(state == null, "user state is required");
         long length = Integer.BYTES * 4L + Long.BYTES * 2L;
         for (CoreBalanceView balance : state.balances()) {
             length = Math.addExact(length, textLength(balance.asset()) + Long.BYTES * 2L);
@@ -266,7 +266,7 @@ public final class CoreStateQueryCodec {
     }
 
     public static int encodedOrderStateLength(CoreOrderStateSource state) {
-        if (state == null) throw new IllegalArgumentException("order state is required");
+        CoreGuards.rejectIf(state == null, "order state is required");
         long length = Integer.BYTES + Long.BYTES + Integer.BYTES + Long.BYTES;
         length = Math.addExact(length, textLength(state.instrumentId()));
         length = Math.addExact(length, Integer.BYTES + Long.BYTES * 4L);
@@ -342,16 +342,16 @@ public final class CoreStateQueryCodec {
     }
 
     private static int textLength(String value) {
-        if (value == null) throw new IllegalArgumentException("query text is required");
+        CoreGuards.rejectIf(value == null, "query text is required");
         int bytes = utf8Length(value);
-        if (bytes == 0 || bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("invalid query text length");
+        CoreGuards.rejectIf(bytes == 0 || bytes > MAX_TEXT_BYTES, "invalid query text length");
         return Math.addExact(Integer.BYTES, bytes);
     }
 
     private static int optionalTextLength(String value) {
-        if (value == null) throw new IllegalArgumentException("optional query text is required");
+        CoreGuards.rejectIf(value == null, "optional query text is required");
         int bytes = utf8Length(value);
-        if (bytes > MAX_TEXT_BYTES) throw new IllegalArgumentException("invalid optional query text length");
+        CoreGuards.rejectIf(bytes > MAX_TEXT_BYTES, "invalid optional query text length");
         return Math.addExact(Integer.BYTES, bytes);
     }
 
@@ -475,7 +475,7 @@ public final class CoreStateQueryCodec {
     }
 
     public static int encodedOpenOrdersLength(CoreOpenOrdersView view) {
-        if (view == null) throw new IllegalArgumentException("open orders view is required");
+        CoreGuards.rejectIf(view == null, "open orders view is required");
         long length = Integer.BYTES * 2L;
         for (CoreOrderStateView order : view.orders()) length = Math.addExact(length, encodedOrderStateLength(order));
         return Math.toIntExact(length);

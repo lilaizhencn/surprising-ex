@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 
@@ -100,6 +101,6 @@ public class AeronAlgoOrderStore {
 
     private static long epoch(Instant value) { return value == null ? 0 : value.toEpochMilli(); }
     private static Instant instant(long value) { return value == 0 ? null : Instant.ofEpochMilli(value); }
-    private static String text(String value) { return value == null ? "" : value; }
+    private static String text(String value) { return Objects.requireNonNullElse(value, ""); }
     private static String empty(String value) { return Guards.isEmpty(value) ? null : value; }
 }

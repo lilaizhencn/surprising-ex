@@ -1,5 +1,7 @@
 package com.surprising.aeron.model;
 
+import java.util.Objects;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
@@ -38,9 +40,9 @@ public record CoreTriggerOrderState(long triggerOrderId, long userId, String cli
     }
 
     public CoreTriggerOrderState {
-        clientTriggerOrderId = clientTriggerOrderId == null ? "" : clientTriggerOrderId;
-        ocoGroupId = ocoGroupId == null ? "" : ocoGroupId;
-        rejectReason = rejectReason == null ? "" : rejectReason;
+        clientTriggerOrderId = Objects.requireNonNullElse(clientTriggerOrderId, "");
+        ocoGroupId = Objects.requireNonNullElse(ocoGroupId, "");
+        rejectReason = Objects.requireNonNullElse(rejectReason, "");
         if (triggerOrderId <= 0 || userId <= 0 || instrument == null
                 || side == null || triggerType == null || triggerCondition == null || triggerPriceTicks < 0
                 || callbackRatePpm < 0 || orderType == null || timeInForce == null || quantitySteps <= 0
@@ -78,23 +80,19 @@ public record CoreTriggerOrderState(long triggerOrderId, long userId, String cli
     }
 
     public CoreTriggerOrderState toPendingCancellation() {
-        if (status != CoreTriggerOrderStatus.PENDING) throw new IllegalStateException("closing trigger must be pending");
+        CoreGuards.rejectStateIf(status != CoreTriggerOrderStatus.PENDING, "closing trigger must be pending");
         return transition(CoreTriggerOrderStatus.CANCELED, 0, triggerSequence,
                 triggeredPriceTicks, rejectReason, updatedAtEpochMillis);
     }
 
     public CoreTriggerOrderState toMatchedCompletion(long placedOrderId, long updatedAt) {
-        if (status != CoreTriggerOrderStatus.TRIGGERING || placedOrderId <= 0) {
-            throw new IllegalStateException("invalid matched trigger completion");
-        }
+        CoreGuards.rejectStateIf(status != CoreTriggerOrderStatus.TRIGGERING || placedOrderId <= 0, "invalid matched trigger completion");
         return transition(CoreTriggerOrderStatus.TRIGGERED, placedOrderId,
                 triggerSequence, triggeredPriceTicks, "", updatedAt);
     }
 
     public CoreTriggerOrderState toRejectedCompletion(String reason, long updatedAt) {
-        if (status != CoreTriggerOrderStatus.TRIGGERING) {
-            throw new IllegalStateException("invalid rejected trigger completion");
-        }
+        CoreGuards.rejectStateIf(status != CoreTriggerOrderStatus.TRIGGERING, "invalid rejected trigger completion");
         return transition(CoreTriggerOrderStatus.TRIGGER_FAILED, 0,
                 triggerSequence, triggeredPriceTicks, reason, updatedAt);
     }

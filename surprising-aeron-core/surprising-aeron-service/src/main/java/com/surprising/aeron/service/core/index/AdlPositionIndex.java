@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.query.QueryTooLargeException;
 
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
@@ -22,8 +23,7 @@ public final class AdlPositionIndex {
     private Thread businessOwner;
     void bindBusinessOwner(Thread thread) { businessOwner = thread; }
     private void assertBusinessOwner() {
-        if (businessOwner != null && businessOwner != Thread.currentThread())
-            throw new IllegalStateException("position business index requires bound owner thread");
+        CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
     }
 
     private final Map<String, LongHashSet> keysByAsset = new HashMap<>();
@@ -67,8 +67,7 @@ public final class AdlPositionIndex {
     void apply(long positionKey, IndexedPosition previous, long userId, String instrumentId, String asset,
             com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         assertBusinessOwner();
-        if (positions.get(positionKey) != previous)
-            throw new IllegalStateException("ADL position index differs from shared position index");
+        CoreGuards.rejectStateIf(positions.get(positionKey) != previous, "ADL position index differs from shared position index");
         boolean previousActive = previous != null && previous.signedQuantitySteps() != 0;
         boolean currentActive = userId != 0 && quantity != 0;
         boolean membershipChanged = previousActive != currentActive

@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.auth.utils;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -23,7 +24,7 @@ public final class ComplianceValidation {
     private ComplianceValidation() {}
 
     private static String requireEnum(String value, String fallback, Set<String> allowed, String error) {
-        String normalized = (fallback == null ? (value == null ? "" : value) : defaultString(value, fallback)).trim().toUpperCase(Locale.ROOT);
+        String normalized = (fallback == null ? (Objects.requireNonNullElse(value, "")) : defaultString(value, fallback)).trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!allowed.contains(normalized), error);
         return normalized;
     }

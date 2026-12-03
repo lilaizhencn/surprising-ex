@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.bootstrap.account.SettlementLaneWorker;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.CoreAlgoOrderState;
@@ -146,9 +147,7 @@ final class AccountSnapshotViews {
 
     List<AccountLaneSnapshot> accountLaneSnapshots(long fenceSequence, TradingCoreState globalState) {
         book.assertOwner();
-        if (globalState == null || globalState.productLine() != book.productLine) {
-            throw new IllegalArgumentException("global snapshot state is required");
-        }
+        CoreGuards.rejectIf(globalState == null || globalState.productLine() != book.productLine, "global snapshot state is required");
         book.pendingReservations.assertPendingReservationCounts();
         boolean acquired = book.accountLanesStarted() && !book.ownerLaneAccess();
         try {
@@ -170,7 +169,7 @@ final class AccountSnapshotViews {
                                 && lane.committedSequence() == snapshot.committedSequence()
                                 && lane.localStateHash() == snapshot.localStateHash()
                                 && lane.localFundsHash() == snapshot.localFundsHash());
-                if (!unchanged) throw new IllegalStateException("account lane changed during snapshot capture");
+                CoreGuards.rejectStateIf(!unchanged, "account lane changed during snapshot capture");
             }
             return List.copyOf(snapshots);
         } finally {
@@ -192,12 +191,11 @@ final class AccountSnapshotViews {
 
     void requireSnapshotFenceReady() {
         book.assertOwner();
-        if (book.controlLanes.pending()) throw new IllegalStateException("control Lane work is unfinished");
+        CoreGuards.rejectStateIf(book.controlLanes.pending(), "control Lane work is unfinished");
         if (book.accountLanesStarted()) {
             for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
                 SettlementLaneWorker worker = book.laneLifecycle.worker(laneId);
-                if (worker != null && worker.depth() != 0)
-                    throw new IllegalStateException("Matcher settlement ring is unfinished");
+                CoreGuards.rejectStateIf(worker != null && worker.depth() != 0, "Matcher settlement ring is unfinished");
             }
         }
         book.pendingReservations.assertPendingReservationCounts();
@@ -223,9 +221,7 @@ final class AccountSnapshotViews {
             int currentLaneId = laneId;
             book.onLane(currentLaneId, lane -> {
                 lane.forEachUserId(userId -> {
-                    if (!lane.owns(userId)) {
-                        throw new IllegalArgumentException("runtime user is absent from its account lane");
-                    }
+                    CoreGuards.rejectIf(!lane.owns(userId), "runtime user is absent from its account lane");
                 });
                 return null;
             });
@@ -262,17 +258,14 @@ final class AccountSnapshotViews {
                     || actualUsers.stream().anyMatch(userId -> topology.accountLaneId(userId) != laneId)) {
                 throw new IllegalArgumentException("account lane contains an incorrectly routed user");
             }
-            if (!expectedUsers[laneId].equals(actualUsers)) {
-                throw new IllegalArgumentException("account lane user manifest differs from global state");
-            }
+            CoreGuards.rejectIf(!expectedUsers[laneId].equals(actualUsers), "account lane user manifest differs from global state");
             present[laneId] = true;
         }
     }
 
     BooleanSupplier beginCommandRollback(long revisionCheckpoint, long coreSequence) {
         book.assertOwner();
-        if (revisionCheckpoint < 0 || coreSequence <= 0)
-            throw new IllegalArgumentException("invalid asynchronous rollback");
+        CoreGuards.rejectIf(revisionCheckpoint < 0 || coreSequence <= 0, "invalid asynchronous rollback");
         if (book.realtimeCapture != null && book.realtimeCapture.active()) book.realtimeCapture.abort();
         long[] pendingOrders = book.pendingReservations.pendingOrderIds(coreSequence);
         OrderFundsReservation.PendingTracker.PendingBatch batch = book.pendingReservations.batch(coreSequence);
@@ -304,7 +297,7 @@ final class AccountSnapshotViews {
                 int completed = 0;
                 for (int id = 0; id < book.accountLanes.length; id++)
                     completed = Math.addExact(completed, (Integer) book.controlLaneResult(id));
-                if (completed != expectedPending) throw new IllegalStateException("rollback reservation count mismatch");
+                CoreGuards.rejectStateIf(completed != expectedPending, "rollback reservation count mismatch");
                 for (long orderId : pendingOrders) {
                     long userId = book.pendingReservations.pendingUser(orderId);
                     book.pendingReservations.unindexPendingReservation(orderId, coreSequence, userId,
@@ -324,9 +317,7 @@ final class AccountSnapshotViews {
     void rollbackActiveCommand(long revisionCheckpoint, long coreSequence) {
         book.assertOwner();
         if (book.realtimeCapture != null && book.realtimeCapture.active()) book.realtimeCapture.abort();
-        if (revisionCheckpoint < 0 || coreSequence <= 0) {
-            throw new IllegalArgumentException("invalid runtime command rollback checkpoint");
-        }
+        CoreGuards.rejectIf(revisionCheckpoint < 0 || coreSequence <= 0, "invalid runtime command rollback checkpoint");
         if (book.pendingReservations.containsSequence(coreSequence)
                 || book.pendingReservations.hasBatch(coreSequence)) {
             book.pendingReservations.completePendingReservations(coreSequence);
@@ -338,8 +329,7 @@ final class AccountSnapshotViews {
             });
         }
         book.accountRollback.restoreOwner();
-        if (book.ledgerControl != null)
-            throw new IllegalStateException("active Ledger rollback requires its asynchronous continuation");
+        CoreGuards.rejectStateIf(book.ledgerControl != null, "active Ledger rollback requires its asynchronous continuation");
         book.systemFunds.rollbackChangedValues();
         book.revision = revisionCheckpoint;
         book.clearChangedKeys();

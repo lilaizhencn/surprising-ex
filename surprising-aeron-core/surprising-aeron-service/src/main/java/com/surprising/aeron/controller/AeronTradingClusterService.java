@@ -1,5 +1,6 @@
 package com.surprising.aeron.controller;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.ClusterTopology;
 import com.surprising.aeron.config.CoreRuntimeConfiguration;
 import com.surprising.aeron.config.LaneTopology;
@@ -355,7 +356,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         long deadline = System.nanoTime() + snapshotTimeoutNanos;
         while (!image.isEndOfStream()) {
             int work = image.poll((buffer, offset, length, header) -> recovery.accept(buffer, offset, length), 10);
-            if (System.nanoTime() > deadline) throw new IllegalStateException("snapshot recovery deadline");
+            CoreGuards.rejectStateIf(System.nanoTime() > deadline, "snapshot recovery deadline");
             cluster.idleStrategy().idle(work);
         }
         return recovery;
@@ -376,7 +377,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                             && result != Publication.NOT_CONNECTED) {
                         throw new IllegalStateException("snapshot publication failed: " + result);
                     }
-                    if (System.nanoTime() > deadline) throw new IllegalStateException("snapshot publication deadline");
+                    CoreGuards.rejectStateIf(System.nanoTime() > deadline, "snapshot publication deadline");
                     awaitProgress.accept(deadline);
                 }
             }

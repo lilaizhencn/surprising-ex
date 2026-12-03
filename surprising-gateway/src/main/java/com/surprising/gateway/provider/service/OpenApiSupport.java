@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.service;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
@@ -94,7 +95,7 @@ public class OpenApiSupport {
     }
 
     public ResponseEntity<byte[]> error(HttpStatus status, int code, String message) {
-        return json(status, Map.of("code", code, "msg", message == null ? "request failed" : message));
+        return json(status, Map.of("code", code, "msg", Objects.requireNonNullElse(message, "request failed")));
     }
 
     private byte[] jsonBytes(Object value) {

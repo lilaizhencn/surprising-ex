@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.collection;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -39,7 +40,7 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         }
 
         public long last() {
-            if (size == 0) throw new IllegalStateException("empty primitive list");
+            CoreGuards.rejectStateIf(size == 0, "empty primitive list");
             return values[size - 1];
         }
 

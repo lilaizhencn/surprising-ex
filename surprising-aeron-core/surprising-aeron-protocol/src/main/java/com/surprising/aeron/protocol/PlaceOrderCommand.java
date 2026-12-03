@@ -44,7 +44,7 @@ public final class PlaceOrderCommand {
     public static PlaceOrderCommand commandSlot() { return new PlaceOrderCommand(); }
 
     String decodeClientOrderId(byte[] payload, int offset, int length) {
-        if (!commandSlot) throw new IllegalStateException("cannot decode into an immutable order command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot decode into an immutable order command");
         if (length == 0) return "";
         for (int index = offset; index < offset + length; index++) {
             if (payload[index] >= 0) continue;
@@ -77,7 +77,7 @@ public final class PlaceOrderCommand {
         CoreTimeInForce timeInForce,
         boolean postOnly,
         String clientOrderId) {
-        if (!commandSlot) throw new IllegalStateException("place order is not a decoder slot");
+        CoreGuards.rejectStateIf(!commandSlot, "place order is not a decoder slot");
         assign(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId);
     }
 
@@ -90,7 +90,7 @@ public final class PlaceOrderCommand {
         CoreTimeInForce timeInForce,
         boolean postOnly,
         String clientOrderId) {
-        if (orderId <= 0 || instrumentId == null || instrumentId.isBlank() || side == null || limitPriceTicks < 0
+        if (orderId <= 0 || CoreGuards.isBlank(instrumentId) || side == null || limitPriceTicks < 0
                 || quantitySteps <= 0 || marginMode == null || positionSide == null
                 || orderType == null || timeInForce == null
                 || clientOrderId == null || clientOrderId.length() > 64
@@ -119,7 +119,7 @@ public final class PlaceOrderCommand {
     }
 
     public void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("cannot clear an immutable order command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable order command");
         instrumentId = clientOrderId = null;
         side = null; marginMode = null; positionSide = null; orderType = null; timeInForce = null;
         orderId = 0;

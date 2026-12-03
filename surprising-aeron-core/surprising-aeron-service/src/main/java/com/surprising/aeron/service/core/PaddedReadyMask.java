@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 
@@ -11,17 +12,13 @@ public final class PaddedReadyMask {
     private final int bitCount;
 
     public PaddedReadyMask(int bitCount) {
-        if (bitCount <= 0 || bitCount > Long.SIZE) {
-            throw new IllegalArgumentException("ready bit count must be in [1,64]");
-        }
+        CoreGuards.rejectIf(bitCount <= 0 || bitCount > Long.SIZE, "ready bit count must be in [1,64]");
         this.bitCount = bitCount;
         cells = new long[Math.multiplyExact(bitCount, STRIDE)];
     }
 
     private int offset(int bitIndex) {
-        if (bitIndex < 0 || bitIndex >= bitCount) {
-            throw new IllegalArgumentException("ready bit is outside its topology");
-        }
+        CoreGuards.rejectIf(bitIndex < 0 || bitIndex >= bitCount, "ready bit is outside its topology");
         return bitIndex * STRIDE;
     }
 

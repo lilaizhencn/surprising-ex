@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CommandFingerprint;
@@ -632,9 +633,7 @@ public final class OrderCheckService {
     public static long requiredReservation(AccountBook accountBook, IdIndex identities, long userId,
             ResolvedPlaceOrder order, long openInterestSteps,
             long excludedOrderId) {
-        if (accountBook == null || identities == null || order == null || userId <= 0) {
-            throw new IllegalArgumentException("invalid runtime order admission input");
-        }
+        CoreGuards.rejectIf(accountBook == null || identities == null || order == null || userId <= 0, "invalid runtime order admission input");
         AccountPartition lane = accountBook.accountLaneForUser(userId);
         int symbolId = identities.symbolId(order.instrumentId());
         long clientKey = identities.findClientKeyValue(userId, order.clientOrderId());
@@ -651,9 +650,7 @@ public final class OrderCheckService {
             long openInterestSteps,
             long clientKey, long positionKey,
             boolean lifecycleSettled, boolean fundingInProgress) {
-        if (accountBook == null || order == null || userId <= 0) {
-            throw new IllegalArgumentException("invalid primitive prepared runtime order admission input");
-        }
+        CoreGuards.rejectIf(accountBook == null || order == null || userId <= 0, "invalid primitive prepared runtime order admission input");
         return requiredReservation(accountBook, lane, userId, order, openInterestSteps,
                 null, clientKey, positionKey, lifecycleSettled, fundingInProgress, null);
     }
@@ -672,7 +669,7 @@ public final class OrderCheckService {
         if (lane == null || accountBook.topology().accountLaneId(userId) != lane.laneId()
                 || order == null || settlementStatus == null)
             throw new IllegalStateException("preflight query requires its owning Lane scope");
-        if (symbolId != order.symbolId()) throw new IllegalArgumentException("preflight symbol route mismatch");
+        CoreGuards.rejectIf(symbolId != order.symbolId(), "preflight symbol route mismatch");
         return requiredReservation(accountBook, lane, userId, order, openInterestSteps, null, clientKey,
                 positionKey, settlementStatus.lifecycleSettled(), settlementStatus.fundingInProgress(), order.instrument());
     }
@@ -865,9 +862,7 @@ public final class OrderCheckService {
 
     public static ResolvedPlaceOrder resolve(AccountBook accountBook, IdIndex identities,
                                              long userId, PlaceOrderCommand intent, long clusterTimestamp) {
-        if (accountBook == null || identities == null || intent == null || userId <= 0 || clusterTimestamp <= 0) {
-            throw new IllegalArgumentException("invalid order decision input");
-        }
+        CoreGuards.rejectIf(accountBook == null || identities == null || intent == null || userId <= 0 || clusterTimestamp <= 0, "invalid order decision input");
         accountBook.assertOwner();
         CoreInstrument instrument = requireInstrument(accountBook.instrument(intent.instrumentId()));
         int symbolId = requireSymbolId(identities, instrument);
@@ -906,14 +901,14 @@ public final class OrderCheckService {
     }
 
     public static <T extends ResolvedPlaceOrder> T resolveInto(T target, Context context, long userId, PlaceOrderCommand intent) {
-        if (target == null || context == null || intent == null) throw new IllegalArgumentException("invalid order decision input");
+        CoreGuards.rejectIf(target == null || context == null || intent == null, "invalid order decision input");
         resolveValues(target, context.instrument(), context.symbolId(), context.mark(), context.policies(), userId,
                 context.clusterTimestamp(), context.lifecycleSettled(), intent, false);
         return target;
     }
 
     public static ResolvedPlaceOrder resolve(Context context, long userId, PlaceOrderCommand intent) {
-        if (context == null || intent == null) throw new IllegalArgumentException("invalid order decision input");
+        CoreGuards.rejectIf(context == null || intent == null, "invalid order decision input");
         return resolveValues(null, context.instrument(), context.symbolId(), context.mark(), context.policies(), userId,
                 context.clusterTimestamp(), context.lifecycleSettled(), intent, false);
     }
@@ -937,7 +932,7 @@ public final class OrderCheckService {
 
     private static int requireSymbolId(IdIndex identities, CoreInstrument instrument) {
         int symbolId = identities.findSymbolIdValue(instrument.instrumentIdValue());
-        if (symbolId < 0) throw new IllegalStateException("instrument instrumentId identity is missing");
+        CoreGuards.rejectStateIf(symbolId < 0, "instrument instrumentId identity is missing");
         return symbolId;
     }
 
@@ -957,8 +952,8 @@ public final class OrderCheckService {
                                                     MarkPrice mark, FeePolicyBook policies, long userId,
                                                     long clusterTimestamp, boolean lifecycleSettled,
                                                     PlaceOrderCommand intent, boolean preparedRoute) {
-        if (policies == null || userId <= 0) throw new IllegalArgumentException("invalid fee decision input");
-        if (!instrument.instrumentId().equals(intent.instrumentId())) throw new IllegalArgumentException("decision context instrumentId mismatch");
+        CoreGuards.rejectIf(policies == null || userId <= 0, "invalid fee decision input");
+        CoreGuards.rejectIf(!instrument.instrumentId().equals(intent.instrumentId()), "decision context instrumentId mismatch");
         instrument.requireOrderEnabled(intent);
         if (instrument.expiryEpochMillis() > 0 && clusterTimestamp >= instrument.expiryEpochMillis())
             throw new CoreStateRejectedException(lifecycleSettled ? "INSTRUMENT_SETTLED" : "INVALID_COMMAND", "expired instrument cannot accept new orders");

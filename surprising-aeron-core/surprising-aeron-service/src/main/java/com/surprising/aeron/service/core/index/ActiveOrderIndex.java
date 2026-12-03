@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreOrderState;
@@ -59,9 +60,7 @@ public final class ActiveOrderIndex {
         for (CoreOrderState order : state.orders().values()) {
             if (!isActive(order)) continue;
             CoreInstrument instrument = state.instruments().get(order.instrumentId());
-            if (instrument == null) {
-                throw new IllegalStateException("instrument is not registered: " + order.instrumentId());
-            }
+            CoreGuards.rejectStateIf(instrument == null, "instrument is not registered: " + order.instrumentId());
             applyRoute(order.orderId(), order.userId(), order.instrumentId());
         }
     }
@@ -69,19 +68,17 @@ public final class ActiveOrderIndex {
     public IndexedOrder activeOrderRoute(long orderId) { return ordersById.get(orderId); }
 
     public Page page(long userId, String instrumentId, long beforeOrderId, int limit) {
-        if (beforeOrderId < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
-            throw new IllegalArgumentException("invalid active-order page");
-        }
-        String normalizedSymbol = instrumentId == null || instrumentId.isBlank() ? null : InstrumentId.requireValid(instrumentId);
+        CoreGuards.rejectIf(beforeOrderId < 0 || limit < 1 || limit > MAX_PAGE_SIZE, "invalid active-order page");
+        String normalizedSymbol = CoreGuards.isBlank(instrumentId) ? null : InstrumentId.requireValid(instrumentId);
         LongHashSet source;
         Long2ObjectHashMap<IndexedOrder>.KeyIterator allOrders = null;
         LongHashSet filter = null;
-        if (userId == 0 && (normalizedSymbol == null || normalizedSymbol.isBlank())) {
+        if (userId == 0 && (CoreGuards.isBlank(normalizedSymbol))) {
             source = null;
             allOrders = ordersById.keySet().iterator();
         } else if (userId == 0) {
             source = idsBySymbol.get(normalizedSymbol);
-        } else if (normalizedSymbol == null || normalizedSymbol.isBlank()) {
+        } else if (CoreGuards.isBlank(normalizedSymbol)) {
             source = idsByUser.get(userId);
         } else {
             LongHashSet userIds = idsByUser.get(userId);
@@ -138,7 +135,7 @@ public final class ActiveOrderIndex {
         for (int index = 0; index < page.orderIds().size(); index++) {
             long orderId = page.orderIds().valueAt(index);
             var route = activeOrderRoute(orderId);
-            if (route == null) throw new IllegalStateException("settlement active order index differs from runtime");
+            CoreGuards.rejectStateIf(route == null, "settlement active order index differs from runtime");
             selected.add(new CancellationOrder(route.orderId(), route.userId(), route.instrumentId()));
         }
         return new LifecycleOrderChunk(selected, page.nextCursorOrderId());
@@ -152,7 +149,7 @@ public final class ActiveOrderIndex {
     /** 独立只读的降序订单号页及排他游标。 */
     public record Page(ImmutableLongArrayList orderIds, long nextCursorOrderId) {
         public Page {
-            if (orderIds == null || nextCursorOrderId < 0) throw new IllegalArgumentException("invalid page");
+            CoreGuards.rejectIf(orderIds == null || nextCursorOrderId < 0, "invalid page");
         }
     }
 

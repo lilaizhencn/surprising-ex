@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.settlement;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
@@ -181,7 +182,7 @@ public final class DerivativeTradeSettlementService {
 
         private void flush(long orderId) {
             FillCursor cursor = cursors.remove(orderId);
-            if (cursor == null) throw new IllegalStateException("active derivative cursor is missing");
+            CoreGuards.rejectStateIf(cursor == null, "active derivative cursor is missing");
             publishCursor(cursor);
             cursor.clear();
             free.addFirst(cursor);
@@ -221,12 +222,8 @@ public final class DerivativeTradeSettlementService {
                 || order.symbolId() < 0 || settleAssetId < 0) {
             throw new IllegalArgumentException("runtime fill instrument identity mismatch");
         }
-        if (order.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET && order.priceTicks() < 0) {
-            throw new IllegalArgumentException("invalid market order price");
-        }
-        if (fillQuantitySteps > order.remainingQuantitySteps()) {
-            throw new IllegalStateException("fill exceeds runtime order remaining quantity");
-        }
+        CoreGuards.rejectIf(order.orderType() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET && order.priceTicks() < 0, "invalid market order price");
+        CoreGuards.rejectStateIf(fillQuantitySteps > order.remainingQuantitySteps(), "fill exceeds runtime order remaining quantity");
         OrderFundsReservation reservation = lane.reservation(order.orderId());
         AccountBalance balance = accountBook.balance(lane, order.userId(), settleAssetId);
         if (reservation == null || balance == null || reservation.userId() != order.userId()
@@ -234,9 +231,7 @@ public final class DerivativeTradeSettlementService {
             throw new IllegalStateException("runtime fill entities are missing: " + order.orderId());
         }
         Position current = lane.position(positionKey);
-        if (current != null && current.userId() != order.userId()) {
-            throw new IllegalStateException("runtime position owner mismatch: " + positionKey);
-        }
+        CoreGuards.rejectStateIf(current != null && current.userId() != order.userId(), "runtime position owner mismatch: " + positionKey);
 
         MarkPrice riskMark = accountBook.markPrice(lane, order.symbolId());
         if (instrument.contractType().isOption()) OptionTradingRules.requireRiskMark(riskMark);
@@ -332,7 +327,7 @@ public final class DerivativeTradeSettlementService {
                 || timestamp < -1 || position < -1 || timestamp >= 0 && position < 0) {
             throw new IllegalArgumentException("invalid perpetual fill cursor");
         }
-        if (cursor.originalOrder != null) throw new IllegalStateException("perpetual fill cursor is still active");
+        CoreGuards.rejectStateIf(cursor.originalOrder != null, "perpetual fill cursor is still active");
         AccountBalance balance = accountBook.balance(lane, order.userId(), assetId);
         OrderFundsReservation reservation = lane.reservation(order.orderId());
         if (balance == null || reservation == null || reservation.userId() != order.userId()
@@ -447,9 +442,7 @@ public final class DerivativeTradeSettlementService {
         }
         if (feeDelta < 0) nextLocked = Math.subtractExact(nextLocked, Math.negateExact(feeDelta));
         else if (feeDelta > 0) nextAvailable = Math.addExact(nextAvailable, feeDelta);
-        if (nextAvailable < 0 || nextLocked < 0) {
-            throw new IllegalStateException("runtime fill balance would become negative");
-        }
+        CoreGuards.rejectStateIf(nextAvailable < 0 || nextLocked < 0, "runtime fill balance would become negative");
         long nextEntryPrice;
         long nextEntryValue;
         if (nextQuantity == 0) {
@@ -478,7 +471,7 @@ public final class DerivativeTradeSettlementService {
                 || orderReservationDebit < 0 || orderReservationDebit > state.reservedUnits()) {
             throw new IllegalArgumentException("invalid runtime fill state");
         }
-        if (commitTimestamp >= 0 && commitPosition < 0) throw new IllegalArgumentException("invalid runtime order");
+        CoreGuards.rejectIf(commitTimestamp >= 0 && commitPosition < 0, "invalid runtime order");
         state.available = nextAvailable; state.locked = nextLocked;
         state.quantity = nextQuantity; state.entryPrice = nextEntryPrice; state.entryValue = nextEntryValue;
         state.realizedPnl = nextRealizedPnl; state.margin = nextMargin; state.hasPosition = true;

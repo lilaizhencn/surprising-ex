@@ -1,6 +1,7 @@
 package com.surprising.aeron.protocol;
 
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.Reader;
 import com.surprising.aeron.protocol.WireCodec.Writer;
@@ -62,7 +63,7 @@ public final class CoreAlgoOrderCodec {
     }
 
     public static byte[] encode(CoreAlgoOrderView value) {
-        if (value == null) throw new IllegalArgumentException("algo order is required");
+        CoreGuards.rejectIf(value == null, "algo order is required");
         return encodeList(List.of(value));
     }
 
@@ -73,10 +74,10 @@ public final class CoreAlgoOrderCodec {
     }
 
     public static byte[] encodeList(List<CoreAlgoOrderView> values) {
-        if (values == null) throw new IllegalArgumentException("algo orders are required");
+        CoreGuards.rejectIf(values == null, "algo orders are required");
         Writer w = new Writer(8 + values.size() * 200).intValue(VERSION).intValue(values.size());
         for (CoreAlgoOrderView v : values) {
-            if (v == null) throw new IllegalArgumentException("algo order is required");
+            CoreGuards.rejectIf(v == null, "algo order is required");
             w.longValue(v.algoOrderId()).longValue(v.userId())
                     .text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
                     .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
@@ -129,7 +130,7 @@ public final class CoreAlgoOrderCodec {
 
     public static byte[] encodeQuery(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
         return new Writer(64).longValue(userId).longValue(algoOrderId)
-                .text(instrumentId == null ? "" : instrumentId, MAX_TEXT_BYTES, true)
+                .text(Objects.requireNonNullElse(instrumentId, ""), MAX_TEXT_BYTES, true)
                 .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
 

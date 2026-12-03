@@ -1,5 +1,6 @@
 package com.surprising.aeron.benchmarks.workload;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -28,7 +29,7 @@ public final class ProductLineLifecycleQaMain {
 
     private static String requiredProperty(String name) {
         String value = System.getProperty(name, "").trim();
-        if (value.isEmpty()) throw new IllegalArgumentException("missing property: " + name);
+        CoreGuards.rejectIf(value.isEmpty(), "missing property: " + name);
         return value;
     }
 }

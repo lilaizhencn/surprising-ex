@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.math;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -19,9 +20,7 @@ public final class OptionContractMath {
             long indexPriceTicks,
             long forwardPriceTicks,
             CoreRiskLimitBracket bracket) {
-        if (!instrument.contractType().isOption() || bracket == null || quantitySteps <= 0) {
-            throw new IllegalArgumentException("invalid option sell-open margin input");
-        }
+        CoreGuards.rejectIf(!instrument.contractType().isOption() || bracket == null || quantitySteps <= 0, "invalid option sell-open margin input");
         long positionMargin = openingMarginUnits(instrument, CoreOrderSide.SELL, markPriceTicks,
                 quantitySteps, bracket.initialMarginRatePpm(), indexPriceTicks, forwardPriceTicks,
                 bracket.optionMarginFactorPpm());
@@ -33,9 +32,7 @@ public final class OptionContractMath {
     }
 
     public static long optionPremiumUnits(CoreInstrument instrument, long priceTicks, long quantitySteps) {
-        if (!instrument.contractType().isOption() || priceTicks <= 0 || quantitySteps <= 0) {
-            throw new IllegalArgumentException("invalid option premium input");
-        }
+        CoreGuards.rejectIf(!instrument.contractType().isOption() || priceTicks <= 0 || quantitySteps <= 0, "invalid option premium input");
         try {
             return Math.multiplyExact(Math.multiplyExact(priceTicks, quantitySteps),
                     instrument.notionalMultiplierUnits());

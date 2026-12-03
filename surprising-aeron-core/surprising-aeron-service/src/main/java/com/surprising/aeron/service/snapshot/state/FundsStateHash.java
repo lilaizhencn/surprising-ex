@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
@@ -13,7 +14,7 @@ public final class FundsStateHash {
     private static final long HASH_TAG = 0xd6e8feb86659fd93L;
 
     public static long compute(TradingCoreState state) {
-        if (state == null) throw new IllegalArgumentException("funds state is required");
+        CoreGuards.rejectIf(state == null, "funds state is required");
         Aggregate users = new Aggregate();
         Aggregate balances = new Aggregate();
         for (Map.Entry<Long, UserAccountSnapshot> userEntry : state.users().entrySet()) {

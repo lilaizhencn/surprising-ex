@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.result;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.aeron.service.core.TradingCore;
 import java.util.LinkedHashMap;
@@ -44,7 +45,7 @@ public final class SourceSequenceIndex {
     }
 
     public void put(CommandSource source, long sourceId, long sequence) {
-        if (source == null || sequence < 0) throw new IllegalArgumentException("invalid source sequence");
+        CoreGuards.rejectIf(source == null || sequence < 0, "invalid source sequence");
         int slot = find(source, sourceId);
         if (slot >= 0) {
             sequences[slot] = sequence;
@@ -67,8 +68,8 @@ public final class SourceSequenceIndex {
     }
 
     public void put(TradingCore.SourceKey key, long sequence) {
-        if (key == null) throw new IllegalArgumentException("source key is required");
-        if (sequence < 0) throw new IllegalArgumentException("invalid source sequence");
+        CoreGuards.rejectIf(key == null, "source key is required");
+        CoreGuards.rejectIf(sequence < 0, "invalid source sequence");
         int slot = find(key.source(), key.sourceId());
         if (slot >= 0) {
             sequences[slot] = sequence;

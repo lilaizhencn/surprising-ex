@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreResponse;
@@ -126,9 +127,7 @@ public final class AeronClientPool implements AutoCloseable {
         com.surprising.aeron.protocol.ProductLineClusterLayout.requireHostnames(hostnames);
         this.hostnames = List.copyOf(hostnames);
         this.egressHostname = requireNonBlank(egressHostname, "egressHostname");
-        if (responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative()) {
-            throw new IllegalArgumentException("responseTimeout must be positive");
-        }
+        CoreGuards.rejectIf(responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative(), "responseTimeout must be positive");
         this.responseTimeout = responseTimeout;
         this.sourceIdentity = requireNonBlank(sourceIdentity, "sourceIdentity");
         this.sourceEpoch = requireNonBlank(sourceEpoch, "sourceEpoch");
@@ -151,7 +150,7 @@ public final class AeronClientPool implements AutoCloseable {
     }
 
     private static String requireNonBlank(String value, String name) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException(name + " is required");
+        CoreGuards.rejectIf(CoreGuards.isBlank(value), name + " is required");
         return value.trim();
     }
 
@@ -265,9 +264,7 @@ public final class AeronClientPool implements AutoCloseable {
     public CompletableFuture<CoreResponse> lifecycleControlQueryAsync(
             CoreMessageType type, UUID queryId, long userId, byte[] payload) {
         if (closed.get()) return CompletableFuture.failedFuture(new IllegalStateException("CLOSED"));
-        if (type != CoreMessageType.USER_OPEN_ORDERS_QUERY) {
-            throw new IllegalArgumentException("lifecycle control query type is required: " + type);
-        }
+        CoreGuards.rejectIf(type != CoreMessageType.USER_OPEN_ORDERS_QUERY, "lifecycle control query type is required: " + type);
         return enqueueQuery(reservedControlAgent, type, queryId, userId, payload);
     }
 
@@ -298,7 +295,7 @@ public final class AeronClientPool implements AutoCloseable {
     }
 
     public CoreResponse query(CoreMessageType type, UUID queryId, long userId, byte[] payload) {
-        if (closed.get()) throw new IllegalStateException("Aeron client pool is closed");
+        CoreGuards.rejectStateIf(closed.get(), "Aeron client pool is closed");
         return queryAsync(type, queryId, userId, payload).join();
     }
 
@@ -311,11 +308,9 @@ public final class AeronClientPool implements AutoCloseable {
     }
 
     public CoreResponse submitPrepared(CoreMessage message) {
-        if (closed.get()) throw new IllegalStateException("Aeron client pool is closed");
+        CoreGuards.rejectStateIf(closed.get(), "Aeron client pool is closed");
         Objects.requireNonNull(message, "message");
-        if (message.header().productLine() != productLine) {
-            throw new IllegalArgumentException("client pool and prepared message product line differ");
-        }
+        CoreGuards.rejectIf(message.header().productLine() != productLine, "client pool and prepared message product line differ");
         AeronPoolRequest request;
         AeronAgentLane lane;
         boolean commandRequest;
@@ -425,13 +420,11 @@ public final class AeronClientPool implements AutoCloseable {
     }
 
     private static void requireReservedControl(CoreMessageType type) {
-        if (CoreQueryClass.classify(type) != CoreQueryClass.RESERVED_CONTROL) {
-            throw new IllegalArgumentException("ordinary Core reads cannot use reserved control capacity: " + type);
-        }
+        CoreGuards.rejectIf(CoreQueryClass.classify(type) != CoreQueryClass.RESERVED_CONTROL, "ordinary Core reads cannot use reserved control capacity: " + type);
     }
 
     private static void requireKind(CoreMessageType type, WireMessageKind kind, String label) {
-        if (type == null || type.kind() != kind) throw new IllegalArgumentException(label + " message type is required");
+        CoreGuards.rejectIf(type == null || type.kind() != kind, label + " message type is required");
     }
 
     private static byte[] requirePayload(byte[] payload) { return Objects.requireNonNull(payload, "payload"); }

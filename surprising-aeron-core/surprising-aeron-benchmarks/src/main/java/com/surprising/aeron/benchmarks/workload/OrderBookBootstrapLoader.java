@@ -1,5 +1,6 @@
 package com.surprising.aeron.benchmarks.workload;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreMessageType;
 
@@ -28,9 +29,7 @@ public final class OrderBookBootstrapLoader {
             }
             levels.addAll(page.levels());
             if (page.complete()) return new CoreOrderBookView(exportSequence, levels);
-            if (page.nextSymbolCursor().compareTo(symbolCursor) <= 0) {
-                throw new IllegalStateException("order-book bootstrap cursor did not advance");
-            }
+            CoreGuards.rejectStateIf(page.nextSymbolCursor().compareTo(symbolCursor) <= 0, "order-book bootstrap cursor did not advance");
             symbolCursor = page.nextSymbolCursor();
         }
     }

@@ -89,7 +89,7 @@ public class C2cAdminReviewService {
         merchants.updateAttributes(userId,input.premiumVerified(),input.freezeCompensation(),bd);
         access.audit(administrator,request,body);
         return Map.of("userId",Long.toString(userId),"premiumVerified",input.premiumVerified(),
-                "freezeCompensation",input.freezeCompensation(),"bdContact",bd==null?"":bd,
+                "freezeCompensation",input.freezeCompensation(),"bdContact",Objects.requireNonNullElse(bd, ""),
                 "revision",Long.toString(current.revision()+1));
     }
 

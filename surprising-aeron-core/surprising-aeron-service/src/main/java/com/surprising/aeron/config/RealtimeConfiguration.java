@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import io.aeron.ChannelUri;
 import io.aeron.CommonContext;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -17,12 +18,10 @@ public record RealtimeConfiguration(@DefaultValue("") String channel, String dir
         channel = channel == null ? "" : channel.trim();
         controlChannel = controlChannel == null ? "" : controlChannel.trim();
         directory = directory == null ? CommonContext.getAeronDirectoryName() : directory.trim();
-        if (directory.isEmpty() || stream <= 0 || controlStream <= 0)
-            throw new IllegalArgumentException("realtime directory and positive stream IDs are required");
+        CoreGuards.rejectIf(directory.isEmpty() || stream <= 0 || controlStream <= 0, "realtime directory and positive stream IDs are required");
         if (!channel.isEmpty()) ChannelUri.parse(channel);
         if (!controlChannel.isEmpty()) ChannelUri.parse(controlChannel);
-        if (channel.isEmpty() && !controlChannel.isEmpty())
-            throw new IllegalArgumentException("realtime control channel requires an output channel");
+        CoreGuards.rejectIf(channel.isEmpty() && !controlChannel.isEmpty(), "realtime control channel requires an output channel");
     }
     public static RealtimeConfiguration standalone() {
         return Binder.get(new StandardEnvironment())

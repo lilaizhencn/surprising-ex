@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.order.*;
 
@@ -72,9 +73,7 @@ public final class AccountTransactionRollback {
         LongCaptures<PatchReservationBefore> reservationCaptures = patchReservationsBeforeByLane[laneId];
         for (int index = 0; index < itemCount; index++) {
             Order admitted = admittedOrders[index];
-            if (admitted == null || admitted.userId() != userId) {
-                throw new IllegalStateException("batch admission order owner mismatch");
-            }
+            CoreGuards.rejectStateIf(admitted == null || admitted.userId() != userId, "batch admission order owner mismatch");
             long orderId = admitted.orderId();
             if (!orderCaptures.containsKey(orderId)) orderCaptures.put(orderId, ABSENT_ORDER_BEFORE);
             if (!reservationCaptures.containsKey(orderId)) reservationCaptures.put(orderId, ABSENT_RESERVATION_BEFORE);
@@ -107,8 +106,7 @@ public final class AccountTransactionRollback {
         for (int index = 0; index < reservations.size(); index++) {
             long orderId = reservations.key(index);
             PatchReservationBefore captured = reservations.value(index);
-            if (captured.pending())
-                throw new IllegalStateException("order batch overlapped an existing pending reservation");
+            CoreGuards.rejectStateIf(captured.pending(), "order batch overlapped an existing pending reservation");
             OrderFundsReservation current = lane.reservations.remove(orderId);
             if (current != null) lane.removeReservationId(current.userId(), orderId);
             OrderFundsReservation before = captured.value();
@@ -455,10 +453,8 @@ public final class AccountTransactionRollback {
         boolean contains(long userId, int assetId) { return indexOf(userId, assetId) >= 0; }
 
         public void add(long userId, int assetId, AccountBalance value, long pendingReservedUnits) {
-            if (indexOf(userId, assetId) >= 0) throw new IllegalStateException("balance capture key already exists");
-            if (value != null && (pendingReservedUnits < 0 || pendingReservedUnits > value.lockedUnits())) {
-                throw new IllegalArgumentException("invalid runtime balance state");
-            }
+            CoreGuards.rejectStateIf(indexOf(userId, assetId) >= 0, "balance capture key already exists");
+            CoreGuards.rejectIf(value != null && (pendingReservedUnits < 0 || pendingReservedUnits > value.lockedUnits()), "invalid runtime balance state");
             ensureIndexCapacity(size + 1);
             if (size == userIds.length) {
                 int capacity = Math.multiplyExact(size, 2);
@@ -494,7 +490,7 @@ public final class AccountTransactionRollback {
 
         public void after(long userId, int assetId, AccountBalance value, long pendingReservedUnits) {
             int index = indexOf(userId, assetId);
-            if (index < 0) throw new IllegalStateException("balance after-state is missing its before-state");
+            CoreGuards.rejectStateIf(index < 0, "balance after-state is missing its before-state");
             capturedAfter[index] = true;
             presentAfter[index] = value != null;
             if (value != null) {
@@ -514,9 +510,7 @@ public final class AccountTransactionRollback {
         }
 
         public void publishAvailableAt(AccountBook state, int index) {
-            if (index < 0 || index >= size || !capturedAfter[index]) {
-                throw new IllegalStateException("balance mutation did not publish its lane after-state");
-            }
+            CoreGuards.rejectStateIf(index < 0 || index >= size || !capturedAfter[index], "balance mutation did not publish its lane after-state");
             long userId = userIds[index];
             int assetId = assetIds[index];
             if (state.realtimeCapture() != null) state.realtimeCapture().balance(userId, assetId,
@@ -596,7 +590,7 @@ public final class AccountTransactionRollback {
         }
 
         void add(long userId, long clientKey, Long beforeOrderId) {
-            if (userId <= 0 || clientKey <= 0) throw new IllegalArgumentException("invalid client-order capture");
+            CoreGuards.rejectIf(userId <= 0 || clientKey <= 0, "invalid client-order capture");
             if (size == userIds.length) {
                 int capacity = Math.multiplyExact(size, 2);
                 userIds = java.util.Arrays.copyOf(userIds, capacity);
@@ -631,7 +625,7 @@ public final class AccountTransactionRollback {
         V get(long key) { int index = indexOf(key); return index < 0 ? null : value(index); }
 
         void put(long key, V value) {
-            if (indexOf(key) >= 0) throw new IllegalStateException("capture key already exists");
+            CoreGuards.rejectStateIf(indexOf(key) >= 0, "capture key already exists");
             ensureIndexCapacity(size + 1);
             if (size == keys.length) {
                 int capacity = Math.multiplyExact(size, 2);
@@ -649,8 +643,7 @@ public final class AccountTransactionRollback {
 
         void replaceReference(long key, V expected, V frozen) {
             int slot = indexOf(key);
-            if (slot < 0 || values[slot] != expected)
-                throw new IllegalStateException("captured reference changed before freezing");
+            CoreGuards.rejectStateIf(slot < 0 || values[slot] != expected, "captured reference changed before freezing");
             values[slot] = frozen;
         }
 

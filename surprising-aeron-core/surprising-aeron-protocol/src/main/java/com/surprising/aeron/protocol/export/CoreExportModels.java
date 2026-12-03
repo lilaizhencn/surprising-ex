@@ -1,5 +1,6 @@
 package com.surprising.aeron.protocol.export;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.SettleInstrumentCommand;
@@ -27,10 +28,9 @@ public final class CoreExportModels {
                                          long clusterPosition, long occurredAt, List<CancelBatchItem> cancelResults) {
         public CommittedCommandResult {
             cancelResults = cancelResults == null ? List.of() : List.copyOf(cancelResults);
-            if (cancelResults.size() > 50 || (!cancelResults.isEmpty() && commandType != CoreMessageType.CANCEL_ORDER_BATCH))
-                throw new IllegalArgumentException("invalid committed cancellation items");
+            CoreGuards.rejectIf(cancelResults.size() > 50 || (!cancelResults.isEmpty() && commandType != CoreMessageType.CANCEL_ORDER_BATCH), "invalid committed cancellation items");
             for (int i = 0; i < cancelResults.size(); i++)
-                if (cancelResults.get(i).index() != i) throw new IllegalArgumentException("noncontiguous cancellation items");
+                CoreGuards.rejectIf(cancelResults.get(i).index() != i, "noncontiguous cancellation items");
             if (product == null || userId <= 0 || commandId == null || commandType == null
                     || commandType.kind() != WireMessageKind.COMMAND
                     || (status != ResponseStatus.APPLIED && status != ResponseStatus.REJECTED) || code == null
@@ -42,7 +42,7 @@ public final class CoreExportModels {
         /** 单个批撤请求的确定性结果，只有请求下标、订单身份、成功标记与结果码，不复制完整订单。 */
         public record CancelBatchItem(int index, long orderId, boolean success, String code) {
             public CancelBatchItem {
-                if (index < 0 || orderId <= 0 || code == null || code.isBlank()
+                if (index < 0 || orderId <= 0 || CoreGuards.isBlank(code)
                         || CoreResultCode.valueOf(code) == CoreResultCode.MATCHING_PENDING
                         || success != (CoreResultCode.valueOf(code) == CoreResultCode.NONE))
                     throw new IllegalArgumentException("invalid cancellation result item");
@@ -66,8 +66,7 @@ public final class CoreExportModels {
         /** 一个交割用户在本页实际发生的非零结算现金差额及结算后总额。 */
         public record DeliveryCashFlow(long userId, String asset, long amountUnits, long balanceAfterUnits) {
             public DeliveryCashFlow {
-                if (userId <= 0 || asset == null || asset.isBlank() || amountUnits == 0 || balanceAfterUnits < 0)
-                    throw new IllegalArgumentException("invalid delivery cash flow");
+                CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(asset) || amountUnits == 0 || balanceAfterUnits < 0, "invalid delivery cash flow");
             }
         }
     }
@@ -95,8 +94,7 @@ public final class CoreExportModels {
     public record CommittedPortfolioSnapshot(ProductLine productLine, long asOfEpochMillis,
                                              long sourceTimestamp, Map<Long, UserEquity> users) {
         public CommittedPortfolioSnapshot {
-            if (productLine == null || asOfEpochMillis <= 0 || sourceTimestamp < 0 || sourceTimestamp > asOfEpochMillis)
-                throw new IllegalArgumentException("invalid committed portfolio time");
+            CoreGuards.rejectIf(productLine == null || asOfEpochMillis <= 0 || sourceTimestamp < 0 || sourceTimestamp > asOfEpochMillis, "invalid committed portfolio time");
             users = users == null ? Map.of() : Map.copyOf(users);
         }
 
@@ -167,14 +165,14 @@ public final class CoreExportModels {
                                    long executionPriceTicks, long liquidationFeeRatePpm,
                                    long liquidationFeeUnits, String status) {
         public LiquidationOrder {
-            if (liquidationId <= 0 || userId <= 0 || instrumentId == null || instrumentId.isBlank()
-                    || contractTypeCode == null || contractTypeCode.isBlank()
-                    || settleAsset == null || settleAsset.isBlank()
+            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
+                    || CoreGuards.isBlank(contractTypeCode)
+                    || CoreGuards.isBlank(settleAsset)
                     || marginMode == null || positionSide == null || triggerPriceSequence <= 0 || signedQuantitySteps == 0
                     || closeQuantitySteps <= 0 || closeQuantitySteps > Math.absExact(signedQuantitySteps)
                     || executionPriceTicks < 0 || liquidationFeeRatePpm < 0
                     || liquidationFeeRatePpm > 1_000_000 || liquidationFeeUnits < 0
-                    || status == null || status.isBlank()) {
+                    || CoreGuards.isBlank(status)) {
                 throw new IllegalArgumentException("invalid liquidation projection");
             }
         }

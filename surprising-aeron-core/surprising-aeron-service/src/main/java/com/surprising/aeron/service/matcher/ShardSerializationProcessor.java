@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import exchange.core2.core.ExchangeApi;
 import exchange.core2.core.common.cmd.OrderCommand;
 import exchange.core2.core.common.config.InitialStateConfiguration;
@@ -17,14 +18,14 @@ final class ShardSerializationProcessor implements ISerializationProcessor {
     private final int shardId;
 
     ShardSerializationProcessor(ISerializationProcessor delegate, int shardId) {
-        if (delegate == null || shardId < 0) throw new IllegalArgumentException("invalid shard serializer");
+        CoreGuards.rejectIf(delegate == null || shardId < 0, "invalid shard serializer");
         this.delegate = delegate;
         this.shardId = shardId;
     }
 
     private int globalInstance(SerializedModuleType type, int localInstance) {
         if (type == SerializedModuleType.MATCHING_ENGINE_ROUTER) {
-            if (localInstance != 0) throw new IllegalStateException("synchronous matcher local module must be zero");
+            CoreGuards.rejectStateIf(localInstance != 0, "synchronous matcher local module must be zero");
             return shardId;
         }
         return localInstance;

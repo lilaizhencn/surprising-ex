@@ -11,7 +11,7 @@ public final class CoreOpenInterestCodec {
     private CoreOpenInterestCodec() {}
 
     public static byte[] encode(List<CoreOpenInterestView> values) {
-        if (values == null) throw new IllegalArgumentException("open interest values are required");
+        CoreGuards.rejectIf(values == null, "open interest values are required");
         int size = Integer.BYTES;
         for (CoreOpenInterestView value : values) {
             size = Math.addExact(size, Math.addExact(

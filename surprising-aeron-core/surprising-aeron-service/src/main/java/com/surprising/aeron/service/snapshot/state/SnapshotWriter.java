@@ -1,5 +1,7 @@
 package com.surprising.aeron.service.snapshot.state;
 
+import java.util.Objects;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreStateModels.*;
@@ -25,7 +27,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SnapshotWriter {
     public static TradingCoreState writeSnapshot(AccountBook accountBook, IdIndex identities) {
-        if (accountBook == null || identities == null) throw new IllegalArgumentException("runtime and identities required");
+        CoreGuards.rejectIf(accountBook == null || identities == null, "runtime and identities required");
         accountBook.assertOwner();
         var runtimeUsers = accountBook.usersForSnapshot();
         var runtimeBalances = accountBook.balancesForSnapshot();
@@ -34,9 +36,7 @@ public final class SnapshotWriter {
 
         accountBook.reservationsForSnapshot().forEachKeyValue((orderId, reservation) -> {
             if (accountBook.pendingReservations().pendingReservation(orderId, reservation.userId())) return;
-            if (!runtimeUsers.containsKey(reservation.userId())) {
-                throw new IllegalStateException("reservation owner is not registered: " + reservation.userId());
-            }
+            CoreGuards.rejectStateIf(!runtimeUsers.containsKey(reservation.userId()), "reservation owner is not registered: " + reservation.userId());
             reservationsByUser.computeIfAbsent(reservation.userId(), ignored -> new HashMap<>())
                     .put(orderId, new OrderFundsReservation.Snapshot(orderId, identities.instrumentId(reservation.symbolId()),
                             reservation.kind(), identities.asset(reservation.assetId()),
@@ -46,9 +46,7 @@ public final class SnapshotWriter {
         Map<Long, Map<String, CorePositionState>> positionsByUser = new HashMap<>();
 
         accountBook.positionsForSnapshot().forEachKeyValue((positionKey, position) -> {
-            if (!runtimeUsers.containsKey(position.userId())) {
-                throw new IllegalStateException("position owner is not registered: " + position.userId());
-            }
+            CoreGuards.rejectStateIf(!runtimeUsers.containsKey(position.userId()), "position owner is not registered: " + position.userId());
             String key = identities.positionKey(position.userId(), positionKey);
             positionsByUser.computeIfAbsent(position.userId(), ignored -> new HashMap<>())
                     .put(key, new CorePositionState(identities.instrumentId(position.symbolId()),
@@ -73,9 +71,9 @@ public final class SnapshotWriter {
                 });
             }
             Map<Long, OrderFundsReservation.Snapshot> reservationValues = reservationsByUser.get(userId);
-            Map<Long, OrderFundsReservation.Snapshot> reservations = reservationValues == null ? Map.of() : reservationValues;
+            Map<Long, OrderFundsReservation.Snapshot> reservations = Objects.requireNonNullElse(reservationValues, Map.of());
             Map<String, CorePositionState> positionValues = positionsByUser.get(userId);
-            Map<String, CorePositionState> positions = positionValues == null ? Map.of() : positionValues;
+            Map<String, CorePositionState> positions = Objects.requireNonNullElse(positionValues, Map.of());
             users.put(userId, new UserAccountSnapshot(user.productLine(), userId,
                     Math.subtractExact(user.revision(), accountBook.pendingReservations().pendingReservationCount(userId)), balances,
                     reservations, positions, user.positionMode()));

@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.processors.journaling.ISerializationProcessor.SerializedModuleType;
@@ -23,9 +24,7 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
     /** 保存一份订单簿分片的执行进度，把分片身份和已经到达的撮合序号放在一起。 */
     public record ShardProgress(int matcherShardId, long matcherSequence) {
         public ShardProgress {
-            if (matcherShardId < -1 || matcherSequence < 0) {
-                throw new IllegalArgumentException("invalid matcher shard progress");
-            }
+            CoreGuards.rejectIf(matcherShardId < -1 || matcherSequence < 0, "invalid matcher shard progress");
         }
     }
 
@@ -41,20 +40,14 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
         modules = List.copyOf(modules);
         java.util.HashSet<Integer> uniqueSymbolIds = new java.util.HashSet<>(symbols.size());
         for (Integer symbolId : symbols.values()) {
-            if (symbolId == null || symbolId <= 0 || !uniqueSymbolIds.add(symbolId)) {
-                throw new IllegalArgumentException("invalid matcher registries");
-            }
+            CoreGuards.rejectIf(symbolId == null || symbolId <= 0 || !uniqueSymbolIds.add(symbolId), "invalid matcher registries");
         }
         for (Long userId : users) {
-            if (userId == null || userId <= 0) throw new IllegalArgumentException("invalid matcher registries");
+            CoreGuards.rejectIf(userId == null || userId <= 0, "invalid matcher registries");
         }
-        if (matcherShardProgress.size() != topology.matchingEngineCount() + 1) {
-            throw new IllegalArgumentException("incomplete matcher shard progress");
-        }
+        CoreGuards.rejectIf(matcherShardProgress.size() != topology.matchingEngineCount() + 1, "incomplete matcher shard progress");
         for (int progressIndex = 0; progressIndex < matcherShardProgress.size(); progressIndex++) {
-            if (matcherShardProgress.get(progressIndex).matcherShardId() != progressIndex - 1) {
-                throw new IllegalArgumentException("invalid matcher shard progress");
-            }
+            CoreGuards.rejectIf(matcherShardProgress.get(progressIndex).matcherShardId() != progressIndex - 1, "invalid matcher shard progress");
         }
         boolean[] matching = new boolean[topology.matchingEngineCount()];
         long maximumModuleSequence = Long.MIN_VALUE;
@@ -65,16 +58,12 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
             }
             maximumModuleSequence = Math.max(maximumModuleSequence, module.sequence());
             if (module.type() == SerializedModuleType.MATCHING_ENGINE_ROUTER) {
-                if (module.instanceId() >= matching.length || matching[module.instanceId()]) {
-                    throw new IllegalArgumentException("duplicate or out-of-range matching module");
-                }
+                CoreGuards.rejectIf(module.instanceId() >= matching.length || matching[module.instanceId()], "duplicate or out-of-range matching module");
                 matching[module.instanceId()] = true;
 
             } else throw new IllegalArgumentException("unsupported matcher module");
         }
-        if (modules.size() != topology.matchingEngineCount() || maximumModuleSequence != matcherSequence) {
-            throw new IllegalArgumentException("incomplete matcher snapshot modules");
-        }
+        CoreGuards.rejectIf(modules.size() != topology.matchingEngineCount() || maximumModuleSequence != matcherSequence, "incomplete matcher snapshot modules");
     }
 
     public void verifyCoreManifest(ProductLine expectedProductLine, long expectedCoreSequence,

@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.math;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.math.BigInteger;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -10,9 +11,7 @@ public final class CoreArithmetic {
     private static final BigInteger PPM = BigInteger.valueOf(1_000_000L);
 
     public static long scaledFloorCapped(long value, long multiplier, long divisor, long floor, long cap) {
-        if (value < 0 || multiplier < 0 || divisor <= 0 || floor < 0 || cap < 0) {
-            throw new IllegalArgumentException("invalid scaled limit input");
-        }
+        CoreGuards.rejectIf(value < 0 || multiplier < 0 || divisor <= 0 || floor < 0 || cap < 0, "invalid scaled limit input");
         try {
             long scaled = Math.multiplyExact(value, multiplier) / divisor;
             return Math.min(Math.max(scaled, floor), cap);

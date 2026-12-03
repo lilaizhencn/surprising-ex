@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.risk.RiskMarginCalculator;
 
@@ -69,7 +70,7 @@ public final class AccountPartition {
     }
 
     public AccountPartition(int laneId, int queueCapacity, int initialEntityCapacity) {
-        if (initialEntityCapacity < 16) throw new IllegalArgumentException("initial entity capacity must be at least 16");
+        CoreGuards.rejectIf(initialEntityCapacity < 16, "initial entity capacity must be at least 16");
         this.userIds = new LongHashSet(initialEntityCapacity);
         this.users = new LongObjectHashMap<>(initialEntityCapacity);
         this.balances = new LongObjectHashMap<>(initialEntityCapacity);
@@ -78,9 +79,7 @@ public final class AccountPartition {
         this.positions = new LongObjectHashMap<>(initialEntityCapacity);
         this.clientIdentities = new ClientOrderIdRegistry(this, initialEntityCapacity);
         this.orderCheckOrderIndex = new AccountExposureIndex(this, initialEntityCapacity);
-        if (laneId < 0 || laneId >= Long.SIZE || queueCapacity <= 0) {
-            throw new IllegalArgumentException("invalid account lane");
-        }
+        CoreGuards.rejectIf(laneId < 0 || laneId >= Long.SIZE || queueCapacity <= 0, "invalid account lane");
         this.laneId = laneId;
         this.queueCapacity = queueCapacity;
         this.cold.localStateHash = computeStateHash();
@@ -127,7 +126,7 @@ public final class AccountPartition {
 
     private void unindexTrigger(CoreTriggerOrderState value) {
         LongHashSet ids = cold.triggerIdsByUser.get(value.userId());
-        if (ids == null) throw new IllegalStateException("trigger user index is missing");
+        CoreGuards.rejectStateIf(ids == null, "trigger user index is missing");
         ids.remove(value.triggerOrderId());
         if (ids.isEmpty()) cold.triggerIdsByUser.remove(value.userId());
     }
@@ -148,7 +147,7 @@ public final class AccountPartition {
 
     public void applyUserRevisions(LongLongHashMap revisions, AccountPartitionCommit.Delta changes) {
         assertOwner();
-        if (cold.userRevisionChanges != null) throw new IllegalStateException("nested Lane user revision traversal");
+        CoreGuards.rejectStateIf(cold.userRevisionChanges != null, "nested Lane user revision traversal");
         cold.userRevisionChanges = java.util.Objects.requireNonNull(changes, "user revision receipt");
         try { revisions.forEachKeyValue(cold.advanceUserRevision); }
         finally { cold.userRevisionChanges = null; }
@@ -156,8 +155,7 @@ public final class AccountPartition {
 
     void advanceUserRevision(long userId, long count) {
         UserAccount current = users.get(userId);
-        if (current == null)
-            throw new IllegalStateException("runtime user disappeared during matcher settlement: " + userId);
+        CoreGuards.rejectStateIf(current == null, "runtime user disappeared during matcher settlement: " + userId);
         long nextRevision = Math.addExact(current.revision(), count);
         UserAccount advanced = current.laneValue().withState(nextRevision, current.positionMode());
         users.put(userId, advanced);
@@ -174,8 +172,7 @@ public final class AccountPartition {
 
     public void bindWorker(Thread worker) {
         assertOwner();
-        if (worker == null || worker.getState() != Thread.State.NEW)
-            throw new IllegalArgumentException("Account Lane worker must not have started");
+        CoreGuards.rejectIf(worker == null || worker.getState() != Thread.State.NEW, "Account Lane worker must not have started");
         owner = worker;
     }
 
@@ -185,7 +182,7 @@ public final class AccountPartition {
         Thread current = Thread.currentThread();
         Thread bound = owner;
         if (bound == null && LaneColdState.OWNER.compareAndSet(this, null, current)) return;
-        if (owner != current) throw new IllegalStateException("account lane " + laneId + " is bound to another thread");
+        CoreGuards.rejectStateIf(owner != current, "account lane " + laneId + " is bound to another thread");
     }
 
     public void recordCommandOperation() { commandOperations++; }
@@ -226,7 +223,7 @@ public final class AccountPartition {
 
     public void registerUser(long userId) {
         assertOwner();
-        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        CoreGuards.rejectIf(userId <= 0, "userId must be positive");
         userIds.add(userId);
     }
 
@@ -238,14 +235,10 @@ public final class AccountPartition {
 
     public void markPendingReservation(long orderId, long coreSequence) {
         assertOwner();
-        if (orderId <= 0 || coreSequence <= committedSequence) {
-            throw new IllegalArgumentException("invalid pending reservation identity");
-        }
-        if (orderCheckOrderIndex.pendingReservationSequences.containsKey(orderId)) {
-            throw new IllegalStateException("reservation is already pending");
-        }
+        CoreGuards.rejectIf(orderId <= 0 || coreSequence <= committedSequence, "invalid pending reservation identity");
+        CoreGuards.rejectStateIf(orderCheckOrderIndex.pendingReservationSequences.containsKey(orderId), "reservation is already pending");
         OrderFundsReservation reservation = reservations.get(orderId);
-        if (reservation == null) throw new IllegalStateException("pending reservation is missing");
+        CoreGuards.rejectStateIf(reservation == null, "pending reservation is missing");
         int nextUserCount = Math.addExact(orderCheckOrderIndex.pendingReservationCountsByUser.get(reservation.userId()), 1);
         int nextTotal = Math.addExact(orderCheckOrderIndex.totalPendingReservations, 1);
         long previousUnits = pendingReservedUnits(reservation.userId(), reservation.assetId());
@@ -267,9 +260,9 @@ public final class AccountPartition {
     private void pendingReservationCompletion(long orderId, long coreSequence, boolean apply) {
         assertOwner();
         long pendingSequence = orderCheckOrderIndex.pendingReservationSequences.get(orderId);
-        if (pendingSequence != coreSequence) throw new IllegalStateException("pending reservation sequence mismatch");
+        CoreGuards.rejectStateIf(pendingSequence != coreSequence, "pending reservation sequence mismatch");
         OrderFundsReservation reservation = reservations.get(orderId);
-        if (reservation == null) throw new IllegalStateException("pending reservation is missing");
+        CoreGuards.rejectStateIf(reservation == null, "pending reservation is missing");
         int userCount = orderCheckOrderIndex.pendingReservationCountsByUser.get(reservation.userId());
         int nextUserCount = Math.max(0, userCount - 1);
         int nextTotal = Math.max(0, orderCheckOrderIndex.totalPendingReservations - 1);
@@ -286,12 +279,10 @@ public final class AccountPartition {
     public void replacePendingReservation(OrderFundsReservation previous, OrderFundsReservation replacement) {
         assertOwner();
         if (!orderCheckOrderIndex.pendingReservationSequences.containsKey(previous.orderId())) return;
-        if (previous.orderId() != replacement.orderId() || previous.userId() != replacement.userId()) {
-            throw new IllegalStateException("pending reservation owner cannot change");
-        }
+        CoreGuards.rejectStateIf(previous.orderId() != replacement.orderId() || previous.userId() != replacement.userId(), "pending reservation owner cannot change");
         long currentUnits = pendingReservedUnits(previous.userId(), previous.assetId());
         long remainingUnits = Math.subtractExact(currentUnits, previous.reservedUnits());
-        if (remainingUnits < 0) throw new IllegalStateException("pending reservation counters are inconsistent");
+        CoreGuards.rejectStateIf(remainingUnits < 0, "pending reservation counters are inconsistent");
         if (previous.assetId() == replacement.assetId()) {
             long nextUnits = Math.addExact(remainingUnits, replacement.reservedUnits());
             orderCheckOrderIndex.setPendingReservedUnits(previous.userId(), previous.assetId(), nextUnits);
@@ -315,11 +306,11 @@ public final class AccountPartition {
 
     public void updatePendingReservationInPlace(OrderFundsReservation reservation, long previousReservedUnits) {
         assertOwner();
-        if (reservation == null || previousReservedUnits < 0) throw new IllegalArgumentException("invalid reservation update");
+        CoreGuards.rejectIf(reservation == null || previousReservedUnits < 0, "invalid reservation update");
         if (!orderCheckOrderIndex.pendingReservationSequences.containsKey(reservation.orderId())) return;
         long current = pendingReservedUnits(reservation.userId(), reservation.assetId());
         long next = Math.addExact(Math.subtractExact(current, previousReservedUnits), reservation.reservedUnits());
-        if (next < 0) throw new IllegalStateException("pending reservation counters are inconsistent");
+        CoreGuards.rejectStateIf(next < 0, "pending reservation counters are inconsistent");
         orderCheckOrderIndex.setPendingReservedUnits(reservation.userId(), reservation.assetId(), next);
     }
 
@@ -369,14 +360,14 @@ public final class AccountPartition {
     public OrderCheckSummary orderCheckSummary(int symbolId, long userId, CorePositionSide positionSide,
             CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
         assertOwner();
-        if (symbolId < 0) throw new IllegalArgumentException("invalid admission instrumentId");
+        CoreGuards.rejectIf(symbolId < 0, "invalid admission instrumentId");
         orderCheckOrderIndex.symbolId = symbolId;
         return orderCheckOrderIndex.inspect(userId, positionSide, side, conflictingMarginMode);
     }
 
     public void putOrder(Order order) {
         assertOwner();
-        if (order == null) throw new IllegalArgumentException("order is required");
+        CoreGuards.rejectIf(order == null, "order is required");
         order = order.laneValue();
         Order previous = orders.put(order.orderId(), order);
         orderCheckOrderIndex.replaceActiveOrder(previous, order);
@@ -396,7 +387,7 @@ public final class AccountPartition {
                                     long commitTimestamp, long commitPosition) {
         assertOwner();
         Order order = orders.get(orderId);
-        if (order == null) throw new IllegalArgumentException("runtime order is not registered: " + orderId);
+        CoreGuards.rejectIf(order == null, "runtime order is not registered: " + orderId);
         boolean previousActive = AccountExposureIndex.active(order);
         long previousRemaining = order.remainingQuantitySteps();
         order.applyFillInPlace(executed, remaining, feeUnits, nextStatus, nextRevision,
@@ -410,7 +401,7 @@ public final class AccountPartition {
     public Order updateOrderStatusInPlace(long orderId, CoreOrderStatus nextStatus, long nextRevision,
                                           long commitTimestamp, long commitPosition) {
         Order order = orders.get(orderId);
-        if (order == null) throw new IllegalArgumentException("runtime order is not registered: " + orderId);
+        CoreGuards.rejectIf(order == null, "runtime order is not registered: " + orderId);
         boolean previousActive = AccountExposureIndex.active(order);
         order.applyStatusInPlace(nextStatus, nextRevision, commitTimestamp, commitPosition);
         if (previousActive && !AccountExposureIndex.active(order)) orderCheckOrderIndex.removeActiveOrder(order.userId(), order.orderId());
@@ -511,9 +502,7 @@ public final class AccountPartition {
 
     public void requireReadFence(long coreSequence) {
         assertOwner();
-        if (coreSequence < committedSequence || appliedSequence != committedSequence) {
-            throw new IllegalStateException("account lane read fence crossed uncommitted work");
-        }
+        CoreGuards.rejectStateIf(coreSequence < committedSequence || appliedSequence != committedSequence, "account lane read fence crossed uncommitted work");
     }
 
     public void advanceReadFence(long coreSequence) {
@@ -566,19 +555,13 @@ public final class AccountPartition {
 
     public void requireSnapshot(long fenceSequence) {
         assertOwner();
-        if (!orderCheckOrderIndex.pendingReservationSequences.isEmpty()) {
-            throw new IllegalStateException("pending reservation cannot cross snapshot fence");
-        }
-        if (fenceSequence < committedSequence || appliedSequence != committedSequence) {
-            throw new IllegalStateException("account lane snapshot crossed an incomplete commit");
-        }
+        CoreGuards.rejectStateIf(!orderCheckOrderIndex.pendingReservationSequences.isEmpty(), "pending reservation cannot cross snapshot fence");
+        CoreGuards.rejectStateIf(fenceSequence < committedSequence || appliedSequence != committedSequence, "account lane snapshot crossed an incomplete commit");
     }
 
     public void restore(AccountLaneSnapshot snapshot) {
         assertOwner();
-        if (snapshot == null || snapshot.laneId() != laneId) {
-            throw new IllegalArgumentException("account lane snapshot route mismatch");
-        }
+        CoreGuards.rejectIf(snapshot == null || snapshot.laneId() != laneId, "account lane snapshot route mismatch");
         restoreMetadata(snapshot.revision(), snapshot.appliedSequence(), snapshot.committedSequence(),
                 snapshot.localStateHash(), snapshot.localFundsHash());
         userIds.clear();

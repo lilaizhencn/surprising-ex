@@ -336,7 +336,7 @@ public class CustodyWithdrawalService {
         Guards.rejectIf(userId <= 0L || Guards.isBlank(asset) || Guards.isBlank(referenceId), "spot balance adjustment request is invalid");
         products.service(ProductLine.SPOT, AccountCommandGateway.class).adjustBalance(
                 new BalanceAdjustmentRequest(userId, asset.trim().toUpperCase(Locale.ROOT),
-                        amountUnits, referenceId, reason == null ? "" : reason), null, null);
+                        amountUnits, referenceId, Objects.requireNonNullElse(reason, "")), null, null);
     }
 
     private void refund(WithdrawalRecord record, String spotReason, String stateReason, String walletResponse) {

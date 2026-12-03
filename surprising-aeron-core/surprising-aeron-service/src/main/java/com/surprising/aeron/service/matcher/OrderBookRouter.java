@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.support.concurrent.MatcherThread;
@@ -28,9 +29,7 @@ public final class OrderBookRouter implements AutoCloseable {
     private final com.surprising.aeron.service.core.PaddedReadyMask completedShardMask;
 
     public OrderBookRouter(int shardCount, int capacityPerShard, OrderCommandQueue.Pool contexts) {
-        if (shardCount <= 0 || (shardCount & (shardCount - 1)) != 0) {
-            throw new IllegalArgumentException("matcher shard count must be a power of two");
-        }
+        CoreGuards.rejectIf(shardCount <= 0 || (shardCount & (shardCount - 1)) != 0, "matcher shard count must be a power of two");
         this.contexts = java.util.Objects.requireNonNull(contexts, "matching sequence contexts");
         completedShardMask = new com.surprising.aeron.service.core.PaddedReadyMask(shardCount);
         shards = new ShardPipeline[shardCount];
@@ -49,7 +48,7 @@ public final class OrderBookRouter implements AutoCloseable {
     }
 
     public void submit(int shardId, long coreSequence, Supplier<?> command, TradeSettlement settlement) {
-        if (coreSequence <= 0 || command == null) throw new IllegalArgumentException("invalid matcher submission");
+        CoreGuards.rejectIf(coreSequence <= 0 || command == null, "invalid matcher submission");
         ShardPipeline shard = shard(shardId);
         OrderCommand context = contexts.required(coreSequence);
         context.claimMatcherSubmission(shardId);
@@ -128,9 +127,7 @@ public final class OrderBookRouter implements AutoCloseable {
     }
 
     private ShardPipeline shard(int shardId) {
-        if (shardId < 0 || shardId >= shards.length) {
-            throw new IllegalArgumentException("matcher shard is outside configured topology");
-        }
+        CoreGuards.rejectIf(shardId < 0 || shardId >= shards.length, "matcher shard is outside configured topology");
         return shards[shardId];
     }
 
@@ -215,9 +212,7 @@ public final class OrderBookRouter implements AutoCloseable {
 
         public ShardPipeline(int workerId, int requestedCapacity, Runnable completionPublished) {
             this.completionPublished = completionPublished;
-            if (requestedCapacity <= 0 || (requestedCapacity & (requestedCapacity - 1)) != 0) {
-                throw new IllegalArgumentException("matcher pipeline capacity must be a power of two");
-            }
+            CoreGuards.rejectIf(requestedCapacity <= 0 || (requestedCapacity & (requestedCapacity - 1)) != 0, "matcher pipeline capacity must be a power of two");
             this.workerId = workerId;
             this.requestedCapacity = requestedCapacity;
             mask = requestedCapacity - 1;
@@ -237,15 +232,12 @@ public final class OrderBookRouter implements AutoCloseable {
         }
 
         public void submit(long coreSequence, Supplier<?> command, TradeSettlement settlement) {
-            if (coreSequence <= 0 || command == null) {
-                throw new IllegalArgumentException("matcher pipeline command is invalid");
-            }
+            CoreGuards.rejectIf(coreSequence <= 0 || command == null, "matcher pipeline command is invalid");
             submitInternal(coreSequence, command, settlement, null);
         }
 
         void submit(long coreSequence, Supplier<?> command, TradeSettlement settlement, OrderCommand resultTarget) {
-            if (coreSequence <= 0 || resultTarget == null || settlement != null && settlement.direct())
-                throw new IllegalArgumentException("invalid command result target");
+            CoreGuards.rejectIf(coreSequence <= 0 || resultTarget == null || settlement != null && settlement.direct(), "invalid command result target");
             submitInternal(coreSequence, command, settlement, resultTarget);
         }
 
@@ -257,13 +249,13 @@ public final class OrderBookRouter implements AutoCloseable {
         }
 
         public Object pollControl(long token) {
-            if (token >= 0) throw new IllegalArgumentException("matcher control token must be negative");
+            CoreGuards.rejectIf(token >= 0, "matcher control token must be negative");
             return pollResult(token);
         }
 
         private void submitInternal(long token, Supplier<?> command, TradeSettlement settlement,
                                     OrderCommand resultTarget) {
-            if (token == 0 || command == null) throw new IllegalArgumentException("matcher command is invalid");
+            CoreGuards.rejectIf(token == 0 || command == null, "matcher command is invalid");
             rethrowPublicationFailure();
             if (!accepting) throw new RejectedExecutionException("matcher pipeline is closed");
             skipReadyDirectSlots();
@@ -275,9 +267,7 @@ public final class OrderBookRouter implements AutoCloseable {
                 }
             }
             Slot slot = slots[(int) position & mask];
-            if (slot.command != null || slot.result != null || slot.failure != null || slot.token != 0) {
-                throw new IllegalStateException("matcher pipeline slot was not released");
-            }
+            CoreGuards.rejectStateIf(slot.command != null || slot.result != null || slot.failure != null || slot.token != 0, "matcher pipeline slot was not released");
             slot.token = token;
             slot.command = command;
             slot.settlement = settlement;
@@ -294,7 +284,7 @@ public final class OrderBookRouter implements AutoCloseable {
         }
 
         public OrderMatchingResult.Control poll(long expectedCoreSequence) {
-            if (expectedCoreSequence <= 0) throw new IllegalArgumentException("matcher sequence must be positive");
+            CoreGuards.rejectIf(expectedCoreSequence <= 0, "matcher sequence must be positive");
             Object result = pollResult(expectedCoreSequence);
             if (result == null) return null;
             if (result instanceof OrderMatchingResult.Control matchingResult) return matchingResult;
@@ -319,7 +309,7 @@ public final class OrderBookRouter implements AutoCloseable {
 
         private Object pollResult(long expectedToken) {
             rethrowPublicationFailure();
-            if (expectedToken == 0) throw new IllegalArgumentException("matcher token must be non-zero");
+            CoreGuards.rejectIf(expectedToken == 0, "matcher token must be non-zero");
             long position = (long) CURSORS.getVolatile(cursors, CONSUMED);
             if (position >= cachedCompletedPosition) {
                 cachedCompletedPosition = (long) CURSORS.getVolatile(cursors, COMPLETED);
@@ -327,7 +317,7 @@ public final class OrderBookRouter implements AutoCloseable {
             }
             Slot slot = slots[(int) position & mask];
             if (slot.token != expectedToken) return null;
-            if (slot.command == null) throw new IllegalStateException("matcher completion publication gap");
+            CoreGuards.rejectStateIf(slot.command == null, "matcher completion publication gap");
             Object result = slot.result;
             Throwable failure = slot.failure;
             slot.clear();
@@ -337,7 +327,7 @@ public final class OrderBookRouter implements AutoCloseable {
                 if (failure instanceof Error error) throw error;
                 throw new IllegalStateException("matcher pipeline command failed", failure);
             }
-            if (result == null) throw new IllegalStateException("matcher pipeline returned no result");
+            CoreGuards.rejectStateIf(result == null, "matcher pipeline returned no result");
             skipReadyDirectSlots();
             return result;
         }
@@ -439,9 +429,7 @@ public final class OrderBookRouter implements AutoCloseable {
                             Object result = command.get();
                             slot.result = slot.token > 0 && result instanceof OrderMatchingResult.Control matchingResult
                                     ? matchingResult.withCoreSequenceInPlace(slot.token) : result;
-                            if (settlement != null && !settlement.resultPrepared()) {
-                                throw new IllegalStateException("direct matcher did not publish its native result");
-                            }
+                            CoreGuards.rejectStateIf(settlement != null && !settlement.resultPrepared(), "direct matcher did not publish its native result");
                         } catch (Throwable failure) {
                             if (settlement != null) settlement.failDirect(failure);
                             slot.failure = failure;
@@ -535,7 +523,7 @@ public final class OrderBookRouter implements AutoCloseable {
                         throw new IllegalStateException("matcher pipeline shutdown was interrupted", exception);
                     }
                 }
-                if (activeWorker.isAlive()) throw new IllegalStateException("matcher pipeline did not stop");
+                CoreGuards.rejectStateIf(activeWorker.isAlive(), "matcher pipeline did not stop");
                 if (action != null) action.run();
                 return;
             }
@@ -552,7 +540,7 @@ public final class OrderBookRouter implements AutoCloseable {
                 }
             }
             if (interrupted) Thread.currentThread().interrupt();
-            if (activeWorker.isAlive()) throw new IllegalStateException("matcher pipeline did not stop");
+            CoreGuards.rejectStateIf(activeWorker.isAlive(), "matcher pipeline did not stop");
             if (shutdownFailure instanceof RuntimeException runtimeFailure) throw runtimeFailure;
             if (shutdownFailure instanceof Error error) throw error;
             if (shutdownFailure != null) {

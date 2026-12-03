@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.service;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.client.SystemHealthClient;
 import com.surprising.gateway.provider.auth.service.AuthService;
@@ -176,7 +177,7 @@ public class AdminSystemService {
             return BigDecimal.ZERO;
         }
         BigDecimal value = jdbcTemplate.queryForObject(sql, BigDecimal.class);
-        return value != null ? value : BigDecimal.ZERO;
+        return Objects.requireNonNullElse(value, BigDecimal.ZERO);
     }
 
     private record HealthTarget(

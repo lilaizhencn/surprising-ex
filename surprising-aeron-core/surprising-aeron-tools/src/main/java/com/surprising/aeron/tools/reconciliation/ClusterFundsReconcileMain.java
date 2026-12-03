@@ -1,5 +1,6 @@
 package com.surprising.aeron.tools.reconciliation;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import lombok.extern.slf4j.Slf4j;
 
 import com.surprising.aeron.client.SurprisingAeronClient;
@@ -20,9 +21,7 @@ public final class ClusterFundsReconcileMain {
 
     public static void main(String[] args) {
         ProductLine productLine = ProductLine.requireExternalCode(required("PRODUCT_LINE"));
-        if (productLine != ProductLine.LINEAR_PERPETUAL) {
-            throw new IllegalArgumentException("funds reconciliation requires LINEAR_PERPETUAL");
-        }
+        CoreGuards.rejectIf(productLine != ProductLine.LINEAR_PERPETUAL, "funds reconciliation requires LINEAR_PERPETUAL");
         var users = FundsReconciliation.UserRanges.parse(required("RECONCILE_USER_RANGES"));
         var makers = FundsReconciliation.UserRanges.parse(value("RECONCILE_MAKER_RANGES", ""));
         var ledger = FundsReconciliation.Ledger.read(Path.of(required("RECONCILE_LEDGER")));
@@ -33,7 +32,7 @@ public final class ClusterFundsReconcileMain {
         var config = new FundsReconciliation.Config(productLine, users, makers, ledger, pageSize, maxPages, checkpoint);
         List<String> hosts = Arrays.stream(value("AERON_HOSTNAMES", "localhost,localhost,localhost").split(","))
                 .map(String::trim).filter(host -> !host.isEmpty()).toList();
-        if (hosts.isEmpty()) throw new IllegalArgumentException("AERON_HOSTNAMES must contain a host");
+        CoreGuards.rejectIf(hosts.isEmpty(), "AERON_HOSTNAMES must contain a host");
 
         FundsReconciliation.Result result;
         try (var client = SurprisingAeronClient.connect(productLine, hosts,
@@ -64,20 +63,18 @@ public final class ClusterFundsReconcileMain {
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(name + " must be an integer", exception);
         }
-        if (parsed < 1 || parsed > maximum) {
-            throw new IllegalArgumentException(name + " must be between 1 and " + maximum);
-        }
+        CoreGuards.rejectIf(parsed < 1 || parsed > maximum, name + " must be between 1 and " + maximum);
         return parsed;
     }
 
     private static String required(String name) {
         String configured = System.getenv(name);
-        if (configured == null || configured.isBlank()) throw new IllegalArgumentException(name + " is required");
+        CoreGuards.rejectIf(CoreGuards.isBlank(configured), name + " is required");
         return configured.trim();
     }
 
     private static String value(String name, String defaultValue) {
         String configured = System.getenv(name);
-        return configured == null || configured.isBlank() ? defaultValue : configured.trim();
+        return CoreGuards.isBlank(configured) ? defaultValue : configured.trim();
     }
 }

@@ -22,9 +22,7 @@ public final class ProductLineClusterLayout {
     }
 
     public static int port(ProductLine productLine, int memberId, int offset) {
-        if (memberId < 0 || memberId >= MEMBER_COUNT) {
-            throw new IllegalArgumentException("memberId must be between 0 and 2");
-        }
+        CoreGuards.rejectIf(memberId < 0 || memberId >= MEMBER_COUNT, "memberId must be between 0 and 2");
         return BASE_PORT + productLine.ordinal() * PORTS_PER_PRODUCT_LINE + memberId * PORTS_PER_NODE + offset;
     }
 
@@ -57,7 +55,7 @@ public final class ProductLineClusterLayout {
 
     public static void requireHostnames(List<String> hostnames) {
         if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != MEMBER_COUNT)
-                || hostnames.stream().anyMatch(host -> host == null || host.isBlank())) {
+                || hostnames.stream().anyMatch(host -> CoreGuards.isBlank(host))) {
             throw new IllegalArgumentException("one or three non-blank hostnames are required");
         }
     }

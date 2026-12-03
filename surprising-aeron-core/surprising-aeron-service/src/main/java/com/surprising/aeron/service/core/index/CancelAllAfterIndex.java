@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.*;
 
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
@@ -21,7 +22,7 @@ public final class CancelAllAfterIndex {
 
     public List<CoreCancelAllAfterKey> query(long userId, String symbolScope, long dueAtEpochMillis, int limit,
                                              Function<CoreCancelAllAfterKey, CoreCancelAllAfterState> lookup) {
-        if (lookup == null) throw new IllegalArgumentException("cancel-all-after lookup is required");
+        CoreGuards.rejectIf(lookup == null, "cancel-all-after lookup is required");
         int boundedLimit = Math.max(1, Math.min(limit, 10_000));
         NavigableSet<TimerKey> candidates = userId == 0 ? allDue : idsByUser.get(userId);
         if (candidates == null) return List.of();

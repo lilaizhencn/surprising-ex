@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.protocol.CoreMessage;
@@ -55,10 +56,8 @@ public final class CorePerpetualEndToEndBenchmark {
     }
 
     public static BaselineResult measure(int cycles, int warmupCycles, int makerDepth) {
-        if (cycles <= 0 || warmupCycles <= 0) throw new IllegalArgumentException("benchmark counts must be positive");
-        if (makerDepth <= 0 || makerDepth > MAX_MAKER_DEPTH) {
-            throw new IllegalArgumentException("maker depth must be in [1, " + MAX_MAKER_DEPTH + "]");
-        }
+        CoreGuards.rejectIf(cycles <= 0 || warmupCycles <= 0, "benchmark counts must be positive");
+        CoreGuards.rejectIf(makerDepth <= 0 || makerDepth > MAX_MAKER_DEPTH, "maker depth must be in [1, " + MAX_MAKER_DEPTH + "]");
         try (TradingCore state = new TradingCore(ProductLine.LINEAR_PERPETUAL)) {
             Sequences sequences = new Sequences();
             setup(state, sequences);
@@ -120,13 +119,11 @@ public final class CorePerpetualEndToEndBenchmark {
         long orderId = sequences.orderId++;
         CoreResponse accepted = apply(state, sequences, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, userId,
                 TradingCommandCodec.encodePlaceOrder(order(orderId, side, timeInForce, quantity)));
-        if (accepted.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("place order was not accepted: " + accepted.status());
-        }
+        CoreGuards.rejectStateIf(accepted.status() != ResponseStatus.OK, "place order was not accepted: " + accepted.status());
         long sequence = state.pendingMatching().firstSequence();
-        if (sequence == 0) throw new IllegalStateException("matching was not queued");
+        CoreGuards.rejectStateIf(sequence == 0, "matching was not queued");
         OrderMatchingResult matching = BenchmarkMatchingAwait.awaitMatchingResult(state, sequence, 30_000_000_000L);
-        if (matching == null) throw new IllegalStateException("matching timed out");
+        CoreGuards.rejectStateIf(matching == null, "matching timed out");
         // The Matcher fact is borrowed until terminal retirement. Retain only the scalar result.
         long matchedQuantity = 0;
         var events = matching.matcherEvents();
@@ -141,9 +138,7 @@ public final class CorePerpetualEndToEndBenchmark {
             completed = state.commits.completeMatching(sequence, matching, 1_000L, sequences.clusterPosition++);
             if (completed == null) Thread.onSpinWait();
         }
-        if (completed == null || completed.status() != ResponseStatus.APPLIED) {
-            throw new IllegalStateException("matching was not applied");
-        }
+        CoreGuards.rejectStateIf(completed == null || completed.status() != ResponseStatus.APPLIED, "matching was not applied");
         return new Completion(matchedQuantity);
     }
 
@@ -167,13 +162,11 @@ public final class CorePerpetualEndToEndBenchmark {
         while (state.directCommand.active()) {
             state.assertHealthy();
             response = state.directCommand.poll();
-            if (System.nanoTime() >= deadline) throw new IllegalStateException("direct command timed out: " + type);
+            CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "direct command timed out: " + type);
             if (response == null) Thread.onSpinWait();
         }
-        if (response == null) throw new IllegalStateException("command has no response: " + type);
-        if (response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK) {
-            throw new IllegalStateException("command rejected type=" + type + " status=" + response.status());
-        }
+        CoreGuards.rejectStateIf(response == null, "command has no response: " + type);
+        CoreGuards.rejectStateIf(response.status() != ResponseStatus.APPLIED && response.status() != ResponseStatus.OK, "command rejected type=" + type + " status=" + response.status());
         return response;
     }
 
@@ -191,7 +184,7 @@ public final class CorePerpetualEndToEndBenchmark {
 
     private static int positive(String[] args, int index, int fallback) {
         int value = args.length > index ? Integer.parseInt(args[index]) : fallback;
-        if (value <= 0) throw new IllegalArgumentException("benchmark counts must be positive");
+        CoreGuards.rejectIf(value <= 0, "benchmark counts must be positive");
         return value;
     }
 

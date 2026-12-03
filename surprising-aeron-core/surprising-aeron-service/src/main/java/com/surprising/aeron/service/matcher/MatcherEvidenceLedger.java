@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.settlement.TradeSettlement;
@@ -22,7 +23,7 @@ final class MatcherEvidenceLedger {
     private final long[] shardNativeSequences;
 
     MatcherEvidenceLedger(LaneTopology topology) {
-        if (topology == null) throw new IllegalArgumentException("matcher topology is required");
+        CoreGuards.rejectIf(topology == null, "matcher topology is required");
         this.topology = topology;
         this.shardCount = topology.matchingEngineCount() + 1;
         int paddedLength = Math.multiplyExact(shardCount, CACHE_LINE_LONGS);
@@ -45,14 +46,14 @@ final class MatcherEvidenceLedger {
         boolean[] restored = new boolean[progress.size()];
         for (ShardProgress shard : progress) {
             int index = index(shard.matcherShardId());
-            if (restored[index]) throw new IllegalArgumentException("duplicate matcher shard progress");
+            CoreGuards.rejectIf(restored[index], "duplicate matcher shard progress");
             restored[index] = true;
             int offset = offset(index);
             shardSequences[offset] = shard.matcherSequence();
             issuedSequences[offset] = Math.max(sequenceFloor, shard.matcherSequence());
         }
         for (boolean present : restored) {
-            if (!present) throw new IllegalArgumentException("incomplete matcher shard progress");
+            CoreGuards.rejectIf(!present, "incomplete matcher shard progress");
         }
     }
 
@@ -70,7 +71,7 @@ final class MatcherEvidenceLedger {
 
     OrderMatchingResult.Control bindControl(long coreSequence, UUID commandId,
                                             long sequence, OrderMatchingResult.Control result) {
-        if (commandId == null || result == null) throw new IllegalArgumentException("matcher evidence is required");
+        CoreGuards.rejectIf(commandId == null || result == null, "matcher evidence is required");
         advanceStrictly(shardSequences, index(-1), sequence, "matcher shard sequence is not strictly increasing");
         return result.bindEvidenceInPlace(coreSequence, commandId.getMostSignificantBits(),
                 commandId.getLeastSignificantBits(), sequence);
@@ -79,8 +80,7 @@ final class MatcherEvidenceLedger {
     MatcherResult publishNative(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, int nativeMatcherShardId,
             MatcherResult result, TradeSettlement target) {
-        if (result == null || target == null)
-            throw new IllegalArgumentException("native matcher publication is required");
+        CoreGuards.rejectIf(result == null || target == null, "native matcher publication is required");
         int matcherIndex = index(matcherShardId);
         long nativeSequence = result.sequence();
         if (nativeSequence > 0) {
@@ -96,8 +96,7 @@ final class MatcherEvidenceLedger {
     MatcherResult publishReplacement(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, int nativeMatcherShardId,
             MatcherResult cancellation, MatcherResult result, TradeSettlement target) {
-        if (cancellation == null || result == null || target == null)
-            throw new IllegalArgumentException("native matcher replacement publication is required");
+        CoreGuards.rejectIf(cancellation == null || result == null || target == null, "native matcher replacement publication is required");
         long nativeSequence = result.sequence();
         if (nativeSequence > 0) {
             advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence,
@@ -113,8 +112,7 @@ final class MatcherEvidenceLedger {
     MatcherResult publishBatchItem(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, int nativeMatcherShardId,
             MatcherResult result, int index, TradeSettlement target) {
-        if (result == null || target == null)
-            throw new IllegalArgumentException("native matcher batch publication is required");
+        CoreGuards.rejectIf(result == null || target == null, "native matcher batch publication is required");
         long nativeSequence = result.sequence();
         if (nativeSequence > 0) {
             advanceStrictly(shardNativeSequences, index(nativeMatcherShardId), nativeSequence,
@@ -129,8 +127,7 @@ final class MatcherEvidenceLedger {
 
     void publishRejection(long coreSequence, long commandIdMsb, long commandIdLsb, long orderId,
             long sequence, int matcherShardId, String resultCode, TradeSettlement target) {
-        if (resultCode == null || resultCode.isBlank() || target == null)
-            throw new IllegalArgumentException("matcher rejection publication is required");
+        CoreGuards.rejectIf(CoreGuards.isBlank(resultCode) || target == null, "matcher rejection publication is required");
         advanceStrictly(shardSequences, index(matcherShardId), sequence,
                 "matcher shard sequence is not strictly increasing");
         target.publishDirectRejection(resultCode, coreSequence,
@@ -147,9 +144,7 @@ final class MatcherEvidenceLedger {
     }
 
     private int index(int matcherShardId) {
-        if (matcherShardId < -1 || matcherShardId >= topology.matchingEngineCount()) {
-            throw new IllegalArgumentException("matcher shard is outside configured topology");
-        }
+        CoreGuards.rejectIf(matcherShardId < -1 || matcherShardId >= topology.matchingEngineCount(), "matcher shard is outside configured topology");
         return matcherShardId + 1;
     }
 

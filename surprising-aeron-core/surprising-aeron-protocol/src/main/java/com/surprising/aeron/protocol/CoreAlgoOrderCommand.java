@@ -1,6 +1,7 @@
 package com.surprising.aeron.protocol;
 
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 /** 算法单新建意图与生命周期增量；账户归属由命令头提供。 */
 public sealed interface CoreAlgoOrderCommand {
@@ -16,8 +17,8 @@ public sealed interface CoreAlgoOrderCommand {
         public Create {
             if (algoTypeCode == TWAP_TYPE_CODE) timeInForce = CoreTimeInForce.IOC;
             if (algoTypeCode == ICEBERG_TYPE_CODE) intervalSeconds = 0;
-            clientAlgoOrderId = clientAlgoOrderId == null ? "" : clientAlgoOrderId;
-            if (algoOrderId <= 0 || instrumentId == null || instrumentId.isBlank() || algoTypeCode < 0
+            clientAlgoOrderId = Objects.requireNonNullElse(clientAlgoOrderId, "");
+            if (algoOrderId <= 0 || CoreGuards.isBlank(instrumentId) || algoTypeCode < 0
                     || side == null || quantitySteps <= 0 || childQuantitySteps <= 0
                     || algoTypeCode != ICEBERG_TYPE_CODE && intervalSeconds <= 0
                     || durationSeconds <= 0 || marginMode == null || positionSide == null
@@ -31,7 +32,7 @@ public sealed interface CoreAlgoOrderCommand {
                   String rejectReason, long nextSliceAtEpochMillis,
                   long updatedAtEpochMillis, long appendedChildOrderId) implements CoreAlgoOrderCommand {
         public Update {
-            rejectReason = rejectReason == null ? "" : rejectReason;
+            rejectReason = Objects.requireNonNullElse(rejectReason, "");
             if (algoOrderId <= 0 || expectedRevision < 1 || statusCode < 0 || currentOrderId < 0
                     || nextSliceAtEpochMillis < 0 || updatedAtEpochMillis <= 0
                     || appendedChildOrderId < 0) {

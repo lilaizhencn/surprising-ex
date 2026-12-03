@@ -49,7 +49,7 @@ public final class CoreMessage {
     public static CoreMessage decoderSlot() { return new CoreMessage(); }
 
     public boolean acquireDecoderSlot() {
-        if (!decoderSlot) throw new IllegalStateException("message is not a decoder slot");
+        CoreGuards.rejectStateIf(!decoderSlot, "message is not a decoder slot");
         if (decoderLeased) return false;
         decoderLeased = true;
         return true;
@@ -58,8 +58,7 @@ public final class CoreMessage {
     public byte[] decoderPayloadBuffer(int length) { return decoderPayloadBuffer(length, length); }
 
     public byte[] decoderPayloadBuffer(int length, int capacity) {
-        if (!decoderSlot || !decoderLeased || length < 0 || capacity < length)
-            throw new IllegalStateException("decoder slot is not owned or has invalid capacity");
+        CoreGuards.rejectStateIf(!decoderSlot || !decoderLeased || length < 0 || capacity < length, "decoder slot is not owned or has invalid capacity");
         if (payload.length != capacity) payload = capacity == 0 ? EMPTY_PAYLOAD : new byte[capacity];
         payloadLength = length;
         return payload;
@@ -68,7 +67,7 @@ public final class CoreMessage {
     public void decoderHeader(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb,
             com.surprising.product.api.ProductLine productLine, CommandSource source, long sourceId, long sourceSequence,
             long userId, long submittedAtEpochMillis, long correlationId) {
-        if (!decoderSlot || !decoderLeased) throw new IllegalStateException("decoder slot is not owned");
+        CoreGuards.rejectStateIf(!decoderSlot || !decoderLeased, "decoder slot is not owned");
         decoderHeader.assign(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId,
                 sourceSequence, userId, submittedAtEpochMillis, correlationId);
         header = decoderHeader;
@@ -77,7 +76,7 @@ public final class CoreMessage {
     public void decoderHeader(int schemaVersion, CoreMessageType messageType, java.util.UUID commandId,
             com.surprising.product.api.ProductLine productLine, CommandSource source, long sourceId, long sourceSequence,
             long userId, long submittedAtEpochMillis, long correlationId) {
-        if (!decoderSlot || !decoderLeased) throw new IllegalStateException("decoder slot is not owned");
+        CoreGuards.rejectStateIf(!decoderSlot || !decoderLeased, "decoder slot is not owned");
         decoderHeader.assign(schemaVersion, messageType, commandId, productLine, source, sourceId, sourceSequence, userId,
                 submittedAtEpochMillis, correlationId);
         header = decoderHeader;
@@ -85,7 +84,7 @@ public final class CoreMessage {
 
     public void releaseDecoderSlot() {
         if (!decoderSlot) return;
-        if (!decoderLeased) throw new IllegalStateException("decoder slot was released twice");
+        CoreGuards.rejectStateIf(!decoderLeased, "decoder slot was released twice");
         decoderHeader.clearDecoderReferences();
         decoderResponseHeader.clearDecoderReferences();
         decoderResponse.clearCommandSlot();
@@ -97,16 +96,15 @@ public final class CoreMessage {
 
     CommandFingerprint fingerprintSlot() {
         if (!decoderSlot) return null;
-        if (!decoderLeased) throw new IllegalStateException("decoder slot is not leased");
+        CoreGuards.rejectStateIf(!decoderLeased, "decoder slot is not leased");
         return decoderFingerprint;
     }
 
     public CoreMessageHeader responseHeader(CoreMessageType responseType) {
         if (!decoderSlot) return header.response(responseType);
-        if (!decoderLeased) throw new IllegalStateException("decoder slot is not leased");
+        CoreGuards.rejectStateIf(!decoderLeased, "decoder slot is not leased");
         if (decoderResponseHeader.messageType() != null) {
-            if (decoderResponseHeader.messageType() != responseType)
-                throw new IllegalStateException("response header type changed within one command");
+            CoreGuards.rejectStateIf(decoderResponseHeader.messageType() != responseType, "response header type changed within one command");
             return decoderResponseHeader;
         }
         decoderResponseHeader.assign(header.schemaVersion(), responseType, header.commandIdMsb(), header.commandIdLsb(),
@@ -122,14 +120,14 @@ public final class CoreMessage {
     public CoreResponse ownedResponse(ResponseStatus status, ResponseStatus commandStatus,
             CoreResultCode resultCode, long sequence, byte[] data, int offset, int length) {
         if (!decoderSlot) return CoreResponse.owned(status, commandStatus, resultCode, sequence, data, offset, length);
-        if (!decoderLeased) throw new IllegalStateException("decoder slot is not leased");
+        CoreGuards.rejectStateIf(!decoderLeased, "decoder slot is not leased");
         return decoderResponse.prepareCommandSlot(status, commandStatus, resultCode, sequence, data, offset, length);
     }
 
     public CoreResponse matchingPendingResponse(CoreResultCode resultCode, long sequence) {
         if (!decoderSlot) return CoreResponse.owned(ResponseStatus.OK, ResponseStatus.OK, resultCode,
                 sequence, EMPTY_PAYLOAD);
-        if (!decoderLeased) throw new IllegalStateException("decoder slot is not leased");
+        CoreGuards.rejectStateIf(!decoderLeased, "decoder slot is not leased");
         if (decoderPendingResponse.status() != null) {
             if (decoderPendingResponse.resultCode() != resultCode
                     || decoderPendingResponse.appliedCommandCount() != sequence)

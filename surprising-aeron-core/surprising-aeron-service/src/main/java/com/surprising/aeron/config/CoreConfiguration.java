@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.product.api.ProductLine;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -74,7 +75,7 @@ public class CoreConfiguration {
     }
 
     public void setHostnames(String hostnames) {
-        if (hostnames != null && !hostnames.isBlank()) this.hostnames = hostnames.trim();
+        if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim();
     }
 
     public void setDataDir(Path dataDir) {
@@ -83,9 +84,7 @@ public class CoreConfiguration {
 
     @Bean
     public ClusterTopology clusterTopology() {
-        if (productLine == null || productLine.isBlank()) {
-            throw new IllegalStateException("surprising.aeron.product-line is required");
-        }
+        CoreGuards.rejectStateIf(CoreGuards.isBlank(productLine), "surprising.aeron.product-line is required");
         return new ClusterTopology(ProductLine.requireExternalCode(productLine), nodeId,
                 Arrays.stream(hostnames.split(",")).map(String::trim).toList(), dataDir);
     }

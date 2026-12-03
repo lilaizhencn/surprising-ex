@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementPosting;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -55,14 +56,14 @@ public final class SystemFunds {
 
     public void beginOrderBatchMutationScope() {
         assertOwner();
-        if (orderBatchMutationScope) throw new IllegalStateException("Treasury order batch scope is already active");
+        CoreGuards.rejectStateIf(orderBatchMutationScope, "Treasury order batch scope is already active");
         orderBatchMutationScope = true;
     }
 
     public void endOrderBatchMutationScope() { assertOwner(); orderBatchMutationScope = false; }
 
     private void rejectNonAssetOrderBatchMutation(String domain) {
-        if (orderBatchMutationScope) throw new IllegalStateException("order batch cannot mutate " + domain);
+        CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain);
     }
 
     public int assetLedgerEntryCount() {
@@ -120,7 +121,7 @@ public final class SystemFunds {
     public void setFundingSettlement(int symbolId, long settlementId) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury funding state");
-        if (symbolId < 0 || settlementId <= 0) throw new IllegalArgumentException("invalid runtime funding settlement");
+        CoreGuards.rejectIf(symbolId < 0 || settlementId <= 0, "invalid runtime funding settlement");
         captureFundingBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
         publishSettlementStatus(symbolId, new SettlementStatus(settlementId, null,
@@ -131,7 +132,7 @@ public final class SystemFunds {
     public void setFundingProgress(int symbolId, FundingProgressRuntime progress) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury funding state");
-        if (symbolId < 0 || progress == null) throw new IllegalArgumentException("invalid runtime funding progress");
+        CoreGuards.rejectIf(symbolId < 0 || progress == null, "invalid runtime funding progress");
         captureFundingBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
         publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(), progress,
@@ -142,7 +143,7 @@ public final class SystemFunds {
     public void setLifecycleSettlement(int symbolId, long settlementId) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury lifecycle state");
-        if (symbolId < 0 || settlementId <= 0) throw new IllegalArgumentException("invalid lifecycle settlement");
+        CoreGuards.rejectIf(symbolId < 0 || settlementId <= 0, "invalid lifecycle settlement");
         captureLifecycleBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
         publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(),
@@ -153,7 +154,7 @@ public final class SystemFunds {
     public void setLifecycleProgress(int symbolId, LifecycleProgressRuntime progress) {
         assertOwner();
         rejectNonAssetOrderBatchMutation("Treasury lifecycle state");
-        if (symbolId < 0 || progress == null) throw new IllegalArgumentException("invalid lifecycle progress");
+        CoreGuards.rejectIf(symbolId < 0 || progress == null, "invalid lifecycle progress");
         captureLifecycleBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
         publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(),
@@ -177,7 +178,7 @@ public final class SystemFunds {
 
     public void appendFundsDelta(FundsTotal accumulator) {
         assertOwner();
-        if (accumulator == null) throw new IllegalArgumentException("funds accumulator is required");
+        CoreGuards.rejectIf(accumulator == null, "funds accumulator is required");
         for (int index = 0; index < assetChanges.size(); index++) {
             int assetId = (int) assetChanges.keyAt(index);
             accumulator.add(assetId, TradeSettlementPosting.OwnerKind.TREASURY, 0, TradeSettlementPosting.Subledger.FEE,
@@ -324,7 +325,7 @@ public final class SystemFunds {
     }
 
     private static void setSigned(IntLongHashMap balances, int assetId, long units) {
-        if (assetId < 0) throw new IllegalArgumentException("invalid treasury asset");
+        CoreGuards.rejectIf(assetId < 0, "invalid treasury asset");
         if (units == 0) balances.remove(assetId); else balances.put(assetId, units);
     }
 
@@ -333,7 +334,7 @@ public final class SystemFunds {
     }
 
     private void captureAssetBefore(int assetId) {
-        if (assetId < 0) throw new IllegalArgumentException("invalid treasury asset");
+        CoreGuards.rejectIf(assetId < 0, "invalid treasury asset");
         if (assetChanges.containsKey(assetId)) return;
         if (assetChanges.size() == feeBefore.length) {
             int capacity = Math.multiplyExact(feeBefore.length, 2);
@@ -415,13 +416,12 @@ public final class SystemFunds {
     public long pendingTransferUser(long transferId) { return pendingTransferUsers.getOrDefault(transferId, 0L); }
 
     public void registerPendingTransferRoute(long id, long userId) {
-        if (!hasPendingTransferCapacity() || pendingTransferUsers.putIfAbsent(id, userId) != null)
-            throw new IllegalStateException("completed transfer route was not reserved");
+        CoreGuards.rejectStateIf(!hasPendingTransferCapacity() || pendingTransferUsers.putIfAbsent(id, userId) != null, "completed transfer route was not reserved");
     }
 
     public void completePendingTransferRoute(long id, long userId) {
         Long previous = pendingTransferUsers.get(id);
-        if (previous != null && previous != userId) throw new IllegalStateException("transfer route owner changed");
+        CoreGuards.rejectStateIf(previous != null && previous != userId, "transfer route owner changed");
         pendingTransferUsers.remove(id);
     }
 
@@ -429,8 +429,7 @@ public final class SystemFunds {
     public record PendingTransferRoutes(long[] ids, long[] users, long laneMask) { }
 
     public PendingTransferRoutes pendingTransferRoutes(int limit, java.util.function.LongUnaryOperator laneMaskProvider) {
-        if (limit <= 0 || limit > com.surprising.aeron.protocol.CorePendingTransferCodec.MAX_RESULTS)
-            throw new IllegalArgumentException("invalid pending transfer limit");
+        CoreGuards.rejectIf(limit <= 0 || limit > com.surprising.aeron.protocol.CorePendingTransferCodec.MAX_RESULTS, "invalid pending transfer limit");
         var tail = pendingTransferUsers.tailMap(pendingTransferQueryAfterId, false);
         if (tail.isEmpty()) tail = pendingTransferUsers;
         int count = Math.min(limit, pendingTransferUsers.size());

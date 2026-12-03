@@ -14,7 +14,7 @@ public final class CoreCommandResultCodec {
     private CoreCommandResultCodec() {}
 
     public static byte[] encode(CoreCommandResultView result) {
-        if (result == null) throw new IllegalArgumentException("command result is required");
+        CoreGuards.rejectIf(result == null, "command result is required");
         return encode(result.orders(), result.executions());
     }
 
@@ -26,12 +26,8 @@ public final class CoreCommandResultCodec {
     }
 
     public static int encodedLength(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions) {
-        if (orders == null || executions == null) {
-            throw new IllegalArgumentException("command result fields are required");
-        }
-        if (orders.size() > MAX_ITEMS || executions.size() > MAX_ITEMS) {
-            throw new IllegalArgumentException("command result is too large");
-        }
+        CoreGuards.rejectIf(orders == null || executions == null, "command result fields are required");
+        CoreGuards.rejectIf(orders.size() > MAX_ITEMS || executions.size() > MAX_ITEMS, "command result is too large");
         int ordersLength = Integer.BYTES * 2;
         for (CoreOrderStateSource order : orders) {
             ordersLength = Math.addExact(ordersLength, CoreStateQueryCodec.encodedOrderStateLength(order));
@@ -43,9 +39,9 @@ public final class CoreCommandResultCodec {
 
     public static int encodeInto(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions,
                                  byte[] destination, int offset) {
-        if (destination == null || offset < 0) throw new IllegalArgumentException("command result fields are required");
+        CoreGuards.rejectIf(destination == null || offset < 0, "command result fields are required");
         int length = encodedLength(orders, executions);
-        if (offset > destination.length - length) throw new IllegalArgumentException("command result destination is too small");
+        CoreGuards.rejectIf(offset > destination.length - length, "command result destination is too small");
         int ordersLength = Integer.BYTES * 2;
         for (CoreOrderStateSource order : orders) ordersLength = Math.addExact(ordersLength, CoreStateQueryCodec.encodedOrderStateLength(order));
         ByteBuffer b = ByteBuffer.wrap(destination, offset, length).slice().order(ByteOrder.LITTLE_ENDIAN)
@@ -64,22 +60,20 @@ public final class CoreCommandResultCodec {
     }
 
     public static int encodedSingleOrderLength(CoreOrderStateSource order) {
-        if (order == null) throw new IllegalArgumentException("command result order is required");
+        CoreGuards.rejectIf(order == null, "command result order is required");
         return Math.addExact(Integer.BYTES * 5, CoreStateQueryCodec.encodedOrderStateLength(order));
     }
 
     public static int encodeSingleOrderInto(CoreOrderStateSource order, byte[] destination, int offset) {
-        if (order == null || destination == null || offset < 0) throw new IllegalArgumentException("command result fields are required");
+        CoreGuards.rejectIf(order == null || destination == null || offset < 0, "command result fields are required");
         int length = encodedSingleOrderLength(order);
-        if (offset > destination.length - length) throw new IllegalArgumentException("command result destination is too small");
+        CoreGuards.rejectIf(offset > destination.length - length, "command result destination is too small");
         return encodeSingleOrderInto(order, ByteBuffer.wrap(destination, offset, length));
     }
 
     public static int encodeSingleOrderInto(CoreOrderStateSource order, ByteBuffer buffer) {
         int length = encodedSingleOrderLength(order);
-        if (buffer == null || buffer.isReadOnly() || buffer.remaining() < length) {
-            throw new IllegalArgumentException("command result destination is too small or not writable");
-        }
+        CoreGuards.rejectIf(buffer == null || buffer.isReadOnly() || buffer.remaining() < length, "command result destination is too small or not writable");
         int ordersLength = Math.addExact(Integer.BYTES * 2, CoreStateQueryCodec.encodedOrderStateLength(order));
         buffer.order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION).putInt(ordersLength).putInt(1).putInt(1);
         CoreStateQueryCodec.writeOrderState(buffer, order);

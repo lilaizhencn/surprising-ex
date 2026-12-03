@@ -34,7 +34,7 @@ public class PortfolioIncomeCutoffRepository {
             return new Cut(ProductLine.valueOf(rs.getString("product_line")), rs.getLong("cutoff_epoch_ms"),
                     rs.getLong("cluster_position"), rs.getLong("state_sequence"), rs.getLong("flow_covered_from_epoch_ms"),
                     rs.getBoolean("day_opening"), units != null && (absent || rs.getBoolean("complete")),
-                    units == null ? Map.of() : units);
+                    Objects.requireNonNullElse(units, Map.of()));
         }, userId, opening, oldestCurrent, newestCurrent);
     }
     private Map<String, BigInteger> units(String text) {

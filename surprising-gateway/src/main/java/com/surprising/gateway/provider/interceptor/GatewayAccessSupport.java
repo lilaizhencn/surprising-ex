@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.interceptor;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
@@ -157,7 +158,7 @@ public final class GatewayAccessSupport {
                     approvalId,
                     Long.parseLong(identity.userId()),
                     service,
-                    method == null ? "GET" : method,
+                    Objects.requireNonNullElse(method, "GET"),
                     request.getRequestURI(),
                     request.getQueryString(),
                     bodyHash,
@@ -187,8 +188,8 @@ public final class GatewayAccessSupport {
                 parseLong(identity.userId()),
                 identity.username(),
                 identity.roles(),
-                service == null ? "unknown" : service,
-                method == null ? "GET" : method,
+                Objects.requireNonNullElse(service, "unknown"),
+                Objects.requireNonNullElse(method, "GET"),
                 request.getRequestURI(),
                 request.getQueryString(),
                 target,
@@ -214,7 +215,7 @@ public final class GatewayAccessSupport {
         if ((body == null || body.length == 0) && !hashEmptyWhenNull) {
             return null;
         }
-        return com.surprising.gateway.provider.support.Sha256Digests.hex(body == null ? EMPTY_BYTES : body);
+        return com.surprising.gateway.provider.support.Sha256Digests.hex(Objects.requireNonNullElse(body, EMPTY_BYTES));
     }
 
     public static Long parseLong(String value) {

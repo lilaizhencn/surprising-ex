@@ -12,17 +12,17 @@ public final class CancelOrderCommand {
     public long orderId() { return orderId; }
 
     private void assign(long orderId) {
-        if (orderId <= 0) throw new IllegalArgumentException("orderId must be positive");
+        CoreGuards.rejectIf(orderId <= 0, "orderId must be positive");
         this.orderId = orderId;
     }
 
     void decodeInto(long orderId) {
-        if (!commandSlot) throw new IllegalStateException("cannot decode into an immutable cancel command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot decode into an immutable cancel command");
         assign(orderId);
     }
 
     public void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("cannot clear an immutable cancel command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable cancel command");
         orderId = 0;
     }
 

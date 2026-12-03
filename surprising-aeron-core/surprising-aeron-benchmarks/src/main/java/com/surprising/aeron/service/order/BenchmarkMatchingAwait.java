@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.core.TradingCore;
 
 /** 独立基准边界等待适配器，不进入生产服务包。 */
@@ -33,9 +34,7 @@ public final class BenchmarkMatchingAwait {
                 Thread.onSpinWait();
             } else {
                 java.util.concurrent.locks.LockSupport.parkNanos(state, Math.min(remainingNanos, 1_000L));
-                if (Thread.currentThread().isInterrupted()) {
-                    throw new IllegalStateException("matching completion wait was interrupted");
-                }
+                CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "matching completion wait was interrupted");
             }
         }
         return null;

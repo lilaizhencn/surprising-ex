@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.util.function.Supplier;
 
 /**
@@ -16,7 +17,7 @@ public final class AeronLifecycleRetry {
     public static AeronLifecycleRetry shared() { return SHARED; }
 
     public AeronLifecycleRetry(int maxAttempts, long baseDelayMillis) {
-        if (maxAttempts < 1 || baseDelayMillis < 1) throw new IllegalArgumentException("invalid lifecycle retry bounds");
+        CoreGuards.rejectIf(maxAttempts < 1 || baseDelayMillis < 1, "invalid lifecycle retry bounds");
         this.maxAttempts = maxAttempts;
         this.baseDelayMillis = baseDelayMillis;
     }

@@ -1,5 +1,6 @@
 package com.surprising.aeron.model;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 /** 一笔强平从风险计划、撤单处理到执行及补亏的不可变记录。 */
@@ -60,7 +61,7 @@ public record CoreLiquidationState(long liquidationId, long userId, String instr
     public boolean terminal() { return status == Status.CANCELED || status == Status.COMPLETED; }
 
     public CoreLiquidationState ordered(long nextOrderId) {
-        if (nextOrderId <= 0) throw new IllegalArgumentException("next cancellation order id must be positive");
+        CoreGuards.rejectIf(nextOrderId <= 0, "next cancellation order id must be positive");
         return new CoreLiquidationState(liquidationId, userId, instrumentId, marginMode, positionSide,
                 triggerPriceSequence, signedQuantitySteps, closeQuantitySteps,
                 deficitUnits, executionPriceTicks, liquidationFeeRatePpm, liquidationFeeUnits,

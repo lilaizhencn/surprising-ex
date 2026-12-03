@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.query.QueryTooLargeException;
 
 import com.surprising.aeron.service.order.*;
@@ -22,8 +23,7 @@ public final class PositionUserIndex {
     private Thread businessOwner;
     void bindBusinessOwner(Thread thread) { businessOwner = thread; }
     private void assertBusinessOwner() {
-        if (businessOwner != null && businessOwner != Thread.currentThread())
-            throw new IllegalStateException("position business index requires bound owner thread");
+        CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
     }
 
     // 按 Lane 保持整数用户列表有序， 在线续扫用二分查后继，避免每次复制装箱 TreeSet 或线性遍历哈希集合。
@@ -34,14 +34,14 @@ public final class PositionUserIndex {
     public PositionUserIndex(TradingCoreState state) { this(state, CoreConfiguration.standaloneLaneTopology()); }
 
     public PositionUserIndex(TradingCoreState state, LaneTopology topology) {
-        if (topology == null) throw new IllegalArgumentException("lane topology is required");
+        CoreGuards.rejectIf(topology == null, "lane topology is required");
         this.topology = topology;
         rebuild(state);
     }
 
     public long[] riskQueryUserIds(long userId, int maximumPositions) {
         assertBusinessOwner();
-        if (userId < 0 || maximumPositions < 1) throw new IllegalArgumentException("invalid risk query route");
+        CoreGuards.rejectIf(userId < 0 || maximumPositions < 1, "invalid risk query route");
         TreeSet<Long> users = new TreeSet<>();
         long total = 0;
         for (LongIntHashMap counts : positionCountsBySymbol.values()) {
@@ -72,9 +72,7 @@ public final class PositionUserIndex {
 
     public long higherUserId(String instrumentId, int accountLaneId, long cursorUserId) {
         assertBusinessOwner();
-        if (accountLaneId < 0 || accountLaneId >= topology.accountLaneCount()) {
-            throw new IllegalArgumentException("invalid Account Lane id");
-        }
+        CoreGuards.rejectIf(accountLaneId < 0 || accountLaneId >= topology.accountLaneCount(), "invalid Account Lane id");
         LongArrayList[] lanes = usersBySymbol.get(InstrumentId.requireValid(instrumentId));
         return lanes == null ? 0 : higherUserId(lanes[accountLaneId], cursorUserId);
     }
@@ -130,7 +128,7 @@ public final class PositionUserIndex {
 
     private void removePosition(long userId, String instrumentId) {
         LongIntHashMap counts = positionCountsBySymbol.get(instrumentId);
-        if (counts == null) throw new IllegalStateException("position user count is missing");
+        CoreGuards.rejectStateIf(counts == null, "position user count is missing");
         int count = counts.addToValue(userId, -1);
         if (count == 0) {
             counts.removeKey(userId);

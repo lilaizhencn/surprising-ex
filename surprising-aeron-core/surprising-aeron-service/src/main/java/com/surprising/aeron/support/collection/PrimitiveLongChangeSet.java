@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.collection;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.util.AbstractCollection;
 import java.util.Arrays;
 import java.util.Collection;
@@ -34,7 +35,7 @@ public final class PrimitiveLongChangeSet extends AbstractCollection<Long> imple
     public PrimitiveLongChangeSet() { this(8); }
 
     public PrimitiveLongChangeSet(int expectedSize) {
-        if (expectedSize < 0) throw new IllegalArgumentException("expected size must not be negative");
+        CoreGuards.rejectIf(expectedSize < 0, "expected size must not be negative");
         int valueCapacity = 8;
         while (valueCapacity < expectedSize) valueCapacity = Math.multiplyExact(valueCapacity, 2);
         int indexCapacity = valueCapacity << 1;

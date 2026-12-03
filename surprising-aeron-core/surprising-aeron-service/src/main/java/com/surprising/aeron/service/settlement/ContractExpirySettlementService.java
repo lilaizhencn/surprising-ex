@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.settlement;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -138,9 +139,7 @@ public final class ContractExpirySettlementService {
                 List<CancellationOrder> selectedOrders,
                 boolean moreOrders, Iterable<Long> indexedUserIds) {
             initializeLedgerCommand(accountBook);
-            if (usersByLane.length != accountBook.topology().accountLaneCount()) {
-                throw new IllegalStateException("settlement continuation lane topology changed");
-            }
+            CoreGuards.rejectStateIf(usersByLane.length != accountBook.topology().accountLaneCount(), "settlement continuation lane topology changed");
             this.command = command;
             this.instrument = instrument; this.kernel = kernel; this.symbolId = symbolId; this.assetId = assetId;
             this.selectedOrders = selectedOrders;
@@ -338,7 +337,7 @@ public final class ContractExpirySettlementService {
         }
 
         public CoreSettlementProgressView result() {
-            if (result == null) throw new IllegalStateException("settlement has not completed");
+            CoreGuards.rejectStateIf(result == null, "settlement has not completed");
             return result;
         }
     }
@@ -358,7 +357,7 @@ public final class ContractExpirySettlementService {
             long[] keys = new long[indexedKeys.size()];
             Position[] positions = new Position[keys.length];
             AccountBalance balance = accountBook.balance(userId, assetId);
-            if (balance == null) throw new IllegalStateException("settlement balance is missing");
+            CoreGuards.rejectStateIf(balance == null, "settlement balance is missing");
             long available = balance.availableUnits();
             long locked = balance.lockedUnits();
             long crossPnl = 0, crossMargin = 0, totalPnl = 0, insurance = 0;
@@ -415,7 +414,7 @@ public final class ContractExpirySettlementService {
         for (var order : orders) {
             if (!accountBook.currentLaneOwns(order.userId())) continue;
             OrderFundsReservation reservation = accountBook.reservation(order.orderId());
-            if (reservation == null) throw new IllegalStateException("settlement reservation is missing");
+            CoreGuards.rejectStateIf(reservation == null, "settlement reservation is missing");
             accountBook.cancelOrder(order.orderId(), order.userId(), reservation.reservedUnits());
         }
     }

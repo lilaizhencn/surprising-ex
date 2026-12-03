@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.result;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.core.TradingCore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLongArray;
@@ -65,7 +66,7 @@ public final class ResponseSlotPool {
     }
 
     public ResponseSlotPool(int slotCount, int slotBytes) {
-        if (slotCount <= 0 || slotBytes <= 0) throw new IllegalArgumentException("invalid response slot pool");
+        CoreGuards.rejectIf(slotCount <= 0 || slotBytes <= 0, "invalid response slot pool");
         this.slotCount = slotCount;
         this.slotBytes = slotBytes;
         this.isPowerOfTwo = (slotCount & (slotCount - 1)) == 0;
@@ -110,7 +111,7 @@ public final class ResponseSlotPool {
     }
 
     private int claimPooledSlot(int requiredLength) {
-        if (requiredLength < 0) throw new IllegalArgumentException("negative response length");
+        CoreGuards.rejectIf(requiredLength < 0, "negative response length");
         if (requiredLength > slotBytes) return -1;
         int start = allocateCursor.getAndIncrement() & 0x7FFFFFFF;
         boolean powerOfTwo = this.isPowerOfTwo;
@@ -152,9 +153,7 @@ public final class ResponseSlotPool {
         while (true) {
             long state = slotStates.get(index);
             long transport = state >>> TRANSPORT_SHIFT;
-            if (state == 0L || transport <= 0) {
-                throw new IllegalStateException("response slot pool transport slot released more than once");
-            }
+            CoreGuards.rejectStateIf(state == 0L || transport <= 0, "response slot pool transport slot released more than once");
             long next = state - TRANSPORT_UNIT;
             if (slotStates.compareAndSet(index, state, next)) return;
         }
@@ -170,7 +169,7 @@ public final class ResponseSlotPool {
     private void retainSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
-            if (state == 0L) throw new IllegalStateException("response slot pool slot is not leased");
+            CoreGuards.rejectStateIf(state == 0L, "response slot pool slot is not leased");
             if (slotStates.compareAndSet(index, state, state + TRANSPORT_UNIT)) return;
         }
     }
@@ -185,7 +184,7 @@ public final class ResponseSlotPool {
     private void retainLedgerSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
-            if (state == 0L) throw new IllegalStateException("response slot pool slot is not leased");
+            CoreGuards.rejectStateIf(state == 0L, "response slot pool slot is not leased");
             if (slotStates.compareAndSet(index, state, state + 1L)) return;
         }
     }
@@ -201,9 +200,7 @@ public final class ResponseSlotPool {
         while (true) {
             long state = slotStates.get(index);
             int ledger = (int) (state & LEDGER_MASK);
-            if (state == 0L || ledger <= 0) {
-                throw new IllegalStateException("response slot pool ledger slot released more than once");
-            }
+            CoreGuards.rejectStateIf(state == 0L || ledger <= 0, "response slot pool ledger slot released more than once");
             long next = state - 1L;
             if (slotStates.compareAndSet(index, state, next)) return;
         }

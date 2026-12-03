@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreStateModels.*;
@@ -55,19 +56,13 @@ public final class UserAccountSnapshot {
                                         Map<Long, OrderFundsReservation.Snapshot> reservations,
                                         Map<String, CorePositionState> positions) {
         balances.forEach((asset, balance) -> {
-            if (balance != null && !asset.equals(balance.asset())) {
-                throw new IllegalArgumentException("balance key does not match asset");
-            }
+            CoreGuards.rejectIf(balance != null && !asset.equals(balance.asset()), "balance key does not match asset");
         });
         reservations.forEach((orderId, reservation) -> {
-            if (reservation != null && orderId != reservation.orderId()) {
-                throw new IllegalArgumentException("reservation key does not match orderId");
-            }
+            CoreGuards.rejectIf(reservation != null && orderId != reservation.orderId(), "reservation key does not match orderId");
         });
         positions.forEach((key, position) -> {
-            if (position != null && !key.equals(position.key())) {
-                throw new IllegalArgumentException("position key does not match position identity");
-            }
+            CoreGuards.rejectIf(position != null && !key.equals(position.key()), "position key does not match position identity");
         });
     }
 
@@ -86,9 +81,7 @@ public final class UserAccountSnapshot {
         });
         locks.forEach((asset, units) -> {
             AssetBalance balance = balances.get(asset);
-            if (balance == null || units > balance.lockedUnits()) {
-                throw new IllegalStateException("reservation locks exceed balance asset=" + asset);
-            }
+            CoreGuards.rejectStateIf(balance == null || units > balance.lockedUnits(), "reservation locks exceed balance asset=" + asset);
         });
     }
 

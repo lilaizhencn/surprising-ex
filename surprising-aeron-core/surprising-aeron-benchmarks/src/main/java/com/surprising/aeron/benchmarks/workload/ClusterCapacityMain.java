@@ -1,5 +1,6 @@
 package com.surprising.aeron.benchmarks.workload;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
 import com.surprising.aeron.client.AeronClientPool;
@@ -105,9 +106,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         this.workload = workload;
         this.ordersPerRequest = workload == Workload.MATCH_BATCH_STREAM
                 ? positiveInt("surprising.aeron.capacity-batch-size", 20) : 1;
-        if (ordersPerRequest > PlaceOrderBatchCommand.MAX_ORDERS) {
-            throw new IllegalArgumentException("capacity-batch-size exceeds protocol limit");
-        }
+        CoreGuards.rejectIf(ordersPerRequest > PlaceOrderBatchCommand.MAX_ORDERS, "capacity-batch-size exceeds protocol limit");
         this.symbolLocks = java.util.stream.IntStream.range(0, symbols.size())
                 .mapToObj(ignored -> new Object()).toArray(Object[]::new);
         this.markGates = java.util.stream.IntStream.range(0, symbols.size())
@@ -140,16 +139,14 @@ public final class ClusterCapacityMain implements AutoCloseable {
         int workers = positiveInt("surprising.aeron.capacity-workers", 4);
         int connections = positiveInt("surprising.aeron.capacity-connections", workers);
         int userCount = positiveInt("surprising.aeron.capacity-user-count", 100);
-        if ((userCount & 1) != 0) throw new IllegalArgumentException("capacity-user-count must be even");
+        CoreGuards.rejectIf((userCount & 1) != 0, "capacity-user-count must be even");
         int asyncInFlight = positiveInt("surprising.aeron.capacity-async-in-flight", 1);
         int warmupSeconds = nonNegativeInt("surprising.aeron.capacity-warmup-seconds", 5);
         int durationSeconds = positiveInt("surprising.aeron.capacity-duration-seconds", 15);
         long offered = nonNegativeLong("surprising.aeron.capacity-offered-commands-per-second", 0);
         Workload workload = Workload.valueOf(System.getProperty(
                 "surprising.aeron.capacity-workload", "MATCH").trim().toUpperCase());
-        if (workload.asynchronous() && (workers > asyncInFlight || offered != 0)) {
-            throw new IllegalArgumentException("async workloads require workers <= total in-flight and offered=0");
-        }
+        CoreGuards.rejectIf(workload.asynchronous() && (workers > asyncInFlight || offered != 0), "async workloads require workers <= total in-flight and offered=0");
         String mode = System.getProperty("surprising.aeron.capacity-mode", "run").trim().toLowerCase();
         try (ClusterCapacityMain benchmark = new ClusterCapacityMain(productLine, hosts, egress, symbols, seed,
                 workers, connections, userCount, asyncInFlight, warmupSeconds, durationSeconds, offered, workload)) {
@@ -173,7 +170,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         capacityMetrics.reset();
         makerMetrics.reset();
         takerMetrics.reset();
-        if (activeRequests.get() != 0) throw new IllegalStateException("warmup requests not drained");
+        CoreGuards.rejectStateIf(activeRequests.get() != 0, "warmup requests not drained");
         submittedRequests.set(0);
         completedRequests.set(0);
         peakRequests.reset();
@@ -185,12 +182,8 @@ public final class ClusterCapacityMain implements AutoCloseable {
         MeasurementWindow measurement = execute(durationSeconds, true);
         long elapsedNanos = measurement.finishedNanos() - measurement.startedNanos();
         long steadyNanos = measurement.deadlineNanos() - measurement.startedNanos();
-        if (activeRequests.get() != 0 || submittedRequests.get() != completedRequests.get()) {
-            throw new IllegalStateException("measurement requests not drained");
-        }
-        if (workload.asynchronous() && peakRequests.get() > asyncInFlight) {
-            throw new IllegalStateException("global request window exceeded");
-        }
+        CoreGuards.rejectStateIf(activeRequests.get() != 0 || submittedRequests.get() != completedRequests.get(), "measurement requests not drained");
+        CoreGuards.rejectStateIf(workload.asynchronous() && peakRequests.get() > asyncInFlight, "global request window exceeded");
         verifyFundsAndBook();
         auditLaneMetrics("after");
         long matchCount = matches.get();
@@ -448,9 +441,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     return commandAsync(batch ? CoreMessageType.PLACE_ORDER_BATCH : CoreMessageType.PLACE_ORDER,
                             stableId("stream:" + firstOrderId), user, payload);
                 }, (response, nanos) -> {
-                    if (response.commandStatus() != ResponseStatus.APPLIED) {
-                        throw new IllegalStateException("stream command rejected " + response.resultCode());
-                    }
+                    CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "stream command rejected " + response.resultCode());
                     long fills = workload == Workload.MATCH_BATCH_STREAM
                             ? batchStreamFillCount(TradingOrderBatchCodec.decodeResult(response.data()), firstOrderId, ordersPerRequest)
                             : streamFillCount(com.surprising.aeron.protocol.CoreCommandResultCodec.decode(response.data()), firstOrderId);
@@ -487,7 +478,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     static long batchStreamFillCount(CoreOrderBatchResult result, long firstOrderId, int expectedCount) {
-        if (result.items().size() != expectedCount) throw new IllegalStateException("batch item count mismatch");
+        CoreGuards.rejectStateIf(result.items().size() != expectedCount, "batch item count mismatch");
         long fills = 0;
         for (int index = 0; index < expectedCount; index++) {
             var item = result.items().get(index);
@@ -519,12 +510,10 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     private void cancelOrders(String encodedOrders) {
-        if (encodedOrders == null || encodedOrders.isBlank()) return;
+        if (CoreGuards.isBlank(encodedOrders)) return;
         for (String encodedOrder : encodedOrders.split(",")) {
             String[] fields = encodedOrder.trim().split(":");
-            if (fields.length != 2) {
-                throw new IllegalArgumentException("invalid capacity cleanup order: " + encodedOrder);
-            }
+            CoreGuards.rejectIf(fields.length != 2, "invalid capacity cleanup order: " + encodedOrder);
             long userId = Long.parseLong(fields[0]);
             long orderId = Long.parseLong(fields[1]);
             var response = clients.command(CoreMessageType.CANCEL_ORDER, stableId("cleanup:" + orderId), userId,
@@ -589,9 +578,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     private void record(CoreResponse response, long latencyNanos, boolean measured) {
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new IllegalStateException("capacity command rejected status=" + response.commandStatus());
-        }
+        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "capacity command rejected status=" + response.commandStatus());
         if (measured) {
             capacityMetrics.recordAccepted();
             capacityMetrics.recordFinalized(latencyNanos);
@@ -618,7 +605,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             return commandAsync(CoreMessageType.APPLY_MARK_PRICE, stableId("feed:" + seed + ':' + sequence), 1,
                     TradingCommandCodec.encodeApplyMarkPrice(new ApplyMarkPriceCommand(instrumentId, PRICE_TICKS, sequence, now), productLine))
                     .thenAccept(response -> {
-                        if (response.commandStatus() != ResponseStatus.APPLIED) throw new IllegalStateException("mark rejected " + response.resultCode());
+                        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "mark rejected " + response.resultCode());
                         if (measured) marketDataCommands.incrementAndGet();
                     });
         });
@@ -628,9 +615,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         var book = OrderBookBootstrapLoader.load((type, payload) -> {
             var response = clients.query(type, stableId("book-query:" + java.util.Arrays.hashCode(payload)),
                     0, payload);
-            if (response.status() != ResponseStatus.OK) {
-                throw new IllegalStateException(type + " query failed: " + response.resultCode());
-            }
+            CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, type + " query failed: " + response.resultCode());
             return response.data();
         });
         long unexpectedLevels = book.levels().stream().filter(level -> symbols.contains(level.instrumentId())).count();
@@ -645,17 +630,14 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
         long expectedMultiplier = productLine == ProductLine.SPOT ? 4L : 2L;
         long expected = Math.multiplyExact(Math.multiplyExact(FUNDING_UNITS, pairCount), expectedMultiplier);
-        if (actual != expected) {
-            throw new IllegalStateException("capacity funds mismatch expected=" + expected + " actual=" + actual);
-        }
+        CoreGuards.rejectStateIf(actual != expected, "capacity funds mismatch expected=" + expected + " actual=" + actual);
     }
 
     private void auditLaneMetrics(String phase) {
         CoreLaneMetricsView view = awaitDrainedTopology(() -> {
             var response = clients.query(CoreMessageType.LANE_METRICS_QUERY, stableId("lane-metrics:" + phase),
                     0, new byte[0]);
-            if (response.status() != ResponseStatus.OK)
-                throw new IllegalStateException("Lane metrics query failed: " + response.resultCode());
+            CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "Lane metrics query failed: " + response.resultCode());
             return CoreLaneMetricsCodec.decode(response.data());
         }, positiveInt("surprising.aeron.matching-engines", 1),
                 positiveInt("surprising.aeron.account-lanes", 2), TimeUnit.SECONDS.toNanos(30));
@@ -672,8 +654,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         long started = System.nanoTime();
         while (true) {
             CoreLaneMetricsView view = query.get();
-            if (view.matchingEngineCount() != expectedMatchers || view.accountLaneCount() != expectedLanes)
-                throw new IllegalStateException("actual Core topology differs from the requested benchmark topology");
+            CoreGuards.rejectStateIf(view.matchingEngineCount() != expectedMatchers || view.accountLaneCount() != expectedLanes, "actual Core topology differs from the requested benchmark topology");
             try {
                 requireDrainedTopology(view, expectedMatchers, expectedLanes);
                 return view;
@@ -686,8 +667,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     static void requireDrainedTopology(CoreLaneMetricsView view, int expectedMatchers, int expectedLanes) {
-        if (view.matchingEngineCount() != expectedMatchers || view.accountLaneCount() != expectedLanes)
-            throw new IllegalStateException("actual Core topology differs from the requested benchmark topology");
+        CoreGuards.rejectStateIf(view.matchingEngineCount() != expectedMatchers || view.accountLaneCount() != expectedLanes, "actual Core topology differs from the requested benchmark topology");
         if (view.matcherDispatchDepth() != 0 || view.matchingCompletionDepth() != 0
                 || view.commandContextDepth() != 0 || Arrays.stream(view.accountLaneQueueDepths()).anyMatch(depth -> depth != 0)
                 || Arrays.stream(view.accountLaneOldestPendingSequences()).anyMatch(sequence -> sequence != 0))
@@ -739,9 +719,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
     private void applied(CoreMessageType type, long userId, byte[] payload, UUID commandId) {
         var response = commandAsync(type, commandId, userId, payload).join();
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new IllegalStateException(type + " rejected status=" + response.commandStatus());
-        }
+        CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, type + " rejected status=" + response.commandStatus());
     }
 
     private CompletableFuture<CoreResponse> commandAsync(
@@ -766,7 +744,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
     private static void runLocalBaseline(String[] args) {
         long seed = args.length > 1 ? Long.parseLong(args[1]) : 9901L;
-        if (seed <= 0) throw new IllegalArgumentException("baseline seed must be positive");
+        CoreGuards.rejectIf(seed <= 0, "baseline seed must be positive");
         int makerDepth = args.length > 2 ? Integer.parseInt(args[2]) : 1;
         CoreAcceptFreezeBenchmark.main(new String[]{"25", "5"});
         CoreInMemoryBenchmark.main(new String[]{"25", "5"});
@@ -803,7 +781,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         private long finalized;
 
         CapacityMetrics(long expectedIntervalNanos) {
-            if (expectedIntervalNanos < 0) throw new IllegalArgumentException("expected interval must be non-negative");
+            CoreGuards.rejectIf(expectedIntervalNanos < 0, "expected interval must be non-negative");
             this.expectedIntervalNanos = expectedIntervalNanos;
         }
 
@@ -812,7 +790,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         synchronized void recordAccepted() { accepted++; }
 
         synchronized void measureBetween(long startNanos, long endNanos) {
-            if (endNanos <= startNanos) throw new IllegalArgumentException("measurement window must be positive");
+            CoreGuards.rejectIf(endNanos <= startNanos, "measurement window must be positive");
             measurementStart = startNanos;
             measurementEnd = endNanos;
         }
@@ -822,9 +800,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
 
         synchronized void recordFinalizedAt(long acceptanceToFinalizationNanos, long terminalNanos) {
-            if (acceptanceToFinalizationNanos <= 0) {
-                throw new IllegalArgumentException("acceptance-to-finalization latency must be positive");
-            }
+            CoreGuards.rejectIf(acceptanceToFinalizationNanos <= 0, "acceptance-to-finalization latency must be positive");
             finalizationLatency.recordValueWithExpectedInterval(
                     Math.min(acceptanceToFinalizationNanos, HIGHEST_TRACKABLE_NANOS), expectedIntervalNanos);
             finalized++;
@@ -836,7 +812,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
 
         synchronized SteadyMetricsSnapshot steadySnapshot(long elapsedNanos) {
-            if (elapsedNanos <= 0) throw new IllegalArgumentException("elapsed time must be positive");
+            CoreGuards.rejectIf(elapsedNanos <= 0, "elapsed time must be positive");
             return new SteadyMetricsSnapshot(steadyFinalized, steadyFinalized * 1_000_000_000.0 / elapsedNanos,
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(50)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(99)),
@@ -848,7 +824,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
 
         synchronized MetricsSnapshot snapshot(long elapsedNanos) {
-            if (elapsedNanos <= 0) throw new IllegalArgumentException("elapsed time must be positive");
+            CoreGuards.rejectIf(elapsedNanos <= 0, "elapsed time must be positive");
             return new MetricsSnapshot(offered, accepted, finalized, finalized * 1_000_000_000.0 / elapsedNanos,
                     micros(50), micros(99), micros(99.9), finalizationLatency.getTotalCount(),
                     micros(90), micros(95), TimeUnit.NANOSECONDS.toMicros(finalizationLatency.getMaxValue()));
@@ -893,7 +869,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     }
 
     static int slotsForWorker(int total, int workers, int worker) {
-        if (workers <= 0 || total < workers || worker < 0 || worker >= workers) throw new IllegalArgumentException("invalid window partition");
+        CoreGuards.rejectIf(workers <= 0 || total < workers || worker < 0 || worker >= workers, "invalid window partition");
         return total / workers + (worker < total % workers ? 1 : 0);
     }
 
@@ -901,25 +877,25 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
     private static int positiveInt(String name, int defaultValue) {
         int value = Integer.parseInt(System.getProperty(name, Integer.toString(defaultValue)));
-        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
+        CoreGuards.rejectIf(value <= 0, name + " must be positive");
         return value;
     }
 
     private static int nonNegativeInt(String name, int defaultValue) {
         int value = Integer.parseInt(System.getProperty(name, Integer.toString(defaultValue)));
-        if (value < 0) throw new IllegalArgumentException(name + " must be non-negative");
+        CoreGuards.rejectIf(value < 0, name + " must be non-negative");
         return value;
     }
 
     private static long positiveLong(String name, long defaultValue) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(defaultValue)));
-        if (value <= 0) throw new IllegalArgumentException(name + " must be positive");
+        CoreGuards.rejectIf(value <= 0, name + " must be positive");
         return value;
     }
 
     private static long nonNegativeLong(String name, long defaultValue) {
         long value = Long.parseLong(System.getProperty(name, Long.toString(defaultValue)));
-        if (value < 0) throw new IllegalArgumentException(name + " must be non-negative");
+        CoreGuards.rejectIf(value < 0, name + " must be non-negative");
         return value;
     }
 

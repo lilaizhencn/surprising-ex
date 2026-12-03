@@ -1,5 +1,6 @@
 package com.surprising.gateway.provider.repository;
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels.CreateRequest;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels.FeeSnapshot;
@@ -159,7 +160,7 @@ public class CustodyWithdrawalRepository {
         return "SELECT " + SELECT_COLS + " FROM gateway_wallet_withdrawals WHERE " + predicate + " ORDER BY created_at DESC LIMIT " + limit;
     }
     private static int clamp(int limit) { return Math.max(1, Math.min(limit, 200)); }
-    private static String jsonOrEmpty(String json) { return json == null ? "{}" : json; }
+    private static String jsonOrEmpty(String json) { return Objects.requireNonNullElse(json, "{}"); }
     private WithdrawalRecord toRecord(ResultSet rs, int rowNum) throws SQLException {
         return new WithdrawalRecord(
                 rs.getObject("withdrawal_id", UUID.class), rs.getLong("user_id"), rs.getString("idempotency_key"),

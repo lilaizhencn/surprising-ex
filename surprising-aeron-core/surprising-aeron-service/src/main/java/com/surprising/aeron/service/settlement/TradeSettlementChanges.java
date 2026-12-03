@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.settlement;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
@@ -153,7 +154,7 @@ public final class TradeSettlementChanges {
     }
 
     public void copyBalanceBeforeTo(AccountTransactionRollback.BalancePatches target) {
-        if (target == null) throw new IllegalArgumentException("balance capture target is required");
+        CoreGuards.rejectIf(target == null, "balance capture target is required");
         for (int laneId = 0; laneId < balancePatches.length; laneId++) {
             AccountTransactionRollback.BalancePatches source = balancePatches[laneId];
             if (source == EMPTY_BALANCE_PATCHES) continue;
@@ -162,7 +163,7 @@ public final class TradeSettlementChanges {
     }
 
     public void appendFundsDelta(long laneMask, FundsTotal target) {
-        if (target == null) throw new IllegalArgumentException("funds accumulator is required");
+        CoreGuards.rejectIf(target == null, "funds accumulator is required");
         long lanes = laneMask;
         while (lanes != 0) {
             int laneId = Long.numberOfTrailingZeros(lanes);

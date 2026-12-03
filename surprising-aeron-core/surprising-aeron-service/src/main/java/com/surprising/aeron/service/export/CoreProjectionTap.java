@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.export;
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreOrderStateView;
@@ -113,7 +114,7 @@ public final class CoreProjectionTap {
                     || activity != null) {
                 exporter.offer(new CoreProjectionExporter.ExportItem(state.realtimeExportSequence(), position,
                         timestamp,
-                        orderChanges == null ? List.of() : orderChanges,
+                        Objects.requireNonNullElse(orderChanges, List.of()),
                         commandResult,
                         List.of(),
                         balanceFlow,

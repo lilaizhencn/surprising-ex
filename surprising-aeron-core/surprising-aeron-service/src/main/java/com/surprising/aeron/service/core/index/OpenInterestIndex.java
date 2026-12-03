@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.index;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreStateModels.CorePositionState;
@@ -19,8 +20,7 @@ public final class OpenInterestIndex {
     private Thread businessOwner;
     void bindBusinessOwner(Thread thread) { businessOwner = thread; }
     private void assertBusinessOwner() {
-        if (businessOwner != null && businessOwner != Thread.currentThread())
-            throw new IllegalStateException("position business index requires bound owner thread");
+        CoreGuards.rejectStateIf(businessOwner != null && businessOwner != Thread.currentThread(), "position business index requires bound owner thread");
     }
 
     private final Map<String, MutableTotals> totals = new HashMap<>();
@@ -75,17 +75,13 @@ public final class OpenInterestIndex {
         if (longDelta == 0 && shortDelta == 0) return;
         MutableTotals current = totals.get(instrumentId);
         if (current == null) {
-            if (longDelta < 0 || shortDelta < 0) {
-                throw new IllegalStateException("open interest index is missing instrumentId=" + instrumentId);
-            }
+            CoreGuards.rejectStateIf(longDelta < 0 || shortDelta < 0, "open interest index is missing instrumentId=" + instrumentId);
             totals.put(instrumentId, new MutableTotals(longDelta, shortDelta));
             return;
         }
         long longs = Math.addExact(current.longQuantity, longDelta);
         long shorts = Math.addExact(current.shortQuantity, shortDelta);
-        if (longs < 0 || shorts < 0) {
-            throw new IllegalStateException("open interest index is negative for instrumentId=" + instrumentId);
-        }
+        CoreGuards.rejectStateIf(longs < 0 || shorts < 0, "open interest index is negative for instrumentId=" + instrumentId);
         current.longQuantity = longs; current.shortQuantity = shorts;
     }
 

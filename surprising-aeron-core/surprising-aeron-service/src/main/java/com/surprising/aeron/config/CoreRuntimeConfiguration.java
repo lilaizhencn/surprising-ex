@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -26,21 +27,19 @@ public record CoreRuntimeConfiguration(
         requireRange("snapshot-timeout-seconds", snapshotTimeoutSeconds, 1, 1800);
         requireRange("owner-input-batch-size", ownerInputBatchSize, 1, 256);
         requireRange("owner-command-window", ownerCommandWindow, 64, 4096);
-        if (Integer.bitCount(ownerCommandWindow) != 1)
-            throw new IllegalArgumentException("surprising.aeron.owner-command-window must be a power of two");
+        CoreGuards.rejectIf(Integer.bitCount(ownerCommandWindow) != 1, "surprising.aeron.owner-command-window must be a power of two");
         requireRange("decoder-cache-slots", decoderCacheSlots, 1, 1 << 20);
         requireRange("matcher-group-size", matcherGroupSize, 1, Integer.MAX_VALUE);
         requireRange("matcher-group-nanos", matcherGroupNanos, 1, Integer.MAX_VALUE);
         requireRange("lane-initial-entities", laneInitialEntities, 16, 1 << 20);
-        if (snapshot == null) throw new IllegalArgumentException("snapshot limits are required");
+        CoreGuards.rejectIf(snapshot == null, "snapshot limits are required");
         selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of()
                 : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull)
                         .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private static void requireRange(String name, int value, int min, int max) {
-        if (value < min || value > max)
-            throw new IllegalArgumentException("surprising.aeron." + name + " must be in [" + min + "," + max + "]");
+        CoreGuards.rejectIf(value < min || value > max, "surprising.aeron." + name + " must be in [" + min + "," + max + "]");
     }
 
     public static CoreRuntimeConfiguration standalone() {

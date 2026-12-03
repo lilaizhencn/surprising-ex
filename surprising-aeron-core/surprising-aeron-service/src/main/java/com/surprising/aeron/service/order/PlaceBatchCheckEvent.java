@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
@@ -74,9 +75,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
     }
 
     public void execute(AccountPartition lane) {
-        if (lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId)) {
-            throw new IllegalStateException("place batch admission reached the wrong Account Lane");
-        }
+        CoreGuards.rejectStateIf(lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId), "place batch admission reached the wrong Account Lane");
         UserAccount currentUser = lane.user(userId);
         userBefore = currentUser == null ? null : (userBeforeSlot = currentUser.copyIntoCommandSlot(userBeforeSlot));
         try {
@@ -143,9 +142,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
     }
 
     public void clear() {
-        if (!complete() || changes != null) {
-            throw new IllegalStateException("cannot recycle an incomplete place batch admission");
-        }
+        CoreGuards.rejectStateIf(!complete() || changes != null, "cannot recycle an incomplete place batch admission");
         source = null;
         orders = null;
         clientKeys = null;
@@ -162,28 +159,24 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
 
     public boolean complete() { return completed; }
     public RuntimeException rejection() {
-        if (!complete()) throw new IllegalStateException("place batch admission is incomplete");
+        CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete");
         return rejection;
     }
     public UserAccount userBefore() {
-        if (!complete()) throw new IllegalStateException("place batch admission is incomplete");
+        CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete");
         return userBefore;
     }
     Order admittedOrder(int index) { return admittedOrders[index]; }
     ResolvedPlaceOrder order(int index) { return orders[index]; }
     public TradeSettlementChanges takeChanges() {
-        if (!complete() || changes == null) {
-            throw new IllegalStateException("place batch admission changes are unavailable");
-        }
+        CoreGuards.rejectStateIf(!complete() || changes == null, "place batch admission changes are unavailable");
         TradeSettlementChanges value = changes;
         changes = null;
         return value;
     }
 
     public void copyBalanceBeforeTo(AccountTransactionRollback.BalancePatches target) {
-        if (!complete() || changes == null || target == null) {
-            throw new IllegalStateException("place batch admission changes are unavailable");
-        }
+        CoreGuards.rejectStateIf(!complete() || changes == null || target == null, "place batch admission changes are unavailable");
         changes.copyBalanceBeforeTo(target);
     }
     public TradeSettlementChanges discardChanges() {

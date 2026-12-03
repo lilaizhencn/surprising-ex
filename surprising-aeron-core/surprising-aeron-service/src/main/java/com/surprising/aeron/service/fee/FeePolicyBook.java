@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.fee;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
 import java.util.Arrays;
@@ -15,10 +16,9 @@ public final class FeePolicyBook {
     private FeePolicyBook(CoreFeePolicyState[] policies) { this.policies = policies; Arrays.sort(policies); }
 
     public static FeePolicyBook from(Map<Long, CoreFeePolicyState> values) {
-        if (values == null) throw new IllegalArgumentException("fee policies are required");
+        CoreGuards.rejectIf(values == null, "fee policies are required");
         values.forEach((id, policy) -> {
-            if (policy == null || id == null || id != policy.policyId())
-                throw new IllegalArgumentException("fee policy identity differs from its key");
+            CoreGuards.rejectIf(policy == null || id == null || id != policy.policyId(), "fee policy identity differs from its key");
         });
         return values.isEmpty() ? EMPTY : new FeePolicyBook(values.values().toArray(CoreFeePolicyState[]::new));
     }

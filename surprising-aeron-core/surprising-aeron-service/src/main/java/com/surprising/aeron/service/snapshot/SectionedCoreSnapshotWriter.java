@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot;
@@ -29,9 +30,7 @@ public final class SectionedCoreSnapshotWriter {
             Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers,
             long businessStateHash) {
-        if (!state.pendingMatching().isEmpty()) {
-            throw new IllegalStateException("pending matcher continuations cannot be snapshotted");
-        }
+        CoreGuards.rejectStateIf(!state.pendingMatching().isEmpty(), "pending matcher continuations cannot be snapshotted");
         long fundsStateHash = com.surprising.aeron.service.snapshot.state.FundsStateHash.compute(snapshotState);
         matcherSnapshot.verifyCoreManifest(state.productLine(), state.appliedCommandCount(), businessStateHash);
         if (snapshotId != matcherSnapshot.snapshotId() || coreSequence != matcherSnapshot.coreSequence()
@@ -54,8 +53,7 @@ public final class SectionedCoreSnapshotWriter {
     }
 
     public static SectionedCoreSnapshotCodec.SectionedSnapshot encode(CoreSnapshotImage image, int maximumSnapshotBytes) {
-        if (maximumSnapshotBytes <= 0 || maximumSnapshotBytes > SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES)
-            throw new IllegalArgumentException("invalid snapshot byte limit");
+        CoreGuards.rejectIf(maximumSnapshotBytes <= 0 || maximumSnapshotBytes > SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES, "invalid snapshot byte limit");
         OrderBookSnapshot matcherSnapshot = image.matcherSnapshot();
         var snapshotState = image.tradingState();
         ArrayList<byte[]> payloads = new ArrayList<>();
@@ -67,8 +65,7 @@ public final class SectionedCoreSnapshotWriter {
                     * SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
                 - SectionedCoreSnapshotCodec.FOOTER_LENGTH;
         for (byte[] payload : payloads) remainingMatcherBudget -= payload.length;
-        if (remainingMatcherBudget <= Long.BYTES)
-            throw new IllegalArgumentException("core snapshot exceeds maximum size before matcher encoding");
+        CoreGuards.rejectIf(remainingMatcherBudget <= Long.BYTES, "core snapshot exceeds maximum size before matcher encoding");
         payloads.add(OrderBookSnapshotCodec.encode(matcherSnapshot, (int) Math.min(remainingMatcherBudget,
                 SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES)));
         payloads.add(TradingStateSnapshotCodec.encode(snapshotState));
@@ -77,9 +74,7 @@ public final class SectionedCoreSnapshotWriter {
         payloads.add(image.completedOrderArchive());
         for (AccountLaneSnapshot lane : image.accountLanes()) payloads.add(accountLane(lane));
         int sectionCount = Math.addExact(payloads.size(), 1);
-        if (sectionCount != SectionedCoreSnapshotCodec.sectionCount(matcherSnapshot.topology().accountLaneCount())) {
-            throw new IllegalStateException("account lane snapshot section count mismatch");
-        }
+        CoreGuards.rejectStateIf(sectionCount != SectionedCoreSnapshotCodec.sectionCount(matcherSnapshot.topology().accountLaneCount()), "account lane snapshot section count mismatch");
         long totalLength = SectionedCoreSnapshotCodec.ENVELOPE_LENGTH
                 + (long) sectionCount * SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
                 + SectionedCoreSnapshotCodec.FOOTER_LENGTH;
@@ -87,7 +82,7 @@ public final class SectionedCoreSnapshotWriter {
             requireSectionLength(payload.length);
             totalLength = Math.addExact(totalLength, payload.length);
         }
-        if (totalLength > maximumSnapshotBytes) throw new IllegalArgumentException("core snapshot exceeds maximum size");
+        CoreGuards.rejectIf(totalLength > maximumSnapshotBytes, "core snapshot exceeds maximum size");
 
         byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(SectionedCoreSnapshotCodec.MAGIC)
@@ -189,8 +184,6 @@ public final class SectionedCoreSnapshotWriter {
     }
 
     private static void requireSectionLength(int length) {
-        if (length <= 0 || length > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES) {
-            throw new IllegalArgumentException("invalid snapshot section length");
-        }
+        CoreGuards.rejectIf(length <= 0 || length > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES, "invalid snapshot section length");
     }
 }

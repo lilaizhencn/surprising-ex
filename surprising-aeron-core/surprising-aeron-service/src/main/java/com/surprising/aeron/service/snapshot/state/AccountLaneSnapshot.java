@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.util.List;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 
@@ -18,18 +19,18 @@ public record AccountLaneSnapshot(int laneId, long revision, long appliedSequenc
             userIds = List.of();
         } else if (size == 1) {
             Long single = userIds.getFirst();
-            if (single == null || single <= 0) throw new IllegalArgumentException("invalid account lane snapshot");
+            CoreGuards.rejectIf(single == null || single <= 0, "invalid account lane snapshot");
             userIds = List.of(single);
         } else {
             long[] array = new long[size];
             for (int i = 0; i < size; i++) {
                 Long val = userIds.get(i);
-                if (val == null || val <= 0) throw new IllegalArgumentException("invalid account lane snapshot");
+                CoreGuards.rejectIf(val == null || val <= 0, "invalid account lane snapshot");
                 array[i] = val;
             }
             java.util.Arrays.sort(array);
             for (int i = 1; i < size; i++) {
-                if (array[i] == array[i - 1]) throw new IllegalArgumentException("duplicate account lane user");
+                CoreGuards.rejectIf(array[i] == array[i - 1], "duplicate account lane user");
             }
             userIds = ImmutableLongArrayList.takeOwnership(array);
         }

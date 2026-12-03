@@ -66,7 +66,7 @@ public final class TradingOrderBatchCodec {
                                                  int wireVersion, int maxOrders,
                                                  Runnable clearTarget, java.util.function.IntConsumer setCount,
                                                  BatchSlotDecoder<B> itemDecoder) {
-        if (target == null) throw new IllegalArgumentException("decoder batch slot is required");
+        CoreGuards.rejectIf(target == null, "decoder batch slot is required");
         clearTarget.run();
         if (encoded == null || payloadLength > encoded.length || payloadLength < 8 || payloadLength > MAX_BATCH_PAYLOAD_BYTES)
             throw new ProtocolException("invalid order batch payload");
@@ -95,7 +95,7 @@ public final class TradingOrderBatchCodec {
     }
 
     public static PlaceOrderBatchCommand decodePlaceOrderBatchInto(byte[] encoded, int payloadLength, PlaceOrderBatchCommand target) {
-        if (target == null) throw new IllegalArgumentException("decoder batch slot is required");
+        CoreGuards.rejectIf(target == null, "decoder batch slot is required");
         return decodeVariableBatchInto(encoded, payloadLength, target, PlaceOrderBatchCommand.WIRE_VERSION,
                 PlaceOrderBatchCommand.MAX_ORDERS, target::clearCommandSlot, target::activeCount,
                 (buf, off, len, dst, idx) -> TradingCommandCodec.decodePlaceOrderInto(buf, off, len, dst.orderSlot(idx)));
@@ -120,7 +120,7 @@ public final class TradingOrderBatchCodec {
     }
 
     public static CancelOrderBatchCommand decodeCancelOrderBatchInto(byte[] encoded, int payloadLength, CancelOrderBatchCommand target) {
-        if (target == null) throw new IllegalArgumentException("cancel decoder batch slot is required");
+        CoreGuards.rejectIf(target == null, "cancel decoder batch slot is required");
         target.clearCommandSlot();
         if (encoded == null || payloadLength > encoded.length || payloadLength < 8 || payloadLength > MAX_BATCH_PAYLOAD_BYTES)
             throw new ProtocolException("invalid cancel batch payload");
@@ -158,30 +158,26 @@ public final class TradingOrderBatchCodec {
     }
 
     public static AmendOrderBatchCommand decodeAmendOrderBatchInto(byte[] encoded, int payloadLength, AmendOrderBatchCommand target) {
-        if (target == null) throw new IllegalArgumentException("decoder batch slot is required");
+        CoreGuards.rejectIf(target == null, "decoder batch slot is required");
         return decodeVariableBatchInto(encoded, payloadLength, target, AmendOrderBatchCommand.WIRE_VERSION,
                 AmendOrderBatchCommand.MAX_ORDERS, target::clearCommandSlot, target::activeCount,
                 (buf, off, len, dst, idx) -> TradingCommandCodec.decodeAmendOrderInto(buf, off, len, dst.orderSlot(idx)));
     }
 
     public static byte[] encodeResult(CoreOrderBatchResult result) {
-        if (result == null) throw new IllegalArgumentException("order batch result is required");
+        CoreGuards.rejectIf(result == null, "order batch result is required");
         return encodeResultItems(result.items());
     }
 
     public static byte[] encodeResultItems(List<CoreOrderBatchResult.Item> items) {
-        if (items == null || items.isEmpty() || items.size() > CoreOrderBatchResult.MAX_ITEMS) {
-            throw new IllegalArgumentException("invalid order batch result");
-        }
+        CoreGuards.rejectIf(items == null || items.isEmpty() || items.size() > CoreOrderBatchResult.MAX_ITEMS, "invalid order batch result");
         int length = Integer.BYTES * 2;
         for (int index = 0; index < items.size(); index++) {
             CoreOrderBatchResult.Item item = items.get(index);
-            if (item == null || item.index() != index) {
-                throw new IllegalArgumentException("order batch result indexes must be contiguous");
-            }
+            CoreGuards.rejectIf(item == null || item.index() != index, "order batch result indexes must be contiguous");
             length = Math.addExact(length, Math.addExact(FRAME_LENGTH_BYTES, encodedResultFrameLength(item)));
         }
-        if (length > MAX_BATCH_RESPONSE_BYTES) throw new IllegalArgumentException("order batch result is too large");
+        CoreGuards.rejectIf(length > MAX_BATCH_RESPONSE_BYTES, "order batch result is too large");
         LittleEndianWriter buffer = new LittleEndianWriter(new byte[length]);
         buffer.putInt(PlaceOrderBatchCommand.WIRE_VERSION).putInt(items.size());
         for (int index = 0; index < items.size(); index++) {
@@ -217,9 +213,7 @@ public final class TradingOrderBatchCodec {
     }
 
     public static int encodedResultSourceLength(ResultSource source) {
-        if (source == null || source.size() <= 0 || source.size() > CoreOrderBatchResult.MAX_ITEMS) {
-            throw new IllegalArgumentException("invalid order batch result");
-        }
+        CoreGuards.rejectIf(source == null || source.size() <= 0 || source.size() > CoreOrderBatchResult.MAX_ITEMS, "invalid order batch result");
         int length = Integer.BYTES * 2;
         for (int index = 0; index < source.size(); index++) {
             if (source.orderId(index) <= 0 || source.originalOrderId(index) < 0
@@ -233,15 +227,13 @@ public final class TradingOrderBatchCodec {
                     Math.addExact(orderLength, Math.multiplyExact(source.executionCount(index), RESULT_EXECUTION_LENGTH)));
             length = Math.addExact(length, Math.addExact(FRAME_LENGTH_BYTES, frameLength));
         }
-        if (length > MAX_BATCH_RESPONSE_BYTES) throw new IllegalArgumentException("order batch result is too large");
+        CoreGuards.rejectIf(length > MAX_BATCH_RESPONSE_BYTES, "order batch result is too large");
         return length;
     }
 
     public static int encodeResultSourceInto(ResultSource source, byte[] destination, int offset) {
         int length = encodedResultSourceLength(source);
-        if (destination == null || offset < 0 || offset > destination.length - length) {
-            throw new IllegalArgumentException("result destination is too small");
-        }
+        CoreGuards.rejectIf(destination == null || offset < 0 || offset > destination.length - length, "result destination is too small");
         ByteBuffer output = ByteBuffer.wrap(destination, offset, length).slice().order(ByteOrder.LITTLE_ENDIAN);
         output.putInt(PlaceOrderBatchCommand.WIRE_VERSION).putInt(source.size());
         for (int index = 0; index < source.size(); index++) {
@@ -261,12 +253,11 @@ public final class TradingOrderBatchCodec {
             int limit = output.limit();
             output.limit(Math.addExact(executionStart, bytes));
             source.writeExecutions(index, output);
-            if (output.position() != executionStart + bytes || output.limit() != executionStart + bytes)
-                throw new IllegalArgumentException("execution count differs from encoded data");
+            CoreGuards.rejectIf(output.position() != executionStart + bytes || output.limit() != executionStart + bytes, "execution count differs from encoded data");
             output.limit(limit);
             output.putInt(frameOffset, output.position() - frameOffset - FRAME_LENGTH_BYTES);
         }
-        if (output.hasRemaining()) throw new IllegalArgumentException("batch result size changed during encoding");
+        CoreGuards.rejectIf(output.hasRemaining(), "batch result size changed during encoding");
         return length;
     }
 
@@ -304,7 +295,7 @@ public final class TradingOrderBatchCodec {
      * Returns -1 when every item applied. Nested order contents still require decodeResult.
      */
     public static int firstNonAppliedItem(CoreResponse response, int expectedCount) {
-        if (response == null) throw new IllegalArgumentException("batch response is required");
+        CoreGuards.rejectIf(response == null, "batch response is required");
         byte[] encoded = response.dataUnsafe();
         int offset = response.dataOffsetUnsafe();
         int responseLength = response.dataLength();
@@ -347,13 +338,13 @@ public final class TradingOrderBatchCodec {
 
     private static <T> byte[] encodeCommand(List<T> commands, ToIntFunction<T> size,
                                           BiConsumer<ByteBuffer, T> encoder) {
-        if (commands == null || commands.isEmpty()) throw new IllegalArgumentException("order batch must not be empty");
+        CoreGuards.rejectIf(commands == null || commands.isEmpty(), "order batch must not be empty");
         int length = Integer.BYTES * 2;
         for (T command : commands) {
-            if (command == null) throw new IllegalArgumentException("order batch item is required");
+            CoreGuards.rejectIf(command == null, "order batch item is required");
             length = Math.addExact(length, Integer.BYTES * 2 + size.applyAsInt(command));
         }
-        if (length > MAX_BATCH_PAYLOAD_BYTES) throw new IllegalArgumentException("order batch payload is too large");
+        CoreGuards.rejectIf(length > MAX_BATCH_PAYLOAD_BYTES, "order batch payload is too large");
         ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
         buffer.putInt(PlaceOrderBatchCommand.WIRE_VERSION).putInt(commands.size());
         for (int index = 0; index < commands.size(); index++) {

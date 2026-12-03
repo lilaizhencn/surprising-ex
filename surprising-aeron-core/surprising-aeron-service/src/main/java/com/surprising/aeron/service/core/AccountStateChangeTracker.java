@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountTransactionRollback;
@@ -101,7 +102,7 @@ final class AccountStateChangeTracker {
 
     void acceptChangedUserIds(LongConsumer consumer) {
         book.assertOwner();
-        if (consumer == null) throw new IllegalArgumentException("changed user consumer is required");
+        CoreGuards.rejectIf(consumer == null, "changed user consumer is required");
         book.changedUsers.forEach(consumer::accept);
     }
 
@@ -119,8 +120,7 @@ final class AccountStateChangeTracker {
 
     void changedOrder(long orderId) {
         if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
-            if (!book.changedOrders.containsKey(orderId))
-                throw new IllegalStateException("order change requires a collected Lane receipt: " + orderId);
+            CoreGuards.rejectStateIf(!book.changedOrders.containsKey(orderId), "order change requires a collected Lane receipt: " + orderId);
             return;
         }
         changedOrder(orderId, book.order(orderId));
@@ -134,8 +134,7 @@ final class AccountStateChangeTracker {
 
     void changedPosition(long positionKey) {
         if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
-            if (!book.changedPositions.containsKey(positionKey))
-                throw new IllegalStateException("position change requires a collected Lane receipt: " + positionKey);
+            CoreGuards.rejectStateIf(!book.changedPositions.containsKey(positionKey), "position change requires a collected Lane receipt: " + positionKey);
             return;
         }
         changedPosition(positionKey, book.position(positionKey));
@@ -149,7 +148,7 @@ final class AccountStateChangeTracker {
 
     void applyChangedIndexes() {
         book.assertOwner();
-        if (book.bizIndex == null) throw new IllegalStateException("fact indexes are not bound");
+        CoreGuards.rejectStateIf(book.bizIndex == null, "fact indexes are not bound");
         applyChangedOrderIndexes(book.changedOrders.directBuffer());
         long remaining = book.changedOrders.retainedLaneMask();
         while (remaining != 0) {
@@ -185,7 +184,7 @@ final class AccountStateChangeTracker {
 
     void clearCommittedChanges(IdIndex identities) {
         book.assertOwner();
-        if (identities == null) throw new IllegalArgumentException("runtime identities are required");
+        CoreGuards.rejectIf(identities == null, "runtime identities are required");
         for (int index = 0; index < book.changedRiskSnapshots.size(); index++) {
             long positionKey = book.changedRiskSnapshots.keyAt(index);
             if (book.changedRiskSnapshots.valueAt(index) == null && book.changedRiskSnapshots.hasPreparedAt(index)
@@ -216,14 +215,13 @@ final class AccountStateChangeTracker {
     void retainDirectPositionIdentity(AccountPartition lane, IdIndex identities, CoreInstrument instrument, Order order) {
         if (!book.productLine.isDerivative()) return;
         TradeSettlementChanges changes = lane.matcherSettlementChanges();
-        if (changes == null || !changes.directPositionIdentities() || (!lane.commandScopeActive() && book.ownerLaneScope != lane))
-            throw new IllegalStateException("direct position identity requires its settlement Lane");
+        CoreGuards.rejectStateIf(changes == null || !changes.directPositionIdentities() || (!lane.commandScopeActive() && book.ownerLaneScope != lane), "direct position identity requires its settlement Lane");
         long key = order.positionIdentityKey();
         var output = changes.laneDelta(lane.laneId()).positions();
         if (output.indexOf(key) >= 0) return;
         long retained = identities.retainPositionInLane(
                 lane, key, order.userId(), instrument.instrumentId(), order.positionSide());
-        if (retained != key) throw new IllegalStateException("position identity changed during retention");
+        CoreGuards.rejectStateIf(retained != key, "position identity changed during retention");
         output.put(key, lane.position(key));
     }
 
@@ -264,9 +262,7 @@ final class AccountStateChangeTracker {
         for (int index = 0; index < balances.size(); index++) {
             long userId = balances.userId(index);
             int assetId = balances.assetId(index);
-            if (!balances.capturedAfter(index)) {
-                throw new IllegalStateException("balance mutation did not publish its lane after-state");
-            }
+            CoreGuards.rejectStateIf(!balances.capturedAfter(index), "balance mutation did not publish its lane after-state");
             long beforeAvailable = balances.presentBefore(index) ? balances.availableBefore(index) : 0;
             long beforeLocked = balances.presentBefore(index) ? balances.lockedBefore(index) : 0;
             long afterAvailable = balances.presentAfter(index) ? balances.availableAfter(index) : 0;

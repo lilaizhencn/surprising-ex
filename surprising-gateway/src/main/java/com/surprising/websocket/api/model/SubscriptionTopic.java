@@ -1,6 +1,7 @@
 package com.surprising.websocket.api.model;
 
 
+import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.product.api.ProductLine;
@@ -48,7 +49,7 @@ public record SubscriptionTopic(
     }
 
     public int effectiveDepth() {
-        return depth == null ? MAX_DEPTH : depth;
+        return Objects.requireNonNullElse(depth, MAX_DEPTH);
     }
 
     private static Integer normalizeDepth(Integer depth, WsChannel channel) {

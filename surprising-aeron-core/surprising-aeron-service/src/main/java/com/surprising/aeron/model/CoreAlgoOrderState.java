@@ -1,5 +1,7 @@
 package com.surprising.aeron.model;
 
+import java.util.Objects;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -40,9 +42,9 @@ public record CoreAlgoOrderState(
     public CoreAlgoOrderState {
         if (algoTypeCode == CoreAlgoOrderCommand.TWAP_TYPE_CODE) timeInForce = CoreTimeInForce.IOC;
         if (algoTypeCode == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) intervalSeconds = 0;
-        clientAlgoOrderId = clientAlgoOrderId == null ? "" : clientAlgoOrderId;
+        clientAlgoOrderId = Objects.requireNonNullElse(clientAlgoOrderId, "");
         instrumentId = InstrumentId.requireValid(instrumentId);
-        rejectReason = rejectReason == null ? "" : rejectReason;
+        rejectReason = Objects.requireNonNullElse(rejectReason, "");
         childOrderIds = List.copyOf(childOrderIds);
         if (algoOrderId <= 0 || userId <= 0 || algoTypeCode < 0 || side == null || quantitySteps <= 0
                 || childQuantitySteps <= 0
@@ -55,7 +57,7 @@ public record CoreAlgoOrderState(
         }
         for (int i = 0; i < childOrderIds.size(); i++) {
             Long value = childOrderIds.get(i);
-            if (value <= 0) throw new IllegalArgumentException("invalid algo order state");
+            CoreGuards.rejectIf(value <= 0, "invalid algo order state");
         }
     }
 

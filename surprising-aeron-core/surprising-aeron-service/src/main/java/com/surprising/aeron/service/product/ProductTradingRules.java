@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.product;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 
@@ -22,7 +23,7 @@ public interface ProductTradingRules {
 
     default void validateLifecycleSettlement(CoreInstrument instrument, SettleInstrumentCommand command) {
         requireInstrument(instrument);
-        if (command == null) throw new IllegalArgumentException("settlement command is required");
+        CoreGuards.rejectIf(command == null, "settlement command is required");
         if (instrument.maintenance().mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
                 && !instrument.administrativeSettlement(command)) {
             throw new CoreStateRejectedException("INVALID_COMMAND",
@@ -80,14 +81,14 @@ public interface ProductTradingRules {
     static final ProductTradingRules OPTION = new OptionTradingRules();
 
     public static ProductTradingRules forInstrument(CoreInstrument instrument) {
-        if (instrument == null) throw new IllegalArgumentException("settlement instrument is required");
+        CoreGuards.rejectIf(instrument == null, "settlement instrument is required");
         ProductTradingRules kernel = forProductLine(instrument.contractType().productLine());
         kernel.requireInstrument(instrument);
         return kernel;
     }
 
     public static ProductTradingRules forProductLine(ProductLine productLine) {
-        if (productLine == null) throw new IllegalArgumentException("product line is required");
+        CoreGuards.rejectIf(productLine == null, "product line is required");
         return switch (productLine) {
             case SPOT -> SPOT;
             case LINEAR_PERPETUAL -> LINEAR_PERPETUAL;
@@ -165,9 +166,7 @@ public interface ProductTradingRules {
     final class Perpetual extends AbstractFutures {
     public Perpetual(ContractType contractType) {
         super(contractType);
-        if (contractType != ContractType.LINEAR_PERPETUAL && contractType != ContractType.INVERSE_PERPETUAL) {
-            throw new IllegalArgumentException("perpetual contract type is required");
-        }
+        CoreGuards.rejectIf(contractType != ContractType.LINEAR_PERPETUAL && contractType != ContractType.INVERSE_PERPETUAL, "perpetual contract type is required");
     }
 
     @Override
@@ -188,9 +187,7 @@ public interface ProductTradingRules {
     final class Delivery extends AbstractFutures {
     public Delivery(ContractType contractType) {
         super(contractType);
-        if (contractType != ContractType.LINEAR_DELIVERY && contractType != ContractType.INVERSE_DELIVERY) {
-            throw new IllegalArgumentException("delivery contract type is required");
-        }
+        CoreGuards.rejectIf(contractType != ContractType.LINEAR_DELIVERY && contractType != ContractType.INVERSE_DELIVERY, "delivery contract type is required");
     }
 
     @Override

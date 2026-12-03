@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.liquidation;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.risk.RiskScanner;
@@ -28,9 +29,7 @@ public final class LiquidationIndexOps {
             bySymbol.put(liquidation.symbolId(), bySide);
         }
         Long current = bySide.get(liquidation.positionSide().ordinal());
-        if (current != null && current != liquidation.liquidationId()) {
-            throw new IllegalStateException("multiple active runtime liquidations for one position");
-        }
+        CoreGuards.rejectStateIf(current != null && current != liquidation.liquidationId(), "multiple active runtime liquidations for one position");
         bySide.put(liquidation.positionSide().ordinal(), liquidation.liquidationId());
     }
 

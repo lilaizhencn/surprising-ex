@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import exchange.core2.core.common.MatcherResult;
 import exchange.core2.core.common.cmd.CommandResultCode;
 import java.util.ArrayList;
@@ -58,9 +59,7 @@ public interface OrderMatchingResult {
 
         public Control(boolean accepted, String resultCode, List<OrderCancelResult> cancellations,
                        boolean matcherStateChanged, List<MatcherResult.MatcherEvent> matcherEvents) {
-            if (resultCode == null || resultCode.isBlank() || cancellations == null || matcherEvents == null) {
-                throw new IllegalArgumentException("invalid matching result");
-            }
+            CoreGuards.rejectIf(CoreGuards.isBlank(resultCode) || cancellations == null || matcherEvents == null, "invalid matching result");
             this.accepted = accepted;
             this.resultCode = resultCode;
             this.cancellations = immutable(cancellations);
@@ -89,9 +88,9 @@ public interface OrderMatchingResult {
         }
 
         public Control withCoreSequenceInPlace(long coreSequence) {
-            if (coreSequence <= 0) throw new IllegalArgumentException("coreSequence must be positive");
+            CoreGuards.rejectIf(coreSequence <= 0, "coreSequence must be positive");
             if (nativeCoreSequence == coreSequence) return this;
-            if (nativeCoreSequence != 0) throw new IllegalStateException("matching result sequence mismatch");
+            CoreGuards.rejectStateIf(nativeCoreSequence != 0, "matching result sequence mismatch");
             nativeCoreSequence = coreSequence;
             return this;
         }

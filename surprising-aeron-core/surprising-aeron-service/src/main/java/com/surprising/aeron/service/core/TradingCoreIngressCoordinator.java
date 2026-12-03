@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
@@ -47,8 +48,7 @@ final class TradingCoreIngressCoordinator {
                 case CANCEL_ORDER -> {
                     long orderId = decoded.cancelOrder().orderId();
                     var route = core.bizIndex.activeOrders().activeOrderRoute(orderId);
-                    if (route == null || route.userId() != user || route.instrumentId() == null
-                            || route.instrumentId().isBlank()) return rememberPipelineRoute(window, false);
+                    if (route == null || route.userId() != user || CoreGuards.isBlank(route.instrumentId())) return rememberPipelineRoute(window, false);
                     window.route(core.matchingAdapter.matcherShardId(route.instrumentId()),
                             core.accountBook.topology().accountLaneMask(user));
                     return rememberPipelineRoute(window, true);
@@ -72,8 +72,7 @@ final class TradingCoreIngressCoordinator {
                     int shard = -1;
                     for (var order : decoded.cancelOrderBatch().orders()) {
                         var route = core.bizIndex.activeOrders().activeOrderRoute(order.orderId());
-                        if (route == null || route.userId() != user || route.instrumentId() == null
-                                || route.instrumentId().isBlank()) return rememberPipelineRoute(window, false);
+                        if (route == null || route.userId() != user || CoreGuards.isBlank(route.instrumentId())) return rememberPipelineRoute(window, false);
                         int current = core.matchingAdapter.matcherShardId(route.instrumentId());
                         if (shard >= 0 && current != shard) return rememberPipelineRoute(window, false);
                         shard = current;
@@ -120,9 +119,7 @@ final class TradingCoreIngressCoordinator {
         }
 
         if (TradingCore.isMatchingCommand(message.header().messageType())) {
-            if (core.pendingMatching.size() >= core.pendingMatching.capacity()) {
-                throw new IllegalStateException("matcher dispatch window is exhausted after Cluster Log append");
-            }
+            CoreGuards.rejectStateIf(core.pendingMatching.size() >= core.pendingMatching.capacity(), "matcher dispatch window is exhausted after Cluster Log append");
             if (TradingCore.isOrderBatchCommand(message.header().messageType())) {
                 return core.batches.beginOrderBatchMatching(message, clusterTimestamp, clusterPosition,
                         sourceKey, fingerprint);
@@ -309,9 +306,7 @@ final class TradingCoreIngressCoordinator {
     }
 
     private boolean deferFinalizationRejection(CoreResultCode code) {
-        if (!core.directCommand.active()) {
-            throw new IllegalStateException("asynchronous finalization has no command context");
-        }
+        CoreGuards.rejectStateIf(!core.directCommand.active(), "asynchronous finalization has no command context");
         core.directCommand.result(ResponseStatus.REJECTED, code);
         return true;
     }
@@ -382,7 +377,7 @@ final class TradingCoreIngressCoordinator {
     }
 
     private long directInitialLaneMask(long userId) {
-        if (userId <= 0) throw new IllegalArgumentException("direct settlement user is required");
+        CoreGuards.rejectIf(userId <= 0, "direct settlement user is required");
         return core.accountBook.topology().accountLaneMask(userId);
     }
 }

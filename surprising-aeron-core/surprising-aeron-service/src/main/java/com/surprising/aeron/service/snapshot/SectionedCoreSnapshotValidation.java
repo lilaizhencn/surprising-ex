@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.aeron.protocol.ProtocolException;
@@ -69,7 +70,7 @@ final class SectionedCoreSnapshotValidation {
     }
 
     static long accountLaneDigest(List<AccountLaneSnapshot> lanes) {
-        if (lanes == null) throw new IllegalArgumentException("account lanes are required");
+        CoreGuards.rejectIf(lanes == null, "account lanes are required");
         long hash = 0xcbf29ce484222325L;
         for (AccountLaneSnapshot lane : lanes) {
             hash = mix(hash, lane.laneId());

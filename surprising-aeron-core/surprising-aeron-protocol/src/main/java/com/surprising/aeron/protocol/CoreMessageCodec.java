@@ -20,15 +20,13 @@ public final class CoreMessageCodec {
     public static int encodedLength(CoreMessage message) {
         Objects.requireNonNull(message, "message");
         int payloadLength = message.payloadLength();
-        if (payloadLength > MAX_PAYLOAD_LENGTH) throw new IllegalArgumentException("message payload is too large");
+        CoreGuards.rejectIf(payloadLength > MAX_PAYLOAD_LENGTH, "message payload is too large");
         return headerLength(message.header()) + payloadLength;
     }
 
     public static int encode(CoreMessage message, byte[] destination) {
         int encodedLength = encodedLength(message);
-        if (destination == null || destination.length < encodedLength) {
-            throw new IllegalArgumentException("destination is smaller than encoded message");
-        }
+        CoreGuards.rejectIf(destination == null || destination.length < encodedLength, "destination is smaller than encoded message");
         CoreMessageHeader header = message.header();
         encodeHeader(destination, header, message.payloadLength());
         message.copyPayloadTo(destination, headerLength(message.header()));
@@ -54,9 +52,7 @@ public final class CoreMessageCodec {
         Objects.requireNonNull(header, "header");
         int payloadLength = CoreProtocol.responsePayloadLength(response);
         int encodedLength = Math.addExact(CoreProtocol.HEADER_LENGTH, payloadLength);
-        if (payloadLength > MAX_PAYLOAD_LENGTH || destination == null || destination.length < encodedLength) {
-            throw new IllegalArgumentException("destination is smaller than encoded response");
-        }
+        CoreGuards.rejectIf(payloadLength > MAX_PAYLOAD_LENGTH || destination == null || destination.length < encodedLength, "destination is smaller than encoded response");
         encodeHeader(destination, header, payloadLength);
         CoreProtocol.encodeResponsePayload(response, committedCoreSequence, destination, CoreProtocol.HEADER_LENGTH);
         return encodedLength;

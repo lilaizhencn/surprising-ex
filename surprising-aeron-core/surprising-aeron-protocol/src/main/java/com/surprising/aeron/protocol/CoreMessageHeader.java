@@ -50,14 +50,12 @@ public final class CoreMessageHeader {
     void assign(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
             CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis,
             long correlationId) {
-        if (schemaVersion <= 0) throw new IllegalArgumentException("schemaVersion must be positive");
+        CoreGuards.rejectIf(schemaVersion <= 0, "schemaVersion must be positive");
         Objects.requireNonNull(messageType, "messageType");
         Objects.requireNonNull(productLine, "productLine");
         Objects.requireNonNull(source, "source");
-        if (sourceSequence < 0) throw new IllegalArgumentException("sourceSequence must not be negative");
-        if (submittedAtEpochMillis < 0) {
-            throw new IllegalArgumentException("submittedAtEpochMillis must not be negative");
-        }
+        CoreGuards.rejectIf(sourceSequence < 0, "sourceSequence must not be negative");
+        CoreGuards.rejectIf(submittedAtEpochMillis < 0, "submittedAtEpochMillis must not be negative");
         this.schemaVersion = schemaVersion;
         this.messageType = messageType;
         this.commandIdMsb = commandIdMsb;
@@ -123,8 +121,7 @@ public final class CoreMessageHeader {
             long userId,
             long submittedAtEpochMillis,
             long correlationId) {
-        if (messageType.kind() != WireMessageKind.COMMAND)
-            throw new IllegalArgumentException("not a command type: " + messageType);
+        CoreGuards.rejectIf(messageType.kind() != WireMessageKind.COMMAND, "not a command type: " + messageType);
         return new CoreMessageHeader(CoreProtocol.SCHEMA_VERSION, messageType, commandIdMsb, commandIdLsb, productLine,
                 source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
@@ -151,8 +148,7 @@ public final class CoreMessageHeader {
             long userId,
             long submittedAtEpochMillis,
             long correlationId) {
-        if (messageType.kind() != WireMessageKind.QUERY)
-            throw new IllegalArgumentException("not a query type: " + messageType);
+        CoreGuards.rejectIf(messageType.kind() != WireMessageKind.QUERY, "not a query type: " + messageType);
         return new CoreMessageHeader(CoreProtocol.SCHEMA_VERSION, messageType, queryIdMsb, queryIdLsb, productLine, source,
                 sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
@@ -170,8 +166,7 @@ public final class CoreMessageHeader {
     }
 
     public CoreMessageHeader response(CoreMessageType responseType) {
-        if (responseType.kind() != WireMessageKind.RESPONSE)
-            throw new IllegalArgumentException("not a response type: " + responseType);
+        CoreGuards.rejectIf(responseType.kind() != WireMessageKind.RESPONSE, "not a response type: " + responseType);
         return new CoreMessageHeader(schemaVersion, responseType, commandIdMsb, commandIdLsb, productLine, source, sourceId,
                 sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }

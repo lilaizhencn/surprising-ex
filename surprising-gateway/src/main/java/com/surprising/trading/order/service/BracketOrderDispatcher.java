@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import java.util.Objects;
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
 
@@ -135,7 +136,7 @@ public class BracketOrderDispatcher {
     }
 
     private static String boundedId(String prefix, String clientOrderId, long suffix) {
-        String base = clientOrderId == null ? "" : clientOrderId;
+        String base = Objects.requireNonNullElse(clientOrderId, "");
         String tail = "-" + suffix;
         int maxBaseLength = 64 - prefix.length() - tail.length();
         if (base.length() > maxBaseLength) {

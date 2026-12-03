@@ -1,6 +1,7 @@
 package com.surprising.aeron.protocol;
 
 
+import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 /** Public values are immutable; decoder slots belong to one active command. */
 public final class AmendOrderCommand {
@@ -53,11 +54,11 @@ public final class AmendOrderCommand {
     }
 
     void decodeInto(long originalOrderId, long replacementOrderId, String newClientOrderId, long rawPriceTicks, long rawQuantitySteps, CoreTimeInForce timeInForce, byte rawPostOnly) {
-        if (!commandSlot) throw new IllegalStateException("cannot decode into an immutable amend command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot decode into an immutable amend command");
         assign(originalOrderId, replacementOrderId, newClientOrderId, rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly);
     }
     public void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("cannot clear an immutable amend command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable amend command");
         originalOrderId = replacementOrderId = rawPriceTicks = rawQuantitySteps = 0;
         newClientOrderId = null;
         timeInForce = null;
@@ -70,8 +71,8 @@ public final class AmendOrderCommand {
             Long quantitySteps,
             CoreTimeInForce timeInForce,
             Boolean postOnly) {
-        this(originalOrderId, replacementOrderId, newClientOrderId, priceTicks == null ? UNCHANGED_PRICE : priceTicks,
-                quantitySteps == null ? UNCHANGED_QUANTITY : quantitySteps,
+        this(originalOrderId, replacementOrderId, newClientOrderId, Objects.requireNonNullElse(priceTicks, UNCHANGED_PRICE),
+                Objects.requireNonNullElse(quantitySteps, UNCHANGED_QUANTITY),
                 timeInForce,
                 postOnly == null ? UNCHANGED_POST_ONLY : (byte) (postOnly ? 1 : 0));
     }

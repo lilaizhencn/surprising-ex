@@ -23,8 +23,8 @@ public record RegisterInstrumentCommand(String instrumentId, String baseAsset, S
         CoreOrderProtection orderProtection) {
     public RegisterInstrumentCommand {
         com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
-        if (baseAsset == null || baseAsset.isBlank() || quoteAsset == null || quoteAsset.isBlank()
-                || settleAsset == null || settleAsset.isBlank() || notionalMultiplierUnits <= 0
+        if (CoreGuards.isBlank(baseAsset) || CoreGuards.isBlank(quoteAsset)
+                || CoreGuards.isBlank(settleAsset) || notionalMultiplierUnits <= 0
                 || Math.absExact(makerFeeRatePpm) > 1_000_000 || Math.absExact(takerFeeRatePpm) > 1_000_000
                 || instrumentStatusCode < 0 || instrumentStatusCode > 5
                 || supportedOrderTypeMask <= 0 || (supportedOrderTypeMask & ~0b11) != 0

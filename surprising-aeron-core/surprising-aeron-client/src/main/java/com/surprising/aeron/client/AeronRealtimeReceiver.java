@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.aeron.protocol.RealtimeFrameCodec;
 import io.aeron.Aeron;
@@ -56,8 +57,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                         if (!running || recoveryRequired) return;
                         RealtimeFrame frame;
                         try {
-                            if (length > RealtimeFrameCodec.MAX_FRAME_BYTES)
-                                throw new IllegalArgumentException("oversized realtime message");
+                            CoreGuards.rejectIf(length > RealtimeFrameCodec.MAX_FRAME_BYTES, "oversized realtime message");
                             ByteBuffer bytes = buffer.byteBuffer() != null
                                     ? buffer.byteBuffer().duplicate() : ByteBuffer.wrap(buffer.byteArray());
                             int start = Math.addExact(buffer.wrapAdjustment(), offset);
@@ -160,7 +160,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
             try { aeron.close(); }
             catch (RuntimeException failure) { closeFailure = failure; }
         }
-        if (Thread.currentThread() == worker) throw new IllegalStateException("receiver cannot join its own worker");
+        CoreGuards.rejectStateIf(Thread.currentThread() == worker, "receiver cannot join its own worker");
         boolean interrupted = false;
         long deadline = System.nanoTime() + 5_000_000_000L;
         while (worker.isAlive() && System.nanoTime() < deadline) {

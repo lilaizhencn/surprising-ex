@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.command;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMaintenanceCodec;
@@ -178,7 +179,7 @@ public final class DirectCommandDispatcher
 
     private void executeUpsertFeePolicy(CoreMessage message) {
         var command = TradingCommandCodec.decodeUpsertFeePolicy(message.payloadUnsafe());
-        if (pendingFeePolicy != null) throw new IllegalStateException("fee policy command is still pending");
+        CoreGuards.rejectStateIf(pendingFeePolicy != null, "fee policy command is still pending");
         pendingFeePolicy = command;
         try { owner.accountBook().dispatchControlLanes(1L, this); }
         catch (RuntimeException | Error failure) { pendingFeePolicy = null; throw failure; }
@@ -208,8 +209,7 @@ public final class DirectCommandDispatcher
 
     @Override
     public Object apply(int laneId) {
-        if (laneId != 0 || pendingFeePolicy == null)
-            throw new IllegalStateException("fee policy reached the wrong configuration Lane");
+        CoreGuards.rejectStateIf(laneId != 0 || pendingFeePolicy == null, "fee policy reached the wrong configuration Lane");
         owner.accountBook().upsertFeePolicy(pendingFeePolicy);
         return null;
     }

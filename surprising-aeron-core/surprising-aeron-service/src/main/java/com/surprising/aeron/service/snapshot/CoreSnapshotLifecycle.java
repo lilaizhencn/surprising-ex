@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 
 import com.surprising.aeron.model.CoreOrderState;
@@ -66,7 +67,7 @@ public final class CoreSnapshotLifecycle {
         if (!owner.activated()) owner.activate();
         owner.assertOwner();
         owner.assertHealthy();
-        if (snapshotId <= 0 || deadlineNanos <= 0) throw new IllegalArgumentException("invalid snapshot fence");
+        CoreGuards.rejectIf(snapshotId <= 0 || deadlineNanos <= 0, "invalid snapshot fence");
         if (owner.directCommand.active() || owner.commits.controlPending(owner.pendingMatching().firstSequence()))
             throw new TradingCore.SnapshotNotReadyException();
         if (snapshotFence != null) {
@@ -85,7 +86,7 @@ public final class CoreSnapshotLifecycle {
         owner.assertOwner();
         owner.assertHealthy();
         SnapshotFence fence = snapshotFence;
-        if (fence == null) throw new IllegalStateException("snapshot fence is not active");
+        CoreGuards.rejectStateIf(fence == null, "snapshot fence is not active");
         if (Thread.currentThread().isInterrupted()) {
             releaseSnapshotFence();
             throw new IllegalStateException("snapshot fence interrupted");
@@ -109,9 +110,7 @@ public final class CoreSnapshotLifecycle {
                 if (owner.commits.completeMatching(sequence, result, clusterTimestamp, clusterPosition) == null) return null;
                 owner.matchingProgress.drainMatchingCompletions();
             }
-            if (owner.pendingMatching().inFlight() != 0) {
-                throw new IllegalStateException("snapshot fence contains unfinished lane or matcher work");
-            }
+            CoreGuards.rejectStateIf(owner.pendingMatching().inFlight() != 0, "snapshot fence contains unfinished lane or matcher work");
             if (owner.snapshotHasPendingCommands()
                     || owner.commits.publication.deferred() || owner.commits.publication.dirty()) {
                 throw new IllegalStateException("snapshot fence contains unfinished commands or patch work");
@@ -143,9 +142,7 @@ public final class CoreSnapshotLifecycle {
                 }
                 if (!fence.matcherSnapshot.isDone()) return null;
                 OrderBookSnapshot matcherSnapshot = fence.matcherSnapshot.getNow(null);
-                if (matcherSnapshot == null || owner.appliedCommandCount() != fence.coreSequence || !owner.pendingMatching().isEmpty()) {
-                    throw new IllegalStateException("snapshot fence state changed during capture");
-                }
+                CoreGuards.rejectStateIf(matcherSnapshot == null || owner.appliedCommandCount() != fence.coreSequence || !owner.pendingMatching().isEmpty(), "snapshot fence state changed during capture");
                 CoreSnapshotImage image = SectionedCoreSnapshotWriter.capture(owner, matcherSnapshot, fence.snapshotId,
                         fence.coreSequence, clusterTimestamp, clusterPosition, fence.snapshotState,
                         fence.feePolicies, fence.pendingTransfers, fence.businessStateHash);

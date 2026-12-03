@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.query;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
@@ -156,7 +157,7 @@ public final class CoreQueryService {
     public CoreResponse beginPreflightQuery(CoreMessage message, long timestamp) {
         var command = TradingCommandCodec.decodePlaceOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), null);
         long userId = message.header().userId();
-        if (userId <= 0) throw new IllegalArgumentException("preflight user is required");
+        CoreGuards.rejectIf(userId <= 0, "preflight user is required");
         owner.requireOrderIdentityAvailable(userId, command);
         if (owner.orderIdInUse(command.orderId())) throw new com.surprising.aeron.exception.CoreStateRejectedException(
                 "DUPLICATE_ORDER_ID", "orderId already exists");
@@ -191,8 +192,7 @@ public final class CoreQueryService {
                 ? TradingCommandCodec.decodeOrderStateQuery(message.payloadUnsafe()) : 0;
         String clientName = type == CoreMessageType.CLIENT_ORDER_STATE_QUERY
                 ? CoreStateQueryCodec.decodeClientOrderStateQuery(message.payloadUnsafe()) : null;
-        if (type == CoreMessageType.CLIENT_ORDER_STATE_QUERY && userId <= 0)
-            throw new IllegalArgumentException("userId must be positive");
+        CoreGuards.rejectIf(type == CoreMessageType.CLIENT_ORDER_STATE_QUERY && userId <= 0, "userId must be positive");
         com.surprising.aeron.support.collection.ImmutableLongArrayList openOrderIds = null;
         if (type == CoreMessageType.USER_OPEN_ORDERS_QUERY) {
             var pageQuery = CoreStateQueryCodec.decodeOpenOrdersQuery(message.payloadUnsafe());
@@ -210,7 +210,7 @@ public final class CoreQueryService {
             for (int index = 0; index < openOrderIds.size(); index++) {
                 long selected = openOrderIds.valueAt(index);
                 var route = owner.activeOrderIndex().activeOrderRoute(selected);
-                if (route == null) throw new IllegalStateException("active order query route is missing");
+                CoreGuards.rejectStateIf(route == null, "active order query route is missing");
                 laneMask |= owner.accountBook().topology().accountLaneMask(route.userId());
             }
         } else if (orderQuery) {
@@ -276,7 +276,7 @@ public final class CoreQueryService {
             long selected = ids instanceof com.surprising.aeron.support.collection.ImmutableLongArrayList primitive
                     ? primitive.valueAt(index) : ids.get(index);
             var route = owner.algoOrderIndex().value(selected);
-            if (route == null) throw new IllegalStateException("algo query route is missing");
+            CoreGuards.rejectStateIf(route == null, "algo query route is missing");
             selectedIds[index] = selected; users[index] = route.userId();
             laneMask |= owner.accountBook().topology().accountLaneMask(route.userId());
         }
@@ -367,9 +367,7 @@ public final class CoreQueryService {
     }
 
     public CoreResponse beginBookQuery(CoreMessage message) {
-        if (message.payloadLength() == 0) {
-            throw new IllegalArgumentException("single-instrumentId book query payload is required");
-        }
+        CoreGuards.rejectIf(message.payloadLength() == 0, "single-instrumentId book query payload is required");
         var query = CoreStateQueryCodec.decodeOrderBookQuery(message.payloadUnsafe());
         var result = new CompletableFuture<QueryResult>();
         registerQuery(message, result);
@@ -418,8 +416,7 @@ public final class CoreQueryService {
     }
 
     private void registerQuery(CoreMessage message, CompletableFuture<QueryResult> query) {
-        if (pendingQueries.putIfAbsent(message.header().commandId(), query) != null)
-            throw new IllegalArgumentException("query is already pending");
+        CoreGuards.rejectIf(pendingQueries.putIfAbsent(message.header().commandId(), query) != null, "query is already pending");
     }
 
     public boolean hasPendingQueries() { return !pendingQueries.isEmpty(); }
@@ -523,7 +520,7 @@ public final class CoreQueryService {
             for (String instrumentId : snapshot.symbols()) grouped.put(instrumentId, new ArrayList<>());
             for (com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView level : snapshot.levels()) {
                 List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels = grouped.get(level.instrumentId());
-                if (levels == null) throw new IllegalStateException("bootstrap level references unknown instrumentId");
+                CoreGuards.rejectStateIf(levels == null, "bootstrap level references unknown instrumentId");
                 levels.add(level);
             }
             grouped.replaceAll((instrumentId, levels) -> List.copyOf(levels));

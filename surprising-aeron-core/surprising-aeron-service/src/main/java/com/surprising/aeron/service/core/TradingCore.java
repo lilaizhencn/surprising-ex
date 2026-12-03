@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.PlaceOrderCheckEvent;
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
@@ -368,20 +369,16 @@ public final class TradingCore implements AutoCloseable {
     public CoreResponse apply(CoreMessage message, long clusterTimestamp, long clusterPosition) {
         if (!activated()) activate();
         assertOwner();
-        if (directCommand.active()) throw new IllegalStateException("asynchronous control command is still active");
+        CoreGuards.rejectStateIf(directCommand.active(), "asynchronous control command is still active");
         state.orderCheckPreviousClusterTimestamp = state.currentClusterTimestamp;
         state.orderCheckPreviousClusterPosition = state.currentClusterPosition;
         state.currentClusterTimestamp = clusterTimestamp;
         state.currentClusterPosition = clusterPosition;
         assertHealthy();
-        if (snapshots.inFlightMatcherSnapshot().get() != null || snapshots.snapshotFence() != null) {
-            throw new IllegalStateException("snapshot fence is active");
-        }
+        CoreGuards.rejectStateIf(snapshots.inFlightMatcherSnapshot().get() != null || snapshots.snapshotFence() != null, "snapshot fence is active");
         if (!pendingMatching.isEmpty() && !isCommitCursorSafeWhileMatching(message)) {
             long userId = message.header().userId();
-            if (userId <= 0 || pendingMatching.hasUser(userId)) {
-                throw new IllegalStateException("command or query crossed its account-lane matching cursor");
-            }
+            CoreGuards.rejectStateIf(userId <= 0 || pendingMatching.hasUser(userId), "command or query crossed its account-lane matching cursor");
         }
         if (message.header().productLine() != productLine) return rejected(CoreResultCode.PRODUCT_LINE_MISMATCH);
         if (message.header().kind() == WireMessageKind.QUERY && requiresOwnerLaneAccessForPreparation(message)
@@ -490,9 +487,7 @@ public final class TradingCore implements AutoCloseable {
     }
 
     public void activateFactContext(CoreMessage command, CommandFingerprint fingerprint) {
-        if (command == null || fingerprint == null) {
-            throw new IllegalArgumentException("complete commit context is required before mutation");
-        }
+        CoreGuards.rejectIf(command == null || fingerprint == null, "complete commit context is required before mutation");
         commits.publication.assertHealthy();
         state.factContextActive = true;
     }
@@ -589,7 +584,7 @@ public final class TradingCore implements AutoCloseable {
     public void restoreAccountLaneSnapshots(
             List<com.surprising.aeron.service.snapshot.state.AccountLaneSnapshot> snapshots,
             long fenceSequence) {
-        if (state.activated) throw new IllegalStateException("account lanes must restore before activation");
+        CoreGuards.rejectStateIf(state.activated, "account lanes must restore before activation");
         accountBook.restoreAccountLaneSnapshots(snapshots, fenceSequence, snapshotTradingState());
     }
 
@@ -602,7 +597,7 @@ public final class TradingCore implements AutoCloseable {
 
     public void activate(TradingCpuAffinity affinity) {
         if (state.activated) return;
-        if (state.closed) throw new IllegalStateException("cannot activate closed core state");
+        CoreGuards.rejectStateIf(state.closed, "cannot activate closed core state");
         affinity.validateConfiguration(laneTopology());
         try {
             matcherPipeline.start(matchingAdapter::activateShard, affinity);
@@ -719,9 +714,7 @@ public final class TradingCore implements AutoCloseable {
         if (acquired) {
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                if (System.nanoTime() - deadline >= 0) {
-                    throw new IllegalStateException("timed out waiting for owner lane access in " + operation);
-                }
+                CoreGuards.rejectStateIf(System.nanoTime() - deadline >= 0, "timed out waiting for owner lane access in " + operation);
                 Thread.onSpinWait();
             }
         }
@@ -799,9 +792,7 @@ public final class TradingCore implements AutoCloseable {
 
     void bindOwner() {
         Thread current = Thread.currentThread();
-        if (owner != null && owner != current) {
-            throw new IllegalStateException("trading runtime is bound to another thread");
-        }
+        CoreGuards.rejectStateIf(owner != null && owner != current, "trading runtime is bound to another thread");
         owner = current;
         accountBook.bindOwner();
         identities.assertOwner();
@@ -837,7 +828,7 @@ public final class TradingCore implements AutoCloseable {
 
     public ReplaceOrderCheck requireMatchingOrderCheck(OrderCommand pending) {
         ReplaceOrderCheck orderCheck = pending.matchingOrderCheck();
-        if (orderCheck == null) throw new IllegalStateException("replace admission is missing");
+        CoreGuards.rejectStateIf(orderCheck == null, "replace admission is missing");
         return orderCheck;
     }
 
@@ -872,9 +863,7 @@ public final class TradingCore implements AutoCloseable {
     }
 
     public void restoreMatchingCommitContext(OrderCommand pending) {
-        if (commits.publication.deferred() || state.factContextActive) {
-            throw new IllegalStateException("another owner commit context is active");
-        }
+        CoreGuards.rejectStateIf(commits.publication.deferred() || state.factContextActive, "another owner commit context is active");
         OrderCommand context = pending;
         activateFactContext(pending.command(), pending.fingerprint());
         commits.publication.restore(context.commitSnapshotDirty());
@@ -908,8 +897,7 @@ public final class TradingCore implements AutoCloseable {
     public void queueTriggerMatching(com.surprising.aeron.model.CoreTriggerOrderState trigger,
                                       long triggerSequence, long triggeredPriceTicks,
                                       long triggeredAtEpochMillis, UUID parentCommandId, Order childOrder) {
-        if (childOrder == null || childOrder.userId() != trigger.userId())
-            throw new IllegalStateException("trigger child admission receipt is missing");
+        CoreGuards.rejectStateIf(childOrder == null || childOrder.userId() != trigger.userId(), "trigger child admission receipt is missing");
         long parentMsb = parentCommandId == null ? 0L : parentCommandId.getMostSignificantBits();
         long parentLsb = parentCommandId == null ? 0L : parentCommandId.getLeastSignificantBits();
         long commandIdMsb = parentMsb ^ 0x545249474745524cL;

@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.replay;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 
 import com.surprising.aeron.client.RealtimeOutbox;
@@ -67,8 +68,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
         balanceFlow = null;
         fundingResult = null;
         CoreMessage command = CoreMessageCodec.decode(bytes);
-        if (command.header().productLine() != state.productLine())
-            throw new IllegalArgumentException("cross-product replay message");
+        CoreGuards.rejectIf(command.header().productLine() != state.productLine(), "cross-product replay message");
         if (command.header().kind() == WireMessageKind.QUERY) return List.of();
         var balanceTarget = balanceFlowTarget(command);
         var beforeBalance = balanceTarget == null ? null : balanceUnits(balanceTarget.userId(), balanceTarget.asset());
@@ -96,20 +96,17 @@ public final class CommittedTradeReplay implements AutoCloseable {
                     java.util.concurrent.locks.LockSupport.parkNanos(idleNanos);
                     idleNanos = Math.min(idleNanos * 2, 100_000L);
                 } else idleNanos = 1_000L;
-                if (System.nanoTime() > deadline)
-                    throw new IllegalStateException("committed replay matching timed out");
+                CoreGuards.rejectStateIf(System.nanoTime() > deadline, "committed replay matching timed out");
             }
             state.assertClusterCallbackComplete();
             if (command.header().userId() > 0 && !isRepeatOfFinishedCommand(response)) {
                 var retained = response != null && response.resultCode() == CoreResultCode.IDEMPOTENCY_CONFLICT
                         ? null : state.commandResultLog().get(command.header().commandId());
-                if (retained == null && response == null)
-                    throw new IllegalStateException("committed replay has no command result");
+                CoreGuards.rejectStateIf(retained == null && response == null, "committed replay has no command result");
                 var status = retained == null ? response.commandStatus() : retained.status();
                 var code = retained == null ? response.resultCode() : retained.resultCode();
                 long applied = retained == null ? response.appliedCommandCount() : retained.appliedCommandCount();
-                if (code == CoreResultCode.MATCHING_PENDING)
-                    throw new IllegalStateException("committed replay did not finish the trading command");
+                CoreGuards.rejectStateIf(code == CoreResultCode.MATCHING_PENDING, "committed replay did not finish the trading command");
                 String clientOrderId = null, instrumentId = null;
                 if (command.header().messageType() == CoreMessageType.PLACE_ORDER && code != CoreResultCode.IDEMPOTENCY_CONFLICT) {
                     try {
@@ -132,10 +129,10 @@ public final class CommittedTradeReplay implements AutoCloseable {
                     var items = new ArrayList<CancelBatchItem>(requested.size());
                     if (status == ResponseStatus.APPLIED && !requested.isEmpty()) {
                         var result = TradingOrderBatchCodec.decodeResult(retained == null ? response.data() : retained.responseData());
-                        if (result.items().size() != requested.size()) throw new IllegalStateException("incomplete committed cancel batch");
+                        CoreGuards.rejectStateIf(result.items().size() != requested.size(), "incomplete committed cancel batch");
                         for (var item : result.items()) {
                             long orderId = requested.get(item.index()).orderId();
-                            if (item.orderId() != orderId) throw new IllegalStateException("committed cancel batch identity mismatch");
+                            CoreGuards.rejectStateIf(item.orderId() != orderId, "committed cancel batch identity mismatch");
                             items.add(new CancelBatchItem(item.index(), orderId, item.status() == ResponseStatus.APPLIED, item.resultCode().name()));
                         }
                     } else {
@@ -158,8 +155,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                             logPosition, timestamp, balanceTarget.transfer());
             }
             if (fundingResult != null) {
-                if (response.commandStatus() != ResponseStatus.APPLIED)
-                    throw new IllegalStateException("funding payments without an applied committed command");
+                CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "funding payments without an applied committed command");
                 fundingPage = new CommittedFundingPage(state.productLine(), logPosition, timestamp,
                         TradingCommandCodec.decodeApplyFunding(command.payloadUnsafe()), fundingResult.progress(),
                         response.resultCode().name(), fundingResult.payments());
@@ -203,7 +199,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
             if (accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess()) {
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                    if (System.nanoTime() >= deadline) throw new IllegalStateException("fee baseline read timed out");
+                    CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "fee baseline read timed out");
                     java.util.concurrent.locks.LockSupport.parkNanos(1000L);
                 }
                 acquired = true;
@@ -232,7 +228,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
         var result = new ArrayList<CoreTradeFeeObservation>();
         for (var order : latest.values()) {
             var instrument = state.accountBook().instrument(order.instrumentId());
-            if (instrument == null) throw new IllegalStateException("committed fee instrument missing");
+            CoreGuards.rejectStateIf(instrument == null, "committed fee instrument missing");
             result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrumentId(),
                     (state.productLine() == ProductLine.SPOT ? instrument.quoteAsset() : instrument.settleAsset()), order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
         }
@@ -311,7 +307,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
     public void forEachRetainedAlgo(java.util.function.Consumer<CoreAlgoOrderView> consumer) {
         state.algoOrderIndex().forEachRoute(route -> {
             var value = readAlgo(route.userId(), route.algoOrderId());
-            if (value == null) throw new IllegalStateException("retained algo route has no state");
+            CoreGuards.rejectStateIf(value == null, "retained algo route has no state");
             routeAlgoChildren(value);
             consumer.accept(value);
         });
@@ -320,7 +316,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
     private CoreAlgoOrderView readAlgo(long userId, long algoId) {
         var response = replayQuery(CoreMessageType.ALGO_ORDER_QUERY, userId,
                 CoreAlgoOrderCodec.encodeQuery(userId, algoId, "", 0, 1), state.currentClusterTimestamp(), 1);
-        if (response.status() != ResponseStatus.OK) throw new IllegalStateException("committed algo query failed");
+        CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "committed algo query failed");
         return CoreAlgoOrderCodec.decodeList(response.data()).stream().findFirst().orElse(null);
     }
 
@@ -371,7 +367,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
     }
 
     public List<CoreTriggerOrderStateView> retainedTriggersBefore(long before, int limit) {
-        if (before < 0 || limit < 1 || limit > 512) throw new IllegalArgumentException("invalid retained trigger page");
+        CoreGuards.rejectIf(before < 0 || limit < 1 || limit > 512, "invalid retained trigger page");
         long now = System.currentTimeMillis();
         return CoreTriggerOrderCodec.decodeList(replayQuery(CoreMessageType.TRIGGER_ORDER_QUERY, 0,
                 CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(0, "", before, limit)), now, 1).data());
@@ -394,12 +390,12 @@ public final class CommittedTradeReplay implements AutoCloseable {
                     CoreMaintenanceCodec.encodeQuery(new CoreMaintenanceCodec.Query(command.instrumentId(), cursor,
                             Math.min(32, command.maxUsers() - balances.size()))), timestamp, position).data());
             for (long user : page.userIds()) {
-                if (user <= cursor) throw new IllegalStateException("nonadvancing committed delivery user page");
+                CoreGuards.rejectStateIf(user <= cursor, "nonadvancing committed delivery user page");
                 balances.add(new BeforeDeliveryBalance(user, instrument.settleAsset(), deliveryBalance(user, instrument.settleAsset())));
                 cursor = user;
             }
             if (!page.hasMore()) break;
-            if (page.userIds().isEmpty()) throw new IllegalStateException("empty committed delivery user cursor");
+            CoreGuards.rejectStateIf(page.userIds().isEmpty(), "empty committed delivery user cursor");
         }
         return List.copyOf(balances);
     }
@@ -418,10 +414,9 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 }
                 acquired = true;
             }
-            if (accountBook.productLine() != state.productLine() || accountBook.user(user) == null)
-                throw new IllegalStateException("committed delivery account identity mismatch");
+            CoreGuards.rejectStateIf(accountBook.productLine() != state.productLine() || accountBook.user(user) == null, "committed delivery account identity mismatch");
             var balance = assetId == null ? null : accountBook.balance(user, assetId);
-            if (balance == null) throw new IllegalStateException("delivery position has no settlement balance");
+            CoreGuards.rejectStateIf(balance == null, "delivery position has no settlement balance");
             return Math.addExact(balance.availableUnits(), balance.lockedUnits());
         } finally {
             if (acquired) accountBook.releaseOwnerLaneAccess();
@@ -441,7 +436,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
             }
         }
-        if (response.status() != ResponseStatus.OK) throw new IllegalStateException("committed delivery read failed: " + response.resultCode());
+        CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "committed delivery read failed: " + response.resultCode());
         state.assertClusterCallbackComplete();
         return response;
     }

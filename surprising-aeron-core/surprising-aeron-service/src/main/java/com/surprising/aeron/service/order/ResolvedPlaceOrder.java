@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
@@ -59,7 +60,7 @@ public class ResolvedPlaceOrder {
                 || matchingPriceTicks <= 0 || reservationPriceTicks <= 0
                 || markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0
                 || (forwardPriceTicks > 0 && indexPriceTicks == 0)
-                || reservationKind == null || reservationAsset == null || reservationAsset.isBlank()
+                || reservationKind == null || CoreGuards.isBlank(reservationAsset)
                 || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
                 || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
                 || makerFeeRatePpm > takerFeeRatePpm) {

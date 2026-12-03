@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.trigger;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
@@ -40,9 +41,7 @@ public final class TriggerOrderOperations {
 
     public CoreTriggerOrderState prepareTriggerPlacement(long userId, CoreTriggerOrderStateView view, int symbolId,
                                                         long positionKey, boolean instrumentSettled) {
-        if (view == null || userId <= 0 || symbolId < 0 || positionKey < 0) {
-            throw new IllegalArgumentException("invalid prepared runtime trigger order update");
-        }
+        CoreGuards.rejectIf(view == null || userId <= 0 || symbolId < 0 || positionKey < 0, "invalid prepared runtime trigger order update");
         accountBook.assertOwner();
         if (view.userId() != userId || view.productLine() != accountBook.productLine()) {
             throw new CoreStateRejectedException("TRIGGER_ORDER_OWNER_MISMATCH", "trigger order owner mismatch");
@@ -185,7 +184,7 @@ public final class TriggerOrderOperations {
     }
 
     private CoreTriggerOrderState requireTriggerOrder(long triggerOrderId) {
-        if (triggerOrderId <= 0) throw new IllegalArgumentException("invalid runtime trigger order");
+        CoreGuards.rejectIf(triggerOrderId <= 0, "invalid runtime trigger order");
         accountBook.assertOwner();
         CoreTriggerOrderState current = accountBook.triggerOrder(triggerOrderId);
         if (current == null) throw new CoreStateRejectedException("TRIGGER_ORDER_NOT_FOUND", "trigger order not found");
@@ -193,6 +192,6 @@ public final class TriggerOrderOperations {
     }
 
     private static void requireTriggerInput(long userId, long triggerOrderId) {
-        if (userId <= 0 || triggerOrderId <= 0) throw new IllegalArgumentException("invalid runtime trigger order");
+        CoreGuards.rejectIf(userId <= 0 || triggerOrderId <= 0, "invalid runtime trigger order");
     }
 }

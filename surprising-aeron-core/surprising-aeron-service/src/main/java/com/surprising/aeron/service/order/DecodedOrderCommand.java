@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.order;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.AmendOrderBatchCommand;
 import com.surprising.aeron.protocol.AmendOrderCommand;
 import com.surprising.aeron.protocol.CancelOrderBatchCommand;
@@ -44,7 +45,7 @@ public final class DecodedOrderCommand {
     }
 
     public void decodeInto(CoreMessage message) {
-        if (!commandSlot) throw new IllegalStateException("decoded command is not a window slot");
+        CoreGuards.rejectStateIf(!commandSlot, "decoded command is not a window slot");
         clearCommandSlot();
         if (message.header().messageType() == com.surprising.aeron.protocol.CoreMessageType.PLACE_ORDER) {
             if (placeSlot == null) placeSlot = PlaceOrderCommand.commandSlot();
@@ -78,7 +79,7 @@ public final class DecodedOrderCommand {
     }
 
     public void clearCommandSlot() {
-        if (!commandSlot) throw new IllegalStateException("cannot clear an immutable decoded command");
+        CoreGuards.rejectStateIf(!commandSlot, "cannot clear an immutable decoded command");
         clearValues();
         routedSymbol = null;
         routedShard = 0;
@@ -98,7 +99,7 @@ public final class DecodedOrderCommand {
     private void bindValue(Object value) { this.value = value; }
 
     private <T> T required(Class<T> type) {
-        if (!type.isInstance(value)) throw new IllegalStateException("decoded matching command type mismatch");
+        CoreGuards.rejectStateIf(!type.isInstance(value), "decoded matching command type mismatch");
         return type.cast(value);
     }
 

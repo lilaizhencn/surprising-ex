@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.query;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
@@ -36,7 +37,7 @@ public final class RiskQueries {
 
     public static List<CoreRiskSnapshotView> userSnapshots(AccountBook accountBook,
             IdIndex identities, long userId, MarketInputs markets) {
-        if (userId <= 0 || markets == null) throw new IllegalArgumentException("risk query Lane inputs are required");
+        CoreGuards.rejectIf(userId <= 0 || markets == null, "risk query Lane inputs are required");
         ArrayList<CoreRiskSnapshotView> result = new ArrayList<>();
         if (accountBook.positionCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN)
             throw new QueryTooLargeException();
@@ -49,7 +50,7 @@ public final class RiskQueries {
             if (values.size() >= OperationalQueries.MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
             CoreInstrument instrument = markets.instrument(position.symbolId());
             MarkPrice mark = markets.mark(position.symbolId());
-            if (instrument == null || mark == null) throw new IllegalStateException("risk query source is missing");
+            CoreGuards.rejectStateIf(instrument == null || mark == null, "risk query source is missing");
             long quantity = position.signedQuantitySteps();
             long pnl = CoreContractMath.pnlUnits(instrument, quantity, position.entryPriceTicks(), mark.markPriceTicks());
             long maintenance = CoreContractMath.maintenanceMarginUnits(instrument, quantity,
@@ -95,10 +96,10 @@ public final class RiskQueries {
 
     public static CoreAdlCandidateView adlCandidate(AccountBook accountBook, IdIndex identities,
             long userId, long positionKey, String asset, MarketInputs markets) {
-        if (userId <= 0 || markets == null) throw new IllegalArgumentException("ADL query Lane inputs are required");
+        CoreGuards.rejectIf(userId <= 0 || markets == null, "ADL query Lane inputs are required");
         Position position = positionKey == 0 ? null : accountBook.position(positionKey);
         if (position == null) return null;
-        if (position.userId() != userId) throw new IllegalStateException("ADL query position route differs");
+        CoreGuards.rejectStateIf(position.userId() != userId, "ADL query position route differs");
         MarkPrice mark = markets.mark(position.symbolId());
         CoreInstrument instrument = markets.instrument(position.symbolId());
         if (position.signedQuantitySteps() == 0 || !identities.asset(position.assetId()).equals(asset)
@@ -171,7 +172,7 @@ public final class RiskQueries {
                 wallet = Math.subtractExact(wallet, reservation.reservedUnits());
             }
         }
-        if (wallet < 0) throw new IllegalStateException("isolated margin exceeds wallet balance");
+        CoreGuards.rejectStateIf(wallet < 0, "isolated margin exceeds wallet balance");
         return wallet;
     }
 

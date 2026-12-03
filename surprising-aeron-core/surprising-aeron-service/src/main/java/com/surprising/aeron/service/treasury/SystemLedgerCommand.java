@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.index.BizIndex;
@@ -17,8 +18,8 @@ public abstract class SystemLedgerCommand {
     public final boolean reusable() { return scopeClosed; }
 
     protected final void initializeLedgerCommand(AccountBook accountBook) {
-        if (!reusable()) throw new IllegalStateException("Ledger still owns this command scope");
-        if (!funds.isEmpty()) throw new IllegalStateException("Ledger funds receipt was not consumed");
+        CoreGuards.rejectStateIf(!reusable(), "Ledger still owns this command scope");
+        CoreGuards.rejectStateIf(!funds.isEmpty(), "Ledger funds receipt was not consumed");
         this.accountBook = accountBook;
         rejection = null;
         scopeCompleted = true;
@@ -60,7 +61,7 @@ public abstract class SystemLedgerCommand {
     }
 
     public final void commitScope() {
-        if (!scopeCompleted) throw new IllegalStateException("Ledger financial scope is incomplete");
+        CoreGuards.rejectStateIf(!scopeCompleted, "Ledger financial scope is incomplete");
         positionUndo.clear();
         accountBook.systemFunds().clearChangedKeys();
         scopeClosed = true;
@@ -68,7 +69,7 @@ public abstract class SystemLedgerCommand {
 
     public final void validateFunds(boolean externalAdjustment) {
         requireLedgerAccepted();
-        if (!scopeCompleted) throw new IllegalStateException("Ledger financial scope is incomplete");
+        CoreGuards.rejectStateIf(!scopeCompleted, "Ledger financial scope is incomplete");
         if (validated) return;
         try {
             accountBook.appendControlAccountFunds(funds);

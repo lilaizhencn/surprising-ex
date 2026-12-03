@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.account;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.risk.RiskMarginCalculator;
 
 import com.surprising.aeron.service.order.*;
@@ -68,7 +69,7 @@ public final class AccountExposureIndex {
         if (previousActive && nextActive) {
             var bySymbol = summariesByUser.get(order.userId());
             var aggregate = bySymbol == null ? null : bySymbol.get(order.symbolId());
-            if (aggregate == null) throw new IllegalStateException("admission order index is missing");
+            CoreGuards.rejectStateIf(aggregate == null, "admission order index is missing");
             aggregate.replaceQuantity(previousRemaining, order.remainingQuantitySteps(), order);
             return;
         }
@@ -83,7 +84,7 @@ public final class AccountExposureIndex {
                 && previous.marginMode() == replacement.marginMode() && previous.reduceOnly() == replacement.reduceOnly()) {
             var bySymbol = summariesByUser.get(previous.userId());
             var aggregate = bySymbol == null ? null : bySymbol.get(previous.symbolId());
-            if (aggregate == null) throw new IllegalStateException("admission order index is missing");
+            CoreGuards.rejectStateIf(aggregate == null, "admission order index is missing");
             aggregate.replaceQuantity(previous, replacement);
             return;
         }
@@ -97,7 +98,7 @@ public final class AccountExposureIndex {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(order.userId());
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(order.symbolId());
         if (aggregate == null) {
-            if (direction < 0) throw new IllegalStateException("admission order index is missing");
+            CoreGuards.rejectStateIf(direction < 0, "admission order index is missing");
             aggregate = emptyAggregates.pollLast();
             if (aggregate == null) aggregate = new OrderCheckAggregate();
             aggregate.update(order, direction, remainingQuantity);
@@ -136,9 +137,7 @@ public final class AccountExposureIndex {
 
     void removeActiveOrder(long userId, long orderId) {
         var orderIds = activeOrderIdsByUser.get(userId);
-        if (orderIds == null || !orderIds.remove(orderId)) {
-            throw new IllegalStateException("active order index is missing");
-        }
+        CoreGuards.rejectStateIf(orderIds == null || !orderIds.remove(orderId), "active order index is missing");
     }
 
     void addReservationId(long userId, long orderId) {
@@ -203,10 +202,10 @@ public final class AccountExposureIndex {
             CoreOrderSide side = grouping == null ? null : grouping.side();
             CorePositionSide positionSide = grouping == null ? null : grouping.positionSide();
             boolean reduce = grouping != null && grouping.reduceOnly();
-            if (grouping == null) throw new IllegalStateException("in-place admission grouping is missing");
+            CoreGuards.rejectStateIf(grouping == null, "in-place admission grouping is missing");
             long current = reduce ? reduceOnly(side) : pending(positionSide, side);
             long remaining = Math.subtractExact(current, previousRemaining);
-            if (remaining < 0) throw new IllegalStateException("admission order index underflow");
+            CoreGuards.rejectStateIf(remaining < 0, "admission order index underflow");
             long next = Math.addExact(remaining, nextRemaining);
             if (reduce) assignReduceOnly(side, next);
             else assignPending(positionSide, side, next);
@@ -219,9 +218,7 @@ public final class AccountExposureIndex {
             long nextQuantity = Math.addExact(currentQuantity, quantityDelta);
             int nextMargin = Math.addExact(marginMode(order.positionSide(), order.marginMode()), direction);
             int nextOrders = Math.addExact(orders, direction);
-            if (nextQuantity < 0 || nextMargin < 0 || nextOrders < 0) {
-                throw new IllegalStateException("admission order index underflow");
-            }
+            CoreGuards.rejectStateIf(nextQuantity < 0 || nextMargin < 0 || nextOrders < 0, "admission order index underflow");
             if (order.reduceOnly()) assignReduceOnly(order.side(), nextQuantity);
             else assignPending(order.positionSide(), order.side(), nextQuantity);
             assignMarginMode(order.positionSide(), order.marginMode(), nextMargin);

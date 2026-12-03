@@ -1,5 +1,6 @@
 package com.surprising.gateway.c2c.controller.advice;
 
+import java.util.Objects;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 
@@ -26,7 +27,7 @@ public final class C2cHttpErrors {
 
     public static ResponseEntity<Map<String, String>> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status).header("Cache-Control", "no-store")
-                .body(Map.of("code", code, "message", message == null ? "操作未完成" : message));
+                .body(Map.of("code", code, "message", Objects.requireNonNullElse(message, "操作未完成")));
     }
 
     private static Spec classify(RuntimeException failure) {

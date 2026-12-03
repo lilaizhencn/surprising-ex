@@ -97,7 +97,7 @@ public class C2cAdService {
     @Transactional
     public C2cAd moderate(UUID id,long revision,String action) {
         var ad=lockEditable(id,revision,"广告已变更或资金尚在确认中");
-        switch (action==null?"":action) {
+        switch (Objects.requireNonNullElse(action, "")) {
             case "PAUSE" -> ads.setStatus(id,"PAUSED");
             case "RESUME" -> { requirePublishable(ad);ads.setStatus(id,"ACTIVE"); }
             default -> throw new IllegalArgumentException("请选择暂停或恢复广告");

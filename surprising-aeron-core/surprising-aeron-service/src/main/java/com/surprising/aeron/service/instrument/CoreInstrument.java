@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.instrument;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
@@ -103,7 +104,7 @@ public final class CoreInstrument {
     }
 
     public void updateConfiguration(CoreInstrument updated) {
-        if (updated == null || instrumentIdValue != updated.instrumentIdValue) throw new IllegalArgumentException("instrument instrumentId mismatch");
+        CoreGuards.rejectIf(updated == null || instrumentIdValue != updated.instrumentIdValue, "instrument instrumentId mismatch");
         this.configuration = updated.configuration;
     }
     public ContractType contractType() { return configuration.contractType(); }
@@ -209,9 +210,7 @@ public final class CoreInstrument {
                 || (configuration.supportedTimeInForceMask() & ~0b1111) != 0) {
             throw new IllegalArgumentException("invalid instrument");
         }
-        if (configuration.contractType().isDelivery() && configuration.expiryEpochMillis() <= 0) {
-            throw new IllegalArgumentException("delivery instrument requires expiry time");
-        }
+        CoreGuards.rejectIf(configuration.contractType().isDelivery() && configuration.expiryEpochMillis() <= 0, "delivery instrument requires expiry time");
         if (configuration.contractType().isOption()) {
             if (configuration.expiryEpochMillis() <= 0 || configuration.optionType() == null
                     || configuration.strikePriceTicks() <= 0) {
@@ -269,8 +268,7 @@ public final class CoreInstrument {
             Objects.requireNonNull(contractType, "contractType");
             orderProtection = contractType == ContractType.SPOT ? null
                     : Objects.requireNonNull(orderProtection, "orderProtection");
-            if ((contractType == ContractType.SPOT) != (riskLimits == null))
-                throw new IllegalArgumentException("risk limits are required only for derivative instruments");
+            CoreGuards.rejectIf((contractType == ContractType.SPOT) != (riskLimits == null), "risk limits are required only for derivative instruments");
             if (riskLimits != null) riskLimits = riskLimits.forProduct(contractType.productLine());
             if (contractType != ContractType.SPOT) quantityStepUnits = 1;
             if (!contractType.isInverse()) {

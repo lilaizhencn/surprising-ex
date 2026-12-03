@@ -1,5 +1,6 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import java.util.Objects;
@@ -10,7 +11,7 @@ public enum CoreQueryClass {
 
     public static CoreQueryClass classify(CoreMessageType type) {
         Objects.requireNonNull(type, "type");
-        if (type.kind() != WireMessageKind.QUERY) throw new IllegalArgumentException("query message type is required");
+        CoreGuards.rejectIf(type.kind() != WireMessageKind.QUERY, "query message type is required");
         return switch (type) {
             case COMMAND_RESULT_QUERY, ORDER_PREFLIGHT_QUERY,
                     STATE_HASH_QUERY, BUSINESS_STATE_HASH_QUERY, USER_STATE_HASH_QUERY, ORDER_STATE_HASH_QUERY,

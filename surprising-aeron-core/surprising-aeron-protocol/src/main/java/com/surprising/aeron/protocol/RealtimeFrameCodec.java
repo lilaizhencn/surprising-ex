@@ -25,7 +25,7 @@ public final class RealtimeFrameCodec {
         String entityId = Long.toString(order.orderId());
         int symbolLength = CoreStateQueryCodec.utf8Length(order.instrumentId());
         int length = Math.addExact(64, Math.addExact(payloadLength, symbolLength + entityId.length()));
-        if (length > MAX_FRAME_BYTES) throw new IllegalArgumentException("realtime frame too large");
+        CoreGuards.rejectIf(length > MAX_FRAME_BYTES, "realtime frame too large");
         ByteBuffer output = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN);
         output.putInt(MAGIC).putInt(1).putInt(order.productLine().ordinal()).putInt(RealtimeFrame.Kind.ORDER.ordinal());
         output.putLong(order.userId()).putLong(sequence).putInt(ordinal).putLong(timestamp).putLong(snapshotId);
@@ -62,7 +62,7 @@ public final class RealtimeFrameCodec {
      */
     public static int encode(RealtimeFrame frame, ByteBuffer target) {
         int length = encodedLength(frame);
-        if (target == null || target.remaining() < length) throw new IllegalArgumentException("target buffer too small");
+        CoreGuards.rejectIf(target == null || target.remaining() < length, "target buffer too small");
         ByteOrder previousOrder = target.order();
         target.order(ByteOrder.LITTLE_ENDIAN);
         try {
@@ -85,9 +85,7 @@ public final class RealtimeFrameCodec {
         int symbolLength = CoreStateQueryCodec.utf8Length(symbolValue);
         int entityLength = CoreStateQueryCodec.utf8Length(entityId);
         int length = Math.addExact(64, Math.addExact(symbolLength, Math.addExact(entityLength, payload.length)));
-        if (symbolLength > 128 || entityLength > 256 || length > MAX_FRAME_BYTES) {
-            throw new IllegalArgumentException("realtime frame too large");
-        }
+        CoreGuards.rejectIf(symbolLength > 128 || entityLength > 256 || length > MAX_FRAME_BYTES, "realtime frame too large");
         return length;
     }
 
@@ -147,27 +145,25 @@ public final class RealtimeFrameCodec {
                 .putLong(marginRatioPpm).put(positionSideOrdinal).put(statusOrdinal).array();
     }
     public static RealtimeFrame decode(byte[] bytes) {
-        if (bytes == null) throw new IllegalArgumentException("invalid realtime frame size");
+        CoreGuards.rejectIf(bytes == null, "invalid realtime frame size");
         return decode(ByteBuffer.wrap(bytes));
     }
 
     public static RealtimeFrame decode(ByteBuffer bytes) {
-        if (bytes == null || bytes.remaining() < 64 || bytes.remaining() > MAX_FRAME_BYTES)
-            throw new IllegalArgumentException("invalid realtime frame size");
+        CoreGuards.rejectIf(bytes == null || bytes.remaining() < 64 || bytes.remaining() > MAX_FRAME_BYTES, "invalid realtime frame size");
         try {
             ByteBuffer b = bytes.slice().order(ByteOrder.LITTLE_ENDIAN);
-            if (b.getInt() != MAGIC) throw new IllegalArgumentException("realtime protocol mismatch");
+            CoreGuards.rejectIf(b.getInt() != MAGIC, "realtime protocol mismatch");
             int version = b.getInt();
-            if (version != 1) throw new IllegalArgumentException("realtime protocol mismatch");
+            CoreGuards.rejectIf(version != 1, "realtime protocol mismatch");
             int product = b.getInt(), kind = b.getInt();
-            if (product < 0 || product >= PRODUCTS.length || kind < 0 || kind >= KINDS.length)
-                throw new IllegalArgumentException("invalid realtime identity");
+            CoreGuards.rejectIf(product < 0 || product >= PRODUCTS.length || kind < 0 || kind >= KINDS.length, "invalid realtime identity");
             long user = b.getLong(), sequence = b.getLong(); int ordinal = b.getInt();
             long time = b.getLong(), snapshot = b.getLong();
             String instrumentId = text(b,128);
             String entity = text(b,256);
             byte[] payload = get(b, MAX_FRAME_BYTES);
-            if (b.hasRemaining()) throw new IllegalArgumentException("trailing realtime bytes");
+            CoreGuards.rejectIf(b.hasRemaining(), "trailing realtime bytes");
             return new RealtimeFrame(PRODUCTS[product], KINDS[kind], user,
                     sequence, ordinal, time, snapshot, instrumentId, entity, payload);
         } catch (java.nio.BufferUnderflowException e) {
@@ -192,7 +188,7 @@ public final class RealtimeFrameCodec {
     }
     private static int fieldLength(ByteBuffer b, int max) {
         int n = b.getInt();
-        if (n < 0 || n > max || n > b.remaining()) throw new IllegalArgumentException("invalid realtime field size");
+        CoreGuards.rejectIf(n < 0 || n > max || n > b.remaining(), "invalid realtime field size");
         return n;
     }
 }

@@ -218,7 +218,7 @@ public final class TradingCommandCodec {
         boolean reprice = buffer.hasRemaining();
         if (reprice) {
             requireRemaining(buffer, Integer.BYTES);
-            if (buffer.getInt() != 2) throw new IllegalArgumentException("unsupported leverage command version");
+            CoreGuards.rejectIf(buffer.getInt() != 2, "unsupported leverage command version");
         }
         UpdateLeverageCommand command = new UpdateLeverageCommand(instrumentId, marginMode, leveragePpm, reprice);
         requireConsumed(buffer);
@@ -237,8 +237,7 @@ public final class TradingCommandCodec {
     }
 
     public static void writePlaceOrder(ByteBuffer output, PlaceOrderCommand command) {
-        if (output.order() != ByteOrder.LITTLE_ENDIAN || output.remaining() < encodedPlaceOrderLength(command))
-            throw new IllegalArgumentException("place order output must have capacity and little-endian order");
+        CoreGuards.rejectIf(output.order() != ByteOrder.LITTLE_ENDIAN || output.remaining() < encodedPlaceOrderLength(command), "place order output must have capacity and little-endian order");
         output.putInt(PLACE_ORDER_VERSION).putLong(command.orderId());
         putCommandText(output, command.instrumentId(), false);
         output.putInt(command.side().wireCode()).putLong(command.limitPriceTicks()).putLong(command.quantitySteps())
@@ -273,9 +272,7 @@ public final class TradingCommandCodec {
 
     private static int commandTextLength(String value, boolean optional) {
         int length = value == null ? 0 : CoreStateQueryCodec.utf8Length(value);
-        if (length > MAX_TEXT_BYTES || !optional && length == 0) {
-            throw new IllegalArgumentException("invalid command text length");
-        }
+        CoreGuards.rejectIf(length > MAX_TEXT_BYTES || !optional && length == 0, "invalid command text length");
         return length;
     }
 
@@ -284,8 +281,7 @@ public final class TradingCommandCodec {
         output.putShort((short) 0);
         if (value != null) CoreStateQueryCodec.writeUtf8Bytes(output, value);
         int length = output.position() - start - Short.BYTES;
-        if (length > MAX_TEXT_BYTES || !optional && length == 0)
-            throw new IllegalArgumentException("invalid command text length");
+        CoreGuards.rejectIf(length > MAX_TEXT_BYTES || !optional && length == 0, "invalid command text length");
         output.putShort(start, (short) length);
     }
 
@@ -551,8 +547,7 @@ public final class TradingCommandCodec {
         boolean inverse = productLine == com.surprising.product.api.ProductLine.INVERSE_PERPETUAL
                 || productLine == com.surprising.product.api.ProductLine.INVERSE_DELIVERY;
         boolean expiring = productLine.isDeliveryProduct();
-        if (spot != (command.riskLimits() == null))
-            throw new IllegalArgumentException("risk limits are required only for derivative instruments");
+        CoreGuards.rejectIf(spot != (command.riskLimits() == null), "risk limits are required only for derivative instruments");
         CoreInstrumentRiskLimits risk = spot ? null : command.riskLimits().forProduct(productLine);
         CoreOrderProtection protection = spot ? null
                 : java.util.Objects.requireNonNull(command.orderProtection(), "orderProtection");
@@ -928,11 +923,9 @@ public final class TradingCommandCodec {
     private static String readOptionalText(ByteBuffer buffer) { return readTransferText(buffer, MAX_TEXT_BYTES, true); }
 
     private static byte[] transferText(String value, int maximumLength, boolean optional) {
-        if (value == null) throw new IllegalArgumentException("text is required");
+        CoreGuards.rejectIf(value == null, "text is required");
         byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
-        if ((!optional && encoded.length == 0) || encoded.length > maximumLength) {
-            throw new IllegalArgumentException("text length is invalid");
-        }
+        CoreGuards.rejectIf((!optional && encoded.length == 0) || encoded.length > maximumLength, "text length is invalid");
         return encoded;
     }
 

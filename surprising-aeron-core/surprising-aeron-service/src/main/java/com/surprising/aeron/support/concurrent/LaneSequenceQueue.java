@@ -1,5 +1,6 @@
 package com.surprising.aeron.support.concurrent;
 
+import com.surprising.aeron.protocol.CoreGuards;
 /** 从一条账户 Lane 到 Owner 的预分配序号队列，双方各自独占生产或消费，按实际发布顺序交接正值 Core 序号。就绪提示与 Owner 唤醒由外层协议负责。 */
 public final class LaneSequenceQueue {
     private final long[] sequences;
@@ -9,7 +10,7 @@ public final class LaneSequenceQueue {
     private final PaddedSequence consumerSequence = new PaddedSequence();
 
     public LaneSequenceQueue(int requestedCapacity) {
-        if (requestedCapacity <= 0) throw new IllegalArgumentException("ready queue capacity must be positive");
+        CoreGuards.rejectIf(requestedCapacity <= 0, "ready queue capacity must be positive");
         int capacity = 1;
         while (capacity < requestedCapacity) capacity = Math.multiplyExact(capacity, 2);
         sequences = new long[capacity];
@@ -17,11 +18,9 @@ public final class LaneSequenceQueue {
     }
 
     public void publish(long coreSequence) {
-        if (coreSequence <= 0) throw new IllegalArgumentException("core sequence must be positive");
+        CoreGuards.rejectIf(coreSequence <= 0, "core sequence must be positive");
         long next = producerSequence.value;
-        if (next - consumerSequence.value >= sequences.length) {
-            throw new IllegalStateException("lane sequence queue is full");
-        }
+        CoreGuards.rejectStateIf(next - consumerSequence.value >= sequences.length, "lane sequence queue is full");
         sequences[(int) next & indexMask] = coreSequence;
         producerSequence.value = next + 1;
     }
@@ -31,7 +30,7 @@ public final class LaneSequenceQueue {
         if (!hasPending()) return 0;
         int index = (int) next & indexMask;
         long coreSequence = sequences[index];
-        if (coreSequence <= 0) throw new IllegalStateException("lane sequence publication gap");
+        CoreGuards.rejectStateIf(coreSequence <= 0, "lane sequence publication gap");
         sequences[index] = 0;
         consumerCursor = next + 1;
         consumerSequence.value = consumerCursor;

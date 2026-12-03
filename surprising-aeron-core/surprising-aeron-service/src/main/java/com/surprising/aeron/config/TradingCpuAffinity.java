@@ -1,5 +1,6 @@
 package com.surprising.aeron.config;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import java.util.BitSet;
 import java.util.Locale;
 import lombok.AccessLevel;
@@ -42,21 +43,18 @@ public final class TradingCpuAffinity {
         requireLinux();
         validateCpuIds(cpus);
         validateAllowedCpus(cpus, Affinity.getAffinity());
-        if (topology.matchingEngineCount() != 1 || topology.accountLaneCount() != 2)
-            throw new IllegalArgumentException("CPU affinity requires one Matcher and two Account Lanes");
+        CoreGuards.rejectIf(topology.matchingEngineCount() != 1 || topology.accountLaneCount() != 2, "CPU affinity requires one Matcher and two Account Lanes");
     }
 
     public Binding owner() { return bind(0, "Owner"); }
 
     public Binding matcher(int shard) {
-        if (enabled && !isMac() && shard != 0)
-            throw new IllegalArgumentException("CPU affinity supports only Matcher 0");
+        CoreGuards.rejectIf(enabled && !isMac() && shard != 0, "CPU affinity supports only Matcher 0");
         return bind(1, "Matcher " + shard);
     }
 
     public Binding accountLane(int lane) {
-        if (enabled && !isMac() && (lane < 0 || lane > 1))
-            throw new IllegalArgumentException("CPU affinity supports only Account Lanes 0 and 1");
+        CoreGuards.rejectIf(enabled && !isMac() && (lane < 0 || lane > 1), "CPU affinity supports only Account Lanes 0 and 1");
         return bind(lane + 2, "Account Lane " + lane);
     }
 
@@ -70,8 +68,7 @@ public final class TradingCpuAffinity {
         selected.set(cpus[index]);
         try {
             Affinity.setAffinity(selected);
-            if (!selected.equals(Affinity.getAffinity()))
-                throw new IllegalStateException(role + " CPU affinity was not applied: " + selected);
+            CoreGuards.rejectStateIf(!selected.equals(Affinity.getAffinity()), role + " CPU affinity was not applied: " + selected);
         } catch (RuntimeException | Error failure) {
             try { Affinity.setAffinity(previous); }
             catch (RuntimeException | Error restoreFailure) { failure.addSuppressed(restoreFailure); }
@@ -83,15 +80,15 @@ public final class TradingCpuAffinity {
 
     static void validateCpuIds(int[] cpus) {
         for (int i = 0; i < cpus.length; i++) {
-            if (cpus[i] < 0) throw new IllegalArgumentException("trading CPU ID must be non-negative");
+            CoreGuards.rejectIf(cpus[i] < 0, "trading CPU ID must be non-negative");
             for (int j = 0; j < i; j++)
-                if (cpus[j] == cpus[i]) throw new IllegalArgumentException("trading CPU IDs must be distinct");
+                CoreGuards.rejectIf(cpus[j] == cpus[i], "trading CPU IDs must be distinct");
         }
     }
 
     static void validateAllowedCpus(int[] cpus, BitSet allowed) {
         for (int cpu : cpus)
-            if (!allowed.get(cpu)) throw new IllegalArgumentException("trading CPU " + cpu + " is outside allowed mask " + allowed);
+            CoreGuards.rejectIf(!allowed.get(cpu), "trading CPU " + cpu + " is outside allowed mask " + allowed);
     }
 
     private static boolean isMac() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac"); }

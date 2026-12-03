@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.settlement;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
@@ -26,7 +27,7 @@ public final class TradeSettlementPlan {
     @Getter(value = AccessLevel.PACKAGE)
     private boolean rejectedTaker;
     public TradeSettlementPlan rejectTaker(boolean rejected) {
-        if (rejected && tradeCount != 0) throw new IllegalArgumentException("rejected taker cannot contain trades");
+        CoreGuards.rejectIf(rejected && tradeCount != 0, "rejected taker cannot contain trades");
         rejectedTaker = rejected;
         return this;
     }
@@ -74,16 +75,14 @@ public final class TradeSettlementPlan {
 
     void buildDirectNative(long sequence, Order taker, CoreInstrument instrument,
                            exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
-        if (taker == null || instrument == null || result == null || instrument != taker.instrument())
-            throw new IllegalArgumentException("invalid direct native matcher fact");
+        CoreGuards.rejectIf(taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
         buildDirectNative(sequence, taker.orderId(), taker.userId(), taker.side(), taker.symbolId(),
                 taker.instrument(), taker.remainingQuantitySteps(), taker, result, accountBook);
     }
 
     void buildDirectNative(long sequence, long userId, ResolvedPlaceOrder taker, CoreInstrument instrument,
                            exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
-        if (userId <= 0 || taker == null || instrument == null || result == null || instrument != taker.instrument())
-            throw new IllegalArgumentException("invalid direct native matcher fact");
+        CoreGuards.rejectIf(userId <= 0 || taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
         buildDirectNative(sequence, taker.orderId(), userId, taker.side(), taker.symbolId(),
                 taker.instrument(), taker.quantitySteps(), null, result, accountBook);
     }
@@ -114,14 +113,14 @@ public final class TradeSettlementPlan {
             long remaining = remainingQuantity;
             for (int index = 0; index < eventCount; index++) {
                 MatcherEvent event = matcherEvents.get(index);
-                if (event == null) throw new IllegalArgumentException("missing matcher event");
+                CoreGuards.rejectIf(event == null, "missing matcher event");
                 if (event.eventType() != MatcherEventType.TRADE) continue;
                 if (event.price() <= 0 || event.size() <= 0 || event.matchedOrderId() <= 0
                         || event.matchedOrderUid() <= 0
                         || (event.matchedOrderUid() == activeUserId && !accountBook.selfTradeAllowed(activeUserId)))
                     throw new IllegalStateException("invalid direct fill identity or quantity");
                 remaining = Math.subtractExact(remaining, event.size());
-                if (remaining < 0) throw new IllegalStateException("fill exceeds admitted taker quantity");
+                CoreGuards.rejectStateIf(remaining < 0, "fill exceeds admitted taker quantity");
                 count = addUniqueLinear(orderIds, count, event.matchedOrderId());
                 requiredLaneMask |= accountBook.topology().accountLaneMask(event.matchedOrderUid());
                 tradeCount++;
@@ -136,14 +135,14 @@ public final class TradeSettlementPlan {
             long remaining = remainingQuantity;
             for (int index = 0; index < eventCount; index++) {
                 MatcherEvent event = matcherEvents.get(index);
-                if (event == null) throw new IllegalArgumentException("missing matcher event");
+                CoreGuards.rejectIf(event == null, "missing matcher event");
                 if (event.eventType() != MatcherEventType.TRADE) continue;
                 if (event.price() <= 0 || event.size() <= 0 || event.matchedOrderId() <= 0
                         || event.matchedOrderUid() <= 0
                         || (event.matchedOrderUid() == activeUserId && !accountBook.selfTradeAllowed(activeUserId)))
                     throw new IllegalStateException("invalid direct fill identity or quantity");
                 remaining = Math.subtractExact(remaining, event.size());
-                if (remaining < 0) throw new IllegalStateException("fill exceeds admitted taker quantity");
+                CoreGuards.rejectStateIf(remaining < 0, "fill exceeds admitted taker quantity");
                 orderCount = addUnique(keys, orderIds, orderCount, event.matchedOrderId());
                 requiredLaneMask |= accountBook.topology().accountLaneMask(event.matchedOrderUid());
                 tradeCount++;
@@ -170,11 +169,10 @@ public final class TradeSettlementPlan {
     void buildDirectNativeCancellation(long sequence, long userId, long orderId,
                                        exchange.core2.core.common.MatcherResult result,
                                        AccountBook accountBook) {
-        if (orderId <= 0 || result == null) throw new IllegalArgumentException("invalid direct cancellation fact");
+        CoreGuards.rejectIf(orderId <= 0 || result == null, "invalid direct cancellation fact");
         for (int index = 0; index < result.events().size(); index++) {
             MatcherEvent event = result.events().get(index);
-            if (event == null || event.eventType() == MatcherEventType.TRADE)
-                throw new IllegalStateException("cancel result contains a trade");
+            CoreGuards.rejectStateIf(event == null || event.eventType() == MatcherEventType.TRADE, "cancel result contains a trade");
         }
         clearReferences();
         boolean accepted = TradeSettlement.nativeAccepted(result);
@@ -187,8 +185,7 @@ public final class TradeSettlementPlan {
     }
 
     void prepareRejectedDirect(long sequence, long userId, long orderId, long laneMask) {
-        if (sequence <= 0 || userId <= 0 || orderId <= 0 || laneMask == 0)
-            throw new IllegalArgumentException("invalid rejected direct matcher fact");
+        CoreGuards.rejectIf(sequence <= 0 || userId <= 0 || orderId <= 0 || laneMask == 0, "invalid rejected direct matcher fact");
         clearReferences();
         coreSequence = sequence;
         takerOrderId = orderId;
@@ -224,8 +221,7 @@ public final class TradeSettlementPlan {
                     == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
                     ? com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL
                     : com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY);
-            if (maker.remainingQuantitySteps() < event.size())
-                throw new IllegalStateException("fill exceeds Lane maker remaining quantity");
+            CoreGuards.rejectStateIf(maker.remainingQuantitySteps() < event.size(), "fill exceeds Lane maker remaining quantity");
             accountBook.retainDirectPositionIdentity(lane, identities, instrument, maker);
         }
     }
@@ -253,7 +249,7 @@ public final class TradeSettlementPlan {
     public int matcherEventCount() { return matcherEvents.size(); }
     public MatcherEvent matcherEvent(int index) { return matcherEvents.get(index); }
     void acceptedReplacementCancellation(long orderId) {
-        if (orderId <= 0) throw new IllegalArgumentException("replacement cancellation is required");
+        CoreGuards.rejectIf(orderId <= 0, "replacement cancellation is required");
         ensurePreCancellationCapacity(1);
         preCancellationStorage[0] = orderId;
         preCancellationOrderIds = preCancellationStorage;
@@ -261,8 +257,7 @@ public final class TradeSettlementPlan {
     }
 
     void acceptedPreCancellations(long[] orderIds, int count) {
-        if (count < 0 || count != 0 && (orderIds == null || count > orderIds.length))
-            throw new IllegalArgumentException("accepted cancellations are invalid");
+        CoreGuards.rejectIf(count < 0 || count != 0 && (orderIds == null || count > orderIds.length), "accepted cancellations are invalid");
         if (count == 0) return;
         ensurePreCancellationCapacity(preCancellationSize + count);
         System.arraycopy(orderIds, 0, preCancellationStorage, preCancellationSize, count);

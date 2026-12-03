@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.result;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CommandFingerprint;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreResultCode;
@@ -48,9 +49,7 @@ public final class CommandResultLog {
         }
         freeRecordCount = TABLE_CAPACITY;
         java.util.Arrays.fill(retentionPositions, -1);
-        if (results == null || results.size() > MAX_IDEMPOTENCY_RESULTS) {
-            throw new IllegalArgumentException("invalid result ledger");
-        }
+        CoreGuards.rejectIf(results == null || results.size() > MAX_IDEMPOTENCY_RESULTS, "invalid result ledger");
         for (Map.Entry<UUID, StoredResult> entry : results.entrySet()) put(entry.getKey(), entry.getValue());
         commandResultBytes = commandResultLogBytes(results);
         nextResultRetentionSequence = nextRetentionSequence(results);
@@ -111,9 +110,7 @@ public final class CommandResultLog {
     }
 
     public static void validateResultLedger(Map<UUID, StoredResult> results) {
-        if (results == null || results.size() > MAX_IDEMPOTENCY_RESULTS) {
-            throw new IllegalArgumentException("invalid result ledger count");
-        }
+        CoreGuards.rejectIf(results == null || results.size() > MAX_IDEMPOTENCY_RESULTS, "invalid result ledger count");
         long bytes = commandResultLogBytes(results);
         long previousRetentionSequence = 0;
         for (Map.Entry<UUID, StoredResult> entry : results.entrySet()) {
@@ -123,7 +120,7 @@ public final class CommandResultLog {
             }
             previousRetentionSequence = entry.getValue().retentionSequence();
         }
-        if (bytes > MAX_RESULT_LEDGER_BYTES) throw new IllegalArgumentException("result ledger exceeds byte bound");
+        CoreGuards.rejectIf(bytes > MAX_RESULT_LEDGER_BYTES, "result ledger exceeds byte bound");
     }
 
     public void storeOwnedResult(UUID commandId, CommandFingerprint fingerprint, ResponseStatus status,
@@ -154,15 +151,13 @@ public final class CommandResultLog {
             throw new IllegalArgumentException("invalid result response slice");
         }
         long resultBytes = Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, responseLength);
-        if (resultBytes > MAX_RESULT_LEDGER_BYTES) {
-            throw new IllegalArgumentException("result ledger entry exceeds byte bound");
-        }
+        CoreGuards.rejectIf(resultBytes > MAX_RESULT_LEDGER_BYTES, "result ledger entry exceeds byte bound");
         int slot = locate(commandIdMsb, commandIdLsb);
         StoredResult previous = results[slot];
         long retentionSequence = previous == null ? nextResultRetentionSequence : previous.retentionSequence();
         byte[] previousResponse = previous == null ? null : previous.responseDataUnsafe();
         long previousBytes = previous == null ? 0 : resultEntryBytes(previous);
-        if (freeRecordCount == 0) throw new IllegalStateException("result commit ring is full");
+        CoreGuards.rejectStateIf(freeRecordCount == 0, "result commit ring is full");
         // 方法返回后，Owner 命令或输出队列仍持有终态响应。
         // 账本另持一份池引用，避免淘汰结果时覆盖尚未完成发送的响应字节。
         if (responseSlotPool != null) {
@@ -189,7 +184,7 @@ public final class CommandResultLog {
         commandResultBytes = Math.addExact(commandResultBytes - previousBytes, resultBytes);
         while (size > MAX_IDEMPOTENCY_RESULTS || commandResultBytes > MAX_RESULT_LEDGER_BYTES) {
             int oldest = oldestSlot(commandIdMsb, commandIdLsb);
-            if (oldest < 0) throw new IllegalStateException("result ledger protected entry exceeds bound");
+            CoreGuards.rejectStateIf(oldest < 0, "result ledger protected entry exceeds bound");
             commandResultBytes = Math.subtractExact(commandResultBytes, resultEntryBytes(results[oldest]));
             remove(oldest);
         }
@@ -197,7 +192,7 @@ public final class CommandResultLog {
 
     private void put(UUID id, StoredResult value) {
         int slot = locate(id.getMostSignificantBits(), id.getLeastSignificantBits());
-        if (freeRecordCount == 0) throw new IllegalStateException("result commit ring is full");
+        CoreGuards.rejectStateIf(freeRecordCount == 0, "result commit ring is full");
         StoredResult retained = recordRing[freeRecordSlots[--freeRecordCount]];
         retained.copyFrom(value);
         commandIdMost[slot] = id.getMostSignificantBits();

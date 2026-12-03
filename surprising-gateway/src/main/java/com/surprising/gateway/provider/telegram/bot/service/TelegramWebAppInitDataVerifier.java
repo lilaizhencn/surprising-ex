@@ -31,7 +31,7 @@ public class TelegramWebAppInitDataVerifier {
         public String getDisplayName() {
             if (firstName != null && lastName != null) return firstName + " " + lastName;
             if (firstName != null) return firstName;
-            return username != null ? username : "Telegram User " + telegramId;
+            return Objects.requireNonNullElse(username, "Telegram User ") + telegramId;
         }
     }
 

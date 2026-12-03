@@ -1,5 +1,6 @@
 package com.surprising.aeron.service.core.change;
 
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.AccountLaneCommand;
@@ -58,8 +59,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 continue;
             if (!trigger.cancelRevisionAvailable()) throw new ArithmeticException("trigger revision overflow");
             int laneId = accountBook.topology().accountLaneId(trigger.userId());
-            if ((requiredLaneMask & (1L << laneId)) == 0)
-                throw new IllegalStateException("closing trigger has no account commit Lane");
+            CoreGuards.rejectStateIf((requiredLaneMask & (1L << laneId)) == 0, "closing trigger has no account commit Lane");
             if (triggerCancelIds == null) {
                 triggerCancelIds = new LongArrayList[usersByLane.length];
                 canceledTriggers = new int[usersByLane.length];
@@ -86,15 +86,14 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     private final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure collectMetadataOrder = (orderId, userId) -> {
         if (userId == 0) return;
         int laneId = accountBook.topology().accountLaneId(userId);
-        if ((requiredLaneMask & (1L << laneId)) == 0)
-            throw new IllegalStateException("metadata order has no account commit Lane");
+        CoreGuards.rejectStateIf((requiredLaneMask & (1L << laneId)) == 0, "metadata order has no account commit Lane");
         if (metadataOrderIds[laneId] == null) metadataOrderIds[laneId] = new LongArrayList(4);
         metadataOrderIds[laneId].add(orderId);
     };
 
     public void prepareMetadata(LongLongMap orderUsers, long timestamp, long position) {
         if (orderUsers == null || orderUsers.isEmpty()) return;
-        if (timestamp < 0 || position < 0) throw new IllegalArgumentException("invalid commit metadata");
+        CoreGuards.rejectIf(timestamp < 0 || position < 0, "invalid commit metadata");
         metadataTimestamp = timestamp;
         metadataPosition = position;
         if (metadataOrderIds == null) {
@@ -186,8 +185,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     }
 
     public void prepareResponse(OrderResultTarget target, IdIndex registry, int laneId, long commitMask) {
-        if (target == null || registry == null || (requiredLaneMask & (1L << laneId)) == 0)
-            throw new IllegalArgumentException("batch response requires its account Lane");
+        CoreGuards.rejectIf(target == null || registry == null || (requiredLaneMask & (1L << laneId)) == 0, "batch response requires its account Lane");
         resultTarget = target;
         identities = registry;
         resultLaneId = laneId;
@@ -197,9 +195,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     public void execute(AccountPartition lane) {
         int laneId = lane.laneId();
         long laneBit = 1L << laneId;
-        if ((requiredLaneMask & laneBit) == 0) {
-            throw new IllegalStateException("Account Lane commit reached an unrelated lane");
-        }
+        CoreGuards.rejectStateIf((requiredLaneMask & laneBit) == 0, "Account Lane commit reached an unrelated lane");
         cancelClosingTriggers(lane);
         stampMetadata(lane);
         if ((committedLaneMask & laneBit) != 0) accountBook.applyLaneUsers(lane, usersByLane[laneId], coreSequence);
@@ -207,9 +203,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             OrderResultTarget.captureFinal(resultTarget, identities, lane);
         lane.recordSettlementOperation();
         int completionOffset = laneId * CACHE_LINE_LONGS;
-        if ((long) LONGS.getAcquire(completedLanes, completionOffset) != 0) {
-            throw new IllegalStateException("Account Lane committed the same sequence twice");
-        }
+        CoreGuards.rejectStateIf((long) LONGS.getAcquire(completedLanes, completionOffset) != 0, "Account Lane committed the same sequence twice");
 
         LONGS.setRelease(completedLanes, completionOffset, 1L);
     }
@@ -227,13 +221,13 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     public boolean complete() { return completedLaneMask() == requiredLaneMask; }
 
     public void publishAndClear() {
-        if (!complete()) throw new IllegalStateException("incomplete Account Lane commit event");
+        CoreGuards.rejectStateIf(!complete(), "incomplete Account Lane commit event");
         publishMetadata();
         reset();
     }
 
     public void discard() {
-        if (completedLaneMask() != 0) throw new IllegalStateException("started Account Lane commit cannot be discarded");
+        CoreGuards.rejectStateIf(completedLaneMask() != 0, "started Account Lane commit cannot be discarded");
         reset();
     }
 
@@ -321,7 +315,7 @@ public static final class Delta {
     }
 
     public void preparePublication() {
-        if (publicationPrepared) throw new IllegalStateException("Lane publication already prepared");
+        CoreGuards.rejectStateIf(publicationPrepared, "Lane publication already prepared");
         if (terminalOrderCount == 0) {
             orders.forEach((orderId, order) -> {
                 if (order != null && order.status().terminal()) recordTerminalOrder(order);
@@ -431,7 +425,7 @@ public static final class Delta {
             state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount));
             closedTriggerCount = 0;
         }
-        if (!publicationPrepared) throw new IllegalStateException("Lane terminal publication is not prepared");
+        CoreGuards.rejectStateIf(!publicationPrepared, "Lane terminal publication is not prepared");
         publishPreparedToOwner(state, changedUsers, changedOrders);
         if (terminalOrderSink != null && terminalOrderCount != 0) terminalOrderSink.acceptBatch(this);
         for (int index = 0; index < liquidations.size(); index++)
@@ -486,9 +480,7 @@ public static final class Delta {
     }
 
     public void commitBatchOrderCheckToOwner(AccountBook state, int laneId) {
-        if (state == null || laneId < 0 || laneId >= state.accountLaneCount()) {
-            throw new IllegalArgumentException("invalid batch admission owner handoff");
-        }
+        CoreGuards.rejectIf(state == null || laneId < 0 || laneId >= state.accountLaneCount(), "invalid batch admission owner handoff");
         publishTriggersToOwner(state);
         if (closedTriggerCount != 0) {
             state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount));
