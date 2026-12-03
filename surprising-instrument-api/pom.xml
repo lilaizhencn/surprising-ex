@@ -13,10 +13,18 @@
 
     <artifactId>surprising-instrument-api</artifactId>
     <name>surprising-instrument-api</name>
-    <description>Shared product lines, instrument contracts and integer formulas</description>
+    <description>Shared product lines, instrument contracts, trading/price/account models, and integer formulas</description>
 
     <!-- Framework adapters are opt-in; protocol/model consumers only need the shared definitions. -->
     <dependencies>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-openfeign-core</artifactId>

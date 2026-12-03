@@ -39,7 +39,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -51,13 +50,12 @@ class InternalBusinessContractTest {
         Map.of(AccountRpcApi.class, java.util.List.of(AccountController.class),
                 OrderRpcApi.class, java.util.List.of(TradingController.class, TradingAlgoController.class),
                 MarketDataRpcApi.class, java.util.List.of(TradingMarketController.class)).forEach((api, controllers) -> {
-                    String prefix = api.getAnnotation(FeignClient.class).path();
                     var actual = new java.util.LinkedHashSet<String>();
                     for (Class<?> controller : controllers) {
                         actual.addAll(routes(controller, ""));
                     }
                     assertThat(actual).as("%s internal contract", api.getSimpleName())
-                            .containsAll(routes(api, prefix));
+                            .containsAll(routes(api, ""));
                 });
     }
 

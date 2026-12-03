@@ -46,10 +46,8 @@ flowchart TB
 | Directory | Type | Responsibility |
 | --- | --- | --- |
 | [surprising-parent](surprising-parent) | Parent POM | Dependency versions, build plugins, and shared constraints |
-| [surprising-instrument-api](surprising-instrument-api/README.md) | Library | Product identity, instrument contracts, snapshots, and contract math |
-| [surprising-trading-api](surprising-trading-api/README.md) | Library | Trading, account, transfer, and settlement contracts and rules |
+| [surprising-instrument-api](surprising-instrument-api/README.md) | Library | Product identity, instrument contracts, shared trading/price/account models, and contract math |
 | [surprising-aeron-core](surprising-aeron-core/README.md) | Module group | Protocol, client, cluster service, tools, and benchmarks |
-| [surprising-price-api](surprising-price-api/README.md) | Library | Index/mark price contracts, event models, and Kafka consumers |
 | [surprising-gateway](surprising-gateway/README.md) | Application | Auth, REST/WebSocket API, business services, pricing, realtime, and lifecycle |
 | [surprising-maker](surprising-maker/README.md) | Application | Reference-market quoting and controlled load generation |
 
